@@ -1,0 +1,490 @@
+{
+ "DE_SEARCH_WORDS": {
+  "schwarz": [
+   "black"
+  ],
+  "weiss": [
+   "white"
+  ],
+  "weis": [
+   "white"
+  ],
+  "grau": [
+   "grey",
+   "gray"
+  ],
+  "rot": [
+   "red"
+  ],
+  "blau": [
+   "blue"
+  ],
+  "gruen": [
+   "green"
+  ],
+  "grun": [
+   "green"
+  ],
+  "gelb": [
+   "yellow"
+  ],
+  "lila": [
+   "purple",
+   "violet",
+   "lilac"
+  ],
+  "violett": [
+   "violet",
+   "purple"
+  ],
+  "braun": [
+   "brown"
+  ],
+  "silber": [
+   "silver"
+  ],
+  "natur": [
+   "natural"
+  ],
+  "klar": [
+   "clear",
+   "transparent"
+  ],
+  "durchsichtig": [
+   "transparent",
+   "clear",
+   "translucent"
+  ],
+  "tuerkis": [
+   "turquoise",
+   "teal"
+  ],
+  "rosa": [
+   "pink"
+  ],
+  "beige": [
+   "beige",
+   "sand"
+  ],
+  "dunkelgrau": [
+   "dark grey",
+   "dark gray",
+   "charcoal"
+  ],
+  "hellgrau": [
+   "light grey",
+   "light gray"
+  ],
+  "dunkelblau": [
+   "dark blue",
+   "navy"
+  ],
+  "hellblau": [
+   "light blue",
+   "sky"
+  ],
+  "dunkelgruen": [
+   "dark green"
+  ],
+  "matt": [
+   "matte"
+  ],
+  "seide": [
+   "silk"
+  ],
+  "holz": [
+   "wood"
+  ],
+  "marmor": [
+   "marble"
+  ],
+  "glitzer": [
+   "glitter",
+   "sparkle"
+  ],
+  "leuchtend": [
+   "glow"
+  ]
+ },
+ "DE_COLOR_WORDS": {
+  "schwarz": [
+   "black"
+  ],
+  "weiss": [
+   "white"
+  ],
+  "weis": [
+   "white"
+  ],
+  "grau": [
+   "grey",
+   "gray"
+  ],
+  "rot": [
+   "red"
+  ],
+  "blau": [
+   "blue"
+  ],
+  "gruen": [
+   "green"
+  ],
+  "grun": [
+   "green"
+  ],
+  "gelb": [
+   "yellow"
+  ],
+  "lila": [
+   "purple"
+  ],
+  "violett": [
+   "purple",
+   "violet"
+  ],
+  "braun": [
+   "brown"
+  ],
+  "silber": [
+   "silver"
+  ],
+  "natur": [
+   "natural"
+  ],
+  "klar": [
+   "clear",
+   "transparent"
+  ],
+  "durchsichtig": [
+   "transparent",
+   "clear",
+   "translucent"
+  ],
+  "tuerkis": [
+   "turquoise",
+   "teal",
+   "cyan"
+  ],
+  "rosa": [
+   "pink"
+  ],
+  "beige": [
+   "beige"
+  ],
+  "dunkelgrau": [
+   "dark grey",
+   "dark gray"
+  ],
+  "hellgrau": [
+   "light grey",
+   "light gray"
+  ],
+  "dunkelblau": [
+   "dark blue",
+   "navy blue",
+   "navy"
+  ],
+  "hellblau": [
+   "light blue",
+   "sky blue"
+  ],
+  "dunkelgruen": [
+   "dark green"
+  ],
+  "matt": [
+   "matte"
+  ],
+  "seide": [
+   "silk"
+  ],
+  "holz": [
+   "wood"
+  ],
+  "marmor": [
+   "marble"
+  ],
+  "glitzer": [
+   "glitter",
+   "sparkle"
+  ],
+  "leuchtend": [
+   "glow"
+  ],
+  "orange": [
+   "orange"
+  ],
+  "gold": [
+   "gold"
+  ],
+  "pink": [
+   "pink"
+  ],
+  "transparent": [
+   "transparent",
+   "clear"
+  ],
+  "oliv": [
+   "olive"
+  ],
+  "olivgruen": [
+   "olive green"
+  ],
+  "mint": [
+   "mint"
+  ],
+  "mintgruen": [
+   "mint green"
+  ],
+  "hellgruen": [
+   "light green"
+  ],
+  "dunkelrot": [
+   "dark red"
+  ],
+  "bronze": [
+   "bronze"
+  ],
+  "kupfer": [
+   "copper"
+  ]
+ },
+ "SKIP": [
+  "duckduckgo",
+  "idealo",
+  "geizhals",
+  "billiger",
+  "guenstiger",
+  "preis",
+  "check24",
+  "google",
+  "bing",
+  "youtube",
+  "youtu",
+  "reddit",
+  "facebook",
+  "instagram",
+  "pinterest",
+  "tiktok",
+  "wikipedia",
+  "ebay",
+  "kleinanzeigen",
+  "aliexpress",
+  "temu",
+  "wish",
+  "alibaba",
+  "printables",
+  "thingiverse",
+  "makerworld",
+  "trustpilot",
+  "chip",
+  "computerbase",
+  "heise",
+  "all3dp",
+  "3dnatives"
+ ],
+ "COLORS": [
+  [
+   "weiss",
+   "white",
+   "blanc"
+  ],
+  [
+   "schwarz",
+   "black",
+   "noir"
+  ],
+  [
+   "grau",
+   "grey",
+   "gray"
+  ],
+  [
+   "rot",
+   "red"
+  ],
+  [
+   "blau",
+   "blue"
+  ],
+  [
+   "gruen",
+   "green"
+  ],
+  [
+   "gelb",
+   "yellow"
+  ],
+  [
+   "orange"
+  ],
+  [
+   "braun",
+   "brown"
+  ],
+  [
+   "lila",
+   "violett",
+   "purple",
+   "violet"
+  ],
+  [
+   "rosa",
+   "pink"
+  ],
+  [
+   "beige"
+  ],
+  [
+   "silber",
+   "silver"
+  ],
+  [
+   "gold"
+  ],
+  [
+   "transparent",
+   "clear",
+   "klar"
+  ],
+  [
+   "natur",
+   "natural",
+   "naturell"
+  ]
+ ],
+ "VARIANTS": [
+  "matt",
+  "matte",
+  "silk",
+  "seide",
+  "hf",
+  "cf",
+  "gf",
+  "carbon",
+  "glow",
+  "marble",
+  "marmor",
+  "wood",
+  "holz",
+  "rainbow",
+  "galaxy",
+  "sparkle",
+  "glitter",
+  "metal",
+  "translucent",
+  "refill",
+  "nachfuellung",
+  "plus",
+  "pro",
+  "tough",
+  "basic",
+  "meta",
+  "lite",
+  "rapid",
+  "speed",
+  "hs",
+  "v2",
+  "20",
+  "285",
+  "3mm",
+  "250g",
+  "500g",
+  "2kg",
+  "3kg",
+  "5kg",
+  "10kg"
+ ],
+ "HA_MEASURE": "_(power|leistung|current_consumption|current_power|watt|watts|energy|energie|total_consumption|total_energy|consumption|verbrauch|total|summation_delivered)$",
+ "HA_PERIOD": "(^|_)(today|daily|heute|yesterday|gestern|week|weekly|woche|month|monthly|monat|monatlich|year|yearly|jahr)(_|$)",
+ "HA_PLUG": [
+  "steckdose",
+  "dose",
+  "plug",
+  "smartplug",
+  "smart",
+  "socket",
+  "outlet",
+  "relay",
+  "relais",
+  "switch",
+  "schalter",
+  "zwischenstecker"
+ ],
+ "HA_TOTAL": "(^|_)(total|energy|energie|gesamt)(_|$)",
+ "searchKeyOrder": [
+  "schwarz",
+  "weiss",
+  "weis",
+  "grau",
+  "rot",
+  "blau",
+  "gruen",
+  "grun",
+  "gelb",
+  "lila",
+  "violett",
+  "braun",
+  "silber",
+  "natur",
+  "klar",
+  "durchsichtig",
+  "tuerkis",
+  "rosa",
+  "beige",
+  "dunkelgrau",
+  "hellgrau",
+  "dunkelblau",
+  "hellblau",
+  "dunkelgruen",
+  "matt",
+  "seide",
+  "holz",
+  "marmor",
+  "glitzer",
+  "leuchtend"
+ ],
+ "colorKeyOrder": [
+  "schwarz",
+  "weiss",
+  "weis",
+  "grau",
+  "rot",
+  "blau",
+  "gruen",
+  "grun",
+  "gelb",
+  "lila",
+  "violett",
+  "braun",
+  "silber",
+  "natur",
+  "klar",
+  "durchsichtig",
+  "tuerkis",
+  "rosa",
+  "beige",
+  "dunkelgrau",
+  "hellgrau",
+  "dunkelblau",
+  "hellblau",
+  "dunkelgruen",
+  "matt",
+  "seide",
+  "holz",
+  "marmor",
+  "glitzer",
+  "leuchtend",
+  "orange",
+  "gold",
+  "pink",
+  "transparent",
+  "oliv",
+  "olivgruen",
+  "mint",
+  "mintgruen",
+  "hellgruen",
+  "dunkelrot",
+  "bronze",
+  "kupfer"
+ ]
+}

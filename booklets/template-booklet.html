@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  @page :first { margin: 0; }
+  :root {
+    --ink: #1d2226; --muted: #5d676e; --line: #d9dfe2; --soft: #f2f5f6;
+    --accent: #1fb5a3; --accent-d: #12877a; --warn: #e8590c; --dark: #13181b;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 10pt/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  h1, h2, h3 { font-family: "Segoe UI Semibold", "Segoe UI", Arial, sans-serif; line-height: 1.2; text-wrap: balance; }
+  h2 { font-size: 19pt; margin: 0 0 2mm; color: var(--dark); }
+  h2 .nr { color: var(--accent); margin-right: 3mm; }
+  h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; color: var(--dark); }
+  p { margin: 0 0 2mm; }
+  ul { margin: 0 0 2mm; padding-left: 5mm; }
+  li { margin: 0 0 1mm; }
+  b, strong { font-weight: 600; }
+  .ui { font-weight: 600; color: var(--accent-d); }
+  .lead { font-size: 11pt; color: var(--muted); margin-bottom: 4mm; max-width: 165mm; }
+  section.kap { break-before: auto; padding-top: 7mm; }
+  section.kap#contents, section.kap#k1 { break-before: page; padding-top: 0; }
+  h2, h3, h4, p.lead, .keep > p:last-child { break-after: avoid; }
+  h3 + ul, h3 + ol, h3 + p, h3 + table, h4 + ul, h4 + ol, h4 + p, h4 + table { break-before: avoid; }
+  thead { display: table-header-group; }
+  .placeholder { background: #fff1a8; padding: 0 1mm; border-radius: 1mm; }
+  .link-inline { color: var(--accent-d); word-break: break-all; font-weight: 600; }
+  /* in print: two columns become one (otherwise they break across pages) */
+  @media print { .cols { display: block !important; } .cols > div + div { margin-top: 1mm; } }
+  .keep { break-inside: auto; }
+  .together { break-inside: avoid; } /* a short last step: move it whole instead of leaving one line alone */
+  table.t.split.split, .tip.split.split { break-inside: auto; } /* a tall table or box may run over two pages instead of leaving half a page empty */
+  .faqcols { columns: 2; column-gap: 7mm; font-size: .9em; }
+  .faqcols h3 { break-after: avoid; margin-top: 3mm; }
+  .faqcols h3:first-child { margin-top: 0; }
+  .faq { break-inside: avoid; margin: 0 0 2.6mm; }
+  .faq .q { display: block; }
+  .faq p { margin: .4mm 0 0; }
+  h2 + p.lead, h3 + p { break-before: avoid; }
+  table.t tr, li { break-inside: avoid; }
+  section.kap > h2 { border-top: 1px solid var(--line); padding-top: 5mm; }
+  section.kap#k1 > h2 { border-top: 0; padding-top: 0; }
+  .tip { background: #e8f7f5; border-left: 3px solid var(--accent); padding: 2.5mm 3.5mm; margin: 3mm 0; border-radius: 0 2mm 2mm 0; break-inside: avoid; }
+  .tip.warn { background: #fdf0e8; border-color: var(--warn); }
+  .tip b:first-child { color: var(--accent-d); }
+  .tip.warn b:first-child { color: var(--warn); }
+
+  /* images */
+  .pair { display: grid; grid-template-columns: 1fr 52mm; gap: 5mm; margin: 4mm 0 3mm; break-inside: avoid; align-items: start; }
+  .pair.solo { grid-template-columns: 1fr; }
+  .pair.mobs { grid-template-columns: repeat(3, 1fr); }
+  .pair.mobs2 { grid-template-columns: 1fr 1fr 1fr; }
+  figure { margin: 0; break-inside: avoid; }
+  img, .tagcard, .tip { break-inside: avoid; }
+  figure img { display: block; width: 100%; border-radius: 2.5mm; border: 1px solid #2a3135; object-fit: cover; object-position: top; background: var(--dark); }
+  figure.desk img { max-height: 100mm; }
+  figure.desk.tall img { max-height: 120mm; }
+  figure.mob img { border-radius: 4mm; max-height: 100mm; }
+  figure.mob.tall img { max-height: 120mm; }
+  .pair.short figure img { max-height: var(--qh, 80mm); }
+  /* Device frame as in the booklet "Layerholm vorgestellt" (.screen for PC/tablet, .phone for mobile): dark gradient, fine ring,
+     shadow. The frame is the padding of the image itself. The image sits inside; its corners are small
+     (frame radius minus padding: PC 1 mm, tablet 1.2 mm, mobile 1.8 mm), so the corners cut nothing off. */
+  figure.desk img, figure.mob img, .tg2 img, .cover .artwork img {
+    padding: 2mm; border: 0; border-radius: 3mm; background: linear-gradient(160deg, #3a4446, #12181a);
+    box-shadow: 0 2.5mm 6mm rgba(0,0,0,.28), inset 0 0 0 .4mm #4b5759; }
+  figure.desk img[src*="/tab-"] { padding: 2.6mm; border-radius: 3.8mm; }
+  figure.mob img, .tg2 img, .cover .artwork img.m { padding: 2.2mm; border-radius: 4mm; }
+  /* Breaks: never split image groups and boxes, never leave a heading alone at the end of a page */
+  .pair, .tg2, .emo3, .devs, .flow, .glance, .tags, .link, .tip, pre { break-inside: avoid; }
+  h2, h3, h4, section.kap > h2 { break-after: avoid; page-break-after: avoid; }
+  p.lead, .tabs { break-inside: avoid; break-after: avoid; }
+  table.t:not(:has(tr:nth-child(9))) { break-inside: avoid; } /* keep short tables whole, otherwise their head stands alone at the end of a page */
+  p, li { orphans: 3; widows: 3; }
+  /* When printing, Chrome does not always honour break-after: avoid if an unbreakable block (image group, box)
+     follows. So every heading reserves invisible space below it (padding, balanced by a negative margin)
+     and is unbreakable itself: if it does not fit on the page with the reserve, it starts on the next one.
+     If an image group follows right away, the reserve is as large as an image group. */
+  @media print {
+    h2, h3, h4 { break-inside: avoid; }
+    :is(section.kap, section.kap > .keep) > h2 { padding-bottom: 45mm; margin-bottom: -43mm; }
+    :is(section.kap, section.kap > .keep) > h2:has(+ .lead + table), section.kap > .keep:has(+ table) > h2 { padding-bottom: 75mm; margin-bottom: -73mm; }
+    :is(section.kap, section.kap > .keep) > h2:has(~ :is(.pair, .tg2):nth-child(-n+4)) { padding-bottom: 125mm; margin-bottom: -123mm; }
+    section.kap#contents > h2 { padding-bottom: 0; margin-bottom: 2mm; }
+    h3, h4 { padding-bottom: 24mm; margin-bottom: -22.5mm; }
+    h3:has(+ :is(pre, table, .tip, .flow)) { padding-bottom: 40mm; margin-bottom: -38.5mm; }
+    h3:has(+ :is(.pair, .tg2)), h3:has(+ p + :is(.pair, .tg2)) { padding-bottom: 105mm; margin-bottom: -103.5mm; }
+    .faqcols h3 { padding-bottom: 0; margin-bottom: 1.5mm; }
+  }
+  figcaption { font-size: 8pt; color: var(--muted); margin-top: 1.5mm; display: flex; gap: 2mm; align-items: baseline; }
+  .chip { display: inline-block; font-size: 7pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .3mm 2mm; border-radius: 5mm; color: #fff; background: var(--dark); flex: none; }
+  .chip.m { background: var(--accent-d); }
+
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .cols > div { min-width: 0; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 9pt; margin: 2mm 0 3mm; }
+  table.t th { text-align: left; background: var(--soft); font-weight: 600; }
+  table.t th, table.t td { padding: 1.6mm 2.2mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+  code, .mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.6pt; }
+  pre { font-family: Consolas, monospace; font-size: 8.4pt; background: var(--dark); color: #d5f5ef; padding: 3mm 4mm; border-radius: 2mm; white-space: pre-wrap; margin: 2mm 0 3mm; break-inside: avoid; }
+
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 3mm 0; break-inside: avoid; }
+  .flow div { background: var(--soft); border-radius: 2mm; padding: 2.5mm; font-size: 8.6pt; line-height: 1.35; position: relative; }
+  .flow b { display: block; color: var(--accent-d); margin-bottom: 1mm; font-size: 9pt; }
+  .tags { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3mm; }
+  .tagcard { border: 1px solid var(--line); border-radius: 3mm; padding: 3mm; break-inside: avoid; display: flex; flex-direction: column; gap: 1.5mm; font-size: 9pt; }
+  .tagcard b { font-size: 10.5pt; color: var(--dark); }
+  .tagcard span { color: var(--ink); }
+  .tagimgs { display: flex; gap: 4mm; align-items: center; justify-content: center; background: var(--soft); border-radius: 2mm; padding: 2mm; height: 40mm; }
+  .tagimgs img, .tagimgs svg { height: 35mm; width: auto; max-width: 48%; }
+  .sk { --sk1: #eef1f3; --sk2: #dde2e6; --sk3: #8d979e; }
+  .emo3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin: 4mm 0; }
+  .emo3 img { border-radius: 2.5mm; border: 1px solid #2a3135; width: 100%; display: block; }
+  .emo3 figcaption { display: block; margin-top: 1.5mm; }
+  .emo3 figcaption b { color: var(--dark); }
+  .tg2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8mm; margin: 4mm 12mm; align-items: start; }
+  .tg2 img { width: 100%; display: block; max-height: 170mm; object-fit: cover; object-position: top; }
+  .tg2 figcaption { display: block; margin-top: 2mm; line-height: 1.4; }
+  .link a { color: var(--accent-d); font-weight: 600; word-break: break-all; text-decoration: none; }
+  .link { background: var(--soft); border-radius: 2mm; padding: 2.5mm 3.5mm; margin: 2mm 0 3mm; font-size: 9pt; }
+  b.ok { color: #12a150; } b.wa { color: #d9822b; }
+  /* cover page */
+  .cover { height: 297mm; padding: 26mm 22mm 20mm; background: radial-gradient(120% 80% at 85% 10%, #1d3b38 0%, #13181b 55%); color: #e9f1f0; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .cover .kicker { font-size: 10pt; letter-spacing: .25em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  .cover h1 { font-size: 46pt; margin: 4mm 0 3mm; color: #fff; letter-spacing: -.01em; }
+  .cover .sub { font-size: 14pt; color: #a9bdba; max-width: 135mm; }
+  .cover .artwork { position: absolute; left: 22mm; right: 22mm; bottom: 36mm; display: flex; gap: 6mm; align-items: flex-end; justify-content: center; }
+  .cover .artwork img { box-shadow: 0 6mm 14mm rgba(0,0,0,.45), inset 0 0 0 .4mm #4b5759; }
+  .cover .artwork .d { width: 112mm; height: auto; max-height: 100mm; object-fit: cover; object-position: top; } /* a tall picture ends early instead of covering the text above */
+  .cover .artwork .m { width: 46mm; height: 100mm; object-fit: cover; object-position: top; }
+  .cover .foot { margin-top: auto; font-size: 9pt; color: #8fa5a2; display: flex; justify-content: space-between; border-top: 1px solid #2c3a3a; padding-top: 4mm; }
+  .cover .feat { margin-top: 12mm; display: grid; grid-template-columns: repeat(2, 58mm); gap: 2.5mm 6mm; font-size: 9.5pt; color: #cfe0dd; }
+  .cover .feat span::before { content: ""; display: inline-block; width: 2mm; height: 2mm; border-radius: 50%; background: var(--accent); margin-right: 2.5mm; vertical-align: middle; }
+
+  /* contents */
+  .toc { columns: 2; column-gap: 10mm; margin-top: 4mm; }
+  .toc a { display: flex; gap: 3mm; color: var(--ink); text-decoration: none; padding: 0.8mm 0; border-bottom: 1px dotted var(--line); break-inside: avoid; }
+  .toc a .n { color: var(--accent); font-weight: 700; min-width: 7mm; flex: none; }
+  .toc a .s { margin-left: auto; padding-left: 3mm; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .glance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 6mm 0; }
+  .glance div { background: var(--soft); border-radius: 2mm; padding: 3mm; break-inside: avoid; }
+  .glance b { display: block; color: var(--accent-d); margin-bottom: 1mm; }
+  .tabs { display: flex; gap: 2mm; margin: 2mm 0 3mm; flex-wrap: wrap; }
+  .tabs span { background: var(--dark); color: #e6efee; border-radius: 2mm; padding: 1.2mm 3mm; font-size: 9pt; }
+  .tabs span i { font-style: normal; color: var(--accent); margin-right: 1.5mm; }
+
+  /* appendix devices, small additions */
+  section.kap#devices { break-before: page; }
+  .devs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin: 2mm 0 3mm; }
+  figure.dev { break-inside: avoid; background: var(--soft); border-radius: 2.5mm; padding: 2mm 2mm 2.5mm; }
+  figure.dev img { border: 0; background: none; border-radius: 0; object-fit: contain; height: 19mm; }
+  figure.dev figcaption { display: block; font-size: 7.8pt; line-height: 1.35; margin-top: 1mm; }
+  figure.dev figcaption b { display: block; color: var(--dark); font-size: 8.6pt; }
+  figure.dev.wide { display: grid; grid-template-columns: 95mm 1fr; gap: 5mm; align-items: center; padding: 3mm 4mm; }
+  figure.dev.wide img { height: 24mm; }
+  section#devices h3 { margin-top: 3mm; }
+  section#k27 { font-size: 9pt; }
+  section#k27 h3 { margin-top: 2.5mm; } /* the emergency chapter fits on two pages instead of leaving three lines on a third */
+  figure.dev.wide figcaption { font-size: 9pt; }
+  figure.dev.wide figcaption b { font-size: 10.5pt; margin-bottom: 1mm; }
+  .small { font-size: 8.6pt; color: var(--muted); }
+  .adv { display: inline-block; font-size: 8.5pt; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); border-radius: 4mm; padding: .2mm 2.5mm; margin-left: 2mm; vertical-align: middle; letter-spacing: .02em; font-family: "Segoe UI", Arial, sans-serif; }
+  /* light screenshots: light frame */
+  figure img { border-color: var(--line); background: #fff; }
+  /* Screen on a phone (ad12-3): fluid width, columns stacked; print stays A4 */
+  @media screen and (max-width: 820px) {
+    body { padding: 0 4vw; overflow-wrap: anywhere; }
+    .cover { height: auto; margin: 0 -4vw; padding: 12vw 6vw 8vw; }
+    .cover h1 { font-size: 11vw; }
+    .cover .artwork { position: static; margin-top: 8vw; gap: 3vw; }
+    .cover .artwork .d { width: 62%; height: auto; } .cover .artwork .m { width: 28%; height: auto; }
+    .cover .feat { grid-template-columns: 1fr; }
+    .cover .foot { flex-direction: column; gap: 1mm; }
+    .toc { columns: 1; }
+    .pair, .pair.mobs, .pair.mobs2, .tags, .glance, .emo3, .tg2, .faqcols, .cols { grid-template-columns: minmax(0, 1fr) !important; columns: 1; } /* !important: single boxes set the columns inline */
+    .pair > *, .tags > *, .glance > *, .emo3 > *, .tg2 > *, .cols > *, figure, .tip, .link { min-width: 0; max-width: 100%; }
+    .ui, .link-inline, code { white-space: normal; }
+    .tg2 { margin: 4mm 0; }
+    .flow { grid-template-columns: minmax(0, 1fr); }
+    .devs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    figure.dev.wide { grid-template-columns: minmax(0, 1fr); }
+    figure.desk img, figure.mob img, .pair.short figure img { max-height: none !important; }
+    table.t { display: block; overflow-x: auto; }
+    pre { overflow-x: auto; }
+    img { max-width: 100%; height: auto; }
+  }
+  /* quick start booklet (docs/quickstart.md): one page per step, small header instead of a cover */
+  section.kap.qs { break-before: page; padding-top: 0; }
+  section.kap.qs > h2 { border-top: 0; padding-top: 0; }
+  .qs-head { background: radial-gradient(120% 140% at 90% 0%, #1d3b38 0%, #13181b 60%); color: #e9f1f0; border-radius: 3mm; padding: 4mm 6mm; margin-bottom: 4mm; }
+  .qs-head b { display: block; font-size: 19pt; color: #fff; line-height: 1.3; }
+  .qs-shots { display: flex; justify-content: center; gap: 6mm; margin: 4mm 0 2mm; break-inside: avoid; }
+  .qs-shots figure { width: 53mm; }
+  .qs-shots.two figure { width: 54mm; }
+  .qs-shots figure.mob img { max-height: none; }
+  .qs-shots figcaption { display: block; line-height: 1.35; }
+  .qs-side { display: grid; grid-template-columns: 1fr 74mm; gap: 6mm; align-items: start; break-inside: avoid; }
+  .qs-side .qs-shots { margin: 0; gap: 4mm; }
+  .qs-side .qs-shots figure { width: 33mm; }
+  table.qs-steps td:first-child { width: 36mm; }
+  @media screen and (max-width: 820px) { .qs-side { grid-template-columns: 1fr; } .qs-shots { flex-direction: column; align-items: center; } }
+  /* lead sentence for readers on GitHub, hidden in the booklet */
+  .md-only { display: none; }
+</style>
+</head>
+<body>
+{{BODY}}
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "_note": "Von Hand gekürzte Nachbildung echter K2/CFS-Antworten (Moonraker /printer/objects/query, Aufzeichnungen vom 12.12.2026). Alle Kennungen erfunden.",
+  "calm": {
+    "print_stats": { "filename": "teil-a.gcode", "total_duration": 950.7, "print_duration": 903.7, "state": "printing", "message": "", "info": { "total_layer": null, "current_layer": null } },
+    "virtual_sdcard": {
+      "progress": 0.1185, "file_position": 422149, "file_size": 3561280, "layer": 1, "layer_count": 21,
+      "cur_print_data": { "filename": "teil-a.gcode", "metadata": { "estimated_time": 4541, "layer_count": 21, "filament_type": "PLA;PLA",
+        "default_filament_colour": ["", "", "#fff014", "#000000"], "filament_used_g": ["0.00", "0.00", "33.61", "2.63"] } }
+    },
+    "display_status": { "progress": 0.14, "message": null },
+    "extruder": { "temperature": 220.4, "target": 220, "nozzle_diameter": 0.4 },
+    "heater_bed": { "temperature": 50.4, "target": 50 },
+    "box": {
+      "filament": 1, "state": "connect", "auto_refill": 1, "enable": 1,
+      "same_material": [["001001", "072a530", ["T1A"], "PLA"], ["001001", "0ffffff", ["T1B"], "PLA"], ["001001", "0fff014", ["T1C"], "PLA"], ["001001", "0000000", ["T1D"], "PLA"]],
+      "map": { "T1A": "T1A", "T1B": "T1B", "T1C": "T1C", "T1D": "T1D", "T2A": "T2A" },
+      "T1": {
+        "state": "connect", "filament": "D", "temperature": "24", "dry_and_humidity": "44", "filament_detected": "None", "measuring_wheel": -185413.25,
+        "version": "1.5.3", "sn": "TESTSN0001", "mode": "2",
+        "vender": ["unknown", "unknown", "unknown", "unknown"], "remain_len": ["0", "0", "0", "0"],
+        "color_value": ["072a530", "0ffffff", "0fff014", "0000000"], "material_type": ["001001", "001001", "001001", "001001"],
+        "uuid": ["None", "None", "None", "None", "None", "None", "None", "None", "None", "None", "None", "None"],
+        "change_color_num": [-1, -1, "0", "0"], "type": "CFS", "slot_rfid_scrap": "0"
+      },
+      "T2": { "state": "None", "filament": "None", "temperature": "None", "dry_and_humidity": "None", "filament_detected": "None", "measuring_wheel": "None",
+        "version": "-1", "sn": "TESTSN0002", "mode": "-1", "vender": ["-1", "-1", "-1", "-1"], "remain_len": ["-1", "-1", "-1", "-1"],
+        "color_value": ["-1", "-1", "-1", "-1"], "material_type": ["-1", "-1", "-1", "-1"], "uuid": "None", "change_color_num": [-1, -1, -1, -1], "type": "None", "slot_rfid_scrap": "None" },
+      "T3": { "state": "None", "filament": "None", "version": "-1", "material_type": ["-1", "-1", "-1", "-1"], "type": "None" },
+      "T4": { "state": "None", "filament": "None", "version": "-1", "material_type": ["-1", "-1", "-1", "-1"], "type": "None" }
+    }
+  }
+}

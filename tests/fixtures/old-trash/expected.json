@@ -1,0 +1,357 @@
+{
+ "names": {
+  "plain": 1,
+  "full": 2,
+  "runout": 3,
+  "both": 4,
+  "other": 5,
+  "weighed": 6,
+  "twice": 7,
+  "slot": 8
+ },
+ "printer": 2,
+ "trash": [
+  {
+   "key": "print plain",
+   "id": 1
+  },
+  {
+   "key": "print full",
+   "id": 2
+  },
+  {
+   "key": "print runout",
+   "id": 3
+  },
+  {
+   "key": "print both",
+   "id": 4
+  },
+  {
+   "key": "print other",
+   "id": 5
+  },
+  {
+   "key": "print weighed",
+   "id": 6
+  },
+  {
+   "key": "print twice",
+   "id": 7
+  },
+  {
+   "key": "spool both",
+   "id": 8
+  },
+  {
+   "key": "spool other",
+   "id": 9
+  },
+  {
+   "key": "spool slot",
+   "id": 10
+  },
+  {
+   "key": "ams unit",
+   "id": 11
+  },
+  {
+   "key": "location",
+   "id": 12
+  },
+  {
+   "key": "nozzle",
+   "id": 13
+  },
+  {
+   "key": "plate",
+   "id": 14
+  },
+  {
+   "key": "expense",
+   "id": 15
+  },
+  {
+   "key": "project",
+   "id": 16
+  },
+  {
+   "key": "wish",
+   "id": 17
+  }
+ ],
+ "before": {
+  "spools": [
+   {
+    "id": 1,
+    "status": "opened",
+    "remaining_g": 400,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 2,
+    "status": "opened",
+    "remaining_g": 950,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 3,
+    "status": "opened",
+    "remaining_g": 0,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 4,
+    "status": "opened",
+    "remaining_g": 500,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 5,
+    "status": "opened",
+    "remaining_g": 500,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 6,
+    "status": "opened",
+    "remaining_g": 800,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 7,
+    "status": "opened",
+    "remaining_g": 900,
+    "cap_no": null,
+    "ams_unit_id": null,
+    "ams_slot": null,
+    "location": null
+   },
+   {
+    "id": 8,
+    "status": "opened",
+    "remaining_g": 600,
+    "cap_no": 5,
+    "ams_unit_id": 1,
+    "ams_slot": 2,
+    "location": "Box · Slot 2"
+   }
+  ],
+  "items": [
+   {
+    "print_id": 1,
+    "spool_id": 1,
+    "grams": 200,
+    "cost": 5
+   },
+   {
+    "print_id": 2,
+    "spool_id": 2,
+    "grams": 200,
+    "cost": 5
+   },
+   {
+    "print_id": 3,
+    "spool_id": 3,
+    "grams": 100,
+    "cost": 2.5
+   },
+   {
+    "print_id": 4,
+    "spool_id": 4,
+    "grams": 100,
+    "cost": 2.5
+   },
+   {
+    "print_id": 5,
+    "spool_id": 5,
+    "grams": 100,
+    "cost": 2.5
+   },
+   {
+    "print_id": 6,
+    "spool_id": 6,
+    "grams": 200,
+    "cost": 5
+   },
+   {
+    "print_id": 7,
+    "spool_id": 7,
+    "grams": 100,
+    "cost": 2.5
+   },
+   {
+    "print_id": 7,
+    "spool_id": 7,
+    "grams": 150,
+    "cost": 3.75
+   }
+  ],
+  "prints": [
+   {
+    "id": 1,
+    "grams": 200,
+    "cost_material": 5,
+    "project_id": 1
+   },
+   {
+    "id": 2,
+    "grams": 200,
+    "cost_material": 5,
+    "project_id": null
+   },
+   {
+    "id": 3,
+    "grams": 100,
+    "cost_material": 2.5,
+    "project_id": null
+   },
+   {
+    "id": 4,
+    "grams": 100,
+    "cost_material": 2.5,
+    "project_id": null
+   },
+   {
+    "id": 5,
+    "grams": 100,
+    "cost_material": 2.5,
+    "project_id": null
+   },
+   {
+    "id": 6,
+    "grams": 200,
+    "cost_material": 5,
+    "project_id": null
+   },
+   {
+    "id": 7,
+    "grams": 250,
+    "cost_material": 6.25,
+    "project_id": null
+   }
+  ],
+  "usage": [
+   {
+    "spool_id": 1,
+    "month": "2026-11",
+    "grams": -200
+   },
+   {
+    "spool_id": 2,
+    "month": "2026-11",
+    "grams": -200
+   },
+   {
+    "spool_id": 2,
+    "month": "2026-12",
+    "grams": 150
+   },
+   {
+    "spool_id": 3,
+    "month": "2026-11",
+    "grams": -100
+   },
+   {
+    "spool_id": 4,
+    "month": "2026-11",
+    "grams": -100
+   },
+   {
+    "spool_id": 5,
+    "month": "2026-11",
+    "grams": -100
+   },
+   {
+    "spool_id": 6,
+    "month": "2026-11",
+    "grams": -200
+   },
+   {
+    "spool_id": 7,
+    "month": "2026-11",
+    "grams": -250
+   },
+   {
+    "spool_id": 7,
+    "month": "2026-12",
+    "grams": 150
+   }
+  ],
+  "parts": [
+   {
+    "id": 1,
+    "stock": 50
+   }
+  ],
+  "expenses": [
+   {
+    "id": 1,
+    "price": 9.9,
+    "part_id": 1
+   }
+  ],
+  "hotends": [
+   {
+    "id": 1,
+    "name": "Stahl"
+   }
+  ],
+  "plates": [
+   {
+    "id": 1,
+    "name": "Druckplatte"
+   },
+   {
+    "id": 2,
+    "name": "Glatt"
+   }
+  ],
+  "projects": [
+   {
+    "id": 1,
+    "name": "Gewächshaus"
+   }
+  ],
+  "ams_units": [
+   {
+    "id": 1,
+    "name": "Box"
+   },
+   {
+    "id": 2,
+    "name": "Zweitbox"
+   }
+  ],
+  "locations": [
+   {
+    "id": 1,
+    "name": "Regal Nord"
+   }
+  ],
+  "shopping": [
+   {
+    "id": 1,
+    "name": "Schmierfett"
+   }
+  ]
+ }
+}

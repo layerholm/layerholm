@@ -1,0 +1,15 @@
+{
+ "note": "Database version numbers of the English-names work. base = NAMES_VERSION before the work (package 1 took 13). Each package has a reserved number (so five packages can add steps at the same time without a clash) and adds a names-pN.json or values-pN.json file with its first step and raises the number NAMES_VERSION (a plain number in lib/db/names-migration.js, the way back reads it) to at least its own step. A test checks that NAMES_VERSION is not lower than the highest step in use. Never reuse or renumber. The way back (lib/db/names-rollback.js) undoes steps above the version of the old program, highest first.",
+ "base": 12,
+ "packages": {
+  "p1": { "step": 13 },
+  "p2": { "step": 14 },
+  "p3": { "step": 15 },
+  "p4": { "step": 16 },
+  "p5": { "step": 17 },
+  "p6": { "step": 18 },
+    "p7": { "step": 19 },
+    "p8": { "step": 20 },
+    "p9": { "step": 22 }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "note": "Old format of the delete list (delete-list.json, delete-list.before.json, delete-list.log). Entries in this form are read and turned into the new form; the way back (lib/db/delete-list.js deleteListBack) writes it again for a previous version that reads only this form. fields: old field name -> new field name; kinds: old value of the field `art` (new: `kind`) -> new value.",
+ "fields": {
+  "art": "kind",
+  "name_pruefwert": "name_check",
+  "salz": "salt",
+  "pforte_ref": "gateway_ref"
+ },
+ "kinds": {
+  "gast": "guest",
+  "kunde": "customer",
+  "wunsch": "wish"
+ }
+}

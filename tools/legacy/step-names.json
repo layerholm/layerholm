@@ -1,0 +1,10 @@
+{
+ "note": "Old German step names of tools/check.mjs (--only <step>). old -> new. Read by tools/check.mjs.",
+ "steps": {
+  "funktionen": "features",
+  "typ": "types",
+  "namen": "names",
+  "abgleich": "compare",
+  "selbsttest": "selftest"
+ }
+}

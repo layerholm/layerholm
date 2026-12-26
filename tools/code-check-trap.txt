@@ -1,0 +1,103 @@
+function template(name) {
+  const html = `<div class="${name}">}{ ${`inner ${name.length > 2 ? '}' : '{'}`} }`;
+  const more = `
+    Line with } and { and \` and \${ no expression
+    ${(() => { return '}'; })()}
+  `;
+  return html + more;
+}
+const check = (s) => {
+  const re = /[/{]+\/(?:})/g;
+  const divided = s.length / 2 / (1);
+  if (re.test(s)) {
+    for (const z of s) {
+      if (z === '{') {
+        return /}/.test(z);
+      }
+    }
+  }
+  return divided;
+};
+// Comment with { and ( and ` and ${
+/* Block with } and ) and ${ and ` */
+function withComments() { /* { */ return '/*' + "*/" + 1; } // }
+function outer(list) {
+  list.forEach((x) => {
+    if (x) {
+      x.children.map(function (k) {
+        if (k) { if (k.a) { if (k.b) return 1; } }
+      });
+    }
+  });
+}
+class Part extends Object {
+  static async load(x) {
+    try { return x; } catch { return null; } finally { x = 0; }
+  }
+  get name() { return 'a'; }
+  field = () => { return { a: 1 }; };
+}
+const obj = { method(a) { return a; }, 'quoted'(b) { return b; }, own: function () { return 2; }, arrow: async () => { return 3; } };
+function choice(x) {
+  switch (x) {
+    case 1: { if (x) { return 1; } break; }
+    default: return 0;
+  }
+}
+function chain(x) {
+  if (x === 1) { return 1; } else if (x === 2) { return 2; } else { if (x) { return 3; } }
+}
+app.get('/api/x', async (req, res) => { res.end(`}`); });
+function createThing() {
+  const a = 1;
+  const b = 2;
+  const c = 3;
+  const d = 4;
+  const e = 5;
+  const f = 6;
+  const g = 7;
+  const h = 8;
+  const i = 9;
+  const j = 10;
+  const k = 11;
+  const l = 12;
+  const m = 13;
+  const n = 14;
+  const o = 15;
+  const p = 16;
+  const q = 17;
+  const r = 18;
+  const t = 19;
+  const u = 20;
+  const v = 21;
+  const w = 22;
+  function inner() { return a; }
+  return { a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r, t, u, v, w, inner };
+}
+function longTemplate() {
+  return `
+  1 { ${'a'} }
+  2 } ${'b'}
+  3
+  4
+  5
+  6
+  7
+  8
+  9
+  10
+  11
+  12
+  13
+  14
+  15
+  16
+  17
+  18
+  19
+  20
+  21
+  22
+  `;
+}
+const divided = (a, b) => { const x = a / b; const y = (a) / 2; return x / y / 3; };

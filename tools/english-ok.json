@@ -1,0 +1,8 @@
+{
+ "note": "English words that look German to the suspicion patterns in tools/german-all-words.mjs (lower case name parts). Add false suspects here.",
+ "words": [
+  "young",
+  "samsung",
+  "xrechnung"
+ ]
+}

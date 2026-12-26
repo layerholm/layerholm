@@ -1,0 +1,13 @@
+# Old names that stay valid for package 2: kind <TAB> old <TAB> new <TAB> note. Kinds: route, field, env, flag, file, mcp, wire-key, wire-path, header, command.
+field	schluessel	key	key file of the gateway (field name before R32 E1b)
+field	kapsel	capsule	account capsule file: key of the encrypted content per account (before p2)
+value	aus	off	protection level of the guest gateway (app route /api/gateway/access, setting gateway_protection)
+value	zwei_faktor	two_factor	protection level of the guest gateway
+value	starkes_kennwort	strong_password	protection level of the guest gateway
+value	keine	none	protection level without two-factor and without password rule (answer of the gateway)
+value	sperren	block	action of PUT /api/gateway/guests/:id
+value	freigeben	release	action of PUT /api/gateway/guests/:id
+value	verlaengern	extend	action of PUT /api/gateway/guests/:id
+value	dauerhaft	permanent	action of PUT /api/gateway/guests/:id
+value	befristen	limit	action of PUT /api/gateway/guests/:id
+field	alle	all	query parameter of GET /api/gateway/deletion-log (the page sends alle=1 until package 3 moves it)

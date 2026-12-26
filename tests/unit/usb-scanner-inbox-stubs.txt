@@ -1,0 +1,10 @@
+// Source of the fake environment of the goods receipt for usb-scanner.test.mjs (empty draft as on the first open, variety search, messages).
+  let goodsReceiptDraft = { items: [{ kind: 'spool', manufacturer: '', material: '', color: '', weight_g: 1000, qty: 1, price: '', price_mode: 'unit' }] };
+  const $ = () => ({});
+  const goodsReceiptLineQty = (it) => Math.max(1, Math.round(Number(it.qty) || 1));
+  const toast = (m) => __log.push(m);
+  const goodsReceiptSaveDraft = () => __log.push('gemerkt');
+  const goodsReceiptDrawLines = () => {};
+  const scanSortName = (s) => [s.manufacturer, s.material, s.color].filter(Boolean).join(' ');
+  const scanSortForCode = async (c) => __varieties[c] || null;
+  const goodsReceiptNewSpoolLine = (prev = {}) => ({ kind: 'spool', manufacturer: prev.manufacturer || '', material: prev.material || '', color: '', weight_g: 1000, qty: 1, price: '', price_mode: 'unit' });

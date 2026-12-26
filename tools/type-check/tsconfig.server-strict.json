@@ -1,0 +1,7 @@
+{
+  "//": "Second server run with noImplicitAny. Only the files from STRICT in tools/type-check.mjs are counted (core, routes, print costs); the others still have too many untyped parameters.",
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": {
+    "noImplicitAny": true
+  }
+}

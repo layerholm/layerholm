@@ -1,0 +1,19 @@
+{
+ "account": {
+  "name": "chef",
+  "password": "cc52eeff50cd218a35"
+ },
+ "password": "Altes Sicherungspasswort 7",
+ "code": "Y7SE-FMWE-Y8JX-CVYW-TQRJ-GPDM-QG",
+ "night": "layerholm-2026-12-14.tar",
+ "files": [
+  "layerholm-2026-12-14.tar",
+  "layerholm-media-2026-12-14.tar"
+ ],
+ "customer": "Kunde Alpha",
+ "gatewayKey": "cf00cb12d9e8e1b646cef13d130c46f1d519f3d4f38724c40fcee19a266d8b91",
+ "gatewayCapsules": "{\"kapseln\":[\"a\",\"b\"],\"stand\":1}",
+ "photo": "Foto-Inhalt-1",
+ "receipt": "Beleg-Inhalt-1",
+ "plaintextInPackage": false
+}

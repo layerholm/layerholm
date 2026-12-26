@@ -1,0 +1,13 @@
+{
+ "note": "Files under public/ that were renamed: old path -> new path. serveStatic (lib/http/static.js) answers an old path with the new file. Old links, bookmarks and scripts keep working for good.",
+ "pages": { "/lizenz": "/license", "/drittanbieter": "/third-party" },
+ "paths": {
+  "/layerholm-bildmarke.svg": "/layerholm-mark.svg",
+  "/layerholm-bildmarke-dark.svg": "/layerholm-mark-dark.svg",
+  "/layerholm-logo-waagerecht.svg": "/layerholm-logo-horizontal.svg",
+  "/templates/import-rollen.csv": "/templates/import-spools.csv",
+  "/templates/import-kosten.csv": "/templates/import-costs.csv",
+  "/templates/import-drucker.csv": "/templates/import-printers.csv",
+  "/templates/import-drucke.csv": "/templates/import-prints.csv"
+ }
+}

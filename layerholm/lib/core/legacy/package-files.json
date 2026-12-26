@@ -1,0 +1,22 @@
+{
+ "note": "Old names of files in the backup folder and in packages (old -> new). Read by lib/core/package-names.js. The old names stay readable for good; the app writes the new ones; the way back (names-rollback) renames the copies in the backup folder back so that a previous version finds them.",
+ "nightPrefixes": ["druckwerk", "filamentlager"],
+ "completeWords": ["komplett"],
+ "beforePrefixes": {
+  "vorher-rueckweg-": "before-rollback-",
+  "vorher-update-": "before-update-",
+  "vorher-": "before-"
+ },
+ "packageMarkers": {
+  "layerholm-umzug.json": "layerholm-migration.json"
+ },
+ "markerSuffixes": {
+  "names": { "old": ".namen", "new": ".names" },
+  "open": { "old": ".offen", "new": ".pending" }
+ },
+ "kindField": { "old": "art", "mediaKind": "medien" },
+ "oldKinds": { "umzug": "migration", "nacht": "night", "komplett": "complete" },
+ "headers": {
+  "x-paket-passwort": "x-package-password"
+ }
+}

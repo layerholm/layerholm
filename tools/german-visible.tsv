@@ -1,0 +1,644 @@
+# German words that stay because users see or type them. Columns (tab separated): word, file or glob, reason. Read by tools/german-all.mjs.
+druck	layerholm/install.sh	SMB user name of the print share; users type it when they connect the share
+druckdateien	layerholm/install.sh	Name of the SMB share; users see it in the network
+druckdateien	layerholm/public/terms.js	Name of the SMB share in the address the pages show
+aus	layerholm/public/status-light.js	Visible label of the status light card: the lamp is off
+offen	layerholm/public/invoice*.js	Shown label of an invoice state (filter, pill)
+bezahlt	layerholm/public/invoice*.js	Shown label of an invoice state (filter, pill)
+berechnet	layerholm/public/invoice-ledger.js	Shown label of the invoiced sum tile
+offen	layerholm/public/reminder.js	Shown label of a reminder state
+bezahlt	layerholm/public/reminder.js	Shown label of a reminder state
+erledigt	layerholm/public/reminder.js	Shown label of a reminder state
+gesamt	layerholm/public/period.js	Label shown above the numbers when the period is "all"
+eingeladen	layerholm/public/gateway-guests.js	Shown label of a guest state (pill)
+aktiv	layerholm/public/gateway-guests.js	Shown label of a guest state (pill)
+gesperrt	layerholm/public/gateway-guests.js	Shown label of a guest state (pill)
+abgelaufen	layerholm/public/gateway-guests.js	Shown label of a guest state (pill)
+schnellstart	layerholm/public/schnellstart.pdf	File name of the quick start PDF; users download and open it (decision of the owner: PDF names stay German)
+handbuch	layerholm/public/handbuch.pdf	File name of the manual PDF; users download and open it (decision of the owner: PDF names stay German)
+einrichtung	layerholm/public/einrichtung.pdf	File name of the setup PDF; users download and open it (decision of the owner: PDF names stay German)
+vorstellung	layerholm/public/vorstellung.pdf	File name of the introduction PDF; users download and open it (decision of the owner: PDF names stay German)
+schnellstart.pdf	tools/build-booklets.mjs	File name of the shipped PDF copy; users see it (decision of the owner: PDF names stay German)
+handbuch.pdf	tools/build-booklets.mjs	File name of the shipped PDF copy; users see it (decision of the owner: PDF names stay German)
+einrichtung.pdf	tools/build-booklets.mjs	File name of the shipped PDF copy; users see it (decision of the owner: PDF names stay German)
+vorstellung.pdf	tools/build-booklets.mjs	File name of the shipped PDF copy; users see it (decision of the owner: PDF names stay German)
+geplant	layerholm/public/printer.js	Shown tooltip text of the number on the queue tab
+aus	layerholm/public/workshop-tablet.js	Shown text of the camera button on the workshop tablet
+aktiv	layerholm/gateway/public/guest.js	Shown state label on the data access page
+gesperrt	layerholm/gateway/public/guest.js	Shown state label on the data access page
+abgelaufen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+eingeladen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+vorgeschlagen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+eingegangen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+rueckfrage	layerholm/gateway/public/guest.js	Shown state label on the data access page
+angenommen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+fertig	layerholm/gateway/public/guest.js	Shown state label on the data access page
+abholbereit	layerholm/gateway/public/guest.js	Shown state label on the data access page
+abgeholt	layerholm/gateway/public/guest.js	Shown state label on the data access page
+abgelehnt	layerholm/gateway/public/guest.js	Shown state label on the data access page
+zurueckgezogen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+modell	layerholm/gateway/public/guest.js	Shown state label on the data access page
+sauber	layerholm/gateway/public/guest.js	Shown state label on the data access page
+uebersprungen	layerholm/gateway/public/guest.js	Shown state label on the data access page
+fehler	layerholm/gateway/public/guest.js	Shown state label on the data access page
+gedruckt	layerholm/gateway/public/guest-wishes.js	Shown state label on the wish page
+offen	layerholm/gateway/public/guest-wishes.js	Shown state label on the wish page
+wunsch	layerholm/lib/guests/wish-files.js	Tag that users see and search in the model library after importing a wish file
+archiv	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+auftraege	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+auswertung	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+bestellmail	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+bibliothek	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+blick	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+druck	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+drucke	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+drucker	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+duesen	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+eingang	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+einkauf	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+etiketten	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+feuchte	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+inventur	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kalender	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kalibrierung	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kalkulation	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kleinteile	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kosten	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+kunden	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+leerspulen	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+mahnungen	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+platten	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+projekte	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+rechner	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+rechnungen	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+reparaturen	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+rueckblick	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+strom	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+umstieg	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+unkosten	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+warteschlange	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+wartung	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+wuensche	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+zubehoer	layerholm/lib/core/features.js	Hash route of a page; users see it in the address bar
+archiv	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+auftraege	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+auswertung	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+bibliothek	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+drucker	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+einkauf	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+farben	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+hilfe	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+inventur	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+kalender	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+kleinteile	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+kosten	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+kunden	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+lager	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+projekte	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+rechnungen	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+wartung	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+wuensche	layerholm/lib/core/toolbar.js	Hash route of a page; users see it in the address bar
+ALTER	layerholm/lib/**	SQL keyword of ALTER TABLE, not German
+ALTER	tests/**	SQL keyword of ALTER TABLE in test SQL, not German
+gesamt	layerholm/public/period.js	Shown heading word of the period "all"
+angebrochen	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+anschaffung	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+anzahl	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+art	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+auftrag	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+bemerkung	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+beschreibung	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+betrag	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+bett	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+bezeichnung	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+datei	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+datum	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+dauer	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+druck	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+drucke	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+drucke	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+drucker	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+drucker	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+druckzeit	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+duese	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+erfolg	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+fach	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+farbe	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+farbname	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+gekauft	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+gelungen	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+gelungen	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+gewicht	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+gramm	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+groesse	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+hersteller	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+importiert	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+ja	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kategorie	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kaufpreis	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kommentar	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kosten	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kosten	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+kunde	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+lager	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+lagerort	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+lebensdauer	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+leistung	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+marke	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+menge	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+misslungen	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+modell	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+neu	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+notiz	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+ort	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+platz	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+posten	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+preis	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+produkt	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+projekt	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+rolle	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+rollen	layerholm/lib/util/import-export.js	Column head or cell word of the CSV import and export; users see and type it in their files
+rollen	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+sorte	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+strom	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+stueck	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+stunden	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+summe	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+verbrauch	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+zeit	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+zustand	layerholm/lib/util/importer.js	Column head or cell word of the CSV import and export; users see and type it in their files
+entfernen	tests/unit/customer-privacy.test.mjs	Confirmation word the user types to remove a person from the name search
+monatlich	layerholm/public/backup.js	Shown label of the monthly backup interval
+der	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+dieser	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+jeder	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+einer	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+keiner	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+eine	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+diese	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+jede	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+keine	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+welche	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+kein	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+neues	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+beim	layerholm/lib/core/terms.js	German grammar table: it inflects the visible German sentences that name the multicolor unit
+unbekannt	layerholm/lib/core/status.js	Words of the status page that users read
+fehlgeschlagen	layerholm/lib/core/status.js	Words of the status page that users read
+aus	layerholm/lib/core/status.js	Words of the status page that users read
+eintragen.	layerholm/lib/core/status.js	Words of the status page that users read
+aus	layerholm/lib/core/diagnosis.js	Word in the visible message about a printer that is not connected
+bereit	layerholm/lib/core/extra-modules.js	State words of the Home Assistant sensors that users see in Home Assistant
+leer	layerholm/lib/core/extra-modules.js	State words of the Home Assistant sensors that users see in Home Assistant
+kontext	layerholm/lib/core/extra-modules.js	Telegram command word that users type
+keine	layerholm/lib/core/report-text.js	Word in the visible report text for the issue form
+verliehen	layerholm/lib/core/view-visibility.js	Visible label that a view-only user sees instead of the name of the borrower
+Drucker	layerholm/lib/db/schema.js	Visible name of the printer that a new installation creates
+Anmeldung	layerholm/lib/util/log.js	Words of the visible log line "Anmeldung: <name> von <address>"
+von	layerholm/lib/util/log.js	Words of the visible log line "Anmeldung: <name> von <address>"
+DRUCKDATEI	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+DRUCKDATEI_1	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+KENNUNG	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+ORDNER_1	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+ORDNER_2	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+SERIENNUMMER	tests/unit/diagnosis.test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+SERIENNUMMER_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+DRUCKDATEI_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+GERAETENAME_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+ORDNER_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+BENUTZER_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+ZUGANGSCODE_1	tests/diagnosis-test.mjs	Placeholder in the diagnosis file; users and support read it (written by lib/core/diagnosis-redact.js)
+angebot	layerholm/lib/bot/bot.js	Telegram command word that users type
+angebote	layerholm/lib/bot/bot.js	Telegram command word that users type
+bestand	layerholm/lib/bot/bot.js	Telegram command word that users type
+bild	layerholm/lib/bot/bot.js	Telegram command word that users type
+deckel	layerholm/lib/bot/bot.js	Telegram command word that users type
+drucker	layerholm/lib/bot/bot.js	Telegram command word that users type
+einkauf	layerholm/lib/bot/bot.js	Telegram command word that users type
+einkaufszettel	layerholm/lib/bot/bot.js	Telegram command word that users type
+fehler	layerholm/lib/bot/bot.js	Telegram command word that users type
+feuchte	layerholm/lib/bot/bot.js	Telegram command word that users type
+geplant	layerholm/lib/bot/bot.js	Telegram command word that users type
+hilfe	layerholm/lib/bot/bot.js	Telegram command word that users type
+kalibrierung	layerholm/lib/bot/bot.js	Telegram command word that users type
+kamera	layerholm/lib/bot/bot.js	Telegram command word that users type
+kleinteile	layerholm/lib/bot/bot.js	Telegram command word that users type
+knapp	layerholm/lib/bot/bot.js	Telegram command word that users type
+kosten	layerholm/lib/bot/bot.js	Telegram command word that users type
+leer	layerholm/lib/bot/bot.js	Telegram command word that users type
+luftfeuchte	layerholm/lib/bot/bot.js	Telegram command word that users type
+protokoll	layerholm/lib/bot/bot.js	Telegram command word that users type
+rolle	layerholm/lib/bot/bot.js	Telegram command word that users type
+suche	layerholm/lib/bot/bot.js	Telegram command word that users type
+teile	layerholm/lib/bot/bot.js	Telegram command word that users type
+warenkorb	layerholm/lib/bot/bot.js	Telegram command word that users type
+warteschlange	layerholm/lib/bot/bot.js	Telegram command word that users type
+wartung	layerholm/lib/bot/bot.js	Telegram command word that users type
+wuensche	layerholm/lib/bot/bot.js	Telegram command word that users type
+wunsch	layerholm/lib/bot/bot.js	Telegram command word that users type
+wunschzettel	layerholm/lib/bot/bot.js	Telegram command word that users type
+zustand	layerholm/lib/bot/bot.js	Telegram command word that users type
+angebot	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+angebote	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+bestand	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+bild	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+deckel	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+drucker	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+einkauf	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+einkaufszettel	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+fehler	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+feuchte	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+geplant	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+hilfe	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+kalibrierung	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+kamera	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+kleinteile	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+knapp	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+kosten	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+leer	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+luftfeuchte	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+protokoll	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+rolle	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+suche	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+teile	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+warenkorb	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+warteschlange	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+wartung	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+wuensche	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+wunsch	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+wunschzettel	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+zustand	tests/unit/telegram-bot.test.mjs	Telegram command word that users type (test of the command words)
+neu	layerholm/lib/bot/bot-stock.js	Spool state word in the Telegram answer; users read it
+angebrochen	layerholm/lib/bot/bot-stock.js	Spool state word in the Telegram answer; users read it
+leer	layerholm/lib/bot/bot-stock.js	Spool state word in the Telegram answer; users read it
+rechts	layerholm/lib/bot/bot-workshop.js	Text of the Telegram answer about the printer; users read it
+bereit	layerholm/lib/bot/bot-workshop.js	Text of the Telegram answer about the printer; users read it
+viele	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+ich	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+ist	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+der	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+eine	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+gibt	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+und	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+oder	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+mit	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+von	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+fuer	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+auf	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+rolle	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+rollen	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+gramm	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+welche	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+zu	layerholm/lib/bot/bot-ai.js	German stop word of a free-text question; users write their questions in German
+drucker.jpg	layerholm/lib/bot/bot-telegram.js	File name of the camera image the user receives in Telegram
+zeitraffer.mp4	layerholm/lib/bot/bot-telegram.js	File name of the time-lapse video the user receives in Telegram
+zeitraffer.mp4	layerholm/lib/mail/notify.js	File name of the time-lapse video the user receives in Telegram
+kamerabild.jpg	layerholm/lib/mail/notifications.js	File name of the camera image in the notification mail; users see it as attachment
+bild.jpg	layerholm/lib/mail/notify.js	File name of the image the user receives in Telegram
+bild.png	layerholm/lib/mail/notify.js	File name of the image the user receives in Telegram
+druckt	tests/unit/state-label.test.mjs	Printer status word the user sees (test of the status word)
+verbunden	tests/unit/state-label.test.mjs	Printer status word the user sees (test of the status word)
+deutschland	layerholm/lib/billing/invoice-basics.js	Country name that users type into the address of a customer; matched to the country code
+österreich	layerholm/lib/billing/invoice-basics.js	Country name that users type into the address of a customer; matched to the country code
+tschechien	layerholm/lib/billing/invoice-basics.js	Country name that users type into the address of a customer; matched to the country code
+keine	layerholm/lib/billing/invoice-ubl.js	Text of the buyer reference in the e-invoice (XML) when the customer has none; the customer reads it
+xrechnung	layerholm/lib/billing/*.js	XRechnung is the official name of the German e-invoice standard; users see it and choose it in the settings
+kunden.csv	layerholm/lib/util/user-file-names.js	File name of the customer export on the archive target; users open it
+auftraege.csv	layerholm/lib/util/user-file-names.js	File name of the order export on the archive target; users open it
+angelegt	layerholm/lib/billing/receipt-archive-customers.js	Column title of the CSV that users open in a spreadsheet
+bezahlt	layerholm/lib/billing/receipt-archive-customers.js	Column title of the CSV that users open in a spreadsheet
+abgeschlossen	layerholm/lib/billing/receipt-archive-customers.js	Column title of the CSV that users open in a spreadsheet
+ja	layerholm/lib/billing/receipt-archive-customers.js	Cell value (yes) in the CSV that users open in a spreadsheet
+xrechnung	tests/receipt-archive-test.mjs	Official name of the German e-invoice standard XRechnung (the value of the format setting)
+xrechnung	layerholm/lib/mail/routes-mail.js	XRechnung is the official name of the German e-invoice standard; it is the value of the attachment format of the mail routes
+aus	layerholm/lib/ai/llm.js	Shown label of the AI when it is switched off (the setting itself stores the English word)
+xrechnung	tests/receipt-reader-test.mjs	Official name of the German e-invoice standard XRechnung (value of the reader source and the format)
+kunde	tests/unit/customer-privacy.test.mjs	Placeholder [Kunde] the anonymizer writes into free texts; users see it
+bezahlt	layerholm/lib/billing/invoice-payments.js	State text of an invoice that users see in the invoice book and the CSV export
+offen	layerholm/lib/billing/invoice-payments.js	State text of an invoice that users see in the invoice book and the CSV export
+bezahlt	layerholm/public/sales.js	Tile label that the user reads (revenue)
+offen	layerholm/public/sales.js	Tile label that the user reads (open amount)
+xrechnung	layerholm/public/purchase-receipt.js	Key is the name of the file format E-Rechnung (XRechnung), a standard name
+von	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+bestellung	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+datum	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+duese	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+zwischensumme	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+versand	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+gesamt	layerholm/ai/example_order_mail.txt	Example order mail of a German shop for the AI; the text is data (a German mail), not a name
+aus	layerholm/lib/printers/printer-status-text.js	Shown word of the printer connection status (bot answer, diagnosis message); the status value itself is English
+verbinde	layerholm/lib/printers/printer-status-text.js	Shown word of the printer connection status
+verbunden	layerholm/lib/printers/printer-status-text.js	Shown word of the printer connection status
+fehler	layerholm/lib/printers/printer-status-text.js	Shown word of the printer connection status
+abgelehnt	layerholm/lib/printers/printer-status-text.js	Shown word of the printer connection status
+aus	layerholm/public/printer.js	Shown word of a printer connection status without an error text
+fehler	layerholm/public/printer.js	Shown word of a printer connection status without an error text
+abgelehnt	layerholm/public/printer.js	Shown word of a printer connection status without an error text
+unbekannt	layerholm/lib/camera/timelapse.js	Shown in the warning line when the reason of the failed images is missing
+unbekannt	layerholm/lib/power/power.js	Shown in the network scan log line when no user name is known
+unbekannt	layerholm/lib/printing/order-message.js	Shown in the order message when the start time of a job is not exact
+unbekannt	layerholm/lib/inventory/purchasing.js	Shown as the shop name in the supplier history when no shop is stored
+unbekannt	layerholm/lib/inventory/rfid-spools.js	Colour name shown for a spool made from an unknown chip (user data, the user can edit it)
+links	layerholm/lib/printers/hotend-slot.js	Shown name of the left tool slot of a printer with two nozzles
+rechts	layerholm/lib/printers/hotend-slot.js	Shown name of the right tool slot of a printer with two nozzles
+rechts	layerholm/lib/inventory/slot-holder.js	Shown word in the title and file name of a rack clamp (side of the strut)
+links	layerholm/lib/inventory/slot-holder.js	Shown word in the title and file name of a rack clamp (side of the strut)
+mittig	layerholm/lib/inventory/slot-holder.js	Shown word in the title and file name of a rack clamp (position of the plate)
+buendig	layerholm/lib/inventory/slot-holder.js	Shown word in the file name of a rack clamp (position of the plate, no umlaut)
+rechts	layerholm/public/qr-print.js	Shown text of the rack clamp hint (side of the strut)
+links	layerholm/public/qr-print.js	Shown text of the rack clamp hint (side of the strut)
+mittig	layerholm/public/qr-print.js	Shown text of the rack clamp hint (position of the plate)
+verbunden	layerholm/public/wall-display.js	Shown connection state of a printer on the wall display
+erfasst	layerholm/public/empty-spools.js	Shown text of the stored log word "recorded" (empty spool history)
+benutzt	layerholm/public/empty-spools.js	Shown text of the stored log word "used" (empty spool history)
+dazu	layerholm/public/empty-spools.js	Shown text of the stored log word "added" (empty spool history)
+Drucker	layerholm/lib/printers/printer-connections.js	Default names that users see: the extern spool unit "Spule am Drucker" and the printer "Drucker"
+bereit	layerholm/lib/printers/printer-state.js	Shown status words of a printer (STATE_DE)
+druckt	layerholm/lib/printers/printer-state.js	Shown status words of a printer (STATE_DE)
+pausiert	layerholm/lib/printers/printer-state.js	Shown status words of a printer (STATE_DE)
+fertig	layerholm/lib/printers/printer-state.js	Shown status words of a printer (STATE_DE)
+abgebrochen	layerholm/lib/printers/printer-state.js	Shown status words of a printer (STATE_DE)
+fertig	layerholm/lib/printing/orders.js	Shown text of a log line for the owner (job finished or aborted)
+abgebrochen	layerholm/lib/printing/orders.js	Shown text of a log line for the owner (job finished or aborted)
+aus	layerholm/lib/printers/printer-idle.js	Shown text of a log line for the owner (outlet switched on or off)
+druck.gcode.3mf	layerholm/lib/printers/bambu-send.js	Default file name on the printer SD card, users see it on the printer display
+für	layerholm/lib/printing/print-wishes.js	Part of the shown name of a planned print ("Title (für Guest)"), also stored in the name
+sensor.dryer_leistung	tests/ha-outlets-test.mjs	German Home Assistant entity name that the outlet detection must recognise
+ha:sensor.dryer_leistung	tests/ha-outlets-test.mjs	Same entity name as the source label
+Waage	tests/scale-*.mjs	Name of the log area that users see in the change log
+Sicherheit	tests/scale-d2-test.mjs	Name of the log area that users see in the security log
+Geräte	tests/scale-d2-test.mjs	Visible log text
+Schlüssel	tests/scale-d2-test.mjs	Visible log text
+wiegen	tests/scale-rest-test.mjs	Visible log text of the weighing result
+keiner	tests/unit/spool-edit.test.mjs	Visible label text
+leer	layerholm/public/ams-graphic.js	Shown word in the tooltip and the label of an empty spool slot in the AMS graphic
+entfernt	layerholm/public/colors.js	Shown similarity label of a color search hit (colorHitHtml)
+zuordnen	layerholm/public/printer.js	Shown label of the button next to a hotend the printer reports (printerHotendNewButton)
+erkannt	layerholm/public/nozzles.js	Shown text when a reported hotend has no runtime value ("erkannt")
+Betreff	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+Bestelluebersicht	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+HERBST	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+Grau	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+Hartmetall	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+gespart	layerholm/ai/example_order_mail.txt	Word of the German example order mail that the parser must recognise
+oesterreich	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+schweiz	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+liechtenstein	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+belgien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+italien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+daenemark	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+spanien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+griechenland	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+schweden	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+ungarn	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+slowakei	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+slowenien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+kroatien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+rumaenien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+bulgarien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+lettland	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+litauen	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+zypern	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+grossbritannien	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+nordirland	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+kanada	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+tuerkei	layerholm/lib/billing/invoice-basics.js	Country name a user types into an address, recognised for the e-invoice
+storniert	layerholm/lib/billing/invoice-payments.js	Shown label of an invoice state
+rechnungsausgangsbuch.csv	layerholm/lib/util/user-file-names.js	Name of a folder or file in the customer archive that users open
+Kundendaten	layerholm/lib/util/user-file-names.js	Name of a folder or file in the customer archive that users open
+gutschrift	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+stornorechnung	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+rechnungskorrektur	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+nummer	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+gutschriftsbetrag	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+erstattungsbetrag	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+januar	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+juni	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+juli	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+rechnungs-	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+datum	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+belegdatum	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+bestell-	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+kaufdatum	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+auftragsdatum	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+rechnungs	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+beleg	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+kassenbon	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+gutschrifts	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+storno	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+korrektur	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+summe	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+brutto	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+gesamt	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+gesamtpreis	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+netto	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+zwischensumme	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+ohne	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+umsatzsteuer	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+steuer	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+haftungsbeschr	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+konto	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+kunden	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+seite	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+kunde	layerholm/lib/billing/receipt-reader/rules.js	Word printed on German receipts, recognised when a receipt is read
+viel	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+noch	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+einen	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+meine	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+davon	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+welches	layerholm/lib/bot/bot-ai.js	Word of a German question to the bot, ignored in the search
+jedem	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+einem	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+keinem	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+jedes	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+neue	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+welches	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+vom	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+zum	layerholm/lib/core/terms.js	German article or contraction recognised and inflected in shown texts
+Schrank	layerholm/lib/db/backfills.js	Word recognised in location names or shop texts the users wrote
+spulenlos	layerholm/lib/db/backfills.js	Word recognised in location names or shop texts the users wrote
+Anthrazit	layerholm/lib/inventory/filament-templates.js	German colour name shown to users
+filamentmaterial	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+filamentname	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+farbcode	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+farbehex	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+rollengewicht	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+rollengewichtg	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+gewichtg	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+nettogewicht	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+restgewicht	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+restgewichtg	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+verbleibend	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+preiseur	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+kaufdatum	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+gekauftbei	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+rechnungsdatum	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+betrageur	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+lieferant	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+bestellnummer	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+bestellnr	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+rechnungsnummer	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+garantiebis	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+garantie	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+lebensdauerh	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+lebensdauerstunden	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+leistungw	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+gedrucktam	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+materialkosten	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+filamentkosten	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+leer	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+verbraucht	layerholm/lib/util/importer.js	Column header or cell value recognised in a CSV file a user imports
+aufgebraucht	layerholm/public/accessories.js	Shown label or state text on screen
+rechts	layerholm/public/ams-graphic.js	Shown label or state text on screen
+voll	layerholm/public/ams-graphic.js	Shown label or state text on screen
+druckt	layerholm/public/ams.js	Shown label or state text on screen
+fertig	layerholm/public/ams.js	Shown label or state text on screen
+abgebrochen	layerholm/public/ams.js	Shown label or state text on screen
+bereit	layerholm/public/ams.js	Shown label or state text on screen
+getrennt	layerholm/public/ams.js	Shown label or state text on screen
+leer	layerholm/public/ams.js	Shown label or state text on screen
+unbekannt	layerholm/public/ams.js	Shown label or state text on screen
+voll	layerholm/public/ams.js	Shown label or state text on screen
+aus	layerholm/public/backup.js	Shown label or state text on screen
+holz	layerholm/public/basics.js	German colour name recognised in what users type
+weiss	layerholm/public/basics.js	German colour name recognised in what users type
+schwarz	layerholm/public/basics.js	German colour name recognised in what users type
+dunkelgrau	layerholm/public/basics.js	German colour name recognised in what users type
+hellgrau	layerholm/public/basics.js	German colour name recognised in what users type
+grau	layerholm/public/basics.js	German colour name recognised in what users type
+silber	layerholm/public/basics.js	German colour name recognised in what users type
+edelstahl	layerholm/public/basics.js	German colour name recognised in what users type
+kupfer	layerholm/public/basics.js	German colour name recognised in what users type
+verkehrsrot	layerholm/public/basics.js	German colour name recognised in what users type
+lila	layerholm/public/basics.js	German colour name recognised in what users type
+tuerkis	layerholm/public/basics.js	German colour name recognised in what users type
+hellblau	layerholm/public/basics.js	German colour name recognised in what users type
+kleinblau	layerholm/public/basics.js	German colour name recognised in what users type
+dunkelblau	layerholm/public/basics.js	German colour name recognised in what users type
+leuchtgelb	layerholm/public/basics.js	German colour name recognised in what users type
+gelb	layerholm/public/basics.js	German colour name recognised in what users type
+schokobraun	layerholm/public/basics.js	German colour name recognised in what users type
+korrigiert	layerholm/public/empty-spools.js	Shown label or state text on screen
+verkauft	layerholm/public/empty-spools.js	Shown label or state text on screen
+ja	layerholm/public/extra-fields.js	Shown label or state text on screen
+eingeschaltet	layerholm/public/feature-switches.js	Shown label or state text on screen
+ausgeschaltet	layerholm/public/feature-switches.js	Shown label or state text on screen
+eingetragen	layerholm/public/gateway-rebuild.js	Shown label or state text on screen
+rechts	layerholm/public/gfx-ams.js	Shown label or state text on screen
+leer	layerholm/public/gfx.js	Shown label or state text on screen
+leerspule	layerholm/public/help-faq-1.js	Search keyword a user types into the help
+unbekannt	layerholm/public/help.js	Shown label or state text on screen
+heute	layerholm/public/inflow.js	Shown label or state text on screen
+schreiben	layerholm/public/interface.js	Shown label or state text on screen
+lesen	layerholm/public/interface.js	Shown label or state text on screen
+unbekannt	layerholm/public/interface.js	Shown label or state text on screen
+gast	layerholm/public/invitations.js	Part of the guest address that is shown and copied to guests
+storniert	layerholm/public/invoice-ledger.js	Shown label or state text on screen
+kunde	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+ansprechpartner	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+anrede	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+beleg	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+nummer	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+projekt	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+betrag	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+faellig	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+datum	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+firma	layerholm/public/invoice-settings.js	Placeholder users type into mail templates ({word})
+storniert	layerholm/public/invoice.js	Shown label or state text on screen
+brutto	layerholm/public/invoice.js	Shown label or state text on screen
+frei	layerholm/public/labels.js	Shown label or state text on screen
+liegt	layerholm/public/library.js	Shown label or state text on screen
+liegen	layerholm/public/library.js	Shown label or state text on screen
+voll	layerholm/public/locations.js	Shown label or state text on screen
+wartet	layerholm/public/mail.js	Shown label or state text on screen
+fertig	layerholm/public/mail.js	Shown label or state text on screen
+keine	layerholm/public/mail.js	Shown label or state text on screen
+gestern	layerholm/public/more.js	Shown text or file name of the manual that users download
+schnellstart.pdf	layerholm/public/more.js	Shown text or file name of the manual that users download
+handbuch.pdf	layerholm/public/more.js	Shown text or file name of the manual that users download
+einrichtung.pdf	layerholm/public/more.js	Shown text or file name of the manual that users download
+vorstellung.pdf	layerholm/public/more.js	Shown text or file name of the manual that users download
+frei	layerholm/public/nfc.js	Shown label or state text on screen
+vorhanden	layerholm/public/nfc.js	Shown label or state text on screen
+verbaut	layerholm/public/nozzles.js	Shown label or state text on screen
+neu	layerholm/public/offline.js	Shown verb of a change waiting to be sent
+buchen	layerholm/public/offline.js	Shown verb of a change waiting to be sent
+ausgemustert	layerholm/public/plates.js	Shown label or state text on screen
+unbekannt	layerholm/public/print-wishes.js	Shown label or state text on screen
+geschlossen	layerholm/public/printer-drawings.js	Shown label or state text on screen
+leer	layerholm/public/printer.js	Shown label or state text on screen
+leer	layerholm/public/prints.js	Shown label or state text on screen
+automatisch	layerholm/public/projects.js	Shown label or state text on screen
+heute	layerholm/public/projects.js	Shown label or state text on screen
+erledigt	layerholm/public/projects.js	Shown label or state text on screen
+drucker	layerholm/public/purchase-receipt-devices.js	Filler word on receipts, skipped when a device is recognised
+mit	layerholm/public/purchase-receipt-devices.js	Filler word on receipts, skipped when a device is recognised
+und	layerholm/public/purchase-receipt-devices.js	Filler word on receipts, skipped when a device is recognised
+der	layerholm/public/purchase-receipt-devices.js	Filler word on receipts, skipped when a device is recognised
+frei	layerholm/public/qr-print.js	Shown label or state text on screen
+hoch	layerholm/public/queue.js	Shown label or state text on screen
+abgeschlossen	layerholm/public/sales.js	Shown label or state text on screen
+aus	layerholm/public/settings-events.js	Shown label or state text on screen
+medienpaket	layerholm/public/settings-list.js	Word a user types into the backup search
+gefunden	layerholm/public/settings.js	Shown label or state text on screen
+versandfrei	layerholm/public/shopping-list.js	Shown label or state text on screen
+leer	layerholm/public/sort-page.js	Shown label or state text on screen
+keiner	layerholm/public/spool-actions.js	Shown label or state text on screen
+neu	layerholm/public/spool-card.js	Shown label or state text on screen
+aus	layerholm/public/status.js	Shown label or state text on screen
+bezahlt	layerholm/public/stock-basics.js	Shown label or state text on screen
+verbraucht	layerholm/public/stock-list.js	Shown label or state text on screen
+entfernt	layerholm/public/stock-tools.js	Shown label or state text on screen
+schlecht	layerholm/public/stock-tools.js	Shown label or state text on screen
+ja	layerholm/public/stock-tools.js	Shown label or state text on screen
+neu	layerholm/public/stock.js	Shown label or state text on screen
+angebrochen	layerholm/public/stock.js	Shown label or state text on screen
+jetzt	layerholm/public/stock.js	Shown label or state text on screen
+morgen	layerholm/public/stock.js	Shown label or state text on screen
+neu	layerholm/public/stocktaking.js	Shown label or state text on screen
+angebrochen	layerholm/public/stocktaking.js	Shown label or state text on screen
+der	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+dieser	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+jeder	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+jedem	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+einer	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+einem	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+keiner	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+keinem	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+eine	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+diese	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+jede	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+jedes	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+keine	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+kein	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+neue	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+neues	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+welche	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+welches	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+vom	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+beim	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+zum	layerholm/public/terms.js	German article or contraction recognised and inflected in shown texts
+aus	layerholm/public/usage-kind.js	Shown label or state text on screen
+bereit	layerholm/public/wall-display.js	Shown label or state text on screen
+gedruckt	layerholm/public/wish-material.js	Shown label or state text on screen
+offen	layerholm/public/wish-material.js	Shown label or state text on screen
+verbunden	layerholm/public/workshop-tablet.js	Shown label or state text on screen
+einem	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+bestellwert	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+warenwert	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+von	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+kostenlose	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+versand	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+meisten	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+deutschland	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+nach	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+innerhalb	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+deutschlands	layerholm/lib/inventory/prices.js	Word on German shop pages by which shipping costs are recognised
+leer	layerholm/lib/bot/bot-ai.js	Word in the German stock text that the app hands to the AI for its answer
+Vogelhaus	tools/guide-images.mjs	Example project visible in the pictures of the guides
+mit	tools/guide-images.mjs	Part of the example project name visible in the pictures of the guides
+Dach	tools/guide-images.mjs	Part of the example project name visible in the pictures of the guides
+drucker	tools/guide-images.mjs	Telegram command users type, visible in the pictures of the guides
+fremd	tools/windows/folder-rights.ps1	Suffix of a folder put aside (.fremd-<date>), the same the gateway folder gets; users see the folder name
+ja	layerholm/public/form-changes.js	Shown value of a ticked box in the question before an edit overwrites a change made elsewhere
+leer	layerholm/public/form-changes.js	Shown value of an empty field in the question before an edit overwrites a change made elsewhere
+anders	layerholm/public/form-changes.js	Shown instead of a value too long to print in the question before an edit overwrites a change made elsewhere

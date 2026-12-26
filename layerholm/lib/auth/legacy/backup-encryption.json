@@ -1,0 +1,4 @@
+{
+ "note": "The setting backup_encryption keeps the German field names next to the English ones (an echo), so that a previous version never reads the encryption as off. echo: new field -> old field. Read by lib/auth/backup-setting.js. The echo may go together with the previous versions that need it.",
+ "echo": { "enabled": "an", "key": "schluessel", "since": "seit" }
+}

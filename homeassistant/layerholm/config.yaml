@@ -1,0 +1,73 @@
+# Home-Assistant-Add-on „Layerholm“
+# Two ways to the add-on:
+#  1. Through the repository address (add-on store › repositories): Home Assistant fetches the ready-made image `image` (several platforms under one name, no tag).
+#     The tag is always `version`. So: first push the image with this tag to ghcr.io (workflow docker-image.yml, release tag v<version>),
+#     then set `version` here to the same number. Never push another image under an existing tag.
+#  2. From layerholm-ha-addon.tar.gz in the folder /addons/local: the package removes the line `image` and sets its own number (tools/build-packages.mjs),
+#     Home Assistant then builds from the Dockerfile next to it.
+name: Layerholm
+image: ghcr.io/layerholm/layerholm
+version: "0.0.0"
+slug: layerholm
+description: "Werkstatt-App für 3D-Drucker: Filamentlager, Drucker und AMS live, Kosten, Wartung, Warteschlange"
+arch:
+  - aarch64
+  - amd64
+init: false
+# Access to the Home Assistant API through the Supervisor: outlets, PV and sensors then work without an access key of their own
+homeassistant_api: true
+startup: application
+boot: auto
+ports:
+  3000/tcp: 3000
+  8443/tcp: null
+  3100/tcp: null
+ports_description:
+  3000/tcp: Layerholm im Browser (http://<Home-Assistant-IP>:3000)
+  8443/tcp: HTTPS (nur mit Option „https“) fürs Heimnetz, nie ins Internet freigeben
+  3100/tcp: Gast-Pforte (nur mit Option „guest_gateway“), hinter einen HTTPS-Proxy, nie direkt ins Internet
+webui: "http://[HOST]:[PORT:3000]"
+# The Supervisor asks /health and restarts the add-on when the app stops answering (check run 10, BT10-04)
+watchdog: "http://[HOST]:[PORT:3000]/health"
+map:
+  - share:rw
+  - ssl:ro
+# Home Assistant backups without the app's own backups (night/media packages, "state before") and without the
+# virus signatures (the app loads them again) – otherwise every backup would sit once more in every HA backup (6–8 GB after years).
+# Photos, archive and library stay in the HA backup. The database comes in as a clean copy: before every HA backup
+# backup_pre writes it to ha-backup.db; the running file (copied file by file it is often damaged) stays out –
+# check run 9, BT9b-03. After a restore the start takes over the copy (lib/db/database-start.js).
+# The Supervisor checks the patterns right-aligned against the host path (…/<repo>_layerholm/…): so they hang on the add-on folder –
+# "backups/*" alone would also silently leave a library folder called "backups" out of the HA backup (check run 9, BT9c-04).
+backup_pre: node /app/lib/backup/ha-backup.js
+backup_exclude:
+  - "*_layerholm/backups/*"
+  - "*_layerholm/clamav/*"
+  - "*.tmp"
+  - "*_layerholm/layerholm.db"
+  - "*_layerholm/layerholm.db-wal"
+  - "*_layerholm/layerholm.db-shm"
+  # Guest gateway (M7): its data folder (accounts, wishes, files, login log) and the key of the internal connection do not belong in an HA backup;
+  # after a restore the app rebuilds the gateway from its own data ("rebuild gateway"). The capsules of the app stay in.
+  - "*_layerholm/pforte/*"
+  - "*_layerholm/pforte-schluessel.json"
+  - "*_layerholm/gateway-key.json"
+  - "*_layerholm/gateway/*"
+  - "*_layerholm/.layerholm-lock.db"
+environment:
+  DATA_DIR: /data
+  PRINTFILES_DIR: /share/layerholm
+options:
+  https: false
+  guest_gateway: false
+  printfiles_private: false
+  guest_proxy: ""
+  certfile: fullchain.pem
+  keyfile: privkey.pem
+schema:
+  https: bool
+  guest_gateway: bool
+  printfiles_private: bool
+  guest_proxy: str?
+  certfile: str
+  keyfile: str

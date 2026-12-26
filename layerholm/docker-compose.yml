@@ -1,0 +1,114 @@
+# Layerholm with Docker Compose – for NAS (Synology, QNAP, Unraid, TrueNAS), Raspberry Pi, Linux, Docker Desktop
+# Two ways, the same file. Both run with "docker compose" (v2) and with "docker-compose" (v1).
+#
+# Way 1, ready-made image (default): the image ghcr.io/layerholm/layerholm is built at every release on GitHub (Intel/AMD and ARM 64 bit).
+#   You only need this file and the data folder "data" next to it (Docker creates it), no source code.
+#   If you already have a folder "daten": you do not have to rename anything. Enter "./daten:/data" below under volumes.
+#   docker compose pull               fetch the image (at an update, the image of the new version)
+#     docker compose up -d              start
+#   If Docker reports that you have no access, the package is not public yet. Then log in once first:
+#   docker login ghcr.io              user = your GitHub name, password = token with the right read:packages
+#   Pulling the ready-made image has not been tested yet.
+#   The image holds packages under GPL. Licenses and source offer: in the container under /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md (Layerholm itself: /app/LICENSE, MIT).
+#   A fixed version instead of "latest": change the name in the entry "image" below, for example to ghcr.io/layerholm/layerholm:2026.12.30.
+#
+# Way 2, build it yourself: the block "build" below builds the image from the folder layerholm/ (clone of the repository or unpacked layerholm.tar.gz).
+#   Clone:  git clone https://github.com/layerholm/layerholm.git layerholm-source, then cd layerholm-source/layerholm and docker compose up -d --build
+#   Package: unpack layerholm.tar.gz, then cd layerholm and docker compose up -d --build
+#   The build stores the image under the name from "image" and so replaces one fetched before. A later "docker compose pull" replaces it again.
+#
+#     docker compose logs -f            view messages
+#     docker compose down               stop (data stays in the data folder next to this file)
+# Update:
+#     Type "docker tag" only once per new version, before the first pull or --build. When you repeat the update (after an abort, to repair),
+#     leave that line out, otherwise the new version is remembered as the previous one.
+#     Way 1: docker tag ghcr.io/layerholm/layerholm:latest layerholm:vorige            (remember the previous version)
+#          docker compose pull && docker compose up -d
+#   Way 2: unpack the new package (never replace the data folder data or "daten"; check the line under volumes), then
+#                   docker tag ghcr.io/layerholm/layerholm:latest layerholm:vorige
+#          docker compose up -d --build
+#   Instead of "up -d" Compose v2 also has: docker compose up -d --wait --wait-timeout 180   (reports an error if the new version does not become "healthy")
+# Back to the previous version:
+#     docker tag layerholm:vorige ghcr.io/layerholm/layerholm:latest && docker compose up -d --no-build --force-recreate
+#
+# Synology (Container Manager): copy the folder "layerholm" from the package, e.g. to /volume1/docker/layerholm,
+#   The data folder must be in it ("data", included in the package; "daten" if you already have it and the line under volumes says so).
+#   If it is missing, create it in File Station, otherwise Synology reports "Bind mount failed … does not exist".
+#     "Container Manager › Projekt › Erstellen › Pfad" = this folder › "„docker-compose.yml verwenden“" › "Fertig".
+#   Set PUID/PGID below to the numbers of your user (usually 1026 / 100).
+# QNAP (Container Station), Unraid (Compose Manager), TrueNAS SCALE (Apps › Custom App / Compose): the same way,
+#   give the folder with this file.
+services:
+  layerholm:
+    # Way 1: "docker compose pull" fetches this image. The name counts for way 2 as well.
+    image: ghcr.io/layerholm/layerholm:latest
+    # Way 2: only "docker compose up -d --build" builds from here. "pull" and "up -d" build nothing as long as the image exists locally.
+    # build context: this folder (clone as well as package)
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: layerholm
+    restart: unless-stopped
+    stop_grace_period: 30s     # time to close the database cleanly
+    # Limit the log of the container (at most 3 files of 10 MB) – otherwise it grows without limit over the years on the NAS
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # WARNING: NEVER open port 3000 directly to the internet (no port forwarding in the router to this port)!
+    # Behind the Docker network (docker-proxy, Docker Desktop) ALL connections seem to come from the gateway 172.x –
+    # the app then cannot tell that someone accesses "from outside" and cannot protect such access separately.
+    # From outside use a VPN into the home network only. Guests use the guest gateway.
+    ports:
+      - "3000:3000"          # change the left side if 3000 is taken on the NAS, e.g. "3080:3000"
+      # - "3100:3100"          # guest gateway (only with GATEWAY_ENABLED); router: never open 3100, only 443 to the proxy
+    environment:
+      TZ: Europe/Berlin
+      PUID: "1000"             # user/group number for the files in the data folder (Synology usually 1026/100)
+      PGID: "1000"
+      # APP_PASSWORD: "secret"  # optional: extra password protection before the login
+      # DATA_FOLDER_WARNING: "0"  # switches off the warning that /data is not mounted from the host (only for deliberately short-lived test containers)
+      # --- Guest gateway (optional, M5) --------------------------------------------------------------------------------------
+      # Switches on a second, isolated gateway for guests in the same container (print wishes and files from outside).
+      # It runs under its own user, sees only /data/gateway and stays unusable for the internet without an HTTPS proxy in front.
+      # GATEWAY_ENABLED: "1"            # also open port 3100 below and put an HTTPS proxy in front (gateway/HTTPS-GUIDE.md)
+      # GATEWAY_PROXY: "1"            # only when a proxy stands in front; add GATEWAY_COOKIE_SECURE: "1" and GATEWAY_PROXY_ADDRESSES: "<proxy IP>"
+      # GATEWAY_INNER_NETWORKS: "192.168.178.0/24"   # Under Docker every guest counts as "outside" by default (port proxy: all come from the Docker network). Only networks you
+      #                              # enter here count as "inside". Only needed when guests in the home network reach the gateway directly with their real address (network_mode: host).
+    volumes:
+      # Database, backups, photos, archive, library – this folder is everything that must be backed up.
+      # The right side is the path in the container and is always /data (not /daten, not /app/data). The left side is the folder on the host,
+      # which you choose freely: ./data, /volume1/docker/layerholm/data or on Unraid /mnt/user/appdata/layerholm.
+      # The example folder used to be ./daten. If you have it already, rename nothing: replace the line below with "- ./daten:/data".
+      # If it points to ./data although your data is in ./daten, the app starts empty. It then says so on the setup page.
+      # If you mount nothing to /data, the data is lost when the container is created again (the app then warns in the log).
+      - ./data:/data
+      # Optional: put print files into a folder your NAS already shares (instead of the data folder)
+      # - /volume1/3d-printing/printfiles:/data/printfiles   # formerly /data/<old name>; a folder mounted there stays in use (the app creates a link)
+    # Find Bambu printers automatically: the printers announce themselves by broadcast in the home network, which does not
+    # reach the container in the normal Docker network. Entering the printer IP by hand always works. For the automatic
+    # search: switch on the line "network_mode: host" below and remove the block "ports" above (the app is then
+    # reachable directly on port 3000 of the NAS; another port: set PORT under environment).
+    # network_mode: host
+    #
+    # On Linux with a firewall the printers in the home network must be reachable (outgoing: 8883, 990, 322, 6000, 7125, 80).
+    # A reverse proxy of the NAS (e.g. Synology "Login portal › Reverse proxy") in front is no problem; enter its
+    # address then under Settings › Account & users › Access from outside as proxy (the page shows
+    # from which address it is called right now – with a proxy on the NAS itself that is the Docker network).
+
+  # Second option: the gateway in a container of its own (e.g. on another device or in a DMZ). This container
+  # holds only the gateway (GATEWAY_ONLY=1), no access to ./data of the app. Key: you copy sync-key.json from ./gateway-data
+  # once into the data folder of the app and enter GATEWAY_URL (https) and GATEWAY_KEY_FILE there.
+  # guest-gateway:
+  #   image: ghcr.io/layerholm/layerholm:latest   # the same image as above (docker compose pull fetches it)
+  #   container_name: guest-gateway
+  #   restart: unless-stopped
+  #   environment:
+  #     GATEWAY_ONLY: "1"
+  #     GATEWAY_SYNC_HOST: "0.0.0.0"   # only needed when the app fetches from outside; port 3101 speaks only http, the app then demands https:
+  #                                    # so a TLS proxy in front (HTTPS-GUIDE.md, step 2) and never open 3101 in the router
+  #   ports:
+  #     - "3100:3100"
+  #   volumes:
+  #     - ./gateway-data:/data/gateway   # an old mount point /data/<old name> keeps working, the app does not rename it

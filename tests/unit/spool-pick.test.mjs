@@ -1,0 +1,96 @@
+// Suggestion and slot history: which spool fits, which one the printer really used, and how a chain of spools shares a print (pure functions).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rankSpools, pickSpools, sameSort } from '../../layerholm/lib/printing/spool-pick.js';
+import { readHistory, shares, takeovers, wrongSpools, twinOrder } from '../../layerholm/lib/printing/tray-usage.js';
+
+const want = { color: '#ff0000', word: 'red' };
+/** @param {number} id @param {object} [extra] */
+const spool = (id, extra = {}) => ({ id, material: 'PLA', color: 'Red', color_hex: '#ff0000', weight_g: 1000, ...extra });
+/** @param {any} s @param {number} remaining @param {object} [extra] */
+const rated = (s, remaining, extra = {}) => ({ spool: s, score: 9, remaining, slot: true, ...extra });
+/** @param {any[]} list @param {Set<number>} [reported] */
+const best = (list, reported = new Set()) => pickSpools([{ ranked: rankSpools(list, want, reported, 6), want }], reported, 6)[0];
+
+test('B6: a sample waits behind a roll that fits, unless the printer prints from it', () => {
+  const sample = rated(spool(1, { is_sample: 1, weight_g: 50 }), 50), roll = rated(spool(2), 800);
+  assert.equal(best([sample, roll]).best, 2);
+  assert.equal(best([sample, roll], new Set([1])).best, 1);
+  assert.equal(best([rated(spool(1, { weight_g: 40 }), 40), roll]).best, 2, 'a small roll is a sample too');
+  const white = rated(spool(3, { color: 'White', color_hex: '#ffffff' }), 700, { score: 8 });
+  assert.equal(best([sample, white]).best, 1, 'only the sample fits in colour');
+});
+
+test('B2: two filaments of one colour take two slots, a shelf spool is not one', () => {
+  const list = [rated(spool(1), 300), rated(spool(2), 900), rated(spool(3), 100, { slot: false, score: 6 })];
+  const plate = [0, 1].map(() => ({ ranked: rankSpools(list, want, new Set(), 6), want }));
+  assert.deepEqual(pickSpools(plate, new Set(), 6).map((p) => p.best), [1, 2]);
+  const one = [rated(spool(1), 300), rated(spool(3), 100, { slot: false, score: 6 })];
+  assert.deepEqual(pickSpools([0, 1].map(() => ({ ranked: rankSpools(one, want, new Set(), 6), want })), new Set(), 6).map((p) => p.best), [1, 1]);
+});
+
+test('B1: equal slots without a report are a guess, a report settles it', () => {
+  const list = [rated(spool(1), 900), rated(spool(2), 300)];
+  assert.deepEqual(best(list), { best: 2, guess: true });
+  assert.deepEqual(best(list, new Set([1])), { best: 1, guess: false });
+  assert.equal(sameSort(spool(1), spool(2, { material: 'PETG' })), false);
+});
+
+/** Spools 1 to 4, all of one sort except 4 (other colour). */
+const spools = new Map([1, 2, 3].map((id) => [id, spool(id)]).concat([[4, spool(4, { color: 'Blue', color_hex: '#0000ff' })]]));
+/** @param {Array<[number, number, number?]>} steps [percent, spool, slot] */
+const log = (steps) => JSON.stringify(steps.map(([pct, id, slot = id]) => [pct, `0:0:${slot}`, id]));
+/** @param {number} id @param {number} grams @param {number|null} [f] */
+const item = (spoolId, grams, f = 0, id = spoolId) => ({ id, spool_id: spoolId, grams, f });
+
+test('the history: shares of the print per spool, without what was still loaded from before', () => {
+  const h = readHistory(log([[0, 4], [0, 1], [25, 2], [75, 1]]), 100);
+  assert.deepEqual([...h.used.keys()], [1, 2]);
+  assert.equal(h.used.get(1).weight, 50);
+  assert.equal(h.used.get(2).weight, 50);
+  assert.equal(readHistory('broken', 100).used.size, 0);
+});
+
+test('a booked spool the printer never used moves to the one it used', () => {
+  assert.deepEqual(wrongSpools([item(2, 100)], readHistory(log([[0, 1]]), 100), spools), [{ from: 2, to: 1 }]);
+  assert.deepEqual(wrongSpools([item(1, 200), item(2, 50)], readHistory(log([[0, 1]]), 100), spools), [], 'no free spool to move to');
+  assert.deepEqual(wrongSpools([item(1, 200, 0), item(4, 50, 1)], readHistory(log([[0, 1]]), 100), spools), [], 'another colour stays');
+});
+
+test('filaments of one sort: the bigger amount belongs to the slot printed from longer', () => {
+  const h = readHistory(log([[0, 2], [30, 1]]), 100);
+  assert.deepEqual(twinOrder([item(2, 200, 0), item(1, 50, 1)], h, spools), [{ item: 2, to: 1 }, { item: 1, to: 2 }]);
+});
+
+test('takeover: same sort or same slot, chained over three spools; an empty first spool gives what it had', () => {
+  const h = readHistory(log([[0, 1], [40, 2], [60, 3]]), 100);
+  const [chain] = takeovers([item(1, 100)], h, spools);
+  assert.deepEqual(chain, { booked: 1, members: [1, 2, 3] });
+  const got = shares(chain.members, 100, (id) => ({ 1: 30, 2: Infinity, 3: null }[id]), h);
+  assert.deepEqual(got.map((s) => s.grams), [30, 23.3, 46.7]);
+  assert.equal(got[0].ranOut, true);
+  assert.equal(got[1].ranOut, false);
+  const swapped = readHistory(log([[0, 1, 1], [50, 4, 1]]), 100);
+  assert.deepEqual(takeovers([item(1, 100)], swapped, spools), [{ booked: 1, members: [1, 4] }], 'another colour in the same slot');
+  assert.deepEqual(takeovers([item(1, 100)], readHistory(log([[0, 1], [50, 4]]), 100), spools), [], 'another colour in another slot is its own filament');
+});
+
+/** A spool in the unit or holder of another printer. @param {number} id @param {number} remaining */
+const away = (id, remaining) => rated(spool(id, { ams_unit_id: 9 }), remaining, { slot: false, away: true, score: 10 });
+/** A spool on the shelf. @param {number} id @param {number} remaining */
+const shelf = (id, remaining) => rated(spool(id), remaining, { slot: false, score: 9 });
+
+test('a spool in another printer is never picked; with exactly one other fitting spool that one is', () => {
+  assert.equal(best([away(1, 100), shelf(2, 900)]).best, 2, 'the higher points of the foreign one do not count');
+  assert.equal(best([away(1, 100)]).best, null, 'only the foreign one fits');
+  assert.equal(best([away(1, 100), shelf(2, 900), shelf(3, 500)]).best, null, 'several others: not certain');
+  assert.equal(best([away(1, 100), rated(spool(2), 900, { score: 12 }), shelf(3, 500)]).best, 2, 'a slot of the printing printer stays certain');
+  assert.equal(rankSpools([away(1, 100), shelf(2, 900)], want, new Set(), 6)[1].spool.id, 1, 'listed behind, still there to choose by hand');
+});
+
+test('an empty roll comes behind all others, unless the printer prints from it', () => {
+  const empty = rated(spool(1), 0), full = rated(spool(2), 1000, { score: 7 });
+  assert.equal(best([empty, full]).best, 2);
+  assert.equal(best([empty, full], new Set([1])).best, 1);
+  assert.equal(rankSpools([empty, away(3, 500), shelf(2, 900)], want, new Set(), 6).at(-1).spool.id, 1);
+});

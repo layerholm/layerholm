@@ -1,0 +1,47 @@
+{
+ "reportKeys": {
+  "zeit": "time",
+  "grund": "reason",
+  "am": "at",
+  "konten": "accounts",
+  "angelegt": "created",
+  "vorhanden": "existing",
+  "uebersprungen_geloescht": "skipped_deleted",
+  "ohne_app_konto": "without_app_account",
+  "in_pforte_geloescht": "deleted_in_gateway",
+  "geloescht_nachgeholt": "deletions_caught_up",
+  "verwaist_geloescht": "orphans_deleted",
+  "eintraege_nachgetragen": "entries_added",
+  "einladungen": "invitations",
+  "zurueck": "restored",
+  "ohne_link": "without_link",
+  "wuensche": "wishes",
+  "zurueckgeschickt": "sent_back",
+  "nachrichten": "messages",
+  "zu_alt": "too_old",
+  "abweichungen": "deviations",
+  "dauer_ms": "duration_ms"
+ },
+ "deletionCounters": {
+  "wuensche_geloescht": "wishes_deleted",
+  "wuensche_anonymisiert": "wishes_anonymized",
+  "schon_vorher": "already_gone",
+  "konto": "account",
+  "sitzungen": "sessions",
+  "konten": "accounts",
+  "wuensche": "wishes",
+  "dateien": "files",
+  "fotos": "photos",
+  "nachrichten": "messages",
+  "einladungen": "invitations"
+ },
+ "protection": {
+  "aus": "off",
+  "zwei_faktor": "two_factor",
+  "starkes_kennwort": "strong_password",
+  "keine": "none"
+ },
+ "prefixes": {
+  "abgelehnt:": "rejected:"
+ }
+}

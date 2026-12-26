@@ -1,0 +1,5 @@
+{
+ "note": "Photos of finished prints saved before the English names: <wish>-fertig.jpg|png, in the column foto_fertig of older databases. Read and deleted by the app; written only by the way back (lib/db/files-back.js).",
+ "suffixBefore": "fertig",
+ "columnBefore": "foto_fertig"
+}

@@ -1,0 +1,48 @@
+# Zentrale Tabelle alt -> neu für API-Pfade (R32 Stufe 2b). Tabulator getrennt: alter Bereich, neuer Bereich, Unterpfade, Dauer.
+# Bereich = erster Pfadteil hinter /api/. Unterpfade = alt=neu, durch Semikolon getrennt; sie gelten an jeder Stelle hinter dem Bereich
+# (Zahlen und Kennungen bleiben unberührt). Ein Bereich ohne Umbenennung steht mit gleichem Namen alt und neu da.
+# Dauer: permanent = Dritte können den alten Pfad nutzen (Dokumentation, API-Schlüssel, Skripte, Lesezeichen, Etiketten), er bleibt;
+#        transition = nur der eigene Browser-Code nutzte ihn; er gilt weiter, bis Stufe 3 etwas anderes beschließt.
+# Gelesen von lib/http/api-aliases.js (Eingang in lib/http/request-chain.js) und tests/unit/api-aliases.test.mjs.
+# Nicht hier: /api/v1 (Spoolman), /api/scale, /api/spooltag (Waage und Chip-Leser), /sync (Abgleich), Gast-Seiten der Pforte und /api/auth
+#   (auskunft, konto-loeschen und rechtstexte gibt es seit M9 nur noch in der Pforte, dort mit eigenen Namen).
+public	public	auftrag=order	transition
+alerts	alerts	speicher=storage	transition
+belegarchiv	receipt-archive		transition
+blick	glance		transition
+diagnose	diagnosis	abbrechen=cancel;datei=file	transition
+druckplus	printplus	modelle=models;galerie=gallery;profil=profile;statistik=stats;uebersicht=overview	transition
+emptyspools	emptyspools	abgang=outflow	transition
+etikettendrucker	label-printers	drucken=print	transition
+export	export	drucke.csv=prints.csv;kosten.csv=costs.csv;lager.csv=stock.csv	permanent
+farbtabelle	color-table		transition
+inventur	stocktaking		transition
+kaufbeleg	purchase-receipts	auslesen=parse;beleg=receipt;datei=file	transition
+ki	ai		transition
+komfort	comfort	bericht=report;etikett=label;leiste=tabbar;startseite=startpage;alles.zip=all.zip	permanent
+labels	labels	anlegen=create;bogen.html=sheet.html;deckel.3mf=cap.3mf;etikett.svg=label.svg;fach.3mf=compartment.3mf;muster.3mf=sample.3mf;teil.svg=part.svg	permanent
+lagerplus	stockplus	aufraeumen=tidy;charge=batch;preise=prices;reste=remnants;sorte=sort;sorten=sorts;vergleich=compare;verliehen=lent	transition
+library	library	neu=new	transition
+mail	mail	beleg=receipt	transition
+pforte	gateway	gaeste=guests;katalog=catalog;vorschau=preview;loeschprotokoll=deletion-log;neuaufbau=rebuild;notfall=emergency;zugang=access;wunsch=wish;abholung=pickup;foto=photo	transition
+power	power	ha-steckdosen=ha-outlets	transition
+printer	printer	amsfach=ams-slot;amsoffen=ams-open;verbleib=remaining	transition
+purchases	purchases	zulauf=inflow	transition
+rechnung	invoices	gutschrift=credit-note;mahnung=reminder;mahnungen=reminders;mahnliste=reminder-list;storno=cancel;zahlung=payment;angebot=quote;auswahl=selection;buch=ledger;buch.csv=ledger.csv;offen=open;projekt=project;pruefen=check;steuerart=tax-mode	permanent
+reparatur	repairs	teil=part	transition
+rueckverfolgung	traceback		transition
+schnittstelle	interface		permanent
+sicherheit	safety	notaus=emergency-stop;rauch=smoke;trockner=dryer	transition
+sicherung	backup-plan	komplett=full;schaetzen=estimate;platz=space;verschluesselung=encryption;verschluesselung-einrichten=encryption-setup;verschluesselung-aendern=encryption-change;verschluesselung-pruefen=encryption-check;verschluesselung-code-setzen=encryption-code-set;verschluesselung-code-neu=encryption-code-new;verschluesselung-aus=encryption-off	transition
+sorte	sort-card	liste=list;von=from	transition
+status	status	kamera=camera;virenscan=virus-scan	transition
+storage	storage	dateien=files	transition
+teilrollen	partial-spools		transition
+umzug	migration	ha-kopie=ha-copy;einspielen=restore;liste=list;stand=state	permanent
+unkosten	overhead_contributions		transition
+verkauf	sales	dsgvo=gdpr;jahr.csv=year.csv;namen=names;kalender=calendar;tag=day;kunden=customers;personen=people;jahre=years;tafel=board	permanent
+waskostet	what-costs	datei=file;optionen=options	transition
+wishes	wishes	auskunft=data-info;termin=appointment;projekt=project;rueckfrage=question;druckdatei=printfile;foto=photo	transition
+zeitraffer	timelapse		transition
+zubehoer	accessories	bestand=stock;entnahme=withdrawal;zusammenlegen=merge	transition
+zusatzfelder	extra-fields		transition

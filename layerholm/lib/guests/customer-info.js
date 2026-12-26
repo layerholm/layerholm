@@ -1,0 +1,135 @@
+// Disclosure under Art. 15 GDPR – the parts not in the customer table: payments, reminders, the recipient frozen on every document
+// and the mails sent to the customer (from the log). Audit run 8, K8-04: these were missing before.
+// Also the work for their projects (prints, queue, quote photos) and every other place that still names them (trash, log, waiting messages).
+
+/** at most this many "E-Mail" log lines go into the disclosure */
+const MAILS_MAX = 500;
+
+import { docTypeGerman } from '../billing/invoice-basics.js';
+import { customerPattern, trashEntriesOf } from '../billing/customer-traces.js';
+
+/** Read document data (JSON); broken or old documents without data yield {}. @param {string|null} text @returns {Record<string, any>} */
+function receiptData(text) {
+  try { return JSON.parse(String(text || '{}')) || {}; } catch { return {}; }
+}
+
+/**
+ * Recipient as shown on the document (frozen at creation) – filled-in fields only.
+ * @param {Record<string, any>} data document data
+ * @returns {Record<string, any>|null}
+ */
+function receiptRecipient(data) {
+  const to = data && typeof data.to === 'object' && data.to ? data.to : null;
+  if (!to) return null;
+  const filled = Object.entries(to).filter(([k, v]) => k !== 'customer_id' && v != null && v !== '' && typeof v !== 'object');
+  return filled.length ? Object.fromEntries(filled) : null;
+}
+
+/**
+ * Documents of the customer with header data and frozen recipient.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id customer
+ * @returns {Array<Record<string, any>>}
+ */
+export function infoReceipts(db, id) {
+  const rows = db.prepare('SELECT no, type, date, total, due_date, data FROM invoices WHERE customer_id = ? AND is_test IS NOT 1 ORDER BY date, id').all(id);
+  return rows.map((r) => ({ number: r.no, kind: docTypeGerman(r.type), date: r.date, amount: r.total, due: r.due_date || null,
+    recipient: receiptRecipient(receiptData(r.data)) }));
+}
+
+/**
+ * Payments for the customer's documents.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id customer
+ * @returns {Array<Record<string, any>>}
+ */
+export function infoPayments(db, id) {
+  return db.prepare(`SELECT i.no AS receipt, p.date AS date, p.amount AS amount, p.method AS kind, p.note AS note FROM payments p
+    JOIN invoices i ON i.id = p.invoice_id WHERE i.customer_id = ? AND i.is_test IS NOT 1 ORDER BY p.date, p.id`).all(id)
+    .map((z) => ({ receipt: z.receipt, date: z.date, amount: z.amount, kind: z.kind || null, note: z.note || null }));
+}
+
+/**
+ * Reminders for the customer's documents (without the table, if reminders were never enabled).
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id customer
+ * @returns {Array<Record<string, any>>}
+ */
+export function infoDunnings(db, id) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'dunnings'").get()) return [];
+  return db.prepare(`SELECT i.no AS receipt, d.level, d.date, d.pay_until, d.fee,
+    d.open_amount, d.text FROM dunnings d JOIN invoices i ON i.id = d.invoice_id WHERE i.customer_id = ? AND i.is_test IS NOT 1 ORDER BY d.date, d.id`).all(id)
+    .map((m) => ({ ...m, text: m.text || null }));
+}
+
+/**
+ * Mails sent to the customer's addresses (customer card and document recipient), from the log (area "E-Mail").
+ * The log is trimmed after a while – older mails are then no longer in it.
+ * @param {import('../core/types.js').Db} db
+ * @param {string[]} addresses mail addresses
+ * @returns {Array<{ time: string, text: string, sender: string|null }>}
+ */
+export function infoMails(db, addresses) {
+  const small = [...new Set(addresses.map((a) => String(a || '').trim().toLowerCase()).filter((a) => a.includes('@')))];
+  if (!small.length) return [];
+  const condition = small.map(() => 'instr(lower(text), ?) > 0').join(' OR ');
+  return db.prepare(`SELECT ts AS time, text, user AS sender FROM app_log WHERE area = 'E-Mail' AND (${condition}) ORDER BY ts LIMIT ${MAILS_MAX}`)
+    .all(...small).map((m) => ({ time: m.time, text: m.text, sender: m.sender || null }));
+}
+
+/**
+ * All mail addresses of the customer: customer card and frozen on documents.
+ * @param {Record<string, any>} customer
+ * @param {Array<Record<string, any>>} receipts from infoReceipts
+ * @returns {string[]}
+ */
+export function customersAddresses(customer, receipts) {
+  return [customer.email, ...receipts.map((b) => b.recipient && b.recipient.email)].filter(Boolean).map(String);
+}
+
+/**
+ * Rows of a table for the projects; without the table none.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} table fixed name
+ * @param {number[]} ids projects
+ * @returns {Array<Record<string, any>>}
+ */
+function projectRows(db, table, ids) {
+  if (!ids.length || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) return [];
+  return db.prepare(`SELECT * FROM ${table} WHERE project_id IN (${ids.map(() => '?').join(', ')}) ORDER BY id`).all(...ids);
+}
+/** Only the filled columns of a row (optional columns may not exist). @param {Record<string, any>} row @param {string[]} keys @returns {Record<string, any>} */
+const filled = (row, keys) => Object.fromEntries(keys.filter((k) => row[k] != null && row[k] !== '').map((k) => [k, row[k]]));
+
+/**
+ * Prints, queue entries and quote photos of the customer's projects, without internal calculation.
+ * @param {import('../core/types.js').Db} db
+ * @param {number[]} ids projects, deleted ones too
+ * @returns {{ prints: object[], queue: object[], quote_photos: { count: number, photos: object[] } }}
+ */
+export function infoWork(db, ids) {
+  const prints = projectRows(db, 'prints', ids)
+    .map((r) => filled(r, ['name', 'date', 'grams', 'duration_s', 'person', 'notes', 'file_name', 'photo', 'timelapse']));
+  const queue = projectRows(db, 'planned_prints', ids).map((r) => filled(r, ['name', 'created_at', 'qty', 'done', 'file', 'hints']));
+  const photos = projectRows(db, 'quote_photos', ids).map((r) => filled(r, ['caption', 'created_at', 'bytes']));
+  return { prints, queue, quote_photos: { count: photos.length, photos } };
+}
+
+/**
+ * Entries in the trash, the log and the waiting messages that belong to the customer.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} customer
+ * @param {number[]} ids projects, deleted ones too
+ * @returns {{ trash: object[], log: object[] }}
+ */
+export function infoTraces(db, customer, ids) {
+  const trash = trashEntriesOf(db, new Set(ids)).map((z) => ({ deleted_at: z.created_at, kind: z.kind, label: z.label || null }));
+  const pattern = customerPattern(db, customer);
+  const log = [];
+  for (const [table, column] of [['app_log', 'text'], ['notify_queue', 'msg']]) {
+    if (!pattern || !db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) continue;
+    const rows = db.prepare(`SELECT ts AS time, ${column} AS text FROM ${table} ORDER BY ts`).all();
+    log.push(...rows.filter((r) => String(r.text ?? '').search(pattern) >= 0).map((r) => ({ time: r.time, text: r.text })));
+  }
+  return { trash, log };
+}

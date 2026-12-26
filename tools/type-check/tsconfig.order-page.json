@@ -1,0 +1,5 @@
+{
+  "//": "Type check of public/order.js: its own page (order.html) without the scripts from index.html, so its own global namespace (own prefix). Same strictness as tsconfig.browser.json. Usage: node tools/type-check.mjs --only browser",
+  "extends": "./tsconfig.browser.json",
+  "files": ["../../layerholm/public/order.js"]
+}

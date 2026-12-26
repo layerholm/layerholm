@@ -1,0 +1,4 @@
+{
+ "note": "Start of API keys created by earlier versions. The keys stay valid (scale, Home Assistant, MCP, scripts): only the SHA-256 of the whole key is stored, so the app cannot rewrite them. Read by lib/util/api-key-format.js.",
+ "old": ["ds_"]
+}

@@ -1,0 +1,7 @@
+{
+ "step": "p1",
+ "values": [
+  { "table": "wish_messages", "column": "sender", "map": { "gast": "guest", "werkstatt": "workshop" } },
+  { "table": "wish_messages", "column": "kind", "map": { "frage": "question", "aenderung": "change" } }
+ ]
+}

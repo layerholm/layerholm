@@ -1,0 +1,23 @@
+{
+  "//": "Type check of the server files via JSDoc (no build, nothing is produced). Usage: node tools/type-check.mjs",
+  "///": "Stand: strict an, außer noImplicitAny (rund 3700 untypisierte Parameter), strictNullChecks (rund 300 Stellen) und useUnknownInCatchVariables (rund 130 catch-Blöcke) – das sind die nächsten Stufen.",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "useUnknownInCatchVariables": false,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2023",
+    "lib": ["es2023"],
+    "types": ["node"],
+    "skipLibCheck": true
+  },
+  "include": ["../../layerholm/server.js", "../../layerholm/lib/**/*.js", "../../layerholm/gateway/**/*.js"],
+  "exclude": ["../../layerholm/gateway/public/**"]
+}

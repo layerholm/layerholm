@@ -1,0 +1,52 @@
+# runtime data: database (with access codes, password hashes), backups, print files, photos
+layerholm/data/
+# runtime data of the guest gateway: signing key between app and gateway, gateway.env (formerly "pforte.env"), database
+layerholm/gateway/data/
+sync-key.json
+sync-schluessel.json
+pforte.env
+gateway.env
+*.db
+# exception: pure test data for the test "restore an old backup"
+!tests/fixtures/old-state/ha-backup.db
+!tests/fixtures/old-state/names-old.db
+*.db-shm
+*.db-wal
+.env
+# built packages and generated files
+# report of tools/global-names.mjs (R12: generated, not in git)
+/tools/global-names.md
+*.tar.gz
+/proxmox-install.sh
+/proxmox-installieren.sh
+Layerholm-Setup.exe
+*.img.xz
+booklets/*.pdf
+result.json
+*.part
+# Python and Node leftovers
+__pycache__/
+*.pyc
+node_modules/
+# local tool settings
+.claude/
+# created when packages are built (date + commit)
+layerholm/VERSION
+.build-addon/
+.build-main/
+
+layerholm/installation.json
+# own, private data (e.g. purchases) and local drafts – do not publish
+/privat/
+/booklets/migration-content.html
+/booklets/Layerholm-Umstieg.*
+/entwurf-*.svg
+/qr-etiketten-vorschau.svg
+/bau.log
+/win-bau.log
+/CLAUDE.local.md
+# booklets: the source is docs/*.md, the HTML version is built by tools/build-booklets.mjs
+/booklets/Layerholm-Schnellstart.html
+/booklets/Layerholm-Handbuch.html
+/booklets/Layerholm-Einrichtung.html
+/booklets/Layerholm-Vorstellung.html

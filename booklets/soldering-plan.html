@@ -1,0 +1,198 @@
+<!doctype html>
+<!-- Source of scale/soldering-plan.pdf. Build: node tools/build-booklets.mjs --pdf -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Lötplan Filamentwaage</title>
+<style>
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  body { font: 10pt/1.45 "Segoe UI", Arial, sans-serif; color: #1d2427; margin: 0; }
+  h1 { font-size: 20pt; margin: 0 0 2mm; }
+  h2 { font-size: 13pt; border-bottom: 2px solid #1d2427; padding-bottom: 1mm; margin: 6mm 0 3mm; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 4mm 0 2mm; break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 3mm; }
+  th, td { border: 1px solid #c8cfd3; padding: 1.5mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #f0f3f4; }
+  tr, table, .keep { break-inside: avoid; }
+  .note { border-left: 4px solid #2e7d32; background: #e8f4ea; padding: 2mm 4mm; margin: 3mm 0; break-inside: avoid; }
+  .warn { border-left-color: #d99a00; background: #fff4d6; }
+  .muted { color: #5d686e; }
+  ol, ul { padding-left: 6mm; }
+  li { margin-bottom: 1mm; }
+  .dot { display: inline-block; width: 3mm; height: 3mm; border: 1px solid #555; margin-right: 1.5mm; }
+  svg { width: 100%; height: auto; break-inside: avoid; font-family: "Segoe UI", Arial, sans-serif; }
+</style>
+</head>
+<body>
+<h1>Lötplan Filamentwaage</h1>
+<p class="muted">Für die Layerholm-Waage, Stand Dezember 2026. Die Bauanleitung steht in der Datei BUILD.md und in der App unter <i>Mehr › Waage selbst bauen</i>.</p>
+<div class="note warn"><b>Vor dem Löten:</b> Miss die Erweiterungs-Buchse aus (Abschnitt 3). Einer ihrer vier Pins hat keinen Aufdruck.</div>
+
+<h2>1. Teile</h2>
+<table>
+  <tr><th>#</th><th>Teil</th><th>Aufgabe in der Waage</th></tr>
+  <tr><td>A</td><td><b>Elegoo ESP32 2,8″ Touch-Display</b> (E32R28T: ESP32-WROOM-32E, ILI9341, 240 × 320, USB-C)</td><td>Rechner und Anzeige in einem. Strom kommt über USB-C.</td></tr>
+  <tr><td>B</td><td><b>HX711-Modul</b> (Verstärker für die Wägezelle)</td><td>Misst die kleine Spannung der Wägezelle</td></tr>
+  <tr><td>C</td><td><b>Wägezelle 10 kg</b> (Balken, 4 Drähte)</td><td>Trägt die Spule</td></tr>
+  <tr><td>D</td><td><b>PN532 NFC-Modul V3</b></td><td>Liest NTAG-Aufkleber und andere Chips</td></tr>
+  <tr><td>E</td><td>NTAG215-Aufkleber 25 mm</td><td>Kommen auf die Rollen, du lötest sie nicht</td></tr>
+  <tr><td>F</td><td>Dupont-Kabel 20 cm</td><td>Passen auf HX711 und PN532. Für den Probeaufbau und als Litzenvorrat. An die Buchsen des Displays passen sie nicht.</td></tr>
+</table>
+<p>Dazu brauchst du zwei 4-polige Kabel mit 1,25-mm-Stecker (beim Display dabei), Schrumpfschlauch 2 bis 3 mm, etwas Litze 0,14 mm² (26 AWG) in mehreren Farben und ein USB-Netzteil 5 V / 2 A mit USB-A-auf-C-Kabel. Ein reines USB-C-Ladegerät mit C-auf-C-Kabel kann dunkel bleiben.</p>
+
+<h2>2. Grundsätze</h2>
+<ul>
+  <li><b>Alles läuft mit 3,3 V.</b> HX711 und PN532 bekommen ihren Strom vom 3,3-V-Pin des Display-Boards, <b>nie von 5 V</b>. Die Eingänge des ESP32 vertragen keine 5 V.</li>
+  <li>Du lötest nur an HX711, Wägezelle, PN532 und an den Enden der 1,25-mm-Kabel. <b>Am Display-Board selbst lötest du nichts.</b></li>
+  <li><b>Steck keine microSD-Karte ein.</b> Die Erweiterungs-Buchse teilt sich Leitungen mit dem Kartensteckplatz.</li>
+  <li>Der PN532 läuft über I²C. So reichen die beiden 4-poligen Buchsen für NFC und Waage.</li>
+</ul>
+
+<div class="keep">
+<h2>3. Anschlüsse am Display-Board (E32R28T)</h2>
+<p>Die Belegung stammt aus dem Schaltplan des Herstellers (lcdwiki.com, E32R28T). Sie steht auch auf der Rückseite des Boards.</p>
+<table>
+  <tr><th>Buchse am Board</th><th>Pin</th><th>Signal</th><th>Verwendung</th></tr>
+  <tr><td rowspan="4"><b>SPI-Buchse</b> (1,25 mm, 4-polig)</td><td>1</td><td>IO23 (MOSI)</td><td>PN532 SDA</td></tr>
+  <tr><td>2</td><td>IO19 (MISO)</td><td>HX711 DT (DOUT)</td></tr>
+  <tr><td>3</td><td>IO18 (CLK)</td><td>PN532 SCL</td></tr>
+  <tr><td>4</td><td>IO27 (CS)</td><td>HX711 SCK</td></tr>
+  <tr><td rowspan="3"><b>Erweiterung</b> (neben dem ESP32-Modul)</td><td></td><td>3,3 V</td><td>Strom für HX711 und PN532</td></tr>
+  <tr><td></td><td>IO35</td><td>frei</td></tr>
+  <tr><td></td><td>GND</td><td>Masse für HX711 und PN532</td></tr>
+  <tr><td>UART (linker Rand)</td><td></td><td>5 V, GND, TXD, RXD</td><td><b>Nicht belegen.</b> Sie führt 5 V.</td></tr>
+  <tr><td>Lautsprecher, Akku</td><td></td><td></td><td>Nicht belegen</td></tr>
+</table>
+</div>
+<div class="note">
+<p>Leg das Board mit der Rückseite nach oben und der USB-C-Buchse oben hin. Dann gilt:</p>
+<ul>
+  <li>Rechter Rand, von oben: SPEAKER (2-polig), SPI (4-polig), Erweiterung.</li>
+  <li>SPI-Buchse, Aufdruck von oben: IO27, IO18, IO19, IO23.</li>
+  <li>Erweiterungs-Buchse, Aufdruck von oben: GND, IO35, 3,3 V. Sie hat 4 Pins, einer hat keinen Aufdruck. Er bleibt frei.</li>
+  <li>Linker Rand: BAT und UART. <b>Die UART-Buchse führt 5 V</b> und bleibt frei.</li>
+</ul>
+<p><b>Die Farben der fertigen Kabel bedeuten nichts.</b> Beim beiliegenden Kabel kann Rot an der SPI-Buchse ein Signal sein. Steck das Kabel ein (es passt nur in einer Richtung), verfolge jede Ader bis zu ihrem Aufdruck am Board und beschrifte sie mit Klebeband. Erst danach ziehst du das Kabel wieder ab und lötest.</p>
+</div>
+<div class="note warn"><b>Erweiterungs-Buchse ausmessen (etwa 5 Minuten):</b>
+<ol>
+  <li>Steck das Kabel in die Erweiterungs-Buchse. Nummeriere die vier Adern von der Seite mit „GND“ aus: 1, 2, 3, 4.</li>
+  <li><b>Ohne Strom</b>, Multimeter auf Durchgang: Halt eine Spitze an das Metallgehäuse der USB-C-Buchse (das ist GND), die andere nacheinander an die vier Adern. <b>Die Ader, die piept, ist GND.</b></li>
+  <li>Steck USB an, Multimeter auf Gleichspannung (20 V): Schwarze Spitze an GND, rote nacheinander an die anderen drei Adern. <b>Die Ader mit 3,2 bis 3,4 V ist 3,3 V.</b> Zeigt eine Ader etwa 5 V, nutz sie nicht und prüf, ob du die richtige Buchse erwischt hast.</li>
+  <li>Schreib das Ergebnis an die Adern (GND, 3,3 V, IO35, frei). Zieh USB wieder ab.</li>
+</ol></div>
+
+<h2>4. Verdrahtung</h2>
+<h3>4a. Wägezelle an HX711 (4 Drähte)</h3>
+<table>
+  <tr><th>Draht der Wägezelle</th><th>HX711-Pin</th><th>Bedeutung</th></tr>
+  <tr><td><span class="dot" style="background:#c62828"></span>Rot</td><td>E+</td><td>Speisung +</td></tr>
+  <tr><td><span class="dot" style="background:#222"></span>Schwarz</td><td>E−</td><td>Speisung −</td></tr>
+  <tr><td><span class="dot" style="background:#fff"></span>Weiß</td><td>A−</td><td>Signal −</td></tr>
+  <tr><td><span class="dot" style="background:#2e7d32"></span>Grün</td><td>A+</td><td>Signal +</td></tr>
+  <tr><td>nichts</td><td>B+ und B−</td><td>bleiben frei</td></tr>
+</table>
+<p><b>Vertausch Rot und Schwarz nicht.</b> Die Drähte sind sehr dünn. Isolier höchstens 3 mm ab und verzinne sie. Zieh und knick sie nicht am Austritt aus dem weißen Kleber.</p>
+<div class="note">Beim Modul XFW-HX711 (grün) steht links die 6er-Reihe für die Wägezelle: E+, E−, A−, A+, B−, B+. Rechts steht die 4er-Reihe zum Display: GND, DT, SCK, VCC. GND steht oben und VCC unten, bei anderen Modulen ist das oft umgekehrt. Schau genau auf den Aufdruck. Die Lötbrücke „80Hz / 10Hz“ bleibt auf 10 Hz.</div>
+<h3>4b. HX711 an das Display-Board</h3>
+<table>
+  <tr><th>HX711-Pin</th><th>Litze (Vorschlag)</th><th>geht an</th></tr>
+  <tr><td>VCC</td><td><span class="dot" style="background:#c62828"></span>Rot</td><td>3,3-V-Ader der Erweiterung (über Abzweig)</td></tr>
+  <tr><td>GND</td><td><span class="dot" style="background:#222"></span>Schwarz</td><td>GND-Ader der Erweiterung (über Abzweig)</td></tr>
+  <tr><td>DT</td><td><span class="dot" style="background:#1565c0"></span>Blau</td><td>SPI Pin 2 = IO19</td></tr>
+  <tr><td>SCK</td><td><span class="dot" style="background:#7b1fa2"></span>Violett</td><td>SPI Pin 4 = IO27</td></tr>
+</table>
+<h3>4c. PN532 an das Display-Board (I²C)</h3>
+<table>
+  <tr><th>PN532-Pin</th><th>Litze (Vorschlag)</th><th>geht an</th></tr>
+  <tr><td>VCC</td><td><span class="dot" style="background:#c62828"></span>Rot</td><td>3,3 V (über Abzweig)</td></tr>
+  <tr><td>GND</td><td><span class="dot" style="background:#222"></span>Schwarz</td><td>GND (über Abzweig)</td></tr>
+  <tr><td>SDA</td><td><span class="dot" style="background:#fbc02d"></span>Gelb</td><td>SPI Pin 1 = IO23</td></tr>
+  <tr><td>SCL</td><td><span class="dot" style="background:#ef6c00"></span>Orange</td><td>SPI Pin 3 = IO18</td></tr>
+</table>
+<div class="note">
+<ul>
+  <li><b>Schalter auf I²C stellen:</b> Der kleine Doppelschalter oben links trägt die Tabelle HSU 0 0, I2C 1 0, SPI 0 1. Ab Werk stehen beide Hebel auf 0. Schieb den rechten Hebel „1“ zur Aufschrift „ON“. Den linken Hebel „2“ lässt du stehen. Stell den Schalter ohne Strom um, das Modul liest ihn nur beim Einschalten.</li>
+  <li>Die I²C-Leiste hat 4 Löcher am oberen Rand, auf der Bauteilseite von links: SCL, SDA, VCC, GND. Die Rückseite zeigt andere Namen. Es gilt die Bauteilseite.</li>
+  <li>Die 8-polige Leiste rechts und die Lochreihen links bleiben frei.</li>
+</ul></div>
+<h3>4d. Strom-Abzweig</h3>
+<p>Die Erweiterungs-Buchse hat nur einen 3,3-V- und einen GND-Anschluss. Du verbindest die rote Ader vom Stecker mit der roten Litze zum HX711 und der roten Litze zum PN532. Verdrill die drei Enden, verzinne sie und zieh Schrumpfschlauch darüber. Mit Schwarz für GND genauso.</p>
+<div class="keep">
+<h3>Skizze</h3>
+<p class="muted">Kreuzen sich Linien ohne Punkt, sind sie nicht verbunden. Im Zweifel gelten die Tabellen.</p>
+<svg viewBox="0 0 760 390" role="img" aria-label="Verdrahtung von Display-Board, PN532, HX711 und Wägezelle">
+  <g fill="#f0f3f4" stroke="#333">
+    <rect x="10" y="10" width="220" height="370" rx="8"/><rect x="460" y="10" width="170" height="140" rx="8"/>
+    <rect x="460" y="220" width="130" height="130" rx="8"/><rect x="660" y="220" width="90" height="130" rx="8"/>
+  </g>
+  <g font-size="13" font-weight="700" text-anchor="middle">
+    <text x="120" y="34">Display-Board E32R28T</text><text x="545" y="30">PN532 (NFC)</text><text x="525" y="238">HX711</text><text x="705" y="238">Wägezelle</text>
+  </g>
+  <g font-size="12">
+    <text x="140" y="92">Erweiterung</text><text x="180" y="112">3,3 V</text><text x="180" y="142">GND</text>
+    <text x="140" y="210">SPI-Buchse</text><text x="180" y="235">1 IO23</text><text x="180" y="265">2 IO19</text><text x="180" y="295">3 IO18</text><text x="180" y="325">4 IO27</text>
+    <text x="470" y="60">VCC</text><text x="470" y="85">GND</text><text x="470" y="110">SDA</text><text x="470" y="135">SCL</text>
+    <text x="470" y="262">VCC</text><text x="470" y="287">GND</text><text x="470" y="312">DT</text><text x="470" y="337">SCK</text>
+    <text x="562" y="262">E+</text><text x="562" y="287">E−</text><text x="562" y="312">A−</text><text x="562" y="337">A+</text>
+    <text x="668" y="262">rot</text><text x="668" y="287">schwarz</text><text x="668" y="312">weiß</text><text x="668" y="337">grün</text>
+  </g>
+  <g fill="none" stroke-width="2.5">
+    <path d="M230 108H410V56H460" stroke="#c62828"/><path d="M340 108V248H452V258H460" stroke="#c62828"/>
+    <path d="M230 138H430V81H460" stroke="#222"/><path d="M360 138V283H460" stroke="#222"/>
+    <path d="M230 231H420V106H460" stroke="#fbc02d"/><path d="M230 294H445V131H460" stroke="#ef6c00"/>
+    <path d="M230 261H400V308H460" stroke="#1565c0"/><path d="M230 321H320V333H460" stroke="#7b1fa2"/>
+    <path d="M590 258H660" stroke="#c62828"/><path d="M590 283H660" stroke="#222"/><path d="M590 308H660" stroke="#999"/><path d="M590 333H660" stroke="#2e7d32"/>
+  </g>
+  <circle cx="340" cy="108" r="5" fill="#c62828"/><circle cx="360" cy="138" r="5" fill="#222"/>
+</svg>
+</div>
+
+<h2>5. Reihenfolge der Arbeiten</h2>
+<ol>
+  <li><b>Alles ohne Strom.</b> Das Display-Board hängt beim Löten nicht an USB.</li>
+  <li><b>Einmal löten, nicht kürzen.</b> Die Längen unten passen zum Gehäuse. Verdrill die Litzen jedes Moduls locker miteinander.</li>
+  <li><b>PN532-Schalter auf I²C stellen</b> (Abschnitt 4c).</li>
+  <li><b>Wägezelle an HX711 löten</b> (Abschnitt 4a). Kürz das Kabel der Wägezelle nicht, die Reserve wickelst du im Gehäuse auf. Sichere das Kabel am HX711 mit Kabelbinder oder Heißkleber auf der Isolierung.</li>
+  <li><b>HX711 zum Display:</b> Löte vier Litzen (Rot, Schwarz, Blau, Violett) von je 25 cm direkt in VCC, GND, DT und SCK, ohne Stiftleiste.</li>
+  <li><b>PN532:</b> Löte vier Litzen (Rot, Schwarz, Gelb, Orange) von je 30 cm direkt in die vier Löcher am oberen Rand. Steck sie von der Bauteilseite ein, kneif die Enden auf der Rückseite auf höchstens 1 mm ab und leg die Litzen am Loch flach nach außen. Im Gehäuse ist wenig Luft. Für den Probeaufbau kannst du stattdessen die lose 4-polige Winkelleiste einlöten.</li>
+  <li><b>Stecker vorbereiten:</b> Steck je ein 1,25-mm-Kabel in die SPI- und die Erweiterungs-Buchse, beschrifte die Adern und zieh die Kabel wieder ab. Zieh immer am Stecker.</li>
+  <li><b>Signale verbinden:</b> SPI Pin 1 mit Gelb, Pin 2 mit Blau, Pin 3 mit Orange, Pin 4 mit Violett. Löte jede Verbindung und zieh Schrumpfschlauch darüber.</li>
+  <li><b>Strom verbinden</b> (Abschnitt 4d). Isolier die Enden der Adern IO35 und frei.</li>
+  <li><b>Prüfen</b> (Abschnitt 6). Erst danach steckst du die Stecker ins Board.</li>
+</ol>
+
+<h2>6. Prüfen vor dem ersten Einschalten</h2>
+<p>Mit dem Multimeter, die Stecker sind noch nicht im Board:</p>
+<table>
+  <tr><th></th><th>Messung</th><th>Erwartung</th></tr>
+  <tr><td>☐</td><td>Durchgang: rote Ader am Stecker zu VCC am HX711 und am PN532</td><td>piept</td></tr>
+  <tr><td>☐</td><td>Durchgang: schwarze Ader am Stecker zu GND am HX711 und am PN532</td><td>piept</td></tr>
+  <tr><td>☐</td><td>Durchgang: SPI Pin 1 zu SDA, Pin 2 zu DT, Pin 3 zu SCL, Pin 4 zu SCK</td><td>piept nur an der richtigen Stelle</td></tr>
+  <tr><td>☐</td><td><b>Kurzschluss:</b> Widerstand zwischen 3,3 V und GND am Stecker</td><td><b>nicht</b> 0 Ω. Ein paar hundert Ω bis kΩ, die Anzeige darf kurz steigen. Bei 0 Ω nicht einschalten.</td></tr>
+  <tr><td>☐</td><td>Kein Durchgang zwischen benachbarten Signal-Pins (1 und 2, 2 und 3, 3 und 4)</td><td>kein Piepen. Ein hoher Widerstand von einigen kΩ ist normal.</td></tr>
+  <tr><td>☐</td><td>Wägezelle am HX711: E+ gegen E−</td><td>etwa 1 kΩ</td></tr>
+  <tr><td>☐</td><td>Wägezelle am HX711: A+ gegen A−</td><td>etwa 1 kΩ</td></tr>
+  <tr><td>☐</td><td>Sichtprüfung: keine Lötbrücken, keine abstehenden Härchen, alles unter Schrumpfschlauch</td><td></td></tr>
+</table>
+<h3>Erstes Einschalten</h3>
+<ol>
+  <li>Der microSD-Steckplatz ist leer. Steck die Stecker in die richtigen Buchsen. 4-polig gibt es zweimal: SPI und UART.</li>
+  <li>Schließ USB-C an Netzteil oder PC an. Mit einem USB-Messgerät siehst du etwa 0,15 bis 0,4 A.</li>
+  <li>Fühl sofort: Nichts darf warm werden. Bei Wärme oder Geruch ziehst du den Stecker.</li>
+  <li>Miss zwischen VCC und GND am HX711 und am PN532: 3,2 bis 3,4 V.</li>
+  <li>Miss am HX711 zwischen E+ und E−: etwa 2,5 bis 3,3 V. Bei 0 V ist die Wägezelle falsch angeschlossen.</li>
+  <li>Am PN532 leuchtet die rote LED.</li>
+</ol>
+<p>Passt alles, spielst du die Firmware auf (BUILD.md, Abschnitt „Firmware und App“).</p>
+
+<h2>7. Fallen</h2>
+<ul>
+  <li><b>Vertausch 3,3 V und GND nicht.</b> Das zerstört HX711 und PN532.</li>
+  <li><b>Schließ nichts an 5 V an.</b> Verwechsle die Buchsen nicht, die UART-Buchse führt 5 V.</li>
+  <li>Die Wägezelle hat einen Pfeil für die Lastrichtung. Er zählt beim Zusammenbau.</li>
+  <li>Verbieg die Wägezelle nicht und erhitz sie nicht mit dem Lötkolben. Die Messstreifen sitzen unter dem weißen Kleber.</li>
+  <li>Leg die NFC-Antenne (die große Kupferbahn auf dem PN532) nicht direkt auf Metall.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,19 @@
+configuration:
+  https:
+    name: HTTPS
+    description: Layerholm zusätzlich über HTTPS auf Port 8443 anbieten, fürs Heimnetz. Dafür brauchst du ein Zertifikat. Gib den Port nie ins Internet frei.
+  guest_gateway:
+    name: Gast-Pforte
+    description: Schaltet die Gast-Pforte ein. Sie nimmt Druckwünsche von Gästen an. Stell immer einen HTTPS-Proxy davor.
+  guest_proxy:
+    name: HTTPS-Proxy der Gast-Pforte
+    description: IP-Adresse des HTTPS-Proxys vor der Gast-Pforte, mehrere durch Komma getrennt. Leer, solange du keinen hast. Welche Adresse du einträgst, steht in der Dokumentation des Add-ons.
+  printfiles_private:
+    name: Druckordner privat
+    description: Nur die App darf in den Druckordner schreiben. Ab Werk darf jeder dort schreiben, damit Samba funktioniert.
+  certfile:
+    name: Zertifikatsdatei
+    description: Name der Zertifikatsdatei im Ordner ssl.
+  keyfile:
+    name: Schlüsseldatei
+    description: Name der Schlüsseldatei im Ordner ssl.

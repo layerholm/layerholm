@@ -1,0 +1,24 @@
+# The build context is the folder layerholm/ (clone and unpacked package alike). Left out: data folders, databases, secrets, work in progress and packages;
+# only the program and the guest gateway (gateway/) end up in the image.
+data
+daten
+.claude
+**/data
+**/daten
+**/__pycache__
+**/.git
+**/node_modules
+**/*.pyc
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite3
+**/.env
+**/.env.*
+**/sync-schluessel*
+**/pforte.env
+**/gateway.env
+*.tar.gz
+docker-compose.yml
+Dockerfile
+homeassistant

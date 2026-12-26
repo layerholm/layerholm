@@ -1,0 +1,6 @@
+{
+ "note": "Old German names of the former guest move and of the app invitations (tables and settings that are dropped at start). Data only, read by app-guests-remove.js.",
+ "tables": ["pforte_umzug_gast", "pforte_umzug_einladung", "pforte_umzug_wunsch", "einladungen"],
+ "wishMoveTable": "pforte_umzug_wunsch",
+ "settings": ["gast_ort", "pforte_umzug_zustand", "pforte_umzug_bericht", "gast_sperre_tage", "gast_loesch_tage"]
+}

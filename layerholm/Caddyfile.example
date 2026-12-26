@@ -1,0 +1,17 @@
+# Example for docker-compose.https.yml: Caddy accepts HTTPS and passes the requests on to Layerholm.
+# Copy this file as "Caddyfile" next to docker-compose.https.yml and replace the name below with yours.
+#
+# For a name in the home network only (for example layerholm.fritz.box or layerholm.home): Caddy makes its own certificate.
+# The browser warns at the first visit until you have trusted Caddy's root certificate once on the device
+# (file in the Compose volume caddy_data, path pki/authorities/local/root.crt).
+# Do not forward any port on the router to this proxy: behind Docker the app cannot tell reliably whether a request comes
+# from outside. From outside use a VPN into the home network.
+
+layerholm.home {
+	tls internal
+	reverse_proxy layerholm:3000 {
+		# overwrites the header with the address of the caller so that nobody can fake a home network address
+		header_up X-Forwarded-For {remote_host}
+	}
+	# Do not write a "log" line here: without it Caddy keeps no access log.
+}

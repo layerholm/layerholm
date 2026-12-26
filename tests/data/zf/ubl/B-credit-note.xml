@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ubl:CreditNote xmlns:ubl="urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2">
+<cbc:CustomizationID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</cbc:CustomizationID>
+<cbc:ProfileID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</cbc:ProfileID>
+<cbc:ID>2026-002</cbc:ID>
+<cbc:IssueDate>2026-11-26</cbc:IssueDate>
+<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>
+<cbc:Note>Gutschrift: Preisnachlass wegen Kratzern</cbc:Note>
+<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>
+<cbc:BuyerReference>K0001</cbc:BuyerReference>
+<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>2026-001</cbc:ID><cbc:IssueDate>2026-11-26</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference>
+<cac:AccountingSupplierParty><cac:Party>
+<cbc:EndpointID schemeID="EM">rechnung@example.org</cbc:EndpointID>
+<cac:PartyIdentification><cbc:ID>DE123456789</cbc:ID></cac:PartyIdentification>
+<cac:PartyName><cbc:Name>Muster 3D</cbc:Name></cac:PartyName>
+<cac:PostalAddress><cbc:StreetName>Werkstattweg 1</cbc:StreetName><cbc:CityName>Musterstadt</cbc:CityName><cbc:PostalZone>12345</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+<cac:PartyTaxScheme><cbc:CompanyID>DE123456789</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyTaxScheme><cbc:CompanyID>12/345/67890</cbc:CompanyID><cac:TaxScheme><cbc:ID>FC</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme>
+<cac:PartyLegalEntity><cbc:RegistrationName>Muster 3D</cbc:RegistrationName></cac:PartyLegalEntity>
+<cac:Contact><cbc:Name>Max Müller</cbc:Name><cbc:Telephone>01234 5678</cbc:Telephone><cbc:ElectronicMail>rechnung@example.org</cbc:ElectronicMail></cac:Contact>
+</cac:Party></cac:AccountingSupplierParty>
+<cac:AccountingCustomerParty><cac:Party>
+<cbc:EndpointID schemeID="EM">einkauf@example.com</cbc:EndpointID>
+<cac:PartyIdentification><cbc:ID>K0001</cbc:ID></cac:PartyIdentification>
+<cac:PartyName><cbc:Name>Kunde GmbH &amp; Co. KG</cbc:Name></cac:PartyName>
+<cac:PostalAddress><cbc:StreetName>Industriestraße 10</cbc:StreetName><cbc:CityName>Köln</cbc:CityName><cbc:PostalZone>54321</cbc:PostalZone><cac:Country><cbc:IdentificationCode>DE</cbc:IdentificationCode></cac:Country></cac:PostalAddress>
+<cac:PartyLegalEntity><cbc:RegistrationName>Kunde GmbH &amp; Co. KG</cbc:RegistrationName></cac:PartyLegalEntity>
+<cac:Contact><cbc:Name>Erika Ölmann</cbc:Name></cac:Contact>
+</cac:Party></cac:AccountingCustomerParty>
+<cac:Delivery><cbc:ActualDeliveryDate>2026-11-20</cbc:ActualDeliveryDate></cac:Delivery>
+<cac:PaymentMeans><cbc:PaymentMeansCode>1</cbc:PaymentMeansCode></cac:PaymentMeans>
+<cac:PaymentTerms><cbc:Note>Der Betrag wird verrechnet bzw. erstattet.</cbc:Note></cac:PaymentTerms>
+<cac:TaxTotal><cbc:TaxAmount currencyID="EUR">15.20</cbc:TaxAmount><cac:TaxSubtotal><cbc:TaxableAmount currencyID="EUR">80.00</cbc:TaxableAmount><cbc:TaxAmount currencyID="EUR">15.20</cbc:TaxAmount><cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal></cac:TaxTotal>
+<cac:LegalMonetaryTotal><cbc:LineExtensionAmount currencyID="EUR">80.00</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount currencyID="EUR">80.00</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount currencyID="EUR">95.20</cbc:TaxInclusiveAmount><cbc:PayableAmount currencyID="EUR">95.20</cbc:PayableAmount></cac:LegalMonetaryTotal>
+<cac:CreditNoteLine><cbc:ID>1</cbc:ID><cbc:CreditedQuantity unitCode="H87">1</cbc:CreditedQuantity><cbc:LineExtensionAmount currencyID="EUR">80.00</cbc:LineExtensionAmount><cac:Item><cbc:Description>zu Rechnung 2026-001 – Halterungen „Spezial“</cbc:Description><cbc:Name>Preisnachlass wegen Kratzern</cbc:Name><cac:ClassifiedTaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:ClassifiedTaxCategory></cac:Item><cac:Price><cbc:PriceAmount currencyID="EUR">80.00</cbc:PriceAmount></cac:Price></cac:CreditNoteLine>
+</ubl:CreditNote>

@@ -1,0 +1,36 @@
+name: 💡 Wunsch äußern
+description: Eine Idee, was Layerholm noch können sollte.
+title: "[Wunsch] "
+labels: ["wunsch"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Idee! Kurz beschreiben reicht – wichtig ist vor allem, **wofür** du es brauchst.
+
+        **Keine Steuer- oder Rechtsfragen zum Einzelfall** – dazu können wir nichts sagen, bitte Steuerberatung oder Rechtsberatung fragen.
+  - type: textarea
+    id: wunsch
+    attributes:
+      label: Was wünschst du dir?
+      placeholder: "Beim Wiegen soll die App direkt fragen, ob die Rolle ins AMS kommt."
+    validations:
+      required: true
+  - type: textarea
+    id: wozu
+    attributes:
+      label: Wofür brauchst du das? Wie machst du es heute?
+      placeholder: "Ich lege nach dem Wiegen fast immer gleich ins AMS und muss dafür zweimal tippen."
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Lager und Rollen
+        - AMS und Drucker
+        - Warteschlange
+        - Einkauf und Bestellmails
+        - Etiketten, QR, NFC
+        - Auswertung und Kosten
+        - Installation und Einrichtung
+        - Anderes

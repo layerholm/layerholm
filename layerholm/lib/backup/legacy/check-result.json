@@ -1,0 +1,7 @@
+{
+ "note": "Old fields of a stored backup check result (lib/backup/backup-test.js withNewNames): old field -> new field.",
+ "fields": {
+  "hinweis": "hint",
+  "passwortFehler": "password_error"
+ }
+}

@@ -1,0 +1,1 @@
+{"note":"Old German keys of the state files (tools/code-state.json, tools/type-state.json) mapped to the English keys. tools/code-rules-extra.mjs still reads a state file with the old keys.","keys":{"dateien":"files","fabriken":"factories","lange":"long","hinweis":"note"}}

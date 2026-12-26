@@ -1,0 +1,4 @@
+{
+  "note": "Marker of the blocks with earlier addresses that older https-setup.sh wrote into a Caddyfile.",
+  "marker": "layerholm-https-alt"
+}

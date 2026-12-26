@@ -1,0 +1,5 @@
+{
+ "note": "Old German names of the wish answers and of one request field (data for tests/unit/wishfields.test.mjs).",
+ "oldField": "fertig_bis",
+ "old": ["farb_vorschlag", "im_lager", "vorschlaege", "kein_passendes", "neu_nachrichten", "termin_pruefung", "zweck_text", "projekt_material", "fertig_bis"]
+}

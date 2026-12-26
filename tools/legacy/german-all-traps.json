@@ -1,0 +1,66 @@
+{
+ "note": "Trap files for the self test of tools/german-all.mjs (tests/unit/german-all-legacy.test.mjs): one file per category with deliberately German names. Lives in a legacy folder, so the counter ignores it. Each trap must be found in exactly its category.",
+ "traps": [
+  {
+   "cat": "A",
+   "file": "layerholm/lib/core/trap-a.js",
+   "text": "const rechnungSumme = 1;\nfunction berechneBetrag(zahl) { return zahl; }\n"
+  },
+  {
+   "cat": "B",
+   "file": "layerholm/lib/core/trap-b.js",
+   "text": "const row = { kunde: 'x' };\nrow.rechnung = 2;\n"
+  },
+  {
+   "cat": "C",
+   "file": "layerholm/lib/core/trap-c.js",
+   "text": "const state = 'ueberfaellig';\ndb.exec(\"UPDATE invoices SET zustand = 'offen' WHERE id = 1\");\n"
+  },
+  {
+   "cat": "D",
+   "file": "layerholm/lib/gateway/gateway-client.js",
+   "text": "const field = 'wunschliste';\n"
+  },
+  {
+   "cat": "E",
+   "file": "layerholm/lib/core/trap-e.js",
+   "text": "app.get('/api/einladung/pruefen', handler);\n"
+  },
+  {
+   "cat": "F",
+   "file": "layerholm/lib/core/rechnung-liste.js",
+   "text": "export const x = 1;\n"
+  },
+  {
+   "cat": "G",
+   "file": "layerholm/public/trap-g.js",
+   "text": "el.className = 'karte-leer';\nel.classList.add('schliessen-knopf');\ndocument.getElementById('lager-liste');\n"
+  },
+  {
+   "cat": "H",
+   "file": "layerholm/lib/core/trap-h.js",
+   "text": "const dir = process.env.DRUCKER_ORDNER;\n"
+  },
+  {
+   "cat": "I",
+   "file": "layerholm/gateway/lib/trap-i.js",
+   "text": "log('login', { konto: 1, adresse: 'x' });\n"
+  },
+  {
+   "cat": "J",
+   "file": "tests/unit/trap-j.test.mjs",
+   "text": "const gastKonto = 1;\nassert.equal(gastKonto, 1);\n"
+  },
+  {
+   "cat": "K",
+   "file": "layerholm/lib/core/trap-k.js",
+   "text": "// Das ist ein Kommentar, der nicht auf Englisch ist.\nconst a = 1;\n"
+  }
+ ],
+ "clean": [
+  {
+   "file": "layerholm/lib/core/clean.js",
+   "text": "// This is an English comment.\nconst invoiceTotal = 1;\nrow.status = 'overdue';\nenv.PRINTER_FOLDER;\n"
+  }
+ ]
+}

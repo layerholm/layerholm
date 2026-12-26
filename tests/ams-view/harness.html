@@ -1,0 +1,46 @@
+<!doctype html><!-- Test page for tests/ams-view-edge-test.mjs: draws the AMS view from invented setups (setups.mjs) with the real style.css and scripts -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/style.css"><style>body{padding:12px}</style></head><body>
+<div class="view" style="max-width:none"><div class="card card-pad ams-live"><div class="lv-gfx" id="out"></div></div></div>
+<script>
+window.addEventListener('error', (e) => { document.body.dataset.err = e.message; }); // the test reads it
+const q = new URLSearchParams(location.search);
+window.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
+window.fmtNum = (n) => String(Math.round(n));
+window.cssCol = (c) => c;
+window.textCut = (s, max) => String(s).slice(0, max); // basics.js; the invented setups have no characters of two halves
+window.state = { settings: { ui: {} } };
+if (q.get('dark')) document.documentElement.setAttribute('data-theme', 'dark');
+</script>
+<script src="/gen/rules.js"></script><script src="/terms.js"></script><script src="/legacy/old-names.js"></script><script src="/gfx.js"></script><script src="/gfx-ams.js"></script><script src="/ams-graphic.js"></script>
+<script>
+// names the plain view takes from other scripts
+Object.assign(window, { printerRefreshAmsK() {}, feat: () => false, printerIsPrintRunning: () => false, printerIsPrintBusy: () => false, stockRemainingInfo: () => null,
+  pagesSolidColor: (x) => x.color_hex, printerMatFits: () => true, stockSpoolTitle: () => '', DEFAULT_SPOOL_G: 1000, printerAmsKValues: {}, termsMulticolorOfModel: () => 'AMS',
+  printerKTxtOf: (t) => (q.get('long') ? 'K 0.025' : '') });
+</script>
+<script type="module">
+import { SETUPS, EXTRA_SETUPS, trays } from '/ams-view/setups.mjs';
+const s = { ...SETUPS, ...EXTRA_SETUPS }[q.get('s')]();
+const ids = s.noz.map((z) => z.id);
+// every nozzle loaded with the first slot of the first unit that feeds it
+const loads = ids.map((id) => { const b = s.blocks.find((u) => s.sw || ids.length === 1 || u.extruder === id); return b ? [b, 0] : null; });
+const tray = trays(s.blocks, ids, loads);
+const fitW = Number(q.get('fw')) || 0;
+const fit = fitW ? { w: fitW, h: window.innerHeight * 0.62 } : null;
+if (q.get('long')) {
+  s.blocks.forEach((b) => { if (b.appU) b.appU.name = 'Werkstatt Regal ' + b.appU.name; });
+  tray.forEach((d) => { d.pTxt += ' · K 0.025'; });
+}
+const nzTxt = (b) => (ids.length > 1 && b.extruder != null ? ' · → Düse ' + gfxSideWord(b.extruder) : '');
+let svg;
+if (q.get('mode') === 'plain') {
+  window.printerLvNozzles = () => s.noz.map((z, k) => ({ id: z.id, active: false, loaded: loads[k] ? { ams: loads[k][0].id, slot: loads[k][0].trays[loads[k][1]].slot } : null }));
+  const live = { enabled: true, status: 'connected', ams: s.blocks.map(({ appU, ...b }) => ({ ...b })), ext: [], printer: { iface: 'bambu', model: 'H2C', track_switch: s.sw ? 'yes' : 'no' }, print: null, track_switch: s.sw };
+  const c = lvLiveContext(live, s.blocks.map((b) => b.appU).filter(Boolean), fit);
+  svg = lvAssembleSvg(c, lvDrawUnits(c));
+} else svg = gfxAmsType(s.blocks, tray, nzTxt, s.noz, s.sw, fit);
+document.getElementById('out').innerHTML = svg;
+document.querySelectorAll('#out [data-css]').forEach((el) => { el.style.cssText += el.getAttribute('data-css'); });
+document.body.dataset.ready = '1';
+</script></body></html>

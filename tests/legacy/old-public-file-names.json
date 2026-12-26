@@ -1,0 +1,5 @@
+{
+  "comment": "File names of the browser folder before they became English (stage 2b). Data for tests that make sure none of them comes back.",
+  "oldNames": ["rechnung.js", "verkauf.js", "einstellungen.js", "lager.js", "kosten.js", "auftrag.html", "grundlagen.js", "pforte-gaeste.js", "vorlagen"],
+  "invented": ["rechnung-grundlagen.js"]
+}

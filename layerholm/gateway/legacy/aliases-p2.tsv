@@ -1,0 +1,124 @@
+# Old names that stay valid for package 2 (gateway): kind <TAB> old <TAB> new <TAB> note. Read by lib/route-aliases.js and lib/guest-names.js.
+# route: a path with :name placeholders (the placeholder keeps its value); field: a field of the guest interface (request and answer); guest-value: key:old word -> new word;
+# flag: switch of server.js; cookie / header: names a guest page of the time before sends; env-file: settings file; env-value: word of a settings switch; file-key / file-value: stored JSON of the data folder
+route	/gast	/guest	guest route
+route	/datenschutz	/privacy	guest route
+route	/impressum	/imprint	guest route
+route	/datenschutzerklaerung	/privacy-statement	guest route
+route	/api/public/einladung/:token	/api/public/invitation/:token	guest route
+route	/api/public/passwort-regeln	/api/public/password-rules	guest route
+route	/api/auth/rechtstexte	/api/auth/legal-texts	guest route
+route	/api/auth/auskunft	/api/auth/data-access	guest route
+route	/api/auth/konto-loeschen	/api/auth/delete-account	guest route
+route	/api/dateien	/api/files	guest route
+route	/api/dateien/:id	/api/files/:id	guest route
+route	/api/wishes/beraten	/api/wishes/advise	guest route
+route	/api/wishes/:id/datei	/api/wishes/:id/file	guest route
+route	/api/wishes/:id/nachricht	/api/wishes/:id/message	guest route
+route	/api/wishes/:id/termin	/api/wishes/:id/appointment	guest route
+route	/api/wishes/:id/zusage	/api/wishes/:id/accept	guest route
+route	/api/wishes/:id/zurueckziehen	/api/wishes/:id/withdraw	guest route
+route	/api/wishes/:id/gelesen	/api/wishes/:id/read	guest route
+route	/api/wishes/:id/foto	/api/wishes/:id/photo	guest route
+field	angemeldet	signed_in	guest field
+field	aussen	outside	guest field
+field	werkstatt	workshop	guest field
+field	kontakt	contact	guest field
+field	loesch_tage	delete_days	guest field
+field	ip_tage	ip_days	guest field
+field	app_loeschen	app_deletes	guest field
+field	sicherung_monate	backup_months	guest field
+field	kunden	customers	guest field
+field	impressum	imprint	guest field
+field	datenschutzerklaerung	privacy_statement	guest field
+field	passwort	password	guest field
+field	altes	old_password	guest field
+field	neues	new_password	guest field
+field	andere_abgemeldet	others_signed_out	guest field
+field	geheimnis	secret	guest field
+field	regeln	rules	guest field
+field	pflicht	required	guest field
+field	fehler	error	guest field
+field	fehler_code	error_code	guest field
+field	code_noetig	code_needed	guest field
+field	geschlossen	closed	guest field
+field	grund	reason	guest field
+field	wuensche	wishes	guest field
+field	titel	title	guest field
+field	farben	colors	guest field
+field	anzahl	quantity	guest field
+field	notiz	note	guest field
+field	zweck	purpose	guest field
+field	antworten	answers	guest field
+field	wunsch_bis	wanted_by	guest field
+field	datei_id	file_id	guest field
+field	anfrage_id	request_id	guest field
+field	datei	file	guest field
+field	dateien	files	guest field
+field	groesse	size	guest field
+field	stand	state	guest field
+field	stand_text	state_text	guest field
+field	teile_fertig	parts_done	guest field
+field	teile_gesamt	parts_total	guest field
+field	neu	unread	guest field
+field	aenderbar	changeable	guest field
+field	schreiben	can_write	guest field
+field	antwort_erwartet	answer_expected	guest field
+field	tag	day	guest field
+field	art	kind	guest field
+field	abhol_hinweis	pickup_note	guest field
+field	abholbereit_tag	ready_day	guest field
+field	termin	appointment	guest field
+field	termin_moeglich	appointment_possible	guest field
+field	foto	photo	guest field
+field	foto_v	photo_v	guest field
+field	zeit	time	guest field
+field	von	sender	guest field
+field	beratung	advice	guest field
+field	rueckfrage	follow_up	guest field
+field	vorschlag	suggestion	guest field
+field	alternativen	alternatives	guest field
+field	begruendung	justification	guest field
+field	katalog	catalog	guest field
+field	katalog_version	catalog_version	guest field
+field	materialien	materials	guest field
+field	fragen	questions	guest field
+field	grenzen	limits	guest field
+field	nachricht	message	guest field
+field	nachrichten	messages	guest field
+field	farbname	color_name	guest field
+field	wuensche_an	wishes_on	guest field
+field	an	enabled	guest field
+field	sofortscan	instant_scan	guest field
+field	endungen	extensions	guest field
+guest-value	status:pruefung	checking	word in an answer
+guest-value	status:geprueft	checked	word in an answer
+guest-value	status:abgelehnt	rejected	word in an answer
+guest-value	status:sauber	clean	word in an answer
+guest-value	status:gefunden	found	word in an answer
+guest-value	error_code:gesperrt	locked	word in an answer
+guest-value	error_code:abgelaufen	expired	word in an answer
+server-flag	--schluessel-erzeugen	--create-key	server.js
+server-flag	--trennung-pruefen	--check-separation	server.js
+cookie	pforte_sitzung	gateway_session	session cookie of the time before
+header	x-pforte-hintergrund	x-guest-background	background request of a guest page from before
+env-file	pforte.env	gateway.env	settings file
+env-value	ja	true	switch word
+env-value	an	true	switch word
+env-value	nein	false	switch word
+env-value	aus	false	switch word
+file-key	schluessel	key	sync-key.json
+file-key	ergebnis	result	separation.json
+file-key	geprueft_am	checked_at	separation.json
+file-value	lesbar	readable	separation.json
+file-value	unbekannt	unknown	separation.json
+app-file	ha-sicherung.db	ha-backup.db	copy of the app database for the HA backup (self-test probes both names)
+app-file	ha-sicherung.db.tmp	ha-backup.db.tmp	same
+app-file	ha-sicherung.db.tmp.enc	ha-backup.db.tmp.enc	same
+app-file	ha-sicherung-wiederherstellen.db	ha-backup-restore.db	same
+guest-value	purpose:deko	decor	word in an answer
+guest-value	purpose:draussen	outdoor	word in an answer
+guest-value	purpose:robust	sturdy	word in an answer
+guest-value	purpose:hitze	heat	word in an answer
+guest-value	purpose:weich	soft	word in an answer
+guest-value	purpose:beraten	advice	word in an answer

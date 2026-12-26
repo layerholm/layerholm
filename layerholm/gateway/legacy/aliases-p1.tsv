@@ -1,0 +1,6 @@
+# Old names that stay valid for gateway-https.sh: kind <TAB> old <TAB> new <TAB> note.
+flag	--trocken	--dry-run	switch of gateway-https.sh
+env	PFORTE_ENV	GATEWAY_ENV	path of the settings file
+file	pforte.env	gateway.env	settings file of the gateway
+dir	layerholm-pforte	layerholm-gateway	data folder of the gateway
+service	layerholm-pforte	layerholm-gateway	systemd service

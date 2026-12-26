@@ -1,0 +1,185 @@
+# Central table old -> new for API field names (request body and query), R32 package P0c. Tab separated:
+#   route <TAB> old field <TAB> new field <TAB> where <TAB> duration
+# route    = [METHOD ]path behind /api/. * matches one path segment, a trailing ** matches any rest, a lone ** means every route.
+#            Without METHOD the rule holds for every method. The path is the one after the path aliases (api-aliases.tsv), so use new path names.
+# where    = comma list: body (top level of the JSON body; a top level list counts per entry), deep (body, at any depth up to 12 levels,
+#            also inside lists), map (use with body or deep: the field holds a free map keyed by data such as question IDs; the field itself is
+#            renamed, its keys never are, because an ID may be spelled like an old field), query (URL query string).
+# duration = permanent (third parties may send the old field: scripts, Home Assistant, MCP tools, API keys) or transition (only our own
+#            browser code sent it). Both keep working; the removal date is a separate decision.
+# Rules: the old field is rewritten to the new one before any handler reads the request, after login, role and feature checks (an alias never
+# passes a check). If old and new are both sent, the new one wins and the old one is dropped. Answers are not rewritten: they carry the new names only.
+# Each use of an old field is counted on Mehr > Status > Alte Namen (lib/core/legacy-use.js) and logged at most once per field and hour.
+# Read by lib/http/field-aliases.js (hooks in lib/http/request-chain.js and readBody in lib/http/http-answer.js) and tests/unit/field-aliases.test.mjs.
+# Not here: /api/v1 (Spoolman), /api/scale, /api/spooltag (devices, firmware keeps its names), /sync and the guest pages of the gateway.
+# The B packages add their lines below, each in its own block.
+
+# B1: diagnosis recording (lib/core/diagnosis.js, public/diagnosis.js). Only our own browser sent the old field.
+POST diagnosis/*/start	sekunden	seconds	body	transition
+
+# B2 (scale and labels): fields that only our own browser code sent (Einstellungen > Waage, AMS menu "Mit Waage wiegen"). Answers carry the new names only.
+# Not here on purpose: /api/scale (measurement), scale/recent, scale/pending, scale/<id>/book and /api/spooltag/raw. Devices send there and the firmware keeps its names.
+PUT scale/config	stufe2	level2	body	transition
+PUT scale/config	lager	stock	body	transition
+PUT scale/config	leser	reader	body	transition
+PUT scale/config	renew_leser	renew_reader	body	transition
+POST scale/rest	waage	scale	body	transition
+
+# D2 (stock columns, NAMES_VERSION 6): the generic table routes and the printer and receipt routes took the column names as body fields. Answers carry the new names only.
+# Not here: spools.weigh_g and hotends.missing (the app sets them, no route accepts them); the frozen invoice field to.kundenart and the dunning list field kundenart stay (documents and a list, not columns).
+POST customers	kundenart	customer_type	body	permanent
+PUT customers/*	kundenart	customer_type	body	permanent
+POST hotends	platz	tool_slot	body	permanent
+PUT hotends/*	platz	tool_slot	body	permanent
+POST hotends	wechsler	changer	body	permanent
+PUT hotends/*	wechsler	changer	body	permanent
+POST hotends	platz_fach	slot_compartment	body	permanent
+PUT hotends/*	platz_fach	slot_compartment	body	permanent
+POST locations	materialien	materials	body	permanent
+PUT locations/*	materialien	materials	body	permanent
+POST locations	nur_status	only_status	body	permanent
+PUT locations/*	nur_status	only_status	body	permanent
+POST locations	nur_zubehoer	only_accessories	body	permanent
+PUT locations/*	nur_zubehoer	only_accessories	body	permanent
+PUT printer/config	kamera_url	camera_url	body	permanent
+POST purchase-receipts/receipt	inklusive	included	deep	permanent
+PUT purchase-receipts/receipt/*	inklusive	included	deep	permanent
+
+# B5 (stock, printers, cameras): request fields that only our own browser code sent. Answers carry the new names only.
+POST printer/ams-open	aktion	action	body	transition
+POST printer/hotends/remaining	antwort	answer	body	transition
+POST labels/create	lager	stock	body	transition
+
+# D3 (wish columns, NAMES_VERSION 7): the wish routes took the column names as body fields (the wish dialog sent `zweck`, scripts may send the rest). Answers carry the new names only.
+# Not here: the pickup route fields (abholbereit, hinweis, termin: B4), the answer of the history (von) and the guest pages of the gateway (G1).
+POST wishes	zweck	purpose	body	permanent
+POST wishes	farben_mehr	more_colors	body	permanent
+POST wishes	wunsch_bis	wanted_by	body	permanent
+PUT wishes/*	gesehen	seen	body	permanent
+PUT wishes/*	gelesen	read_until	body	permanent
+POST wishes	foto	photo	body	permanent
+POST wishes/*/question	art	kind	body	permanent
+POST gateway/guests/*/wish	foto	photo	body	permanent
+
+# B3 (backup, move, package, receipt archive): request fields of the backup page, the move routes and the receipt archive. Answers carry the new names only.
+# The move routes (migration/*) run before the sign-in check of the chain: an old name is rewritten only for a signed-in admin (lib/backup/migration.js), a fresh install without accounts speaks the new names.
+# Not here: the passwords of lib/auth/backup-key.js use the English names itself, stored settings keep their names (belegarchiv, komplett, backup_levels).
+POST backups/check	passwort	password	body	permanent
+POST backups/*/restore	passwort	password	body	permanent
+POST backups/*/restore	klartext_bestaetigt	plaintext_confirmed	body	permanent
+PUT backup-plan	komplett	complete	deep	permanent
+PUT backup-plan	stufen	levels	deep	permanent
+PUT backup-plan	lokal	local	deep	permanent
+PUT backup-plan	belege_nur_neue	receipts_only_new	body	permanent
+POST backup-plan/*	passwort	password	body	permanent
+POST backup-plan/*	alt	old_password	body	permanent
+POST backup-plan/*	neu	new_password	body	permanent
+POST backup-plan/*	bestaetigt	confirmed	body	permanent
+POST migration/nas/list	gespeichert	stored	body	permanent
+POST migration/nas/list	lokal	local	body	permanent
+POST migration/nas/restore	gespeichert	stored	body	permanent
+POST migration/nas/restore	lokal	local	body	permanent
+POST migration/nas/restore	speichern	save	body	permanent
+POST migration/nas/restore	passwort	password	body	permanent
+POST migration/ha-copy	passwort	password	body	permanent
+GET migration/export	nur	only	query	permanent
+PUT receipt-archive	ziel	destination	body	permanent
+PUT receipt-archive	belege	receipts	body	permanent
+PUT receipt-archive	kunden	customers	body	permanent
+POST receipt-archive/run	was	what	body	permanent
+
+# F3 (lib/core, server.js): the clean-up page (Einstellungen > Speicher > Aufräumen mit Auswahl) sent the kind of files as `art`. Answers carry the new names only.
+GET storage/files	art	kind	query	transition
+POST storage/files	art	kind	body	transition
+
+# F3: "Was kostet das?" (public/what-costs.js) sent the inputs with German field names. Answers carry the new names only (parts, sum, rounded, grams, seconds, euro_per_kg, printer, defaults).
+POST what-costs	gramm	grams	body	transition
+POST what-costs	sekunden	seconds	body	transition
+POST what-costs	strom	power	body	transition
+POST what-costs	fehldrucke	failed_prints	body	transition
+POST what-costs	arbeit_min	work_min	body	transition
+POST what-costs	rundung	rounding	body	transition
+
+# F3: the "reset everything" dialog (public/demo.js) sent the confirmation to switch the backup encryption off under a German name.
+POST demo/reset	verschluesselung_aus	encryption_off	body	transition
+
+# B4 (app side of the guest gateway: pages Gäste and Wünsche over /api/gateway/*): request fields that only our own browser code sent. Answers carry the new names only.
+# The values stay German (aus, zwei_faktor, starkes_kennwort, sperren, freigeben, verlaengern, permanent, befristen). Not here: the guest pages of the gateway (G1), the sync
+# wire (/sync, byte for byte as before), the data subject access of the guests (gateway-info.js, meine-daten.json) and the wish photo of POST wishes and of the
+# wish for a guest (field foto, read by lib/guests/wish-guest.js).
+POST gateway/guests	link_tage	link_days	body	transition
+POST gateway/guests	dauerhaft	permanent	body	transition
+POST gateway/guests	konto_tage	account_days	body	transition
+POST gateway/guests/*/link	link_tage	link_days	body	transition
+PUT gateway/guests/*	aktion	action	body	transition
+PUT gateway/guests/*	tage	days	body	transition
+PUT gateway/access	wahl	choice	body	transition
+PUT gateway/access	bestaetigt	confirmed	body	transition
+POST gateway/emergency	an	locked	body	transition
+POST gateway/emergency	bestaetigt	confirmed	body	transition
+POST gateway/rebuild	bestaetigt	confirmed	body	transition
+PUT gateway/catalog	katalog	catalog	body	transition
+PUT gateway/catalog	fragen	questions	deep	transition
+PUT gateway/catalog	antworten	answers	deep	transition
+PUT gateway/catalog	punkte	points	deep	transition
+PUT gateway/catalog	ausschluss	exclude	deep	transition
+PUT gateway/catalog	rueckfrage	query	deep	transition
+PUT gateway/catalog	kurz	short	deep	transition
+POST gateway/catalog/preview	katalog	catalog	body	transition
+POST gateway/catalog/preview	antworten	answers	deep,map	transition
+POST gateway/catalog/preview	fragen	questions	deep	transition
+POST gateway/catalog/preview	punkte	points	deep	transition
+POST gateway/catalog/preview	ausschluss	exclude	deep	transition
+POST gateway/catalog/preview	rueckfrage	query	deep	transition
+POST gateway/catalog/preview	kurz	short	deep	transition
+PUT gateway/wish/*/pickup	abholbereit	ready_for_pickup	body	transition
+PUT gateway/wish/*/pickup	hinweis	pickup_hint	body	transition
+PUT gateway/wish/*/pickup	termin	appointment	body	transition
+PUT gateway/wish/*/pickup	termin_bestaetigen	confirm_appointment	body	transition
+PUT gateway/wish/*/pickup	tag	day	deep	transition
+PUT gateway/wish/*/pickup	zeit	time	deep	transition
+PUT gateway/wish/*/photo	foto	photo	body	transition
+
+# wunschfelder (wish answers): the answers of the wishes carry the new names (color_suggestion, in_stock, suggestions, none_fitting, unread_messages, appointment_check,
+# purpose_text, project_material) and are not rewritten; only the request field of the appointment had an old spelling. Not on the gateway wire (wishPublic stays in the app).
+POST wishes/*/appointment	fertig_bis	done_by	body	permanent
+
+# apialias: request fields that only the app server and its own browser (or an API key) use. Answers carry the new names only (nothing to alias there).
+# The wish file in the browser and in the library: "trotzdem" (open an unchecked file anyway) is now "anyway", body and query.
+POST wishes/*/library	trotzdem	anyway	body	permanent
+GET wishes/*/file	trotzdem	anyway	query	permanent
+GET wishes/*/thumb	trotzdem	anyway	query	permanent
+GET wishes/*/mesh	trotzdem	anyway	query	permanent
+
+# appspeicher: query fields of the compartment label download (public/qr-print.js builds the address). Bookmarked or printed addresses may carry the old names.
+GET labels/compartment.3mf	lage	placement	query	permanent
+GET labels/compartment.3mf	passung	fit_class	query	permanent
+
+# namen1: further request fields that had German names
+GET costs	zeitraum	period	query	permanent
+GET insights	zeitraum	period	query	permanent
+GET stats	zeitraum	period	query	permanent
+GET printplus/overview	zeitraum	period	query	permanent
+PUT purchase-receipts/parse	ki_ungeschwaerzt	ai_unredacted	body	permanent
+PUT settings	haftung_bestaetigt	liability_confirmed	body	permanent
+POST purchase-receipts/receipt	geraete	devices	body	permanent
+PUT purchase-receipts/receipt/*	geraete	devices	body	permanent
+POST sales/names	bestaetigung	confirmation	body	permanent
+POST storage/files	mit_verknuepften	with_linked	body	permanent
+
+# names-p5 (billing): request fields of the invoice and reminder routes that only our own browser sent. Answers carry the new names only.
+GET invoices/reminders	stufe	level	query	transition
+GET invoices/reminders	jahr	year	query	transition
+GET invoices/ledger	kunde	customer	query	transition
+GET invoices/selection	kunde	customer	query	transition
+
+# P6 (holder options): the browser sent streben and seite in the query of the compartment label routes (values: layerholm/legacy/aliases-p6.tsv).
+GET labels/compartment.3mf	streben	struts	query	transition
+GET labels/compartment.3mf	seite	side	query	transition
+GET labels/preview.svg	streben	struts	query	transition
+GET labels/preview.svg	seite	side	query	transition
+# The sales board: which column is shown in full.
+GET sales/board	voll	full	query	transition
+
+# Query values of our own browser code before the English words.
+GET comfort/startpage	alle	all	query	transition

@@ -1,0 +1,13 @@
+{
+ "note": "Old German words of the reporting period (period.js, public/period.js): the keywords of the address and the saved choice, and the bar units of the answer. Read as input; the program writes only the new words.",
+ "keys": {
+  "alles": "all",
+  "monat": "month",
+  "vormonat": "last_month"
+ },
+ "units": {
+  "tag": "day",
+  "monat": "month",
+  "jahr": "year"
+ }
+}

@@ -1,0 +1,49 @@
+# Word parts of Home Assistant entity IDs (lib/power/powersrc.js). Columns (tab separated): list, word. The order of the lines is kept.
+# measure: ends of an ID that only name the measured quantity. period: sensors that count a day, month or year (never a total counter).
+# plug: words that only mean "outlet" or "switch". total: words in the name of an energy sensor that looks like a total counter.
+# Read by lib/power/ha-words.js.
+measure	power
+measure	leistung
+measure	current_consumption
+measure	current_power
+measure	watt
+measure	watts
+measure	energy
+measure	energie
+measure	total_consumption
+measure	total_energy
+measure	consumption
+measure	verbrauch
+measure	total
+measure	summation_delivered
+period	today
+period	daily
+period	heute
+period	yesterday
+period	gestern
+period	week
+period	weekly
+period	woche
+period	month
+period	monthly
+period	monat
+period	monatlich
+period	year
+period	yearly
+period	jahr
+plug	steckdose
+plug	dose
+plug	plug
+plug	smartplug
+plug	smart
+plug	socket
+plug	outlet
+plug	relay
+plug	relais
+plug	switch
+plug	schalter
+plug	zwischenstecker
+total	total
+total	energy
+total	energie
+total	gesamt

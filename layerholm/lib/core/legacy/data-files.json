@@ -1,0 +1,46 @@
+{
+ "note": "Old names in the data folder (old -> new). dualCopies: files that backup_pre still writes under the old name next to the new one, for an add-on version that does not know the new name yet (both exist on purpose, no warning). keyCopy: the key copy for the guest gateway exists under both names on purpose (the installers write both, the old one is for a previous version; the app reads either). folders and files are renamed at start (dataFoldersMigrate); e2Files came later (same rules); the way back renames every folder and file whose new name the previous version does not know; entrypointFolders are renamed by docker-entrypoint.sh; envFolders: environment variables that may point to an old folder.",
+ "folders": {
+  "kaufbelege": "purchase-receipts",
+  "bibliothek": "library",
+  "zeitraffer": "timelapse",
+  "warteschlange": "queue",
+  "druckdateien": "printfiles",
+  "fotos": "photos",
+  "archiv": "archive",
+  "wunsch-fotos": "wish-photos",
+  "quarantaene": "quarantine",
+  "schriften": "fonts"
+ },
+ "files": {
+  "geraet-kennung": "device-id",
+  "druck-grafik.png": "print-graphic.png",
+  "hintergrund.img": "background.img",
+  "hms-texte.json": "hms-texts.json",
+  "pforte-kapseln.json": "gateway-capsules.json",
+  "pforte-kapsel.key": "gateway-capsule.key",
+  "pforte-neuaufbau.offen": "gateway-rebuild.pending"
+ },
+ "e2Files": {
+  "loeschliste.json": "delete-list.json",
+  "loeschliste.vorher.json": "delete-list.before.json",
+  "loeschliste.log": "delete-list.log",
+  "drucker-zertifikate.json": "printer-certificates.json",
+  "drucker-zertifikate.json.vorher": "printer-certificates.json.before",
+  "ha-sicherung.db": "ha-backup.db",
+  "ha-sicherung-wiederherstellen.db": "ha-backup-restore.db"
+ },
+ "dualCopies": {
+  "ha-sicherung.db": "ha-backup.db"
+ },
+ "keyCopy": {
+  "pforte-schluessel.json": "gateway-key.json"
+ },
+ "entrypointFolders": {
+  "pforte": "gateway"
+ },
+ "envFolders": {
+  "PRINTFILES_DIR": "druckdateien",
+  "LIBRARY_DIR": "bibliothek"
+ }
+}

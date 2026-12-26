@@ -1,0 +1,9 @@
+[Unit]
+Description=Layerholm update helper: waits for a request of the app
+
+[Path]
+PathExists=@REQUEST@
+Unit=layerholm-update.service
+
+[Install]
+WantedBy=multi-user.target

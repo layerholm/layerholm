@@ -1,0 +1,9 @@
+{
+ "note": "Import kinds (spool, cost, printer and print import): old German key -> new English key. Read by lib/util/import-kinds.js. The old keys stay readable for good: an old last import in the settings, an old address with ?kind=, an old script.",
+ "kinds": {
+  "rollen": "spools",
+  "kosten": "costs",
+  "drucker": "printers",
+  "drucke": "prints"
+ }
+}

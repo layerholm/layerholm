@@ -1,0 +1,7 @@
+# Add-on repository for Home Assistant. The Supervisor reads repository.yaml at the root of the Git repository and finds add-ons at any depth
+# (source: developer documentation of Home Assistant, "Repository", https://contributors.home-assistant.io/apps/guides/repository/).
+# Here the add-on lives in homeassistant/layerholm/ (config.yaml, Dockerfile). Adding it in Home Assistant:
+#   Settings > Add-ons > Add-on store > three dots > Repositories > https://github.com/layerholm/layerholm
+name: Layerholm
+url: https://github.com/layerholm/layerholm
+maintainer: Die Layerholm-Autoren

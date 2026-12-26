@@ -1,0 +1,21 @@
+{
+  "name": "layerholm",
+  "version": "1.0.0",
+  "description": "Filament-, Düsen- und Kostenverwaltung für den 3D-Druck",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/layerholm/layerholm"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node ../tools/check.mjs",
+    "check": "node ../tools/check.mjs --no-tests"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

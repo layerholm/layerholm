@@ -1,0 +1,47 @@
+{
+ "note": "Old German switches and environment variables of the tools (read by tools/legacy-flags.mjs). old -> new.",
+ "flags": {
+  "--stand-senken": "--lower-state",
+  "--stand-anlegen": "--create-state",
+  "--liste": "--list",
+  "--zahlen": "--counts",
+  "--pruefen": "--check",
+  "--zeigen": "--show",
+  "--nacheinander": "--sequential",
+  "--ohne-schriften": "--no-fonts",
+  "--ohne-tests": "--no-tests",
+  "--weiter": "--continue",
+  "--streng": "--strict",
+  "--nur": "--only",
+  "--warnungen": "--warnings",
+  "--schreiben": "--write",
+  "--vorstellung": "--showcase",
+  "--voll": "--full",
+  "--bericht": "--report"
+ },
+ "env": {
+  "LAYERHOLM_OHNE_TS": "LAYERHOLM_NO_TS",
+  "LAYERHOLM_TEST_OHNE_SCHRIFTEN": "LAYERHOLM_TEST_NO_FONTS",
+  "BILDER_ZIEL": "IMAGES_OUT"
+ },
+ "commands": {
+  "liste": "list",
+  "kopieren": "copy",
+  "recht": "legal"
+ },
+ "targets": {
+  "haupt": "main"
+ },
+ "files": {
+  "proxmox_install": "proxmox-installieren.sh"
+ },
+ "docNames": ["data/pforte.env", 
+  "pforte.env",
+  "ha-sicherung.json",
+  "layerholm-pforte.service",
+  "sync-schluessel.json"
+ ],
+ "folders": {
+  "private": "privat"
+ }
+}

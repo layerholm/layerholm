@@ -1,0 +1,8 @@
+{
+  "step": "p8",
+  "note": "Step 20: the words of the stock history of empty spools and small parts. An entry with prefix:true also moves the texts 'word: note'.",
+  "values": [
+    { "table": "empty_spool_log", "column": "reason", "map": { "korrigiert": "corrected", "verkauft": "sold", "entsorgt": "disposed" }, "prefix": true },
+    { "table": "parts_log", "column": "reason", "map": { "korrigiert": "corrected", "aufgeteilt": "split", "zugebucht": "added", "entnommen": "removed" } }
+  ]
+}

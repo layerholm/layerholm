@@ -1,0 +1,1953 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Layerholm scale – ESPHome configuration, level 2
+#  Level 2 needs in the app: Settings › Scale › "Waage Stufe 2" (and for
+#  stock weighing "Lager-Wiegen"). Without the switches it works like level 1.
+#  New in level 2: choose a roll without a chip (scale/recent), choose an empty spool (tare_options),
+#  book a measurement at the scale (scale/<id>/book), consumption since last time, printer state,
+#  stock weighing (scale/pending), write the roll's link onto an empty NTAG sticker.
+#  Board: Elegoo ESP32 2.8" Touch (E32R28T, ILI9341 + XPT2046, no PSRAM)
+#  Wiring: see the soldering plan: HX711 DT→IO19, SCK→IO27 · PN532 (I²C) SDA→IO23, SCL→IO18
+#
+#  What it can do (without changes to the app):
+#    - show the weight live, recognize the spool (NFC chip), send the measurement to the app
+#    - show the app's answer: roll, net grams, percent, color, booked yes/no
+#    - touch: zero, send again, brightness, dim, calibrate, info, restart
+#    - RGB LED on the board lights in the roll color, red on error
+#
+#  Requires ESPHome 2025.5 or newer (display driver "mipi_spi").
+#  Passwords & keys are in secrets.yaml (template: secrets.example.yaml).
+# ─────────────────────────────────────────────────────────────────────────────
+
+substitutions:
+  # Device and host name of the scale (on the network as layerholm-scale.local). The firmware has no api: and does not show up in Home Assistant.
+  device_name: layerholm-scale
+  display_name: "Layerholm Waage"
+  version: "2.8 (Stufe 2)"
+  app_url: !secret app_url   # …/api/scale; the other routes are derived from it
+  # Landscape (07.12.): USB socket on the right, connectors on top. Is the image upside down?
+  # set display_rotation to 270 and flip both touch_mirror_*.
+  display_rotation: "90"
+  touch_mirror_x: "true"
+  touch_mirror_y: "false"
+  # Limits in grams
+  empty_threshold_g: "20"      # below this the scale counts as empty
+  spool_threshold_g: "50"     # from here on it measures and sends
+  steady_tolerance_g: "3"      # the weight may fluctuate this much and still counts as steady
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${display_name}
+  includes:
+    - scale_logic.h
+  on_boot:
+    priority: -100
+    then:
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda "return id(brightness) / 100.0;"
+      - lvgl.slider.update:
+          id: sl_brightness
+          value: !lambda "return id(brightness);"
+      - lvgl.dropdown.update:
+          id: dd_dim
+          selected_index: !lambda "return scale_logic::dim_index(id(dim_after_s));"
+      - lvgl.label.update:
+          id: lbl_cal_weight
+          text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO
+
+# ── Network ─────────────────────────────────────────────────────────────────
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  # If the scale does not find the WLAN, it opens its own ("Waage-Einrichtung")
+  ap:
+    ssid: "Waage-Einrichtung"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# Updates over WLAN (from the ESPHome program), protected by password
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# No "api:" and no "web_server:" – the scale talks only to Layerholm.
+
+http_request:
+  timeout: 8s
+  verify_ssl: true
+
+# ── Buses ───────────────────────────────────────────────────────────────────
+spi:
+  - id: spi_display
+    clk_pin: GPIO14
+    mosi_pin: GPIO13
+    miso_pin: GPIO12
+  - id: spi_touch
+    clk_pin: GPIO25
+    mosi_pin: GPIO32
+    miso_pin: GPIO39
+
+i2c:
+  id: i2c_nfc
+  sda: GPIO23
+  scl: GPIO18
+  frequency: 100kHz
+  scan: true
+
+# ── Display, touch, light ───────────────────────────────────────────────────
+display:
+  - platform: mipi_spi
+    id: lcd
+    model: ILI9341
+    spi_id: spi_display
+    cs_pin: GPIO15
+    dc_pin: GPIO2
+    data_rate: 40MHz
+    dimensions:
+      width: 240
+      height: 320
+    invert_colors: false
+    color_order: bgr
+
+touchscreen:
+  - platform: xpt2046
+    id: touch
+    spi_id: spi_touch
+    cs_pin: GPIO33
+    update_interval: 50ms     # polling instead of interrupt (IO36 has no internal pull-up)
+    threshold: 400
+    # Corners measured on 07.12.: raw x 500–3460, y 390–3550
+    calibration:
+      x_min: 410
+      x_max: 3620
+      y_min: 330
+      y_max: 3580
+    transform:
+      swap_xy: false           # determined from the corner tests of 07.12. (with LVGL rotation 90)
+      mirror_x: ${touch_mirror_x}
+      mirror_y: ${touch_mirror_y}
+    on_touch:
+      - lambda: |-
+          ESP_LOGI("touch", "x=%d y=%d   roh: x=%d y=%d", touch.x, touch.y, touch.x_raw, touch.y_raw);
+    on_release:
+      - script.execute: wake_screen
+
+output:
+  - platform: ledc
+    id: pwm_backlight
+    pin: GPIO21
+  # RGB LED: common anode, lights on LOW → inverted
+  - platform: ledc
+    id: pwm_red
+    pin: GPIO22
+    inverted: true
+  - platform: ledc
+    id: pwm_green
+    pin: GPIO16
+    inverted: true
+  - platform: ledc
+    id: pwm_blue
+    pin: GPIO17
+    inverted: true
+
+light:
+  - platform: monochromatic
+    id: backlight
+    output: pwm_backlight
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0s
+  - platform: rgb
+    id: led
+    red: pwm_red
+    green: pwm_green
+    blue: pwm_blue
+    restore_mode: ALWAYS_OFF
+    default_transition_length: 0s
+
+# ── Fonts (with umlauts) ────────────────────────────────────────────────────
+font:
+  - file: "gfonts://Roboto"
+    id: font_16
+    size: 16
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - file: "gfonts://Roboto"
+    id: font_14
+    size: 14
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - file: "gfonts://Roboto"
+    id: font_22
+    size: 22
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+  - file:
+      type: gfonts
+      family: Roboto
+      weight: bold
+    id: font_large
+    size: 56
+    bpp: 4
+    glyphs: "0123456789 -g"
+
+# ── Scale and NFC ───────────────────────────────────────────────────────────
+sensor:
+  - platform: hx711
+    id: scale_raw
+    dout_pin: GPIO19
+    clk_pin: GPIO27
+    gain: 128
+    update_interval: 150ms
+    internal: true
+    on_value:
+      then:
+        - lambda: "scale_logic::buffer().push(x);"
+  - platform: wifi_signal
+    id: wifi_rssi
+    update_interval: 10s
+    internal: true
+
+text_sensor:
+  - platform: wifi_info
+    ip_address:
+      id: ip_text
+      internal: true
+
+pn532_i2c:
+  id: nfc_reader
+  i2c_id: i2c_nfc
+  update_interval: 300ms
+  on_tag:
+    then:
+      - lambda: |-
+          // Written stickers carry the link of the roll/cap (…/R/7) → send it along
+          std::string link;
+          if (tag.has_ndef_message()) {
+            for (auto &rec : tag.get_ndef_message()->get_records()) {
+              link = scale_logic::link_clean(rec->get_payload());
+              if (!link.empty()) break;
+            }
+          }
+          // Bambu spools additionally have their own chips (without a readable link) in the side walls.
+          // If the cap sticker with link has already been read, a chip without link does not overwrite it.
+          if (link.empty() && !id(chip_url).empty()) {
+            ESP_LOGD("scale", "Zweiter Chip ohne Link ignoriert: %s", x.c_str());
+          } else {
+            id(chip_uid) = x;   // e.g. "04-A1-B2-C3-D4-E5-F6", the app accepts separators
+            id(chip_url) = link;
+          }
+          id(chip_time) = millis();
+          ESP_LOGI("scale", "Chip erkannt: %s %s", x.c_str(), link.c_str());
+  # The PN532 often reports a chip lying still as "removed" after the first read (the chip
+  # stays stuck in the read state until it leaves the field). So only log it – the chip
+  # is forgotten when the spool is removed (weight empty again).
+  on_tag_removed:
+    then:
+      - lambda: |-
+          ESP_LOGI("scale", "Chip entfernt: %s", x.c_str());
+  # sticker written (level 2). The PN532 does not re-read a chip that was just written,
+  # so the UID from before and the written link apply; after that the scale sends as usual.
+  on_finished_write:
+    then:
+      - lambda: |-
+          ESP_LOGI("scale", "Aufkleber beschrieben: %s", id(write_url).c_str());
+          id(chip_uid) = id(write_uid);
+          id(chip_url) = id(write_url);
+          id(pick_spool) = -1;
+          id(write_since) = 0;
+          id(notice) = "Aufkleber beschrieben"; id(notice_time) = millis();
+
+# ── Stored and running values ───────────────────────────────────────────────
+globals:
+  # Calibration (survives a power failure)
+  - id: cal_zero          # raw value with an empty scale
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: cal_factor        # grams per raw step, 0 = not calibrated yet
+    type: float
+    restore_value: true
+    initial_value: "0"
+  - id: cal_weight       # test weight in grams
+    type: int
+    restore_value: true
+    initial_value: "1000"
+  - id: brightness        # percent
+    type: int
+    restore_value: true
+    initial_value: "80"
+  - id: dim_after_s     # seconds without operation until dimming
+    type: int
+    restore_value: true
+    initial_value: "60"
+  # Running values
+  - id: drift             # automatic zero tracking with an empty scale
+    type: float
+    initial_value: "0"
+  - id: cal_step       # 0 = no calibration, 1–3 = step
+    type: int
+    initial_value: "0"
+  - id: cal_raw_empty
+    type: float
+    initial_value: "0"
+  - id: cal_message
+    type: std::string
+    initial_value: '""'
+  - id: grams             # gross, mean over ~1.8 s (is sent)
+    type: float
+    initial_value: "NAN"
+  - id: grams_display     # gross, mean over ~0.6 s (for the display)
+    type: float
+    initial_value: "NAN"
+  - id: state           # 0 uncalibrated · 1 empty · 2 measuring · 3 looking for chip · 4 sending · 5 answer received · 6 no chip · 7 error
+    type: int
+    initial_value: "0"
+  - id: sent
+    type: bool
+    initial_value: "false"
+  - id: steady_since
+    type: uint32_t
+    initial_value: "0"
+  - id: wake
+    type: bool
+    initial_value: "false"
+  - id: chip_uid
+    type: std::string
+    initial_value: '""'
+  - id: chip_url          # link from the sticker, if written
+    type: std::string
+    initial_value: '""'
+  - id: chip_time         # millis() at the last read of a chip
+    type: uint32_t
+    initial_value: "0"
+  - id: notice           # short notice after a button press (visible for 4 s)
+    type: std::string
+    initial_value: '""'
+  - id: notice_time
+    type: uint32_t
+    initial_value: "0"
+  # Answer of the app
+  - id: app_known
+    type: bool
+    initial_value: "false"
+  - id: app_booked
+    type: bool
+    initial_value: "false"
+  - id: app_label
+    type: std::string
+    initial_value: '""'
+  - id: app_line2
+    type: std::string
+    initial_value: '""'
+  - id: app_tare          # empty weight of the spool in g, -1 = unknown
+    type: int
+    initial_value: "-1"
+  - id: app_pct
+    type: int
+    initial_value: "-1"
+  - id: app_color         # 0xRRGGBB, -1 = none
+    type: int
+    initial_value: "-1"
+  - id: app_error
+    type: std::string
+    initial_value: '""'
+  - id: app_reachable
+    type: bool
+    initial_value: "false"
+  # Level 2: further fields of the answer
+  - id: app_measure_id       # "id" of the measurement (for booking), 0 = none
+    type: int
+    initial_value: "0"
+  - id: app_usage     # text "since 03.12.: −50 g" or empty
+    type: std::string
+    initial_value: '""'
+  - id: app_printing        # text "druckt: Kobra 42 %" or empty
+    type: std::string
+    initial_value: '""'
+  - id: app_place         # storage place after booking during stock weighing
+    type: std::string
+    initial_value: '""'
+  - id: app_wanted       # stock weighing: another roll is on the scale, this one is wanted
+    type: std::string
+    initial_value: '""'
+  - id: app_rejected     # app does not book this measurement (implausible, too old, newer one booked) → text, no "Buchen"
+    type: std::string
+    initial_value: '""'
+  # Level 2: selection at the scale
+  - id: pick_spool        # roll chosen at the scale, -1 = none (then uid/url)
+    type: int
+    initial_value: "-1"
+  - id: pick_tare         # chosen empty spool in g, -1 = none
+    type: int
+    initial_value: "-1"
+  - id: pick_index        # button pressed on the selection pages
+    type: int
+    initial_value: "0"
+  - id: page_offset      # roll selection: offset of the requested page (app delivers next, more, total)
+    type: int
+    initial_value: "0"
+  - id: page_shown     # offset of the page currently shown
+    type: int
+    initial_value: "0"
+  - id: page_next        # offset of the next page according to the app, -1 = none
+    type: int
+    initial_value: "-1"
+  - id: page_total       # number of all selectable rolls according to the app, 0 = unknown (old app)
+    type: int
+    initial_value: "0"
+  - id: button_mode       # middle button: 0 send · 1 choose roll · 2 book · 3 empty spool · 4 booked (locked)
+    type: int
+    initial_value: "0"
+  # Level 2: write sticker
+  - id: write_uid
+    type: std::string
+    initial_value: '""'
+  - id: write_url
+    type: std::string
+    initial_value: '""'
+  - id: write_since      # millis() at start, 0 = no job
+    type: uint32_t
+    initial_value: "0"
+  # Level 2: stock weighing (job from the app)
+  - id: wait_label
+    type: std::string
+    initial_value: '""'
+  - id: wait_place
+    type: std::string
+    initial_value: '""'
+  - id: wait_color
+    type: int
+    initial_value: "-1"
+  - id: poll_pause_until # millis(): do not ask for jobs until then (error, level 2 off)
+    type: uint32_t
+    initial_value: "0"
+  - id: last_poll        # millis() of the last POST /api/scale/pending
+    type: uint32_t
+    initial_value: "0"
+  # "Weigh with scale" (app: weigh remainder): job from scale/pending, "rest": {"nr": n}
+  - id: rest_nr          # job number of the app, 0 = none (or old app without "rest")
+    type: int
+    initial_value: "0"
+  - id: rest_time        # millis() of the poll that delivered rest_nr
+    type: uint32_t
+    initial_value: "0"
+  - id: rest_sent_nr     # job number already sent for this placement, 0 = none, -1 = answered, number follows
+    type: int
+    initial_value: "0"
+  - id: weight_steady    # weight steady and above the spool threshold (for the job poll)
+    type: bool
+    initial_value: "false"
+  - id: app_rest         # the app's answer belongs to a "weigh with scale" job (rest_weigh), not booked
+    type: bool
+    initial_value: "false"
+
+# ── Procedures ──────────────────────────────────────────────────────────────
+interval:
+  # Measure and decide (5× per second)
+  - interval: 200ms
+    then:
+      - lambda: |-
+          auto &p = scale_logic::buffer();
+          const uint32_t now = millis();
+          if (id(cal_step) > 0) return;                       // calibration is running
+          if (id(cal_factor) == 0.0f || p.count() == 0) {       // not calibrated yet
+            id(state) = 0; id(grams) = NAN; id(grams_display) = NAN;
+            return;
+          }
+          const float f = id(cal_factor);
+          const float base = id(cal_zero) + id(drift);
+          id(grams) = (p.mean() - base) * f;
+          id(grams_display) = (p.mean(4) - base) * f;
+          const float g = id(grams);
+          const bool steady = p.full() && p.span() * fabsf(f) <= ${steady_tolerance_g};
+
+          // Withdraw the sticker job after 40 s without success (otherwise it would write the next chip)
+          if (id(write_since) != 0 && now - id(write_since) > 40000) {
+            id(nfc_reader).read_mode();
+            id(write_since) = 0;
+            id(notice) = "Aufkleber nicht\nbeschrieben"; id(notice_time) = now;
+          }
+
+          if (g < ${empty_threshold_g}) {
+            // Scale empty, chip is old (e.g. read once more while lifting the spool) → forget it,
+            // so that "Spule auflegen" is shown again
+            if (id(state) == 1 && !id(chip_uid).empty() && millis() - id(chip_time) > 15000) {
+              id(chip_uid) = ""; id(chip_url) = "";
+            }
+            // Empty: quietly track small deviations around 0 (temperature drift)
+            if (steady && fabsf(g) < 3.0f) id(drift) = p.mean() - id(cal_zero);
+            if (id(state) != 1) {
+              id(state) = 1; id(sent) = false; id(chip_uid) = ""; id(chip_url) = ""; id(steady_since) = 0;
+              id(app_known) = false; id(app_booked) = false; id(app_label) = ""; id(app_line2) = "";
+              id(app_tare) = -1; id(app_pct) = -1; id(app_color) = -1;
+              id(app_measure_id) = 0; id(app_usage) = ""; id(app_printing) = ""; id(app_place) = ""; id(app_wanted) = ""; id(app_rejected) = "";
+              id(pick_spool) = -1; id(pick_tare) = -1;
+              id(rest_nr) = 0; id(rest_sent_nr) = 0; id(app_rest) = false;   // placing again sends a new measurement
+              scale_logic::empty_spools().clear();
+              auto off = id(led).turn_off(); off.perform();
+            }
+            id(weight_steady) = false;
+            return;
+          }
+          if (id(state) <= 1) id(wake) = true;               // something was just placed on the scale
+          const bool heavy = steady && g >= ${spool_threshold_g};
+          id(weight_steady) = heavy;
+          if (!heavy) {
+            if (!id(sent)) { id(state) = 2; id(steady_since) = 0; }
+            return;                                          // a sent result stays displayed
+          }
+          if (!id(sent) && id(steady_since) == 0) id(steady_since) = now;
+          // Decision in scale_logic::next_step: chip with link or roll chosen at the scale → send at once,
+          // foreign chip after 2.5 s, without chip only for an open "weigh with scale" job of the app.
+          const int nr = scale_logic::rest_nr_fresh(id(rest_nr), (int) (now - id(rest_time)));
+          const int step = scale_logic::next_step(id(sent), id(state), id(pick_spool) > 0, !id(chip_url).empty(), !id(chip_uid).empty(),
+                                                  id(sent) ? 0 : (int) (now - id(steady_since)), nr, id(rest_sent_nr));
+          if (step == scale_logic::STEP_SEND) {
+            // A second measurement for a later job, or one without chip, only from the main screen (not during a selection or sticker job)
+            if ((id(sent) || (id(pick_spool) <= 0 && id(chip_uid).empty())) && (lv_scr_act() != id(main_page)->obj || id(write_since) != 0 || id(send_measurement).is_running())) return;
+            id(rest_sent_nr) = scale_logic::sent_nr_on_send(id(rest_sent_nr), nr);
+            id(state) = 4; id(sent) = true;
+            id(send_measurement).execute();
+          } else if (step == scale_logic::STEP_NO_CHIP) {
+            id(state) = 6;                                     // without chip: show the weight, let the user choose a roll
+          } else if (step == scale_logic::STEP_LOOK) {
+            id(state) = 3;
+          }
+
+  # Stock weighing: with the scale empty, ask every 20 s whether the app is waiting for a roll
+  - interval: 20s
+    then:
+      - if:
+          condition:
+            lambda: "return id(state) == 1 && (id(poll_pause_until) == 0 || (int32_t) (millis() - id(poll_pause_until)) >= 0);"
+          then:
+            - script.execute: poll_pending
+
+  # "Weigh with scale": with a steady roll on the scale (state 5 or 6) ask every 2.5 s whether the app waits for a measurement
+  - interval: 500ms
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const uint32_t now = millis();
+              const bool busy = id(cal_step) > 0 || lv_scr_act() != id(main_page)->obj || id(write_since) != 0
+                || id(send_measurement).is_running() || id(fetch_rolls).is_running() || id(book_measurement).is_running()
+                || id(poll_pending).is_running() || lv_disp_get_inactive_time(nullptr) < 2000
+                || (id(poll_pause_until) != 0 && (int32_t) (now - id(poll_pause_until)) < 0);
+              return scale_logic::fast_poll_due(id(state), id(weight_steady), busy, (int) (now - id(last_poll)));
+          then:
+            - script.execute: poll_pending
+
+  # Refresh the display (a good 3× per second)
+  - interval: 300ms
+    then:
+      - if:
+          condition:
+            lambda: "return id(wake);"
+          then:
+            - lambda: "id(wake) = false;"
+            - script.execute: wake_screen
+      - script.execute: update_display
+
+script:
+  # Send the measurement to the app: POST /api/scale
+  - id: send_measurement
+    mode: single
+    then:
+      - http_request.post:
+          url: !secret app_url
+          request_headers:
+            Content-Type: application/json
+            X-Scale-Key: !secret scale_key
+          body: !lambda |-
+            // uid and url are checked beforehand (only hex/hyphen or link_clean) → safe in the JSON.
+            // Level 2: roll chosen at the scale (spool_id) instead of a chip, plus possibly the chosen empty spool.
+            // Without chip and without chosen roll (only for a "weigh with scale" job): grams alone.
+            char b[320];
+            int n;
+            switch (scale_logic::body_kind(id(pick_spool) > 0, !id(chip_uid).empty(), !id(chip_url).empty())) {
+              case scale_logic::BODY_SPOOL_UID_URL:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f,\"spool_id\":%d,\"uid\":\"%s\",\"url\":\"%s\"", id(grams), id(pick_spool), id(chip_uid).c_str(), id(chip_url).c_str()); break;
+              case scale_logic::BODY_SPOOL_UID:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f,\"spool_id\":%d,\"uid\":\"%s\"", id(grams), id(pick_spool), id(chip_uid).c_str()); break;
+              case scale_logic::BODY_SPOOL:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f,\"spool_id\":%d", id(grams), id(pick_spool)); break;
+              case scale_logic::BODY_GRAMS:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f", id(grams)); break;
+              case scale_logic::BODY_UID:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f,\"uid\":\"%s\"", id(grams), id(chip_uid).c_str()); break;
+              default:
+                n = snprintf(b, sizeof b, "{\"grams\":%.1f,\"uid\":\"%s\",\"url\":\"%s\"", id(grams), id(chip_uid).c_str(), id(chip_url).c_str());
+            }
+            if (n < 0 || n > 280) return std::string("{}");
+            if (id(pick_tare) > 0) n += snprintf(b + n, sizeof b - n, ",\"tare_g\":%d", id(pick_tare));
+            snprintf(b + n, sizeof b - n, "}");
+            return std::string(b);
+          capture_response: true
+          max_response_buffer_size: 1536
+          on_response:
+            then:
+              - lambda: |-
+                  id(app_reachable) = true;
+                  if (response->status_code == 404 && id(pick_spool) > 0) {
+                    // Roll is no longer among the 8 of the selection (app then answers 404) → reload the list
+                    id(pick_spool) = -1; id(pick_tare) = -1;
+                    id(app_known) = false; id(app_label) = ""; id(app_color) = -1; id(app_measure_id) = 0;
+                    id(state) = id(chip_uid).empty() ? 6 : 5;
+                    id(notice) = "Rolle nicht mehr in der\nAuswahl – lade neu ..."; id(notice_time) = millis();
+                    scale_logic::pages().clear(); id(page_offset) = 0; id(page_shown) = 0;
+                    id(fetch_rolls).execute();
+                    return;
+                  }
+                  if (response->status_code != 200) {
+                    char b[48];
+                    if (response->status_code == 401 || response->status_code == 403)
+                      snprintf(b, sizeof b, "Schlüssel falsch (Fehler %d)", (int) response->status_code);
+                    else if (response->status_code == 429)
+                      snprintf(b, sizeof b, "Zu viele Anfragen.\nKurz warten");
+                    else
+                      snprintf(b, sizeof b, "App meldet Fehler %d", (int) response->status_code);
+                    id(app_error) = b; id(state) = 7;
+                    return;
+                  }
+                  bool parsed = json::parse_json(body, [](JsonObject r) -> bool {
+                    id(app_known) = r["known"] | false;
+                    id(app_booked) = r["booked"] | false;
+                    id(app_label) = (const char *) (r["label"] | "");
+                    id(app_line2) = (const char *) (r["line2"] | "");
+                    id(app_tare) = r["tare"].isNull() ? -1 : (int) lroundf(r["tare"].as<float>());
+                    id(app_pct) = r["pct"].isNull() ? -1 : r["pct"].as<int>();
+                    id(app_color) = scale_logic::color_from_text(r["color"] | "");
+                    // Level 2
+                    id(app_measure_id) = r["id"] | 0;
+                    id(app_place) = (const char *) (r["place"] | "");
+                    // "Weigh with scale": measurement belongs to the app's job, nothing is booked yet
+                    id(app_rest) = (r["rest_weigh"] | false) || (r["rest_wiegen"] | false);   // older apps: rest_wiegen
+                    id(rest_sent_nr) = scale_logic::sent_nr_after_answer(id(rest_sent_nr), id(app_rest));
+                    // Implausible measurement (app: over 110 % of nominal weight or spool missing): line2 ends in
+                    // "nicht gebucht" → show it that way and offer no "Buchen" (book would give 400)
+                    id(app_rejected) = (!id(app_booked) && scale_logic::ends_with(id(app_line2), "nicht gebucht")) ? id(app_line2) : std::string("");
+                    id(app_usage) = "";
+                    if (!r["prev_net"].isNull() && !r["net"].isNull()) {
+                      const long d = lroundf(r["net"].as<float>() - r["prev_net"].as<float>());
+                      const std::string tag = scale_logic::date_short(r["prev_ts"] | "");
+                      char b[56];
+                      if (d <= 0) snprintf(b, sizeof b, "Verbraucht seit %s: %ld g", tag.empty() ? "zuletzt" : tag.c_str(), -d);
+                      else snprintf(b, sizeof b, "%ld g mehr als am %s", d, tag.empty() ? "letzten Mal" : tag.c_str());
+                      id(app_usage) = b;
+                    }
+                    id(app_printing) = "";
+                    JsonObject pr = r["printing"];
+                    if (!pr.isNull()) {
+                      char b[64];
+                      if (pr["pct"].isNull()) snprintf(b, sizeof b, "Druckt gerade: %s", (const char *) (pr["printer"] | "?"));
+                      else snprintf(b, sizeof b, "Druckt gerade: %s %d %%", (const char *) (pr["printer"] | "?"), pr["pct"].as<int>());
+                      id(app_printing) = b;
+                    }
+                    // Stock weighing: another roll was placed → the wanted one is in "wait"
+                    JsonObject w = r["wait"];
+                    id(app_wanted) = w.isNull() ? std::string("") : std::string((const char *) (w["label"] | ""));
+                    if (id(app_booked) && !id(app_place).empty()) { id(wait_label) = ""; id(wait_place) = ""; id(wait_color) = -1; }
+                    // Empty-spool suggestions if the app does not know the empty weight
+                    auto &l = scale_logic::empty_spools();
+                    l.clear();
+                    JsonArray suggestions = r["tare_options"];
+                    for (JsonObject o : suggestions) {
+                      if (l.size() >= 6) break;
+                      const int g = o["grams"].isNull() ? 0 : (int) lroundf(o["grams"].as<float>());
+                      if (g > 0 && g <= 1000) l.push_back({std::string((const char *) (o["name"] | "")), g});
+                    }
+                    return true;
+                  });
+                  if (!parsed) { id(app_error) = "Antwort der App unlesbar"; id(state) = 7; return; }
+                  id(state) = scale_logic::state_after_answer(id(app_known), !id(chip_uid).empty(), id(pick_spool) > 0);
+                  ESP_LOGI("scale", "App: %s · tara %d · %d %% · gebucht %d · Messung %d", id(app_label).c_str(), id(app_tare), id(app_pct), id(app_booked), id(app_measure_id));
+              - script.execute: set_led
+              # Empty weight missing, app suggests empty spools → show the selection right away
+              - if:
+                  condition:
+                    lambda: "return id(state) == 5 && id(app_known) && !id(app_rest) && id(app_tare) < 0 && id(pick_tare) < 0 && !scale_logic::empty_spools().empty();"
+                  then:
+                    - script.execute: show_empty_spool_picker
+          on_error:
+            then:
+              - lambda: |-
+                  id(app_reachable) = false;
+                  id(app_error) = "App nicht erreichbar";
+                  id(state) = 7;
+              - script.execute: set_led
+
+  # Level 2: fetch last-weighed rolls (POST /api/scale/recent) and show them for selection
+  - id: fetch_rolls
+    mode: single
+    then:
+      - lambda: 'id(notice) = "Lade Rollen ..."; id(notice_time) = millis();'
+      - http_request.post:
+          url: !lambda 'return scale_logic::app_root("${app_url}") + "/api/scale/recent";'
+          request_headers:
+            Content-Type: application/json
+            X-Scale-Key: !secret scale_key
+          body: !lambda 'return "{\"offset\":" + std::to_string(id(page_offset)) + "}";'
+          capture_response: true
+          max_response_buffer_size: 1536
+          on_response:
+            then:
+              - lambda: |-
+                  const int code = response->status_code;
+                  if (code != 200) {
+                    scale_logic::undo_page(id(page_offset), id(page_shown));
+                    if (lv_scr_act() == id(picker_page)->obj) { lv_label_set_text(id(lbl_picker_title), "Laden fehlgeschlagen"); id(arrows_reset).execute(); }
+                    id(notice) = (code == 401 || code == 403) ? "Stufe 2 in der App\nnicht eingeschaltet"
+                                : code == 429 ? "Zu viele Anfragen.\nKurz warten" : "App meldet Fehler " + std::to_string(code);
+                    id(notice_time) = millis();
+                    return;
+                  }
+                  // Accept the new list only if it contains rolls (otherwise the displayed page stays valid)
+                  std::vector<scale_logic::Roll> fresh;
+                  bool has_more = false; int next_offset = -1, total_count = 0;
+                  const std::string root = scale_logic::app_root("${app_url}");
+                  json::parse_json(body, [&fresh, &root, &has_more, &next_offset, &total_count](JsonObject r) -> bool {
+                    JsonArray rolls_json = r["rolls"];
+                    for (JsonObject o : rolls_json) {
+                      if (fresh.size() >= 8) break;
+                      scale_logic::Roll x;
+                      x.id = o["id"] | 0;
+                      if (x.id <= 0) continue;
+                      x.label = (const char *) (o["label"] | "");
+                      x.color = scale_logic::color_from_text(o["color"] | "");
+                      x.url = scale_logic::link_full((const char *) (o["url"] | ""), root);
+                      x.is_new = o["new"] | false;
+                      fresh.push_back(x);
+                    }
+                    has_more = r["more"] | false;
+                    next_offset = r["next"] | -1;
+                    total_count = r["total"] | 0;
+                    return true;
+                  });
+                  if (fresh.empty()) {
+                    // e.g. list became shorter between two pages: displayed page stays
+                    const bool paging = id(page_offset) != id(page_shown);
+                    scale_logic::undo_page(id(page_offset), id(page_shown));
+                    if (lv_scr_act() == id(picker_page)->obj) { if (paging) lv_label_set_text(id(lbl_picker_title), "Keine weiteren Rollen"); id(arrows_reset).execute(); }
+                    id(notice) = paging ? "Keine weiteren Rollen" : "Keine passende Rolle\nin der App";
+                    id(notice_time) = millis();
+                    return;
+                  }
+                  scale_logic::rolls() = fresh;
+                  id(page_shown) = id(page_offset);
+                  id(page_next) = (has_more && next_offset > id(page_shown)) ? next_offset : -1;
+                  id(page_total) = total_count;
+                  id(notice) = ""; id(notice_time) = millis();
+              - if:
+                  condition:
+                    lambda: "return !scale_logic::rolls().empty() && !id(notice).size();"
+                  then:
+                    - script.execute: show_roll_picker
+          on_error:
+            then:
+              - lambda: |-
+                  scale_logic::undo_page(id(page_offset), id(page_shown));
+                  if (lv_scr_act() == id(picker_page)->obj) { lv_label_set_text(id(lbl_picker_title), "Laden fehlgeschlagen"); id(arrows_reset).execute(); }
+                  id(notice) = "App nicht erreichbar"; id(notice_time) = millis();
+
+  # Paging: show immediately that loading is in progress (arrows gone, rolls dimmed), then fetch
+  - id: page_loading
+    then:
+      - lambda: |-
+          lv_obj_t *btns[] = {id(roll_btn0), id(roll_btn1), id(roll_btn2), id(roll_btn3), id(roll_btn4), id(roll_btn5), id(roll_btn6), id(roll_btn7)};
+          for (auto *k : btns) lv_obj_add_state(k, LV_STATE_DISABLED);
+          lv_obj_set_hidden(id(btn_page_prev), true);
+          lv_obj_set_hidden(id(btn_page_next), true);
+          lv_label_set_text(id(lbl_picker_title), "Lade ...");
+          lv_refr_now(NULL);
+      - script.execute: fetch_rolls
+
+  # After an error or an empty following page: make the displayed page usable again
+  - id: arrows_reset
+    then:
+      - lambda: |-
+          lv_obj_t *btns[] = {id(roll_btn0), id(roll_btn1), id(roll_btn2), id(roll_btn3), id(roll_btn4), id(roll_btn5), id(roll_btn6), id(roll_btn7)};
+          for (auto *k : btns) lv_obj_clear_state(k, LV_STATE_DISABLED);
+          const int page = (int) scale_logic::pages().size() + 1;
+          lv_obj_set_hidden(id(btn_page_prev), page <= 1);
+          lv_obj_set_hidden(id(btn_page_next), id(page_next) <= 0);
+
+  # Level 2: fill the selection page with up to 8 rolls (button in the roll color)
+  - id: show_roll_picker
+    then:
+      - lambda: |-
+          lv_obj_t *btns[] = {id(roll_btn0), id(roll_btn1), id(roll_btn2), id(roll_btn3), id(roll_btn4), id(roll_btn5), id(roll_btn6), id(roll_btn7)};
+          lv_obj_t *text[] = {id(roll_lbl0), id(roll_lbl1), id(roll_lbl2), id(roll_lbl3), id(roll_lbl4), id(roll_lbl5), id(roll_lbl6), id(roll_lbl7)};
+          for (auto *k : btns) lv_obj_clear_state(k, LV_STATE_DISABLED);
+          auto &r = scale_logic::rolls();
+          for (int i = 0; i < 8; i++) {
+            if (i >= (int) r.size()) { lv_obj_set_hidden(btns[i], true); continue; }
+            const int f = r[i].color >= 0 ? r[i].color : 0x5A5A5A;
+            lv_obj_set_hidden(btns[i], false);
+            lv_obj_set_style_bg_color(btns[i], lv_color_hex(f), LV_PART_MAIN);
+            lv_obj_set_style_text_color(text[i], lv_color_hex(scale_logic::color_is_light(f) ? 0x000000 : 0xFFFFFF), LV_PART_MAIN);
+            lv_label_set_text(text[i], ((r[i].is_new ? "neu · " : "") + r[i].label).c_str());
+          }
+          // Paging: « only from page 2, » only if the app reports more pages
+          const int page = (int) scale_logic::pages().size() + 1;
+          const bool has_next = id(page_next) > 0;
+          lv_obj_set_hidden(id(btn_page_prev), page <= 1);
+          lv_obj_set_hidden(id(btn_page_next), !has_next);
+          lv_label_set_text(id(lbl_picker_title), scale_logic::page_title(page, has_next, id(page_total)).c_str());
+          // "Auf Aufkleber schreiben" only if a chip without link is on the scale
+          lv_obj_clear_state(id(btn_write), LV_STATE_CHECKED);
+          if (!id(chip_uid).empty() && id(chip_url).empty()) lv_obj_set_hidden(id(btn_write), false);
+          else lv_obj_set_hidden(id(btn_write), true);
+      - lvgl.page.show: picker_page
+
+  # Level 2: roll chosen on the selection page → send with spool_id or write sticker
+  - id: roll_picked
+    then:
+      - lambda: |-
+          auto &r = scale_logic::rolls();
+          const int i = id(pick_index);
+          if (i < 0 || i >= (int) r.size()) return;
+          const bool do_write = lv_obj_has_state(id(btn_write), LV_STATE_CHECKED) && !id(chip_uid).empty() && id(chip_url).empty();
+          if (do_write) {
+            if (r[i].url.empty()) { id(notice) = "Für diese Rolle gibt\nes keinen Link"; id(notice_time) = millis(); return; }
+            auto *message = new nfc::NdefMessage();
+            message->add_uri_record(r[i].url);
+            id(nfc_reader).write_mode(message);
+            id(write_uid) = id(chip_uid);
+            id(write_url) = r[i].url;
+            id(write_since) = millis() | 1;
+            id(notice) = "Spule kurz abheben und\nwieder auflegen";
+            id(notice_time) = millis() + 30000;   // let the notice stay longer
+            ESP_LOGI("scale", "Aufkleber %s bekommt %s", id(chip_uid).c_str(), r[i].url.c_str());
+          } else {
+            id(pick_spool) = r[i].id; id(pick_tare) = -1;
+            id(sent) = true; id(state) = 4;
+            id(send_measurement).execute();
+          }
+      - lvgl.page.show: main_page
+
+  # Level 2: show empty-spool suggestions (up to 6)
+  - id: show_empty_spool_picker
+    then:
+      - lambda: |-
+          lv_obj_t *btns[] = {id(spool_btn0), id(spool_btn1), id(spool_btn2), id(spool_btn3), id(spool_btn4), id(spool_btn5)};
+          lv_obj_t *text[] = {id(spool_lbl0), id(spool_lbl1), id(spool_lbl2), id(spool_lbl3), id(spool_lbl4), id(spool_lbl5)};
+          auto &l = scale_logic::empty_spools();
+          for (int i = 0; i < 6; i++) {
+            if (i >= (int) l.size()) { lv_obj_set_hidden(btns[i], true); continue; }
+            lv_obj_set_hidden(btns[i], false);
+            // Grams first: a long name is shortened with "…" in the second line
+            const std::string t = std::to_string(l[i].grams) + " g\n" + (l[i].name.empty() ? std::string("Leerspule") : l[i].name);
+            lv_label_set_text(text[i], t.c_str());
+          }
+      - lvgl.page.show: empty_spool_page
+
+  # Level 2: empty spool chosen → send the measurement again with tare_g
+  - id: empty_spool_picked
+    then:
+      - lambda: |-
+          auto &l = scale_logic::empty_spools();
+          const int i = id(pick_index);
+          if (i < 0 || i >= (int) l.size()) return;
+          id(pick_tare) = l[i].grams;
+          id(sent) = true; id(state) = 4;
+          id(send_measurement).execute();
+      - lvgl.page.show: main_page
+
+  # Level 2: book the measurement at the scale (POST /api/scale/<id>/book, at most 10 minutes old)
+  - id: book_measurement
+    mode: single
+    then:
+      - http_request.post:
+          url: !lambda 'return scale_logic::app_root("${app_url}") + "/api/scale/" + std::to_string(id(app_measure_id)) + "/book";'
+          request_headers:
+            Content-Type: application/json
+            X-Scale-Key: !secret scale_key
+          body: "{}"
+          capture_response: true
+          max_response_buffer_size: 256
+          on_response:
+            then:
+              - lambda: |-
+                  switch (response->status_code) {
+                    case 200: id(app_booked) = true; id(notice) = "Gebucht"; break;
+                    // 400/403/409: do not retry, leave the reason, "Buchen" disappears
+                    case 400: id(app_rejected) = "Messung nicht plausibel –\nnicht gebucht"; break;
+                    case 403: id(app_rejected) = "Messung zu alt – Spule\nneu auflegen"; break;
+                    case 409: id(app_rejected) = "Neuere Messung schon\ngebucht – nicht gebucht"; break;
+                    case 401: id(notice) = "Stufe 2 in der App\nnicht eingeschaltet"; break;
+                    case 404: id(notice) = "Messung oder Rolle\nunbekannt"; break;
+                    case 429: id(notice) = "Zu viele Anfragen.\nKurz warten"; break;
+                    default: id(notice) = "App meldet Fehler " + std::to_string(response->status_code);
+                  }
+                  id(notice_time) = millis();
+          on_error:
+            then:
+              - lambda: 'id(notice) = "App nicht erreichbar"; id(notice_time) = millis();'
+
+  # Level 2: stock weighing – is the app waiting for a roll? (POST /api/scale/pending)
+  - id: poll_pending
+    mode: single
+    then:
+      - lambda: "id(last_poll) = millis();"
+      - http_request.post:
+          url: !lambda 'return scale_logic::app_root("${app_url}") + "/api/scale/pending";'
+          request_headers:
+            Content-Type: application/json
+            X-Scale-Key: !secret scale_key
+          body: "{}"
+          capture_response: true
+          max_response_buffer_size: 512
+          on_response:
+            then:
+              - lambda: |-
+                  const int code = response->status_code;
+                  if (code != 200) {
+                    // Level 2 or stock weighing off: 5 min rest, other error: 2 min
+                    id(wait_label) = ""; id(wait_place) = ""; id(wait_color) = -1;
+                    id(rest_nr) = 0;
+                    id(poll_pause_until) = (millis() + ((code == 401 || code == 403) ? 300000 : 120000)) | 1;
+                    return;
+                  }
+                  json::parse_json(body, [](JsonObject r) -> bool {
+                    // "Weigh with scale": "rest": {"nr": n} while the app waits for this scale; missing (old app) or null = none
+                    JsonObject job = r["rest"];
+                    const int nr = job.isNull() ? 0 : (int) (job["nr"] | 0);
+                    id(rest_nr) = nr > 0 ? nr : 0;
+                    id(rest_time) = millis();
+                    id(rest_sent_nr) = scale_logic::sent_nr_after_poll(id(rest_sent_nr), id(rest_nr));
+                    JsonObject w = r["wait"];
+                    if (w.isNull()) { id(wait_label) = ""; id(wait_place) = ""; id(wait_color) = -1; return true; }
+                    id(wait_label) = (const char *) (w["label"] | "");
+                    id(wait_place) = (const char *) (w["place"] | "");
+                    id(wait_color) = scale_logic::color_from_text(w["color"] | "");
+                    return true;
+                  });
+              - if:
+                  condition:
+                    lambda: "return !id(wait_label).empty();"
+                  then:
+                    - script.execute: wake_screen
+          on_error:
+            then:
+              - lambda: 'id(rest_nr) = 0; id(poll_pause_until) = (millis() + 120000) | 1;'
+
+  # RGB LED: roll color, red on error, otherwise off
+  - id: set_led
+    then:
+      - if:
+          condition:
+            lambda: "return id(state) == 7;"
+          then:
+            - light.turn_on:
+                id: led
+                brightness: 40%
+                red: 100%
+                green: 0%
+                blue: 0%
+          else:
+            - if:
+                condition:
+                  lambda: "return id(app_color) >= 0;"
+                then:
+                  - light.turn_on:
+                      id: led
+                      brightness: 40%
+                      red: !lambda "return ((id(app_color) >> 16) & 0xFF) / 255.0f;"
+                      green: !lambda "return ((id(app_color) >> 8) & 0xFF) / 255.0f;"
+                      blue: !lambda "return (id(app_color) & 0xFF) / 255.0f;"
+                else:
+                  - light.turn_off: led
+
+  # Turn the screen on again (after touch or when something is placed on the scale)
+  - id: wake_screen
+    then:
+      - lambda: "lv_disp_trig_activity(nullptr);"
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+            - light.turn_on:
+                id: backlight
+                brightness: !lambda "return id(brightness) / 100.0;"
+
+  # Set all texts on the screen anew
+  - id: update_display
+    then:
+      # Color field on top: roll in its color
+      - lvgl.widget.update:
+          id: color_box
+          bg_color: !lambda |-
+            if (id(state) == 1 && !id(wait_label).empty()) return lv_color_hex(id(wait_color) >= 0 ? id(wait_color) : 0x2B2B2B);
+            return lv_color_hex(id(app_color) >= 0 ? id(app_color) : 0x2B2B2B);
+      - lvgl.label.update:
+          id: lbl_roll
+          text_color: !lambda |-
+            const int f = (id(state) == 1 && !id(wait_label).empty()) ? id(wait_color) : id(app_color);
+            return lv_color_hex(scale_logic::color_is_light(f) ? 0x000000 : 0xFFFFFF);
+          text: !lambda |-
+            if (id(state) == 5) return id(app_known) ? id(app_label) : std::string("Unbekannte Rolle");
+            if (id(state) == 1 && !id(wait_label).empty()) return id(wait_label);
+            return std::string("${display_name}");
+      # WLAN reception: 4 bars top right, in the font color of the color field
+      - lambda: |-
+          const int f = (id(state) == 1 && !id(wait_label).empty()) ? id(wait_color) : id(app_color);
+          const lv_color_t c = lv_color_hex(scale_logic::color_is_light(f) ? 0x000000 : 0xFFFFFF);
+          const float s = id(wifi_rssi).state;
+          const int n = scale_logic::wifi_bars(s, wifi::global_wifi_component->is_connected());
+          lv_obj_t *b[4] = {id(wifi_bar0), id(wifi_bar1), id(wifi_bar2), id(wifi_bar3)};
+          for (int i = 0; i < 4; i++) {
+            lv_obj_set_style_bg_color(b[i], c, 0);
+            lv_obj_set_style_bg_opa(b[i], i < n ? LV_OPA_COVER : LV_OPA_30, 0);
+          }
+      # Large number: net if the app knows the empty weight, otherwise gross
+      - lvgl.label.update:
+          id: lbl_weight
+          text: !lambda |-
+            if (id(state) == 0) return std::string("---");
+            float g = id(grams_display);
+            if (id(state) == 5 && id(app_known) && id(app_tare) >= 0) g -= id(app_tare);
+            return scale_logic::grams_text(g);
+      - lvgl.label.update:
+          id: lbl_extra
+          text: !lambda |-
+            if (id(state) == 0) return std::string("");
+            if (id(state) == 5 && id(app_known)) {
+              if (id(app_tare) < 0) return std::string("brutto (Leerspule fehlt)");
+              char b[32];
+              snprintf(b, sizeof b, "netto · %d %%", id(app_pct));
+              return std::string(b);
+            }
+            return std::string(id(state) == 1 ? "Waage bereit" : "brutto");
+      - lvgl.bar.update:
+          id: fill_bar
+          value: !lambda |-
+            if (id(state) != 5 || id(app_pct) < 0) return 0;
+            return id(app_pct) > 100 ? 100 : id(app_pct);
+      - lvgl.widget.update:
+          id: fill_bar
+          indicator:
+            bg_color: !lambda |-
+              int p = id(app_pct);
+              return lv_color_hex(p >= 0 && p < 10 ? 0xD93025 : p >= 0 && p < 25 ? 0xF29900 : 0x3BA55C);
+      # Status line
+      - lvgl.label.update:
+          id: lbl_status
+          text: !lambda |-
+            // notice_time may lie in the future (longer notice) → compare with sign
+            if (!id(notice).empty() && (int32_t) (millis() - id(notice_time)) < 4000) return id(notice);
+            const std::string extra = !id(app_printing).empty() ? id(app_printing) : id(app_usage);
+            switch (id(state)) {
+              case 0: return std::string("Noch nicht kalibriert:\nMenü › Kalibrieren");
+              case 1:
+                if (!id(wait_label).empty())
+                  return std::string("Diese Rolle auflegen") + (id(wait_place).empty() ? "" : "\nPlatz: " + id(wait_place));
+                // Only a chip/cap is on the scale (below the measuring threshold) → say that the spool is needed too
+                if (!id(chip_uid).empty()) {
+                  const std::string k = scale_logic::chip_short(id(chip_url));
+                  return std::string("Chip ") + (k.empty() ? "" : k + " ") + "erkannt.\nSpule dazu auflegen";
+                }
+                return std::string("Spule auflegen");
+              case 2: return std::string("Messung läuft ...");
+              case 3: return std::string("Suche Chip ...");
+              case 4: return std::string("Sende an die App ...");
+              case 5:
+                if (!id(app_known)) return std::string("Chip unbekannt –\n„Rolle wählen“");
+                // "Weigh with scale": the app shows the result, the user confirms there (line2 from the app)
+                if (id(app_rest)) return id(app_line2).empty() ? std::string("In der App bestätigen") : id(app_line2);
+                if (!id(app_wanted).empty()) return std::string("Falsche Rolle, gesucht:\n") + id(app_wanted);
+                if (!id(app_rejected).empty()) return id(app_rejected);
+                if (id(app_tare) < 0)
+                  return scale_logic::empty_spools().empty() ? std::string("Leerspule unbekannt.\nIn der App eintragen")
+                                                     : std::string("Leerspule fehlt.\n„Leerspule“ tippen");
+                if (id(app_booked)) {
+                  if (!id(app_place).empty()) return std::string("Gebucht – zurück nach\n") + id(app_place);
+                  return std::string("Gebucht") + (extra.empty() ? "" : "\n" + extra);
+                }
+                if (id(app_measure_id) <= 0) return std::string("Gemessen – in der App\nübernehmen");
+                return std::string("Gemessen. „Buchen“ tippen") + (extra.empty() ? "" : "\n" + extra);
+              case 6: return std::string("Kein Chip erkannt.\n„Rolle wählen“ tippen");
+              default: return id(app_error) + std::string("\n„Senden“ versucht es erneut");
+            }
+      # Middle button depending on the situation: send · choose · book · empty spool
+      - lvgl.label.update:
+          id: lbl_button
+          text: !lambda |-
+            const int z = id(state);
+            int m = 0;
+            if (z == 6 || (z == 5 && !id(app_known))) m = 1;
+            else if (z == 5 && id(app_tare) < 0 && !scale_logic::empty_spools().empty()) m = 3;
+            else if (z == 5 && !id(app_booked) && id(app_tare) >= 0 && id(app_measure_id) > 0 && id(app_wanted).empty() && id(app_rejected).empty()) m = 2;
+            else if (z == 5 && id(app_known) && id(app_wanted).empty() && id(app_rejected).empty() && (id(app_booked) || id(app_measure_id) <= 0)) m = 4;
+            id(button_mode) = m;
+            // Already booked/accepted: button gray so nothing is sent twice (new measurement: remove the spool)
+            // Locked if there is nothing to send (empty, measuring, sending) or already booked
+            lv_obj_set_state(id(btn_send), LV_STATE_DISABLED, m == 4 || (m == 0 && z < 5));
+            static const char *const names[] = {"Senden", "Rolle wählen", "Buchen", "Leerspule", "Gebucht"};
+            return std::string(m == 4 && !id(app_booked) ? "Gesendet" : names[m]);
+      # Calibration page
+      - lvgl.label.update:
+          id: lbl_cal_text
+          text: !lambda |-
+            switch (id(cal_step)) {
+              case 1: return std::string("Schritt 1 von 3\n\nAlles von der Waage nehmen\nund „Weiter“ tippen.");
+              case 2: return std::string("Schritt 2 von 3\n\nPrüfgewicht auflegen und\nunten sein Gewicht einstellen.\nRuhig liegen lassen, dann „Weiter“.");
+              case 3: return std::string("Schritt 3 von 3: Fertig.\n\nProbe: Gewicht abnehmen und\nwieder auflegen. Stimmt die Zahl?");
+              default: return std::string("");
+            }
+      - lvgl.label.update:
+          id: lbl_cal_value
+          text: !lambda |-
+            if (!id(cal_message).empty()) return id(cal_message);
+            auto &p = scale_logic::buffer();
+            char b[48];
+            if (id(cal_step) == 3)
+              return scale_logic::grams_text((p.mean(4) - id(cal_zero)) * id(cal_factor));
+            snprintf(b, sizeof b, "Rohwert: %.0f%s", p.mean(4), p.full() ? "" : " (misst ...)");
+            return std::string(b);
+      # Info page
+      - lvgl.label.update:
+          id: lbl_info
+          text: !lambda |-
+            char b[220];
+            snprintf(b, sizeof b,
+              "Version ${version}\nIP: %s\nWLAN: %.0f dBm\nApp: %s\n\nFaktor: %.7f\nNullpunkt: %.0f\nDrift: %.0f",
+              id(ip_text).state.c_str(), id(wifi_rssi).state,
+              id(app_reachable) ? "erreichbar" : "noch keine Antwort",
+              id(cal_factor), id(cal_zero), id(drift));
+            return std::string(b);
+
+# ── Interface ───────────────────────────────────────────────────────────────
+lvgl:
+  rotation: ${display_rotation}       # rotation here, not at the display (LVGL rotates image and touch)
+  buffer_size: 12%
+  default_font: font_16
+  on_idle:
+    timeout: !lambda "return id(dim_after_s) * 1000;"
+    then:
+      - light.turn_off: backlight
+      - lvgl.pause:
+  pages:
+    # Main page
+    - id: main_page
+      scrollable: false       # otherwise LVGL treats small finger movements as a swipe and the click is lost
+      widgets:
+        - obj:
+            id: color_box
+            x: 0
+            y: 0
+            width: 320
+            height: 52
+            radius: 0
+            border_width: 0
+            pad_all: 6
+            bg_color: 0x2B2B2B
+            scrollbar_mode: "OFF"
+            widgets:
+              - obj:
+                  id: wifi_bar0
+                  x: 292
+                  y: 10
+                  width: 3
+                  height: 4
+                  radius: 0
+                  border_width: 0
+                  pad_all: 0
+                  bg_color: 0xFFFFFF
+                  bg_opa: 30%
+                  scrollbar_mode: "OFF"
+              - obj:
+                  id: wifi_bar1
+                  x: 296
+                  y: 7
+                  width: 3
+                  height: 7
+                  radius: 0
+                  border_width: 0
+                  pad_all: 0
+                  bg_color: 0xFFFFFF
+                  bg_opa: 30%
+                  scrollbar_mode: "OFF"
+              - obj:
+                  id: wifi_bar2
+                  x: 300
+                  y: 4
+                  width: 3
+                  height: 10
+                  radius: 0
+                  border_width: 0
+                  pad_all: 0
+                  bg_color: 0xFFFFFF
+                  bg_opa: 30%
+                  scrollbar_mode: "OFF"
+              - obj:
+                  id: wifi_bar3
+                  x: 304
+                  y: 1
+                  width: 3
+                  height: 13
+                  radius: 0
+                  border_width: 0
+                  pad_all: 0
+                  bg_color: 0xFFFFFF
+                  bg_opa: 30%
+                  scrollbar_mode: "OFF"
+              - label:
+                  id: lbl_roll
+                  align: CENTER
+                  width: 268
+                  long_mode: WRAP
+                  text_align: CENTER
+                  text_font: font_22
+                  text_color: 0xFFFFFF
+                  text: "${display_name}"
+        - label:
+            id: lbl_weight
+            align: TOP_MID
+            y: 54
+            text_font: font_large
+            text: "---"
+        - label:
+            id: lbl_extra
+            align: TOP_MID
+            y: 110
+            text_font: font_22
+            text: ""
+        - bar:
+            id: fill_bar
+            align: TOP_MID
+            y: 140
+            width: 280
+            height: 14
+            min_value: 0
+            max_value: 100
+            value: 0
+        - label:
+            id: lbl_status
+            align: TOP_MID
+            y: 156
+            width: 300
+            long_mode: WRAP
+            text_align: CENTER
+            text: ""
+        - button:
+            id: btn_zero
+            x: 6
+            y: 196
+            width: 84
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Null"
+            on_click:
+              - lambda: |-
+                  auto &p = scale_logic::buffer();
+                  if (id(cal_factor) == 0.0f) id(notice) = "Erst kalibrieren";
+                  else if (!p.full() || std::isnan(id(grams)) || fabsf(id(grams)) > 300.0f) id(notice) = "Erst alles von der\nWaage nehmen";
+                  else { id(cal_zero) = p.mean(); id(drift) = 0; id(notice) = "Auf 0 gestellt"; }
+                  id(notice_time) = millis();
+        - button:
+            id: btn_send
+            x: 96
+            y: 196
+            width: 128
+            height: 40
+            widgets:
+              - label:
+                  id: lbl_button
+                  align: CENTER
+                  text: "Senden"
+            on_click:
+              - lambda: |-
+                  switch (id(button_mode)) {
+                    case 1: scale_logic::pages().clear(); id(page_offset) = 0; id(page_shown) = 0; id(fetch_rolls).execute(); return;
+                    case 2: id(book_measurement).execute(); return;
+                    case 3: id(show_empty_spool_picker).execute(); return;
+                    case 4: return;   // already booked (button is locked anyway)
+                    default:
+                      if (id(state) < 5) return;   // empty/measuring/sending: nothing to do (button locked)
+                      break;
+                  }
+                  if (id(chip_uid).empty() && id(pick_spool) < 0) {
+                    id(notice) = "Ohne Chip: erst\nRolle wählen"; id(notice_time) = millis();
+                    return;
+                  }
+                  id(sent) = false; id(steady_since) = 0;
+                  id(notice) = "Sende erneut ..."; id(notice_time) = millis();
+        - button:
+            id: btn_menu
+            x: 230
+            y: 196
+            width: 84
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Menü"
+            on_click:
+              - lvgl.page.show: settings_page
+
+    # Settings
+    - id: settings_page
+      scrollable: false       # otherwise LVGL treats small finger movements as a swipe and the click is lost
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 4
+            text_font: font_22
+            text: "Einstellungen"
+        - label:
+            x: 14
+            y: 46
+            text: "Helligkeit"
+        - slider:
+            id: sl_brightness
+            x: 120
+            y: 48
+            width: 180
+            min_value: 10
+            max_value: 100
+            value: 80
+            on_release:
+              - lambda: "id(brightness) = (int) x;"
+              - light.turn_on:
+                  id: backlight
+                  brightness: !lambda "return id(brightness) / 100.0;"
+        - label:
+            x: 14
+            y: 92
+            text: "Abdunkeln nach"
+        - dropdown:
+            id: dd_dim
+            x: 180
+            y: 82
+            width: 120
+            options:
+              - "30 s"
+              - "1 min"
+              - "5 min"
+              - "nie"
+            selected_index: 1
+            on_change:
+              - lambda: |-
+                  static const int values[] = {30, 60, 300, 86400};
+                  id(dim_after_s) = values[x < 4 ? x : 3];
+        - button:
+            x: 10
+            y: 136
+            width: 145
+            height: 44
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Kalibrieren"
+            on_click:
+              - lambda: 'id(cal_step) = 1; id(cal_message) = "";'
+              - lvgl.page.show: calibrate_page
+        - button:
+            x: 165
+            y: 136
+            width: 145
+            height: 44
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Info"
+            on_click:
+              - lvgl.page.show: info
+        - button:
+            x: 10
+            y: 190
+            width: 300
+            height: 44
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Zurück"
+            on_click:
+              - lvgl.page.show: main_page
+
+    # Calibrate
+    - id: calibrate_page
+      scrollable: false       # otherwise LVGL treats small finger movements as a swipe and the click is lost
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 4
+            text_font: font_22
+            text: "Kalibrieren"
+        - label:
+            id: lbl_cal_text
+            align: TOP_MID
+            y: 30
+            width: 300
+            long_mode: WRAP
+            text_align: CENTER
+            text: ""
+        - label:
+            id: lbl_cal_value
+            align: TOP_MID
+            y: 106
+            width: 300
+            long_mode: WRAP
+            text_align: CENTER
+            text_font: font_22
+            text: ""
+        - button:
+            x: 4
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "-50"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (-50)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - button:
+            x: 44
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "-10"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (-10)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - button:
+            x: 84
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "-1"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (-1)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - label:
+            id: lbl_cal_weight
+            align: TOP_MID
+            y: 148
+            text_font: font_22
+            text: "1000 g"
+        - button:
+            x: 198
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "+1"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (1)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - button:
+            x: 238
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "+10"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (10)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - button:
+            x: 278
+            y: 140
+            width: 38
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "+50"
+            on_click:
+              - lambda: "id(cal_weight) = std::min(5000, std::max(10, id(cal_weight) + (50)));"
+              - lvgl.label.update:
+                  id: lbl_cal_weight
+                  text: !lambda 'return std::to_string(id(cal_weight)) + " g";'
+        - button:
+            x: 10
+            y: 192
+            width: 145
+            height: 42
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Abbrechen"
+            on_click:
+              - lambda: 'id(cal_step) = 0; id(cal_message) = ""; id(state) = 0;'
+              - lvgl.page.show: main_page
+        - button:
+            x: 165
+            y: 192
+            width: 145
+            height: 42
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Weiter"
+            on_click:
+              - lambda: |-
+                  auto &p = scale_logic::buffer();
+                  id(cal_message) = "";
+                  if (id(cal_step) == 1) {
+                    if (!p.full()) { id(cal_message) = "Moment, misst noch ..."; return; }
+                    id(cal_raw_empty) = p.mean();
+                    id(cal_step) = 2;
+                  } else if (id(cal_step) == 2) {
+                    if (!p.full()) { id(cal_message) = "Moment, misst noch ..."; return; }
+                    const float diff = p.mean() - id(cal_raw_empty);
+                    if (fabsf(diff) < 2000.0f) { id(cal_message) = "Kaum Ausschlag – liegt das\nGewicht? Sonst Kabel prüfen."; return; }
+                    id(cal_factor) = id(cal_weight) / diff;   // sign does not matter: mounted the wrong way round works too
+                    id(cal_zero) = id(cal_raw_empty);
+                    id(drift) = 0;
+                    id(cal_step) = 3;
+                    ESP_LOGI("scale", "Kalibriert: Faktor %.7f, Nullpunkt %.0f", id(cal_factor), id(cal_zero));
+                  } else {
+                    id(cal_step) = 0; id(state) = 0;
+                  }
+              - if:
+                  condition:
+                    lambda: "return id(cal_step) == 0;"
+                  then:
+                    - lvgl.page.show: main_page
+
+    # Level 2: choose roll (last-weighed rolls from the app)
+    - id: picker_page
+      scrollable: false
+      widgets:
+        - label:
+            id: lbl_picker_title
+            align: TOP_MID
+            y: 4
+            text_font: font_22
+            text: "Rolle wählen"
+        - button:
+            id: btn_page_prev
+            x: 6
+            y: 2
+            width: 72
+            height: 30
+            hidden: true
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_22
+                  text: "«"
+            on_press:
+              - lambda: |-
+                  if (id(fetch_rolls).is_running() || scale_logic::pages().empty()) return;
+                  id(page_offset) = scale_logic::pages().back(); scale_logic::pages().pop_back();
+                  id(page_loading).execute();
+        - button:
+            id: btn_page_next
+            x: 242
+            y: 2
+            width: 72
+            height: 30
+            hidden: true
+            widgets:
+              - label:
+                  align: CENTER
+                  text_font: font_22
+                  text: "»"
+            on_press:
+              - lambda: |-
+                  if (id(fetch_rolls).is_running() || id(page_next) <= id(page_shown)) return;
+                  scale_logic::pages().push_back(id(page_shown));
+                  id(page_offset) = id(page_next);
+                  id(page_loading).execute();
+        - button:
+            id: roll_btn0
+            pad_all: 1
+            x: 6
+            y: 34
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl0
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 0;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn1
+            pad_all: 1
+            x: 163
+            y: 34
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl1
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 1;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn2
+            pad_all: 1
+            x: 6
+            y: 74
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl2
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 2;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn3
+            pad_all: 1
+            x: 163
+            y: 74
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl3
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 3;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn4
+            pad_all: 1
+            x: 6
+            y: 114
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl4
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 4;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn5
+            pad_all: 1
+            x: 163
+            y: 114
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl5
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 5;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn6
+            pad_all: 1
+            x: 6
+            y: 154
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl6
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 6;"
+              - script.execute: roll_picked
+        - button:
+            id: roll_btn7
+            pad_all: 1
+            x: 163
+            y: 154
+            width: 151
+            height: 36
+            hidden: true
+            widgets:
+              - label:
+                  id: roll_lbl7
+                  align: CENTER
+                  width: 143
+                  height: 34
+                  text_font: font_14
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 7;"
+              - script.execute: roll_picked
+        - button:
+            id: btn_write
+            x: 163
+            y: 196
+            width: 151
+            height: 40
+            checkable: true
+            hidden: true
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Auf Chip schreiben"
+        - button:
+            x: 6
+            y: 196
+            width: 151
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Zurück"
+            on_click:
+              - lvgl.page.show: main_page
+
+    # Level 2: choose empty spool (suggestions of the app, if the empty weight is missing)
+    - id: empty_spool_page
+      scrollable: false
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 4
+            text_font: font_22
+            text: "Welche Leerspule?"
+        - button:
+            id: spool_btn0
+            x: 6
+            y: 34
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl0
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 0;"
+              - script.execute: empty_spool_picked
+        - button:
+            id: spool_btn1
+            x: 163
+            y: 34
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl1
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 1;"
+              - script.execute: empty_spool_picked
+        - button:
+            id: spool_btn2
+            x: 6
+            y: 86
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl2
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 2;"
+              - script.execute: empty_spool_picked
+        - button:
+            id: spool_btn3
+            x: 163
+            y: 86
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl3
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 3;"
+              - script.execute: empty_spool_picked
+        - button:
+            id: spool_btn4
+            x: 6
+            y: 138
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl4
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 4;"
+              - script.execute: empty_spool_picked
+        - button:
+            id: spool_btn5
+            x: 163
+            y: 138
+            width: 151
+            height: 48
+            hidden: true
+            widgets:
+              - label:
+                  id: spool_lbl5
+                  align: CENTER
+                  width: 141
+                  height: 38
+                  long_mode: DOT
+                  text_align: CENTER
+                  text: ""
+            on_click:
+              - lambda: "id(pick_index) = 5;"
+              - script.execute: empty_spool_picked
+        - button:
+            x: 6
+            y: 196
+            width: 308
+            height: 40
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Abbrechen"
+            on_click:
+              - lvgl.page.show: main_page
+
+    # Info
+    - id: info
+      scrollable: false       # otherwise LVGL treats small finger movements as a swipe and the click is lost
+      widgets:
+        - label:
+            align: TOP_MID
+            y: 4
+            text_font: font_22
+            text: "Info"
+        - label:
+            id: lbl_info
+            x: 14
+            y: 34
+            width: 292
+            long_mode: WRAP
+            text: ""
+        - button:
+            x: 10
+            y: 192
+            width: 145
+            height: 42
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Neustart"
+            on_click:
+              - lambda: "App.safe_reboot();"
+        - button:
+            x: 165
+            y: 192
+            width: 145
+            height: 42
+            widgets:
+              - label:
+                  align: CENTER
+                  text: "Zurück"
+            on_click:
+              - lvgl.page.show: settings_page

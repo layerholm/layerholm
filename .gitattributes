@@ -1,0 +1,9 @@
+# line endings always LF (scripts run in the Linux container)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.3mf binary
+*.zip binary
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

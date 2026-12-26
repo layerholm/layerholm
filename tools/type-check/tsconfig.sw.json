@@ -1,0 +1,6 @@
+{
+  "//": "Type check of public/sw.js: service worker, own context without DOM (lib webworker instead of dom). Same strictness as tsconfig.browser.json. Usage: node tools/type-check.mjs --only browser",
+  "extends": "./tsconfig.browser.json",
+  "compilerOptions": { "lib": ["es2023", "webworker"] },
+  "files": ["sw-globals.d.ts", "../../layerholm/public/sw.js"]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "layerholm-gateway",
+  "version": "0.11.0",
+  "description": "Gast-Pforte von Layerholm (eigenes kleines Programm für Gäste)",
+  "type": "module",
+  "main": "server.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "prestart": "node -e \"require('node:fs').mkdirSync('data', { recursive: true })\"",
+    "start": "node --disable-warning=ExperimentalWarning --permission --allow-fs-read=. --allow-fs-write=./data server.js"
+  },
+  "engines": { "node": ">=24" }
+}

@@ -1,0 +1,27 @@
+{
+  "step": "p5",
+  "note": "JSON text inside settings, moved by lib/db/values-json-p5.js (step 17). The receipt archive setting itself moved in step 16 (names-p4.json, settingJson). fields: field names old -> new; destination_field and plan_fields: the fields (new names) whose value or content moves; destination: values of the destination field old -> new; modes: schedule modes of the plans old -> new. notify_types: the words (keys) of the kinds of phone notifications, old -> new; they sit in the keys of the setting notify_types, the list of the setting tg_group_types, the list webhooks.events and (as a column) notify_queue.type. ai_provider: stored words of the setting ai_provider. ai_result: words inside ai_jobs.result (orders[].mail_type and orders[].items[].category)",
+  "notify_types": {
+    "mahnung": "dunning",
+    "pforte": "gateway",
+    "pforte_sicherheit": "gateway_security",
+    "zertifikat": "certificate",
+    "belegarchiv": "receipt_archive"
+  },
+  "ai_provider": {
+    "aus": "off"
+  },
+  "ai_result": {
+    "mail_type": {
+      "bestellbestaetigung": "order_confirmation",
+      "versandbestaetigung": "shipping_confirmation",
+      "zahlungsbeleg": "payment_receipt",
+      "sonstiges": "other"
+    },
+    "category": {
+      "zubehoer": "accessory",
+      "ersatzteil": "spare_part",
+      "sonstiges": "other"
+    }
+  }
+}

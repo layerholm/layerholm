@@ -1,0 +1,6 @@
+{
+ "note": "Prefixes of files that earlier versions wrote; the cleanup still treats them like the new ones (lib/db/storage.js).",
+ "printPhoto": [
+  "druck-"
+ ]
+}

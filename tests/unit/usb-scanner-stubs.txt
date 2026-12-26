@@ -1,0 +1,11 @@
+// Source of the fake environment for usb-scanner.test.mjs (pages, stock and messages of the app; loaded through vm, not a module).
+// Calls end up in the log __log.
+  let invOnCode = null;
+  const feat = (k) => (k === 'usb_scanner' ? __opt.an : true);
+  const toast = (m) => __log.push(['toast', m]);
+  const fail = (e) => __log.push(['error', String(e)]);
+  const goodsReceiptScanCode = async (c) => { __log.push(['receipt', c]); };
+  const scanSortName = (s) => s.color;
+  const scanShowSortInStock = (s) => __log.push(['show-stock', s.color]);
+  const scanOpenScanned = (t) => __log.push(['open', t]);
+  const scanSortForCode = async (c) => { __log.push(['variety-lookup', c]); return __opt.varieties[c] || null; };

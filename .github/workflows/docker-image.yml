@@ -1,0 +1,108 @@
+# Docker image of Layerholm: build (Intel/AMD and ARM 64 bit) and, for a release, push to ghcr.io/layerholm/layerholm.
+# Release = a tag that starts with "v" (for example v2026.12.22). A tag starts exactly one run, with push (names: 2026.12.22 and latest).
+# A manual start only builds and never pushes. The build context is the folder layerholm-paket/: the same content as in the package layerholm.tar.gz
+# (Dockerfile, program, gateway/, scale-kit/), put together with tools/package-contents.mjs. The clone has no scale-kit/.
+# The image contains packages under GPL (samba-client, clamav, ffmpeg, wget, BusyBox). So the Dockerfile writes the list of all packages
+# with license and source offer into the image at build time (/usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md). Whoever prefers to build it themselves:
+# docker compose up -d --build (instructions in INSTALLATION.md). The Home Assistant add-on fetches the same image, the tag there is the version number.
+name: Docker-Abbild
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}
+
+# Read only, plus write access to packages (ghcr). No other right.
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Only a tag "v*" pushes. A manual start only builds.
+  PUSH_IMAGE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Quellen holen
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # A tag that metadata-action does not read as a version would give an image without version names. Better to stop.
+      - name: Tag prüfen
+        if: env.PUSH_IMAGE == 'true'
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' \
+            || { echo "Tag $GITHUB_REF_NAME ist kein Release-Tag (erwartet: v2026.12.22)"; exit 1; }
+
+      # As in the package build (tools/build-packages.mjs): release date, number of the day and commit. The app compares it with the newest release.
+      # A second release on one day (v2026.12.24-2) is a normal release, but by the rules of metadata-action a pre-release: give it "latest" anyway.
+      - name: Fassung eintragen
+        run: |
+          if [ "$PUSH_IMAGE" = 'true' ]; then node tools/version-text.mjs "$GITHUB_REF_NAME" > layerholm/VERSION; else node tools/version-text.mjs > layerholm/VERSION; fi
+          if echo "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then echo 'SAME_DAY=true' >> "$GITHUB_ENV"; fi
+
+      # The clone does not contain everything the package has (scale files from scale/). So put the build context together like the package (positive list, without data folder).
+      - name: Bau-Kontext wie im Paket zusammenstellen
+        run: node tools/package-contents.mjs copy main layerholm-paket
+
+      - name: QEMU einrichten
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Buildx einrichten
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Bei ghcr.io anmelden
+        if: env.PUSH_IMAGE == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Namen und Kennzeichen bestimmen
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/layerholm/layerholm
+          flavor: latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ env.PUSH_IMAGE == 'true' && env.SAME_DAY == 'true' }}
+            type=raw,value=probe,enable=${{ env.PUSH_IMAGE != 'true' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/layerholm/layerholm
+            org.opencontainers.image.title=Layerholm
+            org.opencontainers.image.description=Werkstatt-App für 3D-Drucker: Filament, Düsen und Kosten
+            org.opencontainers.image.licenses=MIT AND LicenseRef-THIRD-PARTY-IMAGE.md
+
+      - name: Abbild bauen und schieben
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: layerholm-paket
+          file: layerholm-paket/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH_IMAGE == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # Home Assistant reads the version number of the add-on from config.yaml and fetches the image with exactly this name.
+      # Order: first push the image (this run), then change the number in homeassistant/layerholm/config.yaml.
+      - name: Hinweis für das Add-on
+        if: env.PUSH_IMAGE == 'true'
+        run: |
+          {
+            echo "### Abbild geschoben"
+            echo "Namen: \`ghcr.io/layerholm/layerholm:${GITHUB_REF_NAME#v}\` und \`latest\`"
+            echo "- Das Paket beim ersten Mal öffentlich stellen (GitHub: Paketeinstellungen), sonst kann niemand ohne Anmeldung ziehen."
+            echo "- Jetzt \`version: \"${GITHUB_REF_NAME#v}\"\` in homeassistant/layerholm/config.yaml eintragen, damit das Add-on dieses Abbild holt."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: ❓ Frage oder Hilfe beim Einrichten
+    url: https://github.com/layerholm/layerholm/discussions
+    about: Fragen, Erfahrungen und Ideen, die noch kein fester Wunsch sind. Keine Steuer- oder Rechtsfragen zum Einzelfall.
+  - name: 🔒 Sicherheitslücke
+    url: https://github.com/layerholm/layerholm/security/advisories/new
+    about: Sicherheitsprobleme bitte vertraulich melden, nicht als Issue.

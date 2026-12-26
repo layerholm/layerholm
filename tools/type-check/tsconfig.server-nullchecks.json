@@ -1,0 +1,7 @@
+{
+  "//": "Third server run with strictNullChecks (check run 8, J8-02). Counted per file against tools/type-state.json: the sum must not rise.",
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": {
+    "strictNullChecks": true
+  }
+}

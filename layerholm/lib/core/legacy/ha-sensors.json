@@ -1,0 +1,26 @@
+{
+ "note": "Home Assistant sensors: the code works with English ids; the sensors keep the ids under which they were first published, so that histories, cards and automations of the users stay valid (new id -> published id). A pattern has {id} for the printer or unit number. attributes: new attribute -> old attribute; both are published next to each other until the version after next.",
+ "ids": {
+  "stock_spools": "lager_rollen",
+  "stock_kg": "lager_kg",
+  "reorder": "nachbestellen",
+  "shopping_list": "einkaufszettel",
+  "maintenance_due": "wartung_faellig",
+  "storage_free": "speicher_frei",
+  "nas_copy_problem": "nas_kopie_problem",
+  "receipt_archive_problem": "belegarchiv_problem"
+ },
+ "patterns": [
+  ["printer_{id}_status", "drucker_{id}_status"],
+  ["printer_{id}_progress", "drucker_{id}_fortschritt"],
+  ["printer_{id}_remaining", "drucker_{id}_restzeit"],
+  ["printer_{id}_maintenance", "drucker_{id}_wartung"]
+ ],
+ "levelWords": { "low": "knapp", "full": "voll" },
+ "attributes": {
+  "new": "neu", "opened": "angebrochen", "varieties": "sorten", "level": "stufe", "total_gb": "gesamt_gb", "last": "zuletzt", "error": "fehler", "target": "ziel",
+  "receipts_last": "belege_zuletzt", "customers_last": "kundendaten_zuletzt", "conflicts": "konflikte", "file": "datei", "layer": "schicht", "model": "modell",
+  "tasks": "aufgaben", "print_hours": "druckstunden", "spool": "rolle", "manufacturer": "hersteller", "color": "farbe", "color_hex": "farbcode", "percent": "prozent",
+  "spool_id": "rolle_id"
+ }
+}

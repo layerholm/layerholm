@@ -1,0 +1,4 @@
+﻿Datum;Name;Dauer h;Gramm;Gelungen;Drucker;Projekt;Platte;Filament;Material €;Abschreibung €;Verbrauchsmaterial €;Strom €;Kleinteile €;Aufschlag €;Gesamt €;Notiz
+02.11.2026;Werkzeughalter 6er;3:30;117;ja;H2D;Werkstatt;;Bambu Lab PLA Basic Schwarz;2,34;;;;;;;Pflicht: Name. Dauer als 3:30 oder 3,5
+05.11.2026;Vase spiral;1,75;64;ja;Prusa Keller;;;Sunlu PETG Grau;0,90;;;;;;;
+07.11.2026;Kabelclip Test;0:25;8;nein;H2D;Werkstatt;;;0,16;;;;;;;Gelungen: ja/nein, leer = ja

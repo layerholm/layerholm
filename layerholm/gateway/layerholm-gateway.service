@@ -1,0 +1,64 @@
+# systemd service of the guest gateway (Linux/Proxmox). install.sh creates it (user layerholm-gateway; data folder 750, key, gateway.env) and swaps
+# it at updates. By hand: copy the file to /etc/systemd/system/ and follow the steps of install.sh (section "guest gateway").
+# Without GATEWAY_ENABLED=1 the gateway does not start (off by default). Check hardening: systemd-analyze security layerholm-gateway
+# Two layers: the operating system (user, folder rights, these options) and the permission system of Node (--permission).
+# MemoryDenyWriteExecute is missing on purpose: the JavaScript engine of Node (V8) needs executable memory.
+[Unit]
+Description=Layerholm guest gateway
+After=network.target
+# Guests upload files, so the virus signatures have to be kept up to date (install.sh leaves the service off without a gateway).
+# Without ClamAV the unit does not exist and this line has no effect.
+Wants=clamav-freshclam.service
+
+[Service]
+Type=simple
+User=layerholm-gateway
+Group=layerholm-gateway
+Environment=GATEWAY_DATA_DIR=/var/lib/layerholm-gateway
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning --permission --allow-fs-read=/opt/layerholm/gateway --allow-fs-read=/var/lib/layerholm-gateway --allow-fs-write=/var/lib/layerholm-gateway /opt/layerholm/gateway/server.js
+Restart=on-failure
+RestartSec=5
+# Files and permissions
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/layerholm-gateway
+InaccessiblePaths=/var/lib/layerholm
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectProc=invisible
+ProcSubset=pid
+# Permissions and kernel
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+# Network: only IP and local sockets (clamd socket for the instant scan, M4); the gateway never opens a connection to the app itself
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# IP filter (a1b-6): the gateway never opens a connection itself. The addresses of the cloud metadata services are blocked
+# (credentials of the hosting machine). The filter works in both directions; an "IPAddressDeny=any" with an allow list would
+# lock out the guests (any address), and the app fetches from the LAN. Whoever runs the gateway only behind a proxy
+# can get stricter with a drop-in file (systemctl edit layerholm-gateway):
+#   [Service]
+#   IPAddressDeny=any
+#   IPAddressAllow=127.0.0.0/8 ::1/128 <address of the proxy> <address of the app>
+IPAddressDeny=169.254.0.0/16 fd00:ec2::254/128
+# Limits
+MemoryMax=256M
+TasksMax=64
+LimitNOFILE=1024
+
+[Install]
+WantedBy=multi-user.target

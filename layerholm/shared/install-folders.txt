@@ -1,0 +1,2 @@
+# Marks a program version whose install.sh keeps the folders next to the program folder as .new, .old, .previous and .failed.
+# install.sh looks for this file after putting a version back, to name the folder of the version before for the script of that version. Keep it.

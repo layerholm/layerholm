@@ -1,0 +1,53 @@
+# HTTPS for Layerholm with Caddy (example). This file extends docker-compose.yml, it does not replace it.
+#
+# Setup:
+#   1. Copy Caddyfile.example as "Caddyfile" and adjust the name in it.
+#     2. Start with both files:
+#        docker compose -f docker-compose.yml -f docker-compose.https.yml up -d
+#      Update and restart likewise with both "-f".
+#   3. Open Layerholm via https://<your name>, then under Settings › Account & Users › Access from outside, for
+#      "Reverse proxy on another device", enter the address 172.28.0.2 and save. Caddy has this fixed address in this network.
+#      Without the entry Layerholm treats every access as "from home".
+#   4. This example is for the home network and VPN. Do not forward any port on the router: behind Docker the app cannot tell
+#      reliably whether a request comes from outside. From outside use a VPN.
+#
+# Important: The line "3000:3000" in docker-compose.yml stays in effect, so Layerholm is still reachable without HTTPS on port 3000.
+# If you do not want that, remove the line there (Compose appends port lists when merging instead of replacing them).
+# Without HTTPS a phone lacks things like installing as an app; more on that: setup guide, chapter "HTTPS step by step".
+services:
+  layerholm:
+    networks:
+      layerholm-net:
+        ipv4_address: 172.28.0.3   # fixed: otherwise Docker gives 172.28.0.2 to Layerholm first and Caddy fails to start ("Address already in use")
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: layerholm-caddy
+    restart: unless-stopped
+    depends_on:
+      - layerholm
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data         # certificates; do not delete, otherwise Caddy fetches them again
+      - caddy_config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      layerholm-net:
+        ipv4_address: 172.28.0.2   # fixed address that you enter in Layerholm as reverse proxy
+
+networks:
+  layerholm-net:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24    # already have such a network? Then change both the subnet and the address above
+
+volumes:
+  caddy_data:
+  caddy_config:

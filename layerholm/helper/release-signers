@@ -1,0 +1,5 @@
+# Public keys that may sign Layerholm releases (format of "ssh-keygen -Y": allowed signers).
+# As long as there is no key line here, the update helper installs nothing and the app only shows the command.
+# Create the key:  node tools/release-key.mjs <folder outside the repository>   (see docs/operations-and-packages.md)
+# Line format:  layerholm-release namespaces="layerholm-release" ssh-ed25519 AAAA... comment
+layerholm-release namespaces="layerholm-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOCYXjWxrpq2LPeEXtXMjc8mouJz0ow1TqNnWv7Tpumc

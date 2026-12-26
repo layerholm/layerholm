@@ -1,0 +1,73 @@
+# German words people type into the search and colour fields, and what they mean in the English names of the filament database.
+# Columns (tab separated): list, German word, English words (comma separated).
+# list "search": words of the search box (lib/inventory/filament-db.js search). list "color": own words for comparing colour names,
+# used together with the list "search" (a word in both lists takes the entry of "color"). The order of the lines is the order of the words.
+# Read by lib/inventory/word-tables.js.
+search	schwarz	black
+search	weiss	white
+search	weis	white
+search	grau	grey,gray
+search	rot	red
+search	blau	blue
+search	gruen	green
+search	grun	green
+search	gelb	yellow
+search	lila	purple,violet,lilac
+search	violett	violet,purple
+search	braun	brown
+search	silber	silver
+search	natur	natural
+search	klar	clear,transparent
+search	durchsichtig	transparent,clear,translucent
+search	tuerkis	turquoise,teal
+search	rosa	pink
+search	beige	beige,sand
+search	dunkelgrau	dark grey,dark gray,charcoal
+search	hellgrau	light grey,light gray
+search	dunkelblau	dark blue,navy
+search	hellblau	light blue,sky
+search	dunkelgruen	dark green
+search	matt	matte
+search	seide	silk
+search	holz	wood
+search	marmor	marble
+search	glitzer	glitter,sparkle
+search	leuchtend	glow
+color	schwarz	black
+color	weiss	white
+color	grau	grey,gray
+color	rot	red
+color	blau	blue
+color	gruen	green
+color	gelb	yellow
+color	orange	orange
+color	lila	purple
+color	violett	purple,violet
+color	braun	brown
+color	silber	silver
+color	gold	gold
+color	rosa	pink
+color	pink	pink
+color	tuerkis	turquoise,teal,cyan
+color	natur	natural
+color	transparent	transparent,clear
+color	klar	clear,transparent
+color	beige	beige
+color	oliv	olive
+color	olivgruen	olive green
+color	mint	mint
+color	mintgruen	mint green
+color	hellblau	light blue,sky blue
+color	dunkelblau	dark blue,navy blue,navy
+color	hellgrau	light grey,light gray
+color	dunkelgrau	dark grey,dark gray
+color	dunkelgruen	dark green
+color	hellgruen	light green
+color	dunkelrot	dark red
+color	bronze	bronze
+color	kupfer	copper
+color	marmor	marble
+color	matt	matte
+color	seide	silk
+color	holz	wood
+color	glitzer	glitter,sparkle

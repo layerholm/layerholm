@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- Layerholm as an Unraid template. Install: copy the file to /boot/config/plugins/dockerMan/templates-user/, then
+     Docker › Add Container › choose the template "Layerholm". Or fill in the fields by hand like this. Not tested on a real Unraid. -->
+<Container version="2">
+  <Name>Layerholm</Name>
+  <Repository>ghcr.io/layerholm/layerholm:latest</Repository>
+  <Registry>https://github.com/layerholm/layerholm/pkgs/container/layerholm</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/layerholm/layerholm/issues</Support>
+  <Project>https://github.com/layerholm/layerholm</Project>
+  <Overview>Layerholm verwaltet dein Filamentlager und liest mit, was deine 3D-Drucker im Heimnetz tun. Alle Daten liegen in dem Ordner, den du bei „Daten“ einträgst. Mehr musst du nicht sichern. Layerholm steht unter MIT. Das Abbild enthält Pakete unter GPL; Lizenzen und Quelltext-Angebot stehen im Container unter /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md.</Overview>
+  <Category>Tools:</Category>
+  <WebUI>http://[IP]:[PORT:3000]/</WebUI>
+  <Config Name="Web-Port" Target="3000" Default="3000" Mode="tcp" Description="Port, unter dem Layerholm im Browser erreichbar ist. Nie im Router ins Internet freigeben." Type="Port" Display="always" Required="true" Mask="false">3000</Config>
+  <Config Name="Daten" Target="/data" Default="/mnt/user/appdata/layerholm" Mode="rw" Description="Datenordner mit Datenbank, Sicherungen, Fotos und Bibliothek. Rechts immer /data, links der Ordner auf dem Server." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/layerholm</Config>
+  <Config Name="Zeitzone" Target="TZ" Default="Europe/Berlin" Mode="" Description="Zeitzone des Containers" Type="Variable" Display="always" Required="false" Mask="false">Europe/Berlin</Config>
+  <Config Name="Benutzer-ID (PUID)" Target="PUID" Default="99" Mode="" Description="Benutzernummer für die Dateien im Datenordner. Unraid: 99 (nobody)." Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="Gruppen-ID (PGID)" Target="PGID" Default="100" Mode="" Description="Gruppennummer für die Dateien im Datenordner. Unraid: 100 (users)." Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
+</Container>

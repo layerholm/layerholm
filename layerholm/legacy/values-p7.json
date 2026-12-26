@@ -1,0 +1,8 @@
+{
+  "step": "p7",
+  "values": [
+    { "table": "incoming", "column": "draft", "list": "tracking", "field": "carrier", "map": { "andere": "other" } },
+    { "table": "dry_log", "column": "source", "map": { "trockner": "dryer" } },
+    { "table": "gateway_deletion_log", "column": "kind", "map": { "zurueckgespielt": "restored" } }
+  ]
+}

@@ -1,0 +1,55 @@
+# Old names that stay valid for package 1: kind <TAB> old <TAB> new <TAB> note.
+arg	dateien	files	provider of https-setup.sh
+dir	pforte	gateway	data folder of the gateway
+ha-option	gast_pforte	guest_gateway	add-on option
+ha-option	druckordner_privat	printfiles_private	add-on option
+value	ja	yes	switch value (GATEWAY_ENABLED=ja)
+dir	druckdateien	printfiles	data folder of the print files
+flag	-Einrichten	-Setup	start-windows.ps1
+flag	-Daten	-Data	start-windows.ps1
+flag	-Bibliothek	-Library	start-windows.ps1
+flag	-KeinAutostart	-NoAutostart	start-windows.ps1
+flag	-KeinBrowser	-NoBrowser	start-windows.ps1
+flag	-KeinDialog	-NoDialog	start-windows.ps1
+flag	-Ja	-Yes	uninstall-windows.ps1
+flag	-DatenBehalten	-KeepData	uninstall-windows.ps1
+flag	-NodeEntfernen	-RemoveNode	uninstall-windows.ps1
+json-key	daten	data	key in installation.json
+json-key	bibliothek	library	key in installation.json
+dir	bibliothek	library	folder name of the model library
+dir	Layerholm-Bibliothek	Layerholm-Library	folder name suggested for the library
+env	JA	YES	answer for install.sh --remove and --rollback
+counter	gemeinsam	shared	folder of the program parts (old name)
+counter	ki	ai	folder of the program parts (old name)
+flag	--zurueck	--rollback	install.sh
+flag	--entfernen	--remove	install.sh
+flag	--daten-behalten	--keep-data	install.sh
+flag	--ja	--yes	install.sh and the names tool
+flag	--vorige	--previous	names-rollback.js of an older version
+flag	--pruefen	--check	names-rollback.js of an older version
+value	an	on	switch value
+dir	layerholm-pforte	layerholm-gateway	user and data folder of the gateway until R32 E1b
+service	layerholm-pforte	layerholm-gateway	service of the gateway until R32 E1a
+file	pforte.env	gateway.env	settings file of the gateway
+file	pforte.db	gateway.db	database of the gateway
+file	pforte.db-wal	gateway.db-wal	
+file	pforte.db-shm	gateway.db-shm	
+file	sync-schluessel.json	sync-key.json	
+file	trennung.json	separation.json	
+file	dateien	files	folder of the gateway files
+file	pforte-schluessel.json	gateway-key.json	key copy of the app
+suffix	.vor-umbenennung	.before-rename	copy suffix
+suffix	.vor-rueckweg	.before-rollback	copy suffix
+suffix	.vor-entfernen	.before-remove	copy suffix
+suffix	.vor-printfiles	.before-printfiles	copy suffix
+file	layerholm-dienst.exe	layerholm-service.exe	Windows service shell (WinSW), setup before 22.12.2026
+file	layerholm-dienst.xml	layerholm-service.xml	service description next to the shell
+file	LIZENZEN-WINDOWS.txt	LICENSES-WINDOWS.txt	licence texts in the Windows setup
+dir-suffix	.neu	.new	folder next to the program folder: unpacked new version
+dir-suffix	.alt	.old	folder next to the program folder: current version during the swap
+dir-suffix	.vorige	.previous	folder next to the program folder: version before the last update
+dir-suffix	.fehlgeschlagen	.failed	folder next to the program folder: discarded version
+dir-suffix	.service.alt	.service.old	service file before the update
+dir-suffix	.tausch	.swap	folder next to the program folder during --rollback
+marker	layerholm-https-alt	layerholm-https-former	blocks of earlier addresses in the Caddyfile (https-setup.sh)
+file	.layerholm-besitzer	.layerholm-owner	marker of the owner of the data folder (docker-entrypoint.sh)

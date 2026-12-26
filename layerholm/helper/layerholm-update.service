@@ -1,0 +1,20 @@
+# Runs as root: install.sh installs packages, writes /usr, /opt and /etc and restarts services. So the file system cannot be
+# read-only here (no ProtectSystem, no RestrictSUIDSGID: apt would fail). The rest of the hardening matches the app service.
+[Unit]
+Description=Layerholm update helper (installs a signed release on request)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/layerholm/update-helper.sh
+TimeoutStartSec=45min
+# stopping (also shutdown): install.sh ignores the signal and puts the previous version back first
+TimeoutStopSec=5min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+LockPersonality=true

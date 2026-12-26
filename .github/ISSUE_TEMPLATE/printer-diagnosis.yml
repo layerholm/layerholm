@@ -1,0 +1,72 @@
+name: 🩺 Drucker-Problem (Diagnose)
+description: Dein Drucker verbindet sich nicht, zeigt falsche Werte oder reagiert anders als erwartet.
+title: "[Drucker] "
+labels: ["drucker"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Das Formular ist für alle sichtbar. **Trag hier keine Passwörter, Zugangscodes, Tokens, Seriennummern oder IP-Adressen ein.**
+
+        **Sicherheit zuerst:** Brennt oder qualmt etwas, ist das kein Fall für ein Issue. Strom trennen, Drucker nie unbeaufsichtigt lassen.
+        Sicherheitslücken bitte nicht hier, sondern vertraulich (siehe SECURITY.md).
+        Layerholm schickt von sich aus keine Befehle an Drucker. Hast du die Live-Steuerung eingeschaltet, schreib das unten dazu.
+  - type: dropdown
+    id: printer_type
+    attributes:
+      label: Welcher Drucker und welche Anbindung?
+      options:
+        - Bambu Lab (LAN-Modus)
+        - Klipper (Moonraker)
+        - OctoPrint
+        - PrusaLink (MK4, XL, MINI, CORE One)
+        - Creality K1 / K2 ohne Root
+        - Raise3D Pro2 / Pro2 Plus (lokal, nur lesen)
+        - Etikettendrucker
+        - Anderes
+    validations:
+      required: true
+  - type: input
+    id: modell
+    attributes:
+      label: Modell und Firmware
+      description: Zum Beispiel „H2C, Firmware 01.01.00.00“. Steht am Drucker unter Einstellungen › Gerät.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was passiert, was erwartest du?
+      description: Möglichst genau. Seit wann? Nach einem Update von Layerholm oder der Drucker-Firmware?
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: Version und System
+      description: Steht unter Mehr › Status. Der Text aus „Drucker-Problem“ in der Hilfe der App enthält beides.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: steuerung
+    attributes:
+      label: Eingeschaltete Funktionen
+      description: Hilft zu verstehen, ob die App nur mitliest oder auch Befehle schickt.
+      options:
+        - label: Live-Steuerung ist an
+        - label: Datei senden (Bambu oder Klipper/OctoPrint/PrusaLink) ist an
+        - label: AMS-Fach einstellen ist an
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Diagnose-Aufzeichnung
+      description: |
+        In der App unter Einstellungen › Drucker beim Drucker auf „🩺 Diagnose aufzeichnen“ tippen (nur Admins).
+        Die Aufzeichnung hört nur mit und macht Seriennummern, Zugangscodes, Adressen, Namen und Dateinamen unkenntlich.
+        **Öffne die Datei trotzdem kurz und prüfe sie**, dann zieh sie hierher. Nichts wird automatisch verschickt.
+      placeholder: Datei hierher ziehen oder einen Auszug einfügen.
+  - type: textarea
+    id: protokoll
+    attributes:
+      label: Protokoll
+      description: Mehr › Status › Protokoll. Vorher persönliche Daten unkenntlich machen.
+      render: text

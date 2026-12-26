@@ -1,0 +1,4 @@
+﻿Hersteller;Material;Farbe;Farbcode;Rollengewicht g;Restgewicht g;Preis €;Listenpreis €;Kaufdatum;Shop;Lagerort;Status;Angebrochen;Verbraucht;Getrocknet;Anzahl;Notiz;Düse °C;Bett °C
+Bambu Lab;PLA Basic;Schwarz;#000000;1000;;19,99;;15.10.2026;Bambu Lab Store;Regal A;neu;;;;3;;210;55
+Filament Unger;PETG;Verkehrsrot;;1000;640;22,90;;02.09.2026;Filament Unger;Regal B;angebrochen;;;;1;Pflicht: Hersteller und Material;;
+Sunlu;PETG;Grau;;1 kg;;13,99;;2026-08-20;Amazon;;neu;;;;2;Farbcode leer lassen = aus der Farbtabelle des Herstellers;;
