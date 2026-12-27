@@ -20,7 +20,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(HERE, '..', 'layerholm', 'public');
 const SHOTS = process.env.AMS_SHOTS || '';
 const SCENES = ['H2C: with switch, 4 AMS mixed + external', 'H2D: with switch, 2 AMS + 2 HT', '2 nozzles without switch, 3 AMS + HT', 'H2C: with switch, 3 AMS + 2 HT',
-  'P1: 1 nozzle, 2 lite + external', 'CFS: 1 nozzle, 4 units', 'X1: 1 nozzle, 3 AMS + 2 HT'];
+  'P1: 1 nozzle, 2 lite + external', 'H2C: with switch, AMS + 2 external', 'CFS: 1 nozzle, 4 units', 'X1: 1 nozzle, 3 AMS + 2 HT'];
 const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8' };
 
 /**

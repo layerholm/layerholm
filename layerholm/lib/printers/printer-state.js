@@ -3,10 +3,10 @@
 // lib/printers/bambu.js takes the messages over unchanged, lib/printers/adapters/common.js first translates Klipper/Moonraker, OctoPrint, PrusaLink
 // and Creality into this format. summarize() turns it into the single overview for the live view, job detection and notifications.
 // Pure functions without network – the Bambu connection (MQTT, camera) lives in lib/printers/bambu.js.
-import { usedHotends, hotendShort, changerCompartments, changeRunning } from './bambu-nozzles.js';
+import { usedHotends, hotendShort, changerCompartments, shelfHeads, changeRunning } from './bambu-nozzles.js';
 import { jsonLimited, PROTOTYPE_KEY } from '../http/json-limits.js';
 import { numberOrNull } from '../util/util.js';
-import { SLOT_KIND_TYPES } from '../core/terms.js';
+import { SLOT_KIND_TYPES, amsLetter } from '../core/terms.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // ---------- Merge state (the printer mostly sends only changes) ----------
@@ -204,7 +204,7 @@ function trayInfo(t, slot) {
 }
 
 /**
- * Display name of an AMS unit (“AMS 1”, “AMS HT 1”, “AMS 3H” …).
+ * Display name of an AMS unit (“AMS A”, “AMS HT A”, “AMS 3H” …, other units “CFS 1”).
  * @param {number} id
  * @param {boolean} isHt
  * @param {number} slotCount
@@ -214,10 +214,9 @@ function trayInfo(t, slot) {
 function amsUnitName(id, isHt, slotCount, kind) {
   const other = SLOT_KIND_TYPES[/** @type {keyof typeof SLOT_KIND_TYPES} */ (kind)];
   if (other) return `${other} ${id + 1}`;
-  if (isHt) return `AMS HT ${id - (AMS_HT_FIRST_ID - 1)}`;
-  if (slotCount <= SLOTS_STANDARD_AMS) return `AMS ${id + 1}`;
-  const bigName = slotCount >= SLOTS_AMS_3H ? 'AMS 3H' : 'AMS 3P';
-  return `${bigName}${id ? ` ${id + 1}` : ''}`;
+  if (isHt) return `AMS HT ${amsLetter(id - (AMS_HT_FIRST_ID - 1))}`;
+  if (slotCount <= SLOTS_STANDARD_AMS) return `AMS ${amsLetter(id + 1)}`;
+  return slotCount >= SLOTS_AMS_3H ? 'AMS 3H' : 'AMS 3P'; // one per printer; its id (from 32 on) is no count
 }
 
 // Serial number of an AMS unit, if the printer sends it in the AMS report ("sn") – otherwise null
@@ -455,10 +454,12 @@ function printJob(p) {
 /**
  * Convert raw printer data (merged MQTT messages) into a uniform overview.
  * @param {object} raw
+ * @param {string} [model] printer model of the settings (decides whether there is a nozzle changer or a shelf with print heads)
  * @returns {{ nozzles: object[], bed: object|null, chamber: object|null, hms: string[], track_switch: boolean|null,
- *   print: object|null, ams: object[], ext: object[], changer: object[], change_running: boolean }}
+ *   print: object|null, ams: object[], ext: object[], changer: object[], heads: object[],
+ *   change_running: boolean }}
  */
-export function summarize(raw) {
+export function summarize(raw, model) {
   const p = (raw && raw.print) || {};
   const amsList = (p.ams && Array.isArray(p.ams.ams)) ? p.ams.ams : [];
   const ams = amsList.map(amsUnit).sort((a, b) => a.id - b.id);
@@ -471,7 +472,7 @@ export function summarize(raw) {
   const dev = p.device || {};
   const bed = tempPair(dev.bed && dev.bed.info && dev.bed.info.temp, p.bed_temper, p.bed_target_temper);
   const chamber = tempPair(dev.ctc && dev.ctc.info && dev.ctc.info.temp, p.chamber_temper, null);
-  // Nozzle changer (H2C): slots 1–6 with hotend or empty/at the head, empty for printers without a changer
-  return { nozzles, bed, chamber, ...connectionHeaters(p), hms: hmsCodes(p), track_switch: trackSwitch(dev), print: printJob(p), ams, ext, changer: changerCompartments(dev.nozzle),
-    change_running: changeRunning(dev.nozzle, dev.holder) };
+  // Nozzle changer (H2C): slots 1–6 with hotend or empty/at the head, empty for printers without a changer; heads = print heads of a tool changer (H3C, P3C)
+  return { nozzles, bed, chamber, ...connectionHeaters(p), hms: hmsCodes(p), track_switch: trackSwitch(dev), print: printJob(p), ams, ext,
+    changer: changerCompartments(dev.nozzle, model), heads: shelfHeads(dev.nozzle, model), change_running: changeRunning(dev.nozzle, dev.holder) };
 }

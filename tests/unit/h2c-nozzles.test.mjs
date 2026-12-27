@@ -7,9 +7,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { createBambu } from '../../layerholm/lib/printers/bambu.js';
 import { summarize } from '../../layerholm/lib/printers/printer-state.js';
-import { hotendTypeMeaning, bitSet, usedHotends, changerCompartments, changeRunning } from '../../layerholm/lib/printers/bambu-nozzles.js';
+import { hotendTypeMeaning, bitSet, usedHotends, changerCompartments, shelfHeads, changeRunning } from '../../layerholm/lib/printers/bambu-nozzles.js';
 import { createHotendDetection, reportedHotends, hotendChange } from '../../layerholm/lib/printers/hotend-detection.js';
-import { liveNozzles } from '../../layerholm/lib/printers/hotend-slot.js';
+import { hotendSuggestion, liveNozzles } from '../../layerholm/lib/printers/hotend-slot.js';
+import { createAmsDetection } from '../../layerholm/lib/inventory/ams-detection.js';
+import { mqttStub } from '../mqtt-stub.mjs';
+import { waitUntil } from '../helpers.mjs';
 import { secondsOut, diagnosisLimits, DIAGNOSIS_LAST } from '../../layerholm/lib/core/diagnosis.js';
 
 /** Bit mask from a list of ids. @type {(ids: number[]) => number} */
@@ -203,4 +206,118 @@ test('Filamentweiche: H2C meldet in Ruhe info 0 mit Ausgängen → erkannt; ohne
   assert.equal(withValue({ info: 1 }), true);
   assert.equal(withValue({ info: 0, out: [-1, -1] }), false);
   assert.equal(summarize({ print: { device: {} } }).track_switch, null);
+});
+
+// ---------- which model has what (report of a tester, 27.12.2026: H2D and P3C showed the changer of the H2C) ----------
+/** Heads of a tool changer as in the public recordings of H3C and P3C: ids from 16 on, addr_id = place; `inUse` = head on the extruder (id 0). */
+const shelfNozzle = (count, inUse = null, withPlace = true) => {
+  const info = Array.from({ length: count }, (_, i) => ({ id: i === inUse ? 0 : 16 + i, ...(withPlace ? { addr_id: i } : {}),
+    diameter: i === 3 ? 0.6 : 0.4, type: 'HS01', sn: sn(16 + i), p_t: 3600 }));
+  return { exist: mask(info.map((x) => x.id)), info };
+};
+
+test('H2D und andere Drucker ohne Wechsler: Nummern ab 16 ergeben keinen Wechsler und kein Hotend', () => {
+  for (const model of ['H2D', 'h2d', 'X2D', 'H2S', 'P1S', 'X1C']) {
+    const s = summarize(rawH2c(nozzleH2c()), model);
+    assert.deepEqual([s.changer, s.heads], [[], []], model);
+    assert.equal(s.nozzles.length, 2);
+    assert.deepEqual(reportedHotends(model, nozzleH2c()).map((h) => [h.sn, h.changer, h.compartment]), [[sn(0), 0, null], [sn(1), 0, null]], model);
+  }
+  assert.equal(summarize(rawH2c(nozzleH2c()), 'H2C').changer.length, 6);
+  assert.equal(summarize(rawH2c(nozzleH2c()), '').changer.length, 6, 'ohne Modell entscheidet die Meldung');
+});
+
+test('P3C und H3C: jeder Kopf ist ein eigenes Werkzeug, alle werden gezeigt', () => {
+  for (const [model, count] of /** @type {[string, number][]} */ ([['P3C', 7], ['H3C', 9]])) {
+    const s = summarize(rawH2c(shelfNozzle(count)), model);
+    assert.deepEqual(s.changer, []);
+    assert.deepEqual(s.heads.map((h) => [h.compartment, h.occupied]), Array.from({ length: count }, (_, i) => [i + 1, true]), model);
+    assert.deepEqual(reportedHotends(model, shelfNozzle(count)).map((h) => [h.tool_slot, h.changer, h.compartment]), Array.from({ length: count }, (_, i) => [i, 0, null]));
+  }
+});
+
+test('P3C: der benutzte Kopf fehlt im Regal und behält sein Werkzeug; unklar = weggelassen', () => {
+  const nozzle = shelfNozzle(7, 4);
+  assert.deepEqual(shelfHeads(nozzle, 'P3C').filter((h) => !h.occupied).map((h) => [h.compartment, h.at_head]), [[5, true]]);
+  assert.equal(reportedHotends('P3C', nozzle).find((h) => h.sn === sn(20)).tool_slot, 4);
+  // a second head is missing: addr_id says which one is in use, without it nobody knows
+  /** Take head 2 off the shelf. */
+  const missing = (n) => { n.info = n.info.filter((x) => x.id !== 17); n.exist = mask(n.info.map((x) => x.id)); return n; };
+  assert.deepEqual(shelfHeads(missing(shelfNozzle(7, 4)), 'P3C').filter((h) => !h.occupied).map((h) => [h.compartment, h.at_head]), [[2, false], [5, true]]);
+  const unclear = missing(shelfNozzle(7, 4, false));
+  assert.deepEqual(shelfHeads(unclear, 'P3C').filter((h) => !h.occupied).map((h) => h.at_head), [null, null]);
+  assert.equal(reportedHotends('P3C', unclear).some((h) => h.sn === sn(20)), false);
+});
+
+test('P3C: Düse und Hotend-Vorschlag gelten je Kopf, nicht für Werkzeug 1', () => {
+  const { db, pid } = dbWithHotends();
+  db.prepare("UPDATE hotends SET printer_id = ?, status = 'installed'").run(pid);
+  const raw = rawH2c(shelfNozzle(7, 4)), state = { model: 'P3C', raw, live: summarize(raw, 'P3C') };
+  assert.deepEqual([...liveNozzles(state)].sort((a, b) => a[0] - b[0]).map(([tool, z]) => [tool, z.diameter]),
+    [[0, 0.4], [1, 0.4], [2, 0.4], [3, 0.6], [4, 0.4], [5, 0.4], [6, 0.4]]);
+  const { id } = db.prepare('SELECT id FROM hotends WHERE serial = ?').get(sn(19));
+  assert.deepEqual(hotendSuggestion(db, pid, [{ tool: 3, nozzle_diameter: 0.6 }], state).ids, [id]);
+});
+
+test('P3C: bisher als „Fach im Wechsler“ gespeicherte Hotends rücken an ihr Werkzeug', () => {
+  const { db, pid, id } = dbWithHotends();
+  db.prepare("UPDATE hotends SET printer_id = ?, tool_slot = 0, changer = 1, slot_compartment = 4, status = 'installed' WHERE serial = ?").run(pid, sn(19));
+  createHotendDetection({ db, functionAn: () => true }).report(pid, 'P3C', rawH2c(shelfNozzle(7)));
+  assert.deepEqual({ ...db.prepare('SELECT tool_slot, changer, slot_compartment, status, missing FROM hotends WHERE id = ?').get(id(sn(19))) },
+    { tool_slot: 3, changer: 0, slot_compartment: null, status: 'installed', missing: null });
+});
+
+/**
+ * AMS as the printer reports it.
+ * @param {number} id
+ * @param {number} slots
+ */
+const ams = (id, slots) => ({ id: String(id), tray: Array.from({ length: slots }, (_, i) => ({ id: String(i) })) });
+/** External slots. @param {number} count */
+const external = (count) => Array.from({ length: count }, (_, i) => ({ id: String(256 - count + i) }));
+/** Run with this port as the plain Bambu port (stub instead of TLS). @param {number} port @param {() => Promise<void>} body */
+async function withPlainPort(port, body) {
+  const before = process.env.BAMBU_PLAIN;
+  process.env.BAMBU_PLAIN = String(port);
+  try { await body(); } finally { if (before === undefined) delete process.env.BAMBU_PLAIN; else process.env.BAMBU_PLAIN = before; }
+}
+
+test('Andere Seriennummer eingetragen: der Stand des alten Druckers mischt sich nicht mit dem neuen', async () => {
+  // P3C with its AMS 3P (id 36, seven external slots), then the H2D the entry is meant for
+  let report = { print: { ...rawH2c(shelfNozzle(7)).print, ams: { ams: [ams(36, 7)] }, vir_slot: external(7) } };
+  const stub = await mqttStub('ALT', () => report, 50);
+  const cfg = { id: 1, enabled: true, ip: '127.0.0.1', serial: 'ALT', code: 'c0ffee12', model: '' };
+  const conn = createBambu({ getConfig: () => cfg, log: console });
+  await withPlainPort(stub.port, async () => {
+    conn.start();
+    assert.ok(await waitUntil(async () => conn.live().ext.length === 7, 10000, 50));
+    assert.deepEqual(conn.live().ams.map((a) => a.name), ['AMS 3P'], 'ohne die Nummer des Druckers');
+    conn.restart();
+    assert.equal(conn.live().ext.length, 7, 'gleicher Drucker: der Stand bleibt beim Neuverbinden');
+    report = { print: { gcode_state: 'IDLE', ams: { ams: [ams(0, 4)] }, vir_slot: external(2) } };
+    cfg.serial = 'NEU';
+    conn.restart();
+    assert.ok(await waitUntil(async () => conn.live().last_msg_at, 10000, 50));
+    const { changer, ams: units, ext } = conn.live();
+    assert.deepEqual([changer, units.map((a) => a.name), ext.length], [[], ['AMS A'], 2]);
+  }).finally(() => { conn.stop(); return stub.stop(); });
+});
+
+test('AMS 3P wird nur bei Druckern angelegt, die es tragen: nie beim H2D', () => {
+  for (const [model, expected] of /** @type {[string, string[]][]} */ ([['H2D', ['AMS A']], ['P3C', ['AMS 3P', 'AMS A']], ['', ['AMS 3P', 'AMS A']]])) {
+    const db = new DatabaseSync(':memory:');
+    setupSchema(db);
+    db.exec('DELETE FROM ams_units; DELETE FROM printers');
+    const pid = Number(db.prepare('INSERT INTO printers (name, model) VALUES (?, ?)').run('Test', model || null).lastInsertRowid);
+    /** Units of the printer now. */
+    const units = () => db.prepare('SELECT * FROM ams_units WHERE printer_id = ?').all(pid);
+    const detection = createAmsDetection({ db, getRow: (table, id) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id), notify: Boolean, prTag: () => '', unitsOf: units },
+      { printerState: () => ({}), featOn: () => true });
+    /** Empty slots as the printer reports them. */
+    const tray = (n) => Array.from({ length: n }, (_, i) => ({ id: String(i) }));
+    const { ams } = summarize({ print: { ams: { ams: [{ id: '33', tray: tray(7) }, { id: '0', humidity: '4', tray: tray(4) }] } } }, model);
+    detection.amsSync({ ams, ext: [] }, pid);
+    assert.deepEqual(units().map((u) => u.name).sort(), expected, model || 'ohne Modell');
+    db.close();
+  }
 });

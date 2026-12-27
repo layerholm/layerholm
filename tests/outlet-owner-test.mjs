@@ -43,7 +43,7 @@ const off = (id) => call('POST', 'printer/power', { on: false, id, anyway: true 
 
 try {
   await call('POST', 'auth/setup', { name: 'test', password: 'secret-123456' });
-  await setFeatures(call, { emergency_stop: true, power_meter: true });
+  await setFeatures(call, { emergency_stop: true, power_button: true, power_meter: true });
   const one = (await call('GET', 'printers')).body[0].id;
   const two = (await addFakePrinter(call, 'Zwei', second)).id;
   await call('PUT', 'power/config', { strips: address, map: { [`${address}#0`]: `printer:${two}` } });

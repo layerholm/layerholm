@@ -12,11 +12,15 @@ export const single = (id, ex) => ({ id: 128 + id, name: `HT ${id + 1}`, ht: tru
 /** External spool. @param {number} ex nozzle */
 export const external = (ex) => ({ id: 'ext', name: 'Extern', ext: true, extruder: ex, appU: null,
   trays: [{ slot: 1, id: 0, type: 'PLA', name: 'PLA', color: '#ff7043', empty: false, remain: 40 }] });
+/** Two external spools (H2 series: one per nozzle), the second one empty. @param {number} ex nozzle */
+export const externalPair = (ex) => ({ ...external(ex), appU: { id: 90, name: 'Externe Spule', type: 'Extern', slot_list: [] },
+  trays: [...external(ex).trays, { slot: 2, id: 1, type: '', name: '', color: null, empty: true, remain: null }] });
 export const NOZZLES = [{ id: 1, col: '#e53935', on: false }, { id: 0, col: '#43a047', on: false }];
 export const ONE = [{ id: 0, col: '#1e88e5', on: false }];
 /** Setups only the Edge test draws (the unit test measures the others). */
 export const EXTRA_SETUPS = {
   'P1: 1 nozzle, 2 lite + external': () => ({ blocks: [quad(0, 0, 'AMS lite'), quad(1, 0, 'AMS lite'), external(0)], noz: ONE, sw: false }),
+  'H2C: with switch, AMS + 2 external': () => ({ blocks: [quad(0, 0), externalPair(1)], noz: NOZZLES, sw: true }),
   'H2C: with switch, 4 AMS mixed + external': () => ({ blocks: [quad(0, 1), quad(1, 0), quad(2, 1), quad(3, 0), single(0, 0), external(1)], noz: NOZZLES, sw: true }),
 };
 /** name → { blocks, noz, sw } */

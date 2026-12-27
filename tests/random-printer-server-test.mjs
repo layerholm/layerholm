@@ -136,7 +136,7 @@ async function addPrinter(w, p) {
 async function setUp(w) {
   await startApp(w);
   await must(w, 'POST', 'auth/setup', { name: 'chef', password: PASSWORD });
-  await setFeatures(w.call, { creality: true, raise3d: true, power_meter: true, emergency_stop: true });
+  await setFeatures(w.call, { creality: true, raise3d: true, power_meter: true, emergency_stop: true, power_button: true });
   await must(w, 'PUT', 'settings', { auto_book: 1 });
   await must(w, 'PUT', 'idle', { off: true, min: 5, off_min: 10 });
   await must(w, 'PUT', 'notify/config', { channel: 'ntfy', ntfy_server: w.phone.url, ntfy_topic: 'lh-random' });

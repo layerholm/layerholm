@@ -208,6 +208,9 @@ export const FEATURES = [
       `gewarnt wird (Einstellungen › Strom & Steckdosen). Die App warnt nur und schaltet keinen Drucker ab. ${UNTESTED_TEXT}` },
   { key: 'power_meter', group: 'printing', title: 'Steckdosen und Strommessung', routes: ['power'],
     description: `Shelly, Tasmota, FRITZ!DECT, Home Assistant: schalten, Strom je Druck, Leerlauf, Trocknen. ${UNTESTED_OUTLETS} ${UNTESTED_IDLE_OFF}` },
+  { key: 'power_button', group: 'printing', title: 'Drucker aus- und einschalten', defaultOn: false, needs: ['power_meter'], warning: WARNING_POWER,
+    description: 'Knopf auf der Drucker-Seite, der die zugeordnete Steckdose des Druckers schaltet. Nur Admins sehen ihn. Ausschalten geht nicht, solange der Drucker ' +
+      `druckt, eine Mehrfarb-Einheit trocknet oder ein Heizer heiß ist. ${UNTESTED_TEXT}` },
   { key: 'pv', group: 'printing', title: 'PV-Anlage (Home Assistant)', defaultOn: false,
     description: 'Nur Netzstrom kostet den vollen Preis' },
   { key: 'gallery', group: 'printing', title: 'Galerie der fertigen Drucke',
@@ -419,8 +422,9 @@ export const FEATURES = [
     description: 'Nur Linux und Proxmox: Im Fenster „Update verfügbar“ spielt „Jetzt installieren“ die neue Version selbst ein. Dafür richtest du einmal ' +
       'auf dem Rechner den Update-Helfer ein (Mehr › Status › Updates zeigt den Befehl). Ohne deinen Klick passiert nichts. ' +
       'Geprüft in einem Proxmox-Container mit Debian 12, noch nicht auf einem Raspberry Pi.' },
-  { key: 'report_issue', group: 'integrations', title: 'Fehler melden / Wunsch',
-    description: 'Knöpfe in der Hilfe, die einen fertigen Text für ein GitHub-Issue zum Kopieren zeigen (Version, System, Schritte, ohne Adressen und Namen)' },
+  { key: 'report_issue', group: 'integrations', title: 'Fehler melden / Wunsch', routes: ['report'],
+    description: 'Seite „Problem melden“ unter Mehr und Knöpfe in der Hilfe, die einen ' +
+      'fertigen Text für ein GitHub-Issue zum Kopieren zeigen (Version, System, Schritte, ohne Adressen und Namen)' },
   { key: 'prometheus', group: 'integrations', title: 'Messwerte für Grafana / Prometheus', defaultOn: false,
     description: 'Stellt Lager-, Druck- und Druckerwerte unter /metrics bereit (nur mit Schlüssel, nur lesen). Schlüssel unter Einstellungen › Datensicherung ' +
       '& Export' },

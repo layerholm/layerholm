@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { SETUPS, single, trays } from '../ams-view/setups.mjs';
+import { EXTRA_SETUPS, SETUPS, single, trays } from '../ams-view/setups.mjs';
 import { colorRulesScript } from '../../layerholm/lib/inventory/color-rules.js';
 import { createAmsDrying } from '../../layerholm/lib/inventory/ams-occupancy.js';
 import { cut, textCutSource } from './browser-source.mjs';
@@ -382,4 +382,40 @@ test('Start: „AMS · Slot 2“ wird „AMS · Fach 2“, von Hand geschriebene
       assert.equal(place(other), 'Regal A');
     }
   } finally { db.close(); }
+});
+
+test('Update: „AMS 2 Pro 1“ heißt einmalig „AMS 2 Pro A“, samt Platz der Rollen; eigene Namen bleiben', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    setupSchema(db);
+    const unit = db.prepare('INSERT INTO ams_units (name, type, slots, printer_id) VALUES (?, ?, ?, ?)');
+    /** @param {string} name @param {string} type @param {number} slots @param {number} printer */
+    const add = (name, type, slots, printer) => Number(unit.run(name, type, slots, printer).lastInsertRowid);
+    const ids = [add('AMS 2 Pro 1', 'AMS 2 Pro', 4, 1), add('AMS 2 Pro 2', 'AMS 2 Pro', 4, 1), add('AMS HT 1', 'AMS HT', 1, 1), add('AMS 2 Pro 1 (Keller)', 'AMS 2 Pro', 4, 2),
+      add('CFS 1', 'CFS', 4, 3), add('Regal 1', 'AMS', 4, 1), add('AMS 3P', 'AMS 3P', 7, 4), add('AMS 1', 'AMS', 4, 4), add('AMS C', 'AMS', 4, 5), add('AMS 3', 'AMS', 4, 5),
+      add('AMS 3H 33', 'AMS 3H', 8, 6)];
+    const spool = db.prepare("INSERT INTO spools (manufacturer, material, color, location, ams_unit_id, ams_slot) VALUES ('Acme', 'PLA', 'Rot', ?, ?, ?)");
+    /** @param {string} place @param {number} u @param {number} slot */
+    const addSpool = (place, u, slot) => Number(spool.run(place, u, slot).lastInsertRowid);
+    const spoolIds = [addSpool('AMS 2 Pro 2 · Fach 3', ids[1], 3), addSpool('AMS HT 1', ids[2], 1), addSpool('Regal A', ids[0], 1)];
+    db.exec("DELETE FROM settings WHERE key = 'ams_letters'"); // as in a database from before the update
+    setupSchema(db);
+    /** Names of the units now. */
+    const names = () => ids.map((id) => db.prepare('SELECT name FROM ams_units WHERE id = ?').get(id)?.name);
+    assert.deepEqual(names(), ['AMS 2 Pro A', 'AMS 2 Pro B', 'AMS HT A', 'AMS 2 Pro A (Keller)', 'CFS 1', 'Regal 1', 'AMS 3P', 'AMS A', 'AMS C', 'AMS 3', 'AMS 3H']);
+    assert.deepEqual(spoolIds.map((id) => db.prepare('SELECT location FROM spools WHERE id = ?').get(id)?.location), ['AMS 2 Pro B · Fach 3', 'AMS HT A', 'Regal A']);
+    db.prepare("UPDATE ams_units SET name = 'AMS 2 Pro 1' WHERE id = ?").run(ids[0]);
+    setupSchema(db);
+    assert.equal(names()[0], 'AMS 2 Pro 1', 'später selbst so genannt: bleibt');
+  } finally { db.close(); }
+});
+
+test('external spools hang in the open: no lid, no housing, one holder per spool', () => {
+  const s = EXTRA_SETUPS['H2C: with switch, AMS + 2 external']();
+  /** The drawing of these units alone. @type {(blocks: any[]) => string} */
+  const draw = (blocks) => String(gfxAmsType(blocks, trays(blocks, [1, 0], [null, null]), () => '', s.noz, true, null));
+  const open = draw(s.blocks.filter((/** @type {any} */ b) => b.ext)), closed = draw(s.blocks.filter((/** @type {any} */ b) => !b.ext));
+  assert.match(closed, /ams-lid|ams-body/, 'the AMS keeps its housing');
+  assert.doesNotMatch(open, /ams-lid|ams-body/);
+  assert.equal(open.match(/fill="#5b6066"/g)?.length, 2);
 });

@@ -49,7 +49,7 @@ async function asBeforeTheUpdate() {
 
 try {
   await call('POST', 'auth/setup', { name: 'chef', password: 'relay-test-123456' });
-  await setFeatures(call, { emergency_stop: true, power_meter: true, api_keys: true });
+  await setFeatures(call, { emergency_stop: true, power_button: true, power_meter: true, api_keys: true });
   await call('POST', 'interface/hooks', { name: 'phone', url: `http://127.0.0.1:${/** @type {any} */ (hook.address()).port}/`, events: ['*'] });
   const { id } = await addFakePrinter(call, 'Klipper', klipper);
   const before = await call('PUT', 'power/config', { strips: address });

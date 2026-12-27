@@ -149,6 +149,8 @@ export async function edgeBegin(prefix) {
   const start = await edgeStart(prefix);
   const edge = await edgeConnect(start.socketUrl);
   await edge.dispatch('Page.enable');
+  // never into the Downloads folder of the person at this computer; this one goes with the profile
+  await edge.dispatch('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: path.join(start.profileDir, 'downloads') });
   await edge.dispatch('Inspector.enable'); // tells when the page crashes
   await edge.dispatch('Network.enable');
   await edge.dispatch('ServiceWorker.enable'); // the report of a hang names its state

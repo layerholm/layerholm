@@ -132,7 +132,7 @@ function lvProgressHtml(p) {
  * @returns {string} HTML
  */
 function lvSummaryHtml(warnCount) {
-  if (!warnCount) return '<p class="small muted" data-css="margin:6px 0 0">Alles passt zur App. Füllstand: % laut Drucker (Bambu-RFID), sonst Restgewicht aus der App.</p>';
+  if (!warnCount) return '<p class="small muted" data-css="margin:6px 0 0">Alles passt zur App. Füllstand: Restgewicht aus der App, ohne Angabe dort der Schätzwert des AMS.</p>';
   return `<p class="small bad-txt" data-css="margin:6px 0 0">⚠ ${warnCount} ${warnCount === 1
     ? 'Fach weicht' : 'Fächer weichen'} von der App ab. Antippen zeigt, was nicht passt.</p>`;
 }
@@ -321,8 +321,16 @@ function lvHexFar(a, c) {
   return spacing !== null && spacing >= COLOR_PRINT_FITS_DISTANCE;
 }
 /**
- * Remainder always as % and grams: % from the printer (Bambu RFID) → grams from that via the spool weight;
- * otherwise both from the remaining weight of the app
+ * Does the view show the remainder the printer estimates? Only while the app knows no better: its own value was weighed, entered or booked.
+ * @param {LiveTray} t
+ * @param {Spool|null} s
+ * @param {object|null} rest result of stockRemainingInfo()
+ * @returns {boolean}
+ */
+const lvPrinterRest = (t, s, rest) => t.remain != null && (!rest || !s || s.remaining_g == null);
+/**
+ * Remainder always as % and grams: the remaining weight of the app; only where the app has none (or nobody ever entered or booked one),
+ * the estimate of the printer (Bambu RFID, whole percent) → grams from that via the spool weight
  * @param {LiveTray} t
  * @param {Spool|null} s
  * @param {{ g: number, pct: number, cls: string }|null} rest result of stockRemainingInfo()
@@ -331,7 +339,7 @@ function lvHexFar(a, c) {
 function lvFillTexts(t, s, rest) {
   if (t.empty) return { pTxt: '', gTxt: '' };
   let pTxt = '–', gTxt = '';
-  if (t.remain != null) {
+  if (lvPrinterRest(t, s, rest)) {
     pTxt = `${t.remain} %`;
     gTxt = `≈ ${fmtNum(((s && s.weight_g) || DEFAULT_SPOOL_G) * t.remain / 100, 0)} g`;
   } else if (rest) {
@@ -341,6 +349,20 @@ function lvFillTexts(t, s, rest) {
   const kText = printerKTxtOf(t, s);
   if (kText) pTxt = `${pTxt} · ${kText}`;
   return { pTxt, gTxt };
+}
+/** Spools for which someone chose "keep the app value": spool id → deviation at that time in g (per device) */
+const LV_KEPT_KEY = 'lvRemainKept';
+/**
+ * Was this deviation already answered with "keep the app value"? While printing both values fall alike, so the difference stays; only when
+ * it moves further apart the notice returns.
+ * @param {number} id spool
+ * @param {number} diffG printer minus app
+ * @param {number} tolerance g
+ * @returns {boolean}
+ */
+function lvDiffKept(id, diffG, tolerance) {
+  const kept = (store.get(LV_KEPT_KEY, {}) || {})[id];
+  return Number.isFinite(kept) && Math.abs(diffG - kept) <= tolerance;
 }
 /**
  * Collect the deviations of a slot: remainder according to the AMS, unknown Bambu chip, slot settable on the printer
@@ -354,11 +376,12 @@ function lvFillTexts(t, s, rest) {
 function lvCollectTrayIssues(live, gfx, { b, t, i, title, narrow }, s, rest) {
   const slotSuffix = narrow ? '' : ` · Fach ${t.slot}`;
   // Bambu spool with chip: remainder according to the AMS differs clearly from the app → offer to adopt it
-  if (!t.empty && s && t.remain != null && s.status !== 'new' && rest) {
+  if (!t.empty && s && t.remain != null && (s.status !== 'new' || s.remaining_g != null) && rest) {
     const spoolG = s.weight_g || DEFAULT_SPOOL_G;
     const printerG = Math.round((spoolG * t.remain) / 100);
-    if (Math.abs(printerG - rest.g) > Math.max(LV_REMAIN_DIFF_MIN_G, spoolG * LV_REMAIN_DIFF_SHARE)) gfx.remainDiffs.push({ s, appG: rest.g, prG: printerG, pct: t.remain,
-      where: `${title} · ${narrow ? '' : `Fach ${t.slot}`}`.replace(/ · $/, '') });
+    const tolerance = Math.max(LV_REMAIN_DIFF_MIN_G, spoolG * LV_REMAIN_DIFF_SHARE);
+    if (Math.abs(printerG - rest.g) > tolerance && !lvDiffKept(s.id, printerG - rest.g, tolerance)) gfx.remainDiffs.push({ s, appG: rest.g, prG: printerG,
+      pct: t.remain, where: `${title} · ${narrow ? '' : `Fach ${t.slot}`}`.replace(/ · $/, '') });
   }
   if (!t.empty && t.rfid && t.rfid_state === 'unknown') gfx.rfidNew.push({ t, where: `${title}${slotSuffix}` });
   // function "ams_slot_edit": slot without Bambu chip, app spool differs (material or color) → offer to set it on the printer
@@ -399,7 +422,7 @@ function lvDrawTray(live, gfx, tray) {
   const z = !t.empty ? live.loadedBy(b, t) : null;
   const active = !!(z && z.active && live.printing);
   const rest = s ? stockRemainingInfo(s) : null;
-  const pct = t.remain != null ? t.remain : rest ? rest.pct : null;
+  const pct = lvPrinterRest(t, s, rest) ? t.remain : rest ? rest.pct : null;
   lvCollectTrayIssues(live, gfx, tray, s, rest);
   const col = t.color || (s ? pagesSolidColor(s) : '#888');
   const bus = y0 + LV_BUS_DY + b.extra, stub = y0 + LV_STUB_DY + b.extra;
@@ -497,9 +520,11 @@ function lvHmsHtml(l) {
  */
 function lvRemainDiffHtml(remainDiffs) {
   if (!remainDiffs.length) return '';
-  return `<div class="small" data-css="margin-top:8px"><b>Rest laut AMS weicht ab</b>${remainDiffs.map((d) => `<div class="item" data-css="padding:6px 0">
+  return `<div class="small" data-css="margin-top:8px"><b>Rest laut AMS weicht ab</b>
+    <div class="muted">Das AMS schätzt den Rest nur.</div>${remainDiffs.map((d) => `<div class="item backup-row" data-css="padding:6px 0">
       <span class="grow">${esc(stockSpoolTitle(d.s))} <span class="muted">· ${esc(d.where)}</span><div class="line2">App ${fmtNum(d.appG, 0)} g · AMS ${d.pct} % ≈ ${fmtNum(d.prG,
         0)} g</div></span>
+      ${d.s.remaining_g == null ? '' : `<button type="button" class="btn sm" data-keep-remain="${d.s.id}" data-diff="${d.prG - d.appG}">App-Wert behalten</button>`}
       <button type="button" class="btn sm" data-take-remain="${d.s.id}" data-g="${d.prG}" data-was="${d.s.remaining_g ?? ''}">AMS-Wert übernehmen</button></div>`).join('')}</div>`;
 }
 /**
@@ -660,6 +685,15 @@ document.addEventListener('click', async (e) => {
     toast(`Rest auf ${fmtNum(g, 0)} g gesetzt`);
     row.remove();
   }, '…', { staysBlocked: true });
+});
+
+// "Keep app value": the notice for this spool goes away on this device
+document.addEventListener('click', (e) => {
+  const button = /** @type {HTMLElement} */ (/** @type {HTMLElement} */ (e.target).closest?.('[data-keep-remain]'));
+  if (!button) return;
+  store.set(LV_KEPT_KEY, { ...store.get(LV_KEPT_KEY, {}), [button.dataset.keepRemain]: Number(button.dataset.diff) });
+  toast('Der Rest der App bleibt');
+  lvClickLiveRefresh();
 });
 
 /**

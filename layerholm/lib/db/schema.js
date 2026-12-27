@@ -13,7 +13,7 @@
 //   Purchase receipts (purchase_receipt_docs, purchase_receipt_devices) are created here in migrate(); the old table 'kaufbelege' was created by
 //   purchase-receipt.js until 28.11.2026.
 import { varietiesWithoutLargeSmall } from '../inventory/varieties-merge.js';
-import { relabelSlotPlaces, slotLabel } from './slot-place.js';
+import { letterAmsNames, relabelSlotPlaces, slotLabel } from './slot-place.js';
 import { settingSet } from '../core/setting-save.js';
 import { settleOutletOwners, forgetOutletQuestion } from '../power/outlet-owner.js';
 import { IP_DAYS_DEFAULT, DELETE_DAYS_DEFAULT } from '../gateway/gateway-settings.js';
@@ -220,7 +220,7 @@ export function migrate(db) {
  * @returns {void}
  */
 function addLateSteps(db, addCol) {
-  addHotendSerialNumber(addCol);
+  addHotendSerialNumber(db, addCol);
   addPurchaseReceiptAssignment(db);
   addRepairTicket(db, addCol);
   partListConvert(db);
@@ -233,6 +233,7 @@ function addLateSteps(db, addCol) {
   // Varieties without case sensitivity, duplicates merged (lib/inventory/varieties-merge.js; backup beforehand in server.js)
   varietiesWithoutLargeSmall(db);
   relabelSlotPlaces(db);
+  letterAmsNames(db);
 }
 
 /** Jobs across a restart (lib/printing/job-resume.js): last seen running, end not seen, maybe the same print as another. @param {AddColumn} addCol */
@@ -287,12 +288,16 @@ function addPurchaseReceiptAssignment(db) {
  * (lib/printers/hotend-detection.js, feature `hotend_detect`) sets printer, position, changer and compartment automatically.
  * hotends.missing: 'open' = the printer reports another hotend at its position/compartment, the app asks where to put it;
  * 'later' = answered with "later" (only in the hotend list now); empty = no question.
+ * @param {import('../core/types.js').Db} db
  * @param {AddColumn} addCol
  * @returns {void}
  */
-function addHotendSerialNumber(addCol) {
+function addHotendSerialNumber(db, addCol) {
   addCol('hotends', 'serial', 'TEXT');
   addCol('hotends', 'missing', 'TEXT');
+  // "N/A" is what the printer sends for a nozzle without a chip; taken over as a serial number, every such nozzle had the name of this one
+  db.exec("UPDATE hotends SET serial = NULL, missing = CASE WHEN missing = 'reported' THEN NULL ELSE missing END "
+    + "WHERE UPPER(serial) IN ('N/A', 'NA') OR (serial GLOB '0*' AND serial NOT GLOB '*[^0]*')"); // the same as isNoSerial (lib/printers/bambu-nozzles.js)
 }
 
 /**

@@ -247,6 +247,7 @@ const PRINTER_GRILLE_SLOTS = 9;
  * @returns {string} HTML
  */
 function printerHtml(l, plates, opt = {}) {
+  if (l && opt.compact) l = { ...l, look_only: true };
   if (!l || !l.enabled || legacyValue('printerStatus', l.status) !== 'connected') return lvLiveAmsHtml(l, []);
   const pv = printerViewContext(l, plates);
   const useType = gfxOn();
@@ -450,20 +451,31 @@ function printerHotendRowHtml(l, h) {
   if (!h || !feat('hotend_detect')) return '';
   const runtimeNote = h.runtime_h != null ? ` · ${fmtNum(h.runtime_h, 0)} h` : '';
   const z = h.sn && l.known_hotends ? l.known_hotends[h.sn] : null;
-  const name = z && z.id ? ` <span class="muted">· ${esc(z.name)}</span>` : '';
+  if (z && z.entered !== undefined) return printerHotendEnteredHtml(z);
+  const known = z && z.id ? z.name : h.entered_name; // without a chip: what is entered at this place
+  const name = known ? ` <span class="muted">· ${esc(known)}</span>` : '';
   const compartment = z && z.changer && z.compartment ? ` · aus Fach ${z.compartment}` : ''; // hotend on the head of the changer extruder
   return `<span class="small">🔩 ${esc(printerHotendText(h))}${compartment}${runtimeNote}${name}</span>${printerHotendNewButton(l, h)}`;
+}
+/**
+ * What someone entered by hand wins over the report: the entered hotend, and small what the printer still says.
+ * @param {LiveHotendAssignment} z
+ * @returns {string} HTML
+ */
+function printerHotendEnteredHtml(z) {
+  const now = z.entered ? `${esc(nozzlesSpec(z.entered))} <span class="muted">· ${esc(z.entered.name)}</span>` : 'keine Düse eingetragen';
+  return `<span class="small">🔩 ${now}</span><span class="small muted">Dein Eintrag. Der Drucker meldet noch „${esc(z.name)}“.</span>`;
 }
 /**
  * Button “create as new hotend” for a reported but unregistered serial number – it is only created on click.
  * @param {PrinterLive} l
  * @param {LiveHotend} h
  * @param {string} [text] Label (short in the slot list)
- * @returns {string} HTML (empty if known, without serial number, feature “hotends” off, or view-only)
+ * @returns {string} HTML (empty if known, without serial number, feature “hotends” off, view-only or tablet)
  */
 function printerHotendNewButton(l, h, text = 'Hotend zuordnen') {
   const z = h.sn && l.known_hotends ? l.known_hotends[h.sn] : null;
-  if (!z || z.id || !feat('hotends') || viewerOnly()) return '';
+  if (!z || z.id || !feat('hotends') || viewerOnly() || l.look_only) return '';
   printerHotendNewData.set(h.sn, { name: 'Bambu Lab Hotend', manufacturer: 'BambuLab', size: h.diameter, nozzle_type: PRINTER_HOTEND_NOZZLE_TYPE[h.material] || '',
     flow: PRINTER_HOTEND_FLOW[h.flow] || '', serial: h.sn, status: 'installed', printer_id: l.printer ? l.printer.id : null, tool_slot: z.tool_slot, changer: z.changer,
     slot_compartment: z.compartment, notes: h.material || h.flow ? '' : `Typ laut Drucker: ${h.type || '?'}` });
@@ -473,30 +485,34 @@ function printerHotendNewButton(l, h, text = 'Hotend zuordnen') {
 /**
  * One slot of the nozzle changer: occupied (diameter, material/flow), empty or “at the head”.
  * @param {LiveChangerSlot} f
+ * @param {boolean} heads print heads of a tool changer instead of compartments
  * @returns {string} HTML
  */
-function printerCompartmentHtml(f) {
+function printerCompartmentHtml(f, heads) {
   if (!f.occupied) {
-    const text = f.at_head === true ? 'am Kopf' : f.at_head === null ? 'leer / am Kopf' : 'leer';
+    const inUse = heads ? 'im Einsatz' : 'am Kopf';
+    const text = f.at_head === true ? inUse : f.at_head === null ? `leer / ${inUse}` : 'leer';
     return `<span class="pr-compartment ${f.at_head === true ? 'at-head' : 'vacant'}"><b>${f.compartment}</b>${text}</span>`;
   }
   const rest = printerHotendText({ ...f, diameter: null }).replace('High Flow', 'HF'); // short so that 6 slots fit in one row
   return `<span class="pr-compartment"><b>${f.compartment}</b>${f.diameter ? esc(String(f.diameter).replace('.', ',')) : '?'} mm<small>${esc(rest)}</small></span>`;
 }
 /**
- * Slots of the nozzle changer, compact (H2C: 6 slots on the right extruder), below them “create” for unknown serial numbers.
+ * Slots of the nozzle changer (H2C: 6 slots on the right extruder) or heads of the tool changer (H3C, P3C), below them “create” for
+ * unknown serial numbers.
  * @param {PrinterLive} l
  * @returns {string} HTML (empty without changer)
  */
 function printerChangerHtml(l) {
-  const slots = l.changer || [];
+  const heads = !!(l.heads && l.heads.length), slots = (heads ? l.heads : l.changer) || [];
   if (!slots.length || !feat('hotend_detect')) return '';
   const isOpen = slots.filter((f) => f.occupied).map((f) => ({ f, buttonHtml: printerHotendNewButton(l, f, 'zuordnen') })).filter((x) => x.buttonHtml);
-  const fresh = isOpen.map((x) => `<div class="small">Fach ${x.f.compartment}: ${esc(printerHotendText(x.f))} ${x.buttonHtml}</div>`).join('');
-  const items = fresh ? `<details class="pr-new"><summary class="small">${isOpen.length} Hotend${isOpen.length === 1 ? '' : 's'} im Wechsler noch nicht `
+  const fresh = isOpen.map((x) => `<div class="small">${heads ? 'Kopf' : 'Fach'} ${x.f.compartment}: ${esc(printerHotendText(x.f))} ${x.buttonHtml}</div>`).join('');
+  const items = fresh ? `<details class="pr-new"><summary class="small">${isOpen.length} Hotend${isOpen.length === 1 ? '' : 's'}${heads ? '' : ' im Wechsler'} noch nicht `
     + `zugeordnet</summary>${fresh}</details>` : '';
-  return `<div class="pr-changer"><span class="muted small">Düsenwechsler (rechts)${l.change_running ? ' <span class="warn-txt">● Wechsel läuft</span>' : ''}</span>
-    <div class="pr-compartments">${slots.map(printerCompartmentHtml).join('')}</div>${items}</div>`;
+  const running = l.change_running ? ' <span class="warn-txt">● Wechsel läuft</span>' : '';
+  return `<div class="pr-changer"><span class="muted small">${heads ? 'Druckköpfe' : 'Düsenwechsler (rechts)'}${running}</span>
+    <div class="pr-compartments">${slots.map((f) => printerCompartmentHtml(f, heads)).join('')}</div>${items}</div>`;
 }
 /**
  * Wire up the buttons “create as new hotend” and “where to put it?” in the live box (after every redraw).

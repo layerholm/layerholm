@@ -662,7 +662,7 @@ Updates, Sicherungen und der Zugang von außen liegen bei dir. Port 3000 gehört
 
 ### Probier es aus und sag, was hakt.
 
-Installiere es auf einem Testrechner, leg ein paar Rollen an und verbinde einen Drucker. Fehler meldest du in der App unter **Hilfe › Fehler melden** oder im GitHub-Projekt. Ideen und Kritik sind willkommen, auch zu Dingen, die hier fehlen.
+Installiere es auf einem Testrechner, leg ein paar Rollen an und verbinde einen Drucker. Fehler meldest du in der App unter **Mehr › Problem melden** oder im GitHub-Projekt. Ideen und Kritik sind willkommen, auch zu Dingen, die hier fehlen.
 
 Download und Quelltext: GitHub-Projekt Layerholm, Bereich **Releases**.
 

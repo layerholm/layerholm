@@ -199,13 +199,13 @@ function writeFailed(res, e) {
 }
 
 /** What a refused request may say besides the message */
-const EXTRA_FIELDS = /** @type {const} */ (['hint', 'certificate', 'duplicate', 'occupied', 'lent', 'in_slot', 'alarm', 'reason']);
+const EXTRA_FIELDS = /** @type {const} */ (['hint', 'certificate', 'duplicate', 'occupied', 'lent', 'in_slot', 'alarm', 'confirm', 'reason']);
 
 /**
  * Answer the error of a request (500 without internal details).
  * @param {AppResponse} res Response
  * @param {Error & { status?: number, need_code?: boolean, auth?: boolean, hint?: string, certificate?: object, duplicate?: boolean,
- *   lent?: boolean, in_slot?: boolean, occupied?: object[], alarm?: boolean, reason?: string }} e Error
+ *   lent?: boolean, in_slot?: boolean, occupied?: object[], alarm?: boolean, confirm?: boolean, reason?: string }} e Error
  * @returns {void}
  */
 export function sendRequestError(res, e) {

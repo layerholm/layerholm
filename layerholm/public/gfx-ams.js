@@ -489,3 +489,43 @@ function gfxAmsType(blocks, tray, nozzleTxt, noz, sw = true, fit = null) {
         `<stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient></defs>
     ${layers}</svg>`;
 }
+
+/* ---------- External spools: no housing, each on its own holder (H2 series: one spool per nozzle) ---------- */
+/** Dimensions of a holder, from the top edge (y), the middle of the spool (x, cy) and its radius */
+const GFX_EXT = { x: 85, cy: 88, r: 58, titleX: 4, titleY: 13, titleGap: 8, poleW: 8, poleTop: 22, poleMore: 70, footW: 80, footH: 10, footDy: 20,
+  label: 112, hitTop: 20, hitW: 112, hitBottom: 96, pipeX: 46, pipeTop: 88, pipeEnd: 142, height: 150 };
+/**
+ * Pole and foot of a holder.
+ * @param {number} x middle of the spool
+ * @param {number} y top edge of the unit
+ * @returns {string} SVG
+ */
+function gfxAmsHolder(x, y) {
+  const m = GFX_EXT;
+  return `<rect x="${x - m.poleW / 2}" y="${y + m.poleTop}" width="${m.poleW}" height="${m.r + m.poleMore}" rx="3" fill="#5b6066"/>` +
+    `<rect x="${x - m.footW / 2}" y="${y + m.cy + m.r + m.footDy}" width="${m.footW}" height="${m.footH}" rx="4" fill="#3a3f45"/>`;
+}
+/**
+ * Draw external spools.
+ * @param {GfxAmsDraw} draw
+ * @param {GfxAmsUnit} u
+ * @returns {number} height needed
+ */
+function gfxAmsDrawExternal(draw, u) {
+  const { b, k, y, xo, ts } = u, { parts } = draw, m = GFX_EXT;
+  const cy = y + m.cy, top = cy + m.pipeTop, exitY = cy + m.pipeEnd + u.extra;
+  const nz = u.nz.replace('→ Düse ', '→ '), width = Math.max(1, ts.length) * GFX_AMS_PAIR_OFFSET - m.titleGap;
+  parts.push(`<text x="${xo + m.titleX}" y="${y + m.titleY}" class="lv-title"><title>${esc(u.title + u.nz)}</title>` +
+    `${esc(gfxAmsClip(u.title, width, nz))}<tspan class="lv-muted">${nz}</tspan></text>`);
+  /** Middle of spool i. @type {(i: number) => number} */
+  const xOf = (i) => xo + m.x + i * GFX_AMS_PAIR_OFFSET;
+  ts.forEach((d, i) => {
+    const x = xOf(i), ox = x + m.pipeX;
+    parts.push(gfxAmsHolder(x, y), gfxAmsSpool(draw.uid, x, cy, m.r, d.t.empty ? null : d.col, d.pct, d.run, `${y}_e${k}${i || ''}`), gfxAmsLabel(d, x, cy + m.label));
+    if (b.appU) parts.push(gfxAmsHit(b, d, x - m.hitW / 2, y + m.hitTop, m.hitW, m.cy + m.hitBottom - m.hitTop));
+    parts.push(`<path d="M${ox} ${top} V${exitY}" class="lv-pipe"/>`);
+    gfxAmsLoad(draw, d, ox, top, exitY);
+  });
+  draw.exits.push({ y: exitY, x0: xOf(0) + m.pipeX, x1: xOf(Math.max(0, ts.length - 1)) + m.pipeX, ex: b.extruder });
+  return m.cy + m.height;
+}

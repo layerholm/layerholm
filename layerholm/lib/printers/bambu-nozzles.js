@@ -10,12 +10,15 @@
 //  - The reports are partial updates: info contains only the occupied entries. Therefore only entries with the bit set count
 //    (and merge in lib/printers/printer-state.js replaces nozzle.info completely on every report instead of merging entries).
 //  - src_id/tar_id (255 = none) show a change in progress.
+//  - H3C and P3C (tool changers) report their heads with the same numbers from 16 on (public recordings of ha-bambulab: 16 ... 24 and 16 ... 22),
+//    plus addr_id = place on the shelf from 0 on. There each number is a print head of its own, no compartment of a nozzle changer.
+//  - H2D (same recordings): only ids 0 and 1. Whatever else it may report is no changer; the model decides (rackOf in hotend-slot.js).
 //  - p_t = presumably print time of the hotend in seconds (assumption: 2125273 = about 590 h fits a heavily used hotend).
+
+import { rackOf } from './hotend-slot.js';
 
 /** first id of a changer compartment in device.nozzle.info (compartment 1) */
 export const CHANGER_FIRST_ID = 16;
-/** Compartments in the Vortek changer (H2C): the app shows this many as soon as a changer is reported */
-const CHANGER_COMPARTMENTS = 6;
 /** Extruder the changer hangs on (number on the printer, H2C: 0 = right) */
 export const CHANGER_EXTRUDER = 0;
 /** src_id/tar_id without a change in progress */
@@ -69,6 +72,11 @@ export function usedHotends(nozzle) {
   return out;
 }
 
+/** What a printer sends for a nozzle without a chip instead of a serial number (seen on an H2C: "N/A") */
+const NO_SERIAL_RE = /^(N\/?A|0+)$/i;
+/** Is this text only a placeholder and no serial number? @type {(text: string) => boolean} */
+export const isNoSerial = (text) => NO_SERIAL_RE.test(text.replace(/[\s-]/g, ''));
+
 /** Number or null. @type {(v: unknown) => number|null} */
 const number = (v) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -82,7 +90,7 @@ export function hotendShort(info) {
   const d = number(info.diameter);
   const meaning = hotendTypeMeaning(info.type);
   const seconds = number(info.p_t);
-  const sn = typeof info.sn === 'string' && info.sn.trim() ? info.sn.trim() : null;
+  const sn = typeof info.sn === 'string' && info.sn.trim() && !isNoSerial(info.sn) ? info.sn.trim() : null;
   return { diameter: d !== null && d > NOZZLE_MIN_MM && d < NOZZLE_MAX_MM ? d : null, type: meaning.code || null, flow: meaning.flow, material: meaning.material, sn,
     runtime_h: seconds !== null && seconds >= 0 ? Math.round(seconds / SECONDS_PER_HOUR) : null };
 }
@@ -99,23 +107,50 @@ function hatChanger(nozzle) {
   return Number.isFinite(n) && n >= 2 ** CHANGER_FIRST_ID;
 }
 
+/** @typedef {{ compartment: number, occupied: boolean, at_head: boolean|null } & Partial<NonNullable<ReturnType<typeof hotendShort>>>} RackPlace */
+
 /**
- * Compartments of the nozzle changer: occupied (with hotend) or empty; if exactly one compartment is empty and a hotend sits on the changer extruder,
- * the empty compartment is the one of the hotend on the head (at_head true). With several empty compartments it is ambiguous (at_head null).
+ * Places from id 16 on: occupied (with hotend) or empty; if exactly one place is empty and a hotend sits on the extruder,
+ * the empty place is the one of the hotend on the head (at_head true). With several empty places the addr_id of a print head decides (known
+ * from H3C and P3C only), without it it is ambiguous (at_head null).
  * @param {Record<string, any>|null|undefined} nozzle device.nozzle
- * @returns {Array<{ compartment: number, occupied: boolean, at_head: boolean|null } & Partial<NonNullable<ReturnType<typeof hotendShort>>>>}
+ * @param {{ heads: boolean, count: number }} rack places of this model
+ * @returns {RackPlace[]}
  */
-export function changerCompartments(nozzle) {
+function rackPlaces(nozzle, { heads, count }) {
   if (!nozzle || typeof nozzle !== 'object' || !hatChanger(nozzle)) return [];
   const used = usedHotends(nozzle);
-  const compartments = Array.from({ length: CHANGER_COMPARTMENTS }, (_, i) => {
+  const compartments = Array.from({ length: count }, (_, i) => {
     const info = used.get(CHANGER_FIRST_ID + i);
     return info ? { compartment: i + 1, occupied: true, at_head: false, ...hotendShort(info) } : { compartment: i + 1, occupied: false, at_head: null };
   });
   const empty = compartments.filter((f) => !f.occupied);
-  const headUsed = used.has(CHANGER_EXTRUDER);
-  for (const f of empty) f.at_head = !headUsed ? false : empty.length === 1 ? true : null;
+  const onHead = used.get(CHANGER_EXTRUDER), from = heads ? number(onHead?.addr_id) : null;
+  const known = empty.some((f) => f.compartment - 1 === from);
+  for (const f of empty) f.at_head = !onHead ? false : empty.length === 1 ? true : known ? f.compartment - 1 === from : null;
   return compartments;
+}
+
+/**
+ * Compartments of the nozzle changer (H2C); empty for models without one.
+ * @param {Record<string, any>|null|undefined} nozzle device.nozzle
+ * @param {string} [model] printer model of the settings; without it the report alone decides
+ * @returns {RackPlace[]}
+ */
+export function changerCompartments(nozzle, model) {
+  const rack = rackOf(model);
+  return rack && !rack.heads ? rackPlaces(nozzle, rack) : [];
+}
+
+/**
+ * Print heads of a tool changer (H3C, P3C) on their shelf; empty for all other models.
+ * @param {Record<string, any>|null|undefined} nozzle device.nozzle
+ * @param {string} [model]
+ * @returns {RackPlace[]}
+ */
+export function shelfHeads(nozzle, model) {
+  const rack = rackOf(model);
+  return rack && rack.heads ? rackPlaces(nozzle, rack) : [];
 }
 
 /**

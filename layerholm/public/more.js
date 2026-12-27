@@ -134,6 +134,7 @@ const MORE_MENU = [
     ['#wall', '📺', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', ['wall']],
     ['#switchover', '🧭', 'Umsteigen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', ['switchover']],
     ['#help', '❓', 'Hilfe & FAQ', 'Suchen, häufige Fragen, Anleitung', ['help']],
+    ['#report', '🐞', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', ['report']],
     ['#pdfs', '📘', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung zum Lesen, Drucken und Weitergeben', ['help']],
   ]],
 ];
@@ -220,6 +221,7 @@ const MORE_GROUPS = [
       ['#wall', '📺', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', 'wall_display'],
       ['#switchover', '🧭', 'Umsteigen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', 'migration_helper'],
       ['#help', '❓', 'Hilfe & FAQ', 'Suchen, häufige Fragen, Anleitung', ''],
+      ['#report', '🐞', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', 'report_issue'],
       ['#pdfs', '📘', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung als PDF zum Herunterladen und Drucken', ''],
     ]],
 ];

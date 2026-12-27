@@ -290,7 +290,7 @@ HELP_DATA.faq.push(
         'slot zuordnen', '#stock'],
     ['AMS/CFS', 'Ein Fach ist rot markiert. Was heißt das?',
       'Drucker und App sind sich über das Fach nicht einig: Es ist leer oder voll, oder das Material ist ein anderes. Prüfen, was drinsteckt, und dann wechseln. ' +
-        'Weicht nur der Rest ab, hilft „AMS-Wert übernehmen“.', 'rot abweichung falsch', '#ams'],
+        'Weicht nur der Rest ab, wählst du „App-Wert behalten“ oder „AMS-Wert übernehmen“.', 'rot abweichung falsch', '#ams'],
     ['AMS/CFS', 'Von welcher Rolle zieht die App ab, wenn eine mitten im Druck leer wird?',
       'Wechselt der Drucker selbst auf eine Rolle gleicher Sorte in einem anderen Fach, teilt die App den Verbrauch auf. Reichte der Rest der ersten Rolle nicht oder ' +
         'meldet der Drucker, dass das Filament ausgegangen ist, steht sie danach auf 0. Sonst teilt die App nach dem Druckfortschritt und lässt den Rest stehen. ' +
@@ -395,12 +395,13 @@ HELP_DATA.faq.push(
         nehmen (steht im Router, z. B. FRITZ!Box <i>Heimnetz › Netzwerk</i>).`,
               'adresse url local name ip browser öffnen localhost', ''],
     ['Erste Schritte', 'Wie melde ich einen Fehler oder einen Wunsch?',
-      `Unten in der <b>Hilfe</b>: <b>🐞 Fehler melden</b> bzw. <b>💡 Wunsch äußern</b>. Die App zeigt dir einen fertigen Text mit Version, System und
+      `Unter <i>Mehr › Problem melden</i> oder oben in der <b>Hilfe</b>: <b>🐞 Fehler melden</b> oder <b>💡 Wunsch äußern</b>.
+        Die App zeigt dir einen fertigen Text mit Version, System und
         Druckermodellen. Adressen, Namen und Schlüssel stehen nicht darin. Du tippst <b>Text kopieren</b>, öffnest die Issue-Seite über den Link
         und fügst den Text dort ein. Layerholm selbst sendet nichts. Die Meldung ist öffentlich, lies sie vor dem Absenden noch einmal durch.
         Ist keine Projektseite eingetragen, gibst du den Text an die Person, von der du Layerholm hast. Bei Druckerproblemen hilft zuerst
         <i>Einstellungen › Drucker & Mehrfarb-Einheiten › Diagnose aufzeichnen</i>; dort öffnet <b>Problem melden</b> den passenden Text.`,
-            'fehler melden bug wunsch idee github issue feedback', '#help'],
+            'fehler problem melden bug wunsch idee github issue feedback', '#report'],
     ['Sicherheit & Daten', 'Was passiert, wenn ich das Sicherungs-Passwort und den Wiederherstellungscode verliere?',
       `Dann kann niemand die verschlüsselten Sicherungen mehr öffnen: <b>Passwort und Code weg = Sicherung weg</b>. Die App speichert keins von beiden.
         Du brauchst eins davon zum Zurückspielen und für den Umzug auf einen neuen Rechner, nicht für die Nachtsicherung. Bewahre das Passwort im

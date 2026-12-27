@@ -17,7 +17,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 test('Funktionsschalter nennen Ungeprüftes und die Beta der Rechnungen', () => {
   const says = { usb_scanner: [UNTESTED_BLUETOOTH_SCANNER], dryer: [UNTESTED_OWN_DRYER], emergency_stop: [UNTESTED_TEXT], scale: [UNTESTED_SCALE_CHIP], heat_warning: [UNTESTED_TEXT], power_meter: [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF],
     status_light: [UNTESTED_TEXT], multi_slot: [UNTESTED_TEXT], cfs_debit: [UNTESTED_TEXT], smoke_alarm: [UNTESTED_TEXT], wall_display: [UNTESTED_TEXT],
-    invoicing: [BILLING_BETA_TEXT], dunning: [BILLING_BETA_TEXT] };
+    power_button: [UNTESTED_TEXT], invoicing: [BILLING_BETA_TEXT], dunning: [BILLING_BETA_TEXT] };
   for (const [key, texts] of Object.entries(says)) {
     const feature = FEATURES.find((f) => f.key === key);
     for (const text of texts) assert.ok(feature?.description?.includes(text), `${key}: ${text}`);
@@ -56,7 +56,8 @@ test('Handbuch und Installationshefte sagen dasselbe wie die App', () => {
     'docs/handbook.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, BILLING_BETA_TEXT, `scannen. ⚠ ${UNTESTED_BLUETOOTH_SCANNER}`,
       `⚠ ${UNTESTED_OWN_DRYER}`, `⚠ ${UNTESTED_EMERGENCY}`],
     'docs/introduction.md': ['Bluetooth-Scanner, Scannen mit Android', 'Eigene Trockner, Notfall-Knopf, Leerlauf-Aus', 'Scannen mit iPhone'],
-    'README.md': ['Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf'],
+    'README.md': ['Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf',
+      'der Knopf zum Aus- und Einschalten eines Druckers'],
     'docs/setup.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, BILLING_BETA_TEXT, `Das Abbuchen: ⚠ ${UNTESTED_TEXT}`],
     'layerholm/INSTALLATION.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, `Rauch-/Temperaturmelder: ⚠ ${UNTESTED_TEXT}`,
       `⚠ ${UNTESTED_BLUETOOTH_SCANNER}`, `⚠ ${UNTESTED_OWN_DRYER}`, `⚠ ${UNTESTED_EMERGENCY}`],

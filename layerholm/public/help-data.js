@@ -146,7 +146,8 @@ var HELP_DATA = {
   Beide Rückfragen kommen auf den Seiten „AMS / CFS“ und „Drucker“, nicht als Nachricht; abschalten
   unter <b>Einstellungen › Funktionen</b> („Mehrfarb-Einheit: Belegung vom Drucker übernehmen“).</li>
 <li><b>Herausnehmen:</b> „Danach gleich eine neue Rolle in dieses Fach legen“ ist angehakt, dann kommt direkt die Auswahl.</li>
-<li><b>Rot markiert</b> = Ein Fach ist bei Drucker und App verschieden belegt (leer oder voll, anderes Material). „AMS-Wert übernehmen“ gleicht einen abweichenden Rest ab.</li>
+<li><b>Rot markiert</b> = Ein Fach ist bei Drucker und App verschieden belegt (leer oder voll, anderes Material).
+  Weicht nur der Rest ab, wählst du „App-Wert behalten“ oder „AMS-Wert übernehmen“.</li>
 <li><b>Bambu-Rollen</b> werden am Chip erkannt und wandern beim Umstecken automatisch mit.</li>
 <li><b>Ersatzrolle:</b> Wechselt der Drucker mitten im Druck auf eine Rolle gleicher Sorte oder tauschst du die Rolle nach einer Pause, teilt die App den Verbrauch auf.
   Änderst du ohne Pause nur die Zuordnung im Fach, zählt der ganze Druck für die neue Rolle.</li>
@@ -154,7 +155,8 @@ var HELP_DATA = {
   umlegen“. Mit „Rückgängig“ kommen beide Rollen an ihren alten Platz.</li>
 <li><b>Trocknen:</b> Nach dem Trocknen in der Mehrfarb-Einheit trägt die App nur die Rollen als getrocknet ein, die fast die ganze Zeit (mindestens 90 %) im Fach lagen. Später
   eingelegte stehen in der Meldung mit dem Grund, sie werden nicht eingetragen. Das gilt für Trocknungen ab 20 Minuten.</li></ul>
-<p>Die App legt die AMS an, sobald ein Bambu-Drucker sie meldet (Typ und Fächer vom Drucker, Meldung „🧩 AMS erkannt“). Die gezeichnete Variante (AMS 2 Pro,
+<p>Die App legt die AMS an, sobald ein Bambu-Drucker sie meldet (Typ und Fächer vom Drucker, Meldung „🧩 AMS erkannt“)
+  und benennt sie wie Bambu Studio mit A, B, C. Die gezeichnete Variante (AMS 2 Pro,
   HT, lite, mit Sunlu-Haube …) und den Namen änderst du unter <b>Einstellungen › Drucker &amp; Mehrfarb-Einheiten</b>.</p>
 <p><b>Bambu mit zwei Düsen:</b> In der Zeichnung stehen die Einheiten nach Düse sortiert. Am breiten Bildschirm siehst du die der linken Düse links, die
   der rechten rechts und den Druckkopf in der Mitte. Am Handy stehen sie untereinander, die rechte Düse oben. Eine Filamentweiche erkennt die App selbst.

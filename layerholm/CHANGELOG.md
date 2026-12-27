@@ -4,6 +4,24 @@ Was hier steht: was sich in Layerholm geändert hat, neueste Änderungen oben. W
 
 Neueste Änderungen oben. Die laufende Version steht in der App unten in den Einstellungen und unter *Mehr › Status*.
 
+## 27.12.2026: Problem melden, Drucker ausschalten, Düse ohne Chip
+
+### Das ändert sich für dich
+- **Neu: Drucker aus- und einschalten.** Auf der Drucker-Seite schaltest du als Admin jetzt mit einem Knopf die Steckdose des Druckers. Dafür schaltest du zuerst unter *Einstellungen › Funktionen* „Drucker aus- und einschalten“ ein. Die App fragt jedes Mal nach. Druckt der Drucker noch, trocknet eine Mehrfarb-Einheit oder ist ein Heizer heiß, lässt sie ihn an. An einem echten Gerät haben wir den Knopf noch nicht geprüft.
+- **Für eigene Skripte mit Admin-Anmeldung:** `POST /api/printer/power` schaltet nur noch, wenn du diese Funktion eingeschaltet hast. Sonst antwortet die App mit `403`. API-Schlüssel dürfen Steckdosen weiterhin nicht schalten.
+- **Falsche Düse auf der Drucker-Seite:** Für eine Düse ohne Chip schickt der Drucker „N/A“ statt einer Seriennummer. Die App hielt das für eine Nummer und zeigte nach dem Wechsel weiter den Namen der alten Düse. Jetzt steht dort die Düse, die du eingetragen hast. Ein gespeichertes „N/A“ entfernt die App beim Start.
+- **Düse gewechselt, Drucker meldet noch die alte:** Die Drucker-Seite zeigt deinen Eintrag und darunter klein, was der Drucker noch meldet.
+- **„Problem melden“ schneller finden:** Unter *Mehr* gibt es dafür jetzt eine eigene Seite, am PC auch in der Leiste links. In der Hilfe stehen die Knöpfe oben, und „Zur Seite“ führt direkt zu ihnen.
+- **Live-Ansicht zeigt deinen Rest:** Hattest du das Restgewicht einer Bambu-Rolle angepasst, zeigte die Live-Ansicht weiter den Schätzwert des AMS. Jetzt steht dort der Wert aus der App. Weichen beide deutlich ab, wählst du „App-Wert behalten“ oder „AMS-Wert übernehmen“.
+- **H2D ohne Düsenwechsler:** Beim H2D konnte ein „Düsenwechsler (rechts)“ erscheinen, den nur der H2C hat. Die App richtet sich jetzt nach dem Modell, das du beim Drucker eingestellt hast.
+- **P3C und H3C mit allen Druckköpfen:** Die App hielt die Köpfe für Fächer eines Düsenwechslers und zeigte nur sechs. Jetzt stehen dort alle 7 beim P3C und alle 9 beim H3C, jeder als eigenes Werkzeug. An einem echten Gerät haben wir das noch nicht geprüft.
+- **AMS heißen A, B, C:** Wie in Bambu Studio, zum Beispiel „AMS 2 Pro A“ statt „AMS 2 Pro 1“. Die App benennt beim Update auch vorhandene Einheiten um, wenn sie so nummeriert heißen. Andere Namen bleiben. Das AMS 3P und das AMS 3H tragen keine Nummer mehr, vorher stand dort zum Beispiel „AMS 3P 34“.
+- **Aufgeklappte Liste bleibt offen:** Die Liste der noch nicht zugeordneten Hotends klappte nach einigen Sekunden von selbst zu.
+- **Fach im Fenster „Restgewicht“:** Dort steht jetzt, wo die Rolle liegt.
+- **Drucker ausgetauscht:** Trägst du bei einem Bambu-Drucker eine andere Seriennummer ein, vergisst die App die Daten des alten Geräts. Vorher blieben zum Beispiel AMS und externe Fächer eines P3C beim H2D stehen, und die App legte ein gelöschtes AMS wieder an.
+- **Jede Seriennummer nur einmal:** Trägst du die Seriennummer eines anderen Druckers ein, lehnt die App sie ab und nennt den Drucker.
+- **Externe Spulen ohne Gehäuse:** Bei Druckern mit zwei externen Spulen zeichnete die App ein AMS darum herum. Jetzt hängt jede Spule frei an ihrem Halter.
+
 ## 26.12.2026: Sicherheitsprüfung vor der Beta
 
 ### Das ändert sich für dich

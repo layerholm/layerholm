@@ -9,7 +9,7 @@ export const SETTINGS_EVERYONE = ['ams_hum_max', 'cal_hours', 'cal_max_orders', 
 
 /** "Werkstatt" too: money, sender and invoice details, addresses of devices, guests, backups and other operating data. */
 export const SETTINGS_STAFF = [
-  'ai_former_url_dropped', 'ai_model', 'ai_provider', 'ai_timeout', 'ai_url', 'auto_book', 'backup_keep_days', 'backup_media', 'backup_media_skipped', 'biz_address',
+  'ai_former_url_dropped', 'ai_model', 'ai_provider', 'ai_timeout', 'ai_url', 'ams_letters', 'auto_book', 'backup_keep_days', 'backup_media', 'backup_media_skipped', 'biz_address',
   'biz_bank', 'biz_bic', 'biz_city', 'biz_contact', 'biz_country', 'biz_email', 'biz_footer', 'biz_holder', 'biz_iban', 'biz_logo', 'biz_name', 'biz_owner',
   'biz_pay_days', 'biz_phone', 'biz_register', 'biz_small', 'biz_street', 'biz_taxno', 'biz_vatid', 'biz_web', 'biz_zip', 'camera_gap_s', 'camera_gate',
   'consumables_default_per_h', 'consumables_min_hours', 'customer_seq', 'default_margin_pct', 'default_shipping', 'dl_secret_set', 'dun_days', 'dun_fees',

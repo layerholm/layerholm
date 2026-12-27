@@ -115,7 +115,7 @@ Fragt die App **Rolle im AMS erkannt**, achte auf das genannte Fach. Ist es das 
 
 <div class="qs-shots">
   <figure class="mob"><img src="../booklets/images/mob-start-spool.jpg" alt="Formular Neu: Rolle mit Farbe und Rollengewicht"><figcaption><span class="chip m">1</span> Rolle eintragen</figcaption></figure>
-  <figure class="mob"><img src="../booklets/images/mob-start-slot.jpg" alt="Auswahl Rolle für AMS 1, Fach 1"><figcaption><span class="chip m">2</span> Fach antippen, Rolle wählen</figcaption></figure>
+  <figure class="mob"><img src="../booklets/images/mob-start-slot.jpg" alt="Auswahl Rolle für AMS A, Fach 1"><figcaption><span class="chip m">2</span> Fach antippen, Rolle wählen</figcaption></figure>
   <figure class="mob"><img src="../booklets/images/mob-start-ams.jpg" alt="AMS mit der eingelegten Rolle"><figcaption><span class="chip m">3</span> Die Rolle steckt im Fach</figcaption></figure>
 </div>
 

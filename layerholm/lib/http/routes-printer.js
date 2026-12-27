@@ -130,9 +130,13 @@ async function cameraLiveBody(cfg, req, snapshot) {
 // While a smoke alarm runs these three ask a person and refuse everybody else (lib/auth/alarm-guard.js)
 /** POST printer/power { on, id, anyway }: the socket of a printer. @param {any} core @param {any} route @returns {Promise<boolean>} */
 async function switchPowerRoute(core, { req, res }) {
-  const b = await core.readBody(req);
+  if (!core.functionAn('power_button')) throw new core.HttpError(403, '„Drucker aus- und einschalten“ ist unter Einstellungen › Funktionen ausgeschaltet');
+  const b = await core.readBody(req), id = Number(b.id) || core.mainPrinterId();
   if (b.on) core.security.alarmGuard(req.me, b);
-  return core.reply(res, 200, await core.assist.switchPrinter(!!b.on, Number(b.id) || undefined, !!b.anyway));
+  const done = await core.assist.switchPrinter(!!b.on, id, !!b.anyway);
+  const what = b.on ? 'Die Steckdose ist eingeschaltet' : 'Die Steckdose ist ausgeschaltet';
+  core.logEvent('warn', 'Steckdose', `${core.printerConfig(id).name}: ${what}${b.anyway && !b.on ? ' (Zustand des Druckers war unklar)' : ''}`, req.me?.name || null);
+  return core.reply(res, 200, done);
 }
 /** Resuming and heating start something, pausing and switching off do not. @param {any} core @param {any} req @param {Record<string, any>} body */
 function guardControl(core, req, body) {

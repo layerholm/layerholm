@@ -54,7 +54,8 @@
  * @property {string|null} type  e.g. HS01
  * @property {string|null} flow  Standard | High Flow
  * @property {string|null} material  stainless steel | hardened steel
- * @property {string|null} sn  serial number
+ * @property {string|null} sn  serial number (null = nozzle without a chip)
+ * @property {string} [entered_name]  without a serial number: name of the hotend entered at this place
  * @property {number|null} runtime_h  print time according to the printer (hours)
  */
 /**
@@ -62,8 +63,9 @@
  * @typedef {LiveHotend & { compartment: number, occupied: boolean, at_head: boolean|null }} LiveChangerSlot
  */
 /**
- * Assignment of a reported serial number (printer/live known_hotends; id null = not registered)
- * @typedef {{ id: number|null, name: string|null, tool_slot: number, changer: number, compartment: number|null }} LiveHotendAssignment
+ * Assignment of a reported serial number (printer/live known_hotends; id null = not registered; entered = someone entered another
+ * hotend by hand while the printer still reports this one, null = none)
+ * @typedef {{ id: number|null, name: string|null, tool_slot: number, changer: number, compartment: number|null, entered?: AppHotend|null }} LiveHotendAssignment
  */
 /**
  * Live state of a printer from printer/live
@@ -83,11 +85,13 @@
  * @property {string[]} [hms]
  * @property {{code: string, text?: string|null, source?: string|null}[]} [hms_info]  source: own | bambu | supplement
  * @property {boolean|null} [track_switch]
- * @property {{ok: boolean, w: number}} [power]
+ * @property {{ok: boolean, w: number|null, on?: boolean|null, error?: string|null}|null} [power]
  * @property {{cur: number|null, tgt?: number}} [bed]
  * @property {{cur: number|null, tgt?: number}} [chamber]
  * @property {LiveChangerSlot[]} [changer]  slots of the nozzle changer (empty without changer)
+ * @property {LiveChangerSlot[]} [heads]  print heads of a tool changer (H3C, P3C), compartment = number of the head
  * @property {boolean} [change_running]
+ * @property {boolean} [look_only]  set by the browser for the workshop tablet: no buttons for assigning hotends
  * @property {Record<string, LiveHotendAssignment>|null} [known_hotends]  null = hotend detection off
  * @property {{ id: number, name: string, size?: number|null, serial?: string|null }[]} [hotend_questions]  replaced hotends: “where do they go?”
  */

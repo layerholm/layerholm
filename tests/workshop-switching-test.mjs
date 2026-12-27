@@ -7,7 +7,7 @@ const s = await startServer();
 try {
   const call = client(s.H);
   await call('POST', 'auth/setup', { name: 'Chefin', password: PASSWORD }, 'admin');
-  await setFeatures(call, { control: true, emergency_stop: true, drying: true }, 'admin');
+  await setFeatures(call, { control: true, emergency_stop: true, power_button: true, drying: true }, 'admin');
   await call('POST', 'users', { name: 'worker', password: PASSWORD, role: 'workshop' }, 'admin');
   await call('POST', 'auth/login', { name: 'worker', password: PASSWORD }, 'w');
 

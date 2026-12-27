@@ -2,7 +2,8 @@
 // The printer reports its AMS (type and slots). If the app lacks units of that type, the app creates them.
 // Things are only added, never deleted or renamed – own names and assignments stay.
 import { monoMs } from '../util/clock.js';
-import { isStandardUnit, SLOT_KIND_TYPES } from '../core/terms.js';
+import { amsLetter, isStandardUnit, SLOT_KIND_TYPES } from '../core/terms.js';
+import { carriesLargeAms } from '../printers/hotend-slot.js';
 import { MINUTE_MS } from '../bot/assist-shared.js';
 
 // sync at most once per minute – the printer reports far more often
@@ -135,7 +136,8 @@ export function createAmsDetection(deps, shared) {
       seen[kind]++;
       if (seen[kind] <= have[kind]) continue; // a unit already exists for it (matched in order, as in the live view)
       const type = newAmsType(ams, kind);
-      added.push(insert(uniqueName(kind === 'std' ? `${type} ${seen.std}` : ams.name), type, kind === 'ht' ? 1 : Math.min(AMS_COMPARTMENTS_MAX, Math.max(1, ams.trays.length))));
+      const wanted = kind !== 'std' ? ams.name : `${type} ${ams.slot_kind ? seen.std : amsLetter(ams.id + 1)}`;
+      added.push(insert(uniqueName(wanted), type, kind === 'ht' ? 1 : Math.min(AMS_COMPARTMENTS_MAX, Math.max(1, ams.trays.length))));
     }
     // external spool(s): H2 models have one per nozzle
     const externalCount = (summary.ext || []).length;
@@ -159,7 +161,10 @@ export function createAmsDetection(deps, shared) {
     let sort = db.prepare('SELECT COALESCE(MAX(sort),0) AS m FROM ams_units').get().m;
     const insertUnit = db.prepare('INSERT INTO ams_units (name, type, slots, sort, printer_id) VALUES (?, ?, ?, ?, ?)');
     const insert = (name, type, slots) => { insertUnit.run(name, type, slots, (sort += SORT_STEP), pid); return name; };
-    const added = addMissingAms(summary, have, insert, uniqueName);
+    // a large AMS on a model that cannot carry one belongs to another printer: never create it
+    const large = carriesLargeAms((getRow('printers', pid) || {}).model);
+    const fitting = { ...summary, ams: (summary.ams || []).filter((a) => large || !a.big) };
+    const added = addMissingAms(fitting, have, insert, uniqueName);
     if (added.length) reportNewAmsUnits(pid, added);
   }
 

@@ -26,7 +26,7 @@ const HELP_FOR_ROUTE = {
   'small-parts': 'stock', 'variety': 'stock', 'stock-tools': 'stock', 'profile': 'stock', 'calibration': 'stock', 'labels': 'stock', 'humidity': 'stock',
   accessories: 'purchase', 'nozzles': 'maintenance', 'plates': 'printer', wall: 'printer', tablet: 'printer', 'scale-kit': 'spool', scaling: 'library',
   'badges': 'empty-spools', 'monthreview': 'empty-spools', 'print': 'prints', 'print-tools': 'analysis', status: 'backup', log: 'backup',
-  help: 'start', more: 'start', pdfs: 'start', switchover: 'start', 'settings-list': 'settings',
+  help: 'start', report: 'start', more: 'start', pdfs: 'start', switchover: 'start', 'settings-list': 'settings',
 };
 // pages of the app (for "go directly" hits)
 const HELP_PAGES = [
@@ -346,13 +346,13 @@ function helpOverviewHtml(page) {
   const index = helpBuildIndex();
   const currentTopic = page.topicId && index.topics.find((x) => x.id === page.topicId);
   return `${currentTopic ? `<div class="menu-group-title">Zu dieser Seite</div>${helpTopicHtml(currentTopic, true)}` : ''}${HELP_QUICKSTART_HTML}
+  ${feat('report_issue') ? HELP_REPORT_HTML : ''}
   <div class="menu-group-title">Häufige Fragen</div>
         ${helpCategoryChipsHtml(page.categories)}
         ${helpFaqGroupsHtml(index, page.categories)}
         <div class="menu-group-title">Anleitung</div>
         ${index.topics.map((t) => helpTopicHtml(t)).join('')}
-        ${HELP_PDF_LINKS_HTML}
-        ${feat('report_issue') ? HELP_REPORT_HTML : ''}`;
+        ${HELP_PDF_LINKS_HTML}`;
 }
 
 /**
@@ -380,11 +380,30 @@ function helpResultsHtml(result, query) {
         ${result.topics.length ? `<div class="menu-group-title">Anleitung</div>${result.topics.map((t, i) => helpTopicHtml(t, !result.faq.length && i === 0)).join('')}` : ''}`;
 }
 
+/** Connect the report buttons inside an element. @param {HTMLElement} root @returns {void} */
+function helpWireReport(root) {
+  $$('[data-report]', root).forEach((b) => b.addEventListener('click', () => helpReportIssue(/** @type {'bug'|'wish'|'diagnosis'} data-report from HELP_REPORT_HTML */ (
+    b.dataset.report))));
+}
+
+/** Page "Problem melden": the three report buttons and what happens with the text. @returns {void} */
+function renderReport() {
+  routerSetTitle('Problem melden');
+  routerSetTopinfo('');
+  view.innerHTML = `${HELP_REPORT_HTML}
+    <div class="card card-pad" data-css="margin-top:12px"><p class="small" data-css="margin:0">Die App zeigt dir einen fertigen Text mit Version, System und Druckermodell.
+      Du kopierst ihn, öffnest über den Link die Projektseite auf GitHub, fügst ihn dort ein und beschreibst, was passiert ist. Dafür brauchst du ein GitHub-Konto.</p>
+      <p class="small" data-css="margin:8px 0 0">Die Meldung ist öffentlich. Layerholm selbst sendet nichts. Adressen, Namen und Schlüssel stehen nicht im Text.</p>
+      <p class="small" data-css="margin:8px 0 0">Zeigt ein Drucker falsche Werte, hilft eine Aufzeichnung: <a href="#settings?g=printer">Einstellungen › Drucker</a>,
+      dort „Diagnose aufzeichnen“ (nur Admins).</p></div>`;
+  helpWireReport(view);
+}
+ROUTES.report = renderReport;
+
 /** Draw the start view and connect the report buttons and category chips. @param {HelpPage} page @returns {void} */
 function helpShowOverview(page) {
   page.out.innerHTML = helpOverviewHtml(page);
-  $$('[data-report]', page.out).forEach((b) => b.addEventListener('click', () => helpReportIssue(/** @type {'bug'|'wish'|'diagnosis'} data-report from helpOverviewHtml */ (
-    b.dataset.report))));
+  helpWireReport(page.out);
   $('#help-cats', page.out).addEventListener('click', (e) => {
     /** @type {HTMLElement} */
     const chip = /** @type {HTMLElement} */ (e.target).closest('[data-cat]');

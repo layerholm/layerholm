@@ -34,7 +34,8 @@ function remainingEditHtml(s, { r, tare, current, full }) {
     s.manufacturer)} noch unbekannt →`;
   return `
       <div class="info-box">${dot(s.color, '', s.color_hex)}
-        <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}
+        <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}${s.location
+            ? `<br><span class="muted small">📍 ${esc(s.location)}</span>` : ''}
           ${r ? `${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${fmtNum(r.g, 0)} g · ${r.pct} %</span>` : '<br><span class="muted small">Noch kein Messwert</span>'}
         </span></div>
       <div class="form-grid">

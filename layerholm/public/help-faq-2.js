@@ -642,6 +642,12 @@ HELP_DATA.faq.push(
         Bleibt ein Drucker an, weil seine Steckdose nicht antwortet oder er keine hat, nennt ihn die App. Schalte ihn dann von Hand aus.
         Ein Drucker, der mitten im Druck den Strom verliert, kann ein Fehldruck werden. Nutze den Knopf nur im Notfall. ${TERMS_UNCHECKED}`,
           'notaus notfall alle drucker aus steckdose', '#printer'],
+    ['Drucker & Drucke', 'Wo schalte ich meinen Drucker aus oder ein?',
+      `Mit der Funktion <b>Drucker aus- und einschalten</b> (Standard aus, <b>auf eigene Gefahr</b>). Schalte sie unter <i>Einstellungen › Funktionen</i> ein und ordne dem
+        Drucker unter <i>Einstellungen › Strom &amp; Steckdosen</i> seine Steckdose zu. Danach steht der Knopf auf der Drucker-Seite unter der Karte des Druckers. Nur Admins
+        sehen ihn. Ausschalten lehnt die App ab, solange der Drucker druckt, eine Mehrfarb-Einheit trocknet oder ein Heizer heiß ist. Warte, bis die Lüfter
+        stehen. ${TERMS_UNCHECKED}`,
+          'drucker ausschalten einschalten steckdose strom knopf', '#printer'],
     ['Drucker & Drucke', 'Kann Layerholm auf einen Rauchmelder reagieren?',
       `Mit der Funktion <b>Rauch-/Temperaturmelder</b> (Standard aus): Schlägt ein Melder in Home Assistant an, schaltet die App alle Drucker- und Trockner-Steckdosen aus und
         meldet sich sofort. Eine Steckdose, die nicht antwortet, versucht die App weiter abzuschalten. Jede schaltet sie dabei nur einmal ab:

@@ -18,7 +18,7 @@ Was hier steht: was Layerholm ist, welche Funktionen es hat und wie du es auf de
 >
 > **Komplett mit KI gebaut:** Den gesamten Code hat Claude von Anthropic mit mir geschrieben. Ich habe getestet, was
 > sich testen ließ: mit automatischen Tests, Prüfläufen und echten Druckern. Trotzdem kann noch etwas haken.
-> **Fällt dir ein Fehler oder etwas Unlogisches auf, melde es bitte** (in der App unter *Hilfe › Fehler melden* oder hier
+> **Fällt dir ein Fehler oder etwas Unlogisches auf, melde es bitte** (in der App unter *Mehr › Problem melden* oder hier
 > unter [Issues](../../issues)). Ideen und Vorschläge sind jederzeit willkommen.
 
 ### Wächst mit dir mit
@@ -84,7 +84,7 @@ Layerholm läuft auf jedem Rechner in deinem Heimnetz, der immer an ist:
 | Proxmox | In der Shell des Knotens `bash proxmox-install.sh` (legt den Container an). Alternativ legst du einen Debian-Container (LXC) selbst an, kopierst das Paket hinein und startest `bash layerholm/install.sh`. |
 | Raspberry Pi (Raspberry Pi OS 64 Bit), Debian, Ubuntu | `sudo bash layerholm/install.sh`, oder Docker wie beim NAS (das Abbild gibt es auch für ARM 64 Bit) |
 | NAS (Synology, QNAP, Unraid, TrueNAS), Docker, Podman | [`layerholm/docker-compose.yml`](layerholm/docker-compose.yml) als Projekt starten (Synology: *Container Manager › Projekt*) oder im Ordner `layerholm` `docker compose pull` und `docker compose up -d` ausführen (fertiges Abbild), siehe Abschnitt Docker |
-| Home Assistant OS | Als App (früher Add-on) über die Repository-Adresse `https://github.com/layerholm/layerholm` (*Einstellungen › Apps › App installieren › ⋮ › Repositories*, in älteren Fassungen *Einstellungen › Add-ons › Add-on-Store*; Home Assistant holt das fertige Abbild; dieser Weg ist noch nicht geprüft) oder aus `layerholm-ha-addon.tar.gz` (Ordner `layerholm` nach `/addons/local`, baut auf dem Gerät). |
+| Home Assistant OS | Als App (früher Add-on) über die Repository-Adresse `https://github.com/layerholm/layerholm` (*Einstellungen › Apps › App installieren › ⋮ › Repositories*, in älteren Fassungen *Einstellungen › Add-ons › Add-on-Store*; Home Assistant holt das fertige Abbild; geprüft in einer Testinstallation) oder aus `layerholm-ha-addon.tar.gz` (Ordner `layerholm` nach `/addons/local`, baut auf dem Gerät). |
 | Windows | `Layerholm-Setup.exe`: läuft als Dienst mit dem PC, Node.js ist dabei |
 
 Danach erreichst du die App unter `http://<Name>.local:3000` oder `http://<IP>:3000`. Beim ersten Öffnen fragt sie nach dem
@@ -191,7 +191,7 @@ Docker auf Debian 12 mit Compose v2 (Release-Paket und Klon, Update, Rückweg, V
 der Virenscan mit dem Testvirus EICAR (die Pforte lehnt ihn ab) und der Betrieb hinter Caddy im Internet beim Autor liefen an echten Systemen. Dort haben echte Gäste die Pforte aus dem Internet benutzt.
 
 **Ungeprüft:** ARM und NAS (Synology, QNAP, Unraid, TrueNAS), das fertige Abbild aus ghcr.io, Ubuntu und der Raspberry Pi. Fotos und Dateien haben echte Gäste noch nicht angehängt. Notfall-Sperre und Sicherheitsmeldungen liefen nie mit echten Gästen.
-An echten Geräten ungeprüft sind außerdem Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf „Alle Drucker aus“ und das automatische Ausschalten nach Leerlauf.
+An echten Geräten ungeprüft sind außerdem Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf „Alle Drucker aus“, der Knopf zum Aus- und Einschalten eines Druckers und das automatische Ausschalten nach Leerlauf.
 Andere Proxys als Caddy hat niemand ausprobiert. Das Home-Assistant-Add-on lief nur in einer Test-VM, nicht an einer echten Installation. Alles Übrige lief gegen Attrappen und Testprozesse. Lade zuerst nur Testgäste ein.
 
 **Einrichtung (Linux):** Du brauchst Node.js 24 oder neuer, weil die Pforte mit dem Rechtesystem `--permission` läuft. `install.sh` legt Benutzer,

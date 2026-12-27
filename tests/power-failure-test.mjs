@@ -18,7 +18,7 @@ const save = (map, list = strips) => call('PUT', 'power/config', { strips: list,
 
 try {
   await call('POST', 'auth/setup', { name: 'test', password: 'secret-123456' });
-  await setFeatures(call, { emergency_stop: true, power_meter: true, dryer: true });
+  await setFeatures(call, { emergency_stop: true, power_button: true, power_meter: true, dryer: true });
   const one = (await call('GET', 'printers')).body[0].id;
   const two = (await addFakePrinter(call, 'Zwei', moon)).id;
   await save({ [at(a)]: `printer:${one}`, [at(b)]: `printer:${two}` });

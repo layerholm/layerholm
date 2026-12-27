@@ -109,6 +109,7 @@ async function renderAms(printerMode = false) {
     ${viewMode !== 'static' ? amsLiveSectionHtml(boxHtml(live), printerMode, plist.find((p) => p.id === pid), live) : amsStaticSectionHtml(units)}
     ${printerMode ? amsPrinterAddHtml(plist) : ''}`;
   amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml });
+  if (printerMode) ppowWire(plist.find((p) => p.id === pid), again); // switch the outlet by hand (printer-power.js)
 }
 /**
  * "Add printer" or "+ Add printer" button below the printer (audit run 6, Lb6-1: there was only a small link into the
@@ -146,13 +147,18 @@ function amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml }
   amsLiveFit = viewMode === 'live' && live ? amsFitter(live, boxHtml, wireLive) : null;
   if (amsLiveFit) amsLiveFit(); // only now is the box in place: arrange it using its real width
   clearTimeout(amsLiveTimer);
-  if (viewMode !== 'static' && live && live.enabled
-    && legacyValue('printerStatus', live.status) !== 'off') amsStartLiveLoop({ printerMode, viewMode, pid, boxHtml, wireLive, units });
+  if (viewMode !== 'static' && amsLiveChanges(live)) amsStartLiveLoop({ printerMode, viewMode, pid, boxHtml, wireLive, units });
   amsWireUnitList(units);
   amsOpenCheck(again); // follow-up questions from the printer (spool removed / foreign spool), feature "ams_import"
   repWireButtons(view, again); // „Defekt melden“ on printer and AMS (repair.js)
   plockWire(view, again); // „Drucker sperren“ (printer-lock.js)
 }
+/**
+ * Does something on the page change by itself? With a live connection yes; without one the outlet of the printer still does (printer-power.js).
+ * @param {PrinterLive|null} live
+ * @returns {boolean}
+ */
+const amsLiveChanges = (live) => !!live && ((live.enabled && legacyValue('printerStatus', live.status) !== 'off') || !!$('#ppow-box'));
 /**
  * Choose the printer (remembered, otherwise the main printer) and load everything for the page
  * @param {string} viewMode live, static or printer
@@ -184,7 +190,7 @@ function amsLiveSectionHtml(boxContent, printerMode, printer, live) {
       ${printerMode ? printerControlBarHtml(printer, live) : routeOff('printer') ? ''
         : '<a class="btn primary block" href="#printer?t=record" data-css="margin-top:12px">🖨 Druck erfassen</a>'}
       ${printerMode && printer ? amsPrinterRepairHtml(printer.id) : ''}
-      ${printerMode ? plockButtonHtml(printer) : ''}
+      ${printerMode ? plockButtonHtml(printer) + ppowBoxHtml(printer, live) : ''}
       ${printerMode && feat('emergency_stop') && !viewerOnly()
         ? `<button type="button" class="btn danger block" id="b-emergency-stop" data-css="margin-top:12px" disabled>⛔ Notfall: alle Drucker
           ausschalten</button><div class="muted small" id="b-emergency-stop-hint" data-css="margin:4px 2px 0"></div>` : ''}`;
@@ -383,6 +389,7 @@ async function amsRefreshLiveBox(box, pid, boxHtml, wireLive, units) {
     await pointerFree();
     amsShowLiveBox(box, boxHtml(l), wireLive);
     printerControlSync(l); // the control buttons below the box follow the printer's state
+    ppowSync(l);
   } catch { /* printer currently unreachable: next try in 10 s */ }
 }
 /**
@@ -397,6 +404,7 @@ function amsShowLiveBox(box, html, wireLive) {
   tmp.innerHTML = html;
   const oldG = /** @type {HTMLElement} */ (box.querySelector('.lv-gfx')), newG = /** @type {HTMLElement} */ (tmp.querySelector('.lv-gfx'));
   if (oldG && newG && oldG.dataset.sig === newG.dataset.sig) newG.replaceWith(oldG);
+  keepOpenLists(box, tmp);
   box.replaceChildren(...tmp.childNodes);
   wireLive();
 }

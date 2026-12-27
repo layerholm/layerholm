@@ -21,7 +21,7 @@ const alarm = async () => !!(await call('GET', 'safety/status')).body.smoke.alar
 
 try {
   await call('POST', 'auth/setup', { name: 'chef', password: crypto.randomBytes(9).toString('hex') });
-  await setFeatures(call, { smoke_alarm: true, power_meter: true, live_control: true, dryer: true, api_keys: true, emergency_stop: true });
+  await setFeatures(call, { smoke_alarm: true, power_meter: true, live_control: true, dryer: true, api_keys: true, emergency_stop: true, power_button: true });
   const { id } = await addFakePrinter(call, 'Klipper', klipper);
   await call('PUT', 'power/config', { strips: address, map: { [`${address}#0`]: `printer:${id}` } });
   const entry = (await queueTestFile(call, 0.4)).ids[0];

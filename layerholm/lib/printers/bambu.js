@@ -405,9 +405,25 @@ function silenceWatch(live) {
   return { begin, end };
 }
 
+/** Serial number the collected state of a connection belongs to. @type {WeakMap<object, string>} */
+const stateOf = new WeakMap();
+/**
+ * Another printer than before (serial number changed): the state of the old one must not mix with the new one.
+ * @template {{ serial?: string }} C
+ * @param {{ raw: object, last_msg_at: any, msg_mono: any }} live
+ * @param {C} cfg
+ * @returns {C} the setting, unchanged
+ */
+function forgetOther(live, cfg) {
+  const before = stateOf.get(live);
+  if (before && cfg.serial && before !== cfg.serial) Object.assign(live, { raw: {}, last_msg_at: null, msg_mono: NO_STAMP });
+  if (cfg.serial) stateOf.set(live, cfg.serial);
+  return cfg;
+}
+
 /**
  * Holds the MQTT connection to a Bambu printer (with reconnecting) and collects its messages.
- * @param {{ getConfig: () => { id?: number|null, enabled?: boolean, ip?: string, serial?: string, code?: string },
+ * @param {{ getConfig: () => { id?: number|null, enabled?: boolean, ip?: string, serial?: string, code?: string, model?: string },
  *   onReport?: ((raw: object) => void)|null, log?: Console }} deps
  * @returns {{ start: () => void, stop: () => void, restart: () => void, raw: () => object,
  *   command: (payload: object) => boolean, commandAnswered: (payload: object) => Promise<void>, live: () => object, _merge: typeof mergeBambu }}
@@ -554,7 +570,7 @@ export function createBambu({ getConfig, onReport = null, log = console }) {
   /** (Re)connect with the current setting. @returns {void} */
   function start() {
     stop();
-    const cfg = getConfig();
+    const cfg = forgetOther(live, getConfig());
     if (!cfg.enabled) return set('off');
     if (!cfg.ip || !cfg.serial || !cfg.code) return set('off', missingFields('bambu', cfg));
     set('connecting');
@@ -585,8 +601,8 @@ export function createBambu({ getConfig, onReport = null, log = console }) {
      */
     live() {
       const cfg = getConfig();
-      return { configured: !!(cfg.ip && cfg.serial && cfg.code), enabled: !!cfg.enabled, status: live.status, error: live.error, since: live.since,
-        last_msg_at: live.last_msg_at, since_mono: live.since_mono, msg_mono: live.msg_mono, silent: live.silent && live.status === 'connected', ...summarize(live.raw) };
+      return { configured: !!(cfg.ip && cfg.serial && cfg.code), enabled: !!cfg.enabled, status: live.status, error: live.error, ...summarize(live.raw, cfg.model),
+        since: live.since, last_msg_at: live.last_msg_at, since_mono: live.since_mono, msg_mono: live.msg_mono, silent: live.silent && live.status === 'connected' };
     },
     _merge: mergeBambu,
   };

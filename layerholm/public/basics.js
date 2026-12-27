@@ -455,7 +455,8 @@ if (window.fetch) {
 /** The error of a refused request, with what the server says about it. @param {any} data answer of the server @param {number} status @returns {Error} */
 const apiError = (data, status) => Object.assign(new Error((data && data.error) || `Fehler ${status}`), { hint: (data && data.hint) || '',
   certificate: (data && data.certificate) || null, duplicate: !!(data && data.duplicate), lent: !!(data && data.lent), in_slot: !!(data && data.in_slot),
-  occupied: (data && data.occupied) || null, alarm: !!(data && data.alarm), reason: (data && data.reason) || '', status });
+  occupied: (data && data.occupied) || null, alarm: !!(data && data.alarm), confirm: !!(data && data.confirm),
+  reason: (data && data.reason) || '', status });
 /**
  * Request to the app's own API (/api/…), data to and fro as JSON.
  * @param {'GET'|'POST'|'PUT'|'DELETE'} method
@@ -553,6 +554,23 @@ if (typeof document !== 'undefined') {
  * @returns {Promise<void>}
  */
 const pointerFree = () => pointerReleased || Promise.resolve();
+/**
+ * Before a part of the page is drawn anew by itself: what someone has opened (or closed) in it stays that way. Lists count as the same
+ * when class and position among those of the class match.
+ * @param {ParentNode} now what is on the screen
+ * @param {ParentNode} next what replaces it
+ * @returns {void}
+ */
+function keepOpenLists(now, next) {
+  /** Lists by class and position. @param {ParentNode} root @returns {Map<string, HTMLDetailsElement>} */
+  const byKey = (root) => {
+    /** @type {Map<string, HTMLDetailsElement>} */ const out = new Map();
+    for (const d of root.querySelectorAll('details')) { let i = 0; while (out.has(`${d.className}#${i}`)) i++; out.set(`${d.className}#${i}`, d); }
+    return out;
+  };
+  const before = byKey(now);
+  for (const [key, d] of byKey(next)) { const old = before.get(key); if (old) d.open = old.open; }
+}
 
 /**
  * A booking that the server asks about first ("booked before"): ask the person, then send it again with the permission.

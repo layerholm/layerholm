@@ -64,7 +64,7 @@ async function checkScreen({ tag, width }) {
 try {
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });
   await call('PUT', 'settings', { ha_url: ha.url, ha_token: 'secret' });
-  await setFeatures(call, { emergency_stop: true, power_meter: true });
+  await setFeatures(call, { emergency_stop: true, power_button: true, power_meter: true });
   await edgeSession('edge-unmeasured-', S, call, async (p, edge) => {
     page = p;
     await eachScreen(edge, checkScreen);

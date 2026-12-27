@@ -13,7 +13,7 @@ requireEdge();
 /** Controls (first data attribute, or #id) that write and therefore are not there for "Nur ansehen". */
 const WRITES = new Set(`#accessories-add #add-exp #add-hotend-single #add-single #b-caps #b-emergency-stop #b-sel #em-add #glance-what-costs #i-scan-bin #label-caps #label-manage
   #lib-newfolder #lib-selmode #m-add #m-sugg #nfc-read #pf-manual #pj-add #pl-add #pr-assign #pt-add #rep-add #s-add-group #s-add-other #s-add-spool #s-suggest
-  #s-to-receipt #salesboard-add #w-new data-ctrl data-eed data-emout data-emv data-from data-invite-project data-invite-what-costs data-loc data-plock-on data-ptmv
+  #s-to-receipt #salesboard-add #w-new data-ctrl data-eed data-emout data-emv data-from data-invite-project data-invite-what-costs data-loc data-plock-on data-ppow data-ptmv
   data-ptshop data-repmeld data-sdel data-sdone data-sedit data-sfind data-smove data-wdel data-wplan`.split(/\s+/));
 /** Not writing, still not there: the payment filters need prices and dates, the report buttons of the help are off on purpose. */
 const HELD_BACK = new Set(['data-boardfilter', 'data-report', 'data-pfreload']); // data-pfreload: only on the record tab, which "Nur ansehen" does not get

@@ -19,7 +19,7 @@
 import { monoMs } from '../util/clock.js';
 import { HttpError, mustExist } from '../http/http-error.js';
 import { acceptValue } from '../core/legacy-values.js';
-import { usedHotends, hotendShort, changerCompartments, CHANGER_FIRST_ID, CHANGER_EXTRUDER } from './bambu-nozzles.js';
+import { usedHotends, hotendShort, changerCompartments, shelfHeads, CHANGER_FIRST_ID, CHANGER_EXTRUDER } from './bambu-nozzles.js';
 import { toolFromPrinterId } from './hotend-slot.js';
 import { putAway, occupantsOf, WHEREABOUTS } from './hotend-place.js';
 import { createHotendHolds } from './hotend-hold.js';
@@ -53,21 +53,54 @@ function placeFrom(model, id, withChanger, headCompartment) {
 }
 
 /**
+ * Slot of a hotend of a tool changer (H3C, P3C): every head is a tool of its own, wherever it hangs right now (at_head: it is at its place).
+ * @param {number} id id in device.nozzle.info
+ * @param {number|null} inUse head in use (from 1), as far as it is clear
+ * @returns {ReturnType<typeof placeFrom>|null} null = not clear which head it is
+ */
+function placeOfHead(id, inUse) {
+  const head = id >= CHANGER_FIRST_ID ? id - CHANGER_FIRST_ID + 1 : inUse;
+  return head === null ? null : { tool_slot: head - 1, changer: 0, compartment: null, at_head: true };
+}
+
+/**
  * All occupied hotends with a serial number that the printer reports, with their slot.
  * @param {string|undefined} model printer model (printers.model)
  * @param {Record<string, any>|null|undefined} nozzle device.nozzle
  * @returns {ReportedHotend[]}
  */
 export function reportedHotends(model, nozzle) {
-  const compartments = changerCompartments(nozzle);
-  const head = compartments.find((f) => f.at_head === true);
+  const heads = shelfHeads(nozzle, model), compartments = changerCompartments(nozzle, model);
+  const inUse = (heads.length ? heads : compartments).find((f) => f.at_head === true)?.compartment ?? null;
   const out = [];
   for (const [id, info] of usedHotends(nozzle)) {
     const short = hotendShort(info);
-    if (!short || !short.sn) continue;
-    out.push({ ...short, sn: short.sn, ...placeFrom(model, id, compartments.length > 0, head ? head.compartment : null) });
+    if (!short || !short.sn || (id >= CHANGER_FIRST_ID && !heads.length && !compartments.length)) continue; // e.g. H2D: there is nothing from 16 on
+    const place = heads.length ? placeOfHead(id, inUse) : placeFrom(model, id, compartments.length > 0, inUse);
+    if (place) out.push({ ...short, sn: short.sn, ...place });
   }
   return out;
+}
+
+/**
+ * Nozzles in use whose hotend has no serial number (no chip) get the name of the hotend entered at this place. On the head of a nozzle changer
+ * that only works while the empty compartment is unambiguous; otherwise nobody knows which one is on the head, and there is no name.
+ * @param {Db} db
+ * @param {{ id: number, model?: string }} printer
+ * @param {Record<string, any>[]} nozzles nozzles of the live state (id, hotend)
+ * @param {{ compartment: number, at_head: boolean|null }[]} [compartments] nozzle changer of the live state
+ * @param {{ compartment: number, at_head: boolean|null }[]} [heads] print heads of a tool changer
+ * @returns {Record<string, any>[]}
+ */
+export function nozzlesWithNames(db, printer, nozzles, compartments = [], heads = []) {
+  const inUse = (heads.length ? heads : compartments).find((f) => f.at_head === true)?.compartment ?? null;
+  return nozzles.map((z) => {
+    if (!z.hotend || z.hotend.sn) return z;
+    const place = heads.length ? placeOfHead(z.id, inUse) : placeFrom(printer.model, z.id, compartments.length > 0, inUse);
+    if (!place) return z;
+    const there = occupantsOf(db, { printer_id: printer.id, tool_slot: place.tool_slot, changer: place.changer, slot_compartment: place.compartment });
+    return there.length === 1 ? { ...z, hotend: { ...z.hotend, entered_name: there[0].name } } : z;
+  });
 }
 
 /** same value in the database? (null and undefined count as equal) @type {(a: unknown, b: unknown) => boolean} */
@@ -207,7 +240,8 @@ function createAssignment(db) {
  * Hotend detection per printer (state in memory only).
  * @param {{ db: Db, functionAn: (key: string) => boolean, log?: Console }} deps
  * @returns {{ report: (pid: number, model: string|undefined, raw: Record<string, any>|null|undefined) => number,
- *   known: (sns: string[]) => Record<string, { id: number, name: string }>, reported: () => Array<ReportedHotend & { printer_id: number }>,
+ *   known: (sns: string[]) => Record<string, { id: number, name: string }>, entered: (pid: number) => Record<string, DbRow|null>,
+ *   reported: () => Array<ReportedHotend & { printer_id: number }>,
  *   questions: (pid?: number|null, withLater?: boolean) => DbRow[], answer: (id: number, reply: string) => DbRow }}
  */
 export function createHotendDetection({ db, functionAn, log = console }) {
@@ -315,6 +349,28 @@ export function createHotendDetection({ db, functionAn, log = console }) {
     return out;
   }
 
-  return { report, known, reported: () => [...state].flatMap(([pid, list]) => list.map((h) => ({ ...h, printer_id: pid }))), questions, answer:
+  /**
+   * Hotends the printer still reports although someone entered another one by hand: what the app has at that place.
+   * @param {number} pid
+   * @returns {Record<string, DbRow|null>} serial number as reported -> hotend entered there (null = none)
+   */
+  function entered(pid) {
+    const list = state.get(pid) || [], byHand = held(list);
+    /** @type {Record<string, DbRow|null>} */
+    const out = {};
+    for (const h of list) {
+      const row = hotendFor(h.sn);
+      if (!row || !byHand.has(row.serial) || !hotendChange(row, h, pid)) continue;
+      // compartment not clear from the report (several are empty): the one it had before the change
+      const compartment = h.changer ? h.compartment ?? holds.get(row.serial)?.row?.slot_compartment ?? null : null;
+      if (h.changer && compartment === null) continue;
+      const place = { printer_id: pid, tool_slot: h.tool_slot, changer: h.changer, slot_compartment: compartment };
+      const other = occupantsOf(db, place, row.id)[0];
+      out[h.sn] = other ? { id: other.id, name: other.name, size: other.size, nozzle_type: other.nozzle_type, flow: other.flow } : null;
+    }
+    return out;
+  }
+
+  return { report, known, entered, reported: () => [...state].flatMap(([pid, list]) => list.map((h) => ({ ...h, printer_id: pid }))), questions, answer:
     answer };
 }

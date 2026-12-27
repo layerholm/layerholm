@@ -97,7 +97,7 @@ const maintenanceApi = () => {
     send: (_, status, data) => { answers.push(data); },
     /** The next request body. */
     /** The next request body. */
-    readBody: async () => bodies.shift(),
+    readBody: async () => bodies.pop(), // the body of this request: a GET before leaves its own unread
     /** Not needed here. */
     clearNotify() {},
     /** Not needed here. */
@@ -125,6 +125,6 @@ test('Wartung: nie erledigt heißt „noch nie erledigt“, nach „Erledigt“ 
   const made = await api('POST', ['maintenance'], { printer_id: 1, title: 'Schmieren', every_days: 30 });
   const read = async () => (await api('GET', ['maintenance']))[0].tasks.find((/** @type {any} */ t) => t.id === made.id);
   assert.equal(lastLine(await read()), 'noch nie erledigt');
-  await api('POST', ['maintenance', String(made.id), 'done']);
+  await api('POST', ['maintenance', String(made.id), 'done'], { date: '2026-12-26' });
   assert.equal(lastLine(await read()), 'zuletzt 2026-12-26');
 });

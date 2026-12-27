@@ -4,6 +4,7 @@
 import { parseAmount, isPlausibleDate, dateProblem, round2, today, germanDecimal, countsAsOpened, INV_NOTE } from '../util/util.js';
 import { HttpError } from '../http/http-error.js';
 import { cleanPackQty } from '../inventory/pack-price.js';
+import { isNoSerial } from '../printers/bambu-nozzles.js';
 import { mwstInputOk, MWST_ERROR } from '../billing/invoice-basics.js';
 import { cleanExtra, readDefs } from '../core/extra-fields.js';
 import { CUSTOMER_KINDS } from '../billing/dunning-fees.js';
@@ -215,7 +216,7 @@ const HOTEND_SERIAL_RE = /^[!-~]{1,64}$/;
  */
 function cleanHotendSerial(value) {
   const serial = (value === null || value === undefined ? '' : String(value).trim()).toUpperCase().replace(/[\s-]/g, '');
-  if (!serial) return null;
+  if (!serial || isNoSerial(serial)) return null;
   if (!HOTEND_SERIAL_RE.test(serial)) throw new HttpError(400, 'Seriennummer: höchstens 64 Zeichen, nur Buchstaben, Ziffern und einfache Zeichen');
   return serial;
 }

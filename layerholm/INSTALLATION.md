@@ -1595,6 +1595,7 @@ Aufbau und Variablen: [docs/architecture.md §5.11](https://github.com/layerholm
 - **Antworten, die ein eigenes Skript beachten sollte.** Der Text in `error` nennt jeweils den Grund.
   - `409` mit `"duplicate": true`: Den Beleg mit dieser Nummer vom selben Shop hast du schon gebucht. Willst du ihn trotzdem buchen, sende die Anfrage noch einmal mit `"allow_duplicate": true`. Ein `409` ohne `duplicate` hat andere Gründe, zum Beispiel dieselbe Buchung zweimal innerhalb von 5 Sekunden.
   - `409` beim Ausschalten eines Druckers (`POST /api/printer/power`), wenn der Text mit „Trotzdem ausschalten?“ endet: Sende die Anfrage noch einmal mit `"anyway": true`. Andere Sperren lassen sich so nicht übergehen.
+  - `403` bei `POST /api/printer/power`: Ein API-Schlüssel darf keine Steckdose schalten, das geht nur mit der Anmeldung eines Admins. Außerdem muss *Einstellungen › Funktionen › Drucker aus- und einschalten* eingeschaltet sein.
   - `507`: Der Speicher ist voll, oder der Dienst darf in den Ordner nicht schreiben.
   - `503`: Schreiben oder Lesen ist gescheitert, oder ein anderes Programm sperrt die Datenbank. Behebe die Ursache und sende die Anfrage noch einmal.
 - **Passwort ändern:** *Einstellungen › Konto & Benutzer › Passwort ändern* (andere Geräte werden dabei abgemeldet). Ein Admin kann jedem Benutzer ein neues Passwort geben.

@@ -27,7 +27,6 @@ export const EXCEPTIONS = {
   recent: 'device: the scale asks for the recent spools (/api/scale/recent)',
   health: 'Spoolman interface (/api/v1/health)',
   use: 'Spoolman interface: a slicer books the used weight',
-  'printer/power': 'API key: switch the socket of a printer (INSTALLATION.md)',
   cii: 'API key: the CII XML as a file; the app puts it inside the PDF',
   lost: 'no route: value of a comparison in lib/power',
   // For scripts only, never had a button. Open question to the owner whether they stay.

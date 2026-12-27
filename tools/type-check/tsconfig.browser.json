@@ -123,6 +123,7 @@
     "../../layerholm/public/calendar.js",
     "../../layerholm/public/repair.js",
     "../../layerholm/public/printer-lock.js",
+    "../../layerholm/public/printer-power.js",
     "../../layerholm/public/tab-progress.js",
     "../../layerholm/public/print-hints.js",
     "../../layerholm/public/purchase-receipt.js",

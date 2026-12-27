@@ -7,6 +7,7 @@
 // (better set it on the printer than guess wrong). Temperature ranges from lib/printers/bambu-ref.json (Bambu Studio, H2C).
 import { strictNumber } from '../core/input-values.js';
 import fs from 'node:fs';
+import { amsLetter } from '../core/terms.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Material kind → [profile ID, display name on the printer, name in bambu-ref.json]
@@ -104,7 +105,7 @@ function amsTarget(live, amsId, slot) {
   const tray = (amsUnit.trays || []).find((t) => t.slot === slot);
   if (!tray) throw new Error('Fach nicht gefunden');
   const slotId = slot - 1;
-  const where = `${amsUnit.name || `AMS ${amsUnit.id + 1}`}${(amsUnit.trays || []).length > 1 ? ` Fach ${slot}` : ''}`;
+  const where = `${amsUnit.name || `AMS ${amsLetter(amsUnit.id + 1)}`}${(amsUnit.trays || []).length > 1 ? ` Fach ${slot}` : ''}`;
   return { tray, amsId: amsUnit.id, trayId: amsUnit.ht ? amsUnit.id : amsUnit.id * SLOTS_PER_AMS + slotId, slotId, where };
 }
 /**

@@ -1,5 +1,6 @@
 // Core › printer connections: monitoring (MQTT/HTTP), runtimes, reconciliation, power and jobs, printer settings
 // (see lib/core/core.js).
+import { HttpError } from '../http/http-error.js';
 import { controlCaps } from './print-control.js';
 import { cameraUrlCheck } from '../camera/extra-camera.js';
 import { certificateForgotten, certificateListBroken } from './printer-certificate.js';
@@ -15,7 +16,7 @@ import { acceptValue } from '../core/legacy-values.js';
 import { subscribeSocket } from './printer-listener.js';
 import { toolPlaces } from './hotend-slot.js';
 import { lockedPrinters } from './printer-lock.js';
-import { createHotendDetection } from './hotend-detection.js';
+import { createHotendDetection, nozzlesWithNames } from './hotend-detection.js';
 import { inOneStep } from '../db/all-or-nothing.js';
 import { isStandardUnit } from '../core/terms.js';
 
@@ -321,22 +322,26 @@ export function createPowerAndOrders(core) {
     const curJob = rt && rt.lastSeen.key ? jobByKey(rt.lastSeen.key) : null;
     const print = l && l.print ? { ...l.print, color_log: currentColorLog(rt), events: curJob ? jobEvents(curJob.id).slice(-20) : [] } : l ? l.print : undefined;
     const cfg = printerConfig(pid);
-    return { ...l, ...(ams ? { ams } : {}), ...(ext ? { ext } : {}), ...(print ? { print } : {}), power, hms_info, pv: pv.status(), printer: { id: cfg.id, name: cfg.name,
-      model: cfg.model, iface: cfg.iface, track_switch: cfg.track_switch }, known_hotends: knownHotends(pid),
-      hotend_questions: hotendDetection.questions(pid) };
+    return { ...l, ...(ams ? { ams } : {}), ...(ext ? { ext } : {}), ...(print ? { print } : {}), ...namedNozzles(l, cfg),
+      power, hms_info, pv: pv.status(), printer: { id: cfg.id, name: cfg.name,
+      model: cfg.model, iface: cfg.iface, track_switch: cfg.track_switch }, known_hotends: knownHotends(pid), hotend_questions: hotendDetection.questions(pid) };
   }
+  /** Names for nozzles without a chip, see nozzlesWithNames. @param {Record<string, any>|null} l live state @param {{ id: number, model?: string }} cfg printer */
+  const namedNozzles = (l, cfg) => (l && Array.isArray(l.nozzles) && functionAn('hotend_detect')
+    ? { nozzles: nozzlesWithNames(db, cfg, l.nozzles, l.changer || [], l.heads || []) } : {});
   /**
    * Hotends reported by the printer (inserted and in the changer) with their position and the registered hotend (id null = unknown,
    * the live view then offers to create it as a new hotend); null when detection is switched off.
    * @param {number|null} pid
-   * @returns {Record<string, { id: number|null, name: string|null, tool_slot: number, changer: number, compartment: number|null }>|null} serial number → assignment
+   * @returns {Record<string, { id: number|null, name: string|null, tool_slot: number, changer: number, compartment: number|null,
+   *   entered?: DbRow|null }>|null} serial number → assignment; entered = changed by hand, this one sits there according to the app (null = none)
    */
   function knownHotends(pid) {
     if (!functionAn('hotend_detect')) return null;
     const list = hotendDetection.reported().filter((h) => h.printer_id === pid);
-    const known = hotendDetection.known(list.map((h) => h.sn));
+    const known = hotendDetection.known(list.map((h) => h.sn)), entered = hotendDetection.entered(Number(pid));
     return Object.fromEntries(list.map((h) => [h.sn, { id: known[h.sn] ? known[h.sn].id : null, name: known[h.sn] ? known[h.sn].name : null,
-      tool_slot: h.tool_slot, changer: h.changer, compartment: h.compartment }]));
+      tool_slot: h.tool_slot, changer: h.changer, compartment: h.compartment, ...(h.sn in entered ? { entered: entered[h.sn] } : {}) }]));
   }
   // all printers at a glance (for the selection at the top of the live view)
   /** All active printers at a glance (connected, defective, state, progress, control). @returns {Record<string, any>[]} */
@@ -384,6 +389,21 @@ export function createPowerAndOrders(core) {
  * @property {(no: number, spoolId: number | null) => void} assignCap Assign a lid to a spool (empty spoolId = remove); a lid sits on one spool only.
  * @property {(url: URL) => number} capHole Hub hole for QR lids from ?hole= (30–80 mm, otherwise 55).
  */
+/**
+ * One serial number belongs to one printer: two entries with the same one show the same device twice, with its AMS and hotends.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} pid
+ * @param {string|null|undefined} serial new serial number
+ * @param {string|null|undefined} before the one so far (unchanged stays saveable)
+ * @returns {void}
+ * @throws {HttpError} 409 if another active printer has it
+ */
+function refuseSharedSerial(db, pid, serial, before) {
+  if (!serial || serial === before) return;
+  const other = db.prepare('SELECT name FROM printers WHERE id <> ? AND active = 1 AND UPPER(serial) = ?').get(pid, serial);
+  if (other) throw new HttpError(409, `Diese Seriennummer gehört schon zu „${other.name}“. Jeder Drucker hat seine eigene`);
+}
+
 /**
  * Save the connection of a printer (model, interface, address, options) and lid settings for QR lids.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -487,6 +507,7 @@ export function createPrinterSettings(core) {
     const before = getRow('printers', pid);
     const sets = printerAddressSets(body, iface, before);
     printerOptionSets(body, iface === 'bambu', sets, before);
+    refuseSharedSerial(db, pid, sets.serial, before.serial);
     const keys = Object.keys(sets);
     db.prepare(`UPDATE printers SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => sets[k]), pid);
     // other printer (IP, serial number or access code changed): learn its certificate anew (lib/printers/printer-certificate.js)

@@ -16,6 +16,7 @@
 // hardware). Unknown models: count from the live data or the registered hotends (the user simply picks another tool
 // for the hotend).
 import { HttpError } from '../http/http-error.js';
+import { BAMBU_MODELS } from '../core/terms.js';
 
 /** @typedef {import('../core/types.js').Db} Db */
 /** @typedef {import('../core/types.js').DbRow} DbRow */
@@ -36,8 +37,8 @@ const TOOL_MODELS = {
   H2D: { names: [SIDE_NAMES.left, SIDE_NAMES.right], printerId: [1, 0] },
   X2D: { names: [SIDE_NAMES.left, SIDE_NAMES.right], printerId: [1, 0] },
   H2C: { names: [SIDE_NAMES.left, SIDE_NAMES.right], printerId: [1, 0], compartments: { 1: 6 } }, // right: Vortek changer with 6 compartments
-  H3C: { count: 9 },
-  P3C: { count: 7 },
+  H3C: { count: 9, shelf: true }, // shelf: the printer reports its heads like changer compartments, but each one is a tool of its own
+  P3C: { count: 7, shelf: true },
   XL: { count: 5 },
 };
 /** highest tool index the app accepts (protection against nonsense in files) */
@@ -81,6 +82,28 @@ export function toolPlaces(model, live, used = 0) {
   }));
 }
 
+/** Compartments assumed when an unknown model reports a changer (Vortek of the H2C) */
+const USUAL_COMPARTMENTS = 6;
+/**
+ * What the numbers from 16 on in device.nozzle mean for this model: compartments of a nozzle changer (H2C), heads of a tool changer
+ * (H3C, P3C) or nothing (null, e.g. H2D: two fixed nozzles). Without a known model the report decides, as a nozzle changer.
+ * @param {string|undefined} model
+ * @returns {{ heads: boolean, count: number }|null}
+ */
+export function rackOf(model) {
+  const m = modelData(model);
+  if (m.shelf) return { heads: true, count: m.count };
+  if (m.compartments) return { heads: false, count: Math.max(...Object.values(m.compartments).map(Number)) };
+  return BAMBU_MODELS.includes(String(model || '').toUpperCase()) ? null : { heads: false, count: USUAL_COMPARTMENTS };
+}
+
+/**
+ * Can this model carry the large AMS (3H, 3P)? It sits on top of the H3C and the P3C; an unknown model may.
+ * @param {string|null|undefined} model
+ * @returns {boolean}
+ */
+export const carriesLargeAms = (model) => !!modelData(model || '').shelf || !BAMBU_MODELS.includes(String(model || '').toUpperCase());
+
 /**
  * Readable name of a slot, e.g. "rechts" or "Werkzeug 3".
  * @param {ToolSlot[]} places
@@ -115,21 +138,33 @@ function flowOutType(info) {
 }
 
 /**
+ * The nozzles in use with their tool index. On a tool changer (live.heads) every head on the shelf counts for its own tool, and the nozzle
+ * in use belongs to the head that is missing on the shelf (not clear which one: left out).
+ * @param {PrinterState|null|undefined} state
+ * @returns {Array<{ tool: number, z: Record<string, any> }>}
+ */
+function nozzlesPerTool(state) {
+  const live = (state && state.live) || {}, nozzles = Array.isArray(live.nozzles) ? live.nozzles : [];
+  const heads = Array.isArray(live.heads) ? live.heads : [];
+  if (!heads.length) return nozzles.filter((z) => Number.isInteger(Number(z.id))).map((z) => ({ tool: toolFromPrinterId(state?.model, Number(z.id)), z }));
+  const inUse = heads.find((h) => h.at_head === true);
+  return [...heads.filter((h) => h.occupied).map((h) => ({ tool: h.compartment - 1, z: { diameter: h.diameter, hotend: h } })),
+    ...(inUse ? nozzles.slice(0, 1).map((z) => ({ tool: inUse.compartment - 1, z })) : [])];
+}
+
+/**
  * Inserted nozzle per tool according to the printer (diameter from summarize, flow from the raw data, as far as reported).
  * @param {PrinterState|null|undefined} state
  * @returns {Map<number, { diameter: number|null, high: boolean|null }>}
  */
 export function liveNozzles(state) {
   const out = new Map();
-  const nozzles = state && state.live && Array.isArray(state.live.nozzles) ? state.live.nozzles : [];
   const raw = state && state.raw;
   const infos = raw && raw.print && raw.print.device && raw.print.device.nozzle && Array.isArray(raw.print.device.nozzle.info) ? raw.print.device.nozzle.info : [];
-  for (const z of nozzles) {
-    const id = Number(z.id);
-    if (!Number.isInteger(id)) continue;
+  for (const { tool, z } of nozzlesPerTool(state)) {
     // summarize already delivers the inserted hotend without outdated entries (nozzle.exist); otherwise the raw data
-    const info = z.hotend && z.hotend.type ? { type: z.hotend.type } : infos.find((x) => Number(x.id) === id);
-    out.set(toolFromPrinterId(state.model, id), { diameter: Number(z.diameter) || Number(info && info.diameter) || null, high: flowOutType(info) });
+    const info = z.hotend && z.hotend.type ? { type: z.hotend.type } : infos.find((x) => Number(x.id) === Number(z.id));
+    out.set(tool, { diameter: Number(z.diameter) || Number(info && info.diameter) || null, high: flowOutType(info) });
   }
   return out;
 }
@@ -144,12 +179,11 @@ const snNorm = (sn) => String(sn || '').toUpperCase().replace(/[\s-]/g, '');
  */
 function liveHotendsPerTool(state) {
   const out = new Map();
-  const nozzles = state && state.live && Array.isArray(state.live.nozzles) ? state.live.nozzles : [];
-  for (const z of nozzles) {
+  for (const { tool, z } of nozzlesPerTool(state)) {
     const h = z.hotend;
-    if (!h || !h.sn || !Number.isInteger(Number(z.id))) continue;
-    const text = [h.diameter ? mm(h.diameter) : '', h.material, h.flow, h.compartment ? `aus Fach ${h.compartment}` : ''].filter(Boolean).join(' · ');
-    out.set(toolFromPrinterId(state.model, Number(z.id)), { sn: snNorm(h.sn), text });
+    if (!h || !h.sn) continue;
+    const text = [h.diameter ? mm(h.diameter) : '', h.material, h.flow].filter(Boolean).join(' · ');
+    out.set(tool, { sn: snNorm(h.sn), text });
   }
   return out;
 }

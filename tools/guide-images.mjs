@@ -701,11 +701,11 @@ const TG_ONE = () => [
  * @returns {any[]}
  */
 const TG_TWO = () => [
-  { html: '⏸ <b>Pause – P1S Keller</b><br>Filament zu Ende (AMS 1 · Fach 3, PLA+ Signalgelb).<br>Neue Rolle einlegen und am Drucker fortsetzen.', z: '14:05' },
+  { html: '⏸ <b>Pause – P1S Keller</b><br>Filament zu Ende (AMS A · Fach 3, PLA+ Signalgelb).<br>Neue Rolle einlegen und am Drucker fortsetzen.', z: '14:05' },
   { mine: true, t: '/drucker', z: '14:07' },
   { html: '🖨 <b>H2C Werkbank</b> – druckt 46 % · noch 1 h 23 min (fertig ~16:29)<br>🖨 <b>P1S Keller</b> – Pause (Filament zu Ende)', z: '14:07' },
   { mine: true, t: 'petg blau', z: '14:08' },
-  { html: '🧵 Bambu Lab PETG HF Blau – AMS 2 Pro 2 · Fach 1 (H2C Werkbank), Rest ca. 540 g', z: '14:08' },
+  { html: '🧵 Bambu Lab PETG HF Blau – AMS 2 Pro B · Fach 1 (H2C Werkbank), Rest ca. 540 g', z: '14:08' },
   { mine: true, t: 'Wie viel PLA habe ich insgesamt noch?', z: '14:09' },
   { html: '🤖 Du hast 11 Rollen PLA mit zusammen etwa 7,4 kg, davon 6 im AMS. Am wenigsten ist bei PLA Basic Rot übrig (ca. 230 g).', z: '14:09' },
   { html: '💡 <b>Wunschpreis erreicht</b><br>Polymaker PolyTerra PLA Charcoal Black für 17,49 € (Wunsch 17,50 €) bei Beispiel-Shop', z: '15:30', buttons: ['Zum Shop'] },

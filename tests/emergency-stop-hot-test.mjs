@@ -12,7 +12,7 @@ const call = client(s.H);
 
 try {
   await call('POST', 'auth/setup', { name: 'test', password: 'secret-123456' });
-  await setFeatures(call, { emergency_stop: true, power_meter: true });
+  await setFeatures(call, { emergency_stop: true, power_button: true, power_meter: true });
   const { id } = await addFakePrinter(call, 'Klipper', klipper);
   await call('PUT', 'power/config', { strips: address, map: { [`${address}#0`]: `printer:${id}` } });
   for (const [what, progress, reason] of [['a hot nozzle', null, /erst abkühlen/], ['a running print', 0.4, /druckt/]]) {

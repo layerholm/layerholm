@@ -692,6 +692,7 @@ function gfxAmsUnitInfo(b, k, y, tray, nozzleTxt) {
  */
 function gfxAmsDrawUnit(draw, u) {
   const b = u.b;
+  if (b.ext) return gfxAmsDrawExternal(draw, u);
   if (b.trays.length > 4) return gfxAmsDrawBig(draw, u);
   if (b.trays.length <= 1) return gfxAmsDrawSingle(draw, u);
   const type = (b.appU && b.appU.type) || '';
@@ -1047,7 +1048,7 @@ function gfxHtDisplay(b, x, cy) {
               1]}</text><text x="${x + 28}" y="${cy + 50}" text-anchor="middle" class="ams-lcd${b.drying ? ' hot' : ''}">${dTxt[2]}</text>
             <text x="${x}" y="${cy + 80}" text-anchor="middle" class="ams-name">AMS HT</text>`;
 }
-// ---- AMS HT / external spool: one spool under a high hood, display below ----
+// ---- AMS HT: one spool under a high hood, display below ----
 /**
  * AMS HT: hood, spool, housing with display, heat waves while drying.
  * @param {GfxAmsDraw} draw
@@ -1067,29 +1068,25 @@ function gfxAmsDrawHt(draw, u, { x, y, cy, R }) {
   if (b.drying) parts.push(`<g>${gfxHeat(x - 9, y + 24)}</g>`);
 }
 /**
- * Draw AMS HT or external spool.
+ * Draw an AMS HT.
  * @param {GfxAmsDraw} draw
  * @param {GfxAmsUnit} u
  * @returns {number} height needed
  */
 function gfxAmsDrawSingle(draw, u) {
-  const { uid, parts } = draw;
-  const { b, k, y, xo, ts } = u;
+  const { parts } = draw;
+  const { b, y, xo, ts } = u;
   const d = ts[0];
   const x = xo + 85, cy = y + 88, R = 58;
   // narrow unit: half width, so "→ nozzle left" is written shorter than "→ left"
   const nz = u.nz.replace('→ Düse ', '→ ');
   parts.push(`<text x="${xo + 4}" y="${y + 13}" class="lv-title"><title>${esc(u.title + u.nz)}</title>` +
     `${esc(gfxAmsClip(u.title, GFX_AMS_PAIR_OFFSET - 8, nz))}<tspan class="lv-muted">${nz}</tspan></text>`);
-  if (b.ext) {
-    parts.push(`<rect x="${x - 4}" y="${y + 22}" width="8" height="${R + 70}" rx="3" fill="#5b6066"/><rect x="${x - 40}" y="${cy + R +
-      20}" width="80" height="10" rx="4" fill="#3a3f45"/>`);
-    if (d) parts.push(gfxAmsSpool(uid, x, cy, R, d.t.empty ? null : d.col, d.pct, d.run, `${y}_e${k}`));
-  } else gfxAmsDrawHt(draw, u, { x, y, cy, R });
+  gfxAmsDrawHt(draw, u, { x, y, cy, R });
   if (d) parts.push(gfxAmsLabel(d, x, cy + 112));
   if (d && b.appU) parts.push(gfxAmsHit(b, d, x - 56, y + 20, 112, cy + 96 - y - 20));
   // line at the bottom right out of the housing, along below the labels to the strand
-  const ox = x + 46, top = b.ext ? cy + 88 : cy + 94, exitY = cy + 142 + u.extra;
+  const ox = x + 46, top = cy + 94, exitY = cy + 142 + u.extra;
   parts.push(`<path d="M${ox} ${top} V${exitY}" class="lv-pipe"/>`);
   draw.exits.push({ y: exitY, x0: ox, x1: ox, ex: b.extruder });
   if (d) gfxAmsLoad(draw, d, ox, top, exitY);

@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { createHotendSwap, claimSlot, doubledSlots } from '../../layerholm/lib/printers/hotend-place.js';
-import { createHotendDetection } from '../../layerholm/lib/printers/hotend-detection.js';
+import { createHotendDetection, nozzlesWithNames } from '../../layerholm/lib/printers/hotend-detection.js';
+import { hotendShort } from '../../layerholm/lib/printers/bambu-nozzles.js';
 
 const MINUTE = 60 * 1000;
 const ALT = 'ERFUNDENALT';
@@ -204,4 +205,68 @@ test('answer "my entry is right" after the remembered state is gone: the next re
   w.reports([[LEFT, ALT]]);
   assert.equal(w.row(w.old).status, 'installed', 'the detection goes on working (an error would only be logged)');
   assert.deepEqual(doubledSlots(w.db), []);
+});
+
+test('while the printer still reports the old one, the live view gets the entered one instead', (t) => {
+  const w = world(t);
+  assert.deepEqual(w.detection().entered(w.pid), {}, 'nothing changed by hand');
+  w.swap();
+  assert.equal(w.detection().entered(w.pid)[ALT].name, 'Neu', 'at once, before the next report');
+  w.reports([[LEFT, ALT]]);
+  assert.equal(w.detection().entered(w.pid)[ALT].id, w.next);
+  w.wait(10);
+  w.reports([[LEFT, ALT]]);
+  w.detection().answer(w.old, 'kept');
+  assert.equal(w.detection().entered(w.pid)[ALT].id, w.next, 'also after "my entry is right"');
+  w.reports([[LEFT, 'ERFUNDENNEU']]);
+  assert.deepEqual(w.detection().entered(w.pid), {}, 'the printer reports another one: its report counts again');
+});
+
+test('taken out without a new one: the live view gets "none"', (t) => {
+  const w = world(t);
+  w.swap(w.old, null);
+  assert.deepEqual(w.detection().entered(w.pid), { [ALT]: null });
+});
+
+test('"it is in there" brings the reported one back', (t) => {
+  const w = world(t);
+  w.swap();
+  w.reports([[LEFT, ALT]]);
+  w.wait(10);
+  w.reports([[LEFT, ALT]]);
+  w.detection().answer(w.old, 'inside');
+  assert.deepEqual(w.detection().entered(w.pid), {});
+});
+
+test('"N/A" (nozzle without a chip) is no serial number: nothing is assigned by it and saving it leaves the field empty', (t) => {
+  const w = world(t);
+  w.db.prepare("UPDATE hotends SET serial = 'N/A' WHERE id = ?").run(w.old);
+  w.reports([[LEFT, 'N/A']]);
+  assert.deepEqual(w.detection().reported(), []);
+  assert.deepEqual(w.detection().questions(), []);
+  setupSchema(w.db);
+  assert.equal(w.row(w.old).serial, null, 'an entry from before is cleared at the start');
+  assert.equal(hotendShort({ diameter: 0.4, sn: ' n/a ' }).sn, null);
+  assert.equal(hotendShort({ diameter: 0.4, sn: 'NOZZLE00000001' }).sn, 'NOZZLE00000001');
+});
+
+test('a nozzle without a chip has the name of the hotend entered at its place, on the changer head only while one compartment is empty', (t) => {
+  const w = world(t), printer = { id: w.pid, model: 'H2C' };
+  w.db.prepare("INSERT INTO hotends (name, size, status, printer_id, tool_slot, changer, slot_compartment) VALUES ('Slot 2', 0.4, 'installed', ?, 1, 1, 2)").run(w.pid);
+  w.db.prepare("INSERT INTO hotends (name, size, status, printer_id, tool_slot, changer, slot_compartment) VALUES ('Slot 3', 0.4, 'installed', ?, 1, 1, 3)").run(w.pid);
+  /** Names of the nozzles right (0) and left (1) for these compartments. @param {[number, boolean|null][]} list */
+  const names = (list) => nozzlesWithNames(w.db, printer, [{ id: 0, hotend: { sn: null } }, { id: LEFT, hotend: { sn: null } }],
+    list.map(([compartment, at_head]) => ({ compartment, at_head }))).map((z) => z.hotend.entered_name);
+  assert.deepEqual(names([[1, false], [2, true], [3, false]]), ['Slot 2', 'Alt']);
+  assert.deepEqual(names([[1, false], [2, null], [3, null]]), [undefined, 'Alt'], 'two empty compartments: no guess');
+  assert.deepEqual(nozzlesWithNames(w.db, printer, [{ id: LEFT, hotend: { sn: 'CHIP' } }, { id: LEFT }]), [{ id: LEFT, hotend: { sn: 'CHIP' } }, { id: LEFT }]);
+});
+
+test('zeros instead of a serial number are cleared at the start, a number that only begins with zeros stays', (t) => {
+  const w = world(t);
+  for (const [stored, after] of [['00000000', null], ['n/a', null], ['00000001', '00000001'], ['0A0', '0A0']]) {
+    w.db.prepare('UPDATE hotends SET serial = ? WHERE id = ?').run(stored, w.old);
+    setupSchema(w.db);
+    assert.equal(w.row(w.old).serial, after, stored);
+  }
 });

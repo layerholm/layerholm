@@ -18,7 +18,8 @@ const AREAS = {
   analysis: 'Auswertung', badges: 'Abzeichen', board: 'Auftragstafel', calculation: 'Kalkulation', calculator: 'Rechner', calendar: 'Kalender',
   calibration: 'Kalibrierung', costs: 'Kosten', dunnings: 'Mahnungen', 'empty-spools': 'Leerspulen', glance: 'Kurzansicht', 'goods-receipt': 'Wareneingang',
   mailjob: 'E-Mail-Auftrag', monthreview: 'Monatsrückblick', nozzles: 'Düsen', 'order-mail': 'Bestellmail', overhead: 'Unkostenbeiträge', print: 'Druck',
-  purchase: 'Einkauf', queue: 'Warteschlange', scaling: 'Skalierung', 'small-parts': 'Kleinteile', switchover: 'Umstellung', tablet: 'Tablet', wall: 'Wandanzeige',
+  purchase: 'Einkauf', queue: 'Warteschlange',
+  report: 'Problem melden', scaling: 'Skalierung', 'small-parts': 'Kleinteile', switchover: 'Umstellung', tablet: 'Tablet', wall: 'Wandanzeige',
   'year-review': 'Jahresrückblick', ui: 'Darstellung', update: 'Update', users: 'Benutzer', 'what-costs': 'Kostenrechner', wishes: 'Druckwünsche', expenses: 'Kosten',
 };
 const ACTIONS = { POST: 'angelegt/ausgeführt', PUT: 'geändert', PATCH: 'geändert', DELETE: 'gelöscht', restore: 'zurückgeholt' };

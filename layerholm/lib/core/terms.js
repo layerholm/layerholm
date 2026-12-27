@@ -29,6 +29,13 @@ export const CHECKED = Object.freeze({
 
 /** Unit type the app gives the slots a printer without AMS reports (kind of the printer adapter). */
 export const SLOT_KIND_TYPES = Object.freeze({ cfs: 'CFS', mmu: 'MMU', tools: 'Toolchanger' });
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/**
+ * Mark of the n-th AMS as Bambu Studio and the printer write it: A, B, C … (beyond Z the number). Creality CFS and MMU keep numbers.
+ * @param {number} n from 1
+ * @returns {string}
+ */
+export const amsLetter = (n) => LETTERS[n - 1] || String(n);
 const STANDARD_UNIT = /^(AMS|CFS|MMU|Toolchanger)\b/i;
 const OTHER_UNIT = /HT|3H|3P/i;
 
@@ -43,7 +50,7 @@ export function isStandardUnit(type) { return STANDARD_UNIT.test(String(type || 
 export const MULTICOLOR_CHOICE = Object.freeze(['auto', 'ams', 'cfs', 'neutral']);
 // Bambu models (lib/printers/printer-types.js 'DRUCKERMODELLE' up to P3C) have an AMS, the Creality K2 a CFS, everything else has no multicolor unit.
 // public/printer-drawings.js (brand, ams) says the same; tests/unit/terms.test.mjs compares both.
-const BAMBU_MODELS = Object.freeze(['A1M', 'A1', 'A2L', 'P1P', 'P1S', 'P2S', 'X1C', 'X1E', 'X2D', 'H2S', 'H2D', 'H2C', 'H3C', 'P3C']);
+export const BAMBU_MODELS = Object.freeze(['A1M', 'A1', 'A2L', 'P1P', 'P1S', 'P2S', 'X1C', 'X1E', 'X2D', 'H2S', 'H2D', 'H2C', 'H3C', 'P3C']);
 const CFS_MODELS = Object.freeze(['K2', 'K2PLUS', 'K2PRO']);
 
 /**
