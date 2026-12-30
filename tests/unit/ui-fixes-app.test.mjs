@@ -5,12 +5,11 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { openDb } from '../../layerholm/gateway/lib/db.js';
 import { createGuestApi } from '../../layerholm/gateway/lib/guest-api.js';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { draftTools, source as sourceL11Integration } from './l11-integration.helpers.mjs';
-import { DELETE_TEXT } from '../../layerholm/lib/guests/guest-data.js';
 
 // ---------- l11 ui ----------
 // Audit run 11, agent UI: display functions of the app and the guest gateway (without a browser, via vm). Every test was red against cb36c8b.
@@ -37,7 +36,7 @@ test('Löschprotokoll: Zähler übersetzt, Mehrzahl richtig, kein Rohschlüssel'
 });
 
 test('Gäste-Seite: der Zustand „Löschung ausstehend“ steht in Worten, nicht als Schlüssel', () => {
-  const ctx = vm.createContext({ esc: String, ROUTES: {}, state: { settings: {} }, ICON: { trash: '' }, $: () => null, $$: () => [], guestResetNote: () => '' });
+  const ctx = vm.createContext({ iconHtml, esc: String, ROUTES: {}, state: { settings: {} }, ICON: { trash: '' }, $: () => null, $$: () => [], guestResetNote: () => '' });
   vm.runInContext(source('gateway-guests.js'), ctx);
   const html = vm.runInContext('guestAdminRowHtml', ctx)({ user_id: 1, name: 'Anna', state: 'deletion_pending' }, { connected: true });
   assert.match(html, /<span class="pill empty">Löschung ausstehend<\/span>/);
@@ -259,7 +258,7 @@ test('Einstellungen: „Alle anzeigen“ bei der Waage holt bis zu 500 Messungen
 });
 
 test('Gäste: abgelehnte Stände (j11-13) stehen als Hinweis in der Liste, ohne Ablehnung nichts', () => {
-  const ctx = vm.createContext({ esc: String, ROUTES: {}, state: { settings: {} }, jumpTarget: () => '#x', $: () => null, $$: () => [] });
+  const ctx = vm.createContext({ iconHtml, esc: String, ROUTES: {}, state: { settings: {} }, jumpTarget: () => '#x', $: () => null, $$: () => [] });
   vm.runInContext(read('layerholm/public/gateway-guests.js'), ctx);
   const html = vm.runInContext('guestAdminRejectedHtml', ctx);
   assert.match(html({ state_rejected: 2 }), /Stand von 2 Wünschen abgelehnt/);
@@ -287,16 +286,14 @@ test('Wunschformular schickt je Formular eine zufällige request_id mit, beim Ä
   assert.match(f.read().request_id, FORM, 'kaputte Kennung wird ersetzt');
 });
 
-// source guard: three texts (gateway page, privacy notice, DELETE_TEXT) must promise the same
-test('Löschtexte: Konto-Bereich der Pforte, Datenschutz 6a und DELETE_TEXT sagen dasselbe', () => {
+// source guard: two texts (gateway page, privacy notice) must promise the same
+test('Löschtexte: Konto-Bereich der Pforte, Datenschutz 6a sagen dasselbe', () => {
   const app = vm.runInNewContext(`${cut(sourceL11Integration('guest.js'), 'function guestDeleteTextApp')}\nguestDeleteTextApp`, {});
   const ds = sourceL11Integration('privacy-text.js');
   for (const piece of ['alles von dir', 'auch angenommene', 'ohne deinen Namen und ohne deine Dateien']) {
     assert.ok(app(true).includes(piece), `Konto-Bereich: ${piece}`);
     assert.ok(ds.includes(piece), `Datenschutz 6a: ${piece}`);
   }
-  assert.ok(DELETE_TEXT.includes('alles von dir') && DELETE_TEXT.includes('auch angenommene') && DELETE_TEXT.includes('ohne deinen Namen und ohne deine Dateien'));
-  assert.ok(!/gesperrt/.test(DELETE_TEXT), 'DELETE_TEXT verspricht keine Sperre, die bei nicht erreichbarer Pforte nicht gilt');
   assert.ok(app(false).includes('bleibt dort') && ds.includes('bleibt in der App'), '6b: App löscht nicht mit');
 });
 
@@ -310,7 +307,7 @@ test('a draft stored under the former key with today\'s field names is taken ove
 // ---------- archive download ----------
 // Round 11, G7: archive card with a "Herunterladen" (download) button (link to archive/download?id=<print ID>). Control check: red against the old state.
 
-const ctx = vm.createContext({ esc: (/** @type {any} */ s) => String(s).replace(/"/g, '&quot;') });
+const ctx = vm.createContext({ iconHtml, esc: (/** @type {any} */ s) => String(s).replace(/"/g, '&quot;') });
 vm.runInContext(cut(source('print-archive.js'), 'function archiveFileHtml'), ctx);
 /**
  * Button row of a card.

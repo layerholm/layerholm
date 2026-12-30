@@ -110,6 +110,23 @@ try {
 
   const line = String((await get('export/prints.csv')).j).split(/\r?\n/).find((l) => l.includes('fresh')) || '';
   ok(['2,47', '0,20', '0,11', '0,22', '3,20'].every((v) => line.includes(v)), `CSV-Export der Drucke: ${line}`);
+
+  // one purchase of every kind: every place that adds up expenses shows the same sum
+  const readable = new DatabaseSync(path.join(S.data, 'layerholm.db'));
+  readable.exec(`UPDATE spools SET purchase_date = NULL, price = 0; DELETE FROM hotends; DELETE FROM plates; DELETE FROM expenses; DELETE FROM purchases;
+    INSERT INTO spools (manufacturer, material, price, weight_g, purchase_date) VALUES ('M', 'PLA', 20, 1000, '${MONTH}-10');
+    INSERT INTO spools (manufacturer, material, price, weight_g, purchase_date, is_sample) VALUES ('M', 'PETG', 7, 50, '${MONTH}-10', 1);
+    INSERT INTO hotends (name, size, price, purchase_date) VALUES ('Düse', 0.4, 11, '${MONTH}-10');
+    INSERT INTO plates (name, price, purchase_date) VALUES ('Glatt', 33, '${MONTH}-10');
+    INSERT INTO expenses (date, category, description, price) VALUES ('${MONTH}-10', 'Werkzeug', 'Zange', 5);
+    INSERT INTO purchases (date, shop, shipping, shipping_distributed) VALUES ('${MONTH}-10', 'Laden', 4, 0)`);
+  readable.close();
+  /** Sum of the last amount of the matching lines of a CSV text. @param {string} text @param {RegExp} want @returns {number} */
+  const amounts = (text, want) => text.split(/\r?\n/).filter((l) => want.test(l)).reduce((sum, l) => sum + Number((/-?\d+,\d\d/.exec(l) || ['0'])[0].replace(',', '.')), 0);
+  same((await get('costs')).j.reduce((/** @type {number} */ sum, /** @type {any} */ e) => sum + e.amount, 0), 80, 'Ausgaben-Seite: 20 + 7 + 11 + 33 + 5 + 4');
+  same((await get('stats')).j.total, 80, 'Auswertung: dieselbe Summe');
+  same(amounts(String((await get('export/costs.csv')).j), /^\d/), 80, 'costs.csv: dieselbe Summe');
+  same(amounts(String((await get(`sales/year.csv?year=${YEAR}`)).j), /;"?Ausgabe/), -80, 'Jahresliste: dieselbe Summe');
 } finally {
   await S.stop();
 }

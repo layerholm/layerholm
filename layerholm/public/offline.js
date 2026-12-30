@@ -91,9 +91,9 @@ const offlineOutboxGet = () => { try { return JSON.parse(localStorage.getItem(OF
 /** Save the outbox; an empty list removes the entry completely. @param {ComfortOutboxEntry[]} l @returns {void} */
 const offlineOutboxSet = (l) => { try { if (l.length) localStorage.setItem(OFFLINE_OUTBOX_KEY(), JSON.stringify(l)); else localStorage.removeItem(OFFLINE_OUTBOX_KEY()); } catch {
   /* storage full/private */ } };
-const OFFLINE_AREA_DE = { spools: 'Rolle', prints: 'Druck', shopping: 'Einkaufszettel', expenses: 'Kosten', emptyspools: 'Leerspulen', parts: 'Kleinteile', planned:
+const OFFLINE_AREA_DE = { spools: 'Rolle', prints: 'Druck', shopping: 'Einkaufszettel', expenses: 'Ausgabe', emptyspools: 'Leerspulen', parts: 'Kleinteile', planned:
   'Warteschlange',
-  projects: 'Projekt', incoming: 'Zulauf', purchases: 'Wareneingang', sorts: 'Steckbrief', calib: 'Kalibrierung' };
+  projects: 'Projekt', incoming: 'Unterwegs', purchases: 'Ware einbuchen', sorts: 'Steckbrief', calib: 'Kalibrierung' };
 const OFFLINE_OUTBOX_MAX_ENTRIES = 200; // more does not safely fit in localStorage and nobody wants to review them one by one either
 const OFFLINE_OUTBOX_VERBS = { DELETE: 'löschen', POST: 'neu/buchen' }; // everything else (PUT) = "change"
 /**

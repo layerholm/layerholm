@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { varietyWhere } from './varieties.js';
 import net from 'node:net';
-import { clientIp } from '../auth/auth.js';
+import { clientIp } from '../auth/outside.js';
 import { DEFAULT_SPOOL_G, errorText, isSampleSize } from '../util/util.js';
 import { isOn } from '../core/features.js';
 import { spoolCharge } from './spool-booking.js';

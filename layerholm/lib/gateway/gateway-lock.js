@@ -63,7 +63,7 @@ export function createGatewayLock({ db, featOn, gateway, log = () => {} }) {
       if (result === 'unknown') return { pending: false, unknown: true };
       lockInApp(userId);
       if (result === 'ok') return { pending: false };
-      log(`Gast-Pforte: Sperre von Konto ${userId} vorgemerkt, die Pforte ist gerade nicht erreichbar. Sie geht beim nächsten Abholen hinaus`);
+      log(`Gast-Zugang: Sperre von Konto ${userId} vorgemerkt, der Gast-Zugang ist gerade nicht erreichbar. Die Sperre geht beim nächsten Abholen hinaus`);
       return { pending: true };
     },
     row,

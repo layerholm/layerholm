@@ -12,6 +12,8 @@ import { DB_NAME } from '../layerholm/lib/db/database-name.js';
 
 requireEdge();
 const ROWS = 400, FIRST_MOST = 40, PIECE_MOST = 200, MODELS = 250;
+/** Rows of the expenses shown at first and with each tap (PAGES_PAGE_SIZE) */
+const PORTION = 100;
 const s = await startServer();
 const call = client(s.H);
 await call('POST', 'auth/setup', { name: 'chef', password: 'Password-for-the-test-9' });
@@ -64,11 +66,21 @@ async function openList(page, route, rows, count) {
   return page.inPage('window.__pieces.filter((n) => n > 1)');
 }
 
+/** The expenses come in portions: tap „Weitere Posten laden“ until all are there. @param {Page} page @returns {Promise<void>} */
+async function openCosts(page) {
+  await openList(page, '#costs', '#exp-list .item', PORTION);
+  for (let shown = PORTION * 2; shown <= ROWS; shown += PORTION) {
+    await page.inPage(`document.querySelector('#k-more').click()`);
+    ok(await page.waitFor(`document.querySelectorAll('#exp-list .item').length === ${shown}`), `#costs: ${shown} rows after the next portion`);
+  }
+  ok(await page.inPage(`!document.querySelector('#k-more')`), '#costs: no button once all rows are shown');
+}
+
 /** Each long list: first rows at once, the rest in pieces. @param {Page} page @returns {Promise<void>} */
 async function checkPieces(page) {
-  for (const [route, rows, count] of [['#costs', '#exp-list .item', ROWS], ['#wishes', '#w-list .wish-card', ROWS], ['#purchase', '.shop-item', ROWS]]) {
+  for (const [route, rows, count] of [['#costs', '#exp-list .item', PORTION], ['#wishes', '#w-list .wish-card', ROWS], ['#purchase', '.shop-item', ROWS]]) {
     const pieces = await openList(page, route, rows, count);
-    ok(pieces[0] <= FIRST_MOST, `${route}: the first task adds only the first rows (${pieces[0]})`);
+    ok(pieces[0] <= (count === PORTION ? PORTION : FIRST_MOST), `${route}: the first task adds only the first rows (${pieces[0]})`);
     ok(Math.max(...pieces) <= PIECE_MOST, `${route}: no task adds more than ${PIECE_MOST} rows (${Math.max(...pieces)})`);
     ok(await page.inPage(`document.querySelectorAll('template[data-rows]').length === 0`), `${route}: no mark left over`);
     await page.check('375 px', route, 375);
@@ -78,7 +90,7 @@ async function checkPieces(page) {
 
 /** Every row added later reacts to a click. @param {Page} page @returns {Promise<void>} */
 async function checkClicks(page) {
-  await openList(page, '#costs', '#exp-list .item', ROWS);
+  await openCosts(page);
   await page.inPage(`[...document.querySelectorAll('#exp-list .item')].at(-1).click()`);
   ok(await page.waitFor(`document.querySelector('dialog[open] [name="description"]')`), '#costs: the last row opens its entry');
   await openList(page, '#wishes', '#w-list .wish-card', ROWS);
@@ -99,7 +111,7 @@ async function checkRedraw(page) {
   await page.settled();
   ok(await page.inPage(`Math.abs(window.scrollY - window.__y) < 100`), '#purchase: the scroll position stays');
 
-  await openList(page, '#costs', '#exp-list .item', ROWS);
+  await openCosts(page);
   await page.inPage(`window.scrollTo(0, document.documentElement.scrollHeight / 2); window.__y = window.scrollY; renderCosts()`);
   await page.settled();
   ok(await page.inPage(`Math.abs(window.scrollY - window.__y) < 100`), '#costs: the scroll position stays on a redraw');
@@ -108,7 +120,7 @@ async function checkRedraw(page) {
 
 /** A redraw from the page itself (search field, print wishes reloaded) keeps the position too. @param {Page} page @returns {Promise<void>} */
 async function checkRedrawFromPage(page) {
-  await openList(page, '#costs', '#exp-list .item', ROWS);
+  await openCosts(page);
   await page.inPage(`window.scrollTo(0, document.documentElement.scrollHeight / 2); window.__y = window.scrollY;
     document.querySelector('#k-q').dispatchEvent(new Event('input'))`);
   await page.settled();

@@ -1,4 +1,4 @@
-﻿// Unit tests: AMS live view on the PC in a grid (public/gfx.js: gfxAmsGrid, gfxAmsBestCols, gfxAmsType; public/ams-graphic.js:
+﻿// Unit tests: AMS live view on the PC in a grid (public/gfx-ams.js: gfxAmsGridPlaced, gfxAmsType; public/ams-graphic.js:
 // lvLayoutRows, lvGeometry). Feedback 28.11.2026: with 3 × AMS 2 Pro + 2 × AMS HT everything was stacked in a
 // narrow drawing and became tiny on the PC. On a wide screen the units now sit side by side, on the phone
 // (without a size hint) the drawing stays exactly as before.
@@ -27,7 +27,10 @@ const SCRIPTS = ['terms.js', 'gfx.js', 'gfx-ams.js', 'ams-graphic.js'].filter((f
 for (const file of SCRIPTS) vm.runInContext(fs.readFileSync(path.join(PUBLIC, file), 'utf8'), ctx, { filename: file });
 /** Get a name from the script (const names do not end up on the global object). @param {string} name */
 const g = (name) => vm.runInContext(name, ctx);
-const gfxAmsGrid = g('gfxAmsGrid'), gfxAmsBestCols = g('gfxAmsBestCols'), gfxAmsKind = g('gfxAmsType'), GFX_AMS_GRID = g('GFX_AMS_GRID');
+const gfxAmsKind = g('gfxAmsType'), GFX_AMS_GRID = g('GFX_AMS_GRID');
+const placed = g('gfxAmsGridPlaced'), rowMajor = g('gfxAmsRowMajor');
+/** Grid with the cells row by row over the columns. @param {number[]} heights @param {number} cols @param {object} m */
+const rowGrid = (heights, cols, m) => placed(heights, rowMajor(heights.length, cols), m);
 
 /** Convert values from the vm environment into plain objects (deepEqual would otherwise compare the prototypes). @param {unknown} v */
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -51,9 +54,9 @@ const draw = (fit) => { const bl = blocks(); return gfxAmsKind(bl, trays(bl), ()
 /** Width and height from the viewBox. @param {string} svg */
 const viewBox = (svg) => svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
 
-test('gfxAmsGrid: Zellen zeilenweise auf die Spalten, jede Rasterzeile so hoch wie ihre höchste Zelle', () => {
+test('gfxAmsGridPlaced: Zellen zeilenweise auf die Spalten, jede Rasterzeile so hoch wie ihre höchste Zelle', () => {
   const m = { cellW: 100, gapX: 10, gapY: 5 };
-  const r = plain(gfxAmsGrid([50, 70, 60, 40], 3, m));
+  const r = plain(rowGrid([50, 70, 60, 40], 3, m));
   assert.equal(r.cols, 3);
   assert.deepEqual(r.pos, [
     { c: 0, r: 0, x: 0, y: 0 }, { c: 1, r: 0, x: 110, y: 0 }, { c: 2, r: 0, x: 220, y: 0 },
@@ -63,31 +66,14 @@ test('gfxAmsGrid: Zellen zeilenweise auf die Spalten, jede Rasterzeile so hoch w
   assert.equal(r.h, 75 + 45);
 });
 
-test('gfxAmsGrid: Spaltenzahl wird auf 1 … Zahl der Zellen begrenzt', () => {
+test('gfxAmsGridPlaced: Spaltenzahl wird auf 1 … Zahl der Zellen begrenzt', () => {
   const m = { cellW: 100, gapX: 10, gapY: 0 };
-  assert.equal(gfxAmsGrid([10, 10], 9, m).cols, 2);
-  assert.equal(gfxAmsGrid([10, 10], 0, m).cols, 1);
-  assert.equal(gfxAmsGrid([], 3, m).cols, 1);
-  assert.equal(gfxAmsGrid([], 3, m).w, 100);
+  assert.equal(rowGrid([10, 10], 9, m).cols, 2);
+  assert.equal(rowGrid([10, 10], 0, m).cols, 1);
+  assert.equal(rowGrid([], 3, m).cols, 1);
+  assert.equal(rowGrid([], 3, m).w, 100);
   // one column = everything stacked as before
-  assert.deepEqual(plain(gfxAmsGrid([20, 30], 1, m).pos.map((p) => p.y)), [0, 20]);
-});
-
-test('gfxAmsBestCols: Handy (ohne Platz) eine Spalte, am PC so viele, dass die Zeichnung am größten wird', () => {
-  const heights = [250, 250, 250, 238];
-  assert.equal(gfxAmsBestCols(heights, GFX_AMS_GRID, 104, null), 1);
-  assert.equal(gfxAmsBestCols([250], GFX_AMS_GRID, 104, { w: 1800, h: 700 }), 1);
-  assert.equal(gfxAmsBestCols(heights, GFX_AMS_GRID, 104, { w: 380, h: 900 }), 1, 'schmaler Platz: untereinander');
-  // 1920 × 1080 (box about 1240 px wide, 62 % of 1080 high) and 1366 × 768 (about 1000 × 476 px): side by side
-  assert.ok(gfxAmsBestCols(heights, GFX_AMS_GRID, 104, { w: 1240, h: 670 }) >= 2);
-  assert.ok(gfxAmsBestCols(heights, GFX_AMS_GRID, 104, { w: 1000, h: 476 }) >= 2);
-  // very wide and flat (e.g. 2560 × 1080): all four cells in one row
-  assert.equal(gfxAmsBestCols(heights, GFX_AMS_GRID, 104, { w: 2400, h: 500 }), 4);
-  // the column count with the largest rendering is chosen
-  const fit = { w: 1240, h: 670 }, best = gfxAmsBestCols(heights, GFX_AMS_GRID, 104, fit);
-  /** Scale with c columns. @param {number} c */
-  const scale = (c) => { const r = gfxAmsGrid(heights, c, GFX_AMS_GRID); return Math.min(fit.w / r.w, fit.h / (r.h + 104), 1.6); };
-  for (const c of [1, 2, 3, 4]) assert.ok(scale(best) >= scale(c) - 1e-9, `Spalten ${best} schlechter als ${c}`);
+  assert.deepEqual(plain(rowGrid([20, 30], 1, m).pos.map((p) => p.y)), [0, 20]);
 });
 
 test('gfxAmsType ohne Platzangabe (Handy): eine schmale Spalte wie bisher, nichts verschoben', () => {

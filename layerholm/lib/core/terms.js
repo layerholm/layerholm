@@ -13,6 +13,9 @@ export const UNTESTED_SCALE_CHIP = `Wiegen mit Chip ab Firmware 2.8: ${UNTESTED_
 export const UNTESTED_BLUETOOTH_SCANNER = `Bluetooth-Scanner: ${UNTESTED_TEXT}`;
 export const UNTESTED_OWN_DRYER = `Eigene Filamenttrockner an einer Steckdose: ${UNTESTED_TEXT}`;
 export const UNTESTED_EMERGENCY = `Notfall-Knopf „Alle Drucker aus“: ${UNTESTED_TEXT}`;
+// The owner used the button to switch a Bambu Lab H2C off (27.12.2026); switching on and other printers are open
+export const UNTESTED_POWER_BUTTON = `Am echten Gerät lief bisher nur das Ausschalten eines Bambu Lab H2C. ` +
+  `Einschalten über den Knopf und andere Drucker: ${UNTESTED_TEXT}`;
 /** Invoices, quotes and reminders ran in automatic tests only (owner 26.12.2026); never printed on a document. */
 export const BILLING_BETA_TEXT = 'Beta: Rechnungen, Angebote und Mahnungen liefen bisher nur in automatischen Tests. Prüfe deine Belege, im Zweifel mit dem Steuerberater.';
 
@@ -52,6 +55,19 @@ export const MULTICOLOR_CHOICE = Object.freeze(['auto', 'ams', 'cfs', 'neutral']
 // public/printer-drawings.js (brand, ams) says the same; tests/unit/terms.test.mjs compares both.
 export const BAMBU_MODELS = Object.freeze(['A1M', 'A1', 'A2L', 'P1P', 'P1S', 'P2S', 'X1C', 'X1E', 'X2D', 'H2S', 'H2D', 'H2C', 'H3C', 'P3C']);
 const CFS_MODELS = Object.freeze(['K2', 'K2PLUS', 'K2PRO']);
+
+/** The large AMS on top of a printer: which one fits which model. No other Bambu model carries one. */
+export const LARGE_UNITS = Object.freeze({ H3C: Object.freeze({ type: 'AMS 3H', slots: 9 }), P3C: Object.freeze({ type: 'AMS 3P', slots: 7 }) });
+
+/**
+ * The large AMS of a model: null = the model carries none, undefined = unknown or no model (the report decides).
+ * @param {string|null|undefined} model model ID
+ * @returns {{ type: string, slots: number }|null|undefined}
+ */
+export function largeUnitOf(model) {
+  const m = String(model || '').toUpperCase();
+  return Object.hasOwn(LARGE_UNITS, m) ? LARGE_UNITS[/** @type {keyof typeof LARGE_UNITS} */ (m)] : BAMBU_MODELS.includes(m) ? null : undefined;
+}
 
 /**
  * Name of the multicolor unit of a printer model: Bambu → AMS, Creality K2 → CFS, otherwise neutral.

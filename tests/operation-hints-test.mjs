@@ -39,7 +39,7 @@ const setting = rights.find((r) => /Einstellungsdatei/.test(r.name));
 ok(!rights.some((r) => /Datenbank/.test(r.name)), 'Datenbank legt die App selbst eng an (0640), auch bei umask 022: keine Warnung');
 ok(setting && /0644/.test(setting.text) && /höchstens 0640/.test(setting.text) && /chmod 0640 /.test(setting.text),
   'Einstellungsdatei: Ist 0644, Soll 0640, Abhilfe genannt');
-ok(rights.some((r) => /Schlüssel der Gast-Pforte/.test(r.name) && /höchstens 0600/.test(r.text)), 'Schlüsselkopie der Pforte: höchstens 0600');
+ok(rights.some((r) => /Schlüssel des Gast-Zugangs/.test(r.name) && /höchstens 0600/.test(r.text)), 'Schlüsselkopie der Pforte: höchstens 0600');
 }
 const hmsOld = openLines.find((i) => i.name === 'Druckerfehler-Texte (HMS)');
 ok(hmsOld && hmsOld.state === 'warn' && /45 Tage alt/.test(hmsOld.text), `HMS-Liste 45 Tage alt → Hinweis (${hmsOld && hmsOld.text})`);

@@ -6,6 +6,7 @@
 import { escHtml, formatEuro, errorText, plural, round2 } from '../util/util.js';
 import { zonedNow, previousMonth } from '../util/local-time.js';
 import { paidWithoutInvoice } from './project-money.js';
+import { lostSql, spoolFacts } from '../inventory/spool-facts.js';
 import { openOutcomeSql, succeededSql } from '../db/open-print.js';
 
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -44,16 +45,16 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
   /** Payments on invoices of a month minus refunds. @param {string} like month pattern "YYYY-MM%" @returns {Record<string, any>|null} */
   function invoiceIncome(like) {
     try {
-      return db.prepare(`SELECT COUNT(DISTINCT CASE WHEN i.type = 'invoice' THEN p.invoice_id END) AS n,
-          SUM(CASE WHEN i.type = 'invoice' THEN p.amount ELSE -p.amount END) AS v
-          FROM payments p JOIN invoices i ON i.id = p.invoice_id WHERE p.date LIKE ? AND i.is_test IS NOT 1`).get(like) ?? null;
+      return db.prepare(`SELECT SUM(type = 'invoice' AND ABS(v) >= 0.005) AS n, SUM(CASE WHEN type = 'invoice' THEN v ELSE -v END) AS v
+          FROM (SELECT i.type, SUM(p.amount) AS v FROM payments p JOIN invoices i ON i.id = p.invoice_id
+            WHERE p.date LIKE ? AND i.is_test IS NOT 1 GROUP BY i.id)`).get(like) ?? null;
     } catch { return null; /* this database has no invoice tables */ }
   }
   /** Line about the money that came in ("" without any). @param {{ n: number, loose: number, v: number }|null} income @returns {string} */
   function incomeLine(income) {
     if (!income || !income.v) return '';
     const parts = [income.n ? `${number(income.n)} ${plural(income.n, 'Rechnung', 'Rechnungen')}` : '',
-      income.loose ? `${number(income.loose)} ${plural(income.loose, 'Auftrag', 'Aufträge')} ohne Rechnung` : ''].filter(Boolean);
+      income.loose ? `${number(income.loose)} ${plural(income.loose, 'Projekt', 'Projekte')} ohne Rechnung` : ''].filter(Boolean);
     return `💰 Zahlungseingänge ${formatEuro(income.v)} (${parts.join(', ')})`;
   }
 
@@ -63,17 +64,18 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
    * @returns {Record<string, any>} prints, materials, top, expenses, bought, emptied, income, stock
    */
   function monthFigures(like) {
+    spoolFacts(db);
     return {
       prints: db.prepare(`SELECT COUNT(*) AS n, SUM(${succeededSql('prints')}) AS ok, SUM(${openOutcomeSql('prints')}) AS unrated,
         SUM(duration_s) AS s, SUM(grams) AS g, SUM(cost_total) AS cost
         FROM prints WHERE date LIKE ?`).get(like),
       materials: db.prepare(`SELECT COALESCE(s.material, 'ohne Rolle') AS mat, SUM(i.grams) AS g FROM print_items i JOIN prints p ON p.id = i.print_id
-      LEFT JOIN spools s ON s.id = i.spool_id WHERE p.date LIKE ? GROUP BY mat ORDER BY g DESC LIMIT 4`).all(like),
+      LEFT JOIN spool_facts s ON s.id = i.spool_id WHERE p.date LIKE ? GROUP BY mat ORDER BY g DESC LIMIT 4`).all(like),
       top: db.prepare('SELECT name, COUNT(*) AS n FROM prints WHERE date LIKE ? GROUP BY name ORDER BY n DESC, name LIMIT 3').all(like),
       expenses: db.prepare('SELECT SUM(price) AS v, COUNT(*) AS n FROM expenses WHERE date LIKE ?').get(like),
       // samples are no stock: they count in no number of spools, their price still counts as money spent
       bought: db.prepare('SELECT SUM(COALESCE(is_sample, 0) = 0) AS n, SUM(price) AS v FROM spools WHERE purchase_date LIKE ?').get(like),
-      emptied: db.prepare('SELECT COUNT(*) AS n FROM spools WHERE emptied_at LIKE ? AND COALESCE(is_sample, 0) = 0').get(like).n,
+      emptied: db.prepare(`SELECT COUNT(*) AS n FROM spools WHERE emptied_at LIKE ? AND COALESCE(is_sample, 0) = 0 AND NOT ${lostSql()}`).get(like).n,
       income: monthIncome(like.slice(0, -1)),
       stock: db.prepare("SELECT COUNT(*) AS n FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").get().n,
     };

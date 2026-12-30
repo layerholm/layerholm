@@ -39,7 +39,7 @@ function leftOutNote(lines) {
 function paidNote(items, costs) {
   const lines = costs.filter(isSpoolLine);
   if (!lines.length || !items.some((x) => x.price > 0)) return '';
-  return `Deine Kosten enthalten schon ${linesText(lines)} für Rollen. Gehören sie zu diesen Rollen, zählt ihr Preis doppelt. Lösche sie dann unter „Kosten“.`;
+  return `Deine Ausgaben enthalten schon ${linesText(lines)} für Rollen. Gehören sie zu diesen Rollen, zählt ihr Preis doppelt. Lösche sie dann unter „Ausgaben“.`;
 }
 
 /** Columns with content that no app column takes. @param {string[]} header @param {string[][]} rows @param {Record<string, any>} map @returns {string[]} */
@@ -69,7 +69,7 @@ const textCells = (kind, rows, map) => (TEXT_COLUMNS[kind] || []).filter((c) => 
 });
 
 /**
- * Text cells that do not arrive as written: cut off, or without the signs a spreadsheet would run as a formula.
+ * Text cells that do not arrive as written: cut off.
  * @param {string} kind
  * @param {string[][]} rows
  * @param {Record<string, any>} map
@@ -77,9 +77,8 @@ const textCells = (kind, rows, map) => (TEXT_COLUMNS[kind] || []).filter((c) => 
  */
 function textNotes(kind, rows, map) {
   const cells = textCells(kind, rows, map);
-  const cut = cells.filter(({ raw, max }) => plainText(raw).length > max).length, signs = cells.filter(({ raw }) => plainText(raw) !== raw).length;
-  return [cut ? `${counted(cut, 'Text ist', 'Texte sind')} zu lang und ${cut === 1 ? 'wird' : 'werden'} gekürzt.` : '',
-    signs ? `Bei ${counted(signs, 'Text', 'Texten')} entfallen die Zeichen = + - @ am Anfang, weil Excel sie als Formel ausführt.` : ''];
+  const cut = cells.filter(({ raw, max }) => plainText(raw).length > max).length;
+  return [cut ? `${counted(cut, 'Text ist', 'Texte sind')} zu lang und ${cut === 1 ? 'wird' : 'werden'} gekürzt.` : ''];
 }
 
 /** Notes on the cost lines: credit notes, and rows that also come with the stock. @param {Record<string, any>[]} items @returns {string[]} */
@@ -99,12 +98,28 @@ function costNotes(items) {
 const printerNote = (map) => (isMapped(map, 'cost_total') && !isMapped(map, 'printer') ? 'Die Datei nennt keinen Drucker. Die Drucke bekommen keinen.' : '');
 
 /**
+ * Note on printers the app does not have: their rows arrive without a printer.
+ * @param {Record<string, any>[]} items converted rows
+ * @param {(name: string) => number|null} idOf printer of this name
+ * @returns {string}
+ */
+function unknownPrinterNote(items, idOf) {
+  const names = [...new Set(items.map((x) => x.printer).filter(Boolean))].filter((name) => idOf(name) === null);
+  if (!names.length) return '';
+  const rest = names.length - COLUMNS_SHOWN, list = names.slice(0, COLUMNS_SHOWN).map((name) => `„${name}“`).join(', ');
+  return `${names.length === 1 ? 'Diesen Drucker' : 'Diese Drucker'} gibt es in der App nicht: ${list}${rest > 0 ? ` und ${rest} weitere` : ''}. `
+    + 'Die Zeilen kommen ohne Drucker an. Lege ihn vorher unter demselben Namen an, dann ordnet die App sie zu.';
+}
+
+/**
  * All notes of a preview.
  * @param {{ kind: string, header: string[], rows: string[][], map: Record<string, any>, items: Record<string, any>[], leftOut: Record<string, any>[],
- *   costs: () => Record<string, any>[] }} of leftOut: roll lines a cost import does not create; costs: the expense rows of the app
+ *   costs: () => Record<string, any>[], printerIdOf: (name: string) => number|null }} of leftOut: roll lines a cost import does not create;
+ *   costs: the expense rows of the app; printerIdOf: printer of this name
  * @returns {string[]}
  */
-export function importNotes({ kind, header, rows, map, items, leftOut, costs }) {
+export function importNotes({ kind, header, rows, map, items, leftOut, costs, printerIdOf }) {
   return [columnsNote(lostColumns(header, rows, map)), ...textNotes(kind, rows, map), ...(kind === 'costs' ? [leftOutNote(leftOut), ...costNotes(items)] : []),
-    kind === 'spools' ? paidNote(items, costs()) : '', kind === 'prints' ? printerNote(map) : ''].filter(Boolean);
+    kind === 'spools' ? paidNote(items, costs()) : '', kind === 'prints' ? printerNote(map) : '',
+    ['prints', 'costs'].includes(kind) ? unknownPrinterNote(items, printerIdOf) : ''].filter(Boolean);
 }

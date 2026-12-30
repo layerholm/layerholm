@@ -38,11 +38,11 @@ ${deadline}` +
  */
 function inviteShareHtml(link) {
   const text = inviteText(link), subject = 'Einladung zu Layerholm';
-  const share = typeof navigator.share === 'function' ? '<button type="button" class="btn sm" id="invite-share">📤 Teilen</button>' : '';
+  const share = typeof navigator.share === 'function' ? '<button type="button" class="btn sm" id="invite-share">' + iconHtml('upload') + ' Teilen</button>' : '';
   return `<div class="row wrap" data-css="gap:6px;margin-top:6px">${share}
-    <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>
-    <a class="btn sm" href="mailto:?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(text)}">✉️ Mail</a>
-    <button type="button" class="btn sm" id="invite-copy">🔗 Kopieren</button></div>
+    <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">${iconHtml('chat')} WhatsApp</a>
+    <a class="btn sm" href="mailto:?subject=${encodeURIComponent(subject)}&amp;body=${encodeURIComponent(text)}">${iconHtml('mail')} Mail</a>
+    <button type="button" class="btn sm" id="invite-copy">${iconHtml('link')} Kopieren</button></div>
     <div class="small muted" data-css="margin-top:4px">WhatsApp und Mail laufen über deren Dienste, der Einladungslink geht dabei durch deren Server. Er gilt nur einmal.
       Wer das nicht will, kopiert ihn und gibt ihn persönlich weiter.</div>`;
 }
@@ -64,9 +64,9 @@ function inviteWishButtonsHtml(w) {
   const acceptedLater = w.status === 'accepted';
   const project = (open || acceptedLater) && !w.project_id && feat('projects')
     ? `<button type="button" class="btn sm" data-invite-project="${w.id}" data-from="${w.status}" data-mark="${w.seen_mark}"
-      title="Legt ein Projekt mit dem Gast an; es erscheint auf der Tafel">📁 ${acceptedLater ? 'Projekt anlegen' : 'Als Projekt annehmen'}</button>` : '';
+      title="Legt ein Projekt mit dem Gast an; es erscheint auf der Tafel">${iconHtml('projects')} ${acceptedLater ? 'Projekt anlegen' : 'Als Projekt annehmen'}</button>` : '';
   return `${project}${whatCostsButtonHtml(`data-invite-what-costs="${w.id}"`)}${
-    w.project_id && !routeOff('projects') ? '<a class="btn sm" href="#projects">📁 Projekt</a>' : ''}`;
+    w.project_id && !routeOff('projects') ? '<a class="btn sm" href="#projects">' + iconHtml('projects') + ' Projekt</a>' : ''}`;
 }
 /**
  * Wire up the wishes' buttons (project, follow-up question, what does it cost?, large photo).

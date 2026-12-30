@@ -83,7 +83,7 @@ const SCAN = `(() => {
   /** Icons in text buttons */
   function icons(found) {
     for (const svg of all('button svg, a svg, .btn svg, summary svg')) {
-      const host = svg.closest('button, a, summary'), s = getComputedStyle(svg), r = svg.getBoundingClientRect();
+      const host = svg.closest('button, a, summary, .btn'), s = getComputedStyle(svg), r = svg.getBoundingClientRect();
       if (!host.textContent.trim()) continue;
       const own = svg.querySelector('[fill], [stroke]') || svg.hasAttribute('fill') || svg.hasAttribute('stroke');
       const black = s.fill === 'rgb(0, 0, 0)' && s.stroke === 'none';

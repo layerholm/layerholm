@@ -43,11 +43,11 @@ function diagState(answer) {
  */
 function diagButtonHtml(printerId) {
   if (!feat('diagnostics') || !isAdmin()) return '';
-  return `<button class="btn" type="button" data-pdiag="${printerId}">🩺 Diagnose aufzeichnen</button>`;
+  return `<button class="btn" type="button" data-pdiag="${printerId}" data-jump="printer-diag">${iconHtml('status')} Diagnose aufzeichnen</button>`;
 }
 
 /** "Report problem" button in the dialog – only with the feature "report_issue" switched on. @returns {string} HTML */
-const diagReportHtml = () => (feat('report_issue') ? '<button class="btn" type="button" id="diag-report">📨 Problem melden</button>' : '');
+const diagReportHtml = () => (feat('report_issue') ? '<button class="btn" type="button" id="diag-report">' + iconHtml('mail') + ' Problem melden</button>' : '');
 
 /** Hint below the "Report problem" button. @returns {string} HTML (empty without the feature "report_issue") */
 const diagReportHintHtml = () => (feat('report_issue')

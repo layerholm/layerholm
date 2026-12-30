@@ -2,7 +2,7 @@
 // Assigns manufacturers, shops, types and colours to the entries that already exist, so that no duplicates
 // with a different spelling arise, and remembers the user's corrections when booking (table ai_alias).
 import { orderWithWords } from './ai-words.js';
-import { currencyCode, currencyName, UNKNOWN_CURRENCY, isPlausibleDate, latestDocumentDate } from '../util/util.js';
+import { currencyCode, currencyName, UNKNOWN_CURRENCY, isPlausibleDate, latestDocumentDate, groupThousands } from '../util/util.js';
 
 /** Comparison key: lower case, umlauts spelled out, "+" = "plus", only letters and digits. @param {unknown} s @returns {string} */
 const norm =(s) => String(s ?? '').toLowerCase().replace(/\+/g, 'plus').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
@@ -304,7 +304,7 @@ function createAiPositions(masterData) {
 }
 
 /** An amount of a foreign currency as the person reads it: "12,99 USD". @param {number} amount @param {string} currency @returns {string} */
-const foreignText = (amount, currency) => `${amount.toFixed(2).replace('.', ',')} ${currency === UNKNOWN_CURRENCY ? 'in ' : ''}${currencyName(currency)}`;
+const foreignText = (amount, currency) => `${groupThousands(amount.toFixed(2).replace('.', ','))} ${currency === UNKNOWN_CURRENCY ? 'in ' : ''}${currencyName(currency)}`;
 
 /**
  * A line of an order in a foreign currency: its price stays empty, the amount from the mail is named as a hint (never taken over as euro).

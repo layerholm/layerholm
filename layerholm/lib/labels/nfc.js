@@ -22,9 +22,9 @@ import { cutText } from '../../shared/cut-text.js';
 const UID_MIN_HEX = 8, UID_MAX_HEX = 32;
 // Upper limit for the stored name of a chip
 const TAG_LABEL_MAX = 80;
-// Abbreviation in the link (…/R/7, …/S/12, …/T/3, …/D/4, …/F/1-01) → kind of target; every letter of lib/util/qr-link.js (P = small part)
+// Abbreviation in the link (…/R/7, …/S/12, …/T/3, …/D/4, …/F/1-01, …/G2) → kind of target; every letter of lib/util/qr-link.js (P = small part)
 /** @type {Record<string, string>} */
-const LINK_KINDS = { R: 'cap', S: 'spool', T: 'sort', D: 'print', F: 'loc', P: 'part' };
+const LINK_KINDS = { R: 'cap', S: 'spool', T: 'sort', D: 'print', F: 'loc', P: 'part', G: 'printer' };
 
 /**
   * Dependencies from the server.
@@ -36,13 +36,17 @@ const LINK_KINDS = { R: 'cap', S: 'spool', T: 'sort', D: 'print', F: 'loc', P: '
  */
 
 /**
- * Target that is only a page of the app, without a spool: a variety (chip on a colour swatch), a print or a small part.
+ * Target that is only a page of the app, without a spool: a variety (chip on a colour swatch), a print, a small part or a printer.
  * @param {import('../core/types.js').Db} db
- * @param {'sort'|'print'|'part'} kind
+ * @param {'sort'|'print'|'part'|'printer'} kind
  * @param {string} ref
  * @returns {{ kind: string, ref: string, label: string, hash: string, spool: null }}
  */
 function pageTarget(db, kind, ref) {
+  if (kind === 'printer') {
+    const name = db.prepare('SELECT name FROM printers WHERE id = ?').get(Number(ref))?.name;
+    return { kind, ref, label: name ? `Drucker ${name}` : `Drucker ${ref} (gelöscht)`, hash: `#printer?t=live&p=${encodeURIComponent(ref)}`, spool: null };
+  }
   if (kind === 'print') return { kind, ref, label: `Druck ${ref}`, hash: `#prints?id=${encodeURIComponent(ref)}`, spool: null };
   if (kind === 'part') {
     const part = db.prepare('SELECT name FROM parts WHERE id = ?').get(Number(ref));
@@ -60,7 +64,7 @@ function pageTarget(db, kind, ref) {
  *   level2On: () => boolean, restOn: () => boolean }}
  */
 export function createNfc(x) {
-  const { db, HttpError, getRow, readBody, send, getSettings, updateRecord, spoolLabel } = x;
+  const { db, HttpError, getRow, readBody, send, getSettings, spoolLabel } = x;
   /**
    * Store a setting (as JSON).
    * @param {string} key
@@ -113,7 +117,7 @@ export function createNfc(x) {
       const mapping = db.prepare('SELECT location FROM label_map WHERE code = ?').get(String(ref));
       return { kind, ref: String(ref), label: `Fach ${ref}${mapping ? ` · ${mapping.location}` : ''}`, hash: `#compartment?code=${encodeURIComponent(ref)}`, spool: null };
     }
-    return kind === 'sort' || kind === 'print' || kind === 'part' ? pageTarget(db, kind, String(ref)) : null;
+    return kind === 'sort' || kind === 'print' || kind === 'part' || kind === 'printer' ? pageTarget(db, kind, String(ref)) : null;
   }
   /**
    * Read the target from a label link (…/R/7, …/S/12, …/F/1-01).

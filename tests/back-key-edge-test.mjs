@@ -73,6 +73,43 @@ async function storedWindow(tag) {
   await inPage('history.back()');
   ok(await waitFor(`${openNow} === 0 && location.hash === '#stock'`) && await inPage('window.__asked.length === 1'), `${tag}: danach keine Frage mehr`);
 }
+/** The real Escape key. @returns {Promise<void>} */
+async function escape() {
+  for (const type of ['keyDown', 'keyUp']) await edge.dispatch('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+}
+/** Escape asks before typed values go, in the app window and in a window of its own. @param {string} tag @returns {Promise<void>} */
+async function escapeWindow(tag) {
+  await go('#stock');
+  await inPage("window.__asked = []; window.__answer = false; window.confirm = (q) => { window.__asked.push(q); return window.__answer; }");
+  await inPage(`formOpenModal({ title: 'Probe', body: '<input type="text" name="name"><input type="number" value="1" data-pq="1">', onSubmit() {} })`);
+  await tap('#modal input[name=name]');
+  await edge.dispatch('Input.insertText', { text: 'Rolle 7' });
+  await escape(); await escape();
+  const kept = await inPage(`window.__asked.length + '|' + ${openNow} + '|' + document.querySelector('#modal input[name=name]').value`);
+  ok(kept === '2|1|Rolle 7', `${tag}: Esc fragt, „Abbrechen“ lässt Fenster und Eingabe stehen (${kept})`);
+  await inPage('window.__answer = true');
+  await escape();
+  ok(await waitFor(`${openNow} === 0`), `${tag}: nach „OK“ schließt Esc das Fenster`);
+  await inPage(`formOpenModal({ title: 'Probe', body: '<input type="search"><input type="number" value="1" data-pq="1">', onSubmit() {} })`);
+  await tap('#modal input[type=search]');
+  await edge.dispatch('Input.insertText', { text: 'rot' });
+  await tap('#modal [data-pq]');
+  await edge.dispatch('Input.insertText', { text: '2' });
+  await escape();
+  ok(await waitFor(`${openNow} === 0`) && await inPage('window.__asked.length === 3'), `${tag}: Suchfeld und sofort gespeicherte Felder: keine Frage`);
+  await escapeOtherDialog(tag);
+}
+/** A dialog of its own asks too (after escapeWindow, which counted three questions). @param {string} tag @returns {Promise<void>} */
+async function escapeOtherDialog(tag) {
+  await inPage("window.__answer = false; void backupPasswordQuestion('Probe')");
+  await tap('dialog[open] input[name=pw]');
+  await edge.dispatch('Input.insertText', { text: 'x' });
+  await escape();
+  ok(await inPage(`window.__asked.length === 4 && ${openNow} === 1`), `${tag}: eigenes Fenster außerhalb von #modal fragt auch`);
+  await inPage('window.__answer = true');
+  await escape();
+  ok(await waitFor(`${openNow} === 0`), `${tag}: und schließt nach „OK“`);
+}
 /** The recovery code must not be lost by going back. @param {string} tag @returns {Promise<void>} */
 async function keptWindow(tag) {
   await go('#stock'); await go('#more');
@@ -96,6 +133,7 @@ await edgeSession('edge-back-', S, call, async (page, connection) => {
     await slotWindow(tag, width);
     await typedWindow(tag);
     await storedWindow(tag);
+    await escapeWindow(tag);
     await keptWindow(tag);
   });
 });

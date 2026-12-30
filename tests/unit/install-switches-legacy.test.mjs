@@ -16,8 +16,8 @@ import '../legacy/alias-file.mjs';
 import { BASH } from './shell-probe.helpers.mjs';
 
 const SCRIPT = fs.readFileSync(fileURLToPath(new URL('../../layerholm/install.sh', import.meta.url)), 'utf8').split('\r\n').join('\n');
-const NOTE0 = SCRIPT.indexOf('legacy_name_note() {');
-const NOTE = SCRIPT.slice(NOTE0, SCRIPT.indexOf('\n}\n', NOTE0) + 3);
+const NOTE0 = SCRIPT.indexOf('legacy_name_write() {');
+const NOTE = SCRIPT.slice(NOTE0, SCRIPT.indexOf('\n}\n', SCRIPT.indexOf('legacy_name_note() {', NOTE0)) + 3);
 const ALIAS = SCRIPT.slice(SCRIPT.indexOf('# Old names of package 1'), SCRIPT.indexOf('\nalias_env\n')); // alias_new reads the table legacy/aliases-p1.tsv (kind flag)
 const SWITCH0 = SCRIPT.indexOf('ARGS_NEW=()');
 const SWITCH = SCRIPT.slice(SWITCH0, SCRIPT.indexOf('\n', SCRIPT.indexOf('set -- "${ARGS_NEW[@]', SWITCH0)) + 1);

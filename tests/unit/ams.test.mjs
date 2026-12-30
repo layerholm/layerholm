@@ -247,8 +247,8 @@ function setup() {
   const dryLogAdd = (id, entry) => log.push({ id, ...entry });
   /** The app unit of printer AMS 128. */
   const amsToApp = () => new Map([[128, unit]]);
-  const core = /** @type {any} */ ({ today: () => '2026-12-23', db: { prepare: () => ({ run: nothing }) }, fmtDur: String, dryLogAdd, amsToApp, notify: nothing,
-    amsInserted: new Map(), spoolLabel: String, late: { dryStart: nothing, dryEnd: nothing, kwhTxt: String } });
+  const core = /** @type {any} */ ({ today: () => '2026-12-23', db: { prepare: () => ({ run: nothing, get: nothing }) }, fmtDur: String, dryLogAdd, amsToApp, notify: nothing,
+    getRow: nothing, amsInserted: new Map(), spoolLabel: String, late: { dryStart: nothing, dryEnd: nothing, kwhTxt: String } });
   createAmsDrying(core);
   return { core, log };
 }
@@ -299,7 +299,7 @@ const QUESTIONS = [
  * @returns {string}
  */
 function questionCode() {
-  return ['amsOpenCheck', 'amsOpenAnswer', 'amsPostAsking', 'amsOpenAfterClose'].map((n) => {
+  return ['amsOpenHoldBack', 'amsOpenResume', 'amsOpenLinked', 'amsOpenCheck', 'amsOpenAnswer', 'amsPostAsking', 'amsOpenAfterClose'].map((n) => {
     const at = text.indexOf(`function ${n}`);
     return cut(text, `${text.slice(at - 6, at) === 'async ' ? 'async ' : ''}function ${n}`);
   }).concat(text.match(/^const ams(Before|DoneToast) = .*$/gm)).join('\n');
@@ -323,20 +323,50 @@ function legacyValue(_kind, value) {
 
 /**
  * Environment with those functions and fakes for everything else.
- * @returns {{ shown: string[], modal: any, run: (code: string) => any }}
+ * @param {{ wizard?: boolean, tour?: boolean }} [screen] what has the screen at the start
+ * @returns {{ shown: string[], modal: any, run: (code: string) => any, screen: { wizard?: boolean, tour?: boolean } }}
  */
-function setupOpenAfterClose() {
+function setupOpenAfterClose(screen = {}) {
   const modal = Object.assign(new EventTarget(), { open: false });
   /** @type {string[]} */
   const shown = [];
   /** @param {{ key: string }} question A question dialog opens (and with it the modal). @returns {void} */
   const show = (question) => { shown.push(question.key); modal.open = true; };
   const ctx = vm.createContext({ formAfterClose: (then) => modal.addEventListener('close', then, { once: true }),
-    legacyValue, formModal: modal, viewerOnly: () => false, toast() {}, fail(e) { throw e; }, setTimeout, Set, api,
-    amsOpenOut: show, amsOpenNew: show, amsOpenAsked: new Set() });
+    legacyValue, formModal: modal, amsOpenHeld: false,
+    /** Stand-in of the router: the redraw after a question that waited. */
+    route() {},
+    sessionStorage: { getItem: () => (screen.wizard ? '1' : null) },
+    /** The tour marks the page while it runs. */
+    document: { documentElement: { get dataset() { return screen.tour ? { touring: '1' } : {}; } } },
+    viewerOnly: () => false, toast() {}, fail(e) { throw e; }, setTimeout, Set, api,
+    amsOpenOut: show, amsOpenNew: show, amsOpenAsked: new Set(), URLSearchParams, location: { hash: '#printer?t=live' },
+    /** Stand-in of the browser history. */
+    history: { replaceState() {} } });
   vm.runInContext(questionCode(), ctx);
-  return { shown, modal, run: (/** @type {string} */ c) => vm.runInContext(c, ctx) };
+  return { shown, modal, screen, run: (/** @type {string} */ c) => vm.runInContext(c, ctx) };
 }
+
+test('a question waits for the tour and the setup wizard and comes afterwards, nothing gets lost', async () => {
+  for (const busy of ['tour', 'wizard']) {
+    const { shown, run, screen } = setupOpenAfterClose({ [busy]: true });
+    await run('amsOpenCheck(() => {})');
+    assert.deepEqual(shown, [], `nothing opens while the ${busy} has the screen`);
+    screen[busy] = false;
+    await run('amsOpenResume()');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(shown.length, 1, `after the ${busy} the question comes`);
+  }
+});
+
+test('a tour that starts while the server answers holds the question back', async () => {
+  const { shown, run, screen } = setupOpenAfterClose();
+  const running = run('amsOpenCheck(() => {})');
+  screen.tour = true;
+  await running;
+  assert.deepEqual(shown, []);
+  assert.equal(run('amsOpenHeld'), true);
+});
 
 test('next question comes right after the dialog of the answer closed', async () => {
   const { shown, modal, run } = setupOpenAfterClose();
@@ -360,6 +390,15 @@ test('answer with a closed dialog (redraw checks too): next question shown exact
   await run("amsOpenAnswer({ key: 'A1', action: 'bleibt' }, 'ok', () => amsOpenCheck(() => {}))");
   await nextTick();
   assert.deepEqual(shown, ['A1', 'B2']);
+});
+
+test('a link to one question (?ask=) shows it first, also after it was put off', async () => {
+  const { shown, modal, run } = setupOpenAfterClose();
+  await run('amsOpenCheck(() => {})');
+  modal.open = false; // „Später“
+  run("location.hash = '#printer?t=live&ask=A1'");
+  await run('amsOpenCheck(() => {})');
+  assert.deepEqual(shown, ['A1', 'A1']);
 });
 
 // ---------- place text of a roll in the AMS ----------

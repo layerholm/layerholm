@@ -5,7 +5,7 @@
 // Network errors are caught and offered with "Noch einmal versuchen".
 // The background poll (every 30 s) sends X-Guest-Background: 1; such requests do not keep the session alive on the server.
 const guestApp = document.getElementById('app');
-const GUEST_NETWORK_ERROR = 'Keine Verbindung zur Pforte. Prüfe dein Netz und versuche es noch einmal.';
+const GUEST_NETWORK_ERROR = 'Keine Verbindung zum Gast-Zugang. Prüfe dein Netz und versuche es noch einmal.';
 const GUEST_QUERY_MS = 30000;
 /** Path of the disclosure about one's own data (GET, logged in only; server: gateway/lib/guest-api.js) */
 const GUEST_INFO_PATH = '/api/auth/data-access';
@@ -33,14 +33,6 @@ const GUEST_BLOCKED_TEXT = 'Dein Zugang ist gesperrt. Melde dich bei der Werksta
 /** Fields of the error response in which the error code can appear */
 const GUEST_CODE_FIELDS = ['code', 'error_code', 'reason'];
 let guestTimer = 0;
-
-/** Build an element with text. @param {string} day @param {string} [text] @param {string} [cssClass] @returns {HTMLElement} */
-function guestEl(day, text, cssClass) {
-  const e = document.createElement(day);
-  if (text) e.textContent = text;
-  if (cssClass) e.className = cssClass;
-  return e;
-}
 
 /**
  * Field with label into the last card (or into the target).
@@ -82,8 +74,13 @@ async function guestSend(path, body, opt = {}) {
 
 /** Lock the button while a request is running. @param {HTMLElement} buttonEl @param {() => Promise<void>} f @returns {Promise<void>} */
 async function guestWithLock(buttonEl, f) {
+  const focused = document.activeElement === buttonEl;
   buttonEl.setAttribute('disabled', '');
-  try { await f(); } finally { buttonEl.removeAttribute('disabled'); }
+  try { await f(); } finally {
+    buttonEl.removeAttribute('disabled');
+    // a disabled button loses the keyboard focus to the page (art A5)
+    if (focused && buttonEl.isConnected && document.activeElement === document.body) buttonEl.focus({ preventScroll: true });
+  }
 }
 
 /** Privacy notice (collapsible, short version from privacy-text.js) with the workshop's details, as far as the app sent them. @returns {Promise<HTMLElement>} */
@@ -107,7 +104,7 @@ async function guestPrivacyShort() {
 
 /** Error page when there is no connection. @returns {void} */
 function guestNetworkError() {
-  guestApp.replaceChildren(guestEl('h1', 'Gast-Pforte'), guestEl('div', '', 'card'));
+  guestApp.replaceChildren(guestEl('h1', 'Gast-Zugang'), guestEl('div', '', 'card'));
   const buttonEl = guestEl('button', 'Noch einmal versuchen');
   buttonEl.addEventListener('click', () => { guestStart(); });
   guestApp.lastElementChild?.append(guestEl('p', GUEST_NETWORK_ERROR, 'error'), buttonEl);
@@ -200,15 +197,16 @@ async function guestPasswordChange(oldPw, fresh, repeat, message) {
 }
 
 /**
- * What the workshop app does after self-deletion, worded the same as paragraph 6a/6b of the privacy notice (privacy-text.js) and DELETE_TEXT of the app.
+ * What the workshop app does after self-deletion, worded the same as paragraph 6a/6b of the privacy notice (privacy-text.js).
  * @param {boolean} appDeletes false if the workshop switched off deleting along in the app
  * @returns {string}
  */
 function guestDeleteTextApp(appDeletes) {
   return appDeletes
-    ? 'Die Werkstatt löscht danach alles von dir: alle Wünsche (auch angenommene), Dateien, Fotos, Nachrichten, Termine und noch nicht gedruckte Aufträge. '
-      + 'Druckaufträge, die die Werkstatt schon gedruckt hat, bleiben in ihrer eigenen Übersicht ohne deinen Namen und ohne deine Dateien. '
-      + 'Was die Werkstatt selbst von Hand unter deinem Namen angelegt hat, bleibt stehen.'
+    ? 'Die Werkstatt löscht danach alles von dir: alle Wünsche (auch angenommene), Dateien, Fotos, Nachrichten, Termine und noch nicht gedruckte Einträge in der Warteschlange. '
+      + 'Was die Werkstatt schon gedruckt hat, bleibt in ihrer eigenen Übersicht ohne deinen Namen und ohne deine Dateien. '
+      + 'Was die Werkstatt selbst von Hand unter deinem Namen angelegt hat, bleibt stehen. '
+      + 'Eigene Notizen der Werkstatt, in denen dein Name vorkommt, muss die Werkstatt selbst ändern.'
     : 'Was die Werkstatt-App schon abgeholt hat, bleibt dort. Bitte die Werkstatt, es zu löschen.';
 }
 
@@ -239,7 +237,7 @@ function guestAccountDeleted(appDeletes) {
   guestApp.lastElementChild?.append(
     guestEl('p', appDeletes
       ? 'Die Werkstatt-App, die deine Wünsche verwaltet, löscht in Kürze alles von dir: alle Wünsche (auch angenommene), Dateien, Fotos, Nachrichten und Termine. '
-        + 'Gedruckte Aufträge bleiben in ihrer Übersicht ohne deinen Namen und ohne deine Dateien.'
+        + 'Fertige Drucke bleiben in ihrer Übersicht ohne deinen Namen und ohne deine Dateien.'
       : 'Was die Werkstatt schon abgeholt hat, bleibt dort, bis sie es löscht. Bitte sie, es zu löschen.'),
     guestEl('p', 'Mit diesem Konto kannst du dich nicht mehr anmelden. Für einen neuen Wunsch brauchst du eine neue Einladung von der Werkstatt.', 'hint'), back);
 }
@@ -270,7 +268,7 @@ function guestDelete(area) {
 
 /** Delete-account section in the account area: heading, button and the place for the confirmation. @returns {HTMLElement[]} */
 function guestDeleteSection() {
-  const show = guestEl('button', 'Konto löschen …', 'secondary');
+  const show = guestEl('button', 'Konto löschen …', 'danger');
   const remove = guestEl('div');
   const heading = guestEl('h2', 'Konto löschen');
   // The confirmation brings its own heading: the section's heading and the button step aside, the area moves into view.

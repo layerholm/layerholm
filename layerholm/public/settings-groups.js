@@ -16,7 +16,7 @@ const grpSetOpen = legacyOpenKeys(store.get('setOpen', {}));
 function grpOpen(key, icon, title, sub, need = '') {
   const hidden = need && !need.split(',').some(feat);
   return `<details class="card set-grp" data-grp="${key}"${need ? ` data-need="${need}"` : ''}${grpSetOpen[key] ? ' open' : ''}${hidden ? ' hidden' : ''}>
-    <summary><span class="si">${icon}</span><span class="grow">${title}<div class="line2">${sub}</div></span><span class="chev">›</span></summary><div class="grp-body">`;
+    <summary><span class="si">${iconHtml(icon)}</span><span class="grow">${title}<div class="line2">${sub}</div></span><span class="chev">›</span></summary><div class="grp-body">`;
 }
 const grpClose = '</div></details>';
 /**
@@ -39,8 +39,14 @@ function grpSubTitle(el) {
   const first = el.matches('.card') ? el.firstElementChild : null;
   return first && first.matches('.section-title') ? /** @type {HTMLElement} */ (first) : null;
 }
-/** Stays outside the subsections (save buttons at the end of a form) */
-const GRP_SUB_KEEP = 'button, .btn-row, .btn.block';
+/** A button that sends the form: at the end of the group it saves all subsections and stays outside of them */
+const GRP_SUB_SAVE = 'button:not([type="button"])';
+/**
+ * Does this element belong to the whole group and not to the subsection above it?
+ * @param {Element} el direct child of the group content
+ * @returns {boolean}
+ */
+const grpSubKeep = (el) => el.matches(GRP_SUB_SAVE) || !!el.querySelector(`:scope > ${GRP_SUB_SAVE}`);
 /**
  * Container holding the subsections: the group content or – if it contains only one form or block –
  * this one (up to three levels deep).
@@ -63,7 +69,7 @@ function grpSubSplit(body) {
     const title = grpSubTitle(el);
     const bare = title === el, last = parts[parts.length - 1];
     if (title) parts.push({ title, nodes: [el], bare });
-    else if (last && last.bare && !el.matches(GRP_SUB_KEEP)) last.nodes.push(el); // belongs to the free-standing heading above
+    else if (last && last.bare && !grpSubKeep(el)) last.nodes.push(el); // belongs to the free-standing heading above
   }
   return parts;
 }
@@ -122,3 +128,8 @@ function grpWire() {
  * @returns {string} HTML
  */
 const grpSwitchHtml = (name, on, attrs = '') => `<span class="switch"><input type="checkbox" name="${name}"${on ? ' checked' : ''} ${attrs}><i></i></span>`;
+
+/** The downloaded database is readable by anyone, encrypted backups or not: ask before the download starts. @param {Event} e @returns {void} */
+function grpAskPlainDownload(e) {
+  if (!confirm('Diese Datei ist NICHT verschlüsselt. Sie enthält Konten und Zugangsdaten. Bewahre sie sicher auf. Herunterladen?')) e.preventDefault();
+}

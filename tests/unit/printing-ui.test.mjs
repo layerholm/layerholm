@@ -3,19 +3,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 
 /** Run cut-out functions of a page script with the given names of the page. @returns {any} value of the last expression */
 const run = (file, names, globals) => {
   const text = source(file);
-  return vm.runInNewContext(`${names.slice(0, -1).map((n) => cut(text, n)).join('\n')}\n${names.at(-1)}`, globals);
+  return vm.runInNewContext(`${names.slice(0, -1).map((n) => cut(text, n)).join('\n')}\n${names.at(-1)}`, Object.assign(globals, { iconHtml }));
 };
 const PRINTERS = [{ id: 1, name: 'Eins' }, { id: 2, name: 'Zwei' }];
 const UNITS = [{ id: 5, name: 'Spule am Drucker', slots: 1, printer_id: 2 }, { id: 6, name: 'AMS 1', slots: 4, printer_id: 1 }];
 
 /** Label of a spool with these printers. @param {object} s spool @param {object[]} printers @returns {string} */
 const label = (s, printers = PRINTERS) => run('print-form.js', ['function pfSpoolPlace', 'function pfSpoolWhere', 'function pfSpoolLabel', 'pfSpoolLabel'], {
-  state: { printers, amsUnits: UNITS }, stockSpoolTitle: () => 'Acme PLA Rot', stockRemainingInfo: (x) => (x.remaining_g == null ? null : { g: x.remaining_g }),
+  state: { printers, amsUnits: UNITS }, printersShown: (list) => list,
+  stockSpoolTitle: () => 'Acme PLA Rot', stockRemainingInfo: (x) => (x.remaining_g == null ? null : { g: x.remaining_g }),
   fmtNum: (n) => String(n),
 })(s);
 
@@ -31,7 +32,8 @@ test('Rollenauswahl: Drucker, Fach und Rest, bei einem Drucker ohne Druckernamen
 test('Verlauf: jede Überschrift zählt ihre Zeilen, laufende Drucke zählen nicht als „zu bewerten“', () => {
   const html = run('prints.js', ['function printsPendingGroupHtml', 'function printsPendingHtml', 'printsPendingHtml'], { printsRowHtml: (p) => `<row ${p.id}>` })(
     [{ id: 1, review: 2 }, { id: 2, review: 1 }, { id: 3, review: 1 }]);
-  assert.match(html, /⭐ Zu bewerten<\/span><span>2<\/span>[\s\S]*<row 2><row 3>[\s\S]*🖨 Läuft<\/span><span>1<\/span>[\s\S]*<row 1>/);
+  assert.match(html, new RegExp(/data-icon="wishes"><\/svg> Zu bewerten<\/span><span>2<\/span>[\s\S]*<row 2><row 3>/.source
+    + /[\s\S]*data-icon="printer"><\/svg> Läuft<\/span><span>1<\/span>[\s\S]*<row 1>/.source));
   assert.match(html, /2 Drucke zu bewerten/);
 });
 
@@ -50,7 +52,7 @@ test('Warteschlange: pausiert und Fehler statt „kann los“, ohne Bericht „S
 });
 
 test('AMS-Seite und Lager: jede Auswahl einer Rolle nennt Platz und Rest', () => {
-  const globals = { dot: () => '', esc: (t) => t, stockSpoolTitle: () => 'Acme PLA Rot', pill: () => '', SPOOL_STATUS: {}, amsSameSortSp: () => false,
+  const globals = { iconHtml, dot: () => '', esc: (t) => t, stockSpoolTitle: () => 'Acme PLA Rot', pill: () => '', SPOOL_STATUS: {}, amsSameSortSp: () => false,
     pfSpoolWhere: () => 'Zwei · AMS 1 · Fach 3 · 120 g', lvTrayLabel: () => 'PLA' };
   const spool = { id: 4, manufacturer: 'Acme', material: 'PLA', color: 'Rot', location: 'alter Platz', status: 'opened', cap_no: null };
   const where = /Zwei · AMS 1 · Fach 3 · 120 g/;
@@ -60,7 +62,8 @@ test('AMS-Seite und Lager: jede Auswahl einer Rolle nennt Platz und Rest', () =>
   assert.match(vm.runInNewContext(chip, { ...globals })(spool), where);
   let body = '';
   /** Stand-ins for what the page offers. */
-  const lid = { ...globals, state: { spools: [spool] }, sortAZ: () => 0, formOpenModal: (o) => { body = o.body; }, scanWirePickSearch: () => {}, $$: () => [] };
+  const lid = { ...globals, spoolPickText: () => '',
+    state: { spools: [spool] }, sortAZ: () => 0, formOpenModal: (o) => { body = o.body; }, scanWirePickSearch: () => {}, $$: () => [] };
   run('spool-card.js', ['function cardPickSpoolForCap', 'cardPickSpoolForCap'], lid)(7);
   assert.match(body, where);
 });

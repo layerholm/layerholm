@@ -1,7 +1,7 @@
 // Gateway M8, pickup in the app (function "guest_gateway_pickup"): 'abholbereit' (ready for pickup) with hint, pickup appointment and the photo of the finished print.
 // The app is authoritative: it sends hint, appointment and the state "ready for pickup" to the gateway (lib/gateway/gateway-wish-send.js) and accepts the appointment
 // the guest proposes or confirms there (lib/gateway/gateway-wish-import.js). The photo goes out as its own request ('sendPhoto'), without metadata and with a checksum.
-// Entry: PICKUP_COLUMNS, pickupExpected, stateWithPickup, pickupFromGateway, pickupAdopt, pickupInput, createPhotoStorage.
+// Entry: PICKUP_COLUMNS, pickupExpected, stateWithPickup, pickupFromGateway, pickupAdopt, pickupInput, pickupTakeBack, createPhotoStorage.
 import { writeWhole } from '../core/write-failure.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,15 @@ import { cutText } from '../../shared/cut-text.js';
 export const PICKUP_COLUMNS = [['ready_for_pickup', 'INTEGER NOT NULL DEFAULT 0'], ['pickup_hint', 'TEXT'], ['appointment_day', 'TEXT'], ['appointment_time', 'TEXT'],
   ['appointment_by', 'TEXT'], ['appointment_state', 'TEXT'], ['finished_photo', 'TEXT'], ['finished_photo_sent', 'TEXT']];
 export const HINT_MAX = 200;
+/**
+ * Pieces of a finished wish are printed again: the workshop says anew when it can be picked up. Without the columns there is nothing to take back.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} wish its row
+ * @returns {void}
+ */
+export function pickupTakeBack(db, wish) {
+  if (Number(wish.ready_for_pickup)) db.prepare('UPDATE wishes SET ready_for_pickup = 0 WHERE id = ?').run(wish.id);
+}
 const TAG_FORM = /^\d{4}-\d{2}-\d{2}$/;
 const TAG_LENGTH = 'JJJJ-MM-TT'.length;
 const TIME_FORM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;

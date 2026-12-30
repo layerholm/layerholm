@@ -45,7 +45,7 @@ function sphotoWire(s, box) {
     add.addEventListener('click', async () => {
       const file = await scanPickPhoto();
       if (!file) return;
-      await withBusy(add, () => sphotoSave(s, file), '📷 Foto wird gespeichert …');
+      await withBusy(add, () => sphotoSave(s, file), 'Foto wird gespeichert …');
       sphotoLoad(s);
     });
   }
@@ -69,8 +69,9 @@ function sphotoWire(s, box) {
 function sphotoHtml(s, has) {
   const image = has ? `<img src="/api/spoolphoto/image?id=${s.id}&t=${Date.now()}" alt="Foto der Rolle"
     data-css="display:block;width:100%;height:240px;object-fit:contain;object-position:left;border-radius:8px;margin-bottom:6px">` : '';
-  const buttons = viewerOnly() ? '' : `<div class="btn-row"><button type="button" class="btn sm" data-sphoto="add">📷 ${has ? 'Foto ersetzen' : 'Foto hinzufügen'}</button>${
-    has ? '<button type="button" class="btn sm" data-sphoto="del">🗑 Foto löschen</button>' : ''}</div>`;
+  const buttons = viewerOnly() ? '' : `<div class="btn-row"><button type="button" class="btn sm" data-sphoto="add">${iconHtml('camera')} ${has ? 'Foto ersetzen' :
+    'Foto hinzufügen'}</button>${
+    has ? '<button type="button" class="btn sm" data-sphoto="del">' + iconHtml('trash') + ' Foto löschen</button>' : ''}</div>`;
   return `${image}${buttons}`;
 }
 

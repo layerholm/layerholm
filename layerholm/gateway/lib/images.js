@@ -9,7 +9,7 @@ import { cleanImage, ImageError } from './image-clean.js';
 import { emergencyLocked } from './emergency.js';
 import { virusFound } from './files.js';
 import { checkBytes, countBytes, countUpload, withUploadPlace } from './files-quota.js';
-import { functionOn, inTransaction, newId, plural, writeEvent } from './helpers.js';
+import { functionOn, inTransaction, newId, plural, } from './helpers.js';
 import { HEADERS, liftShortDeadlineOn } from './http-helpers.js';
 import { RequestError } from './sync.js';
 import { guestAccountFor, STAFF_IMAGE } from './wish-for-guest.js';
@@ -133,7 +133,7 @@ export function createImages({ db, config, nowSec, scanner = null, log = () => {
     if (e.status === 'found') {
       virusFound(db, account.kid, e.signature, now);
       log('file_virus', { account: account.kid });
-      throw new RequestError(422, 'In dem Foto steckt Schadsoftware. Die Pforte hat es nicht gespeichert.', { virus: true });
+      throw new RequestError(422, 'In dem Foto steckt Schadsoftware. Der Gast-Zugang hat es nicht gespeichert.', { virus: true });
     }
     log('scan_error', { reason: e.reason || 'unknown' });
     throw new RequestError(503, 'Die Virenprüfung ist gerade nicht möglich. Das Foto wurde nicht gespeichert. Versuche es später noch einmal.');
@@ -143,7 +143,7 @@ export function createImages({ db, config, nowSec, scanner = null, log = () => {
   const store = (/** @type {any} */ account, /** @type {ReturnType<typeof cleanImage>} */ img, /** @type {number} */ now, /** @type {boolean} */ byStaff) => {
     const id = newId();
     inTransaction(db, () => {
-      if (emergencyLocked(db)) throw new RequestError(503, 'Die Pforte ist vorübergehend geschlossen. Das Foto wurde nicht gespeichert.');
+      if (emergencyLocked(db)) throw new RequestError(503, 'Der Gast-Zugang ist vorübergehend geschlossen. Das Foto wurde nicht gespeichert.');
       const loose = db.prepare(`SELECT COUNT(*) AS n FROM guest_images WHERE account_id = ? AND wish_ref IS NULL AND ${byStaff ? '' : 'NOT '}${STAFF_IMAGE}`)
         .get(account.kid);
       // twice the guest's cap for the workshop: a send that broke off must not stand in the way of the next one

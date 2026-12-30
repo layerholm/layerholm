@@ -54,7 +54,7 @@ async function settingsGroup(group, selector) {
 }
 /** Choose "I sell" in the settings and confirm the liability notice if it comes. @returns {Promise<void>} */
 async function chooseSelling() {
-  await settingsGroup('usage', 'input[name="usage_type"]');
+  await settingsGroup('others', 'input[name="usage_type"]');
   await see(`[...document.querySelectorAll('input[name="usage_type"]')].find((r) => legacyValue('usage', r.value) === 'selling').click()`);
   if (await until("document.querySelector('#liability-dlg, #test-mode-offer')") && await see("!!document.querySelector('#liability-dlg')")) {
     await click('#liability-dlg button[type=submit]');

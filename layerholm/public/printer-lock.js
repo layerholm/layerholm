@@ -24,7 +24,7 @@ const plockText = (lock) => (lock ? `${lock.reason}${lock.by ? ` (von ${lock.by}
  * @returns {string} HTML (empty without lock)
  */
 function plockBadgeHtml(lock) {
-  return lock ? `<span class="warn-txt" title="Gesperrt">🔒 gesperrt: ${esc(plockText(lock))}</span>` : '';
+  return lock ? `<span class="warn-txt" title="Gesperrt">${iconHtml('lock')} gesperrt: ${esc(plockText(lock))}</span>` : '';
 }
 /**
  * Button „Sperren“ or „Sperre aufheben“ with a note below the printer card.
@@ -36,9 +36,9 @@ function plockButtonHtml(printer) {
   if (printer.locked) {
     return `<div class="notice warn" data-css="margin:10px 0 0;cursor:default">${plockBadgeHtml(printer.locked)}<div class="small muted">Die Warteschlange nimmt ` +
       `diesen Drucker nicht. Der Drucker selbst bekommt davon nichts mit.</div></div>
-      <div class="btn-row" data-css="margin-top:6px"><button type="button" class="btn sm" data-plock-off="${printer.id}">🔓 Sperre aufheben</button></div>`;
+      <div class="btn-row" data-css="margin-top:6px"><button type="button" class="btn sm" data-plock-off="${printer.id}">${iconHtml('unlock')} Sperre aufheben</button></div>`;
   }
-  return `<div class="btn-row" data-css="margin-top:10px"><button type="button" class="btn sm" data-plock-on="${printer.id}">🔒 Drucker sperren</button></div>`;
+  return `<div class="btn-row" data-css="margin-top:10px"><button type="button" class="btn sm" data-plock-on="${printer.id}">${iconHtml('lock')} Drucker sperren</button></div>`;
 }
 /**
  * Wire the buttons "lock printer" and "remove lock" in an area.

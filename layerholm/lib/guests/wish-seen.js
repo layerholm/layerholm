@@ -5,15 +5,13 @@
 import crypto from 'node:crypto';
 import { partsMark } from './wish-material.js';
 import { partsLoad } from './wish-parts.js';
+import { tableExists } from '../util/util.js';
 
 /** What the card shows of a wish and a decision rests on */
 const SHOWN = ['status', 'title', 'link', 'color', 'color_hex', 'material', 'qty', 'note', 'purpose', 'more_colors', 'wanted_by', 'file_name', 'file_size'];
 const MARK_LENGTH = 16;
 const MS_PER_SEC = 1000;
 export const SEEN_CHANGED = 'Der Wunsch hat sich inzwischen geändert. Nichts wurde geändert. Lies den neuen Stand und entscheide dann.';
-
-/** Is the table there? A partial database or an older file may lack it. @param {import('../core/types.js').Db} db @param {string} name @returns {boolean} */
-const hasTable = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name));
 
 /**
  * Mark of the state of a wish: its shown fields, the newest guest message and the number of photos.
@@ -22,8 +20,8 @@ const hasTable = (db, name) => Boolean(db.prepare("SELECT 1 FROM sqlite_master W
  * @returns {string}
  */
 export function wishMark(db, wish) {
-  const message = hasTable(db, 'wish_messages') ? db.prepare("SELECT MAX(id) AS n FROM wish_messages WHERE wish_id = ? AND sender = 'guest'").get(wish.id) : null;
-  const photos = hasTable(db, 'wish_images') ? db.prepare('SELECT COUNT(*) AS n FROM wish_images WHERE wish_id = ?').get(wish.id) : null;
+  const message = tableExists(db, 'wish_messages') ? db.prepare("SELECT MAX(id) AS n FROM wish_messages WHERE wish_id = ? AND sender = 'guest'").get(wish.id) : null;
+  const photos = tableExists(db, 'wish_images') ? db.prepare('SELECT COUNT(*) AS n FROM wish_images WHERE wish_id = ?').get(wish.id) : null;
   const shown = [...SHOWN.map((k) => wish[k] ?? null), Number(message?.n) || 0, Number(photos?.n) || 0];
   return crypto.createHash('sha256').update(JSON.stringify(shown)).digest('hex').slice(0, MARK_LENGTH);
 }
@@ -35,7 +33,7 @@ export function wishMark(db, wish) {
  * @returns {'blocked'|'expired'|null}
  */
 export function guestAccess(db, userId) {
-  if (!userId || !hasTable(db, 'gateway_guests')) return null;
+  if (!userId || !tableExists(db, 'gateway_guests')) return null;
   const guest = db.prepare('SELECT status, expires_at, permanent FROM gateway_guests WHERE user_id = ?').get(userId);
   if (!guest) return null;
   if (guest.status === 'blocked') return 'blocked';

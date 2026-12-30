@@ -66,10 +66,24 @@ test('Druckdatei holen: neueste passende Datei aus /cache, / und /model, Byte f�
 
 test('Druckdatei holen: Dateiname nur aus Sonderzeichen oder fremder Schrift passt nicht zu jedem Auftrag', async (t) => {
   const p = await printer(t, { folders: { '/': [file('_.3mf'), file('零件.gcode.3mf', 'chinese')] } });
-  assert.match(await why(adapter(p).fetchFile({ name: 'Halter' }, tempDir('bambu-'))), /Keine passende Datei für „Halter“.*2 \.3mf-Dateien/);
+  assert.match(await why(adapter(p).fetchFile({ name: 'Halter' }, tempDir('bambu-'))), /nicht den internen Speicher.*unter 2 \.3mf-Dateien.*Gesucht: „Halter“/);
   const dir = tempDir('bambu-');
   assert.equal(await adapter(p).fetchFile({ name: '零件' }, dir), '零件.gcode.3mf');
   assert.match(await why(adapter(p).fetchFile({ name: '' }, dir)), /Keine passende Datei/);
+});
+
+test('Druckdatei holen: nichts auf der Karte, die Meldung sagt, was zu tun ist; die Diagnose kennt Ordner und Zahlen, keine Dateinamen', async (t) => {
+  /** A folder in the listing. @param {string} name */
+  const dirEntry = (name) => ({ name, dir: true, data: Buffer.alloc(0) });
+  const p = await printer(t, { folders: { '/': [dirEntry('timelapse'), dirEntry('Meine Sachen'), file('secret-part.gcode')] } });
+  const a = adapter(p);
+  const message = await why(a.fetchFile({ name: 'Halter' }, tempDir('bambu-')));
+  assert.match(message, /nicht den internen Speicher\. Dort liegt keine \.3mf-Datei\. Stecke eine Karte oder einen Stick ein/);
+  assert.ok(message.length <= 300, 'fits into the column');
+  const search = a.fileSearch();
+  assert.deepEqual(search.folders.map((f) => [f.folder, f.files, f.threemf]), [['/cache', 0, 0], ['/', 1, 0], ['/model', 0, 0]]);
+  assert.deepEqual([search.folders[1].subfolders, search.folders[1].other_subfolders], [['timelapse'], 1]);
+  assert.ok(!JSON.stringify(search).includes('secret') && !JSON.stringify(search).includes('Sachen'));
 });
 
 test('Liste: Datum ohne Jahr in der Zukunft gilt als Vorjahr, mit Jahr wie angegeben, unlesbare Zeilen fallen weg', async (t) => {

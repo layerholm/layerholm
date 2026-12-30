@@ -143,6 +143,14 @@ const LAYOUTS = [
     [50, 600, 'PETG Schwarz 1 kg'], [545, 600, '84,03 €', R], [50, 580, 'Summe netto'], [545, 580, '84,03 €', R], [50, 566, 'zzgl. MwSt. 19 %'], [545, 566, '15,97 €', R],
     [50, 550, 'Gesamt (inkl. MwSt.)', { bold: true }], [545, 550, '100,00 €', R], [50, 80, 'Bankverbindung: Sparkasse · IBAN DE12 3456 · Amtsgericht Berlin HRA 1234', { size: 6 }],
   ]] },
+  { name: 'DE short head: the brand stands in an item line', want: { vendor: 'Musterdruck Handel GmbH', number: 'MH-2026-17', date: '2026-03-02', total: 1899 }, pages: [[
+    [50, 800, 'Musterdruck Handel GmbH', B], [50, 780, 'Rechnung Nr. MH-2026-17'], [50, 765, 'Rechnungsdatum: 02.03.2026'],
+    [50, 740, 'Bambu Lab H2D'], [545, 740, '1.899,00 €', R], [50, 700, 'Gesamtbetrag'], [545, 700, '1.899,00 €', R],
+  ]] },
+  { name: 'EN short head: the brand stands in an item line', want: { vendor: 'Example Filament Supplies Ltd', number: 'EX-2201', date: '2026-03-02', total: 799 }, pages: [[
+    [50, 800, 'Example Filament Supplies Ltd', B], [50, 780, 'Invoice No. EX-2201'], [50, 765, 'Invoice date: 2026-03-02'],
+    [50, 740, 'Prusa MK4'], [545, 740, '€799.00', R], [50, 700, 'Total'], [545, 700, '€799.00', R],
+  ]] },
   { name: 'DE Conrad cash receipt (total, change)', want: { vendor: 'Conrad', number: '4711-0815', date: '2025-12-24', total: 29.9 }, pages: [[
     [200, 800, 'Conrad Electronic SE', B], [200, 785, 'Filiale Musterstadt'], [50, 760, 'Kassenbon-Nr. 4711-0815'], [50, 745, 'Datum: 24.12.2025 14:33'],
     [50, 700, 'Schrittmotor NEMA17'], [300, 700, '19,90'], [50, 686, 'Thermistor 100k'], [300, 686, '10,00'], [50, 660, 'SUMME EUR'], [300, 660, '29,90'], [50, 640, 'Gegeben Bar'], [300, 640, '50,00'], [50, 626, 'Rückgeld'], [300, 626, '20,10'],

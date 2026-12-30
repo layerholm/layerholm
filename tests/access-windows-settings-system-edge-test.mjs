@@ -2,4 +2,4 @@
 import { windowRun } from './window-walk.mjs';
 
 await windowRun('settingsSystem', [
-  'Beispieldaten entfernen', 'Neuer Webhook', 'Rollen aus Spoolman übernehmen', '⚠ Alles zurücksetzen']);
+  'Beispieldaten entfernen', 'Neuer Webhook', 'Rollen aus Spoolman übernehmen', 'Alles zurücksetzen']);

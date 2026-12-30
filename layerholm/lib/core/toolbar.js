@@ -17,10 +17,10 @@ export const STRIP_AREAS = Object.freeze({
   stock: '', ams: 'ams', printer: 'printing', purchase: 'shopping', library: 'library',
   projects: 'projects', board: 'board', calendar: 'calendar', customers: 'customers', invoices: 'invoicing',
   analysis: 'evaluation', costs: 'costs', maintenance: 'maintenance', stocktaking: 'stocktake', colors: '',
-  'small-parts': 'small_parts', archive: 'archive', wishes: 'wishes', tablet: 'tablet', help: '',
+  'small-parts': 'small_parts', archive: 'archive', wishes: 'wishes', waiting: 'waiting_list', tablet: 'tablet', help: '',
 });
 // Role „Nur ansehen“ gets no customer and business data (like FEAT_VIEWER_OFF in public/feature-switches.js and viewerAllowed in lib/auth/auth.js)
-const NOT_FOR_VIEW = new Set(['customers', 'invoices']);
+const NOT_FOR_VIEW = new Set(['customers', 'invoices', 'waiting']);
 // unknown area in the error message: truncated, so arbitrary inputs do not bloat the message
 const MAX_NAME_IN_ERROR = 30;
 

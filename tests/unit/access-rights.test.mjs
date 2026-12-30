@@ -10,7 +10,7 @@ import { FEATURES, isOn } from '../../layerholm/lib/core/features.js';
 import { printerControl } from '../../layerholm/lib/printers/print-control.js';
 import { allowed } from '../../layerholm/lib/auth/auth.js';
 import { TABLES } from '../../layerholm/lib/db/tables.js';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import { createSettingsForBrowser } from '../../layerholm/lib/core/settings.js';
 
 // ---------- control security ----------
@@ -142,12 +142,13 @@ const RATING = {
     'drylog', 'emptyspools', 'expenses', 'export', 'failreasons', 'color-table', 'filamentdb', 'forecast', 'hotends', 'hueforge', 'insights', 'stocktaking',
     'comfort', 'labels', 'stockplus', 'library', 'locations', 'mail', 'maintenance', 'nfc', 'order', 'planned', 'plates', 'printfiles', 'printreview',
     'prints', 'profiles', 'projectquote', 'projects', 'projectsummary', 'queue', 'invoices', 'repairs', 'review', 'monthreview', 'badges', 'traceback', 'scale', 'scale-kit',
-    'shelfwarmers', 'shipping', 'shop_groups', 'shopping', 'sorts', 'spool_tare', 'spools', 'spooltag', 'spoolusage', 'partial-spools', 'timefactor', 'ui',
-    'usagestats', 'sales', 'what-costs', 'timelapse', 'accessories', 'extra-fields', 'mixer', 'quotephoto', 'spoolphoto'],
+    'shelfwarmers', 'license-hints', 'shipping', 'shop_groups', 'shopping', 'sorts', 'spool_tare', 'spools', 'spooltag', 'spoolusage', 'partial-spools', 'timefactor', 'ui',
+    'usagestats', 'sales', 'what-costs', 'timelapse', 'accessories', 'extra-fields', 'mixer', 'quotephoto', 'spoolphoto', 'products', 'own_kinds',
+    'slips'], // slips/defaults is for the admin only (auth.js ADMIN_ONLY, checked in tests/job-slip-test.mjs)
   admin: ['backups', 'receipt-archive', 'invitations', 'homeassistant', 'import', 'purchase-receipts', 'log', 'notify', 'offsite', 'printers', 'pv', 'settings',
     'backup-plan', 'spoolmanapi', 'status', 'storage', 'overhead_contributions', 'statuslight'],
   'admin-no-api': ['diagnosis', 'idle', 'power', 'update'],
-  'workshop-no-api': ['glance', 'label-printers', 'printer', 'safety'],
+  'workshop-no-api': ['glance', 'label-printers', 'pickup', 'printer', 'reprints', 'safety', 'waiting'],
 };
 
 /**
@@ -186,6 +187,22 @@ test('J9-06: Einstufung passt zu den Rechten in lib/auth/auth.js', () => {
   }
 });
 
+test('the preview of the bot answers with amounts: neither "view only" nor a reading key gets it', () => {
+  for (const api of [false, true]) assert.equal(allowed({ role: 'view', api }, 'GET', ['bot', 'preview']), false, `key: ${api}`);
+  assert.equal(allowed({ role: 'admin' }, 'GET', ['bot', 'preview']), true);
+});
+
+test('Vorschlag „Nächster Druck“ beantwortet nur ein Mensch, Rechnungsfragen zu fertigen Teilen sieht „Nur ansehen“ nicht', () => {
+  assert.equal(allowed({ role: 'admin', api: true }, 'POST', ['queue', 'next']), false, 'key answers the proposal');
+  assert.equal(allowed({ role: 'admin', api: true }, 'GET', ['queue', 'next']), true, 'key reads the proposal');
+  assert.equal(allowed({ role: 'workshop' }, 'POST', ['queue', 'next']), true, 'workshop answers the proposal');
+  for (const part of ['invoice', 'returns']) {
+    assert.equal(allowed({ role: 'view' }, 'GET', ['products', part, '1']), false, `view: products/${part}`);
+    assert.equal(allowed({ role: 'workshop' }, 'GET', ['products', part, '1']), true, `workshop: products/${part}`);
+  }
+  assert.equal(allowed({ role: 'view' }, 'GET', ['products', '1', 'moves']), true, 'view: bookings of a product');
+});
+
 test('A9b-03: gemeinsame Bilder (Hintergrund, eigene Druck-Grafik) ändert nur ein Admin, ansehen dürfen alle', () => {
   for (const part of ['background', 'image']) {
     for (const m of ['PUT', 'DELETE']) assert.equal(allowed({ role: 'workshop' }, m, ['ui', part]), false, `Werkstatt ${m} ui/${part}`);
@@ -220,6 +237,7 @@ const EXPECTED = {
   'routes-printer.js|hotend_detect': 403, 'routes-mail.js|dunning': 403, 'routes-sales.js|feature': 403, 'own-clips.js|custom_clip': 403,
   'routes-printer.js|live_control': 403, 'routes-printer.js|ams_slot_edit': 403, 'routes-mail.js|email': 403, 'security.js|dryer': 403,
   'security.js|emergency_stop': 403, 'queue.js|direct_send': 403, 'queue-order.js|queue_order': 403, 'print-hints.js|print_hints': 403,
+  'printer-memo.js|printer_memo': 403, 'printer-relocate.js|printer_relocate': 403, 'printer-sensors.js|printer_sensors': 403,
 };
 
 test('jede Prüfstelle „Funktion aus“ antwortet nach der Regel 404 (eigener Bereich) bzw. 403 (Aktion)', () => {
@@ -257,7 +275,7 @@ function ownAccount() {
   const deviceSet = (d) => chosen.push(d);
   /** Buttons for the device view, nothing else. @param {string} sel */
   const $$ = (sel) => { if (sel !== '[data-dev]') return []; if (!buttons.length) buttons.push(...devButtons()); return buttons; };
-  const ctx = vm.createContext({ view, grpOpen, deviceSet, $$, grpClose: '</details>', grpWire: nothing, authAccountSettingsHtml: String,
+  const ctx = vm.createContext({ iconHtml, view, grpOpen, deviceSet, $$, grpClose: '</details>', grpWire: nothing, authAccountSettingsHtml: String,
     authWireAccountSettings: nothing, toast: nothing, deviceMode: String, $: Object });
   const list = device.slice(device.indexOf('const DEVICE_DEVICES'), device.indexOf('];', device.indexOf('const DEVICE_DEVICES')) + 2);
   vm.runInContext([list, cut(device, 'function deviceChoiceHtml'), cut(appearance, 'function displayDeviceHtml'), 

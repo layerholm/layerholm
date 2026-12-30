@@ -17,13 +17,15 @@ const varietyDecimalDe = (v) => (v != null ? String(v).replace('.', ',') : '');
  */
 function varietyCalibHtml(s, so, textField) {
   if (!(s.id && feat('calibration'))) return `${textField('flow_ratio', 'Flow-Ratio', 'z. B. 0,98')}${textField('k_value', 'K-Wert (Pressure Advance)', 'z. B. 0,040')}`;
-  return `<div class="field full"><span>🎯 Flow-Ratio und K-Wert <small class="muted">(je Düse)</small></span>
+  return `<div class="field full"><span>${iconHtml('target')} Flow-Ratio und K-Wert <small class="muted">(je Düse)</small></span>
         <div class="card card-pad" data-css="display:flex;gap:10px;align-items:flex-start">
           <div class="grow" id="sort-calib" data-css="flex:1;min-width:0"><span class="small muted">` +
           `Lädt …</span></div>
-        <button type="button" class="btn sm" id="sort-calib-btn" data-leave>🎯 Kalibrierung …</button></div></div>
+        <button type="button" class="btn sm" id="sort-calib-btn" data-leave>${iconHtml('target')} Kalibrierung …</button></div></div>
         <input type="hidden" name="flow_ratio" value="${esc(so.flow_ratio ?? '')}"><input type="hidden" name="k_value" value="${esc(so.k_value ?? '')}">`;
 }
+/** The two calibration words in one sentence each, above their fields. */
+const VARIETY_CALIB_WORDS = '<p class="small muted field full">Flow-Ratio regelt, wie viel Material gefördert wird. Der K-Wert gleicht den Druck in der Düse an Ecken aus.</p>';
 /**
  * Form of the data sheet: minimum stock, print values, density/TD, calibration, profile, notes.
  * @param {Spool} s
@@ -34,14 +36,13 @@ function varietyFormHtml(s, so) {
   /** Input field of the data sheet. */
   const f = (k, l, ph = '', full = false, type = 'text') => `<label class="field${full ? ' full' : ''}">${l}<input type="${type}" name="${k}" value="${esc(so[k]
     ?? '')}" placeholder="${esc(ph)}" autocomplete="off"${type === 'number' ? ' inputmode="numeric" min="0"' : ''}></label>`;
-  return `<div class="form-grid">
+  return `<div class="form-grid"><p class="small muted field full">Eine Sorte ist Hersteller, Material und Farbe. Was du hier einträgst, gilt für alle ihre Rollen.</p>
       ${f('min_stock', 'Mindestbestand (Rollen)', 'leer = Standard (1)', false, 'number')}
       <div class="field muted small" data-css="justify-content:end">0 = Sondersorte, kein Nachkauf-Hinweis</div>
       ${f('lead_days', 'Lieferzeit (Tage)', 'leer = Händler oder Vorlauf', false, 'number')}
       <div class="field muted small" data-css="justify-content:end">für den Bestellvorschlag</div>
       ${f('nozzle_temp', 'Düsentemperatur', 'z. B. 240–250 °C')}
-      ${f('bed_temp', 'Bett', 'z. B. 70 °C')}
-      ${f('plate', 'Druckplatte', 'z. B. Glacier, Kleber nötig')}
+      ${f('bed_temp', 'Bett', 'z. B. 70 °C')}${f('plate', 'Druckplatte', 'z. B. Glacier, Kleber nötig')}
       ${feat('length_meters')
         ? `<label class="field">Dichte <small class="muted">(g/cm³)</small><input type="text" inputmode="decimal" name="density" value="${esc(varietyDecimalDe(
         so.density))}" placeholder="${String(stockDensityOf(s)).replace('.', ',')} (Standard)" autocomplete="off"></label>
@@ -49,10 +50,11 @@ function varietyFormHtml(s, so) {
       ${feat('hueforge') ? `<label class="field">TD-Wert <small class="muted">(HueForge)</small><input type="text" inputmode="decimal" name="td" value="${esc(varietyDecimalDe(
         so.td))}" placeholder="z. B. 2,8" autocomplete="off"></label>
         <div class="field muted small" data-css="justify-content:end" id="sort-td-hint">Lichtdurchlässigkeit fürs Farbbild-Drucken</div>` : ''}
-      ${varietyCalibHtml(s, so, f)}${profSortHtml(so)}
+      ${VARIETY_CALIB_WORDS}${varietyCalibHtml(s, so, f)}${profSortHtml(so)}
       <label class="field full">Notizen<textarea name="notes" placeholder="z. B. klebt schlecht auf Cool Plate, langsamer drucken …">${esc(so.notes || '')}</textarea></label>
       ${xfFormHtml('sort', so.extra)}
-      ${s.id ? '<button type="button" class="btn sm field full" id="sort-usage" data-leave>🕘 Verbrauch: Drucke mit dieser Farbe (je Rolle wählbar)</button>' : ''}
+      ${s.id ? '<button type="button" class="btn sm field full" id="sort-usage" data-leave>' +
+        iconHtml('clock') + ' Verbrauch: Drucke mit dieser Farbe (je Rolle wählbar)</button>' : ''}
     </div>`;
 }
 /** TD value from the manufacturer table as a suggestion (applies as long as the field is empty) @param {Spool} s @returns {void} */

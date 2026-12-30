@@ -7,7 +7,7 @@
 
 /* ================= Build plates ================= */
 /** Number of printers in operation (decides whether choosing a printer is mandatory). @returns {number} */
-const plateActivePrinterCount = () => (state.printers || []).length; // printer/list returns only active printers
+const plateActivePrinterCount = () => printersShown(state.printers).length; // printer/list returns only active printers
 /** Build plates: stock with usage (prints, hours, failed prints) and editing. @returns {Promise<void>} */
 async function renderPlates() {
   routerSetTitle('Druckplatten');
@@ -29,8 +29,8 @@ async function renderPlates() {
  * @returns {string} HTML
  */
 function plateRowHtml(p, u) {
-  const printers = state.printers || [];
-  const printerName = p.printer_id && printers.length > 1 ? `🖨 ${(printers.find((x) => x.id === p.printer_id) || {}).name || ''}` : '';
+  const printers = printersShown(state.printers, p.printer_id);
+  const printerName = p.printer_id && printers.length > 1 ? `${(printers.find((x) => x.id === p.printer_id) || {}).name || ''}` : '';
   return `
       <button class="item pick" data-pl="${p.id}">
         <i class="plate-dot" data-css="background:${cssCol(p.color || PRINTER_PLATE_DEFAULT_COLOR)}"></i>

@@ -87,63 +87,90 @@ const MORE_PARTS = {
   '#colors': [['', '', 'Farbpalette'], ['labels', '', 'Farbmuster'], ['calibration', '', 'Kalibrierwerte'], ['', '', 'Filamentprofile']],
   '#stocktaking': [['stocktake', 'Inventur', 'Lagerort durchzählen'], ['humidity', 'Luftfeuchte', 'Hygrometer']],
   '#stock-tools': [['leftovers', '', 'Reste'], ['color_search', '', 'Farbe suchen'], ['sort_compare', '', 'Vergleichen'], ['tidy_hints', '', 'Aufräumen'],
-    ['price_history', '', 'Preise'], ['lent', '', 'Verliehen'], ['material_guide', '', 'Material']],
-  '#projects': [['projects', 'Projekte', ''], ['calculator', 'Kostenrechner', '']],
+    ['price_history', '', 'Preise'], ['lent', '', 'Verliehen'], ['material_guide', '', 'Material'], ['', '', 'Platz'], ['color_mixer', '', 'Farbmischer']],
   '#board': [['board', 'Tafel', 'Tafel von der Anfrage bis zur Abholung'], ['calendar', 'Kalender', 'Liefertermine im Kalender']],
   '#maintenance': [['maintenance', 'Wartung', 'Intervalle, Protokoll'], ['repairs', 'Reparaturen', 'defekte Geräte und Ersatzteile']],
   '#invoices': [['invoicing', 'Rechnungen', 'Rechnungsbuch: offen, bezahlt, überfällig, Zahlungen, Storno, Gutschrift, XRechnung'],
     ['dunning', 'Mahnungen', 'Mahnungen']],
-  '#analysis': [['evaluation', '', 'Übersicht'], ['', '', 'Druckstatistik'], ['costs', '', 'Kosten'], ['power_meter', '', 'Strom'],
+  '#analysis': [['evaluation', '', 'Ausgaben & Verbrauch'], ['', '', 'Druckstatistik'], ['costs', '', 'Ausgaben eintragen'], ['power_meter', '', 'Strom'],
     ['year_review month_review', '', 'Rückblicke'], ['badges', '', 'Abzeichen']],
 };
+/**
+ * Is a feature of a tile part on (and its page open to this account, a key may be a page this role does not get)? Dunning needs invoices:
+ * without the invoice feature and without any invoice there is nothing to dun.
+ * @param {string} k key of the feature
+ * @returns {boolean}
+ */
+const moreFeatureOn = (k) => feat(k) && !routeOff(k) && (k !== 'dunning' || feat('invoicing') || usageHasReceipts());
+/** The guests tile: not for "Only for me", unless the gateway, the wishes or guest data are there. @returns {boolean} */
+const moreGuestsShown = () => featUsageKind() !== 'personal' || feat('wishes') || routerGuestsTab();
+/**
+ * The settings tile: its text is read on every draw, the account is only known after the page has loaded.
+ * @template T
+ * @param {T} last routes (menu) or feature switch (search)
+ * @returns {[string, string, string, string, T]}
+ */
+function moreSettingsTile(last) {
+  return Object.defineProperty(['#settings', 'gear', 'Einstellungen', '', last], 3,
+    { enumerable: true, get: () => byRole('Darstellung, Funktionen, Drucker, Lager, Backup', 'Darstellung und dein Konto') });
+}
+/** The group of "More" and of the left menu that starts closed. */
+const MORE_RARE_GROUP = 'Selten gebraucht';
+/** The four fixed buttons at the top of "More" and of the left menu on a PC. @type {MenuTile[]} */
+const MORE_TOP = [
+  moreSettingsTile(['settings']),
+  ['#status', 'status', 'Status & Updates', 'Dienste, Speicher, Updates', ['status']],
+  ['#help', 'help', 'Hilfe', 'Suchen, häufige Fragen, Anleitung', ['help']],
+  ['#report', 'bug', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', ['report']],
+];
 /** @type {[string, MenuTile[]][]} */
 const MORE_MENU = [
-  ['Lager & Sorten', [
-    ['#colors', '🎨', 'Sorten & Farben', 'Farbpalette, Farbmuster, Kalibrierwerte, Filamentprofile', ['colors', 'calibration', 'profile']],
-    ['#labels', '🏷', 'Etiketten & QR-Deckel', 'Etiketten drucken, QR-Deckel und Fachschilder (3MF)', ['labels']],
-    ['#stocktaking', '☑', 'Inventur & Luftfeuchte', 'Lagerort durchzählen, Hygrometer', ['stocktaking', 'humidity']],
-    ['#scale-kit', '⚖', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile und Firmware zum Herunterladen', ['scale-kit']],
-    ['#stock-tools', '🧰', 'Lager-Werkzeuge', 'Reste, Farbe suchen, Vergleichen, Aufräumen, Preise, Verliehen, Material', ['stock-tools']],
+  ['Heute', [
+    ['#waiting', 'waiting', 'Wartet auf dich', 'Alles, was gerade etwas von dir braucht', ['waiting']],
+    ['#glance', 'glance', 'Startübersicht', 'Rollen fast leer, letzter Druck, Wartung, offene Wünsche', ['glance']],
   ]],
   ['Drucken', [
-    ['#wishes', '🙋', 'Druckwünsche', 'Wünsche von Familie und Freunden; Gäste lädst du auf der Seite Gäste ein', ['wishes']],
-    ['#guests', '🚪', 'Gäste', 'Gäste einladen, Fristen und Löschungen, Materialberatung', ['guests']],
-    ['#projects', '📁', 'Projekte & Kostenrechner', 'Kosten und Verkaufspreis eines Drucks', ['projects', 'calculator']],
-    ['#scaling', '📐', 'Maßstab', 'Prozent für den Slicer aus Ist- und Soll-Maß oder Maßstab 1:x', ['scaling']],
-    ['#board', '📋', 'Tafel & Kalender', 'Tafel von der Anfrage bis zur Abholung, Liefertermine im Kalender', ['board', 'calendar']],
-    ['#maintenance', '🔧', 'Wartung & Reparaturen', 'Intervalle, Protokoll, defekte Geräte und Ersatzteile', ['maintenance', 'repairs']],
-    ['#glance', '👀', 'Auf einen Blick', 'Rollen fast leer, letzter Druck, Wartung, offene Wünsche', ['glance']],
-    ['#overhead', '💶', 'Unkostenbeiträge', 'Notizen, Jahressumme nur für dich', ['overhead']],
+    ['#wishes', 'wishes', 'Druckwünsche', 'Wünsche von Familie und Freunden; Gäste lädst du auf der Seite Gäste ein', ['wishes']],
+    ['#guests', 'guests', 'Gäste', 'Gäste einladen, Fristen und Löschungen, Materialberatung', ['guests']],
+    ['#board', 'board', 'Tafel & Kalender', 'Tafel von der Anfrage bis zur Abholung, Liefertermine im Kalender', ['board', 'calendar']],
+    ['#maintenance', 'maintenance', 'Wartung & Reparaturen', 'Intervalle, Protokoll, defekte Geräte und Ersatzteile', ['maintenance', 'repairs']],
   ]],
-  // money and customers in one place (tabs at the top: "Rechnungen" · "Mahnungen" · "Kunden")
-  ['Buchhaltung', [
-    ['#invoices', '🧾', 'Rechnungen & Mahnungen', 'Rechnungsbuch: offen, bezahlt, überfällig, Zahlungen, Storno, Gutschrift, XRechnung, Mahnungen',
+  ['Lager', [
+    ['#colors', 'colors', 'Sorten & Farben', 'Farbpalette, Farbmuster, Kalibrierwerte, Filamentprofile', ['colors', 'calibration', 'profile']],
+    ['#labels', 'labels', 'Etiketten & QR-Deckel', 'Etiketten drucken, QR-Deckel und Fachschilder (3MF)', ['labels']],
+    ['#stocktaking', 'stocktaking', 'Inventur & Luftfeuchte', 'Lagerort durchzählen, Hygrometer', ['stocktaking', 'humidity']],
+    ['#stock-tools', 'toolbox', 'Lager-Werkzeuge', 'Reste, Farbe suchen, Vergleichen, Aufräumen, Preise, Verliehen, Material, Platz, Farbmischer',
+      ['stock-tools']],
+  ]],
+  // prices, money and customers in one place (tabs at the top: "Rechnungen" · "Mahnungen" · "Kunden")
+  ['Geld', [
+    ['#calculator', 'calculator', 'Preis ausrechnen', 'Schnell rechnen oder für ein Projekt (Angebot)', ['calculator', 'projects', 'calculation']],
+    ['#invoices', 'invoices', 'Rechnungen & Mahnungen', 'Rechnungsbuch: offen, bezahlt, überfällig, Zahlungen, Storno, Gutschrift, XRechnung, Mahnungen',
       ['invoices', 'dunnings']],
-    ['#customers', '👥', 'Kunden', 'Kundenkarte mit Anschrift, Projekte und Umsatz je Kunde', ['customers']],
-    ['#calculation', '🧮', 'Kalkulation / Angebot', 'Stückpreis und Angebotstext: erst Projekt wählen, dann kalkulieren', ['calculation']],
-  ]],
-  ['Auswertung', [
-    ['#analysis', '📊', 'Auswertung', 'Übersicht, Druckstatistik, Kosten, Strom, Rückblicke, Abzeichen',
+    ['#customers', 'people', 'Kunden', 'Kundenkarte mit Anschrift, Projekte und Umsatz je Kunde', ['customers']],
+    ['#overhead', 'contribution', 'Unkostenbeiträge', 'Notizen, Jahressumme nur für dich', ['overhead']],
+    ['#analysis', 'analysis', 'Auswertung', 'Ausgaben & Verbrauch, Druckstatistik, Ausgaben eintragen, Strom, Rückblicke, Abzeichen',
       ['analysis', 'print-statistics', 'costs', 'power', 'year-review', 'monthreview', 'badges']],
   ]],
-  ['App', [
-    ['#settings', '⚙', 'Einstellungen', byRole('Darstellung, Funktionen, Drucker, Lager, Backup', 'Darstellung und dein Konto'), ['settings']],
-    ['#status', '🩺', 'Status', 'Dienste, Speicher, Virenscanner', ['status']],
-    ['#trash', '🗑', 'Papierkorb', 'Gelöschtes zurückholen', ['trash']],
-    ['#tablet', '🖥', 'Werkstatt-Tablet', 'Große Ansicht für die Wand: Drucker, Fächer, nächste Drucke', ['tablet']],
-    ['#wall', '📺', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', ['wall']],
-    ['#switchover', '🧭', 'Umsteigen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', ['switchover']],
-    ['#help', '❓', 'Hilfe & FAQ', 'Suchen, häufige Fragen, Anleitung', ['help']],
-    ['#report', '🐞', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', ['report']],
-    ['#pdfs', '📘', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung zum Lesen, Drucken und Weitergeben', ['help']],
+  ['Bildschirme', [
+    ['#tablet', 'tablet', 'Werkstatt-Tablet', 'Große Ansicht für die Wand: Drucker, Fächer, nächste Drucke', ['tablet']],
+    ['#wall', 'wall', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', ['wall']],
+    ['#companion', 'companion', 'Schmales Fenster', 'Rollen, Rest und Druckwerte für den Platz neben dem Slicer', ['companion']],
+  ]],
+  ['Selten gebraucht', [
+    ['#switchover', 'switchover', 'Daten übernehmen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', ['switchover']],
+    ['#pdfs', 'pdfs', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung zum Lesen, Drucken und Weitergeben', ['help']],
+    ['#scaling', 'scaling', 'Maßstab', 'Prozent für den Slicer aus Ist- und Soll-Maß oder Maßstab 1:x', ['scaling']],
+    ['#scale-kit', 'balance', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile und Firmware zum Herunterladen', ['scale-kit']],
+    ['#trash', 'trash', 'Papierkorb', 'Gelöschtes zurückholen', ['trash']],
   ]],
 ];
 // the four booklets as PDF (live in public/, shipped with every update; built with tools/build-booklets.mjs)
 const MORE_PDFS = [
-  ['schnellstart.pdf', '🚀', 'Schnellstart', 'Vier Seiten: installieren, Drucker, erste Rolle, erster Druck'],
-  ['handbuch.pdf', '📘', 'Handbuch', 'So benutzt du die App: jede Seite mit Bildern, vom Lager bis zu den Druckwünschen'],
-  ['einrichtung.pdf', '🛠', 'Installation und Einrichtung', 'Systemanforderungen, Installation auf allen Systemen, Drucker, Zugriff von unterwegs, Gäste, Sicherung'],
-  ['vorstellung.pdf', '✨', 'Layerholm vorgestellt', 'Kurz und mit Bildern, zum Weitergeben an Freunde oder den Verein'],
+  ['schnellstart.pdf', 'guide', 'Schnellstart', 'Vier Seiten: installieren, Drucker, erste Rolle, erster Druck'],
+  ['handbuch.pdf', 'pdfs', 'Handbuch', 'So benutzt du die App: jede Seite mit Bildern, vom Lager bis zu den Druckwünschen'],
+  ['einrichtung.pdf', 'toolbox', 'Installation und Einrichtung', 'Systemanforderungen, Installation auf allen Systemen, Drucker, Zugriff von unterwegs, Gäste, Sicherung'],
+  ['vorstellung.pdf', 'sparkle', 'Layerholm vorgestellt', 'Kurz und mit Bildern, zum Weitergeben an Freunde oder den Verein'],
 ];
 /** "Manual & PDFs" page: the shipped PDFs to open. @returns {void} */
 function renderPdfs() {
@@ -151,99 +178,130 @@ function renderPdfs() {
   view.innerHTML = `<p class="muted small" data-css="margin:0 2px 10px">Öffnet im Browser bzw. im PDF-Betrachter des Handys. Dort speichern, drucken oder teilen.
     Die PDFs gehören zur installierten Version.</p>
     <div class="card">${MORE_PDFS.map(([f, i, t, s]) =>
-      `<a class="item" href="${f}" target="_blank" rel="noopener"><span data-css="font-size:1.6rem">${i}</span><span class="grow"><b>${t}</b>` +
+      `<a class="item" href="${f}" target="_blank" rel="noopener"><span data-css="font-size:1.6rem">${iconHtml(i)}</span><span class="grow"><b>${t}</b>` +
         `<div class="line2">${s}</div></span><span class="chev-r" aria-hidden="true">›</span></a>`).join('')}</div>`;
 }
 // All pages individually: [link, icon, title, subtitle, feature] – for the search in the help
 /** @type {Array<[string, Array<[string, string, string, string, string]>]>} [group, tiles] */
 const MORE_GROUPS = [
     ['Lager', [
-      ['#goods-receipt', '📦', 'Wareneingang', 'Bestellung buchen', 'goods_receipt'],
-      ['#order-mail', '📧', 'Bestellmail', 'Mail einlesen und vorausfüllen', 'order_mail'],
-      ['#inflow', '🚚', 'Im Zulauf', 'Bestellt, noch nicht geliefert', ''],
-      ['#stocktaking', '☑', 'Inventur', 'Lagerort durchzählen und abgleichen', 'stocktake'],
-      ['#colors', '🎨', 'Farbpalette', 'Alle vorrätigen Farben · Farbe umbenennen', ''],
-      ['#nfc', '📶', 'NFC lesen', 'Aufkleber oder Chip antippen', 'nfc'],
-      ['#nozzles', '🔩', 'Hotends & Düsen', 'Bestand und Nutzung', 'hotends'],
-      ['#plates', '▭', 'Druckplatten', 'Bestand und Nutzung', 'plates'],
-      ['#empty-spools', '🧺', 'Leerspulen', 'Mehrweg-Spulen für Refills zählen', 'empty_spools'],
-      ['#small-parts', '🔩', 'Kleinteile', 'Muttern, Magnete, Schrauben: Bestand und Mindestmenge', 'small_parts'],
-      ['#accessories', '🧰', 'Zubehör-Lager', 'Zubehör, Ersatzteile, Werkzeug: Bestand, Packungen, in Benutzung', 'accessories'],
-      ['#calibration', '🎯', 'Kalibrierwerte', 'K-Wert, Flow, Temperaturen je Sorte', 'calibration'],
-      ['#humidity', '💧', 'Luftfeuchte', 'Hygrometer im Lager (Home Assistant)', 'humidity'],
-      ['#labels', '🏷', 'Etiketten & Farbmuster', 'Etikettendrucker, A4-Bogen, Musterplättchen', 'labels'],
-      ['#scale-kit', '⚖', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile, Lötplan und Firmware zum Herunterladen', ''],
-      ['#stock-tools?t=leftovers', '♻', 'Resteverwertung', 'Fast leere Rollen aufbrauchen', 'leftovers'],
-      ['#stock-tools?t=color', '🎨', 'Rolle per Farbe suchen', 'Farbe wählen → ähnlichste Rollen', 'color_search'],
-      ['#stock-tools?t=compare', '⚖', 'Sorten vergleichen', 'Preis, Verbrauch, Fehldrucke nebeneinander', 'sort_compare'],
-      ['#stock-tools?t=tidy', '🧹', 'Aufräumen', 'Doppelte Farbnamen, alte Steckbriefe, leere Lagerorte', 'tidy_hints'],
-      ['#stock-tools?t=prices', '📈', 'Preisentwicklung', 'Bezahlte Preise je kg über die Zeit', 'price_history'],
-      ['#stock-tools?t=lent', '🤝', 'Verliehene Rollen', 'An wen, seit wann, zurück bis', 'lent'],
-      ['#stock-tools?t=guide', '📖', 'Material-Ratgeber', 'PLA, PETG, ABS, ASA, TPU … wofür, wie heiß, trocknen', 'material_guide'],
+      ['#goods-receipt', 'goods-receipt', 'Ware einbuchen', 'Bestellung buchen', 'goods_receipt'],
+      ['#order-mail', 'mail', 'Bestellmail', 'Mail einlesen und vorausfüllen', 'order_mail'],
+      ['#inflow', 'truck', 'Unterwegs', 'Bestellt, noch nicht geliefert', ''],
+      ['#stocktaking', 'stocktaking', 'Inventur', 'Lagerort durchzählen und abgleichen', 'stocktake'],
+      ['#colors', 'colors', 'Farbpalette', 'Alle vorrätigen Farben · Farbe umbenennen', ''],
+      ['#nfc', 'nfc', 'NFC lesen', 'Aufkleber oder Chip antippen', 'nfc'],
+      ['#nozzles', 'nozzle', 'Düsen & Hotends', 'Bestand und Nutzung', 'hotends'],
+      ['#plates', 'plate', 'Druckplatten', 'Bestand und Nutzung', 'plates'],
+      ['#empty-spools', 'empty-spool', 'Leerspulen', 'Mehrweg-Spulen für Refills zählen', 'empty_spools'],
+      ['#small-parts', 'small-parts', 'Kleinteile', 'Muttern, Magnete, Schrauben: Bestand und Mindestmenge', 'small_parts'],
+      ['#accessories', 'drawers', 'Zubehör-Lager', 'Zubehör, Ersatzteile, Werkzeug: Bestand, Packungen, in Benutzung', 'accessories'],
+      ['#calibration', 'target', 'Kalibrierwerte', 'K-Wert, Flow, Temperaturen je Sorte', 'calibration'],
+      ['#humidity', 'drop', 'Luftfeuchte', 'Hygrometer im Lager (Home Assistant)', 'humidity'],
+      ['#labels', 'labels', 'Etiketten & Farbmuster', 'Etikettendrucker, A4-Bogen, Musterplättchen', 'labels'],
+      ['#scale-kit', 'balance', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile, Lötplan und Firmware zum Herunterladen', ''],
+      ['#stock-tools?t=leftovers', 'reuse', 'Resteverwertung', 'Fast leere Rollen aufbrauchen', 'leftovers'],
+      ['#stock-tools?t=color', 'color-search', 'Rolle per Farbe suchen', 'Farbe wählen → ähnlichste Rollen', 'color_search'],
+      ['#stock-tools?t=compare', 'compare', 'Sorten vergleichen', 'Preis, Verbrauch, Fehldrucke nebeneinander', 'sort_compare'],
+      ['#stock-tools?t=tidy', 'broom', 'Aufräumen', 'Doppelte Farbnamen, alte Steckbriefe, leere Lagerorte', 'tidy_hints'],
+      ['#stock-tools?t=prices', 'trend', 'Preisentwicklung', 'Bezahlte Preise je kg über die Zeit', 'price_history'],
+      ['#stock-tools?t=lent', 'lend', 'Verliehene Rollen', 'An wen, seit wann, zurück bis', 'lent'],
+      ['#stock-tools?t=guide', 'guide', 'Material-Ratgeber', 'PLA, PETG, ABS, ASA, TPU … wofür, wie heiß, trocknen', 'material_guide'],
     ]],
     ['Drucken', [
-      ['#glance', '👀', 'Auf einen Blick', 'Rollen fast leer, letzter Druck, Wartung, offene Wünsche', 'overview'],
-      ['#projects', '📁', 'Projekte', 'Kosten und Verkaufspreis', 'projects'],
-      ['#calculator', '🧮', 'Kostenrechner', 'Was kostet ein Druck?', 'calculator'],
-      ['#scaling', '📐', 'Maßstab', 'Prozent für den Slicer aus Ist- und Soll-Maß oder Maßstab 1:x', 'scaling_tool'],
-      ['#board', '📋', 'Tafel', 'Anfrage → Angebot → In Druck → Fertig → Abgeholt', 'board'],
-      ['#calendar', '📅', 'Kalender', 'Liefertermine je Tag, Woche, Monat; Hinweis bei zu viel an einem Tag', 'calendar'],
-      ['#profile', '🎛', 'Filamentprofile', 'Deine Bambu-Änderungen und Vergleich', ''],
-      ['#maintenance', '🔧', 'Wartung', 'Intervalle und Protokoll je Drucker', 'maintenance'],
-      ['#repairs', '🛠', 'Reparaturen', 'Defekte Drucker/Mehrfarb-Einheiten, Ersatzteile, Kosten, Verlauf je Gerät', 'repairs'],
-      ['#library', '🧊', 'Modell-Bibliothek', 'Eigene STL- und 3MF-Dateien mit Vorschau', 'library'],
-      ['#archive', '🗂', 'Druckarchiv', 'Alle gedruckten Modelle, nachdrucken', 'archive'],
-      ['#printer?t=queue', '📋', 'Warteschlange', 'Geplante Drucke: welcher Drucker passt, wann fertig', 'queue'],
-      ['#wishes', '🙋', 'Druckwünsche', 'Wünsche von Familie, Verein, Gästen', 'wishes'],
-      ['#guests', '🚪', 'Gäste', 'Gäste einladen, Fristen und Löschungen, Materialberatung', ''],
+      ['#waiting', 'waiting', 'Wartet auf dich', 'Alles, was gerade etwas von dir braucht', 'waiting_list'],
+      ['#glance', 'glance', 'Startübersicht', 'Rollen fast leer, letzter Druck, Wartung, offene Wünsche', 'overview'],
+      ['#projects', 'projects', 'Projekte', 'Kosten und Verkaufspreis', 'projects'],
+      ['#calculator', 'calculator', 'Schnell rechnen', 'Was kostet ein Druck?', 'calculator'],
+      ['#scaling', 'scaling', 'Maßstab', 'Prozent für den Slicer aus Ist- und Soll-Maß oder Maßstab 1:x', 'scaling_tool'],
+      ['#board', 'board', 'Tafel', 'Anfrage → Angebot → In Druck → Fertig → Abgeholt', 'board'],
+      ['#calendar', 'calendar', 'Kalender', 'Liefertermine je Tag, Woche, Monat; Hinweis bei zu viel an einem Tag', 'calendar'],
+      ['#profile', 'sliders', 'Filamentprofile', 'Deine Bambu-Änderungen und Vergleich', ''],
+      ['#maintenance', 'maintenance', 'Wartung', 'Intervalle und Protokoll je Drucker', 'maintenance'],
+      ['#repairs', 'repairs', 'Reparaturen', 'Defekte Drucker/Mehrfarb-Einheiten, Ersatzteile, Kosten, Verlauf je Gerät', 'repairs'],
+      ['#library', 'library', 'Modell-Bibliothek', 'Eigene STL- und 3MF-Dateien mit Vorschau', 'library'],
+      ['#archive', 'archive', 'Druckarchiv', 'Alle gedruckten Modelle, nachdrucken', 'archive'],
+      ['#printer?t=queue', 'queue', 'Warteschlange', 'Geplante Drucke: welcher Drucker passt, wann fertig', 'queue'],
+      ['#wishes', 'wishes', 'Druckwünsche', 'Wünsche von Familie, Verein, Gästen', 'wishes'],
+      ['#guests', 'guests', 'Gäste', 'Gäste einladen, Fristen und Löschungen, Materialberatung', ''],
     ]],
     ['Buchhaltung', [
-      ['#invoices', '🧾', 'Rechnungen', 'Rechnungsbuch: offen, bezahlt, überfällig, Zahlungen, Storno', 'invoicing'],
-      ['#dunnings', '🧾', 'Mahnungen', 'Überfällige Rechnungen erinnern und mahnen', 'dunning'],
-      ['#customers', '👥', 'Kunden', 'Kundenkarte, Anschrift, Umsatz je Kunde', 'customers'],
-      ['#calculation', '🧮', 'Kalkulation / Angebot', 'Stückpreis im Projekt berechnen, Angebotstext', 'quotation'],
-      ['#overhead', '💶', 'Unkostenbeiträge', 'Erhaltene Beiträge als Notiz, Jahressumme nur für dich', 'expense_share'],
+      ['#invoices', 'invoices', 'Rechnungen', 'Rechnungsbuch: offen, bezahlt, überfällig, Zahlungen, Storno', 'invoicing'],
+      ['#dunnings', 'dunnings', 'Mahnungen', 'Überfällige Rechnungen erinnern und mahnen', 'dunning'],
+      ['#customers', 'people', 'Kunden', 'Kundenkarte, Anschrift, Umsatz je Kunde', 'customers'],
+      ['#calculation', 'offer', 'Kalkulation / Angebot', 'Stückpreis im Projekt berechnen, Angebotstext', 'quotation'],
+      ['#overhead', 'contribution', 'Unkostenbeiträge', 'Erhaltene Beiträge als Notiz, Jahressumme nur für dich', 'expense_share'],
     ]],
     ['Auswertung', [
-      ['#year-review', '🎉', 'Jahresrückblick', 'Dein Druckjahr in Zahlen', 'year_review'],
-      ['#monthreview', '🗓', 'Monatsrückblick', 'Dein Druckmonat als Karten zum Speichern', 'month_review'],
-      ['#badges', '🏅', 'Abzeichen', 'Meilensteine deiner Werkstatt', 'badges'],
-      ['#costs', '💶', 'Kosten', 'Ausgaben, Zubehör, Garantie', 'costs'],
-      ['#analysis', '📊', 'Übersicht', 'Ausgaben, Verbrauch, Reichweite', 'evaluation'],
-      ['#print-statistics', '🖼', 'Druckstatistik', 'Zeitraum wählbar (je Drucker), Galerie, Modelle, Drucker im Vergleich, je Person', ''],
-      ['#power', '⚡', 'Strom', 'Verlauf und Kosten von Drucker und Mehrfarb-Einheit', 'power_meter'],
+      ['#year-review', 'trophy', 'Jahresrückblick', 'Dein Druckjahr in Zahlen', 'year_review'],
+      ['#monthreview', 'month', 'Monatsrückblick', 'Dein Druckmonat als Karten zum Speichern', 'month_review'],
+      ['#badges', 'medal', 'Abzeichen', 'Meilensteine deiner Werkstatt', 'badges'],
+      ['#costs', 'costs', 'Ausgaben', 'Kosten eintragen, Zubehör, Garantie', 'costs'],
+      ['#analysis', 'analysis', 'Ausgaben & Verbrauch', 'Ausgaben, Verbrauch, Reichweite', 'evaluation'],
+      ['#print-statistics', 'pie', 'Druckstatistik', 'Zeitraum wählbar (je Drucker), Galerie, Modelle, Drucker im Vergleich, je Person', ''],
+      ['#power', 'bolt', 'Strom', 'Verlauf und Kosten von Drucker und Mehrfarb-Einheit', 'power_meter'],
     ]],
     ['App', [
-      ['#settings', '⚙', 'Einstellungen', byRole('Darstellung, Funktionen, Drucker, Lager, Backup', 'Darstellung und dein Konto'), ''],
-      ['#status', '🩺', 'Status', 'Dienste und Speicher je Laufwerk', ''],
-      ['#trash', '🗑', 'Papierkorb', 'Gelöschtes zurückholen', ''],
-      ['#tablet', '🖥', 'Werkstatt-Tablet', 'Große Ansicht für die Wand: Drucker, Fächer, nächste Drucke', 'tablet'],
-      ['#wall', '📺', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', 'wall_display'],
-      ['#switchover', '🧭', 'Umsteigen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', 'migration_helper'],
-      ['#help', '❓', 'Hilfe & FAQ', 'Suchen, häufige Fragen, Anleitung', ''],
-      ['#report', '🐞', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', 'report_issue'],
-      ['#pdfs', '📘', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung als PDF zum Herunterladen und Drucken', ''],
+      moreSettingsTile(''),
+      ['#status', 'status', 'Status & Updates', 'Dienste und Speicher je Laufwerk, neue Version', ''],
+      ['#trash', 'trash', 'Papierkorb', 'Gelöschtes zurückholen', ''],
+      ['#tablet', 'tablet', 'Werkstatt-Tablet', 'Große Ansicht für die Wand: Drucker, Fächer, nächste Drucke', 'tablet'],
+      ['#wall', 'wall', 'Wandanzeige', 'Alle Drucker groß und nur lesend: Stand, Restzeit, Kamerabild', 'wall_display'],
+      ['#companion', 'companion', 'Schmales Fenster', 'Rollen, Rest und Druckwerte für den Platz neben dem Slicer', 'companion'],
+      ['#switchover', 'switchover', 'Daten übernehmen', 'Von Spoolman, Excel, Bambu Handy oder Zettel, Schritt für Schritt', 'migration_helper'],
+      ['#help', 'help', 'Hilfe & FAQ', 'Suchen, häufige Fragen, Anleitung', ''],
+      ['#report', 'bug', 'Problem melden', 'Fehler, Ärger mit dem Drucker oder ein Wunsch', 'report_issue'],
+      ['#pdfs', 'pdfs', 'Handbuch & PDFs', 'Schnellstart, Handbuch, Installation, Vorstellung als PDF zum Herunterladen und Drucken', ''],
     ]],
 ];
 /** Page „Mehr“: search, tile groups and sign-out. @returns {Promise<void>} */
 async function renderMore() {
   routerSetTitle('Mehr');
   routerSetTopinfo('');
-  view.innerHTML = `<form class="help-search card card-pad" id="more-q"><label class="help-q"><span aria-hidden="true">🔎</span>` +
-    `<input type="search" name="q" aria-label="Funktion, Frage oder Anleitung suchen" placeholder="Suchen: Funktion, Frage, Anleitung …"
-      autocomplete="off" enterkeyhint="search"></label></form>`
-    + moreMenuGroups().map(([group, tiles]) => moreGroupHtml(group, tiles)).join('')
+  view.innerHTML = `<form class="help-search card card-pad" id="more-q" data-css="display:flex;align-items:center;gap:8px">
+      <label class="help-q" data-css="flex:1;min-width:0">${iconHtml('search')}` +
+    `<input type="search" name="q" aria-label="Funktion, Frage oder Anleitung suchen" placeholder="Funktion oder Frage"
+      autocomplete="off" enterkeyhint="search"></label>
+      <button type="submit" class="btn">Suchen</button></form>`
+   
+    + '<p class="sr-only" role="status" id="more-count"></p><div id="more-hits" data-guide></div><div id="more-menu">'
+    + moreTopHtml(moreTopTiles()) + moreMenuGroups().map(([group, tiles]) => moreGroupHtml(group, tiles)).join('')
     // sign-out clearly visible at the end (before only under Settings › Account)
     + (me ? `<div class="menu-group-title">Konto</div><div class="card card-pad" data-css="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span class="grow">Angemeldet als <b>${esc(me.name)}</b> <span class="pill">${esc(me.role_label || '')}</span></span>
-        <button type="button" class="btn" id="more-logout">⎋ Abmelden</button></div>` : '');
+        <button type="button" class="btn" id="more-logout">${iconHtml('logout')} Abmelden</button></div>` : '') + '</div>';
   $('#more-logout', view)?.addEventListener('click', lockedClick(() => authLogout()));
   toolbarTileNumbers();
-  $('#more-q', view).addEventListener('submit', (e) => {
+  moreWireSearch(/** @type {HTMLFormElement} */ ($('#more-q', view)));
+}
+/** From this many characters on the hits show while typing. */
+const MORE_SEARCH_MIN = 2;
+/** Short pause after the last key before the hits are drawn. */
+const MORE_SEARCH_DELAY_MS = 250;
+/** Search field of „More“: hits while typing, the button and Enter open them in the help. @param {HTMLFormElement} form @returns {void} */
+function moreWireSearch(form) {
+  const input = /** @type {HTMLInputElement} */ (form.elements.namedItem('q'));
+  let timer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => moreSearchShow(input.value.trim()), MORE_SEARCH_DELAY_MS);
+  });
+  form.addEventListener('submit', (e) => {
     e.preventDefault();
-    const q = /** @type {HTMLFormElement} */ (e.target).q.value.trim();
+    const q = input.value.trim();
     location.hash = q ? `#help?q=${encodeURIComponent(q)}` : '#help';
   });
+}
+/** Hits below the field instead of the tiles; the number is read out, the keyboard stays in the field. @param {string} query @returns {void} */
+function moreSearchShow(query) {
+  const box = $('#more-hits', view);
+  if (!box) return; // gone to another page during the pause
+  const result = query.length < MORE_SEARCH_MIN ? null : helpSearch(query);
+  box.innerHTML = result ? helpResultsHtml(result, query) : '';
+  if (result) helpMark(box, result.words);
+  $('#more-menu', view).hidden = Boolean(result);
+  const hits = box.querySelectorAll('.menu-tile, :scope > details').length;
+  $('#more-count', view).textContent = result ? (hits ? `${hits} Treffer` : 'Keine Treffer') : '';
 }
 /**
  * Tile with the current name: the label tile mentions NFC when the feature is on (menu and sidebar).
@@ -253,8 +311,11 @@ async function renderMore() {
 function moreTileText(tile) {
   const [href, symbol, heading, text, routes] = tile;
   if (href === '#labels') return [href, symbol, ...moreLabelsText(heading, text), routes];
+  if (href === '#guests' && !moreGuestsShown()) return [href, symbol, heading, text, []];
+  // neither calculator nor costing: only the projects are left behind this tile
+  if (href === '#calculator' && routeOff('calculator') && routeOff('calculation')) return [href, symbol, 'Projekte', 'Kosten je Projekt', routes];
   const parts = MORE_PARTS[href];
-  const on = parts?.filter(([keys]) => !keys || keys.split(' ').some((k) => feat(k) && !routeOff(k))); // a key may be a page this role does not get
+  const on = parts?.filter(([keys]) => !keys || keys.split(' ').some(moreFeatureOn));
   if (!parts || !on || on.length === parts.length) return [href, symbol, terms(heading), terms(text), routes]; // name of the multicolor unit (AMS/CFS)
   const titles = on.map((p) => p[1]).filter(Boolean), texts = on.map((p) => p[2]).filter(Boolean);
   return [href, symbol, terms(titles.join(' & ') || heading), terms(texts.join(', ') || text), on.length ? routes : []];
@@ -279,43 +340,47 @@ function moreGroupHtml(group, tiles) {
   }).filter(Boolean);
   if (!visible.length) return '';
   // red number per tile as on the tab (tabbar.js toolbarTileNumbers) – otherwise "More" shows a number that cannot be found in the menu
-  return `<div class="menu-group-title">${group}</div><div class="menu-grid">${visible.map(([h, i, t, s, route]) =>
-    `<a class="card menu-tile" href="${h}"><span class="mt-i">${i}</span><b>${t}</b><span class="muted small">${s}</span>` +
+  const grid = `<div class="menu-grid">${visible.map(([h, i, t, s, route]) =>
+    `<a class="card menu-tile" href="${h}"><span class="mt-i">${iconHtml(i)}</span><b>${t}</b><span class="muted small">${s}</span>` +
     `<i class="badge mt-badge" data-tab-count="${esc(route)}" hidden></i></a>`).join('')}</div>`;
+  if (group === MORE_RARE_GROUP) return `<details class="menu-rare"><summary class="menu-group-title">${group}</summary>${grid}</details>`;
+  return `<div class="menu-group-title">${group}</div>${grid}`;
 }
-/** Additional tiles under "Print" as long as "I sell" is not chosen (with "I sell" the costing sits under accounting) @type {MenuTile[]} */
-const MORE_SLIM_PRINT = [
-  ['#calculation', '🧮', 'Kalkulation', 'Stückpreis aus Druckkosten, Arbeit und Extras: erst Projekt wählen', ['calculation']],
-];
+/** Texts without sales words for "Only for me" and "For friends and acquaintances": [title, subtitle] @type {Record<string, [string, string]>} */
+const MORE_SLIM_TEXTS = {
+  '#board': ['Projekte: Tafel & Kalender', 'Projekte nach Stand auf einer Tafel, Termine im Kalender'],
+  '#calculator': ['Preis ausrechnen', 'Schnell rechnen oder für ein Projekt'],
+};
+/** Group of the replacement tile of a switched off tab of the bottom bar. @type {Record<string, string>} */
+const MORE_ALT_GROUP = { library: 'Drucken', purchase: 'Lager' };
 /**
- * Menu for "Only for me" and "For friends and acquaintances": no "Bookkeeping" section, calculation under Print,
- * "Projects: board & calendar" instead of "Orders". Sales features switched on by hand appear under "More".
+ * Menu for "Only for me" and "For friends and acquaintances": no sales words. Sales features switched on by hand appear under "Geld".
  * @returns {[string, MenuTile[]][]}
  */
 function moreSlimMenu() {
-  return MORE_MENU.map(([groupName, cells]) => {
-    if (groupName === 'Drucken') {
-      /** Rename a tile (sales words removed). @type {(k: MenuTile) => MenuTile} */
-      const slim = (k) => (k[0] === '#board' ? ['#board', '📋', 'Projekte: Tafel & Kalender', 'Projekte nach Stand auf einer Tafel, Termine im Kalender', k[4]]
-        : k[0] === '#projects' ? ['#projects', k[1], k[2], 'Kosten je Projekt und Preis eines Drucks', k[4]] : k);
-      const fresh = cells.map(slim);
-      return /** @type {[string, MenuTile[]]} */ ([groupName, [...fresh, ...MORE_SLIM_PRINT]]);
-    }
-    if (groupName === 'Buchhaltung') return /** @type {[string, MenuTile[]]} */ (['Weitere', cells.filter((k) => k[0] !== '#calculation')]);
-    return /** @type {[string, MenuTile[]]} */ ([groupName, cells]);
-  });
+  return MORE_MENU.map(([groupName, cells]) => [groupName, cells.map((k) => {
+    const slim = MORE_SLIM_TEXTS[k[0]];
+    return slim ? /** @type {MenuTile} */ ([k[0], k[1], slim[0], slim[1], k[4]]) : k;
+  })]);
 }
+/** The fixed buttons this account may open. @returns {MenuTile[]} */
+const moreTopTiles = () => MORE_TOP.map(moreTileText).filter(([, , , , routes]) => routes.some((r) => !routeOff(r)));
+/** The fixed buttons as a row (two per line on the phone). @param {MenuTile[]} tiles @returns {string} HTML */
+const moreTopHtml = (tiles) => `<div class="menu-top">${tiles.map(([href, icon, title, , routes]) =>
+  `<a class="card menu-tile" href="${href}"><span class="mt-i">${iconHtml(icon)}</span><b>${title}</b>` +
+  `<i class="badge mt-badge" data-tab-count="${esc(routes[0])}" hidden></i></a>`).join('')}</div>`;
 /**
  * Replacement tiles for page groups whose tab below is switched off. Pages with their own tile in the menu (e.g. print requests under
  * "Print") are not listed again – one page, one name.
  * @param {[string, MenuTile[]][]} menu menu without replacement tiles
- * @returns {MenuTile[]}
+ * @returns {[string, MenuTile][]} [group of the menu, tile]
  */
 function moreReplacementTiles(menu) {
   const mine = new Set(menu.flatMap(([, cells]) => cells.flatMap((k) => k[4])));
   return SUBNAV.filter((g) => g.alt && routeOff(g.tab)).flatMap((g) => {
-    const rs = g.items.map(([r]) => r).filter((r) => r !== g.tab && !mine.has(r));
-    return rs.length ? [/** @type {MenuTile} */ ([`#${rs[0]}`, g.alt[0], g.alt[1], g.alt[2], rs])] : [];
+    const rs = g.items.map(([r]) => r).filter((r) => r !== g.tab && !mine.has(r) && (r !== 'guests' || moreGuestsShown()));
+    if (!rs.length) return [];
+    return [/** @type {[string, MenuTile]} */ ([MORE_ALT_GROUP[g.tab] || 'Lager', [`#${rs[0]}`, rs[0], g.alt[1], g.alt[2], rs]])];
   });
 }
 /**
@@ -327,7 +392,7 @@ function moreMenuGroups() {
   const menu = (featSlim() ? moreSlimMenu() : MORE_MENU).map(([groupName, cells]) => [groupName, cells.map(moreTileText)]);
   const extra = moreReplacementTiles(menu);
   /** @type {[string, MenuTile[]][]} */
-  const groups = extra.length ? [[menu[0][0], [...menu[0][1], ...extra]], ...menu.slice(1)] : menu;
+  const groups = menu.map(([name, cells]) => [name, [...cells, ...extra.filter(([into]) => into === name).map(([, tile]) => tile)]]);
   // own bar (tabbar.js): default tabs that are not in the bar appear at the top as their own group – otherwise unreachable
   /** @type {MenuTile[]} */
   const own = toolbarMoreTiles();
@@ -336,7 +401,14 @@ function moreMenuGroups() {
 // "Read NFC" from the menu: open the dialog and go back to "More"
 const MORE_NFC_DIALOG_DELAY_MS = 50; // open only after the page change
 /** Route "Read NFC": back to "More" and open the NFC dialog. @returns {Promise<void>} */
-async function renderNfc() { location.replace('#more'); setTimeout(nfcScanDialog, MORE_NFC_DIALOG_DELAY_MS); }
+async function renderNfc(qs) {
+  location.replace('#more');
+  setTimeout(() => {
+    nfcScanDialog();
+    const opened = qs?.has('f') && jumpOpened(); // led here by the help: the window is the place
+    if (opened) jumpShow(opened);
+  }, MORE_NFC_DIALOG_DELAY_MS);
+}
 /* ================= Notices at startup ================= */
 /** Hints at start: good prices, back in stock, warranty expiring (not over an open dialog). @returns {Promise<void>} */
 async function moreShowStartupAlerts() {
@@ -386,11 +458,11 @@ function moreStorageHintWire(hint) {
  */
 function moreStorageHintHtml(s) {
   if (!s) return '';
-  const heading = legacyValue('storageLevel', s.level) === 'full' ? '💾 Speicher fast voll' : '💾 Speicherplatz wird knapp';
+  const heading = legacyValue('storageLevel', s.level) === 'full' ? 'Speicher fast voll' : 'Speicherplatz wird knapp';
   const was = legacyValue('storageLevel', s.level) === 'full'
     ? `Die App speichert keine neuen Druckdateien, Kamerafotos und Archivkopien mehr (unter ${fmtNum(s.min_mb, 0)} MB frei). Drucke bucht sie weiter.`
     : `Unter ${fmtNum(s.warn_mb, 0)} MB frei. Die App räumt alte Druckdateien und das Archiv selbst auf.`;
-  return `<div class="section-title storage-hint" data-css="margin-top:0"><span>${heading}</span></div>
+  return `<div class="section-title storage-hint" data-css="margin-top:0"><span>${iconHtml('disk')} ${heading}</span></div>
     <div class="card storage-hint"><div class="item alert-item"><span class="grow"><b>Noch ${fmtNum(s.free_mb, 0)} MB frei</b><div class="line2">${was}
       Räum auf oder vergrößere den Speicher.</div></span><span class="alert-btns">
       <a class="btn sm primary" href="#settings?g=storage" data-storage-view>Speicher ansehen</a>
@@ -432,7 +504,7 @@ function moreAlertDealRowHtml(it) {
  */
 function moreLentHintHtml(list) {
   if (!list?.length) return '';
-  return `<div class="section-title" data-css="margin-top:0"><span>🤝 Verliehen</span></div><div class="card">${list.map((s) => `
+  return `<div class="section-title" data-css="margin-top:0"><span>${iconHtml('lend')} Verliehen</span></div><div class="card">${list.map((s) => `
     <div class="item"><span class="grow"><b>Drucker meldet sie noch in ${esc(s.where)}</b><div class="line2">${esc(s.label)} bleibt als verliehen eingetragen.</div></span></div>`)
     .join('')}</div>`;
 }
@@ -471,7 +543,7 @@ function moreAlertSectionHtml(title, list, room, style = '') {
 function moreStartupAlertsHtml(a) {
   const hints = a.deals.length + a.back_in_stock.length, dealRoom = Math.min(a.deals.length, MORE_ALERTS_SHOWN);
   return `${moreStorageHintHtml(a.storage)}${moreLentHintHtml(a.lent_still)}
-      ${moreAlertSectionHtml('🟢 Jetzt bestellen', a.deals, dealRoom, ' data-css="margin-top:0"')}
+      ${moreAlertSectionHtml('Jetzt bestellen', a.deals, dealRoom, ' data-css="margin-top:0"')}
       ${moreAlertSectionHtml('Wieder lieferbar', a.back_in_stock, MORE_ALERTS_SHOWN - dealRoom)}
       ${hints > MORE_ALERTS_SHOWN ? `<button type="button" class="btn sm" data-alerts-all>Alle ${hints} ansehen</button>` : ''}
       ${a.warranties.length ? `<div class="section-title"><span>Garantie läuft bald ab</span></div><div class="card">${a.warranties.map((w) => `
@@ -483,8 +555,7 @@ function moreStartupAlertsHtml(a) {
 Object.assign(ROUTES, {
   ams: renderAms, printer: renderPrinter, 'calculator': renderCalculator, 'projects': renderProjects, 'calculation': renderCalculation,
   // old addresses (links in messages, bookmarks) → tab „Drucker“
-  'print': () => location.replace('#printer?t=record'), prints: (qs) => location.replace(`#printer?t=history${qs && qs.get('id') ? `&id=${encodeURIComponent(qs.get(
-    'id'))}` : ''}`),
+  'print': routerToPrinterTab('record'), prints: routerToPrinterTab('history'),
   'plates': renderPlates, 'stocktaking': renderStocktaking, colors: renderColors, settings: renderSettings, more: renderMore,
   trash: renderTrash, power: renderPower, nfc: renderNfc, profile: renderProfile, pdfs: renderPdfs,
 });

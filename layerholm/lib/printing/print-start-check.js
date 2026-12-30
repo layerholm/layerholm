@@ -6,10 +6,9 @@ import { colorDistanceHex, COLOR_SAME_SPOOL_GAP } from '../inventory/color-rules
 import { multicolorText } from '../core/terms.js';
 import { isSample, elsewhere, unitPrinters, unsureSpool } from './spool-pick.js';
 import { readScope } from '../util/read-scope.js';
+import { withSafetyMargin } from './spool-margin.js';
+import { shownPlace } from '../db/slot-place.js';
 
-// Reserve on remaining weight: 3 % + 5 g (purging, inaccuracy of the remaining weight)
-const SAFETY_FACTOR = 1.03;
-const SAFETY_EXTRA_G = 5;
 // Rank of a possible replacement spool: same type and colour / similar colour / does not fit
 const SPARE_RANK_SAME = 0, SPARE_RANK_NEAR = 1, SPARE_RANK_NONE = 9;
 // Spools without known remainder go to the end when sorting
@@ -25,12 +24,6 @@ const shortageHint = (multi) => !multi ? HOLDER_HINT : 'Ersatzrolle ' + multicol
   + 'Dann wechselt der Drucker bei gleicher Sorte selbst, '
   + 'und die App teilt den Verbrauch auf beide Rollen auf. Oder den Druck im Auge behalten.';
 
-/**
- * Returns the need with a safety margin.
- * @param {number} grams need
- * @returns {number} need with a safety margin
- */
-const withSafetyMargin = (grams) => grams * SAFETY_FACTOR + SAFETY_EXTRA_G;
 /**
  * Text for comparing: trimmed and lower case.
  * @param {unknown} value
@@ -50,7 +43,7 @@ const compareSpares = (a, b) => Number(a.away) - Number(b.away) || Number(isSamp
 
 /**
  * Replacement spools for a slot that is running low: ranking, selection, short text.
- * Returns: spareFor, shortSpool, shortages, spareText.
+ * Returns: spareFor, shortSpool, shortages, unweighed, spareText.
  * @param {{ db: any, effRemaining: any, spoolLabel: any, getRow: any, suggestFor: any, formatGrams: any, featOn: any }} deps what is needed from the main part
  */
 function createSpareSpools(deps) {
@@ -86,7 +79,7 @@ function createSpareSpools(deps) {
       .filter((c) => c.rank < SPARE_RANK_NONE && (c.remaining === null || c.remaining >= withSafetyMargin(needGrams)))
       .sort(compareSpares)[0];
     if (!best) return null;
-    return { spool_id: best.spool.id, label: spoolLabel(best.spool), location: best.spool.location || null,
+    return { spool_id: best.spool.id, label: spoolLabel(best.spool), location: shownPlace(db, best.spool) || null,
       remaining_g: best.remaining === null ? null : Math.round(best.remaining), same: best.rank === SPARE_RANK_SAME, in_ams: !!best.spool.ams_unit_id && !best.away };
   }
 
@@ -129,6 +122,23 @@ function createSpareSpools(deps) {
   }
 
   /**
+   * Rolls the print would take whose rest nobody knows: nothing can be said about whether they are enough.
+   * @param {Record<string, any>[]} filaments filaments of the plate
+   * @param {number} printerId printer
+   * @param {import('../util/read-scope.js').ReadScope} [reads]
+   * @returns {string[]} labels
+   */
+  function unweighed(filaments, printerId, reads = readScope(db)) {
+    /** @type {Record<string, any>[]} */
+    const all = suggestFor({ filaments }, printerId, new Set(), false, reads).filaments;
+    const used = all.filter((f) => f.used_g >= MIN_CHECK_GRAMS && f.best);
+    /** @type {Record<string, any>[]} */
+    const taken = used.map((f) => getRow('spools', f.best)).filter(Boolean);
+    const spools = taken.filter((s) => effRemaining(s) === null);
+    return [...new Set(spools.map((s) => spoolLabel(s)))];
+  }
+
+  /**
    * Line for the replacement spool in the start warning.
    * @param {Record<string, any>|null} spare result of spareFor
    * @returns {string}
@@ -140,20 +150,20 @@ function createSpareSpools(deps) {
     return `\n   → Ersatz: ${spare.label}${location}${rest}${spare.same ? '' : ', ähnliche Farbe'}`;
   }
 
-  return { spareFor, shortSpool, shortages, spareText };
+  return { spareFor, shortSpool, shortages, unweighed, spareText };
 }
 
 /**
  * Checks at print start.
  * @param {Record<string, any>} deps dependencies from the server (see createAssist)
  * @param {Record<string, any>} shared shared helpers (createAssistShared)
- * @returns {{ spareFor: Function, shortages: Function, checkJobStart: Function }}
+ * @returns {{ spareFor: Function, shortages: Function, unweighed: Function, checkJobStart: Function }}
  */
 export function createStartCheck(deps, shared) {
   const { db, getRow, notify, suggestFor, effRemaining, spoolLabel, bambuLive } = deps;
   const { formatGrams, featOn, planFor } = shared;
 
-  const { spareFor, shortSpool, shortages, spareText } = createSpareSpools({ db, effRemaining, spoolLabel, getRow, suggestFor, formatGrams, featOn });
+  const { spareFor, shortSpool, shortages, unweighed, spareText } = createSpareSpools({ db, effRemaining, spoolLabel, getRow, suggestFor, formatGrams, featOn });
 
   /**
    * Slots of the printer that hold filament of a known type (AMS and external spool).
@@ -195,7 +205,7 @@ export function createStartCheck(deps, shared) {
    * @param {{ sug: Record<string, any> }} plan print file with spool suggestion
    * @param {number} printerId printing printer
    * @param {Record<string, any>[]} trays slots already reported as wrong material (empty: no material check)
-   * @returns {{ text: string, short: boolean }[]} short: the filament may not last
+   * @returns {{ text: string, short: boolean, unknown?: boolean }[]} short: the filament may not last
    */
   function filamentShortLines(plan, printerId, trays) {
     const lines = [];
@@ -205,6 +215,8 @@ export function createStartCheck(deps, shared) {
         lines.push(unsureLine(f));
         continue;
       }
+      const spool = getRow('spools', f.best);
+      if (spool && effRemaining(spool) === null) { lines.push(unknownLine(spool)); continue; }
       const short = shortSpool(f);
       if (!short) continue;
       const spare = featOn('spool_enough') ? spareText(spareFor(short.spool, f.used_g, [], printerId)) : '';
@@ -212,6 +224,9 @@ export function createStartCheck(deps, shared) {
     }
     return lines;
   }
+
+  /** A spool whose rest nobody knows. @param {Record<string, any>} spool @returns {{ text: string, short: boolean, unknown: boolean }} */
+  const unknownLine = (spool) => ({ short: false, unknown: true, text: `• ${spoolLabel(spool)}: Den Rest kennt die App nicht. Ob er reicht, ist offen.` });
 
   /**
    * Line for a filament without a certain spool. It counts as scarce unless one of the possible spools here has enough left.
@@ -246,11 +261,27 @@ export function createStartCheck(deps, shared) {
         text: `${wrongMaterial.join('\n')}\n\n${MATERIAL_HINT}` });
     }
     if (!shortLines.length) return;
-    const scarce = shortLines.some((l) => l.short);
-    const hint = scarce ? shortageHint(hasUnit(job.printer_id)) : 'Ordne die Rolle in der App zu.';
-    notify('start', `start:${jobId}`, { title: `⚠ ${job.name}: ${scarce ? 'Filament wird knapp' : 'Rolle nicht eindeutig'}`, urgent: true, hash: '#ams',
-      text: `${shortLines.map((l) => l.text).join('\n')}\n\n${hint}` });
+    notifyShort(job, jobId, shortLines);
   }
 
-  return { spareFor, shortages, checkJobStart };
+  /**
+   * The message about the spools: scarce or uncertain is urgent, an unknown rest alone is only said.
+   * @param {Record<string, any>} job
+   * @param {number} jobId
+   * @param {ReturnType<typeof filamentShortLines>} lines
+   * @returns {void}
+   */
+  function notifyShort(job, jobId, lines) {
+    const scarce = lines.some((l) => l.short), list = lines.map((l) => l.text).join('\n');
+    if (lines.every((l) => l.unknown)) {
+      notify('start', `start:${jobId}`, { title: `⚖ ${job.name}: Rest unbekannt`, urgent: false, hash: '#ams',
+        text: `${list}\n\nWiege die Rolle, dann prüft die App, ob sie reicht.` });
+      return;
+    }
+    const hint = scarce ? shortageHint(hasUnit(job.printer_id)) : 'Ordne die Rolle in der App zu.';
+    notify('start', `start:${jobId}`, { title: `⚠ ${job.name}: ${scarce ? 'Filament wird knapp' : 'Rolle nicht eindeutig'}`, urgent: true, hash: '#ams',
+      text: `${list}\n\n${hint}` });
+  }
+
+  return { spareFor, shortages, unweighed, checkJobStart };
 }

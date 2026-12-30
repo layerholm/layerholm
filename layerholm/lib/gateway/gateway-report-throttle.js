@@ -39,4 +39,4 @@ export const addendumText = (addendum) => (addendum > 0 ? ` Dazu ${addendum} ${p
  * @param {number} addendum
  * @returns {string}
  */
-export const virusText = (addendum) => `Die Gast-Pforte hat eine Datei mit Schadsoftware abgewiesen. Sie wurde nicht gespeichert.${addendumText(addendum)}`;
+export const virusText = (addendum) => `Der Gast-Zugang hat eine Datei mit Schadsoftware abgewiesen. Sie wurde nicht gespeichert.${addendumText(addendum)}`;

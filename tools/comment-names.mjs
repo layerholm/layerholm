@@ -14,7 +14,7 @@ const CODE_FILE = /\.(js|mjs|sh|ps1|py|iss|cmd|css|html|tsv|json|ya?ml|cpp|h|ino
 const SLASH_COMMENTS = /\.(js|mjs|css|cpp|h|ino)$/;
 const HASH_COMMENTS = /\.(sh|ps1|py|ya?ml)$|Dockerfile|Caddyfile/;
 /** Files whose subject are old names, plans and third-party code: not asked (their code still counts) */
-const NOT_ASKED = /legacy|real-old|rollback-.*test|\/vendor\/|refactor\.md|CHANGELOG|tools\/german|comment-names|doc-identifiers|code-check/;
+const NOT_ASKED = /legacy|real-old|rollback-.*test|\/vendor\/|CHANGELOG|tools\/german|comment-names|doc-identifiers|code-check/;
 /** The line says that the name is gone */
 const GONE = /\b(gone|dropped|removed|replaces?|no longer|former)\b/i;
 
@@ -164,9 +164,15 @@ export function repository(root = ROOT) {
   return { comments, code: code.join('\n') };
 }
 
-/** @param {string} file @param {string} text Markdown @returns {{ place: string, text: string }[]} what stands in backticks */
-function backticked(file, text) {
-  return text.split('\n').flatMap((line, i) => (GONE.test(line) ? [] : [...line.matchAll(/`([^`\n]+)`/g)].map((m) => ({ place: `${file}:${i + 1}`, text: m[1] }))));
+/**
+ * What stands in backticks, with its place. Also used by tools/doc-names.mjs.
+ * @param {string} file
+ * @param {string} text Markdown
+ * @param {RegExp|null} [skip] lines that are not asked
+ * @returns {{ place: string, text: string }[]}
+ */
+export function backticked(file, text, skip = GONE) {
+  return text.split('\n').flatMap((line, i) => (skip?.test(line) ? [] : [...line.matchAll(/`([^`\n]+)`/g)].map((m) => ({ place: `${file}:${i + 1}`, text: m[1] }))));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

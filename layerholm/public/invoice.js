@@ -13,7 +13,7 @@ const INVOICE_STATUS = { open: ['offen', ''], partly_paid: ['teilweise bezahlt',
 const INVOICE_TAX_FREE_MODES = ['K', 'G'];
 const INVOICE_PAY_METHODS = ['Überweisung', 'Bar', 'PayPal', 'Karte', 'Verrechnung', 'Sonstiges'];
 // Source of the tax rate in the "Create invoice" window (server: mwstWithSource in lib/billing/invoice-basics.js)
-const INVOICE_VAT_SOURCE = { project: 'eigener Satz dieses Auftrags', customer: 'Standard des Kunden', setting: 'allgemeine Einstellung' };
+const INVOICE_VAT_SOURCE = { project: 'eigener Satz dieses Projekts', customer: 'Standard des Kunden', setting: 'allgemeine Einstellung' };
 const INVOICE_VAT_MIN = 1; // lowest and highest tax rate in % of an invoice with VAT (like MWST_MIN and MWST_MAX on the server)
 const INVOICE_VAT_MAX = 100;
 
@@ -38,6 +38,7 @@ const INVOICE_VAT_MAX = 100;
  * @property {number} [vat] tax rate in %
  * @property {string} [due_date]
  * @property {string} [paid_on] money received before the invoice was issued
+ * @property {number} [prepaid] part of the total received before the invoice was issued
  * @property {string} [valid_until] quote: valid until
  * @property {string} [service_date] service date
  * @property {string} [reason] reason for cancellation/credit note
@@ -228,8 +229,9 @@ function invoiceIssueVatHtml(tx, isTaxFree) {
   const source = INVOICE_VAT_SOURCE[legacyValue('vatSource', tx.vat_source)] || INVOICE_VAT_SOURCE.setting;
   const hint = usable ? `vorausgewählt: ${source}` : 'noch keiner eingestellt';
   const choose = usable ? '' : '<option value="" selected>bitte wählen</option>';
+  const smallHint = usable ? '' : '<br>Kleinunternehmer? Brich hier ab und setz den Haken unter Einstellungen › Rechnungen & Angebote.';
   return `<label class="field" id="is-vatbox" data-css="margin-top:8px"${isTaxFree ? ' hidden' : ''}>Steuersatz <small class="muted">${esc(
-    hint)}; deine Wahl gilt für diesen Auftrag</small>
+    hint)}; deine Wahl gilt für dieses Projekt${smallHint}</small>
       <select name="vat" data-orig="${usable ? esc(String(Number(tx.vat))) : ''}" required${isTaxFree ? ' disabled' : ''}>${choose}${taxRateOptionsHtml(
         usable ? Number(tx.vat) : null, INVOICE_VAT_MIN)}</select></label>`;
 }
@@ -254,9 +256,10 @@ function invoiceIssueVatCheck(f) {
  */
 function invoiceIssueAmountHtml(p, isTaxFree) {
   if (!(p.price_agreed > 0)) return '<div class="info-box small" data-css="display:block">Betrag: <b>noch kein Preis</b> (erst „Vereinbarter Preis“ im Projekt eintragen).</div>';
+  const locked = ['Name', feat('customers') && 'Kunde', 'Preis', feat('quotation') && 'Kalkulation'].filter(Boolean);
   return `<div class="info-box small" data-css="display:block">Betrag: <b>${fmtEur(p.price_agreed)}</b>
         <span id="is-kind">${isTaxFree ? 'netto, ohne Umsatzsteuer' : 'brutto'}</span>.
-        Danach sind Name, Kunde, Preis und Kalkulation des Projekts gesperrt; ändern geht nur über Storno oder Gutschrift.</div>`;
+        Danach sind ${locked.slice(0, -1).join(', ')} und ${locked.at(-1)} des Projekts gesperrt; ändern geht nur über Storno oder Gutschrift.</div>`;
 }
 /**
  * Content of the “issue invoice” dialog: missing details, amount, tax type, service date.
@@ -269,16 +272,46 @@ function invoiceIssueBodyHtml(p, check, tx) {
   const isAbroad = tx && !tx.small && tx.country && tx.country !== 'DE';
   const isTaxFree = tx && invoiceIsTaxFree(tx.suggested);
   return `${check.invoice.length ? `<div class="notice warn">In den Rechnungsangaben fehlt noch: ${check.invoice.map(esc).join(
-    ' · ')}<br>${byRole('', 'Ein Admin trägt das ein unter ')}<a href="#settings?g=invoice&f=biz-form">Einstellungen › Rechnungen & Angebote</a></div>` : ''}
+    ' · ')}<br>${byRole('', 'Ein Admin trägt das ein unter ')}<a href="#settings?g=invoice&f=biz-form" data-biz-return>Einstellungen › Rechnungen & Angebote</a></div>` : ''}
       ${invoiceIssueAmountHtml(p, isTaxFree)}
       ${isAbroad ? invoiceIssueTaxHtml(p, tx, isTaxFree) : ''}
       ${invoiceIssueVatHtml(tx, isTaxFree)}
       <div class="form-grid" data-css="margin-top:8px">
         <label class="field">Leistungsdatum <small class="muted">wann geliefert/fertig</small><input
           type="date" name="service_date" value="${today()}"${dateAttrs()} required></label>
-        <label class="field">Ihr Zeichen / Leitweg-ID <small class="muted">optional</small><input name="buyer_ref" maxlength="60" placeholder="leer = Kundennummer"></label>
+        <label class="field">Ihr Zeichen / Leitweg-ID <small class="muted">optional, Behörden nennen dir diese Nummer</small>
+          <input name="buyer_ref" maxlength="60" placeholder="leer = Kundennummer"></label>
         <label class="field full">Hinweis auf der Rechnung <small class="muted">optional</small><input name="note" maxlength="300"></label>
       </div>`;
+}
+/** The invoice somebody left to fill in the invoice details; null = nobody did. @type {{ back: () => void }|null} */
+let invoiceBizReturn = null;
+/** Tax type and the way to the invoice details in the open window. @param {any} p @param {() => any} after @returns {void} */
+function invoiceIssueWire(p, after) {
+  $('#modal [name="tax_mode"]')?.addEventListener('change', (e) => invoiceIssueTaxModeChanged(/** @type {HTMLInputElement} */ (e.target).value));
+  invoiceBizReturnWire(p, after);
+}
+/** The link to the invoice details remembers this window and the page behind it. @param {any} p @param {() => any} after @returns {void} */
+function invoiceBizReturnWire(p, after) {
+  $('#modal [data-biz-return]')?.addEventListener('click', () => {
+    const from = location.hash;
+    /** Back to that page, then the window again. */
+    invoiceBizReturn = { back: () => { location.hash = from; setTimeout(() => { invoiceIssueDialog(p, after).catch(fail); }, 0); } };
+    window.addEventListener('hashchange', invoiceBizReturnLeft);
+  });
+}
+/** Saved: offer the way back under the form, once. @param {HTMLElement} form @returns {void} */
+function invoiceBizReturnShow(form) {
+  const way = invoiceBizReturn;
+  if (!way || $('[data-biz-back]', form)) return;
+  form.insertAdjacentHTML('beforeend', '<button type="button" class="btn" data-biz-back data-css="margin:10px 0 0 8px">← Zurück zur Rechnung</button>');
+  $('[data-biz-back]', form).addEventListener('click', () => { invoiceBizReturn = null; way.back(); });
+}
+/** Somewhere else than the settings: the way back is over. @returns {void} */
+function invoiceBizReturnLeft() {
+  if (location.hash.startsWith('#settings')) return;
+  invoiceBizReturn = null;
+  window.removeEventListener('hashchange', invoiceBizReturnLeft);
 }
 /** Days from one date to another (YYYY-MM-DD), negative if `to` is earlier. @param {string} from @param {string} to @returns {number} */
 const invoiceDaysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_DAY);
@@ -308,7 +341,7 @@ async function invoiceIssueDialog(p, after) {
   formOpenModal({
     title: `Rechnung stellen: ${p.name}`,
     body: invoiceIssueBodyHtml(p, check, tx),
-    submitLabel: '🧾 Rechnung stellen',
+    submitLabel: 'Rechnung stellen',
     /**
      * Issue the invoice for the project and print it right away.
      * @param {Object<string, any>} f form values
@@ -320,10 +353,10 @@ async function invoiceIssueDialog(p, after) {
       const r = await api('POST', `invoices/project/${p.id}`, { ...f, price_seen: p.price_agreed ?? undefined });
       toast(`Rechnung ${r.no} gestellt`); p.invoice_no = r.no;
       invoicePrintReceipt(r);
-      if (after) after();
+      if (after) after(); prodiAfterInvoice(p.id, r.no); // the question opens after this window is closed
     },
   });
-  $('#modal [name="tax_mode"]')?.addEventListener('change', (e) => invoiceIssueTaxModeChanged(/** @type {HTMLInputElement} */ (e.target).value));
+  invoiceIssueWire(p, after);
 }
 /**
  * Tax type changed in the “issue invoice” dialog: adjust gross/net text, net hint and the “tax rate” field.
@@ -372,12 +405,12 @@ function invoiceReceiptInfoHtml(d, s, isInvoice) {
  * @returns {string} HTML
  */
 function invoiceReceiptButtonsHtml(d, isInvoice, isAdminUser) {
-  return `<div class="btn-row" data-css="margin:8px 0;flex-wrap:wrap"><button type="button" class="btn sm primary" data-bdl="pdf">⬇ PDF</button>` +
-    `<button type="button" class="btn sm" id="receiptdialog-print">🖨 Drucken</button>${feat('email') && !viewerOnly()
-          ? '<button type="button" class="btn sm" id="receiptdialog-mail" data-leave>✉ Per E-Mail</button>' : ''}
+  return `<div class="btn-row" data-css="margin:8px 0;flex-wrap:wrap"><button type="button" class="btn sm primary" data-bdl="pdf">${iconHtml('download')} PDF</button>` +
+    `<button type="button" class="btn sm" id="receiptdialog-print">${iconHtml('printer')} Drucken</button>${feat('email') && !viewerOnly()
+          ? '<button type="button" class="btn sm" id="receiptdialog-mail" data-leave>' + iconHtml('mail') + ' Per E-Mail</button>' : ''}
         ${isInvoice && !d.cancelled_by && isAdminUser
-          ? '<button type="button" class="btn sm" id="receiptdialog-credit" data-leave>💶 Gutschrift</button>' +
-            '<button type="button" class="btn sm danger" id="receiptdialog-cancel" data-leave>↩ Stornieren</button>' : ''}</div>${invoiceReceiptEHtml(d)}`;
+          ? '<button type="button" class="btn sm" id="receiptdialog-credit" data-leave>' + iconHtml('costs') + ' Gutschrift</button>' +
+            '<button type="button" class="btn sm danger" id="receiptdialog-cancel" data-leave>Stornieren</button>' : ''}</div>${invoiceReceiptEHtml(d)}`;
 }
 /** A small-amount invoice without a customer has no e-invoice (as hasNoEInvoice on the server). @param {ReceiptRecord} d @returns {boolean} */
 const invoiceHasNoEInvoice = (d) => !!d.small_amount && !d.to?.name;
@@ -385,8 +418,9 @@ const invoiceHasNoEInvoice = (d) => !!d.small_amount && !d.to?.name;
 function invoiceReceiptEHtml(d) {
   if (invoiceHasNoEInvoice(d)) return '<p class="small muted" data-css="margin:8px 0">Ohne Kunde gibt es bei einer Kleinbetragsrechnung keine E-Rechnung.</p>';
   return `<p class="small muted" data-css="margin:8px 0 4px">E-Rechnung, wenn der Kunde eine verlangt:</p>
-      <div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-bdl="pdf?zugferd=1">⬇ ZUGFeRD: PDF mit Daten, für Firmen</button>
-      <button type="button" class="btn sm" data-bdl="xml">⬇ XRechnung: nur Daten, für Behörden</button></div>`;
+      <div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-bdl="pdf?zugferd=1">${
+        iconHtml('download')} ZUGFeRD: PDF mit Daten, für Firmen</button>
+      <button type="button" class="btn sm" data-bdl="xml">${iconHtml('download')} XRechnung: nur Daten, für Behörden</button></div>`;
 }
 /**
  * withdrawn payments stay visible (grey), the counter entry stands next to it
@@ -500,7 +534,7 @@ function invoiceWireReceiptRelated(d, id, after) {
 function invoiceRelatedHtml(d) {
   const related = d.related || [];
   const projectButton = d.project_id ? '<div class="btn-row" data-css="margin-top:6px">'
-    + '<button type="button" class="btn sm" id="receiptdialog-project" data-leave>📁 Projekt öffnen</button></div>' : '';
+    + '<button type="button" class="btn sm" id="receiptdialog-project" data-leave>' + iconHtml('projects') + ' Projekt öffnen</button></div>' : '';
   if (!related.length && !projectButton) return '';
   /** Row of a related document. */
   const row = (r) => `<button type="button" class="item pick" data-brel="${r.id}" data-leave><span class="grow"><b>${esc(r.title)} ${esc(r.no)}</b><div class="line2">${fmtDate(
@@ -572,8 +606,9 @@ async function invoiceAddPayment(d, id, after) {
  * @returns {boolean} go on
  */
 function invoiceReversalConfirmed(d) {
-  if (!d.paid_on || d.cancelled_by) return true;
-  return confirm('Auf der Rechnung steht „Betrag erhalten“. Storniere sie und stell sie neu, sonst liest dein Kunde etwas Falsches. Trotzdem zurücknehmen?');
+  if (!(d.paid_on || d.prepaid) || d.cancelled_by) return true;
+  const says = d.paid_on ? '„Betrag erhalten“' : 'ein schon erhaltener Betrag';
+  return confirm(`Auf der Rechnung steht ${says}. Storniere sie und stell sie neu, sonst liest dein Kunde etwas Falsches. Trotzdem zurücknehmen?`);
 }
 /**
  * “Withdraw payment” dialog (counter entry with reason), after the question of invoiceReversalConfirmed.
@@ -613,6 +648,10 @@ function invoiceCancelFeesHtml(fees) {
   return `<label class="check full"><input type="checkbox" name="keep_fees" value="1"> Mahngebühren (${fmtEur(fees)}) einbehalten (Kunde war im Verzug)</label>
         <p class="muted small" data-css="margin:2px 0 0">Ohne Haken entfallen die Mahngebühren, und du erstattest alle Zahlungen. Frag im Zweifel die Steuerberatung.</p>`;
 }
+/** What happens to money received when the invoice is cancelled. @param {number} paid @returns {string} */
+const invoiceKeptMoneyHint = (paid) => ` Der Kunde hat schon ${fmtEur(paid)} gezahlt. Eine neue Rechnung rechnet das Geld an. `
+  + 'Zahlst du es zurück, trägst du das bei der Stornorechnung ein.';
+
 /**
  * “Cancel invoice” dialog – creates a cancellation invoice and prints it.
  * @param {ReceiptRecord} d
@@ -625,11 +664,11 @@ function invoiceCancelDialog(d, id, after) {
   formOpenModal({
     title: `Rechnung ${d.no} stornieren`,
     body: `<p class="small" data-css="margin-top:0">Die App erstellt eine <b>Stornorechnung</b> mit eigener Nummer über ${fmtEur(d.total - (d.credited || 0))}${d.credited
-      ? ' (Rechnungsbetrag abzüglich Gutschriften)' : ''}. Die Rechnung bleibt erhalten, das Projekt ist danach wieder frei für eine neue Rechnung.${paid
-        ? ` Der Kunde hat schon ${fmtEur(paid)} gezahlt. Die Rückzahlung trägst du danach bei der Stornorechnung ein.` : ''}</p>
-        <label class="field full">Grund<input name="reason" maxlength="200" required placeholder="z. B. falscher Betrag, Auftrag zurückgegeben"></label>
+      ? ' (Rechnungsbetrag abzüglich Gutschriften)' : ''}. Die Rechnung bleibt erhalten, das Projekt ist danach wieder frei für eine neue Rechnung.${
+        paid ? invoiceKeptMoneyHint(paid) : ''}</p>
+        <label class="field full">Grund<input name="reason" maxlength="200" required placeholder="z. B. falscher Betrag, Ware zurückgegeben"></label>
         ${fees > 0 ? invoiceCancelFeesHtml(fees) : ''}`,
-    submitLabel: '↩ Stornorechnung erstellen',
+    submitLabel: 'Stornorechnung erstellen',
     /**
      * Create the cancellation invoice and print it.
      * @param {Object<string, any>} f form values (reason, fees)
@@ -641,6 +680,7 @@ function invoiceCancelDialog(d, id, after) {
       toast(`Stornorechnung ${r.no} erstellt`);
       invoicePrintReceipt(r);
       if (after) after();
+      prodiAfterCancel(id); // asks after this window is closed
     },
   });
 }
@@ -659,7 +699,7 @@ function invoiceCreditDialog(d, id, after) {
       || 0))}. Für den ganzen Betrag lieber stornieren.</p>
         <div class="form-grid"><label class="field">Betrag ${amountKind}(€)<input name="amount" inputmode="decimal" required></label>
         <label class="field full">Grund<input name="reason" maxlength="200" required placeholder="z. B. Preisnachlass wegen Kratzern"></label></div>`,
-    submitLabel: '💶 Gutschrift erstellen',
+    submitLabel: 'Gutschrift erstellen',
     /**
      * Create the credit note and print it.
      * @param {Object<string, any>} f form values (amount, reason)
@@ -683,22 +723,23 @@ function invoiceCreditDialog(d, id, after) {
  */
 async function invoiceProjectDocsHtml(p) {
   if (!p.id || !feat('invoicing') || viewerOnly()) return '';
-  let list = [];
-  // without a document list only the buttons – the rest of the project dialog should not fail because of it
-  try { list = await api('GET', `invoices/project/${p.id}`); } catch { list = []; }
-  const offerButtons = `<button type="button" class="btn sm" id="pd-offer" data-leave>🖨 Angebot drucken</button>` +
+  let list = [], missing = '';
+  // without a document list the buttons and a note – the rest of the project dialog should not fail because of it
+  try { list = await api('GET', `invoices/project/${p.id}`); } catch { missing = '<p class="small warn-txt">Die Belege konnten nicht geladen werden.</p>'; }
+  const offerButtons = `<button type="button" class="btn sm" id="pd-offer" data-leave>${iconHtml('printer')} Angebot drucken</button>` +
     `<button type="button" class="btn sm" id="pd-offer-pdf" data-leave>` +
-    `⬇ Angebot als PDF</button>${feat('quote_photos') ? '<button type="button" class="btn sm" id="pd-photos" data-leave>📷 Produktfotos …</button>' : ''}${feat('email')
-      ? '<button type="button" class="btn sm" id="pd-offer-mail" data-leave>✉ Angebot per E-Mail</button>' : ''}` +
+    `${iconHtml('download')} Angebot als PDF</button>${feat('quote_photos') ? '<button type="button" class="btn sm" id="pd-photos" data-leave>' + iconHtml('camera') +
+      ' Produktfotos …</button>' : ''}${feat('email')
+      ? '<button type="button" class="btn sm" id="pd-offer-mail" data-leave>' + iconHtml('mail') + ' Angebot per E-Mail</button>' : ''}` +
     `<button type="button" class="btn sm primary" id="pd-issue" data-leave>` +
-        `🧾 Rechnung stellen</button>`;
+        `${iconHtml('invoices')} Rechnung stellen</button>`;
   /** Entry of a document. */
   const row = (r) => `<button type="button" class="item pick" data-receipt="${r.id}" data-leave><span class="grow"><b>${esc(r.title)} ${esc(r.no)}</b><div class="line2">${fmtDate(
     r.date)}${r.type === 'invoice' && r.open ? ` · offen ${fmtEur(r.open)}` : ''}</div></span>
       <span class="price-box"><span class="price">${invoiceMoney(r)}</span>${invoicePill(r)}${invoiceFeesOpenHtml(r)}</span></button>`;
   return `${testModeNoteHtml()}<div class="btn-row" data-css="margin-top:8px;flex-wrap:wrap">
       ${p.invoice_no ? '' : offerButtons}</div>
-    ${list.length ? `<div class="card" data-css="margin-top:8px">${list.map(row).join('')}</div>` : ''}`;
+    ${list.length ? `<div class="card" data-css="margin-top:8px">${list.map(row).join('')}</div>` : missing}`;
 }
 /**
  * Values for the quote: from the currently open calculation (if for this project), otherwise empty (then the agreed price applies).

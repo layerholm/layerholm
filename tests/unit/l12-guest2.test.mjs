@@ -16,6 +16,7 @@ import { RequestError, createSync } from '../../layerholm/gateway/lib/sync.js';
 import { PROTOCOL_LATEST } from '../../layerholm/gateway/lib/protocol.js';
 import { createGatewayClient, createGatewayCollector } from '../../layerholm/lib/gateway/gateway-client.js';
 import { createFeaturesSend } from '../../layerholm/lib/gateway/gateway-features.js';
+import { iconHtml } from './browser-source.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
 /** Source text of a file of the app. @param {string} rel @returns {string} */
@@ -115,7 +116,7 @@ test('l12-4: die Pforte nennt in ihrer Antwort auf die Abfrage, ob sie Dateien a
 function guestsPage(features) {
   /** Is the feature on? @param {string} k @returns {boolean} */
   function feat(k) { return Boolean(features[k]); }
-  const ctx = vm.createContext({ esc: String, ROUTES: {}, state: { settings: {} }, jumpTarget: target, $: nul, $$: empty, feat, legacyValue: (_, v) => v });
+  const ctx = vm.createContext({ iconHtml, esc: String, ROUTES: {}, state: { settings: {} }, jumpTarget: target, $: nul, $$: empty, feat, legacyValue: (_, v) => v });
   vm.runInContext(read('public/gateway-guests.js'), ctx);
   return ctx;
 }
@@ -123,7 +124,7 @@ function guestsPage(features) {
 test('l12-4: Gäste-Seite zeigt den Zustand „Dateien“ der Pforte statt nur eines Hinweises', () => {
   const g = guestsPage({ guest_gateway_files: true });
   const off = g.guestAdminFilesNoteHtml({ gateway_files: false });
-  assert.match(off, /Dateien sind in der Pforte noch aus/);
+  assert.match(off, /Dateien sind im Gast-Zugang noch aus/);
   assert.doesNotMatch(off, /<details[^>]* open/, 'Anleitung zugeklappt, die Überschrift sagt, dass Dateien aus sind');
   assert.match(off, /GATEWAY_FILES=1/);
   const an = g.guestAdminFilesNoteHtml({ gateway_files: true });
@@ -155,7 +156,7 @@ test('l12d2-1: Gäste-Seite sagt klar, wenn Druckwünsche aus sind, und die Pfor
 });
 
 test('l12d2-8: Termin in der Wunschkarte sagt, wer vorgeschlagen und wer bestätigt hat', () => {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ iconHtml });
   vm.runInContext(read('public/gateway-pickup.js'), ctx);
   const text = ctx.pickupAppointmentState;
   assert.equal(text({ appointment_by: 'guest', appointment_state: 'confirmed' }), 'vom Gast vorgeschlagen, von dir bestätigt');
@@ -172,4 +173,15 @@ test('p14d N5: the guests page starts with the invitation, the file instructions
   const at = html.indexOf('Gast einladen');
   assert.ok(at >= 0 && at < html.indexOf('guest-admin-files-hint'), 'Einladung steht über dem Technikblock');
   assert.ok(at < html.indexOf('emergency-area'), 'Einladung steht über dem Notfall-Block');
+});
+
+test('pickup: an agreed appointment stays deletable while the pieces are printed again', () => {
+  const ctx = vm.createContext({ iconHtml, esc: String, fmtDate: String, feat: () => true, isAdmin: () => true });
+  vm.runInContext(read('public/gateway-pickup.js'), ctx);
+  const wish = { id: 7, gateway_ref: 'g', status: 'accepted', appointment_day: '2027-01-05', appointment_by: 'guest', appointment_state: 'confirmed' };
+  const html = ctx.pickupHtml(wish);
+  assert.match(html, /data-pickup-appointment-remove="7"/);
+  assert.doesNotMatch(html, /data-pickup-ready|data-pickup-suggestion/, 'nothing the server refuses before the wish is printed');
+  assert.doesNotMatch(ctx.pickupHtml({ ...wish, appointment_state: 'proposed' }), /data-pickup-confirm/);
+  assert.equal(ctx.pickupHtml({ ...wish, appointment_day: null }), '');
 });

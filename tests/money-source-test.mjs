@@ -113,6 +113,56 @@ async function openAfterCancel() {
   await orderIs(ticked, 70, 0, 'ticked paid after the refund');
 }
 
+/** Money paid in part stays with the customer: the new invoice takes it over, asks for the rest only, and the lists count it once. */
+async function partlyPaidAgain() {
+  await call('PUT', 'settings', { ui: { ...(await call('GET', 'settings')).ui, features: { ...(await call('GET', 'settings')).ui.features, dunning: true } } });
+  const c = await customer('Tina Teil', { email: 'tina@example.org' });
+  const p = await project('Teilzahlung', c.id, 100, { stage: 'delivered' });
+  const first = await invoiceFor(p);
+  await call('POST', `invoices/${first.id}/payment`, { amount: 40, date: `${YEAR - 1}-12-20` });
+  await cancel(first.id);
+  const second = await invoiceFor(p);
+  const old = (await call('GET', `invoices/${first.id}`)).state, now = (await call('GET', `invoices/${second.id}`)).state;
+  ok(old.refund_due === 0 && now.open === 60 && now.paid === 40, `old owes nothing back (${old.refund_due}), new one has 60 open (${now.open})`);
+  cardIs(await card(c.id), 40, 60, 'partly paid, invoice issued again');
+  ok(await yearSum('Tina Teil', YEAR - 1) === 40 && await yearSum('Tina Teil') === 0, 'once, in the year the money came');
+  const ledger = await text('invoices/ledger.csv');
+  ok(ledger.split('\n').some((l) => l.includes(second.no) && l.includes('60,00')), 'ledger for the accountant: 60 open');
+  await checkPrepaid(second);
+  database((db) => db.prepare("UPDATE invoices SET due_date = '2000-01-01' WHERE id = ?").run(second.id));
+  const due = (await call('GET', 'invoices/reminder-list')).items.find((x) => x.id === second.id);
+  ok(due?.total_due === 60, `the reminder asks for 60 (${due?.total_due})`);
+  await call('POST', `invoices/${second.id}/payment`, { amount: 60 });
+  ok((await call('GET', `invoices/${second.id}`)).state.status === 'paid' && await yearSum('Tina Teil') === 60, 'the rest paid: done, 60 in this year');
+  await paidInFullAgain(c);
+}
+
+/** Money paid in full before the cancellation: the new invoice asks for nothing. @param {any} c customer */
+async function paidInFullAgain(c) {
+  const q = await project('Ganz bezahlt', c.id, 50, { stage: 'delivered' });
+  const whole = await invoiceFor(q);
+  await call('POST', `invoices/${whole.id}/payment`, { amount: 50 });
+  await cancel(whole.id);
+  const again = await invoiceFor(q);
+  ok(again.paid_on && (await call('GET', `invoices/${again.id}`)).state.status === 'paid' && (await call('GET', 'projects')).find((x) => x.id === q).paid === 1,
+    `paid in full before: the new invoice asks for nothing (${again.paid_on})`);
+}
+
+/** The new invoice names the money received and asks for the rest: e-invoices, print view and PDF. @param {any} doc */
+async function checkPrepaid(doc) {
+  const xml = await text(`invoices/${doc.id}/xml`), cii = await text(`invoices/${doc.id}/cii`);
+  ok(doc.prepaid === 40 && /PrepaidAmount currencyID="EUR">40\.00</.test(xml) && /PayableAmount currencyID="EUR">60\.00</.test(xml), 'XRechnung: 40 prepaid, 60 due');
+  ok(cii.includes('<ram:TotalPrepaidAmount>40.00<') && cii.includes('<ram:DuePayableAmount>60.00<') && cii.includes('Schon erhalten: 40,00'), 'ZUGFeRD: the same');
+  const scripts = loadScripts(['invoice.js', 'invoice-print.js'], page({ testModeOn: () => false, fmtEur: (v) => `${v} €` }));
+  const html = scripts.invoiceReceiptHtml(await call('GET', `invoices/${doc.id}`));
+  ok(html.includes('<b>40 €</b> schon erhalten') && html.includes('überweisen Sie noch 60 €'), 'print view: the rest only');
+  if (await fontsMissing('invoice PDF')) return;
+  const file = path.join(work, 'prepaid.pdf');
+  fs.writeFileSync(file, await raw(`invoices/${doc.id}/pdf`));
+  const run = spawnSync('pdftotext', ['-layout', '-enc', 'UTF-8', file, '-'], { encoding: 'utf8', timeout: 30_000 });
+  if (!run.error) ok(run.stdout.includes('40,00 € schon erhalten') && run.stdout.includes('noch 60,00 €'), 'PDF: the rest only');
+}
+
 /** A withdrawn payment leaves the order unpaid: the price stays open after the cancellation. */
 async function withdrawnThenCancelled() {
   const c = await customer('Ingo Vertippt');
@@ -212,7 +262,14 @@ async function monthlyReport() {
   await project('Bar im Monat', c.id, 107, { paid: true });
   const after = await call('GET', `comfort/report?month=${month}`);
   ok(Math.round((after.data.income.v - before.data.income.v) * 100) === 10700, `report: +107 without an invoice (${after.data.income.v - before.data.income.v})`);
-  ok(/Zahlungseingänge .*(Auftrag|Aufträge) ohne Rechnung/.test(after.text), 'and says so');
+  ok(/Zahlungseingänge .*(Projekt|Projekte) ohne Rechnung/.test(after.text), 'and says so');
+  // an invoice whose payment went back completely brought no money in
+  const inv = await invoiceFor(await project('Zahlung zurück', c.id, 50, {}));
+  const pays = await call('POST', `invoices/${inv.id}/payment`, { amount: 50 });
+  const paid = (await call('GET', `comfort/report?month=${month}`)).data.income.n;
+  await call('POST', `invoices/payment/${(pays.payments || pays)[0].id}`, { reason: 'irrtümlich' });
+  const back = (await call('GET', `comfort/report?month=${month}`)).data.income.n;
+  ok(paid === after.data.income.n + 1 && back === after.data.income.n, `report: an invoice with nothing left is not counted (${paid}, ${back})`);
 }
 
 /** Decimals: the reason of a flat fee and the margin of the calculation. */
@@ -262,5 +319,6 @@ await call('POST', 'auth/setup', { name: 'chef', password: 'geheimes-wort-17' })
 await invoiceSetup(call);
 await call('PUT', 'settings', { biz_phone: '01234 5678' });
 await enable();
-await runParts(s, [afterCancel, keptMoney, openAfterCancel, withdrawnThenCancelled, reversalAsks, paidBefore, boardRest, customerRate, monthlyReport, importedInvoice]);
+await runParts(s, [afterCancel, keptMoney, openAfterCancel, withdrawnThenCancelled, partlyPaidAgain, reversalAsks,
+  paidBefore, boardRest, customerRate, monthlyReport, importedInvoice]);
 await s.stop();

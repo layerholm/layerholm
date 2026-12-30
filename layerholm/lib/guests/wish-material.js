@@ -11,7 +11,8 @@ import { messageSave, FROM_WORKSHOP } from './wish-history.js';
 import { DELETED_NAME } from '../gateway/gateway-guest-delete.js';
 import { mustExist } from '../http/http-error.js';
 import { projectFinish, projectReopen } from './wish-state.js';
-import { PARTS_MAX, TOTAL_MAX, partsLoad, changeLines, changeLinesText, partsColorLines } from './wish-parts.js';
+import { pickupTakeBack } from '../gateway/gateway-pickup.js';
+import { PARTS_MAX, TOTAL_MAX, nothingPrinted, partsLoad, changeLines, changeLinesText, partsColorLines, openOf, givenForget } from './wish-parts.js';
 
 /** Longest note of the workshop for the guest (like the reason when a wish is declined) */
 export const NOTE_MAX = 500;
@@ -95,6 +96,17 @@ function doneAfter(row, old) {
 }
 
 /**
+ * Pieces given up after a change: a tick says "all printed" again, a smaller row needs that many fewer.
+ * @param {{ qty: number, done?: boolean }} row
+ * @param {import('./wish-parts.js').WishPart|null|undefined} old
+ * @returns {number}
+ */
+function givenAfter(row, old) {
+  if (!old || row.done === true) return 0;
+  return Math.max(0, old.given_up - Math.max(0, old.qty - row.qty));
+}
+
+/**
  * Signature of a list for "did anything change": order, quantity, material, colour, printed. The colour code alone does not count (as before).
  * @param {Array<{ qty: number, material: string|null, color: string|null, done_qty: number }>} rows
  * @returns {string}
@@ -149,7 +161,7 @@ export function createWishMaterial({ db, HttpError, transaction, wishById, wishP
     return input.map((r, i) => {
       const o = previous(before, r, i);
       return { id: r.id, qty: r.qty, material: r.material, color: r.color, color_hex: r.color_hex, position: i,
-        done_qty: o || r.done ? doneAfter(r, o) : 0, reprint: o ? o.reprint : Number(wish.status === 'printed') };
+        done_qty: o || r.done ? doneAfter(r, o) : 0, reprint: o ? o.reprint : Number(wish.status === 'printed'), given_up: givenAfter(r, o) };
     });
   }
   /**
@@ -159,7 +171,7 @@ export function createWishMaterial({ db, HttpError, transaction, wishById, wishP
    * @returns {string}
    */
   function statusAfter(wish, rows) {
-    const all = rows.every((r) => r.done_qty >= r.qty);
+    const all = rows.every((r) => openOf(r) === 0) && !nothingPrinted(rows);
     if (wish.status === 'accepted' && all) return 'printed';
     return wish.status === 'printed' && !all ? 'accepted' : wish.status;
   }
@@ -186,7 +198,8 @@ export function createWishMaterial({ db, HttpError, transaction, wishById, wishP
       if (text && wish.user_name !== DELETED_NAME) messageSave(db, wish.id, FROM_WORKSHOP, text, nowIso(), CHANGE_KIND);
       if (status === 'printed' && wish.status !== 'printed') projectFinish(db, wish.id);
       // reset without a reprint (an existing row is open again): the project goes back; a reprint row keeps it at "fertig" and the card shows the hint
-      if (status === 'accepted' && wish.status === 'printed' && !rows.some((r) => r.reprint && r.done_qty < r.qty)) projectReopen(db, wish.id);
+      if (status === 'accepted' && wish.status === 'printed' && !rows.some((r) => r.reprint && openOf(r) > 0)) projectReopen(db, wish.id);
+      if (status !== 'printed') pickupTakeBack(db, wish); // open pieces: the workshop says anew when it can be picked up
       return projectFollow(wish, after, before, rows);
     });
   }
@@ -233,8 +246,9 @@ export function createWishMaterial({ db, HttpError, transaction, wishById, wishP
     const wish = changeable(id), before = partsLoad(db, wish);
     if (wish.status !== 'accepted') throw new HttpError(400, 'Nur bei einem angenommenen Wunsch lässt sich etwas als gedruckt markieren');
     if (which !== 'all' && !before.some((r) => r.id !== null && r.id === Number(which))) throw new HttpError(400, 'Zeile unbekannt');
-    const rows = before.map((r) => ({ ...r, done_qty: which === 'all' || r.id === Number(which) ? r.qty : r.done_qty }));
+    const rows = before.map((r) => (which === 'all' || r.id === Number(which) ? { ...r, done_qty: r.qty, given_up: 0 } : r));
     if (signature(rows) === signature(before)) throw new HttpError(400, 'Schon als gedruckt markiert');
+    for (const r of rows) if (which === 'all' || r.id === Number(which)) givenForget(db, Number(r.id));
     commit(wish, before, rows, null);
     return wishPublic(/** @type {Record<string, any>} */ (wishById(id)));
   }

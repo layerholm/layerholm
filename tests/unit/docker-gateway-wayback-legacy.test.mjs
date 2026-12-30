@@ -12,9 +12,9 @@ import { putKeyOn } from '../../layerholm/gateway/lib/keys.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const GUIDE = fs.readFileSync(path.join(ROOT, 'layerholm', 'INSTALLATION.md'), 'utf8');
+const GUIDE = fs.readFileSync(path.join(ROOT, 'layerholm', 'LEGACY-NAMES.md'), 'utf8');
 // the commands for a version from before 15.12.2026; those of the normal way are run in doc-rollback-text
-const OLD_STANDS = GUIDE.split('#### Stände vor dem 15.12.2026')[1].split('### Zurück zur vorigen Fassung')[0];
+const OLD_STANDS = GUIDE.split('#### Stände vor dem 15.12.2026')[1].split('## API-Schlüssel nach einem Rückweg')[0];
 const COMMANDS = OLD_STANDS.split('\n').filter((l) => /^\s*docker compose run .*gateway\/server\.js --names-back/.test(l)).map((l) => l.trim());
 
 // source guard: the guide names the commands

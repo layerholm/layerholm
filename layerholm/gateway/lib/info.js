@@ -99,7 +99,7 @@ export function createInfo({ db, nowSec = () => Math.floor(Date.now() / MS_PER_S
         failed_attempts_counted: k.ext_id === null ? 0 : Number(db.prepare(
           `SELECT COUNT(*) AS n FROM ip_log WHERE ext_id = ? AND kind NOT IN ('login_ok', 'account_created')`).get(k.ext_id)?.n),
         open_events: Number(db.prepare('SELECT COUNT(*) AS n FROM events WHERE account_id = ? AND acked = 0').get(accountId)?.n),
-        notice: 'Dein Passwort selbst (die Pforte kennt nur einen Prüfwert davon), der Schlüssel der Zwei-Faktor-Anmeldung, die Ersatzcodes '
+        notice: 'Dein Passwort selbst (der Gast-Zugang kennt nur einen Prüfwert davon), der Schlüssel der Zwei-Faktor-Anmeldung, die Ersatzcodes '
           + 'und die Sitzungsschlüssel werden nicht ausgegeben; die Datei- und Foto-Bytes auch nicht '
           + '(Fotos zu Wünschen und Nachrichten stehen mit Art, Größe und Zeit da). '
           + 'Fehlgeschlagene Anmeldungen (oft von Dritten) stehen nur als Zahl da, ohne Adresse.' };

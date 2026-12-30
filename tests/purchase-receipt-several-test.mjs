@@ -30,7 +30,7 @@ const oldPdf = Buffer.concat([Buffer.from('%PDF-1.4\n% alter Testbeleg\n'), cryp
   db.exec('DROP TABLE purchase_receipt_devices; DROP TABLE purchase_receipt_docs;'); // state before the conversion
   db.exec(`CREATE TABLE ${OLD_RECEIPT_TABLE} (kind TEXT NOT NULL, ref_id INTEGER NOT NULL, shop TEXT, price REAL, purchase_date TEXT,
     warranty_months INTEGER, file TEXT, file_name TEXT, file_type TEXT, file_size INTEGER, updated_at TEXT, receipt_no TEXT, PRIMARY KEY (kind, ref_id))`);
-  db.prepare("UPDATE printers SET name = 'H2C Test', model = 'H2C', price = 1549, purchase_date = ? WHERE id = 1").run(PRINTER_DAY);
+  db.prepare("INSERT INTO printers (id, name, model, price, purchase_date) VALUES (1, 'H2C Test', 'H2C', 1549, ?)").run(PRINTER_DAY);
   db.prepare("INSERT INTO ams_units (id, name, type, slots, sort, printer_id) VALUES (11, 'AMS links', 'AMS 2 Pro', 4, 1, 1), (12, 'AMS HighTemp', 'AMS HT', 1, 2, 1)").run();
   db.prepare(`INSERT INTO ${OLD_RECEIPT_TABLE} (kind, ref_id, shop, price, warranty_months, file, file_name, file_type, file_size, receipt_no)
     VALUES ('printer', 1, 'Testshop GmbH', NULL, 24, ?, 'Rechnung H2C.pdf', 'application/pdf', ?, 'RE-1001')`).run(oldFile, oldPdf.length);

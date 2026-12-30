@@ -63,10 +63,10 @@ function colorPageHtml(colorCount, missing) {
       aria-label="Farbpalette durchsuchen (Farbname, Hersteller, Material oder Farbcode)" data-css="margin:6px 0">
     <div class="muted small" id="fp-match"></div>
     <div class="btn-row" data-css="margin:6px 0 4px">
-      <button class="btn sm" id="x-png">⬇ Bild (PNG)</button>
-      <button class="btn sm" id="x-csv">⬇ CSV</button>
-      <button class="btn sm" id="x-json">⬇ JSON</button>
-      ${feat('labels') ? '<button class="btn sm" id="f-swatch">🎨 Farbmuster drucken</button>' : ''}
+      <button class="btn sm" id="x-png">${iconHtml('download')} Bild (PNG)</button>
+      <button class="btn sm" id="x-csv">${iconHtml('download')} CSV</button>
+      <button class="btn sm" id="x-json">${iconHtml('download')} JSON</button>
+      ${feat('labels') ? '<button class="btn sm" id="f-swatch">' + iconHtml('colors') + ' Farbmuster drucken</button>' : ''}
     </div>
     <div id="fp-colhits"></div>
     <div id="f-pick"></div>
@@ -126,8 +126,8 @@ function colorDraw(colors, everything) {
     const items = shown.filter((c) => c.material === mat);
     return `<div class="section-title"><span>${esc(mat)}</span><span>${items.length} ${items.length === 1 ? 'Farbe' : 'Farben'}</span></div>
         <div class="palette">${items.map(colorSwatchHtml).join('')}</div>`;
-  }).join('') || `<div class="empty">${!colors.length ? 'Keine Rollen im Lager.'
-    : colorUi.q.trim() ? 'Keine Farbe passt zur Suche.' : 'Alle Farben haben einen Hex-Wert. 🎉'}</div>`;
+  }).join('') || illustrationsEmptyHtml(!colors.length ? 'Keine Rollen im Lager.'
+    : colorUi.q.trim() ? 'Keine Farbe passt zur Suche.' : 'Alle Farben haben einen Hex-Wert.');
   $$('.swatch', view).forEach((b) => b.addEventListener('click', () => {
     // swatch mode: tap = select
     if (colorUi.pick) {
@@ -167,7 +167,7 @@ function colorPickBar(colors, everything) {
   $('#f-p3mf').addEventListener('click', () => {
     const ids = colors.filter((c) => colorUi.pick.has(c.key)).map((c) => c.sid);
     location.href = `/api/labels/sample.3mf?ids=${encodeURIComponent(ids.join(','))}${colorUi.nfc ? '&nfc=1' : ''}`;
-    if (colorUi.nfc) toast('Auf jedem Plättchen steht die Sorten-Nummer (T…). Chip beschreiben: Sortenseite › 📶');
+    if (colorUi.nfc) toast('Auf jedem Plättchen steht die Sorten-Nummer (T…). Chip beschreiben: Sortenseite › Chip beschreiben');
   });
 }
 /**
@@ -394,10 +394,10 @@ function colorButton(colors, everything) {
  */
 function colorButtonHtml() {
   const picker = `<input type="color" id="fp-col" value="${esc(colorUi.col || '#d32f2f')}" aria-label="Farbe wählen"
-    data-css="width:28px;height:22px;border:0;padding:0;margin-left:6px;background:none">`;
+    class="col-pick${colorUi.col ? '' : ' col-idle'}">`;
   if (colorUi.col) return `<span data-css="display:inline-flex;gap:2px;align-items:center"><button type="button" class="btn sm primary" id="fp-col-off"
-    title="Farbfilter löschen">🎨 Farbe ✕</button>${picker}</span>`;
-  return `<label class="btn sm" title="Farben nach Farbe suchen (Farbcode)">🎨 Farbe${picker}</label>`;
+    title="Farbfilter löschen">${iconHtml('colors')} Farbe ✕</button>${picker}</span>`;
+  return `<label class="btn sm" title="Farben nach Farbe suchen (Farbcode)">${iconHtml('colors')} Farbe${picker}</label>`;
 }
 /**
  * Box "most similar colors to …" above the palette (as in stock); tapping opens the color for editing.
@@ -410,7 +410,7 @@ function colorHitBox(colors, everything) {
   if (!box) return;
   const hit = colorHit(colors);
   if (!colorUi.col) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="section-title"><span>🎨 Ähnlichste Farben zu ${dot('', 'sm', colorUi.col)} ${esc(colorUi.col)}</span>
+  box.innerHTML = `<div class="section-title"><span>${iconHtml('colors')} Ähnlichste Farben zu ${dot('', 'sm', colorUi.col)} ${esc(colorUi.col)}</span>
     <button type="button" class="linkbtn" id="fp-col-remove">✕ Farbe aus</button></div>
     <div class="card">${hit.map(colorHitHtml).join('') || '<div class="empty">Keine Farbe mit Farbcode.</div>'}</div>
     <p class="muted small" data-css="margin:4px 0 0">Bild, CSV und JSON enthalten ${plural(hit.length, 'diese 1 Farbe', `diese ${hit.length} Farben`)}.</p>`;

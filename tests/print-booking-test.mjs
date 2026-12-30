@@ -34,6 +34,40 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'print-booking-passw
   }
 }
 
+// ---------- overfilled spool ----------
+// A spool that holds more than its nominal weight (two part spools merged) gets the grams of a deleted or changed print back in full; a normal spool
+// is still capped at its nominal weight.
+{
+  const call = peer({ strictMode: true });
+  /** Spool of 1000 g with this remaining weight. */
+  const make = (rest) => call('POST', 'spools', { manufacturer: 'M', material: 'PETG', color: 'Rot', weight_g: 1000, price: 25, status: 'opened', remaining_g: rest });
+  /** Remaining weight of a spool. */
+  const left = async (id) => (await call('GET', `spools/${id}`)).remaining_g;
+  /** A print from one spool. */
+  const print = (id, grams) => call('POST', 'prints', { name: 'Druck', duration_s: 60, items: [{ spool_id: id, grams }] });
+  try {
+    const merged = await make(900);
+    await call('PUT', `spools/${merged.id}`, { remaining_g: 1500 });
+    const one = await print(merged.id, 100);
+    await call('PUT', `prints/${one.id}`, { items: [{ id: (await call('GET', 'prints')).find((p) => p.id === one.id).items[0].id, grams: 50 }] });
+    ok(await left(merged.id) === 1450, `100 g changed to 50 g: 1450 g (${await left(merged.id)})`);
+    await call('DELETE', `prints/${one.id}?restore=1`);
+    ok(await left(merged.id) === 1500, `deleted with filament back: 1500 g again (${await left(merged.id)})`);
+    const slight = await make(900);
+    await call('PUT', `spools/${slight.id}`, { remaining_g: 1050 });
+    const two = await print(slight.id, 100);
+    await call('DELETE', `prints/${two.id}?restore=1`);
+    ok(await left(slight.id) === 1050, `below the nominal weight after the print: still 1050 g (${await left(slight.id)})`);
+    const normal = await make(1000);
+    const three = await print(normal.id, 100);
+    await call('PUT', `spools/${normal.id}`, { remaining_g: 1000 });
+    await call('DELETE', `prints/${three.id}?restore=1`);
+    ok(await left(normal.id) === 1000, `a spool weighed full after the print stays at 1000 g (${await left(normal.id)})`);
+  } catch (e) {
+    ok(false, `Abbruch: ${e.stack}`);
+  }
+}
+
 // ---------- print-capture ----------
 // Capture print: the same job from the printer only once (spool not charged repeatedly), measured power from the input.
 {

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { DatabaseSync } from 'node:sqlite';
 import { tempDir } from '../helpers.mjs';
-import { loadScripts } from './browser-source.mjs';
+import { loadScripts, iconHtml } from './browser-source.mjs';
 import { createFilamentDb } from '../../layerholm/lib/inventory/filament-db.js';
 import { createHmsTexts } from '../../layerholm/lib/printers/hms-texts.js';
 import { wizardHolds, updateTimers, WIZARD_OPEN, WIZARD_HOLD_MS } from '../../layerholm/lib/core/update-check.js';
@@ -154,11 +154,9 @@ test('update search: the timer asks only after the wizard', async (t) => {
 
 /** The wizard with a stand-in page. @returns {{ page: any, sent: any[], dialog: () => any, buttons: Function[], modal: any }} */
 function wizard() {
-  const sent = [], buttons = [], closed = [];
-  let dialog = null;
-  const box = { checked: false };
-  const modal = { oncancel: null, querySelector: () => box }; // the one dialog of the page
-  const page = loadScripts(['setup.js'], {
+  const sent = [], buttons = [], closed = [], tour = [], box = { checked: false };
+  let dialog = null, modal = { oncancel: null, querySelector: () => box }; // the one dialog of the page
+  const page = loadScripts(['folds.js', 'setup.js'], {
     /** Stand-in of the page: storage that says "show the wizard". */
     state: { spools: [] }, location: { origin: 'http://x' }, sessionStorage: { getItem: () => '1', setItem() {}, removeItem() {} },
     /** Records what goes to the server. */
@@ -168,15 +166,17 @@ function wizard() {
     /** Stand-in of the page: errors and texts. */
     fail: (e) => { throw e; }, usageQuestionHtml: () => '', featSettingsHtml: () => '', TERMS_UNCHECKED: '', esc: String, feat: () => true,
     /** Stand-in of the page: elements. */
-    $: () => null, $$: () => [{ addEventListener: (_type, fn) => buttons.push(fn) }], formModal: modal,
+    $: () => null, $$: () => [{ addEventListener: (_type, fn) => buttons.push(fn) }], formModal: modal, formEl: () => ({ dataset: {} }),
     /** Stand-in of the page: what to call once the window has been closed. */
     formAfterClose: (fn) => { closed.push(fn); },
     /** Stand-in of the page: storage for "later". */
     localStorage: { getItem: () => null, removeItem() {} },
     /** Stand-in of the page: formOpenModal. */
     formOpenModal: (o) => { dialog = o; },
+    /** The guided tour (tour.js): what the wizard asks of it. */
+    tourOffer: () => { tour.push('offer'); }, tourAsk: () => { tour.push('ask'); },
   });
-  return { page, sent, dialog: () => dialog, buttons, closed };
+  return { page, sent, dialog: () => dialog, buttons, closed, tour };
 }
 const DONE = ['PUT', 'settings', { setup_wizard_done: true }];
 /** A value from the page's vm context as one of this context. @param {unknown} v @returns {any} */
@@ -187,6 +187,7 @@ test('wizard: the last step stores the choice first and then reports that it is 
   w.page.authWizardStep(5);
   await w.dialog().onSubmit({}, { update_check: { checked: false } });
   assert.deepEqual(plain(w.sent), [['switch', false], DONE]);
+  assert.deepEqual(w.tour, ['offer']); // the question itself comes with the next page
 });
 
 test('wizard: an earlier step does not report the end', async () => {
@@ -203,6 +204,7 @@ test('wizard: skipped with button counts as over', async () => {
   w.buttons[0]();
   await tick();
   assert.deepEqual(plain(w.sent), [['switch', false], DONE]);
+  assert.deepEqual(w.tour, ['offer', 'ask']); // no page follows a skipped wizard: asked here
 });
 
 test('wizard: closed with Escape means later, nothing is reported as over', async () => {

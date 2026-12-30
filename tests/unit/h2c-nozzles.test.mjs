@@ -127,7 +127,7 @@ test('hotendChange: nur geänderte Spalten; Kopf ohne eindeutiges Fach behält d
 function dbWithHotends() {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare("UPDATE printers SET model = 'H2C'").run();
+  db.prepare("INSERT INTO printers (name, model) VALUES ('H2C', 'H2C')").run();
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const ins = db.prepare("INSERT INTO hotends (name, size, status, serial, tool_slot, changer, slot_compartment) VALUES ('Hotend', 0.4, ?, ?, NULL, 0, NULL)");
   for (const [s, status] of [[sn(0), 'stock'], [sn(1), 'installed'], [sn(19), 'stock'], [sn(20), 'defective']]) ins.run(status, s);

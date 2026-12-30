@@ -7,6 +7,7 @@
 //     opts.data       preset data folder (create and fill it with tempDir() first); removed by stop()
 //     opts.keepData   stop() keeps the data folder (e.g. for a second instance on the same data)
 //     opts.args       extra node arguments before server.js · opts.port only when the caller dictates it
+//     opts.noPrinter  a really empty installation; otherwise the first account (POST auth/setup through client()) gets printer 1 "Drucker"
 //     opts.awaitState false = do not wait for /api/auth/state (the start is meant to fail or similar)
 //   s.H / s.B / s.port / s.data / s.isReady / s.srv / s.log()   origin, API address, port, data folder, reachable?, process, output
 //   await s.stop()                  end the process, wait for the end, remove the data folder (unless keepData)
@@ -288,10 +289,16 @@ function endsWithScript(srv) {
   process.once('exit', () => srv.kill());
 }
 
+/** Make every printer a record as versions before 29.12.2026 left it, not created or saved by a person. @param {string} data data folder */
+export async function printersAsBefore(data) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(data, 'layerholm.db'));
+  try { db.exec('UPDATE printers SET added_by_user = NULL'); } finally { db.close(); }
+}
 /**
  * Start a Layerholm server with its own data folder (only 127.0.0.1, free port, no Telegram bot). Options: see the file header.
  * @param {{ port?: number, ports?: () => Promise<number>, dir?: string, data?: string, env?: Record<string, string>, args?: string[],
- *   keepData?: boolean, awaitState?: boolean }} [opts]
+ *   keepData?: boolean, awaitState?: boolean, noPrinter?: boolean }} [opts]
  * @returns {Promise<{ srv: import('node:child_process').ChildProcess, H: string, B: string, port: number, data: string, isReady: boolean,
  *   log: () => string, stop: () => Promise<void>, restartServer: (env?: Record<string, string>) => Promise<any> }>}
  */
@@ -310,6 +317,7 @@ export async function startServer(opts = {}) {
     started = false;
   }
   const H = `http://127.0.0.1:${port}`, B = `${H}/api/`;
+  if (opts.noPrinter) withoutPrinter.add(H); else withoutPrinter.delete(H);
   const ready = wait && (started || await startLineWait(p, port)) && await waitForServer(B);
   return { srv: p.srv, H, B, port, data, isReady: ready, log: p.log, ...control(p, port, data, opts) };
 }
@@ -384,6 +392,19 @@ export function cookiesAfter(before, set) {
   return [...kept.values()].join('; ');
 }
 
+/** Servers started with noPrinter. @type {Set<string>} */
+const withoutPrinter = new Set();
+/**
+ * The app presets no printer. Most tests are about a workshop that has one, so it is created with the first account.
+ * @param {string} H server address
+ * @param {string} cookie of the new admin
+ * @returns {Promise<void>}
+ */
+async function firstPrinter(H, cookie) {
+  const list = await answerRead(await fetch(`${H}/api/printers`, request('GET', undefined, cookie, H)));
+  if (Array.isArray(list.body) && !list.body.length) await (await fetch(`${H}/api/printers`, request('POST', { name: 'Drucker' }, cookie, H))).arrayBuffer();
+}
+
 /**
  * One call in basic form; remembers the cookie of the account.
  * @param {string} H server address
@@ -395,6 +416,7 @@ async function invoke(H, jar, [m, p, body, who = 'a', raw = undefined]) {
   const r = await fetch(`${H}/api/${p}`, request(m, body, jar[who] || '', H, raw));
   const set = r.headers.getSetCookie();
   if (set.length) jar[who] = cookiesAfter(jar[who] || '', set);
+  if (m === 'POST' && p === 'auth/setup' && r.ok && !withoutPrinter.has(H)) await firstPrinter(H, jar[who]);
   return answerRead(r);
 }
 

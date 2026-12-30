@@ -57,7 +57,7 @@ async function printerAndCalculator(page, viewer) {
     ok(part.test(live) !== viewer, `${who}: ${name} ${viewer ? 'left out' : 'there'}`);
   }
   const menu = `${await words(page, 'more')} ${await words(page, 'projects')}`;
-  ok(menu.includes('Kostenrechner') !== viewer, `${who}: "Kostenrechner" in menu and tabs: ${!viewer}`);
+  ok(menu.includes('Schnell rechnen') !== viewer, `${who}: "Schnell rechnen" in menu and tabs: ${!viewer}`);
   const calculator = await words(page, 'calculator');
   ok(calculator.includes('darf diese Seite nicht öffnen') === viewer, `${who}: calculator page: ${calculator.slice(0, 80).replace(/\s+/g, ' ')}`);
 }

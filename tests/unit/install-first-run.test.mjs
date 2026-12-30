@@ -125,6 +125,7 @@ test('start-windows.ps1: the setup window moves the library along too', () => {
 });
 
 const GUIDES = ['README.md', 'docs/quickstart.md', 'docs/setup.md', 'docs/handbook.md', 'docs/introduction.md', 'layerholm/INSTALLATION.md',
+  'layerholm/OPERATION.md', 'layerholm/LEGACY-NAMES.md',
   'homeassistant/layerholm/DOCS.md'];
 
 // source guard: the guide texts are the thing under test
@@ -139,6 +140,7 @@ test('guides: Home Assistant apps (formerly add-ons) at the first mention, every
 // source guard: the guide text is the thing under test
 test('INSTALLATION.md: where the files come from, and the container starts with the host', () => {
   const text = read('layerholm/INSTALLATION.md');
-  assert.ok(text.indexOf('/releases/latest') >= 0 && text.indexOf('/releases/latest') < text.indexOf('### Windows'), 'download place before the ways');
-  assert.match(text.slice(text.indexOf('## 1. Container'), text.indexOf('## 2. App')), /Beim Booten starten\*\* auf \*\*Ja/);
+  assert.ok(text.indexOf('/releases/latest') >= 0 && text.indexOf('/releases/latest') < text.indexOf('\n## Windows'), 'download place before the ways');
+  const operation = read('layerholm/OPERATION.md');
+  assert.match(operation.slice(operation.indexOf('### Container in Proxmox von Hand'), operation.indexOf('### App in den Container')), /Beim Booten starten\*\* auf \*\*Ja/);
 });

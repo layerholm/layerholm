@@ -73,7 +73,7 @@ export function customerKindDetect(customer) {
 }
 
 /** Name of the customer kind for notices. @type {(kind: string) => string} */
-const customerKindName = (kind) => ({ private: 'Privatkunde', company: 'Firma', club: 'Verein', authority: 'Behörde' })[kind] || 'Privatkunde';
+export const customerKindName = (kind) => ({ private: 'Privatkunde', company: 'Firma', club: 'Verein', authority: 'Behörde' })[kind] || 'Privatkunde';
 
 /**
  * Flat rate from the settings: number between 0 and 40 €, 40 € if not given.

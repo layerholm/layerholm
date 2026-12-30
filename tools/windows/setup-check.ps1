@@ -32,7 +32,7 @@ $App = Join-Path $env:ProgramFiles 'Layerholm'
 $Data = Join-Path $env:ProgramData 'Layerholm'
 $Gate = Join-Path $env:ProgramData 'Layerholm-Gateway'
 $UninstallKey = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E2B6C3A-9F7D-4C1E-B5A1-3D2F9C8E7A10}_is1'
-$Rules = @('Layerholm (Heimnetz)', 'Layerholm (Druckersuche)', 'Layerholm Gast-Pforte')
+$Rules = @('Layerholm (Heimnetz)', 'Layerholm (Druckersuche)', 'Layerholm Gast-Pforte', 'Layerholm (HTTPS Heimnetz)')
 $script:Failed = 0
 $script:Run = 0
 
@@ -154,6 +154,7 @@ function Reset-Machine {
   foreach ($s in 'Layerholm', 'LayerholmGateway', 'LayerholmPforte') {
     if (Get-Service $s -ErrorAction SilentlyContinue) { Stop-Service $s -Force -ErrorAction SilentlyContinue; & sc.exe delete $s | Out-Null }
   }
+  Unregister-ScheduledTask -TaskName 'Layerholm-Update' -Confirm:$false -ErrorAction SilentlyContinue
   foreach ($r in $Rules) { Remove-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue }
   Remove-Item $UninstallKey -Recurse -Force -ErrorAction SilentlyContinue
   foreach ($d in @($App, $Data, $Gate, "$env:ProgramData\Layerholm-Pforte", $script:OddRoot, "$env:LOCALAPPDATA\Layerholm")) {
@@ -404,9 +405,52 @@ function Test-Folder {
     Check 'broken update into another folder: exit code 10' ($code -eq 10) "(exit $code)"
     Check 'broken update into another folder: previous installation runs again' ((Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200)
     Check 'broken update into another folder: service is back on the previous folder' ((Get-ServiceInfo 'Layerholm').PathName -like "*$new\layerholm-service.exe*") "($((Get-ServiceInfo 'Layerholm').PathName))"
+    Test-RolledBack $new
+    Test-Links $new
   }
+  Test-MovedFolder $new
   Invoke-Uninstall (Get-ItemProperty $UninstallKey).'Inno Setup: App Path'.TrimEnd('\')
   Check 'new folder: uninstall removes the service' (-not (Get-Service Layerholm -ErrorAction SilentlyContinue))
+}
+
+# After a rollback into the previous folder Windows remembers that folder and its choices; a second failure (as the update helper would start it,
+# into the running folder) goes back to app.old there
+function Test-RolledBack($Folder) {
+  $entry = Get-ItemProperty $UninstallKey
+  Check 'rolled back: Windows remembers the previous folder' ($entry.'Inno Setup: App Path'.TrimEnd('\') -eq $Folder) "($($entry.'Inno Setup: App Path'))"
+  $code = Invoke-Setup $BrokenSetup @('/LISTEN=local', "/DIR=`"$(Join-Path $script:OddRoot 'Dritter')`"")
+  $entry = Get-ItemProperty $UninstallKey
+  Check 'broken update with another scope: the previous scope is remembered' ($code -eq 10 -and $entry.'Inno Setup CodeFile: Erreichbar' -eq '0') "(exit $code, $($entry.'Inno Setup CodeFile: Erreichbar'))"
+  Check 'broken update with another scope: the firewall rule of the home network is back' ([bool](Get-Rule 'Layerholm (Heimnetz)'))
+  $code = Invoke-Setup $BrokenSetup @("/DIR=`"$Folder`"")
+  Check 'second failure after a folder change: the previous version of the running folder comes back' ($code -eq 10 -and
+    (Get-ServiceInfo 'Layerholm').PathName -like "*$Folder\layerholm-service.exe*" -and (Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200) "(exit $code)"
+}
+
+# After the rollback the start menu entries lead into the folder that runs again
+function Test-Links($Folder) {
+  $shell = New-Object -ComObject WScript.Shell
+  $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
+  $open = $shell.CreateShortcut("$menu\Layerholm.lnk").TargetPath
+  Check 'rolled back: the start menu entry leads into the previous folder' ($open -eq "$Folder\Layerholm.url") "($open)"
+  $back = $shell.CreateShortcut("$menu\Layerholm Vorige Fassung wiederherstellen.lnk").Arguments
+  Check 'rolled back: the entry for the previous version leads there too' ($back.Contains("$Folder\rollback-windows.ps1")) "($back)"
+}
+
+# Somebody moved the program folder and left a junction: the update through the real path is no change of the folder
+function Test-MovedFolder($Folder) {
+  $real = "$Folder echt"
+  Stop-Service Layerholm -Force
+  Move-Item -LiteralPath $Folder $real
+  New-Item -ItemType Junction -Path $Folder -Target $real | Out-Null
+  $code = Invoke-Setup $Setup @("/DIR=`"$real`"")
+  Check 'moved folder behind a junction: setup ends with 0, app answers' ($code -eq 0 -and (Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200) "(exit $code)"
+  Check 'moved folder behind a junction: the previous version is kept' (Test-Path -LiteralPath "$real\app.old\server.js")
+  if ($BrokenSetup) {
+    $code = Invoke-Setup $BrokenSetup @("/DIR=`"$real`"")
+    Check 'moved folder, broken update: exit code 10, app answers' ($code -eq 10 -and (Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200) "(exit $code)"
+  }
+  [IO.Directory]::Delete($Folder)
 }
 
 function Test-Gateway {
@@ -637,19 +681,31 @@ function Test-DataFolder {
   Check 'links in the data folder: files behind them unchanged' ((Get-Rights $target) -eq $before)
   Check 'links in the data folder: a file deep inside loses its own entry' (-not (Test-Ace (Get-Aces "$Data\printfiles\sub\planted.txt") 'S-1-1-0' 'Allow' ''))
   Check 'link of a normal user at the library: replaced by a real folder' ((Test-Path -LiteralPath "$Data\library") -and -not ((Get-Item -LiteralPath "$Data\library" -Force).Attributes -band [IO.FileAttributes]::ReparsePoint))
+  # a library an administrator moved with a symbolic link: stays, and the folder behind it keeps its rights
+  Stop-Service Layerholm -Force
+  Remove-Item -LiteralPath "$Data\library" -Recurse -Force
+  New-Item -ItemType SymbolicLink -Path "$Data\library" -Target $target | Out-Null
+  $before = (Get-Acl -LiteralPath $target).Sddl
+  $code = Invoke-Setup $Setup
+  Check 'library behind a link of an administrator: link stays, rights behind it unchanged' ($code -eq 0 -and (Get-Acl -LiteralPath $target).Sddl -eq $before -and
+    [bool]((Get-Item -LiteralPath "$Data\library" -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) "(exit $code)"
+  Stop-Service Layerholm -Force
+  [IO.Directory]::Delete("$Data\library")
   foreach ($link in "$Data\inner link", "$Data\printfiles\sub\inner link") { if (Test-Path -LiteralPath $link) { [IO.Directory]::Delete($link) } }
 }
 
 . (Join-Path $PSScriptRoot 'setup-check-gui.ps1')
+. (Join-Path $PSScriptRoot 'setup-check-helper.ps1')
+. (Join-Path $PSScriptRoot 'setup-check-https.ps1')
 
 # ---- run ----
 $blocks = [ordered]@{ fresh = 'Test-Fresh'; update = 'Test-Update'; rollback = 'Test-Rollback'; older = 'Test-Older'; scope = 'Test-Scope'
   folder = 'Test-Folder'; gateway = 'Test-Gateway'; planted = 'Test-Planted'; uninstall = 'Test-Uninstall'; legacy = 'Test-Legacy'
-  programrights = 'Test-ProgramRights'; datafolder = 'Test-DataFolder'; gui = 'Test-Gui' }
-# "-File" passes "a,b" as one text
+  programrights = 'Test-ProgramRights'; datafolder = 'Test-DataFolder'; https = 'Test-Https'; helper = 'Test-Helper'; gui = 'Test-Gui' }
+# "-File" passes "a,b" as one text. Chosen blocks run in the order they were given, a name that does not exist counts as failed.
 $chosen = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-foreach ($name in $blocks.Keys) {
-  if ($chosen.Count -and $name -notin $chosen) { continue }
+$order = if ($chosen.Count) { $chosen } else { @($blocks.Keys) }
+foreach ($name in $order) {
   if ($name -eq 'gui' -and -not $Gui) { Write-Output 'SKIP   gui: no -Gui'; continue }
   Write-Output "== $name"
   try { & $blocks[$name] } catch { $script:Failed++; Write-Output "FEHLER ${name}: stopped by an error: $($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))" }

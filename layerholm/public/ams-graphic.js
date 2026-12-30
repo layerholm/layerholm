@@ -121,7 +121,7 @@ function lvSvgSignature(svg) {
  */
 function lvProgressHtml(p) {
   if (printerIsPrintBusy(p)) {
-    return `<div class="small" data-css="margin:4px 0 8px">🖨 ${esc(p.state_label)}${p.percent != null ? ` · ${p.percent} %` : ''}
+    return `<div class="small" data-css="margin:4px 0 8px">${iconHtml('printer')} ${esc(p.state_label)}${p.percent != null ? ` · ${p.percent} %` : ''}
       ${p.remaining_min != null ? ` · noch ${pagesFmtDur(p.remaining_min * 60)}` : ''}${p.file ? ` · <span class="muted">${esc(p.title || p.file)}</span>` : ''}</div>`;
   }
   return p ? `<div class="small muted" data-css="margin:4px 0 8px">Drucker ${esc(p.state_label)}</div>` : '';
@@ -132,7 +132,10 @@ function lvProgressHtml(p) {
  * @returns {string} HTML
  */
 function lvSummaryHtml(warnCount) {
-  if (!warnCount) return '<p class="small muted" data-css="margin:6px 0 0">Alles passt zur App. Füllstand: Restgewicht aus der App, ohne Angabe dort der Schätzwert des AMS.</p>';
+  if (!warnCount) {
+    return '<p class="small muted" data-css="margin:6px 0 0">Alles passt zur App. Der Füllstand zeigt das Restgewicht aus der App. '
+      + 'Fehlt es dort, siehst du den Schätzwert des AMS.</p>';
+  }
   return `<p class="small bad-txt" data-css="margin:6px 0 0">⚠ ${warnCount} ${warnCount === 1
     ? 'Fach weicht' : 'Fächer weichen'} von der App ab. Antippen zeigt, was nicht passt.</p>`;
 }
@@ -253,13 +256,6 @@ function lvDrawUnits(live) {
   return gfx;
 }
 /**
- * rising heat waves above a drying unit
- * @param {number} x
- * @param {number} y
- * @returns {string} SVG
- */
-const lvHeatWaves = (x, y) => [0, 1, 2].map((i) => `<path d="M${x + i * 9} ${y + 14} q3 -3 0 -6 q-3 -3 0 -6" class="lv-heat" data-css="animation-delay:${i * 0.35}s"/>`).join('');
-/**
  * Remaining drying time as text ("1 h 05" or "40 min"), empty if not given.
  * @param {number|null|undefined} dryMin minutes
  * @returns {string}
@@ -287,7 +283,7 @@ function lvDrawUnit(live, gfx, b) {
       0)} W` : ''}</tspan>` : ''}</text>`);
   if (b.drying) {
     // if the AMS is drying, this affects all spools in it: heat waves above each spool
-    gfx.spools.push(`<g>${xs.filter((_, i) => !b.trays[i].empty).map((x) => lvHeatWaves(x - 9, y0 + 17)).join('')}</g>`);
+    gfx.spools.push(`<g>${xs.filter((_, i) => !b.trays[i].empty).map((x) => gfxHeat(x - 9, y0 + 17)).join('')}</g>`);
     if (narrow) gfx.texts.push(`<text x="${xs[0] + 42}" y="${y0 + 58}" class="lv-hottxt">trocknet</text>${left ? `<text x="${xs[0] + 42}" y="${y0 +
       72}" class="lv-hottxt">noch ${esc(left)}</text>` : ''}${b.power_w != null ? `<text x="${xs[0] + 42}" y="${y0 + 86}" class="lv-hottxt">${fmtNum(b.power_w,
         0)} W</text>` : ''}`);
@@ -493,16 +489,6 @@ function lvAssembleSvg(live, gfx) {
     ${gfx.base.join('')}${gfx.hot.join('')}${head.join('')}${gfx.spools.join('')}${gfx.texts.join('')}</svg>`;
 }
 /**
- * Error help (function "error_help"): link to the solution steps in the Bambu wiki (search for the code)
- * @param {{ code: string, text?: string }} h HMS message
- * @returns {string} HTML
- */
-function lvHmsHelpLink(h) {
-  if (!feat('error_help')) return '';
-  return ` <a href="https://duckduckgo.com/?q=${encodeURIComponent(`site:wiki.bambulab.com ${String(h.code).replace(/^HMS_/,
-    '')}`)}" target="_blank" rel="noopener" class="small">🛠 Lösung im Bambu-Wiki</a>`;
-}
-/**
  * Box with the printer's HMS messages (plain text, code, optionally a link to the solution).
  * @param {PrinterLive} l
  * @returns {string} HTML
@@ -511,7 +497,7 @@ function lvHmsHtml(l) {
   const list = printerHmsVisible(l, l.hms_info || []);
   if (!list.length) return '';
   return `<div class="info-box small hms-list" data-css="display:block;margin-top:8px">${list.map((h) => `<span class="hms-row">${printerHmsHideHtml(h, l)}⚠ ${h.text ? esc(
-    h.text) : 'Meldung ohne Text in Bambus Liste'} <span class="muted">(${esc(h.code)})</span>${printerHmsOwnHtml(h)}${lvHmsHelpLink(h)}</span>`).join('<br>')}</div>`;
+    h.text) : 'Meldung ohne Text in Bambus Liste'} <span class="muted">(${esc(h.code)})</span>${printerHmsOwnHtml(h)}${printerHmsHelpLink(h)}</span>`).join('<br>')}</div>`;
 }
 /**
  * Spools whose remainder according to the AMS deviates clearly from the app, with a button to adopt it.
@@ -534,7 +520,8 @@ function lvRemainDiffHtml(remainDiffs) {
  */
 function lvRfidHtml(rfidNew) {
   if (!rfidNew.length) return '';
-  return `<div class="small" data-css="margin-top:8px"><b>🔖 Bambu-Chip noch keiner Rolle zugeordnet</b>${rfidNew.map((d) => `<div class="item" data-css="padding:6px 0">
+  return `<div class="small" data-css="margin-top:8px"><b>${iconHtml('labels')} Bambu-Chip noch keiner Rolle zugeordnet</b>${
+    rfidNew.map((d) => `<div class="item" data-css="padding:6px 0">
       ${dot('', 'sm', d.t.color)}<span class="grow">${esc([d.t.type, d.t.name].filter(Boolean).join(' · '))} <span class="muted">· ${esc(
         d.where)}</span><div class="line2">Einmal zuordnen, danach erkennt die App die Rolle in jedem Fach selbst</div></span>
       <button type="button" class="btn sm" data-rfid-link="${esc(d.t.rfid)}">Zuordnen</button></div>`).join('')}</div>`;
@@ -547,7 +534,7 @@ function lvRfidHtml(rfidNew) {
  */
 function lvAmsPushHtml(amsPush, printer) {
   if (!amsPush.length) return '';
-  return `<div class="small" data-css="margin-top:8px"><b>⚙ Fach am Drucker einstellen</b>${amsPush.map((d) => `<div class="item" data-css="padding:6px 0">
+  return `<div class="small" data-css="margin-top:8px"><b>${iconHtml('gear')} Fach am Drucker einstellen</b>${amsPush.map((d) => `<div class="item" data-css="padding:6px 0">
       ${dot(d.s.color, 'sm', d.s.color_hex)}<span class="grow">${esc(stockSpoolTitle(d.s))} <span class="muted">· ${esc(d.where)}</span><div class="line2">Drucker: ${esc(
         d.now)}. Auf die Rolle aus der App einstellen?</div></span>
       <button type="button" class="btn sm" data-ams-set="${printer.id}" data-ams="${d.ams}" data-slot="${d.slot}" data-mat="${esc(d.s.material || '')}" data-col="${esc(
@@ -571,7 +558,7 @@ document.addEventListener('click', (e) => {
   if (!button) return;
   const d = button.dataset;
   formOpenModal({
-    title: 'Fach am Drucker einstellen', submitLabel: '⚙ An den Drucker schicken',
+    title: 'Fach am Drucker einstellen', submitLabel: 'An den Drucker schicken',
     body: lvAmsSetDialogHtml(d),
     /**
      * Send the chosen values to the printer's slot (only after confirmation).
@@ -632,7 +619,7 @@ function lvRfidPickItemHtml(s) {
             ''}${
             pill(
             s.status, SPOOL_STATUS)} ${r ? `${s.status === 'new' && s.remaining_g == null ? 'voll' : fmtNum(r.g, 0) + ' g'}` : ''} · ${s.here === 0
-              ? '<b>steckt laut App in diesem Fach</b>' : esc(s.location || 'ohne Lagerort')}</div></span></button>`;
+              ? '<b>steckt laut App in diesem Fach</b>' : esc(stockPlaceName(s) || 'ohne Lagerort')}</div></span></button>`;
 }
 /**
  * Content of the "assign Bambu spool" dialog: create new, matching candidates, other spools without chip.
@@ -646,7 +633,7 @@ function lvRfidDialogHtml(chip) {
       <button type="button" class="btn block" id="rfid-create" data-css="margin-bottom:8px">＋ Ist neu: als neue Rolle anlegen</button>
       <div class="card pick-list">${chip.candidates.map(lvRfidPickItemHtml).join('')
         || `<div class="empty">Keine Bambu-Rolle ohne Chip mit passendem Material.${others.length
-          ? ' Unten stehen alle anderen Rollen ohne Chip.' : ' Lege die Rolle erst an (z. B. über den Wareneingang), dann hier zuordnen.'}</div>`}</div>
+          ? ' Unten stehen alle anderen Rollen ohne Chip.' : ' Lege die Rolle erst an (z. B. über „Ware einbuchen“), dann hier zuordnen.'}</div>`}</div>
       ${others.length ? `<details data-css="margin-top:10px"${chip.candidates.length ? '' : ' open'}><summary class="small">Andere Rollen ohne Chip (${others.length})</summary>
         <div class="card pick-list" data-css="margin-top:6px">${others.map(lvRfidPickItemHtml).join('')}</div></details>` : ''}`;
 }
@@ -702,7 +689,8 @@ document.addEventListener('click', (e) => {
  * @returns {string} HTML
  */
 const lvHead0 = (l) => `<div class="ams-live-head"><b>${l && l.printer && l.printer.name ? esc(l.printer.name) : 'Drucker live'}</b> <span class="small">${printerStatusHtml(
-  l)}</span><button type="button" class="icon-btn" id="live-refresh" aria-label="Aktualisieren" title="Aktualisieren">↻</button></div>`;
+  l)}</span>${l && l.configured === false ? '' // nothing to fetch before the printer is set up
+  : '<button type="button" class="icon-btn" id="live-refresh" aria-label="Aktualisieren" title="Aktualisieren">↻</button>'}</div>`;
 
 // Spool seen at an angle from the side: back flange, winding (thickness by fill level) as a cylinder, front flange
 // with spokes (foreshortened in perspective). While the spool is printing, the spokes rotate.

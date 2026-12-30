@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { source, cut, guestPluralSource } from './browser-source.mjs';
+import { source, cut, guestHeadSource } from './browser-source.mjs';
 
 // ---------- d2fix ui ----------
 // Audit run 11, round 2, UI fix (ui2-1 to ui2-9 and the guest pages). Without a browser: the page functions run in a vm environment.
@@ -188,7 +188,7 @@ test('the rebuild page names every case in which the app rebuilds by itself, and
   const ctx = logEnvironment();
   const page = [ctx.rebuildAreaHtml({}, [], { auto: true, reserved: { reason: 'restored' } }), ctx.rebuildSwitchHtml({})].join(' ').replace(/\s+/g, ' ');
   for (const part of ['Er läuft von selbst nach dem Zurückspielen einer Sicherung (auch beim Umzug)', 'An: nach dem Zurückspielen einer Sicherung',
-    'die Pforte neu aufgesetzt wurde oder ihre Daten auf einem älteren Stand sind', 'vorgemerkt: Sicherung zurückgespielt']) assert.ok(page.includes(part), part);
+    'der Gast-Zugang neu aufgesetzt wurde oder seine Daten auf einem älteren Stand sind', 'vorgemerkt: Sicherung zurückgespielt']) assert.ok(page.includes(part), part);
 });
 
 test('ui3-1: „Neueste zuerst“ stimmt auch bei gleicher Zeit (die laufende Nummer entscheidet), „Älteste zuerst“ ebenso', () => {
@@ -314,7 +314,7 @@ async function guestLoad(answer) {
   const fetch = async (route) => ({ status: answer(route).status, text: async () => JSON.stringify(answer(route).data) });
   const ctx = vm.createContext({ document, fetch, JSON, console, URL: { createObjectURL: () => 'blob:x' }, Blob: class {}, Date, Object, Number, String, Array });
   vm.runInContext(`const GUEST_DIALECT_HEADERS = { 'X-Guest-Dialect': 'en2' };
-${guestPluralSource()}${read('layerholm/gateway/public/privacy-text.js')}
+${guestHeadSource()}${read('layerholm/gateway/public/privacy-text.js')}
 ${read('layerholm/gateway/public/guest.js')}`, ctx);
   await new Promise((r) => setTimeout(r, 20));
   return { app, ctx };
@@ -349,7 +349,7 @@ test('g17: „Meine Daten“ zeigt die Auskunft als lesbare Seite mit Zeiten in 
   const responsible = { workshop: 'Werkstatt Lindenhof', contact: 'a@b.de' };
   const gateway = { account: account, invitations: [{ name: 'Anna', active: 1, used_at: null }], sessions: [{ created_at: 1796872113, outside: true }], wishes: [wish],
     login_log: log, failed_attempts_counted: 2, note: 'Teil der Pforte.' };
-  const info = { kind: 'Auskunft nach Art. 15 DSGVO (Gast-Pforte)', created: '2026-12-10T10:00:00.000Z', responsible, retention: { delete_days: 30, ip_days: 7 },
+  const info = { kind: 'Auskunft nach Art. 15 DSGVO (Gast-Zugang)', created: '2026-12-10T10:00:00.000Z', responsible, retention: { delete_days: 30, ip_days: 7 },
     gateway, note: 'Die App kennt mehr.' };
   const { app, ctx } = await guestLoad(loggedOut);
   vm.runInContext('guestInfoPage', ctx)(info, element('p'));

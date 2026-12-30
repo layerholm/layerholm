@@ -56,7 +56,7 @@ async function deleteByClick(edge, page, { row, open }, guest, name, state) {
   await page.inPage('window.__asked = ""; window.confirm = (text) => { window.__asked = text; return true; };');
   await clickOn(edge, page, `${row(name)}.querySelector('[data-guest-admin-remove]')`);
   ok(await page.waitFor(`!${row(name)} && document.querySelector('#guest-admin-without')`), `${state}: the row is gone`);
-  ok((await page.inPage('window.__asked')).includes('sobald die wieder verbunden ist'), `${state}: the question names the gateway part`);
+  ok((await page.inPage('window.__asked')).includes('sobald er wieder verbunden ist'), `${state}: the question names the gateway part`);
   ok(!lineRead(app.data, 'SELECT 1 FROM users WHERE id = ?', guest.userId) && !lineRead(app.data, 'SELECT 1 FROM wishes WHERE user_id = ?', guest.userId),
     `${state}: account and wishes are deleted in the app`);
   ok(lineRead(app.data, 'SELECT app_part FROM gateway_deletion WHERE ext_id = ?', guest.userId)?.app_part === 0, `${state}: the command for the gateway waits`);

@@ -119,10 +119,10 @@ export function createWishImport({ db, notify, log, pickupOn: pickupAn = () => f
    */
   function create(w) {
     const u = db.prepare("SELECT id, name FROM users WHERE id = ? AND role = 'guest'").get(w.extId);
-    if (!u) { log(`Gast-Pforte: Wunsch ${w.ref} gehört zu keinem Gast-Konto der App (Nummer ${w.extId}), bitte den Gast über „Gäste“ einladen`); return null; }
+    if (!u) { log(`Gast-Zugang: Wunsch ${w.ref} gehört zu keinem Gast-Konto der App (Nummer ${w.extId}), bitte den Gast über „Gäste“ einladen`); return null; }
     const limit = wishLimitViolated(db, u.id);
     if (limit) {
-      log(`Gast-Pforte: Wunsch ${w.ref} nicht übernommen (Gast ${w.extId}: ${limit}). Die Pforte hält diese Grenzen selbst ein, das sieht nach einer fehlerhaften Pforte aus`);
+      log(`Gast-Zugang: Wunsch ${w.ref} nicht übernommen (Gast ${w.extId}: ${limit}). Der Gast-Zugang hält diese Grenzen selbst ein, das sieht nach einem Fehler dort aus`);
       return null;
     }
     // D11: the workshop determines the state, not the gateway; a new wish is always "new", even with a restored gateway.

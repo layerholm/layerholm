@@ -43,13 +43,13 @@ function friendProjectHtml(p) {
   const show = feat('progress') || feat('guest_link') || feat('what_costs') || overheadAllowed() || feat('per_person');
   if (!p.id || viewerOnly() || !show) return '';
   const choice = friendProgressOf(p);
-  return `<div class="section-title"><span>🤝 Für Freunde</span></div><div class="card card-pad"><div class="form-grid">
+  return `<div class="section-title"><span>${iconHtml('lend')} Für Freunde</span></div><div class="card card-pad"><div class="form-grid">
       <label class="field">Für wen?<input type="text" name="person" value="${esc(p.person || '')}" placeholder="Name"></label>
       ${feat('progress') ? `<label class="field">Fortschritt<select name="progress">${FRIEND_PROGRESS.map(([k, l]) => `<option value="${k}"${k === choice
         ? ' selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}</div>
     <div class="btn-row" data-css="margin-top:8px;flex-wrap:wrap">${salesGuestLinkButtonsHtml(/** @type {any} */ (p))}${
       whatCostsButtonHtml('id="pj-what-costs" data-leave')}${overheadAllowed()
-      ? '<button type="button" class="btn sm" id="pj-overhead" data-leave>💶 Unkostenbeitrag erhalten</button>' : ''}</div>
+      ? '<button type="button" class="btn sm" id="pj-overhead" data-leave>' + iconHtml('contribution') + ' Unkostenbeitrag erhalten</button>' : ''}</div>
     ${feat('guest_link') ? `<p class="muted small">${esc(FRIEND_STATE_LINK_HINT)}</p>` : ''}
     </div>`;
 }

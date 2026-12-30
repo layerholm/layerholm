@@ -11,7 +11,10 @@
 ;    {commonappdata}\Layerholm-Gateway (before 16.12.2026: "Layerholm-Pforte"), port 3100 open only for the home network (an HTTPS proxy belongs behind it), no instant scan (no clamd on Windows)
 ;  • opens the Windows firewall only for the home network (private network, own subnet), unless "nur auf diesem PC" is chosen on the page "Erreichbar":
 ;    then the service gets LAYERHOLM_BIND_DEFAULT=local (the app listens only on 127.0.0.1 and ::1) and there is no firewall rule. The app can change this later.
+;  • own HTTPS (page "HTTPS", off by default, https.iss): with the user's own certificate and key the app also listens on a second port
 ;  • puts "Layerholm" into the start menu (opens the app in the browser)
+;  • update helper (task "Update-Helfer einrichten", off by default): a scheduled task without a trigger that runs update-helper\run.mjs as SYSTEM. The app
+;    may start it, it then installs a newer release whose signature fits (update-helper\helper.mjs)
 ;  • Run again = update. Uninstalling leaves the data in place.
 
 #ifndef Stage
@@ -19,6 +22,10 @@
 #endif
 #ifndef AppVersion
   #define AppVersion "0.0.0"
+#endif
+; version line of the program (layerholm\VERSION, with the number of the release on that day); the update helper reads it from the file properties of the setup
+#ifndef VersionText
+  #define VersionText AppVersion
 #endif
 #ifndef OutDir
   #define OutDir "."
@@ -32,6 +39,7 @@ AppName=Layerholm
 AppVersion={#AppVersion}
 AppVerName=Layerholm {#AppVersion}
 AppPublisher=Layerholm
+VersionInfoProductTextVersion={#VersionText}
 DefaultDirName={autopf}\Layerholm
 DefaultGroupName=Layerholm
 DisableProgramGroupPage=yes
@@ -129,9 +137,14 @@ de.ConfirmDeleteSharedFile2=Das System meldet, dass kein Programm die folgende g
 
 [Tasks]
 Name: "desktop"; Description: "Verknüpfung auf dem Desktop"; Flags: unchecked
-Name: "pforte"; Description: "Gast-Pforte einrichten (Gäste schicken Druckwünsche und Dateien von außen; braucht danach einen HTTPS-Proxy und eine Freigabe im Router)"; Flags: unchecked
+Name: "pforte"; Description: "Gast-Zugang einrichten (Gäste schicken Druckwünsche und Dateien von außen; braucht danach einen HTTPS-Proxy und eine Freigabe im Router)"; Flags: unchecked
+Name: "updatehelper"; Description: "Update-Helfer einrichten (schaltet in der App „Updates auf Klick einspielen“ ein; tippst du dort auf „Jetzt installieren“, spielt er die neue Version ein; läuft mit allen Rechten)"; Flags: unchecked
 
 [Files]
+; certificate check of the page "HTTPS", only used while the setup runs; first, so that unpacking them is quick
+Source: "{#Stage}\runtime\node.exe"; DestName: "check-node.exe"; Flags: dontcopy
+Source: "{#Stage}\app\lib\http\tls-check.mjs"; Flags: dontcopy
+Source: "port-check.ps1"; Flags: dontcopy
 Source: "{#Stage}\app\*"; DestDir: "{app}\app"; Flags: recursesubdirs ignoreversion
 Source: "{#Stage}\runtime\*"; DestDir: "{app}\runtime"; Flags: recursesubdirs ignoreversion
 Source: "{#Stage}\layerholm-service.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: WriteServiceXml
@@ -145,6 +158,12 @@ Source: "{#Stage}\LICENSES-WINDOWS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "folder-rights.ps1"; Flags: dontcopy
 ; second service shell for the guest gateway (only with the task "Gast-Pforte einrichten"); the gateway itself lies in app\gateway (before R32 E1a: app\pforte)
 Source: "{#Stage}\layerholm-gateway-service.exe"; DestDir: "{app}"; Flags: ignoreversion; Tasks: pforte; AfterInstall: WriteGatewayXml
+
+; Update helper (only with the task "Update-Helfer einrichten"). It has its own node.exe: during an update started by the helper the one in runtime is replaced.
+; The setup then finds this one running too and renames it (HelperNodeAside); the helper removes the old one at its next start.
+Source: "update-helper\*"; DestDir: "{app}\update-helper"; Flags: ignoreversion; Tasks: updatehelper
+Source: "..\..\layerholm\helper\release-signers"; DestDir: "{app}\update-helper"; Flags: ignoreversion; Tasks: updatehelper
+Source: "{#Stage}\runtime\node.exe"; DestDir: "{app}\update-helper"; Flags: ignoreversion; Tasks: updatehelper; BeforeInstall: HelperNodeAside
 
 [INI]
 ; Start menu entry opens the app in the default browser
@@ -163,8 +182,11 @@ Name: "{autoprograms}\Layerholm Vorige Fassung wiederherstellen"; Filename: "{sy
 Filename: "{app}\layerholm-service.exe"; Parameters: "install"; Flags: runhidden waituntilterminated; StatusMsg: "Dienst einrichten …"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (Heimnetz)"""; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (Druckersuche)"""; Flags: runhidden
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (HTTPS Heimnetz)"""; Flags: runhidden; Check: HttpsRuleStale
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Layerholm (Heimnetz)"" dir=in action=allow protocol=TCP localport={code:GetPort} profile=private remoteip=localsubnet"; Flags: runhidden; StatusMsg: "Firewall fürs Heimnetz öffnen …"; Check: ScopeNetwork
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Layerholm (Druckersuche)"" dir=in action=allow protocol=UDP localport=2021,1990 profile=private remoteip=localsubnet program=""{app}\runtime\node.exe"""; Flags: runhidden; Check: ScopeNetwork
+; own HTTPS (page "HTTPS"), as narrow as the rule for the home network
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Layerholm (HTTPS Heimnetz)"" dir=in action=allow protocol=TCP localport={code:GetHttpsPort} profile=private remoteip=localsubnet"; Flags: runhidden; Check: HttpsRuleMissing
 ; Access to the data folder – as chosen on the setup page "Zugriff" (preselected at updates, a change works in
 ; both directions). By default all Windows users may read under C:\ProgramData – then every account on the PC
 ; (even a guest or child account) could copy the database with customers, invoices and stored passwords.
@@ -181,12 +203,12 @@ Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}"" /inheritance:r 
 ; Everything inside only now: it inherits the rights set on the folder itself above. Before the library rules, which it would undo.
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{tmp}\folder-rights.ps1"" -Mode reset -Path ""{code:GetDataDir}"""; Flags: runhidden waituntilterminated; Check: DataRecursive
 ; Library and print folder for everyone: models and sliced files are put there directly in Explorer – users (S-1-5-32-545) may read and write there
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /grant *S-1-5-32-545:(OI)(CI)M"; Flags: runhidden waituntilterminated; Check: AccessLibraryOpen
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:g *S-1-5-32-545"; Flags: runhidden waituntilterminated; Check: AccessLibraryClosed
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:g *S-1-5-32-545"; Flags: runhidden waituntilterminated; Check: AccessOpen
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /grant *S-1-5-32-545:(OI)(CI)M"; Flags: runhidden waituntilterminated; Check: AccessLibraryOpen
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:g *S-1-5-32-545"; Flags: runhidden waituntilterminated; Check: AccessLibraryClosed
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:g *S-1-5-32-545"; Flags: runhidden waituntilterminated; Check: AccessOpen
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /grant *S-1-5-32-545:(OI)(CI)M /L"; Flags: runhidden waituntilterminated; Check: AccessLibraryOpen
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:g *S-1-5-32-545 /L"; Flags: runhidden waituntilterminated; Check: AccessLibraryClosed
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:g *S-1-5-32-545 /L"; Flags: runhidden waituntilterminated; Check: AccessOpen
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /grant *S-1-5-32-545:(OI)(CI)M /L"; Flags: runhidden waituntilterminated; Check: AccessLibraryOpen
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:g *S-1-5-32-545 /L"; Flags: runhidden waituntilterminated; Check: AccessLibraryClosed
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:g *S-1-5-32-545 /L"; Flags: runhidden waituntilterminated; Check: AccessOpen
 ; Service runs as the restricted account "LocalService" (S-1-5-19), not as LocalSystem (external review 29.11., EXT-5):
 ; only data and log folders are writable for it. Program files stay read-only.
 ; a1b-7 (check run 10): write right only for the service SID "NT SERVICE\Layerholm" instead of for all services under LocalService. The account
@@ -201,7 +223,7 @@ Filename: "{sys}\icacls.exe"; Parameters: """{app}\logs"" /grant *S-1-5-19:(OI)(
 ; --- Guest gateway (M5): own service "LayerholmGateway" with the virtual service account "NT SERVICE\LayerholmGateway", only with the task "Gast-Pforte einrichten".
 ; No instant scan on Windows (no clamd, E5): the app checks guest files itself. If it failed (GatewayState = -1) the service is removed again
 ; and never started as LocalSystem. The gateway folder belongs to administrators and the service account; the app's data folder locks out the service account by a deny entry.
-Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "install"; Flags: runhidden waituntilterminated; StatusMsg: "Gast-Pforte einrichten …"; Tasks: pforte
+Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "install"; Flags: runhidden waituntilterminated; StatusMsg: "Gast-Zugang einrichten …"; Tasks: pforte
 ; Order (N2, security review 10.12.): 1. the gateway folder itself (link/junction or foreign owner: remove and create anew), 2. set owner and rights of the folder,
 ; so that no non-administrator can put files into it any more, 3. only then check the files (link or foreign owner: discard), 4. set owner and rights anew in the whole folder
 ; (folder-rights.ps1 -Mode reset: links are not entered). So no time window remains between check and rights.
@@ -215,23 +237,27 @@ Filename: "{sys}\icacls.exe"; Parameters: """{code:GetGatewayDir}"" /inheritance
 Filename: "{sys}\icacls.exe"; Parameters: """{app}\logs-gateway"" /grant ""NT SERVICE\LayerholmGateway:(OI)(CI)M"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
 ; An existing deny entry is removed before it is set: otherwise every update adds another identical entry (mwin case 2)
 Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}"" /remove:d ""NT SERVICE\LayerholmGateway"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"""; Flags: runhidden waituntilterminated; StatusMsg: "Datenordner für die Pforte sperren …"; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"""; Flags: runhidden waituntilterminated; StatusMsg: "Datenordner für den Gast-Zugang sperren …"; Tasks: pforte; Check: GatewayReady
 ; A direct allow (here for users on "library" and "printfiles") beats an inherited deny, and the service account is a member of users: hence the same deny directly there.
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:d ""NT SERVICE\LayerholmGateway"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:d ""NT SERVICE\LayerholmGateway"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /remove:d ""NT SERVICE\LayerholmGateway"" /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\library"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"" /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /remove:d ""NT SERVICE\LayerholmGateway"" /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\printfiles"" /deny ""NT SERVICE\LayerholmGateway:(OI)(CI)F"" /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayReady
 ; Key for the app: creates the gateway key file (only if it is missing) and copies it into the app's data folder (side effect in the check)
 Filename: "{sys}\cmd.exe"; Parameters: "/C exit 0"; Flags: runhidden; Tasks: pforte; Check: GatewayKeyReady
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\gateway-key.json"" /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F ""NT SERVICE\Layerholm:R"""; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayKeyExists and ServiceSidActive
-Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\gateway-key.json"" /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F *S-1-5-19:R"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayKeyExists and not ServiceSidActive
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\gateway-key.json"" /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F ""NT SERVICE\Layerholm:R"" /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayKeyExists and ServiceSidActive
+Filename: "{sys}\icacls.exe"; Parameters: """{code:GetDataDir}\gateway-key.json"" /inheritance:r /grant:r *S-1-5-18:F *S-1-5-32-544:F *S-1-5-19:R /L"; Flags: runhidden waituntilterminated; Tasks: pforte; Check: GatewayKeyExists and not ServiceSidActive
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm Gast-Pforte"""; Flags: runhidden; Tasks: pforte
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Layerholm Gast-Pforte"" dir=in action=allow protocol=TCP localport=3100 profile=private remoteip=localsubnet"; Flags: runhidden; StatusMsg: "Firewall für die Gast-Pforte öffnen …"; Tasks: pforte; Check: GatewayReady
-Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "start"; Flags: runhidden waituntilterminated; StatusMsg: "Gast-Pforte starten …"; Tasks: pforte; Check: GatewayReady
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Layerholm Gast-Pforte"" dir=in action=allow protocol=TCP localport=3100 profile=private remoteip=localsubnet"; Flags: runhidden; StatusMsg: "Firewall für den Gast-Zugang öffnen …"; Tasks: pforte; Check: GatewayReady
+Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "start"; Flags: runhidden waituntilterminated; StatusMsg: "Gast-Zugang starten …"; Tasks: pforte; Check: GatewayReady
+; Update helper: the task for it, or its removal when it is no longer chosen. After the service exists: the service gets the right to start the task.
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode install"; Flags: runhidden waituntilterminated; StatusMsg: "Update-Helfer einrichten …"; Tasks: updatehelper
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode remove"; Flags: runhidden waituntilterminated; Check: HelperNoLongerChosen
 Filename: "{app}\layerholm-service.exe"; Parameters: "start"; Flags: runhidden waituntilterminated; StatusMsg: "Layerholm starten …"
 Filename: "{app}\Layerholm.url"; Description: "Layerholm jetzt im Browser öffnen"; Flags: postinstall shellexec nowait skipifsilent; Check: BrowserCanOpen
 
 [UninstallRun]
+Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode remove"; Flags: runhidden waituntilterminated; RunOnceId: "UpdateHelferWeg"; Check: HelperThere
 Filename: "{app}\layerholm-pforte-dienst.exe"; Parameters: "stop"; Flags: runhidden waituntilterminated; RunOnceId: "PforteAltStop"; Check: GatewayExeOldExists
 Filename: "{app}\layerholm-pforte-dienst.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "PforteAltWeg"; Check: GatewayExeOldExists
 Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "stop"; Flags: runhidden waituntilterminated; RunOnceId: "PforteStop"; Check: GatewayExeExists
@@ -244,6 +270,7 @@ Filename: "{app}\layerholm-dienst.exe"; Parameters: "stop"; Flags: runhidden wai
 Filename: "{app}\layerholm-dienst.exe"; Parameters: "uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "DienstAltWeg"; Check: ServiceExeOldExists
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (Heimnetz)"""; Flags: runhidden; RunOnceId: "FwWeg"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (Druckersuche)"""; Flags: runhidden; RunOnceId: "FwWeg2"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Layerholm (HTTPS Heimnetz)"""; Flags: runhidden; RunOnceId: "FwHttpsWeg"
 
 [InstallDelete]
 ; until 18.12.2026 the two start menu entries had a dash in their names; the update removes the old files so that no duplicates remain
@@ -258,6 +285,9 @@ Type: files; Name: "{app}\layerholm-dienst.xml.vor-rueckweg"
 Type: files; Name: "{app}\LIZENZEN-WINDOWS.txt"
 
 [UninstallDelete]
+Type: files; Name: "{app}\update-helper\node-old.exe"
+Type: dirifempty; Name: "{app}\update-helper"
+Type: filesandordirs; Name: "{app}\update-state"
 Type: files; Name: "{app}\Layerholm.url"
 Type: files; Name: "{app}\layerholm-service.xml"
 Type: files; Name: "{app}\layerholm-service.xml.before-rollback"
@@ -303,6 +333,40 @@ const
   SCOPE_NETWORK = 0;
   SCOPE_LOCAL = 1;
 
+// entry of the installation in Windows (Inno Setup creates it at every installation)
+const
+  UNINSTALL_KEY = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E2B6C3A-9F7D-4C1E-B5A1-3D2F9C8E7A10}_is1';
+
+function FolderRights(Params: String): Integer;
+var Code: Integer;
+begin
+  ExtractTemporaryFile('folder-rights.ps1');
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\folder-rights.ps1') + '" ' + Params,
+    '', SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
+  Log('Ordner prüfen (' + Params + '): ' + IntToStr(Code));
+  Result := Code;
+end;
+
+// A path for the command line of the script: without a backslash at the end (it would swallow the closing quote)
+function Quoted(Path: String): String;
+begin
+  Result := Path;
+  while (Length(Result) > 0) and (Result[Length(Result)] = '\') do Delete(Result, Length(Result), 1);
+  Result := '"' + Result + '"';
+end;
+
+function XmlEsc(S: String): String;
+begin
+  Result := S;
+  StringChangeEx(Result, '&', '&amp;', True);
+  StringChangeEx(Result, '<', '&lt;', True);
+  StringChangeEx(Result, '>', '&gt;', True);
+  StringChangeEx(Result, '"', '&quot;', True);
+end;
+
+#include "https.iss"
+
 // data of the earlier Windows variant (start-windows.cmd) – it keeps being used
 function OldDataDir(): String;
 begin
@@ -341,7 +405,7 @@ begin
   ScopePage := CreateInputOptionPage(PortPage.ID, 'Erreichbar',
     'Wer darf Layerholm aufrufen?',
     'Du kannst das später in der App ändern: Einstellungen › Konto && Benutzer › Erreichbar. Danach musst du den Dienst neu starten.' + #13#10 +
-    'Die Gast-Pforte (Port 3100) bleibt in beiden Fällen im Heimnetz erreichbar.', True, False);
+    'Der Gast-Zugang (Port 3100) bleibt in beiden Fällen im Heimnetz erreichbar.', True, False);
   ScopePage.Add('Auf diesem PC und im Heimnetz. Handy, Tablet und andere Geräte im Heimnetz kommen an Layerholm heran. Das Setup öffnet dafür die Windows-Firewall.');
   ScopePage.Add('Nur auf diesem PC. Nur der Browser auf diesem Rechner kommt an Layerholm heran. Die Firewall bleibt zu.');
   ScopePage.SelectedValueIndex := StrToIntDef(GetPreviousData('Erreichbar', '0'), SCOPE_NETWORK);
@@ -349,7 +413,9 @@ begin
   if ExpandConstant('{param:LISTEN|}') = 'local' then ScopePage.SelectedValueIndex := SCOPE_LOCAL
   else if ExpandConstant('{param:LISTEN|}') = 'network' then ScopePage.SelectedValueIndex := SCOPE_NETWORK;
 
-  AccessPage := CreateInputOptionPage(ScopePage.ID, 'Zugriff auf den Datenordner',
+  HttpsPageCreate(ScopePage.ID);
+
+  AccessPage := CreateInputOptionPage(HttpsPage.ID, 'Zugriff auf den Datenordner',
     'Wer darf auf diesem PC in den Datenordner schauen?',
     'Im Datenordner liegen die Datenbank mit Kunden und Rechnungen sowie gespeicherte Passwörter (Mail, NAS). ' +
     'Die App selbst ist davon nicht betroffen: Du öffnest sie im Browser mit eigener Anmeldung.', True, False);
@@ -425,13 +491,12 @@ begin
   Result := SidState = 1;
 end;
 
-function GetDriveType(Root: String): Integer;
-external 'GetDriveTypeW@kernel32.dll stdcall';
-
 function NextButtonClick(CurPageID: Integer): Boolean;
 var P: Integer;
 begin
   Result := True;
+  // the silent run is checked in PrepareToInstall
+  if (CurPageID = HttpsPage.ID) and not WizardSilent then Result := HttpsPageOk();
   if CurPageID = PortPage.ID then begin
     P := StrToIntDef(Trim(PortPage.Values[0]), 0);
     if (P < 1024) or (P > 65535) then begin
@@ -616,17 +681,8 @@ begin
   SetPreviousData(PreviousDataKey, 'Port', GetPort(''));
   SetPreviousData(PreviousDataKey, 'Erreichbar', IntToStr(ScopePage.SelectedValueIndex));
   SetPreviousData(PreviousDataKey, 'Zugriff', IntToStr(AccessPage.SelectedValueIndex));
+  RegisterHttpsData(PreviousDataKey);
 end;
-
-function XmlEsc(S: String): String;
-begin
-  Result := S;
-  StringChangeEx(Result, '&', '&amp;', True);
-  StringChangeEx(Result, '<', '&lt;', True);
-  StringChangeEx(Result, '>', '&gt;', True);
-  StringChangeEx(Result, '"', '&quot;', True);
-end;
-
 
 // ---- Guest gateway (M5) ----
 var
@@ -648,9 +704,9 @@ var OldDir, NewDir: String;
 begin
   OldDir := ExpandConstant('{commonappdata}\Layerholm-Pforte'); NewDir := ExpandConstant('{commonappdata}\Layerholm-Gateway');
   if not DirExists(OldDir) then exit;
-  if DirExists(NewDir) then begin Log('Gast-Pforte: Layerholm-Pforte und Layerholm-Gateway liegen beide da; es gilt Layerholm-Gateway, Layerholm-Pforte bleibt unberührt'); exit; end;
-  if RenameFile(OldDir, NewDir) then Log('Gast-Pforte: Datenordner heißt jetzt ' + NewDir)
-  else Log('Gast-Pforte: Datenordner ' + OldDir + ' lässt sich nicht umbenennen; er bleibt in Gebrauch');
+  if DirExists(NewDir) then begin Log('Gast-Zugang: Layerholm-Pforte und Layerholm-Gateway liegen beide da; es gilt Layerholm-Gateway, Layerholm-Pforte bleibt unberührt'); exit; end;
+  if RenameFile(OldDir, NewDir) then Log('Gast-Zugang: Datenordner heißt jetzt ' + NewDir)
+  else Log('Gast-Zugang: Datenordner ' + OldDir + ' lässt sich nicht umbenennen; er bleibt in Gebrauch');
 end;
 
 // Rollback to a version whose gateway service (layerholm-pforte-dienst.xml) names "Layerholm-Pforte": the folder gets its old name back
@@ -661,8 +717,8 @@ begin
   if FileExists(Folder + '\gateway\server.js') or not FileExists(Folder + '\pforte\server.js') then exit;
   OldDir := ExpandConstant('{commonappdata}\Layerholm-Pforte'); NewDir := ExpandConstant('{commonappdata}\Layerholm-Gateway');
   if (not DirExists(NewDir)) or DirExists(OldDir) then exit;
-  if RenameFile(NewDir, OldDir) then Log('Gast-Pforte: Datenordner heißt wieder ' + OldDir)
-  else Log('Gast-Pforte: Datenordner ' + NewDir + ' lässt sich nicht zurückbenennen; die vorige Pforte findet ihre Daten nicht');
+  if RenameFile(NewDir, OldDir) then Log('Gast-Zugang: Datenordner heißt wieder ' + OldDir)
+  else Log('Gast-Zugang: Datenordner ' + NewDir + ' lässt sich nicht zurückbenennen; der vorige Gast-Zugang findet seine Daten nicht');
 end;
 
 function GatewayChosen(): Boolean;
@@ -698,7 +754,7 @@ begin
       if not Exec(Service, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
         Exec(ExpandConstant('{sys}\sc.exe'), 'delete LayerholmGateway', '', SW_HIDE, ewWaitUntilTerminated, Code);
     end;
-    Log('Gast-Pforte: virtuelles Dienstkonto, Stand ' + IntToStr(GatewayState) + ', Code ' + IntToStr(Code));
+    Log('Gast-Zugang: virtuelles Dienstkonto, Stand ' + IntToStr(GatewayState) + ', Code ' + IntToStr(Code));
   end;
   Result := GatewayState = 1;
 end;
@@ -724,13 +780,13 @@ begin
     Command := '/S /C "set "GATEWAY_DATA_DIR=' + GetGatewayDir('') + '" && "' + ExpandConstant('{app}\runtime\node.exe') + '" "' +
       ExpandConstant('{app}\app\gateway\server.js') + '" --create-key"';
     Exec(ExpandConstant('{sys}\cmd.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code);
-    Log('Gast-Pforte: Schlüssel anlegen, Code ' + IntToStr(Code));
+    Log('Gast-Zugang: Schlüssel anlegen, Code ' + IntToStr(Code));
   end;
   if FileExists(Source) then begin
     FileCopy(Source, GetDataDir('') + '\gateway-key.json', False);
     FileCopy(Source, GetDataDir('') + '\pforte-schluessel.json', False); // old name, so that the way back to the previous version finds the copy
   end
-  else Log('Gast-Pforte: Schlüsseldatei fehlt: ' + Source);
+  else Log('Gast-Zugang: Schlüsseldatei fehlt: ' + Source);
 end;
 
 // Service description of the gateway (like WriteServiceXml, with node --permission: the gateway may only read/write its program and its folder)
@@ -747,7 +803,7 @@ begin
     '<service>' + #13#10 +
     '  <id>LayerholmGateway</id>' + #13#10 +
     '  <name>Layerholm Gast-Pforte</name>' + #13#10 +
-    '  <description>Layerholm Gast-Pforte: nimmt Druckwünsche von Gästen entgegen (Gäste-Port 3100, intern 3101 nur lokal)</description>' + #13#10 +
+    '  <description>Layerholm Gast-Zugang: nimmt Druckwünsche von Gästen entgegen (Gäste-Port 3100, intern 3101 nur lokal)</description>' + #13#10 +
     '  <executable>%BASE%\runtime\node.exe</executable>' + #13#10 +
     '  <arguments>--disable-warning=ExperimentalWarning --permission "--allow-fs-read=%BASE%\app\gateway" "--allow-fs-read=' + XmlEsc(P) +
       '" "--allow-fs-write=' + XmlEsc(P) + '" "%BASE%\app\gateway\server.js"</arguments>' + #13#10 +
@@ -783,7 +839,7 @@ procedure GatewayShellRemove(Exe, Id: String);
 var Code: Integer;
 begin
   if FileExists(Exe) then begin
-    Log('Gast-Pforte anhalten und entfernen: ' + Exe);
+    Log('Gast-Zugang anhalten und entfernen: ' + Exe);
     Exec(Exe, 'stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Exec(Exe, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code);
   end else begin
@@ -825,7 +881,7 @@ begin
     Exec(Service, 'start', '', SW_HIDE, ewWaitUntilTerminated, Code)
   end else
     Exec(Service, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  Log('Gast-Pforte der bisherigen Fassung wieder eingerichtet (' + Id + ', Rückgabe ' + IntToStr(Code) + ')');
+  Log('Gast-Zugang der bisherigen Fassung wieder eingerichtet (' + Id + ', Rückgabe ' + IntToStr(Code) + ')');
 end;
 // ---- End of guest gateway ----
 
@@ -840,10 +896,12 @@ begin
     'Datenordner:' + NewLine + Space + Data + KeptMark(Data, GetPreviousData('Daten', '')) + NewLine + NewLine +
     'Port: ' + Port + KeptMark(Port, GetPreviousData('Port', '')) + NewLine +
     'Zugriff: ' + AccessText(AccessPage.SelectedValueIndex) + KeptMark(Acc, GetPreviousData('Zugriff', '')) + NewLine +
-    'Erreichbar: ' + ScopeText(ScopePage.SelectedValueIndex) + KeptMark(IntToStr(ScopePage.SelectedValueIndex), GetPreviousData('Erreichbar', ''));
+    'Erreichbar: ' + ScopeText(ScopePage.SelectedValueIndex) + KeptMark(IntToStr(ScopePage.SelectedValueIndex), GetPreviousData('Erreichbar', '')) +
+    HttpsReady(NewLine);
   if GatewayChosen() then
-    Result := Result + NewLine + NewLine + 'Gast-Pforte (Port 3100), Datenordner:' + NewLine + Space + GetGatewayDir('');
+    Result := Result + NewLine + NewLine + 'Gast-Zugang (Port 3100), Datenordner:' + NewLine + Space + GetGatewayDir('');
   if WizardIsTaskSelected('desktop') then Result := Result + NewLine + NewLine + 'Verknüpfung auf dem Desktop: ja';
+  if WizardIsTaskSelected('updatehelper') then Result := Result + NewLine + NewLine + 'Update-Helfer (Updates auf Klick in der App): ja';
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
@@ -854,8 +912,7 @@ end;
 // Program folder of the previous installation (entry that Inno Setup creates at every installation); empty = first installation
 function PreviousProgramFolder(): String;
 begin
-  if not RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E2B6C3A-9F7D-4C1E-B5A1-3D2F9C8E7A10}_is1',
-    'Inno Setup: App Path', Result) then Result := '';
+  if not RegQueryStringValue(HKLM, UNINSTALL_KEY, 'Inno Setup: App Path', Result) then Result := '';
   Result := RemoveBackslashUnlessRoot(Result);
 end;
 
@@ -892,32 +949,11 @@ begin
   end;
 end;
 
-var
-  ChangedFrom: String;   // previous program folder when this update moves to another one, empty = same folder
-  PreviousPort: String;  // port of the installation before this run (its service description still names it)
+#include "folder-change.iss"
 
 // ---- Folders: checks before the installation, rights of the program folder (folder-rights.ps1) ----
 var
   MovedAside: String; // a folder found before the first installation that no administrator owns; where it lies now, empty = none
-
-function FolderRights(Params: String): Integer;
-var Code: Integer;
-begin
-  ExtractTemporaryFile('folder-rights.ps1');
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-    '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + ExpandConstant('{tmp}\folder-rights.ps1') + '" ' + Params,
-    '', SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
-  Log('Ordner prüfen (' + Params + '): ' + IntToStr(Code));
-  Result := Code;
-end;
-
-// A path for the command line of the script: without a backslash at the end (it would swallow the closing quote)
-function Quoted(Path: String): String;
-begin
-  Result := Path;
-  while (Length(Result) > 0) and (Result[Length(Result)] = '\') do Delete(Result, Length(Result), 1);
-  Result := '"' + Result + '"';
-end;
 
 // Set owner and rights of everything inside the data folder? Not for a whole drive and not when data and program folder lie in each other.
 function DataRecursive(): Boolean;
@@ -941,6 +977,24 @@ begin
       'Wähle einen leeren oder neuen Ordner.'
   else if Code <> 0 then
     Result := 'Das Setup kann den Ordner ' + Folder + ' gerade nicht prüfen. Warte einen Moment und starte das Setup noch einmal, oder wähle einen anderen Ordner.';
+end;
+
+// The helper starts a program from the program folder as SYSTEM. Whoever may rename a folder above could put another program there.
+function CheckHelperFolder(): String;
+var Code: Integer;
+begin
+  Result := '';
+  if not WizardIsTaskSelected('updatehelper') then exit;
+  Code := FolderRights('-Mode parents -Path ' + Quoted(ExpandConstant('{app}')));
+  if Code = 4 then
+    Result := 'Der Ordner ' + ExpandConstant('{app}') + ' liegt hinter einer Verknüpfung. Dort kann das Setup nicht prüfen, wer ihn austauschen darf, ' +
+      'und richtet den Update-Helfer nicht ein. Wähle den echten Ordner oder nimm den Haken bei „Update-Helfer einrichten“ weg.'
+  else if (Code <> 0) and (Code <> 3) then
+    Result := 'Das Setup kann die Ordner über ' + ExpandConstant('{app}') + ' nicht prüfen. Ohne diese Prüfung richtet es den Update-Helfer nicht ein. ' +
+      'Wähle einen anderen Ordner oder nimm den Haken bei „Update-Helfer einrichten“ weg.';
+  if Code = 3 then
+    Result := 'Der Update-Helfer läuft mit allen Rechten. Den Ordner ' + ExpandConstant('{app}') + ' können aber auch andere Benutzer dieses PCs austauschen. ' +
+      'Wähle einen Ordner unter ' + ExpandConstant('{commonpf}') + ' oder nimm den Haken bei „Update-Helfer einrichten“ weg.';
 end;
 
 // A data folder the setup has not used before. The data folder of the existing installation is never checked, moved or refused.
@@ -1021,14 +1075,19 @@ begin
   Result := '';
   ChangedFrom := '';
   PreviousPort := GetPreviousData('Port', GetPort(''));
-  Old := PreviousProgramFolder();
+  Old := RunningFolder();
+  if Old = '' then Old := PreviousProgramFolder();
+  StateRemember();
   // before anything is stopped or removed: a refused folder leaves the installation as it is
   MovedAside := '';
+  HttpsNewChoice := HttpsChosenOnPurpose();
   Result := CheckProgramFolder(Old);
+  if Result = '' then Result := CheckHelperFolder();
+  if Result = '' then Result := HttpsInstallProblem();
   if Result = '' then Result := CheckDataFolder(Old);
   if Result <> '' then exit;
   if MovedAside <> '' then SuppressibleMsgBox(AsideText(), mbInformation, MB_OK, IDOK);
-  if (Old <> '') and (CompareText(Old, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) <> 0) then begin
+  if (Old <> '') and not SameFolder(Old, RemoveBackslashUnlessRoot(ExpandConstant('{app}'))) then begin
     Log('Programmordner wechselt: ' + Old + ' -> ' + ExpandConstant('{app}'));
     ChangedFrom := Old;
     ServiceRemove(Old);
@@ -1068,6 +1127,7 @@ begin
       '  <workingdirectory>%BASE%\app</workingdirectory>' + #13#10 +
       '  <env name="PORT" value="' + GetPort('') + '"/>' + #13#10 +
       BindEnv() +
+      HttpsEnv() +
       '  <env name="DATA_DIR" value="' + XmlEsc(D) + '"/>' + #13#10 +
       GatewayAppEnv() +
       '  <env name="PYTHONDONTWRITEBYTECODE" value="1"/>' + #13#10 +
@@ -1088,6 +1148,34 @@ begin
   end;
 end;
 
+// Update helper: are its files there? (Check for [UninstallRun])
+function HelperThere(): Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\update-helper\update-task.ps1'));
+end;
+
+// Set up earlier, not chosen any more: the task and what it wrote go. Its program files go in CurStepChanged.
+function HelperNoLongerChosen(): Boolean;
+begin
+  Result := HelperThere() and not WizardIsTaskSelected('updatehelper');
+end;
+
+// Not chosen, but a task is there (from another program folder)?
+function HelperTaskLeft(): Boolean;
+begin
+  Result := not WizardIsTaskSelected('updatehelper') and FileExists(ExpandConstant('{sys}\Tasks\Layerholm-Update'));
+end;
+
+// Before node.exe of the helper is copied: this setup may have been started by exactly that program. A running program cannot be replaced, but renamed.
+procedure HelperNodeAside();
+var Node, Aside: String;
+begin
+  Node := ExpandConstant('{app}\update-helper\node.exe'); Aside := ExpandConstant('{app}\update-helper\node-old.exe');
+  if not FileExists(Node) or DeleteFile(Node) then exit;
+  DeleteFile(Aside);
+  if not RenameFile(Node, Aside) then Log('node.exe des Update-Helfers lässt sich nicht umbenennen: ' + Node);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var ResultCode: Integer;
 begin
@@ -1100,7 +1188,7 @@ begin
     Exec(ExpandConstant('{sys}\cmd.exe'), '/C ping -n 6 127.0.0.1 >nul & rd "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewNoWait, ResultCode);
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
     SuppressibleMsgBox('Layerholm ist entfernt. Deine Daten (Datenbank, Sicherungen, Modelle) liegen weiterhin im Datenordner ' +
-      'und werden bei einer neuen Installation wieder benutzt. Hattest du die Gast-Pforte eingerichtet, liegen die Daten deiner Gäste ' +
+      'und werden bei einer neuen Installation wieder benutzt. Hattest du den Gast-Zugang eingerichtet, liegen die Daten deiner Gäste ' +
       'in C:\ProgramData\Layerholm-Gateway. Wenn du die Daten nicht mehr brauchst, lösche die Ordner von Hand. ' +
       'Für Layerholm-Gateway brauchst du Administratorrechte.',
       mbInformation, MB_OK, IDOK);
@@ -1188,13 +1276,19 @@ begin
   Result := Code;
 end;
 
+// The port that answers after a rollback: with the previous settings the previous one, otherwise the one this setup has written
+function PreviousOrNewPort(): String;
+begin
+  if (ChangedFrom <> '') or RolledToBefore then Result := PreviousPort else Result := GetPort('');
+end;
+
 // The new version does not start: stop the service, rename the previous version (app.old) back, start the service.
 // If the previous version does not know the new names, the data from before the update goes back first (NamesBack); if that fails,
 // nothing is swapped, the new version is started again and stays installed.
 // Return: 0 = no previous version there (first installation), 1 = rolled back and running, 2 = rolled back, but does not run either,
 // 3 = not rolled back because the old data could not be restored
 function VersionRollBack(): Integer;
-var Folder, Old, Service: String; Code: Integer;
+var Folder, Old, Service: String; Code: Integer; Restored: Boolean;
 begin
   Result := 0;
   // the update moved the program folder: the previous version is untouched in its old folder, its service only has to come back.
@@ -1206,6 +1300,7 @@ begin
     Exec(ExpandConstant('{app}\layerholm-service.exe'), 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code);
     GatewayDirBack(ChangedFrom + '\app');
     ServiceRestore(ChangedFrom);
+    SettingsBack(ChangedFrom);
     if HealthCheckOn('http://127.0.0.1:' + PreviousPort + '/health') then Result := 1 else Result := 2;
     Log('Rückroll abgeschlossen, Ergebnis ' + IntToStr(Result));
     exit;
@@ -1227,17 +1322,15 @@ begin
   if not RenameFile(Old, Folder) then begin Log('Rückroll gescheitert: ' + Old + ' lässt sich nicht umbenennen'); Result := 2; exit; end;
   AppBackedUp := False;
   OlderBack();
+  Restored := ServiceXmlBack();
   Exec(Service, 'start', '', SW_HIDE, ewWaitUntilTerminated, Code);
   GatewayDirBack(Folder);
-  GatewayServiceReinstall(Folder);
-  if ServiceHealthy() then Result := 1 else Result := 2;
+  // a gateway that was only set up in this run does not come with the previous settings
+  if Restored and not BeforeGateway then FirewallRun('delete rule name="Layerholm Gast-Pforte"')
+  else GatewayServiceReinstall(Folder);
+  if Restored then SettingsBack(ExpandConstant('{app}'));
+  if HealthCheckOn('http://127.0.0.1:' + PreviousOrNewPort() + '/health') then Result := 1 else Result := 2;
   Log('Rückroll abgeschlossen, Ergebnis ' + IntToStr(Result));
-end;
-
-// After a rollback into the old folder the old service description (old port) counts, otherwise this setup has written the new one
-function PreviousOrNewPort(): String;
-begin
-  if ChangedFrom <> '' then Result := PreviousPort else Result := GetPort('');
 end;
 
 // Addition to the message after a rollback: the data went back too
@@ -1356,7 +1449,7 @@ procedure AddFinishedFolders();
 var Text: String;
 begin
   Text := 'Datenordner: ' + GetDataDir('');
-  if GatewayChosen() then Text := Text + #13#10 + 'Datenordner der Gast-Pforte: ' + GetGatewayDir('');
+  if GatewayChosen() then Text := Text + #13#10 + 'Datenordner des Gast-Zugangs: ' + GetGatewayDir('');
   AddFinishedText(Text);
 end;
 
@@ -1435,6 +1528,12 @@ begin
       SaveStringToFile(GetDataDir('') + '\listen-reset.flag', 'Setup chose the scope on purpose.', False);
       Log('Erreichbar bewusst gewählt: App-Einstellung wird beim Start zurückgesetzt');
     end;
+    // likewise HTTPS (httpsResetApply)
+    if HttpsNewChoice then begin
+      ForceDirectories(GetDataDir(''));
+      SaveStringToFile(GetDataDir('') + '\https-reset.flag', 'Setup chose HTTPS on purpose.', False);
+      Log('HTTPS bewusst gewählt: App-Einstellung wird beim Start zurückgesetzt');
+    end;
     ForceDirectories(ExpandConstant('{app}\app'));
     SaveStringToFile(ExpandConstant('{app}\app\.setup-running'), 'Setup kopiert gerade. Bleibt diese Datei, wurde das Setup abgebrochen.', False);
   end;
@@ -1472,14 +1571,20 @@ begin
       exit;
     end;
     TidyPreviousVersions();
+    if HelperNoLongerChosen() then DelTree(ExpandConstant('{app}\update-helper'), True, True, True);
+    // chosen earlier in another program folder: its task would go on starting the program there. Only now, after a rollback the old folder needs it
+    if HelperTaskLeft() then begin
+      if not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "Layerholm-Update" /F', '', SW_HIDE, ewWaitUntilTerminated, Back) then Back := -1;
+      Log('Aufgabe des Update-Helfers aus dem früheren Ordner entfernt, Rückgabe ' + IntToStr(Back));
+    end;
   end;
   // Guest gateway: does it run? An error does not roll back the app (it works without the gateway too), it is only reported.
   if (CurStep = ssDone) and GatewayChosen() then begin
     if GatewayState <> 1 then
-      SuppressibleMsgBox('Die Gast-Pforte konnte nicht eingerichtet werden (das virtuelle Dienstkonto ließ sich nicht setzen). Layerholm läuft ohne sie. ' +
+      SuppressibleMsgBox('Der Gast-Zugang konnte nicht eingerichtet werden (das virtuelle Dienstkonto ließ sich nicht setzen). Layerholm läuft ohne ihn. ' +
         'Das Setup-Protokoll (/LOG) nennt den Grund.', mbError, MB_OK, IDOK)
     else if not HealthCheckOn('http://127.0.0.1:3100/health') then
-      SuppressibleMsgBox('Die Gast-Pforte startet nicht. Layerholm läuft ohne sie. Die Meldungen des Dienstes stehen in ' +
+      SuppressibleMsgBox('Der Gast-Zugang startet nicht. Layerholm läuft ohne ihn. Die Meldungen des Dienstes stehen in ' +
         ExpandConstant('{app}\logs-gateway') + '.', mbError, MB_OK, IDOK);
   end;
   if (CurStep = ssDone) and not WizardSilent and ScopeNetwork() and NetworkPublic() then

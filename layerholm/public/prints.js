@@ -24,8 +24,8 @@ const printsPrintResult = (p) => (p.success ? (p.flawed ? 'flawed' : 'good') : p
  * @returns {string} HTML
  */
 const printsResultPill = (p) => {
-  if (p.review === 2) return '<span class="pill new">🖨 läuft</span>';
-  if (p.review === 1) return `<span class="pill opened">⭐ bewerten</span>${p.success ? '' : ' <span class="pill empty">abgebrochen</span>'}`;
+  if (p.review === 2) return '<span class="pill new">' + iconHtml('printer') + ' läuft</span>';
+  if (p.review === 1) return `<span class="pill opened">${iconHtml('wishes')} bewerten</span>${p.success ? '' : ' <span class="pill empty">abgebrochen</span>'}`;
   const r = printsPrintResult(p);
   if (r === 'good') return '';
   const reason = p.fail_reason ? ` · ${esc(p.fail_reason)}` : '';
@@ -50,6 +50,8 @@ if (printsUi.pj === undefined) printsUi.pj = '';
 if (printsUi.r === undefined) printsUi.r = ''; // star filter: '' = all, '3' to '5' = at least that many
 if (printsUi.mat === undefined) printsUi.mat = ''; // words from material and color, e.g. "PETG White"
 if (printsUi.dr === undefined) printsUi.dr = ''; // printer filter: '' = all, printer ID or 'none' (without printer)
+if (printsUi.q === undefined) printsUi.q = ''; // words from the name of a print or its project
+let printsRun = 0, printsTyped = 0; // the newest drawing of the page wins; the pause after typing
 let printsShowPrinter = false; // more than one printer: show the printer name per row and the "printer" select
 // Page-wise: the server calculates the key figures and groups, the list arrives in pages of PRINTS_PAGE_SIZE prints
 const PRINTS_PAGE_SIZE = 100;
@@ -90,7 +92,7 @@ function printsPrinterFromLink(qs) {
  */
 function printsCheckPrinter(stats) {
   const used = (stats.printers || []).filter((x) => x.id != null);
-  printsShowPrinter = (state.printers || []).length > 1 || used.length > 1;
+  printsShowPrinter = printersReal(state.printers).length > 1 || used.length > 1;
   const known = printsUi.dr === 'none' ? (stats.printers || []).some((x) => x.id == null) : used.some((x) => String(x.id) === String(printsUi.dr));
   if (!printsUi.dr || (printsShowPrinter && known)) return false;
   printsUi.dr = '';
@@ -106,7 +108,8 @@ function printsPrinterChipsHtml(stats) {
   if (!printsShowPrinter) return '';
   /** One chip; on = currently chosen. @type {(key: string, label: string) => string} */
   const chip = (key, label) => `<button type="button" class="chip${String(printsUi.dr) === key ? ' on' : ''}" data-ddr="${esc(key)}">${label}</button>`;
-  const items = (stats.printers || []).map((x) => (x.id == null ? ['none', `ohne Drucker ${x.n}`] : [String(x.id), `🖨 ${esc(x.name || `Drucker ${x.id}`)} ${x.n}`]));
+  const items = (stats.printers || []).map((x) => (x.id == null ? ['none', `ohne Drucker ${x.n}`] : [String(x.id), `${iconHtml('printer')} ${esc(x.name || `Drucker ${x.id}`)} ${
+    x.n}`]));
   const all = [['', 'Alle Drucker'], ...items];
   // Chips in one row; if the row no longer fits, printsPrinterMatching shows the select list instead
   return `<div class="chips" id="d-printer" aria-label="Drucker" data-css="flex-wrap:nowrap;overflow:hidden">${all.map(([k, l]) => chip(k, l)).join('')}</div>
@@ -138,6 +141,7 @@ function printsWirePrinter(change) {
   $$('[data-ddr]', view).forEach((b) => b.addEventListener('click', () => setDr(b.dataset.ddr)));
   $('#d-printer-sel')?.addEventListener('change', (e) => setDr(/** @type {HTMLSelectElement} */ (e.target).value));
   printsPrinterMatching();
+  foldWire(PRINTS_FILTERS, printsPrinterMatching); // a folded row has no width: chips or list is decided once it shows
 }
 /**
  * Returns a function that makes every print in an area clickable (opens the details; each row only once).
@@ -161,6 +165,7 @@ function printsPickWirer(loaded, projects, plates) {
 async function printsRender(qs) {
   printsPrinterFromLink(qs);
   routerSetTitle('Drucke');
+  const run = ++printsRun, at = location.hash;
   const [stats, pending, projects, plates] = await Promise.all([api('GET', `prints/stats?${printsQuery()}`),
     api('GET', `prints?review=1&limit=${PRINTS_PENDING_LIMIT}`), api('GET', 'projects?fields=pick'), api('GET', 'plates')]);
   if (printsDropMissingProject(projects) || printsCheckPrinter(stats)) return printsRender();
@@ -171,17 +176,22 @@ async function printsRender(qs) {
   const reloadLimit = Math.min(PRINTS_MAX_RELOAD, Math.max(PRINTS_PAGE_SIZE, printsKeep));
   const list = printsUi.view === 'project' ? [] : keep(await api('GET', `prints?${printsQuery({ limit: reloadLimit, offset: 0 })}`));
   const openGroups = await printsLoadOpenGroups(stats, keep);
-  routerSetTopinfo('');
+  if (run !== printsRun || location.hash !== at) return; // typed on, or gone to another page meanwhile
   const shownTotal = printsUi.f === 'ok' ? stats.ok : printsUi.f === 'bad' ? stats.bad : stats.count;
   // running prints and ones to rate always on top (independent of the filter)
   pending.sort((a, b) => b.review - a.review || b.id - a.id);
-  view.innerHTML = printsPageHtml({ pending, stats, projects, list, openGroups, shownTotal });
-  printerNav();
+  printsDraw({ pending, stats, projects, list, openGroups, shownTotal });
   const wirePick = printsPickWirer(loaded, projects, plates);
   printsWireMore(list, keep, shownTotal, wirePick);
   printsWireFilters();
   wirePick(view);
   await printsOpenPrintFromQr(loaded, projects, plates);
+}
+/** Show the loaded page; the cursor stays in the search field. @param {Parameters<typeof printsPageHtml>[0]} data @returns {void} */
+function printsDraw(data) {
+  routerSetTopinfo('');
+  pagesKeepTyping(() => { view.innerHTML = printsPageHtml(data); });
+  printerNav();
 }
 /**
  * Opened via QR /D/<id> (parts label): show this print in detail right away.
@@ -204,7 +214,7 @@ async function printsOpenPrintFromQr(loaded, projects, plates) {
  */
 const printsQuery = (extra = {}) => new URLSearchParams({ ...(printsUi.pj ? { pj: printsUi.pj } : {}), ...(printsUi.dr ? { dr: printsUi.dr } : {}),
   ...(feat('print_rating') && printsUi.r ? { r: printsUi.r } : {}), ...(feat('print_rating') && printsUi.mat ? { mat: printsUi.mat } : {}),
-  ...(printsUi.f !== 'all' ? { f: printsUi.f } : {}), ...extra }).toString();
+  ...(printsUi.f !== 'all' ? { f: printsUi.f } : {}), ...(printsUi.q.trim() ? { q: printsUi.q.trim() } : {}), ...extra }).toString();
 /** Remember the settings of the "Prints" page. @returns {void} */
 const printsSaveUi = () => store.set('printsUi', printsUi);
 /**
@@ -244,8 +254,9 @@ function printsRowHtml(p, showProject = true) {
         ${printsThumbHtml(p)}
         <span class="file-dots">${p.items.map((i) => `<i data-css="background:${cssCol(pagesSolidColor(i))}"></i>`).join('')}</span>
         <span class="grow"><b>${esc(p.name).replace(/([_.])/g, '$1<wbr>')}</b> ${printsResultPill(p)}
-          <div class="line2">${printsStarsHtml(p)}${fmtDate(p.date)} · ${pagesFmtDur(p.duration_s)} · ${fmtNum(p.grams, 1)} g${showProject && p.project_name ? ` · 📁 ${esc(
-            p.project_name)}` : ''}${printsShowPrinter && p.printer_name ? ` · 🖨 ${esc(p.printer_name)}` : ''}${printsPlateText(p.plate_name)}</div></span>
+          <div class="line2">${printsStarsHtml(p)}${fmtDate(p.date)} · ${pagesFmtDur(p.duration_s)} · ${fmtNum(p.grams, 1)} g${showProject && p.project_name ? ` · ${
+            iconHtml('projects')} ${esc(
+            p.project_name)}` : ''}${printsShowPrinter && p.printer_name ? ` · ${iconHtml('printer')} ${esc(p.printer_name)}` : ''}${printsPlateText(p.plate_name)}</div></span>
         <span class="price-box"><span class="price">${fmtEur(p.cost_total)}</span>${p.sale ? `<small class="muted">VK ${fmtEur(p.sale_price)}</small>` : ''}</span>
       </button>`;
 }
@@ -262,13 +273,14 @@ function printsGroupHtml(gr, pjById, openGroups) {
   const isOpen = !!printsUi.open[k];
   const prints = openGroups.get(k) || [];
   const items = isOpen ? `<div class="items">${k && pj
-    ? `<div class="group-tools"><button class="linkbtn" data-pjedit="${k}">💶 Preisvorschlag & Projekt bearbeiten</button></div>` : ''}${prints.map((p) => printsRowHtml(p,
+    ? `<div class="group-tools"><button class="linkbtn" data-pjedit="${k}">${iconHtml('costs')} Preisvorschlag & Projekt bearbeiten</button></div>` : ''}${
+      prints.map((p) => printsRowHtml(p,
       false)).join('')}${gr.n > prints.length
         ? `<div class="muted small" data-css="padding:8px 12px">… ${gr.n - prints.length} ältere: in der Liste mit Projektfilter weiterblättern</div>` : ''}</div>` : '';
   return `
         <div class="card group">
           <button class="group-head" data-pjg="${k}" aria-expanded="${isOpen}">
-            <span data-css="font-size:1.3rem">${k ? '📁' : '·'}</span>
+            <span data-css="font-size:1.3rem">${k ? iconHtml('projects') : '·'}</span>
             <span class="grow"><div class="name">${k ? esc(pj ? pj.name : gr.project_name || 'Projekt') : 'Ohne Projekt'}${pj && pj.closed
               ? ' <span class="pill">abgeschlossen</span>' : ''}</div>
               <div class="sub">${gr.n} ${gr.n === 1 ? 'Druck' : 'Drucke'} · ${pagesFmtDur(gr.duration_s)} · ${fmtNum(gr.grams, 1)} g${gr.bad
@@ -303,7 +315,7 @@ function printsPendingHtml(pending) {
   const record = open.length ? `<p class="muted small" data-css="margin:0 2px 6px">${count} zu bewerten: antippen, Rollen prüfen und
     Ergebnis wählen.</p>` : '';
   // each heading counts exactly the rows under it: running prints are not to be rated yet
-  return printsPendingGroupHtml('⭐ Zu bewerten', open, record) + printsPendingGroupHtml('🖨 Läuft', running, '');
+  return printsPendingGroupHtml(iconHtml('wishes') + ' Zu bewerten', open, record) + printsPendingGroupHtml(iconHtml('printer') + ' Läuft', running, '');
 }
 /** One heading with its count and its rows; nothing without rows. @param {string} title @param {PrintRow[]} rows @param {string} note @returns {string} HTML */
 function printsPendingGroupHtml(title, rows, note) {
@@ -311,12 +323,17 @@ function printsPendingGroupHtml(title, rows, note) {
   return `<div class="section-title" data-css="margin-top:0"><span>${title}</span><span>${rows.length}</span></div>${note}
       <div class="card" data-css="margin-bottom:12px;border-color:var(--accent, #2a9d8f)">${rows.map((p) => printsRowHtml(p)).join('')}</div>`;
 }
+/** Name of the block with the filters (folds.js). */
+const PRINTS_FILTERS = 'd-filters';
+/** How many filters behind the button are set; the search field stays in sight and does not count. @returns {number} */
+const printsFiltersSet = () => [printsUi.pj, printsUi.dr, printsUi.r, printsUi.f === 'all' ? '' : printsUi.f].filter(Boolean).length;
 /** Filter by stars and material (only with the "rate prints" feature). @returns {string} HTML */
 function printsRatingFilterHtml() {
-  if (!feat('print_rating')) return '';
+  if (!feat('print_rating')) return `<div class="filters filt-search">${foldBtnHtml(PRINTS_FILTERS, printsFiltersSet())}</div>`;
   const opts = PRINTS_MIN_STARS.map(([v, l]) => `<option value="${v}"${String(printsUi.r) === v ? ' selected' : ''}>${l}</option>`).join('');
-  return `<div class="filters" data-css="margin-top:8px"><select id="d-rating" aria-label="Sterne">${opts}</select>
-    <input type="search" id="d-mat" placeholder="Material, Farbe" maxlength="60" value="${esc(printsUi.mat)}" aria-label="Material und Farbe"></div>`;
+  return `<div class="filters filt-search" data-css="margin-top:8px"><select id="d-rating" aria-label="Sterne">${opts}</select>
+    <input type="search" id="d-mat" placeholder="Material, Farbe" maxlength="60" value="${esc(printsUi.mat)}" aria-label="Material und Farbe">${
+    foldBtnHtml(PRINTS_FILTERS, printsFiltersSet())}</div>`;
 }
 /** Field „Bewertung“ in the dialog of a print. @param {PrintRow} p @returns {string} HTML */
 function printsRatingFieldHtml(p) {
@@ -324,6 +341,29 @@ function printsRatingFieldHtml(p) {
   const opts = PRINTS_STAR_CHOICES.map((n) => `<option value="${n}"${(p.rating || 0) === n ? ' selected' : ''}>${n ? `${printsStars(n)} (${n})`
     : 'nicht bewertet'}</option>`).join('');
   return `<label class="field full">Bewertung<select name="rating">${opts}</select></label>`;
+}
+/** Search by name above the filters, once the list is long. @param {PrintStats} stats @returns {string} HTML */
+function printsSearchHtml(stats) {
+  const all = (stats.printers || []).reduce((sum, x) => sum + x.n, 0);
+  return all >= SETTINGS_LIST_SEARCH_FROM || printsUi.q ? `<input type="search" id="d-q" placeholder="Suchen (Name, Projekt)" aria-label="Drucke suchen" maxlength="60"
+    value="${esc(printsUi.q)}" data-css="width:100%;margin-bottom:8px">` : '';
+}
+/** View, project, result, stars with search and printer: the filters of the page. @param {PrintStats} stats @param {Project[]} projects @returns {string} HTML */
+function printsFiltersHtml(stats, projects) {
+  const chips = [['all', `Alle ${stats.count}`], ['ok', `Gelungen ${stats.ok}`], ['bad', `Fehldrucke ${stats.bad}`]].map(([k, l]) => `<button class="chip${
+    printsUi.f === k ? ' on' : ''}" data-df="${k}">${l}</button>`).join('');
+  const options = projects.map((x) => `<option value="${x.id}"${String(x.id) === String(printsUi.pj) ? ' selected' : ''}>📁 ${esc(x.name)}</option>`).join('');
+  return `<div class="${foldClass(PRINTS_FILTERS)}" id="${PRINTS_FILTERS}">
+    <div class="filters" data-css="margin-bottom:8px">
+      <span class="seg"><button type="button" data-dv="list" class="${printsUi.view === 'list' ? 'on' : ''}">Liste</button><button type="button" data-dv="project"
+        class="${printsUi.view === 'project' ? 'on' : ''}">Nach Projekt</button></span>
+      <select id="d-pj" aria-label="Projekt"><option value="">Alle Projekte</option>${options}<option value="none"${printsUi.pj === 'none' ? ' selected'
+        : ''}>ohne Projekt</option></select>
+    </div>
+    <div class="chips wrap">${chips}</div>
+    ${printsRatingFilterHtml()}
+    <div>${printsPrinterChipsHtml(stats)}</div>
+  </div>`;
 }
 /**
  * Whole page „Drucke“: open prints, key figures, filter, list or groups.
@@ -333,8 +373,6 @@ function printsRatingFieldHtml(p) {
 function printsPageHtml({ pending, stats, projects, list, openGroups, shownTotal }) {
   const pjById = new Map(projects.map((x) => [x.id, x]));
   const groups = () => stats.groups.map((gr) => printsGroupHtml(gr, pjById, openGroups)).join('') || printsEmptyHtml('Keine Drucke.');
-  const filterChips = [['all', `Alle ${stats.count}`], ['ok', `Gelungen ${stats.ok}`], ['bad', `Fehldrucke ${stats.bad}`]].map(([k, l]) => `<button class="chip${printsUi.f === k
-    ? ' on' : ''}" data-df="${k}">${l}</button>`).join('');
   return `
     ${printsPendingHtml(pending)}
     <div class="stats-row">
@@ -343,16 +381,8 @@ function printsPageHtml({ pending, stats, projects, list, openGroups, shownTotal
       <div class="stat"><b class="${stats.bad ? 'bad-txt' : ''}">${
         stats.count > (stats.unrated || 0) ? Math.round((stats.bad / (stats.count - (stats.unrated || 0))) * 100) : 0} %</b><span>Fehldrucke</span></div>
     </div>
-    <div class="filters" data-css="margin-bottom:8px">
-      <span class="seg"><button type="button" data-dv="list" class="${printsUi.view === 'list'
-        ? 'on' : ''}">Liste</button><button type="button" data-dv="project" class="${printsUi.view === 'project' ? 'on' : ''}">Nach Projekt</button></span>
-      <select id="d-pj" aria-label="Projekt"><option value="">Alle Projekte</option>${projects.map((x) => `<option value="${x.id}"${String(x.id) ===
-        String(printsUi.pj) ? ' selected' : ''}>📁 ${esc(
-        x.name)}</option>`).join('')}<option value="none"${printsUi.pj === 'none' ? ' selected' : ''}>ohne Projekt</option></select>
-    </div>
-    <div class="chips wrap">${filterChips}</div>
-    ${printsRatingFilterHtml()}
-    ${printsPrinterChipsHtml(stats)}
+    ${printsSearchHtml(stats)}
+    ${printsFiltersHtml(stats, projects)}
     ${printsUi.view === 'project' ? groups() : printsListHtml(list, shownTotal)}`;
 }
 /**
@@ -379,12 +409,19 @@ function printsWireMore(list, keep, shownTotal, wirePick) {
 }
 /** Show all prints again: every filter off, also the printer in the address. @returns {void} */
 function printsResetFilters() {
-  Object.assign(printsUi, { pj: '', dr: '', r: '', mat: '', f: 'all' });
+  Object.assign(printsUi, { pj: '', dr: '', r: '', mat: '', q: '', f: 'all' });
   history.replaceState(null, '', '#printer?t=history');
+}
+/** The search field: draw again after a short pause in typing. @param {(apply: () => void) => void} change @returns {void} */
+function printsWireSearch(change) {
+  $('#d-q')?.addEventListener('input', (e) => {
+    printsUi.q = /** @type {HTMLInputElement} */ (e.target).value;
+    clearTimeout(printsTyped);
+    printsTyped = setTimeout(() => change(() => {}), PAGES_SEARCH_DELAY_MS);
+  });
 }
 /** Wires up filter, view, project selection, groups and „Preisvorschlag & Projekt bearbeiten“. @returns {void} */
 function printsWireFilters() {
-  // Filter change: load again from the first page
   /** Change the filter, remember it and show the list again from the first page. */
   const change = (apply) => {
     apply();
@@ -397,6 +434,7 @@ function printsWireFilters() {
   // Choose printer: carry the address along so the filter can be shared as a link (printer history page with printer=<id>)
   printsWirePrinter(change);
   $('[data-resetfilter]', view)?.addEventListener('click', () => change(printsResetFilters));
+  printsWireSearch(change);
   $('#d-rating')?.addEventListener('change', (e) => change(() => { printsUi.r = /** @type {HTMLInputElement} */ (e.target).value; }));
   $('#d-mat')?.addEventListener('change', (e) => change(() => { printsUi.mat = /** @type {HTMLInputElement} */ (e.target).value.trim(); }));
   $('#d-pj').addEventListener('change', (e) => change(() => { printsUi.pj = /** @type {HTMLInputElement} */ (e.target).value; }));
@@ -405,7 +443,6 @@ function printsWireFilters() {
     if (printsUi.open[k]) delete printsUi.open[k]; else printsUi.open[k] = true;
     printsSaveUi(); printsRender();
   }));
-  // load only this project (not all projects with totals)
   $$('[data-pjedit]', view).forEach((b) => b.addEventListener('click', () => { projectOpen(Number(b.dataset.pjedit), printsRender).catch(fail); }));
 }
 let printsQs = null;
@@ -437,7 +474,8 @@ async function printsPrintDetail(p, projects, plates) {
     /** Delete the print after confirmation, optionally refunding the filament. */
     onDelete: async () => {
       const restore = inputEl('#modal [name=restore]').checked;
-      if (!confirm(`Druck „${p.name}“ löschen?${restore ? ' Das Filament wird zurückgebucht.' : ''} Der Druck liegt 30 Tage im Papierkorb.`)) return false;
+      const inStock = prodaDeleteHint($('#pd-stock'));
+      if (!confirm(`Druck „${p.name}“ löschen?${restore ? ' Das Filament wird zurückgebucht.' : ''}${inStock} Der Druck liegt 30 Tage im Papierkorb.`)) return false;
       const r = await api('DELETE', `prints/${p.id}${restore ? '?restore=1' : ''}`);
       printsRender(); undoToast('Druck gelöscht', r, printsRender);
       return true;
@@ -445,10 +483,25 @@ async function printsPrintDetail(p, projects, plates) {
   });
   printsPrintDetailLoadEvents(p);
   pfWishWire('pd', selectionField('#modal [name=project_id]'));
-  $$('#modal [data-pd-hid]').forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); formTouched(); }));
+  spoolPickWire($$('#modal [data-pi-spool], #modal [name="add_spool"]'), spools, () => Number(selectionField('#modal [name="printer_id"]')?.value) || p.printer_id);
+  printsPrintDetailWireHotends(p, hotends);
   $('#pd-label')?.addEventListener('click', () => cardPrintPartLabels([p.id]));
   $('#pd-trace')?.addEventListener('click', () => { formModal.close(); printStatsTraceDialog(p.id); });
   printsPrintDetailWireReason();
+  prodaMount($('#pd-stock'), { printId: p.id, isPartial: () => selectionField('#modal [name=result]').value === 'partial' }).catch(fail);
+}
+/** Nozzles in the detail dialog: a tap chooses; another printer brings its own nozzles to the front. @param {PrintRow} p @param {any[]} hotends @returns {void} */
+function printsPrintDetailWireHotends(p, hotends) {
+  /** The buttons on the page now. @returns {void} */
+  const wire = () => $$('#modal [data-pd-hid]').forEach((b) => b.addEventListener('click', () => { b.classList.toggle('on'); formTouched(); }));
+  wire();
+  const printer = selectionField('#modal [name="printer_id"]');
+  printer?.addEventListener('change', () => {
+    const field = $('#pd-hotends')?.closest('.field');
+    if (!field) return;
+    field.outerHTML = printsPrintDetailHotendsHtml({ ...p, printer_id: Number(printer.value) || null, hotend_ids: printsPrintDetailHotendIds() }, hotends);
+    wire();
+  });
 }
 /** Reason select in the detail dialog: "+ New reason …" shows the input field. @returns {void} */
 function printsPrintDetailWireReason() {
@@ -470,15 +523,16 @@ function printsPrintDetailSpoolOptions(spools, currentId) {
     .map((s) => `<option value="${s.id}"${s.id === currentId ? ' selected' : ''}>${esc(pfSpoolLabel(s))}</option>`).join('');
 }
 /**
- * The select of a booked position. A roll that is gone (deleted or without a number) stays its own entry, preselected: the window
- * never picks another roll by itself.
+ * The select of a booked position. A roll that is gone stays its own entry, preselected: the window never picks another roll by itself.
+ * Without a number there never was one (imported print).
  * @param {PrintRow['items'][number]} item booked position
  * @param {Spool[]} spools
  * @returns {string} HTML
  */
 function printsItemSpoolSelectHtml(item, spools) {
   const known = spools.some((s) => s.id === item.spool_id);
-  const gone = known ? '' : `<option value="${item.spool_id ?? ''}" selected>gelöschte Rolle${item.label ? `: ${esc(item.label)}` : ''}</option>`;
+  const what = item.spool_id == null ? 'keine Rolle' : 'gelöschte Rolle';
+  const gone = known ? '' : `<option value="${item.spool_id ?? ''}" selected>${what}${item.label ? `: ${esc(item.label)}` : ''}</option>`;
   return `<select aria-label="Rolle" data-pi-spool="${item.id}" data-orig="${item.spool_id ?? ''}">${gone}${printsPrintDetailSpoolOptions(spools,
     item.spool_id)}</select>`;
 }
@@ -489,10 +543,10 @@ function printsItemSpoolSelectHtml(item, spools) {
  */
 function printsPrintDetailMediaHtml(p) {
   const reviewNote = p.review === 2
-    ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">🖨 <b>Läuft.</b> Die App hat das Filament beim Start gebucht (laut Datei). Bei
+    ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">${iconHtml('printer')} <b>Läuft.</b> Die App hat das Filament beim Start gebucht (laut Datei). Bei
       Abbruch passt sie die Menge an; am Ende ergänzt sie echte Zeit, Strom und ein Foto.</div>`
     : p.review === 1
-      ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">⭐ <b>Bewerten:</b> Rollen prüfen (falsche hier ändern), Ergebnis wählen,
+      ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">${iconHtml('wishes')} <b>Bewerten:</b> Rollen prüfen (falsche hier ändern), Ergebnis wählen,
         Speichern.</div>` : '';
   return `
       ${reviewNote}
@@ -506,8 +560,8 @@ function printsPrintDetailMediaHtml(p) {
       ${p.timelapse ? `<video src="/api/prints/${p.id}/timelapse" controls playsinline preload="metadata" data-css="width:100%;border-radius:8px;margin-bottom:8px"></video>` : ''}
       <div id="pd-events"></div>
       ${feat('part_label') || feat('part_traceback') ? `<div class="btn-row" data-css="margin-bottom:8px">${feat('part_label')
-        ? '<button type="button" class="btn sm" id="pd-label" data-leave>🏷 Etikett fürs Teil</button>' : ''}${feat('part_traceback')
-          ? '<button type="button" class="btn sm" id="pd-trace" data-leave>🔎 Rückverfolgung</button>' : ''}</div>` : ''}`;
+        ? '<button type="button" class="btn sm" id="pd-label" data-leave>' + iconHtml('labels') + ' Etikett fürs Teil</button>' : ''}${feat('part_traceback')
+          ? '<button type="button" class="btn sm" id="pd-trace" data-leave>' + iconHtml('search') + ' Rückverfolgung</button>' : ''}</div>` : ''}`;
 }
 /**
  * Booked filament positions with spool select and grams for rebooking.
@@ -525,9 +579,10 @@ function printsPrintDetailItemsHtml(p, spools) {
             ${printsItemSpoolSelectHtml(i, spools)}
             <span class="pi-g"><input type="text" inputmode="decimal" aria-label="Verbrauch in Gramm"
               data-pi-g="${i.id}" data-orig="${i.grams}" value="${esc(String(i.grams).replace('.', ','))}"> g · ${fmtEur(
-              i.cost)}</span>${printsWasEmptyHtml(i)}
+              i.cost)}</span>${wasteFieldsHtml(i)}${printsWasEmptyHtml(i)}
           </span>
         </div>`).join('') || '<div class="empty small">Kein Filament gebucht</div>'}</div>
+      ${wastePrintHtml(p)}
       <p class="muted small" data-css="margin:4px 2px 10px">Beim Speichern bucht die App die Menge auf die alte Rolle zurück, belastet die neue und berechnet die Kosten neu.</p>
       ${viewerOnly() ? '' : printsAddItemHtml(spools)}`;
 }
@@ -565,7 +620,7 @@ function printsPrintDetailCostHtml(p) {
   return `
       <table class="tbl">
         ${row('Material', p.cost_material)}
-        ${row('Abschreibung Drucker', p.cost_depreciation)}${row('Verbrauchsmaterial', p.cost_consumables)}${row(p.energy_wh > 0 ? `Strom <span class="muted small">${fmtNum(
+        ${row('Anteil Druckerpreis', p.cost_depreciation)}${row('Verbrauchsmaterial', p.cost_consumables)}${row(p.energy_wh > 0 ? `Strom <span class="muted small">${fmtNum(
           p.energy_wh / 1000, 2)} kWh gemessen</span>` : 'Strom', p.cost_power)}
         ${p.cost_parts ? row('Kleinteile', p.cost_parts) : ''}
         ${p.cost_markup ? row('Fehldruck-Aufschlag', p.cost_markup) : ''}
@@ -573,7 +628,7 @@ function printsPrintDetailCostHtml(p) {
           parts: p.cost_parts, markup: p.cost_markup }).filter(([name]) => name === 'Sonstiges').map(([name, eur]) => row(name, eur)).join('')}
         <tr><td><b>Summe</b></td><td><b>${fmtEur(p.cost_total)}</b></td></tr>
         ${p.sale ? `<tr><td>Verkaufspreis <span class="muted small">+ ${fmtNum(p.margin_pct, 2)} % Marge</span></td><td><b>${fmtEur(p.sale_price)}</b></td></tr>` : ''}
-      </table>${unpricedSpoolsHtml(p.items, UNPRICED_BOOKED)}`;
+      </table>${unpricedSpoolsHtml(p.items, UNPRICED_BOOKED)}${p.sale && typeof licenseBox === 'function' ? licenseBox({ print: p.id }) : ''}`;
 }
 /**
  * "For whom?" field with suggestions (only with the "per_person" feature).
@@ -599,7 +654,7 @@ function printsPurposeFieldHtml(p) {
 }
 /** Printer of a recorded print, only with several printers. A printer that is retired stays selectable. @param {PrintRow} p @returns {string} HTML */
 function printsPrinterFieldHtml(p) {
-  const printers = state.printers || [];
+  const printers = printersShown(state.printers, p.printer_id);
   if (printers.length < 2) return '';
   return `<label class="field full">Drucker<select name="printer_id">${p.printer_id ? '' : '<option value="">unbekannt</option>'}${printers.map((x) => `<option value="${
     x.id}"${x.id === p.printer_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${formPrinterKept(p.printer_id)}</select></label>`;
@@ -609,6 +664,13 @@ const printsFormResult = (p) => (p.unrated ? '' : printsPrintResult(p));
 /** Result select of the detail window. @param {PrintRow} p @returns {string} HTML */
 const printsResultFieldHtml = (p) => `<label class="field">Ergebnis<select name="result">${p.unrated ? '<option value="" selected>–</option>' : ''}${PRINTS_RESULTS
   .map(([v, l]) => `<option value="${v}"${printsFormResult(p) === v ? ' selected' : ''}>${l}</option>`).join('')}</select>${p.unrated ? PF_UNSEEN_HINT : ''}</label>`;
+/** Print time in hours and minutes, as when recording; the whole minutes of the stored seconds. @param {number} s @returns {string} HTML */
+function printsDurationFieldHtml(s) {
+  const whole = printsWholeMinutes(s) / PRINTS_SECONDS_PER_MINUTE, per = PRINTS_SECONDS_PER_MINUTE;
+  return `<div class="field">Druckzeit<span class="hexrow"><input type="number" name="hours" min="0" inputmode="numeric" value="${Math.floor(whole / per)}"
+    aria-label="Stunden"><span class="unit">h</span><input type="number" name="minutes" min="0" max="59" inputmode="numeric" value="${whole % per}"
+    aria-label="Minuten"><span class="unit">min</span></span></div>`;
+}
 /**
  * Form fields of the detail dialog (name, purpose, date, result, plate, project, note …).
  * @param {PrintRow} p
@@ -627,7 +689,7 @@ function printsPrintDetailFieldsHtml(p, reasons, projects, plates, hotendsHtml =
         ${printsPurposeFieldHtml(p)}
         <label class="field">Datum<input type="date" name="date" value="${esc(p.date)}"${dateAttrs()}></label>
         ${printsPrinterFieldHtml(p)}
-        <label class="field">Druckzeit (Minuten)<input type="number" name="minutes" value="${Math.round(p.duration_s / 60)}" inputmode="numeric"></label>
+        ${printsDurationFieldHtml(p.duration_s)}
         ${printsResultFieldHtml(p)}
         <label class="field">Grund<select name="fail_reason"><option value="">–</option>${reasonList.map((r) => `<option${p.fail_reason === r ? ' selected' : ''}>${esc(
           r)}</option>`).join('')}<option value="__new">+ Neuer Grund …</option></select>
@@ -656,7 +718,7 @@ function printsPrintDetailFieldsHtml(p, reasons, projects, plates, hotendsHtml =
  */
 function printsPrintDetailHtml(p, spools, reasons, projects, plates, hotends = [], wishes = []) {
   return `${printsPrintDetailMediaHtml(p)}${printsPrintDetailItemsHtml(p, spools)}${printsPrintDetailCostHtml(p)}${printsPrintDetailFieldsHtml(p, reasons, projects, plates,
-    printsPrintDetailHotendsHtml(p, hotends), pfWishFieldHtml(wishes, 'pd'))}`;
+    printsPrintDetailHotendsHtml(p, hotends), pfWishFieldHtml(wishes, 'pd') + prodaBoxHtml('pd'))}`;
 }
 /**
  * Hotend select in the detail dialog: correct a wrongly chosen nozzle afterwards (wear and abrasive warning
@@ -668,12 +730,11 @@ function printsPrintDetailHtml(p, spools, reasons, projects, plates, hotends = [
  */
 function printsPrintDetailHotendsHtml(p, hotends) {
   const chosen = p.hotend_ids || [];
-  const choices = [...pfHotendChoices(hotends), ...hotends.filter((h) => chosen.includes(h.id) && !pfHotendChoices(hotends).includes(h))];
   // installed ones with a place in the printer (left/right, tool n, changer slot) – see pfHotendChipText
-  const chips = choices.map((h) => `<button type="button" class="chip${chosen.includes(h.id) ? ' on' : ''}" data-pd-hid="${h.id}">${esc(pfHotendChipText(h))}</button>`)
-    .join('') + printsGoneHotendsHtml(chosen, hotends);
+  const chips = pfHotendChipsHtml(hotends, p.printer_id ?? null, chosen, 'data-pd-hid') + printsGoneHotendsHtml(chosen, hotends);
   return `<div class="field full">Hotends <small class="muted">(für Verschleiß und Abrasiv-Warnung)</small>
-    <div class="chips wrap" id="pd-hotends">${chips || '<span class="muted small">Keine Hotends erfasst</span>'}</div></div>`;
+    <div class="chips wrap" id="pd-hotends">${chips || '<span class="muted small">Keine Hotends erfasst</span>'}</div>${
+      pfHotendSideHtml(hotends, p.printer_id ?? null)}</div>`;
 }
 /**
  * A deleted hotend stays chosen: saving would otherwise drop it from the print.
@@ -706,6 +767,8 @@ function printsPrintDetailChangedItems() {
  */
 async function printsPrintDetailSave(p, d, form) {
   if (!d.result) { toast('Wähle zuerst das Ergebnis.'); return false; }
+  const stockBox = $('#pd-stock'), stock = prodaRead(stockBox);
+  if (stock === false) return false;
   const items = printsPrintDetailChangedItems(), added = items && printsAddedItem();
   if (!items || !added) return false;
   // Print wish chosen: the print goes into the wish's project (costs per wish); printed only with the "done" checkbox
@@ -714,8 +777,10 @@ async function printsPrintDetailSave(p, d, form) {
   if (!body) return false;
   if (wish) body.project_id = await pfWishProject(wish);
   const r = Object.keys(body).length ? await api('PUT', `prints/${p.id}`, body) : {};
+  if (stock && prodaChanged(stockBox, stock) && await prodaStill(stockBox, p.id)) await api('PUT', `products/print/${p.id}`, { rows: stock });
   toast(items.length ? `Gespeichert · Filament umgebucht${r.emptied && r.emptied.length ? ` · ${r.emptied.map((e) => e.label).join(', ')} leer?` : ''}` : 'Gespeichert');
   await pfWishDoneReport(wish, done, d.result);
+  if (body.result) void reprintAsk(p.id); // lost parts: back into the queue? (reprint.js)
   printsRender();
   if (added.spool_id) printsOfferUndo(p.id, added);
 }
@@ -723,7 +788,8 @@ async function printsPrintDetailSave(p, d, form) {
 function printsPrintDetailFields(d) {
   const failReason = (d.fail_reason === '__new' ? String(d.fail_reason_new || '').trim() : d.fail_reason) || null;
   return { ...(d.printer_id ? { printer_id: Number(d.printer_id) } : {}),
-    name: d.name, sale: d.sale === '1', date: d.date, duration_s: (Number(d.minutes) || 0) * 60, result: d.result,
+    name: d.name, sale: d.sale === '1', date: d.date, duration_s: ((Number(d.hours) || 0) * PRINTS_SECONDS_PER_MINUTE + (Number(d.minutes) || 0)) * PRINTS_SECONDS_PER_MINUTE,
+    result: d.result,
     ...(d.rating !== undefined ? { rating: Number(d.rating) || null } : {}), fail_reason: failReason, parts_ok: d.parts_ok, parts_total: d.parts_total,
     plate_id: d.plate_id || null, project_id: d.project_id || null, notes: d.notes, ...('person' in d ? { person: d.person } : {}) };
 }
@@ -755,7 +821,8 @@ async function printsPrintDetailBody(p, d, items, added, form) {
   const seen = { ...p, result: printsFormResult(p), duration_s: printsWholeMinutes(p.duration_s), hotend_ids: [...(p.hotend_ids || [])].sort() };
   const edit = await formChangesCheck(form, { build: printsPrintDetailFields, seen, load: () => printsPrintDetailCurrent(p.id), force: p.review === 1 ? ['result'] : [] });
   if (!edit) return null;
-  return { ...edit.body, ...printsPrintDetailHotendChange(p), ...(all.length ? { items: all } : {}) };
+  const waste = wasteChanged();
+  return { ...edit.body, ...printsPrintDetailHotendChange(p), ...(all.length ? { items: all } : {}), ...(waste.length ? { waste } : {}) };
 }
 /** Timeline from the printer (start, pauses, messages, end) – collapsed, with a notice for messages @param {PrintRow} p @returns {void} */
 function printsPrintDetailLoadEvents(p) {
@@ -764,7 +831,7 @@ function printsPrintDetailLoadEvents(p) {
     if (!box || !ev.length) return;
     const issues = ev.some((e) => ['warn', 'pause', 'fail'].includes(e.kind));
     box.innerHTML = `<details class="job-ev" data-css="margin-bottom:10px"${issues
-      ? ' open' : ''}><summary class="small"><b>🕒 Verlauf vom Drucker</b> <span class="muted">(${ev.length})</span>${issues
+      ? ' open' : ''}><summary class="small"><b>${iconHtml('clock')} Verlauf vom Drucker</b> <span class="muted">(${ev.length})</span>${issues
         ? ' <span class="warn-txt">⚠ mit Meldungen</span>' : ''}</summary>${printerJobEventsHtml(ev)}</details>`;
   }).catch(() => {}); // without a history the area stays empty
 }

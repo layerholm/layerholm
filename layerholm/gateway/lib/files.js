@@ -18,7 +18,6 @@ import { getOwn } from './wish-data.js';
 import { GUEST_CHANGEABLE } from './wish-states.js';
 import { cutText } from './cut-text.js';
 
-const CONCURRENT_MAX = 4;
 const MB = 1048576;
 const IDLE_MS = 60000;
 const FILE_ID_FORM = /^[0-9a-f]{16}$/;
@@ -215,7 +214,7 @@ export function createFiles({ db, config, nowSec, scanner = null, log = () => {}
     if (e.status === 'found') {
       virusFound(db, account.kid, e.signature, now);
       log('file_virus', { account: account.kid });
-      throw new RequestError(422, 'In der Datei steckt Schadsoftware. Die Pforte hat sie nicht gespeichert.', { virus: true });
+      throw new RequestError(422, 'In der Datei steckt Schadsoftware. Der Gast-Zugang hat sie nicht gespeichert.', { virus: true });
     }
     log('scan_error', { reason: e.reason || 'unknown' });
     if (config.clamdStrict) throw new RequestError(503, 'Die Virenprüfung ist gerade nicht möglich. Versuche es später noch einmal.');
@@ -228,7 +227,7 @@ export function createFiles({ db, config, nowSec, scanner = null, log = () => {}
    */
   const put = (/** @type {any} */ account, /** @type {string|null} */ ref, /** @type {Record<string, any>} */ f) => {
     // Emergency lock during the upload: store nothing, the temp file is dropped in the upload step
-    if (emergencyLocked(db)) throw new RequestError(503, 'Die Pforte ist vorübergehend geschlossen. Die Datei wurde nicht gespeichert.');
+    if (emergencyLocked(db)) throw new RequestError(503, 'Der Gast-Zugang ist vorübergehend geschlossen. Die Datei wurde nicht gespeichert.');
     const id = newId();
     fs.renameSync(f.temp, pathFrom(id));
     /** @type {string[]} */

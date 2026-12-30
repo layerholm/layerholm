@@ -3,6 +3,8 @@
 import { decidesPickup, wishesWaiting } from '../guests/wish-attention.js';
 import { lowLimit } from '../util/util.js';
 import { openOutcomeSql } from '../db/open-print.js';
+import { productStock } from '../inventory/product-stock.js';
+import { varietyLabel } from '../inventory/varieties.js';
 /** At most this many entries per tile */
 export const MAX_PER_TILE = 5;
 /** A spool counts as nearly empty below this many grams unless the notification settings say otherwise */
@@ -23,6 +25,7 @@ const SECONDS_PER_HOUR = 3600, TENTH = 10, CENTS = 100;
  * @property {() => string} today local date YYYY-MM-DD
  * @property {(date: string, days: number) => string} addDays
  * @property {(k: string) => boolean} [featOn]
+ * @property {(me: any) => Record<string, any>} [waiting] the list „Wartet auf dich“ (lib/core/waiting.js)
  */
 
 /**
@@ -35,20 +38,19 @@ export function createTileLoaders(deps) {
   /** Nearly empty spools, fewest grams first. @returns {Record<string, any>} */
   function lowSpools() {
     const limit = Number(notifyConfig().low_g) || DEFAULT_TIGHT_G;
-    const low = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND IFNULL(is_sample, 0) = 0").all()
-      .map((s) => ({ s, rest: effRemaining(s) })).filter((x) => x.rest !== null && x.rest <= lowLimit(x.s.weight_g, limit))
+    const all = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND IFNULL(is_sample, 0) = 0").all().map((s) => ({ s, rest: effRemaining(s) }));
+    const low = all.filter((x) => x.rest !== null && x.rest <= lowLimit(x.s.weight_g, limit))
       .sort((a, b) => (a.rest ?? 0) - (b.rest ?? 0)).map(({ s, rest }) => ({ id: s.id, label: spoolLabel(s), rest: Math.round(rest ?? 0), color_hex: s.color_hex || null }));
-    return { limit, count: low.length, items: low.slice(0, MAX_PER_TILE) };
+    return { limit, count: low.length, items: low.slice(0, MAX_PER_TILE), unknown: all.filter((x) => x.rest === null).length };
   }
   /** Last print with its cost. @returns {Record<string, any>} */
   const lastPrint = () => ({ print: db.prepare(`SELECT id, name, date, grams, duration_s, cost_total, success, ${openOutcomeSql('prints')} AS unrated FROM prints
       ORDER BY date DESC, id DESC LIMIT 1`).get() || null });
   /** Due maintenance tasks over all printers. @returns {Record<string, any>} */
   function maintenance() {
-    /** @type {Array<Record<string, any>>} */
-    let list = [];
-    try { list = deps.maintenanceList(); } catch { list = []; /* without maintenance data the tile stays empty */ }
-    const due = list.flatMap((d) => (d.tasks || []).filter((t) => t.due).map((t) => ({ printer: d.printer.name, title: t.title || t.name || 'Wartung' })));
+    // no catch: a failing source is an error of the tile (lib/core/glance.js), never "nothing due"
+    const tasks = deps.maintenanceList().flatMap((d) => (d.tasks || []).map((/** @type {any} */ t) => ({ ...t, printer: d.printer.name }))).filter((t) => t.due);
+    const due = tasks.map((t) => ({ printer: t.printer, title: t.title || t.name || 'Wartung' }));
     return { count: due.length, items: due.slice(0, MAX_PER_TILE) };
   }
   /** Print wishes: not yet accepted, and waiting for this reader (the number in the menu). @param {any} [me] @returns {Record<string, any>} */
@@ -68,7 +70,12 @@ export function createTileLoaders(deps) {
       AND COALESCE(stage, '') <> 'delivered' ORDER BY due_date, id`).all(from, to);
     return { today: rows.filter((r) => r.date === from), week: rows.filter((r) => r.date !== from).slice(0, MAX_PER_TILE) };
   }
-  return { low_spools: lowSpools, last_print: lastPrint, maintenance, wishes, queue, appointments, ...createStockLoaders(deps) };
+  /** „Wartet auf dich“: the first entries and the number. @param {any} [me] @returns {Record<string, any>} */
+  function waiting(me) {
+    const list = deps.waiting?.(me) ?? { items: [], count: 0, failed: [] };
+    return { count: list.count, failed: list.failed, items: list.items.slice(0, MAX_PER_TILE) };
+  }
+  return { waiting, low_spools: lowSpools, last_print: lastPrint, maintenance, wishes, queue, appointments, ...createStockLoaders(deps) };
 }
 
 /**
@@ -83,7 +90,8 @@ function createStockLoaders(deps) {
     const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND IFNULL(is_sample, 0) = 0").all(); // samples are no stock
     const rest = spools.reduce((sum, s) => sum + (effRemaining(s) || 0), 0);
     const value = spools.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
-    return { count: spools.length, value: Math.round(value * CENTS) / CENTS, rest_g: Math.round(rest) };
+    const unknown = spools.filter((s) => effRemaining(s) === null).length; // their weight is missing in rest_g
+    return { count: spools.length, value: Math.round(value * CENTS) / CENTS, rest_g: Math.round(rest), unknown };
   }
   /** Humidity per storage place from the log of the last poll. @returns {Record<string, any>} */
   function humidity() {
@@ -104,10 +112,16 @@ function createStockLoaders(deps) {
   /** Reorders that are due (minimum stock or reach). @returns {Record<string, any>} */
   function reorders() {
     const items = deps.orderSuggest().items;
-    return { count: items.length, items: items.slice(0, MAX_PER_TILE).map((i) => ({ label: [i.manufacturer, i.material, i.color].filter(Boolean).join(' '),
+    return { count: items.length, items: items.slice(0, MAX_PER_TILE).map((i) => ({ label: varietyLabel(i),
       need: i.need, reason: (i.reasons || [])[0] || '', color_hex: i.color_hex || null })) };
+  }
+  /** Finished products below their minimum (free pieces count). @returns {Record<string, any>} */
+  function finishedLow() {
+    const low = productStock(db).flatMap((p) => p.variants.filter((/** @type {any} */ v) => v.low)
+      .map((/** @type {any} */ v) => ({ label: [p.name, v.name].filter(Boolean).join(' · '), free: v.free, min: v.min_stock, color_hex: v.color_hex || null })));
+    return { count: low.length, items: low.slice(0, MAX_PER_TILE) };
   }
   /** Printers with state and remaining time from the cached live state. @returns {Record<string, any>} */
   const printers = () => ({ items: deps.printers() });
-  return { stock_total: stockTotal, humidity, scale, reorders, printers };
+  return { stock_total: stockTotal, humidity, scale, reorders, printers, finished_low: finishedLow };
 }

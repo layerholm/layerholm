@@ -937,9 +937,13 @@ function stateCommand(argv, measured) {
  */
 function listOutput(result, argv) {
   argv = normalizeArgs(argv);
-  result.violations.forEach((v) => console.log(formatLine(v)));
-  const show = result.style.filter((v) => v.level === 'error' || argv.includes('--warnings'));
-  show.forEach((v) => console.log(`${v.file}:${v.line}  ${v.text}${v.level === 'warning' ? '  [nur Warnung]' : ''}`));
+  /** @param {any} v style finding */
+  const style = (v) => console.log(`${v.file}:${v.line}  ${v.text}${v.level === 'warning' ? '  [nur Warnung]' : ''}`);
+  // the real violations first: exempt ones and warnings must not hide them
+  result.violations.filter((v) => !v.exempt).forEach((v) => console.log(formatLine(v)));
+  result.style.filter((v) => v.level === 'error').forEach(style);
+  result.violations.filter((v) => v.exempt).forEach((v) => console.log(formatLine(v)));
+  if (argv.includes('--warnings')) result.style.filter((v) => v.level !== 'error').forEach(style);
 }
 
 /**

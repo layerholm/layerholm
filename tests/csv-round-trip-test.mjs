@@ -19,9 +19,10 @@ async function load(at, kind, text) {
   await at.call('POST', 'import/run', { token: p.token, mapping: p.mapping });
   return p;
 }
-/** Export of the source, imported into an empty installation and exported again. `before` are kinds read in first. */
-async function roundTrip(source, kind, before = []) {
+/** Export of the source, imported into an empty installation and exported again. `before` are kinds read in first, `printer` exists in both. */
+async function roundTrip(source, kind, before = [], printer = '') {
   const target = await fresh(), first = await csv(source, kind);
+  if (printer) add(target, 'printers', { name: printer });
   for (const other of before) await load(target, other, await csv(source, other));
   const p = await load(target, kind, first), second = await csv(target, kind);
   const [a, b] = [rows(first), rows(second)];
@@ -31,6 +32,29 @@ async function roundTrip(source, kind, before = []) {
 }
 
 const AWKWARD = 'Grau, "matt"\nzweite Zeile; Ende';
+/** Texts that start like a formula come back as written; the export guards them with ' and the import takes only that off. */
+async function signsSurvive() {
+  const source = await fresh();
+  add(source, 'spools', { ...spool, manufacturer: '+Y', color: '-', location: '-1. Keller', shop: '@home', notes: '-20 °C lagern' });
+  add(source, 'spools', { ...spool, manufacturer: '=Marke', color: '- neu getrocknet', notes: '=1+1', location: '-5' });
+  add(source, 'expenses', { date: '2025-01-02', category: '+Zubehör', description: '- Düsen', price: -5, shop: '=Shop', notes: '-20 °C', order_no: '-12,5' });
+  add(source, 'projects', { name: '-Projekt' });
+  add(source, 'printers', { name: '+Printer' });
+  add(source, 'plates', { name: '=Plate' });
+  add(source, 'prints', { name: '- Halter', date: '2025-05-01', duration_s: 60, success: 1, grams: 0, notes: '=1+1', project_id: 1, plate_id: source.db(
+    "SELECT id FROM plates WHERE name = '=Plate'")[0].id, printer_id: source.db("SELECT id FROM printers WHERE name = '+Printer'")[0].id });
+  const stock = await roundTrip(source, 'stock'), prints = await roundTrip(source, 'prints', [], '+Printer');
+  ok(!/;[=+@]/.test(stock.first) && !/;[=+@]/.test(prints.first), 'the export still guards every formula start');
+  const costs = await fresh();
+  await load(costs, 'costs', await csv(source, 'costs'));
+  /** The same rows in the source and after the import. */
+  const same = (target, sql, what) => ok(JSON.stringify(target.db(sql)) === JSON.stringify(source.db(sql)), `${what}: ${JSON.stringify(target.db(sql))}`);
+  same(stock.target, 'SELECT manufacturer, color, location, shop, notes FROM spools ORDER BY manufacturer', 'Rollen');
+  same(prints.target, 'SELECT p.name, p.notes, j.name AS project, pl.name AS plate FROM prints p JOIN projects j ON j.id = p.project_id '
+    + 'JOIN plates pl ON pl.id = p.plate_id', 'Drucke');
+  same(costs, "SELECT category, description, price, shop, notes, order_no FROM expenses", 'Ausgaben');
+}
+const PRINTER = 'Links, "H2D"';
 const spool = { manufacturer: 'Müller, "M"', material: 'PLA', color: AWKWARD, weight_g: 1000, price: 0, status: 'new' };
 try {
   const A = await fresh();
@@ -58,20 +82,29 @@ try {
   add(A, 'plates', { name: 'Smooth, "PEI"' });
   const plate = A.db("SELECT id FROM plates WHERE name LIKE 'Smooth%'")[0].id;
   add(A, 'projects', { name: 'Werkstatt, Keller' });
-  add(A, 'prints', { name: AWKWARD, date: '2025-05-01', duration_s: 5400, success: 0, plate_id: plate, project_id: A.db('SELECT id FROM projects')[0].id, grams: 93.5,
+  add(A, 'printers', { name: PRINTER });
+  const printer = A.db('SELECT id FROM printers WHERE name = ?', PRINTER)[0].id;
+  add(A, 'prints', { printer_id: printer, name: AWKWARD, date: '2025-05-01', duration_s: 5400, success: 0,
+    plate_id: plate, project_id: A.db('SELECT id FROM projects')[0].id, grams: 93.5,
     cost_material: 1.2, cost_depreciation: 0.3, cost_consumables: 0.1, cost_power: 0.05, cost_markup: 0.4, cost_total: 2.05 });
   const printed = A.db('SELECT id FROM prints')[0].id;
   add(A, 'print_items', { print_id: printed, label: 'Bambu Lab PLA Basic Grau, matt', grams: 89, cost: 1.14 });
   add(A, 'print_items', { print_id: printed, label: 'eSun PETG 1,75 g Probe', grams: 4.5, cost: 0.06 });
   add(A, 'prints', { name: 'zero', date: '2025-05-02', duration_s: 0, success: 1, grams: 0 });
   add(A, 'prints', { name: 'unrated', date: '2025-05-03', duration_s: 60, success: 1, review: 1, open_outcome: 1, grams: 0 });
-  const prints = await roundTrip(A, 'prints');
+  const prints = await roundTrip(A, 'prints', [], PRINTER);
   ok(prints.target.db("SELECT COUNT(*) AS n FROM prints WHERE name = 'unrated' AND review = 1 AND open_outcome = 1")[0].n === 1,
     'ein noch nicht bewerteter Druck bleibt nach Export und Import unbewertet');
   const items = prints.target.db('SELECT label, grams FROM print_items ORDER BY grams DESC');
   ok(JSON.stringify(items.map((i) => [i.label, i.grams])) === JSON.stringify([['Bambu Lab PLA Basic Grau, matt', 89], ['eSun PETG 1,75 g Probe', 4.5]]),
     `Filamente wieder einzeln: ${JSON.stringify(items)}`);
-  ok(prints.preview.notes.some((n) => /keinen Drucker/.test(n)), `Drucke: Vorschau nennt den Drucker (${prints.preview.notes})`);
+  ok(!prints.preview.notes.some((n) => /Drucker/.test(n)), `Drucke: kein Hinweis, wenn es den Drucker gibt (${prints.preview.notes})`);
+  const alone = await previewFile(await fresh(), 'prints', prints.first);
+  ok(alone.notes.some((n) => /gibt es in der App nicht: „Links, "H2D"“\. Die Zeilen kommen ohne Drucker an/.test(n)),
+    `Drucke: Vorschau nennt den fehlenden Drucker (${alone.notes})`);
+  // an export of an older version has no printer column
+  const old = await previewFile(await fresh(), 'prints', 'Datum;Name;Gesamt €\r\n01.02.2025;Halter;1,75\r\n');
+  ok(old.notes.some((n) => /nennt keinen Drucker/.test(n)), `Drucke: alte Datei ohne Druckerspalte (${old.notes})`);
   await prints.target.call('POST', 'import/undo');
   ok(!prints.target.db("SELECT 1 FROM plates WHERE name LIKE 'Smooth%'").length, 'Zurücknehmen entfernt die neu angelegte Platte');
 
@@ -86,5 +119,6 @@ try {
   const dry = await B.call('POST', 'import/run', { token: other.token, mapping: other.mapping, dry: true });
   ok(dry.notes.join() === other.notes.join(), 'auch nach dem Ändern der Zuordnung');
   const signs = await previewFile(B, 'costs', `Beschreibung;Notiz\r\n-10 Prozent;${'y'.repeat(2100)}\r\n`);
-  ok(signs.notes.some((n) => /gekürzt/.test(n)) && signs.notes.some((n) => /Zeichen = \+ - @/.test(n)), `gekürzt und Zeichen genannt: ${signs.notes}`);
+  ok(signs.notes.some((n) => /gekürzt/.test(n)) && !signs.notes.some((n) => /Zeichen = \+ - @/.test(n)), `gekürzt genannt, keine Zeichen gestrichen: ${signs.notes}`);
+  await signsSurvive();
 } catch (e) { ok(false, e.stack); } finally { for (const S of servers) await S.stop(); }

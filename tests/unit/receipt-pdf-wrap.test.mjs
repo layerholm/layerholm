@@ -56,3 +56,11 @@ test('normal texts stay as they are, one row each', { skip: !fonts }, () => {
   const all = runs(receiptPdf(invoice(NORMAL), { fonts }));
   for (const value of Object.values(NORMAL)) assert.ok(all.some((r) => r.text.includes(value)), `one row: ${value}`);
 });
+
+test('the IBAN of the footer is never split over two rows', { skip: !fonts }, () => {
+  for (let extra = 0; extra < 40; extra += 1) {
+    const doc = invoice(NORMAL);
+    Object.assign(doc.from, { taxno: '12/345/67890', vatid: 'DE123456789', holder: `Erika Muster${'x'.repeat(extra)}`, iban: 'DE89370400440532013000' });
+    assert.ok(runs(receiptPdf(doc, { fonts })).some((r) => r.text.includes('DE89 3704 0044 0532 0130 00')), `split with ${extra} more letters`);
+  }
+});

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BILLING_BETA_TEXT, UNTESTED_BLUETOOTH_SCANNER, UNTESTED_EMERGENCY, UNTESTED_IDLE_OFF, UNTESTED_OUTLETS, UNTESTED_OWN_DRYER, UNTESTED_SCALE_CHIP,
-  UNTESTED_TEXT,
+  UNTESTED_POWER_BUTTON, UNTESTED_TEXT,
 } from '../../layerholm/lib/core/terms.js';
 import { FEATURES } from '../../layerholm/lib/core/features.js';
 
@@ -17,7 +17,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 test('Funktionsschalter nennen Ungeprüftes und die Beta der Rechnungen', () => {
   const says = { usb_scanner: [UNTESTED_BLUETOOTH_SCANNER], dryer: [UNTESTED_OWN_DRYER], emergency_stop: [UNTESTED_TEXT], scale: [UNTESTED_SCALE_CHIP], heat_warning: [UNTESTED_TEXT], power_meter: [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF],
     status_light: [UNTESTED_TEXT], multi_slot: [UNTESTED_TEXT], cfs_debit: [UNTESTED_TEXT], smoke_alarm: [UNTESTED_TEXT], wall_display: [UNTESTED_TEXT],
-    power_button: [UNTESTED_TEXT], invoicing: [BILLING_BETA_TEXT], dunning: [BILLING_BETA_TEXT] };
+    power_button: [UNTESTED_POWER_BUTTON], invoicing: [BILLING_BETA_TEXT], dunning: [BILLING_BETA_TEXT] };
   for (const [key, texts] of Object.entries(says)) {
     const feature = FEATURES.find((f) => f.key === key);
     for (const text of texts) assert.ok(feature?.description?.includes(text), `${key}: ${text}`);
@@ -33,7 +33,7 @@ test('Einrichtung, Seiten und Hilfe nehmen denselben Baustein', () => {
     ['scale-kit.js', 'TERMS_UNCHECKED_SCALE_CHIP'], ['help-data.js', 'TERMS_UNCHECKED_SCALE_CHIP'], ['help-faq-2.js', 'TERMS_UNCHECKED_SCALE_CHIP'],
     ['help-data.js', 'TERMS_UNCHECKED_OUTLETS'], ['help-faq-1.js', 'TERMS_UNCHECKED_OUTLETS'], ['help-data.js', 'TERMS_UNCHECKED_IDLE_OFF'],
     ['help-faq-2.js', 'TERMS_UNCHECKED}'], ['help-faq-1.js', 'TERMS_UNCHECKED_BLUETOOTH_SCANNER'], ['help-faq-2.js', 'TERMS_UNCHECKED_OWN_DRYER'],
-    ['help-data.js', 'TERMS_UNCHECKED_EMERGENCY'], ['help-faq-2.js', 'Nutze den Knopf nur im Notfall. ${TERMS_UNCHECKED}'],
+    ['help-data.js', 'TERMS_UNCHECKED_EMERGENCY'], ['help-faq-2.js', 'TERMS_UNCHECKED_POWER_BUTTON'], ['help-faq-2.js', 'Nutze den Knopf nur im Notfall. ${TERMS_UNCHECKED}'],
   ];
   for (const [file, name] of places) assert.ok(read(`layerholm/public/${file}`).includes(name), `${file}: ${name}`);
 });
@@ -54,14 +54,13 @@ test('der USB-Scanner heißt nirgends mehr ungeprüft', () => {
 test('Handbuch und Installationshefte sagen dasselbe wie die App', () => {
   const places = {
     'docs/handbook.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, BILLING_BETA_TEXT, `scannen. ⚠ ${UNTESTED_BLUETOOTH_SCANNER}`,
-      `⚠ ${UNTESTED_OWN_DRYER}`, `⚠ ${UNTESTED_EMERGENCY}`],
+      `⚠ ${UNTESTED_OWN_DRYER}`, `⚠ ${UNTESTED_EMERGENCY}`, `⚠ ${UNTESTED_POWER_BUTTON}`],
     'docs/introduction.md': ['Bluetooth-Scanner, Scannen mit Android', 'Eigene Trockner, Notfall-Knopf, Leerlauf-Aus', 'Scannen mit iPhone'],
     'README.md': ['Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf',
-      'der Knopf zum Aus- und Einschalten eines Druckers'],
+      'das Einschalten über den Knopf *Drucker einschalten*'],
     'docs/setup.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, BILLING_BETA_TEXT, `Das Abbuchen: ⚠ ${UNTESTED_TEXT}`],
-    'layerholm/INSTALLATION.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, `Rauch-/Temperaturmelder: ⚠ ${UNTESTED_TEXT}`,
-      `⚠ ${UNTESTED_BLUETOOTH_SCANNER}`, `⚠ ${UNTESTED_OWN_DRYER}`, `⚠ ${UNTESTED_EMERGENCY}`],
     'homeassistant/layerholm/DOCS.md': [UNTESTED_OUTLETS, UNTESTED_IDLE_OFF],
   };
   for (const [file, texts] of Object.entries(places)) for (const text of texts) assert.ok(read(file).includes(text), `${file}: ${text}`);
+  assert.match(read('docs/handbook.md'), new RegExp(String.raw`- \*\*Rauch-/Temperaturmelder\*\*.*⚠ ${UNTESTED_TEXT.replace(/\./g, '\\.')}`));
 });

@@ -5,7 +5,7 @@
 // Prefix: nozzles – global names in this file are called nozzles… or NOZZLES_… (tools/global-names.mjs checks this)
 
 /* ---------- View: nozzles ---------- */
-const nozzlesUi = store.get('nozzlesUi', { showOld: false, open: {}, filter: '' });
+const nozzlesUi = store.get('nozzlesUi', { showOld: false, open: {}, filter: '', by: 'name' });
 nozzlesUi.filter = legacyValue('nozzleFilter', nozzlesUi.filter);
 /** hotends reported by the printer per serial number (printer/hotends, function „hotend_detect“): runtime, printer */
 let nozzlesReported = new Map();
@@ -98,13 +98,26 @@ const nozzlesSpec = (h) => [h.size ? `${fmtNum(h.size, 2)} mm` : 'ohne Größe',
 const nozzlesPlaceText = (h) => [nozzlesPrinterOf(h)?.name, nozzlesHotendSlot(h) || 'kein fester Platz'].filter(Boolean).join(' · ');
 /** "Wechseln" button of an installed nozzle (not for view-only). @type {(h: AppHotend) => string} */
 const nozzlesSwapButtonHtml = (h) => (h.status === 'installed' && !viewerOnly()
-  ? `<div data-css="margin-top:4px"><button type="button" class="btn sm" data-hswap="${h.id}">Wechseln</button></div>` : '');
+  ? `<div data-css="margin-top:4px"><button type="button" class="btn sm" data-hswap="${h.id}" data-jump="nozzle-swap">Wechseln</button></div>` : '');
 /** Wire up the "Wechseln" buttons. @param {ParentNode} root @param {() => any} after redraw @returns {void} */
 function nozzlesWireSwap(root, after) {
   $$('[data-hswap]', root).forEach((b) => { b.onclick = lockedClick(() => nozzlesSwapOpen(Number(b.dataset.hswap), after)); });
 }
-/** Same name first, then same size, then the rest. @type {(old: AppHotend, h: AppHotend) => number} */
-const nozzlesSwapRank = (old, h) => (h.name === old.name ? 0 : h.size === old.size ? 1 : 2);
+/**
+ * Tile below the printer card: the nozzle(s) entered as installed in this printer, each with "Wechseln". Only what the user entered.
+ * @param {PrinterListItem|undefined} printer
+ * @param {number} printers how many printers there are (an entry without printer belongs to a single one)
+ * @returns {string} HTML, empty without an installed entry
+ */
+function nozzlesTileHtml(printer, printers) {
+  const mine = (state.hotends || []).filter((h) => h.status === 'installed' && printer && (h.printer_id ? h.printer_id === printer.id : printers === 1));
+  if (!mine.length) return '';
+  const rows = mine.map((h) => `<div data-css="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px"><span><b>${esc(nozzlesSpec(h))}</b>${
+    nozzlesHotendSlot(h) ? ` <span class="muted small">${esc(nozzlesHotendSlot(h))}</span>` : ''}</span>${nozzlesSwapButtonHtml(h)}</div>`).join('');
+  return `<div class="card card-pad nozzle-tile" data-css="margin-top:12px"><div><b>Düse</b> <span class="muted small">von dir eingetragen</span></div>${rows}</div>`;
+}
+/** Those of this printer first; then same name, same size, the rest. @type {(old: AppHotend, h: AppHotend) => number} */
+const nozzlesSwapRank = (old, h) => (h.printer_id && h.printer_id === nozzlesPrinterOf(old)?.id ? 0 : 3) + (h.name === old.name ? 0 : h.size === old.size ? 1 : 2);
 /**
  * Nozzles in stock for the window: sorted, identical ones without serial number and note as one choice.
  * @param {AppHotend} old nozzle in the printer
@@ -116,14 +129,14 @@ function nozzlesSwapChoices(old, all) {
     || (a.size || 0) - (b.size || 0) || String(a.name).localeCompare(String(b.name)) || a.id - b.id);
   const groups = new Map();
   for (const h of stock) {
-    const key = h.serial || h.notes ? `#${h.id}` : [h.name, h.manufacturer, h.size, h.nozzle_type, h.flow, h.location].join('\u0001');
+    const key = h.serial || h.notes ? `#${h.id}` : [h.name, h.manufacturer, h.size, h.nozzle_type, h.flow, h.location, h.printer_id].join('\u0001');
     if (groups.has(key)) groups.get(key).count++; else groups.set(key, { h, count: 1 });
   }
   return [...groups.values()];
 }
 /** One nozzle from stock as a choice. @param {AppHotend} old @param {{ h: AppHotend, count: number }} c @returns {string} HTML */
 function nozzlesSwapChoiceHtml(old, { h, count }) {
-  const where = [h.location || 'ohne Lagerort', h.serial ? `SN ${h.serial}` : '', h.notes || ''].filter(Boolean).join(' · ');
+  const where = [h.location || 'ohne Lagerort', nozzlesAssignedText(h), h.serial ? `SN ${h.serial}` : '', h.notes || ''].filter(Boolean).join(' · ');
   const other = h.name === old.name ? '' : `<br><span class="small warn-txt">Andere Bezeichnung: ${esc(h.name)}</span>`;
   return `<label class="check radio-row full"><input type="radio" name="with" value="${h.id}" required> <span><b>${esc(nozzlesSpec(h))}</b>${count > 1 ? ` · ${count} Stück` : ''}
     <br><span class="small muted">${esc(where)}</span>${other}</span></label>`;
@@ -273,7 +286,7 @@ async function nozzlesSaveStatus(id, body) {
   return !!saved;
 }
 /** Is "Verbaut" still without printer or slot? @type {(h: AppHotend) => boolean} */
-const nozzlesPlaceMissing = (h) => (state.printers || []).length > 0 && (h.tool_slot == null || (h.printer_id == null && state.printers.length > 1));
+const nozzlesPlaceMissing = (h) => printersShown(state.printers).length > 0 && (h.tool_slot == null || (h.printer_id == null && printersShown(state.printers).length > 1));
 /** Is the nozzle still where and what the list shows? Asks otherwise. @param {AppHotend} h @returns {Promise<any>} null = write nothing */
 function nozzlesStill(h) {
   /** Changed state or place, one line each. */
@@ -291,7 +304,7 @@ function nozzlesStill(h) {
 async function nozzlesSetStatus(h, status) {
   if (!await nozzlesStill(h)) return false;
   if (status !== 'installed' || !nozzlesPlaceMissing(h)) return nozzlesSaveStatus(h.id, { status });
-  const printers = state.printers, printerId = h.printer_id ?? printers[0].id;
+  const printers = printersShown(state.printers), printerId = nozzlesPrinterOf(h)?.id ?? printers[0]?.id; // assigned to a printer out of use: offer one in use
   const slots = Object.keys(nozzlesSlotOptions({ printer_id: printerId })).filter((k) => k !== '');
   if (printers.length === 1 && slots.length === 1) return nozzlesSaveStatus(h.id, { status, printer_id: printerId, tool_slot: Number(slots[0]) });
   nozzlesAskPlace({ ...h, printer_id: printerId });
@@ -351,7 +364,9 @@ function nozzlesToolsOf(h) {
  */
 function nozzlesPrinterOf(h) {
   const list = state.printers || [];
-  return h.printer_id ? list.find((x) => x.id === h.printer_id) || null : list.length === 1 ? list[0] : null;
+  if (h.printer_id) return list.find((x) => x.id === h.printer_id) || null;
+  const real = list.filter((x) => !x.empty); // the empty record of an old installation is no second printer
+  return real.length === 1 ? real[0] : null;
 }
 /**
  * Slot of a hotend in the printer as text, e.g. "right · changer slot 2" or "tool 3" (empty without a slot).
@@ -359,7 +374,8 @@ function nozzlesPrinterOf(h) {
  * @returns {string}
  */
 function nozzlesHotendSlot(h) {
-  if (h.tool_slot === null || h.tool_slot === undefined) return '';
+  // a printer with two nozzles: an installed one without a side is asked for, never guessed
+  if (h.tool_slot === null || h.tool_slot === undefined) return h.status === 'installed' && nozzlesToolsOf(h).some((w) => w.name === 'links') ? 'Seite fehlt' : '';
   const w = nozzlesToolsOf(h).find((x) => x.index === h.tool_slot);
   const name = !w ? `Werkzeug ${h.tool_slot + 1}` : w.name === 'single' ? 'einziger Kopf' : w.name;
   return `${name}${h.changer ? ` · Wechsler${h.slot_compartment ? ` Fach ${h.slot_compartment}` : ''}` : ''}`;
@@ -464,21 +480,22 @@ function nozzlesWireFilter() {
 }
 /** "Hotends & nozzles" page: numbers, switch for old ones and the structured list. @returns {Promise<void>} */
 async function renderNozzles() {
-  routerSetTitle('Hotends & Düsen');
+  routerSetTitle('Düsen & Hotends');
   await nozzlesLoad();
   const all = state.hotends;
   const usable = all.filter((h) => h.status === 'stock' || h.status === 'installed');
   routerSetTopinfo(`${usable.length} nutzbar`);
   view.innerHTML = `
     <div class="btn-row" data-css="margin-bottom:10px">
-      ${routeOff('goods-receipt') ? '' : '<a class="btn primary" href="#goods-receipt">+ Wareneingang buchen</a>'}
+      ${routeOff('goods-receipt') ? '' : '<a class="btn primary" href="#goods-receipt">+ Ware einbuchen</a>'}
       <button class="btn" id="add-hotend-single">Einzelnes Hotend</button>
     </div>
     <div class="stats-row">${NOZZLES_FILTER.map(([k, label, isMatch]) => nozzlesFilterTileHtml(k, label, all.filter(isMatch).length)).join('')}</div>
     <label class="toggle-line" data-css="margin-bottom:10px"><input type="checkbox" id="d-old"${nozzlesUi.showOld ? ' checked' : ''}> Defekte und ausgemusterte anzeigen</label>
-    <div id="nozzles-ask">${nozzlesDoubles.map(nozzlesDoubleHtml).join('')}${nozzlesAskHtml()}</div><div id="nozzles-list"></div>
+    <div id="nozzles-ask">${nozzlesDoubles.map(nozzlesDoubleHtml).join('')}${nozzlesAskHtml()}</div>${nozzlesBySwitchHtml()}<div id="nozzles-list"></div>
     `;
   nozzlesWireFilter();
+  nozzlesWireBySwitch();
   $('#d-old').addEventListener('change', (e) => { nozzlesUi.showOld = /** @type {HTMLInputElement} */ (e.target).checked; store.set('nozzlesUi', nozzlesUi); nozzlesDraw(); });
   $('#add-hotend-single').addEventListener('click', () => formEditRecord('hotends', { status: 'stock', manufacturer: 'BambuLab', purchase_date: today() }, async () => {
     await loadSuggest(); renderNozzles(); }));
@@ -486,6 +503,54 @@ async function renderNozzles() {
   $$('[data-hfree]', view).forEach((b) => { b.onclick = lockedClick(() => nozzlesFree(Number(b.dataset.hfree), b.dataset.answer)); });
 }
 
+/** With several printers the list can be sorted by designation or by printer. @type {() => boolean} */
+const nozzlesSeveralPrinters = () => printersReal(state.printers).length > 1;
+/** Switch "by designation / by printer" (only with several printers). @returns {string} HTML */
+function nozzlesBySwitchHtml() {
+  if (!nozzlesSeveralPrinters()) return '';
+  const current = nozzlesUi.by === 'printer' ? 'printer' : 'name';
+  return `<div class="seg block-seg" role="group" aria-label="Sortierung" data-css="margin-bottom:10px">${[['name', 'nach Bezeichnung'], ['printer', 'nach Drucker']]
+    .map(([k, t]) => `<button type="button" data-dby="${k}" class="${current === k ? 'on' : ''}" aria-pressed="${current === k}">${t}</button>`).join('')}</div>`;
+}
+/** Wire up the switch (remembered on this device). @returns {void} */
+function nozzlesWireBySwitch() {
+  $$('[data-dby]', view).forEach((b) => b.addEventListener('click', () => {
+    nozzlesUi.by = b.dataset.dby; store.set('nozzlesUi', nozzlesUi);
+    $$('[data-dby]', view).forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
+    nozzlesDraw();
+  }));
+}
+/** "für <printer>" for a nozzle assigned to a printer, only with several printers. @type {(h: AppHotend) => string} */
+function nozzlesAssignedText(h) {
+  if (!h.printer_id || !nozzlesSeveralPrinters()) return '';
+  return `für ${nozzlesPrinterOf(h)?.name || 'Drucker außer Betrieb'}`;
+}
+/**
+ * Lists of the view "by printer": one per printer, then the nozzles without a printer; empty ones left out.
+ * @param {AppHotend[]} list
+ * @returns {[string, AppHotend[]][]} heading → nozzles
+ */
+function nozzlesPrinterLists(list) {
+  const known = new Set(state.printers.map((p) => p.id)), none = list.filter((h) => !h.printer_id);
+  const listed = state.printers.filter((p) => !p.empty || list.some((h) => h.printer_id === p.id)); // the empty record only with nozzles
+  /** @type {[string, AppHotend[]][]} */
+  const parts = listed.map((p) => [p.name, list.filter((h) => h.printer_id === p.id)]);
+  parts.push(['Drucker außer Betrieb', list.filter((h) => h.printer_id && !known.has(h.printer_id))],
+    ['Im Lager, keinem Drucker zugeordnet', none.filter((h) => h.status === 'stock')], ['Ohne Drucker', none.filter((h) => h.status !== 'stock')]);
+  return parts.filter(([, own]) => own.length);
+}
+/** Section of one printer: its nozzles grouped, ordered by size. @param {string} title @param {AppHotend[]} list @returns {string} HTML */
+function nozzlesPrinterSectionHtml(title, list) {
+  const groups = [...nozzlesGroupHotends(list)].flatMap(([name, byKey]) => [...byKey].map(([key, items]) => ({ name, key, items })));
+  groups.sort((a, b) => (a.items[0].size ?? 99) - (b.items[0].size ?? 99) || String(a.name).localeCompare(String(b.name)) || a.key.localeCompare(b.key));
+  return `<div class="section-title"><span>${esc(title)}</span></div>${groups.map((g) =>
+    nozzlesHotendGroupHtml(`${title}\u0001${g.name}\u0001${g.key}`, g.items, g.name)).join('')}`;
+}
+/** Section of one designation. @param {string} name @param {Map<string, AppHotend[]>} groups @returns {string} HTML */
+function nozzlesNameSectionHtml(name, groups) {
+  return `<div class="section-title"><span>${esc(name)}</span></div>${[...groups].map(([key, items]) =>
+    nozzlesHotendGroupHtml(`${name}\u0001${key}`, items)).join('')}`;
+}
 /**
  * Structure: one section per designation, in it one group per size + nozzle material + flow
  * @param {AppHotend[]} list
@@ -521,7 +586,7 @@ function nozzlesHotendPrinterHtml(h) {
   if (!g) return '';
   const printer = ((state.printers || []).find((p) => p.id === g.printer_id) || { name: 'Drucker' }).name;
   const runtimeText = g.runtime_h != null ? `${fmtNum(g.runtime_h, 0)} h Laufzeit` : 'erkannt';
-  return `<div class="line2 small">⏱ laut ${esc(printer)}: ${runtimeText}${g.at_head ? ' · gerade am Kopf' : ''}</div>`;
+  return `<div class="line2 small">${iconHtml('clock')} laut ${esc(printer)}: ${runtimeText}${g.at_head ? ' · gerade am Kopf' : ''}</div>`;
 }
 /**
  * Row of a single hotend with status select and edit button.
@@ -533,9 +598,8 @@ function nozzlesHotendItemHtml(h) {
             <div class="item">
               <span class="grow">
                 <div class="line1">${pill(h.status, HOTEND_STATUS)} <span class="price">${fmtItemPrice(h.price)}</span></div>
-                <div class="line2">${esc([h.status === 'installed' ? nozzlesHotendSlot(h) : '', fmtDate(h.purchase_date), h.location, h.shop, h.serial ? `SN ${h.serial}` : '',
-                  h.notes].filter(Boolean)
-                  .join(' · '))}</div>
+                <div class="line2">${esc([...(h.status === 'installed' ? [nozzlesPrinterOf(h)?.name, nozzlesHotendSlot(h)] : [nozzlesAssignedText(h)]),
+                  fmtDate(h.purchase_date), h.location, h.shop, h.serial ? `SN ${h.serial}` : '', h.notes].filter(Boolean).join(' · '))}</div>
                 ${nozzlesHotendUsageHtml(h)}${nozzlesHotendPrinterHtml(h)}${nozzlesSwapButtonHtml(h)}
               </span>
               <select class="hstatus" data-id="${h.id}" data-css="width:auto;min-height:34px">${Object.entries(HOTEND_STATUS).map(([k, l]) => `<option value="${k}"${k === h.status
@@ -543,25 +607,31 @@ function nozzlesHotendItemHtml(h) {
               <button class="icon-btn" data-hedit="${h.id}" aria-label="Bearbeiten">${ICON.edit}</button>
             </div>`;
 }
+/** "2 verbaut: H2D links, P3C" for a group (the side on a printer with two nozzles), empty without installed ones. @param {AppHotend[]} items @returns {string} */
+function nozzlesBuiltText(items) {
+  const built = items.filter((h) => h.status === 'installed');
+  /** Printer and, with several nozzles, where this one sits. @param {AppHotend} h */
+  const where = (h) => [nozzlesPrinterOf(h)?.name, nozzlesToolsOf(h).some((w) => w.name === 'links') ? nozzlesHotendSlot(h).split(' · ')[0] : ''].filter(Boolean).join(' ');
+  const names = [...new Set(built.map(where).filter(Boolean))];
+  return built.length ? `${built.length} verbaut${names.length ? `: ${names.join(', ')}` : ''}` : '';
+}
 /**
  * Expandable group of identical hotends (size, nozzle material, flow).
- * @param {string} name name
- * @param {string} key group key
+ * @param {string} gid key under which "open" is remembered
  * @param {AppHotend[]} items
+ * @param {string} [name] designation, where the section does not already say it
  * @returns {string} HTML
  */
-function nozzlesHotendGroupHtml(name, key, items) {
+function nozzlesHotendGroupHtml(gid, items, name = '') {
   const f = items[0];
-  const gid = `${name}\u0001${key}`;
   const isOpen = !!nozzlesUi.open[gid];
   const inStock = items.filter((h) => h.status === 'stock').length;
-  const built = items.filter((h) => h.status === 'installed').length;
-  const sub = [f.nozzle_type, f.flow, built ? `${built} verbaut` : ''].filter(Boolean).join(' · ');
+  const sub = [name, f.nozzle_type, f.flow, nozzlesBuiltText(items)].filter(Boolean).join(' · ');
   return `
         <div class="card group">
           <button class="group-head" data-gid="${esc(gid)}">
             <span class="grow"><div class="name">${f.size != null ? esc(fmtNum(f.size, 2)) + ' mm' : 'ohne Größe'}</div><div class="sub">${esc(sub)}</div></span>
-            <span class="count${inStock ? '' : ' zero'}" title="im Lager">${inStock}</span>
+            <span class="count${inStock ? '' : ' zero'}">${inStock} im Lager</span>
           </button>
           ${isOpen ? `<div class="items">${items.map(nozzlesHotendItemHtml).join('')}</div>` : ''}
         </div>`;
@@ -594,11 +664,8 @@ function nozzlesDraw() {
   const box = $('#nozzles-list');
   const list = nozzlesVisible();
   if (!list.length) { box.innerHTML = `<div class="empty">${state.hotends.length ? 'Nichts anzuzeigen.' : 'Noch keine Hotends erfasst.'}</div>`; return; }
-  let html = '';
-  for (const [name, groups] of nozzlesGroupHotends(list)) {
-    html += `<div class="section-title"><span>${esc(name)}</span></div>`;
-    for (const [key, items] of groups) html += nozzlesHotendGroupHtml(name, key, items);
-  }
-  box.innerHTML = html;
+  box.innerHTML = nozzlesUi.by === 'printer' && nozzlesSeveralPrinters()
+    ? nozzlesPrinterLists(list).map(([title, own]) => nozzlesPrinterSectionHtml(title, own)).join('')
+    : [...nozzlesGroupHotends(list)].map(([name, groups]) => nozzlesNameSectionHtml(name, groups)).join('');
   nozzlesWire(box);
 }

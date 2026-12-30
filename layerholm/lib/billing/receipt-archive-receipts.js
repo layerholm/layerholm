@@ -8,6 +8,7 @@ import { docType } from './invoice-basics.js';
 import { hasNoEInvoice } from './invoice-output.js';
 import { RECEIPTS_FOLDER } from '../util/user-file-names.js';
 import { cutText } from '../../shared/cut-text.js';
+import { tableExists } from '../util/util.js';
 
 /** Columns of the list of documents. */
 const DOCUMENT_COLUMNS = `id, no, type, date, json_extract(data, '$.title') AS title, json_extract(data, '$.small_amount') AS small_amount,
@@ -75,12 +76,6 @@ const namePart = (s) => cutText(String(s || '').replace(/\s+/g, '').replace(/[^\
  */
 export function createReceiptsStorage({ db, net, invoiceMod, dunning, needAccess, state }) {
   /**
-   * Checks whether the table exists (dunning already used).
-   * @param {string} name
-   * @returns {boolean} does the table exist (dunning already used)?
-   */
-  const hasTable = (name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
-  /**
    * Files of an invoice, cancellation or credit note – format as when sending by mail (attachmentsFor); a plain PDF without an e-invoice.
    * @param {import('../core/types.js').DbRow} r row from invoices (id, no, type, date, title, small_amount, buyer)
    * @param {string} format xrechnung | zugferd
@@ -125,7 +120,7 @@ export function createReceiptsStorage({ db, net, invoiceMod, dunning, needAccess
     const format = invoiceMod.defaultFormat();
     const rows = db.prepare(`SELECT ${DOCUMENT_COLUMNS} FROM invoices WHERE is_test IS NOT 1 ORDER BY id`).all();
     const files = rows.flatMap((r) => invoiceFiles(r, format));
-    if (!hasTable('dunnings')) return files;
+    if (!tableExists(db, 'dunnings')) return files;
     const dunnings = db.prepare('SELECT d.id, d.date, d.level, i.no FROM dunnings d JOIN invoices i ON i.id = d.invoice_id WHERE i.is_test IS NOT 1 ORDER BY d.id').all();
     return files.concat(dunnings.map(dunningFile));
   }

@@ -22,11 +22,17 @@ async function fromTheForm(page) {
   await page.inPage("document.querySelector('#pf-add').click()");
   await page.inPage("(() => { const g = document.querySelectorAll('[data-k=grams]'); [['100', g[0]], ['25,5', g[1]]].forEach(([v, el]) => { el.value = v;"
     + " el.dispatchEvent(new Event('input', { bubbles: true })); }); })()");
+  await page.inPage("(() => { const s = document.querySelector('[data-k=spool_id]'); s.value = [...s.options].find((o) => /PLA/.test(o.text)).value;"
+    + " s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  ok(await page.waitFor("/2,00/.test(document.querySelector('#pf-cost').innerText)"), 'the calculator takes the chosen spool: 100 g for 2,00 €');
+  const total = await page.inPage("document.querySelector('#pf-cost .big').innerText");
   await page.inPage("document.querySelector('#pf-what-costs').click()");
   ok(await page.waitFor("document.querySelector('#modal').open && document.querySelector('#modal [name=\"what_costs_grams\"]')"), 'the button opens the dialog');
   const got = [await field(page, 'what_costs_name'), await field(page, 'what_costs_grams'), await field(page, 'what_costs_time')];
   ok(JSON.stringify(got) === JSON.stringify(['Vase', '125,5', '1:30']), `name, weight and time of the form: ${JSON.stringify(got)}`);
   ok(await page.waitFor("/€/.test(document.querySelector('#what-costs-result').innerText)"), 'the dialog shows a price');
+  const exact = await page.inPage("[...document.querySelectorAll('#what-costs-result .item')].find((x) => /genau/.test(x.textContent)).querySelector('b').textContent");
+  ok(exact === total, `dialog and calculator show the same sum: ${exact} / ${total}`);
 }
 
 try {
@@ -34,6 +40,7 @@ try {
   await setFeatures(call, { what_costs: true, calculator: true });
   await call('POST', 'printers', { name: 'P1', power_w: 100, price: 500, lifetime_hours: 5000 });
   await call('POST', 'spools', { manufacturer: 'T', material: 'PLA', weight_g: 1000, price: 20 });
+  await call('POST', 'spools', { manufacturer: 'T', material: 'PETG', weight_g: 1000, price: 40 });
   await edgeSession('edge-costs-', S, call, async (page) => {
     ok(await page.open('#calculator', "document.querySelector('#pf-manual')"), 'calculator open');
     await page.inPage("document.querySelector('#pf-manual').click()");

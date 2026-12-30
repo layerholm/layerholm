@@ -108,9 +108,9 @@ test('cost rates: consumables hours and sum are rounded to cents, no setting mea
   assert.equal(k.costRates(2).depreciation_per_h, 0);
 });
 
-test('which printer: the chosen one, otherwise the first active one, without a printer everything is 0', () => {
+test('which printer: the chosen one, otherwise the first active one, without a printer the default power of 150 W', () => {
   const k = setup(SETTINGS());
-  assert.deepEqual([k.costRates().printer, k.costRates().power_per_h, k.costRates().depreciation_per_h], [null, 0, 0]);
+  assert.deepEqual([k.costRates().printer, k.costRates().power_per_h.toFixed(4), k.costRates().depreciation_per_h], [null, '0.0621', 0]);
   k.db.exec(`INSERT INTO printers (id, name, price, lifetime_hours, power_w, active) VALUES (1, 'old', 100, 100, 100, 0), (3, 'b', 300, 100, 100, 1),
     (4, 'c', 400, 100, 100, 1)`);
   assert.equal(k.costRates().printer.id, 3);

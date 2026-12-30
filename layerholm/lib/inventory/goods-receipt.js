@@ -11,6 +11,7 @@ import { bookSpoolPhoto, takeSpoolPhotos } from './incoming-photos.js';
 import { multicolorText } from '../core/terms.js';
 import { smallPartOfLine, partStockBook, partStockReturn } from './small-part-list.js';
 import { detachExpenses } from './accessory-moves.js';
+import { knownKind } from './own-kinds.js';
 import { restoreKept, receiptExpenses, moveExpensesOut, spoolLine, hotendLine, groupIntoLines } from './receipt-carry.js';
 
 /** Why a hotend that is not in stock cannot go back to incoming */
@@ -100,6 +101,19 @@ export function shippingShares(weights, shipCents) {
 }
 
 /**
+ * Price of each piece a line becomes when booked: accessories stay one, the others split to the cent, the rest on the last ones.
+ * @param {string|undefined} kind kind of the line
+ * @param {number} qty quantity
+ * @param {number} cents price of the whole line in cents
+ * @returns {number[]} cents per piece
+ */
+export function pieceCents(kind, qty, cents) {
+  if (kind === 'expense') return [cents];
+  const base = Math.floor(cents / qty), extra = cents - base * qty;
+  return Array.from({ length: qty }, (_, i) => base + (i >= qty - extra ? 1 : 0));
+}
+
+/**
  * Break the items of a goods receipt booking into units and distribute the shipping.
  * Returns: receiptUnits, distributeShipping.
  * @param {{ cleanRecord: any, applyStatusRules: any, toCents: any, itemQuantity: any, parseMoney: any }} deps what is needed from the main part
@@ -165,19 +179,13 @@ function createReceiptUnits(deps) {
    */
   function stockUnits(item, qty, total, head) {
     const kind = item.kind === 'hotend' ? 'hotends' : 'spools';
-    const cents = toCents(total);
-    const baseCents = Math.floor(cents / qty);
-    const restCents = cents - baseCents * qty;
-    const units = [];
-    for (let i = 0; i < qty; i++) {
-      const getsExtraCent = i >= qty - restCents;
-      const unit = stockUnit(kind, item, baseCents + (getsExtraCent ? 1 : 0), head);
+    return pieceCents(item.kind, qty, toCents(total)).map((cents, i) => {
+      const unit = stockUnit(kind, item, cents, head);
       // what only one piece can have goes to the first one
       if (i === 0) unit.keep = item.keep;
       else if (kind === 'hotends') unit.rec.serial = null;
-      units.push(unit);
-    }
-    return units;
+      return unit;
+    });
   }
 
   /**
@@ -268,6 +276,8 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
     });
     const count = { spools: 0, hotends: 0, expenses: 0 };
     for (const unit of units) {
+      // a kind deleted since the line was drafted (the draft and "Unterwegs" keep it) is dropped
+      if (unit.rec.custom_kind) unit.rec.custom_kind = knownKind(db, unit.rec.custom_kind);
       if (unit.kind === 'spools') inheritHex(unit.rec);
       else if (unit.kind === 'hotends') claimSlot(db, unit.rec, {}, unit.occupantTo);
       // before the list is ticked off below: a line that buys a small part books into its stock
@@ -283,16 +293,32 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
   }
 
   /**
+   * A delivery from "incoming" pays its share of the order's shipping, plus what the shop charged for this one on top.
+   * @param {ReceiptHead} head header data (shipping is changed)
+   * @param {Record<string, any>} body input (extra_shipping, distribute_shipping)
+   * @param {ReceiptUnit[]} units pieces of this booking
+   * @param {NonNullable<ReturnType<ReturnType<typeof import('./inflow.js').createInflow>['openDelivery']>>} delivery from openDelivery
+   * @returns {void}
+   */
+  function payDelivery(head, body, units, delivery) {
+    const extra = cleanValue('price', body.extra_shipping, 'extra_shipping') || 0;
+    head.shipping = round2(delivery.share(units.map((unit) => toCents(unit.rec.price)), head.shipping || 0) + extra);
+    head.distribute = !!body.distribute_shipping && head.shipping > 0;
+  }
+
+  /**
    * Goods receipt: book several lines at once.
    * @param {Record<string, any>} body { date, shop, shipping, distribute_shipping, notes, order_no, items: [...] }
    * @param {boolean} [useTx=true] false if a transaction is already running (import)
+   * @param {Parameters<typeof payDelivery>[3]|null} [delivery] the entry of "incoming" the goods come from
    * @returns {{ purchase_id: number, spools: number, hotends: number, expenses: number, shopping_done: number }}
    */
-  function bookReceipt(body, useTx = true) {
+  function bookReceipt(body, useTx = true, delivery = null) {
     const head = readReceiptHead(body);
     const items = Array.isArray(body.items) ? body.items : [];
     if (!items.length) throw new HttpError(400, 'Keine Positionen');
     const units = receiptUnits(items, head);
+    if (delivery) payDelivery(head, body, units, delivery);
     if (head.distribute) distributeShipping(units, head.shipping);
     const write = () => writeReceipt(head, units, items);
     return useTx ? transaction(write) : write();
@@ -439,9 +465,16 @@ export function createGoodsReceiptList({ db, transaction, bookReceipt, insert, c
   return { importData, listPurchases, deletePurchase };
 }
 
+/** Sum of two shipping amounts of drafts (text with comma, '' = none). @param {string|number|undefined} a @param {string} b @returns {string|number} */
+function addShipping(a, b) {
+  if (!a || !b) return a || b;
+  return String(round2((parseAmount(a) || 0) + (parseAmount(b) || 0))).replace('.', ',');
+}
+
 /**
  * Draft of the incoming entry for lines taken back out of a goods receipt: added to the entry of the same order, else a new one.
- * With parts left booked the shipping is paid and the order number is booked already (shipping_done).
+ * With parts left booked the order number is booked already (shipping_done). Shipping of the entry and shipping that moves along add up:
+ * after part deliveries each receipt holds its own share.
  * @param {Record<string, any>|undefined} existing draft of the entry with the same order number
  * @param {Record<string, any>} purchase receipt
  * @param {object[]} items lines
@@ -451,7 +484,7 @@ export function createGoodsReceiptList({ db, transaction, bookReceipt, insert, c
  */
 function returnedDraft(existing, purchase, items, shipping, partsLeft) {
   const part = partsLeft ? { shipping_done: true } : {};
-  if (existing) return { ...existing, ...part, items: existing.items.concat(items), shipping: existing.shipping || shipping };
+  if (existing) return { ...existing, ...part, items: existing.items.concat(items), shipping: addShipping(existing.shipping, shipping) };
   const head = { date: purchase.date, shop: purchase.shop || '', shipping, distribute_shipping: false, notes: purchase.notes || '', order_no: purchase.order_no || '' };
   return { ...head, ...part, items };
 }
@@ -531,7 +564,7 @@ export function createGoodsReceiptBack({ db, getRow, germanDecimal, germanDate, 
     const pieces = expenses.reduce((n, e) => n + Math.max(0, Math.min(e.qty, expenseQty[e.id] || 0) - e.free), 0);
     const used = parts.filter((x) => x.in_use).length + pieces;
     if (!used) return;
-    const hint = whole ? 'den Eingang aufklappen und nur die übrigen Teile in den Zulauf schieben' : 'abwählen';
+    const hint = whole ? 'den Eingang aufklappen und nur die übrigen Teile nach „Unterwegs“ schieben' : 'abwählen';
     const how = `angebrochen, ${inOneUnit()}, gedruckt, verliehen, verbaut oder aufgebraucht`;
     throw new HttpError(409, `${used} ${used === 1 ? 'Teil ist' : 'Teile sind'} schon in Benutzung (${how}): ${hint}.`);
   }
@@ -654,7 +687,7 @@ export function createGoodsReceiptRoutes({
     const rows = db.prepare('SELECT date, shop FROM purchases WHERE namekey(trim(order_no)) = namekey(trim(?)) ORDER BY date DESC').all(String(body.order_no ?? ''));
     // the rest of a delivery booked in parts carries the number of its first part: no question
     refuseBookedNumber({ number: body.order_no, shop: body.shop, rows, allow: body.allow_duplicate || delivery?.draft.shipping_done });
-    const booked = bookReceipt(body, false);
+    const booked = bookReceipt(body, false, delivery);
     return delivery ? { ...booked, incoming: settleDelivery(delivery) } : booked;
   });
   /**

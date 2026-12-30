@@ -17,26 +17,47 @@ const SEARCH_DIRS = ['/cache', '/', '/model']; // order of the folders on the SD
 /** Sort order: newest file first. @param {FtpEntry} x @param {FtpEntry} y @returns {number} */
 const newest = (x, y) => Number(y.date || 0) - Number(x.date || 0);
 
+/** Folder names the diagnosis may show as they are; a folder a person named is only counted. */
+const KNOWN_FOLDERS = ['cache', 'model', 'timelapse', 'ipcam', 'image', 'logger', 'recorder', 'corelogger', 'sdcard', 'usb', 'internal', 'udisk', 'verify_job'];
+
 /**
- * .3mf files of a folder with the full path.
- * @param {{ list: (dir: string) => Promise<FtpEntry[]> }} ses
+ * What one search folder held, for the diagnosis: names of known folders and counts, no file names.
  * @param {string} dir
- * @returns {Promise<Array<FtpEntry & { path: string }>>}
+ * @param {FtpEntry[]} entries
+ * @returns {{ folder: string, files: number, threemf: number, subfolders: string[], other_subfolders: number }}
  */
-async function list3mfIn(ses, dir) {
-  const files = await ses.list(dir);
-  return files.filter((f) => !f.dir && /\.3mf$/i.test(f.name)).map((f) => ({ ...f, path: `${dir === '/' ? '' : dir}/${f.name}` }));
+function folderSummary(dir, entries) {
+  const files = entries.filter((f) => !f.dir), dirs = entries.filter((f) => f.dir).map((f) => f.name);
+  const known = dirs.filter((n) => KNOWN_FOLDERS.includes(n.toLowerCase()));
+  return { folder: dir, files: files.length, threemf: files.filter((f) => /\.3mf$/i.test(f.name)).length, subfolders: known, other_subfolders: dirs.length - known.length };
 }
 
 /**
- * All .3mf files in the search folders (one after another, one FTPS session).
+ * All .3mf files in the search folders (one after another, one FTPS session), and what each folder held.
  * @param {{ list: (dir: string) => Promise<FtpEntry[]> }} ses
- * @returns {Promise<Array<FtpEntry & { path: string }>>}
+ * @returns {Promise<{ cands: Array<FtpEntry & { path: string }>, folders: ReturnType<typeof folderSummary>[] }>}
  */
 async function list3mfFiles(ses) {
-  const cands = [];
-  for (const d of SEARCH_DIRS) cands.push(...await list3mfIn(ses, d));
-  return cands;
+  const cands = [], folders = [];
+  for (const dir of SEARCH_DIRS) {
+    const entries = await ses.list(dir);
+    folders.push(folderSummary(dir, entries));
+    cands.push(...entries.filter((f) => !f.dir && /\.3mf$/i.test(f.name)).map((f) => ({ ...f, path: `${dir === '/' ? '' : dir}/${f.name}` })));
+  }
+  return { cands, folders };
+}
+
+/**
+ * Why there is no print file and what the person can do. The advice comes first: the text is cut to a fixed length.
+ * FTPS serves the SD card or USB stick only, not the internal storage (sources in the handbook note of this feature).
+ * @param {string} name job name as the printer reports it
+ * @param {number} seen number of .3mf files found
+ * @returns {string}
+ */
+function notFoundText(name, seen) {
+  const advice = 'Die App liest nur die SD-Karte oder den USB-Stick des Druckers, nicht den internen Speicher. ';
+  if (!seen) return `${advice}Dort liegt keine .3mf-Datei. Stecke eine Karte oder einen Stick ein und wähle beim Senden im Slicer den externen Speicher.`;
+  return `${advice}Keine passende Datei unter ${seen} .3mf-Dateien. Wähle beim Senden im Slicer den externen Speicher. Gesucht: „${name}“`;
 }
 
 /**
@@ -71,8 +92,11 @@ function freeLocalPath(dir, name) {
  */
 export function createBambuAdapter({ getConfig, onReport, log = console }) {
   const b = createBambu({ getConfig, onReport, log });
+  /** @type {{ time: string, folders: object[] }|null} folders of the last search for a print file (diagnosis) */
+  let lastSearch = null;
   return {
     ...b,
+    fileSearch: () => lastSearch,
     live: () => ({ ...b.live(), iface: 'bambu' }),
     snapshot: () => snapshot(getConfig()),
     /**
@@ -87,9 +111,10 @@ export function createBambuAdapter({ getConfig, onReport, log = console }) {
       try {
         ses = await ftpsSession({ host: cfg.ip, pass: cfg.code });
         const want = fname(job.name);
-        const cands = await list3mfFiles(ses);
+        const { cands, folders } = await list3mfFiles(ses);
+        lastSearch = { time: new Date().toISOString(), folders };
         const pick = pickFile(cands, want);
-        if (!pick) throw new Error(`Keine passende Datei für „${job.name}“ auf dem Drucker gefunden (${cands.length} .3mf-Dateien gesehen)`);
+        if (!pick) throw new Error(notFoundText(job.name, cands.length));
         const local = freeLocalPath(dir, pick.name);
         const size = await ses.download(pick.path, local);
         if (size < Number(pick.size)) { // the printer closed early and still said "done": a cut file must not be booked

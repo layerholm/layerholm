@@ -68,18 +68,19 @@ function checkCapsuleAccountRaw(k) {
   const whole = (/** @type {unknown} */ v) => v === null || (Number.isSafeInteger(v) && /** @type {number} */ (v) >= 0 && /** @type {number} */ (v) <= INT_MAX);
   /** Only 0 or 1. */
   const bit = (/** @type {unknown} */ v) => v === 0 || v === 1;
-  if (!k || typeof k !== 'object' || typeof k.account_id !== 'string' || !ID_FORM.test(k.account_id)) throw new Error('Konto der Pforte ungültig (account_id)');
+  if (!k || typeof k !== 'object' || typeof k.account_id !== 'string' || !ID_FORM.test(k.account_id)) throw new Error('Konto des Gast-Zugangs ungültig (account_id)');
   // Name like any foreign text: without control and bidi characters (a2bd2-6); shown later only as a text node
   const name = typeof k.name === 'string' ? foreignText(k.name) : '';
-  if (!whole(k.ext_id) || !name || k.name.length > NAME_MAX) throw new Error('Konto der Pforte ungültig (ext_id/name)');
-  if (typeof k.pass_hash !== 'string' || !HASH_FORM.test(k.pass_hash) || !bit(k.password_strong) || !bit(k.permanent)) throw new Error('Konto der Pforte ungültig (Passwort)');
-  if (k.totp_secret !== null && (typeof k.totp_secret !== 'string' || !SECRET_FORM.test(k.totp_secret))) throw new Error('Konto der Pforte ungültig (Geheimnis)');
-  if (!whole(k.totp_last) || !whole(k.expires_at) || !STATUS_KINDS.includes(k.status)) throw new Error('Konto der Pforte ungültig (Status)');
+  if (!whole(k.ext_id) || !name || k.name.length > NAME_MAX) throw new Error('Konto des Gast-Zugangs ungültig (ext_id/name)');
+  if (typeof k.pass_hash !== 'string' || !HASH_FORM.test(k.pass_hash) || !bit(k.password_strong) || !bit(k.permanent))
+    throw new Error('Konto des Gast-Zugangs ungültig (Passwort)');
+  if (k.totp_secret !== null && (typeof k.totp_secret !== 'string' || !SECRET_FORM.test(k.totp_secret))) throw new Error('Konto des Gast-Zugangs ungültig (Geheimnis)');
+  if (!whole(k.totp_last) || !whole(k.expires_at) || !STATUS_KINDS.includes(k.status)) throw new Error('Konto des Gast-Zugangs ungültig (Status)');
   let codes;
   try { codes = JSON.parse(String(k.recovery_hashes)); } catch { codes = null; }
   /** Hash of a recovery code: 64 hex characters. */
   const codeOk = (/** @type {unknown} */ c) => typeof c === 'string' && /^[0-9a-f]{64}$/.test(c);
-  if (!Array.isArray(codes) || codes.length > CODES_MAX || !codes.every(codeOk)) throw new Error('Konto der Pforte ungültig (Ersatzcodes)');
+  if (!Array.isArray(codes) || codes.length > CODES_MAX || !codes.every(codeOk)) throw new Error('Konto des Gast-Zugangs ungültig (Ersatzcodes)');
   const { account_id: id, ext_id: extId, ...secret } = k;
   return { account_id: id, ext_id: extId, name, secret: { pass_hash: secret.pass_hash, password_strong: secret.password_strong, totp_secret: secret.totp_secret,
     totp_last: secret.totp_last, recovery_hashes: secret.recovery_hashes, status: secret.status, expires_at: secret.expires_at, permanent: secret.permanent } };
@@ -121,7 +122,7 @@ function loadCapsules(file, log) {
       fs.rmSync(path.join(path.dirname(file), old), { force: true });
     }
     const reason = foreignText(e instanceof Error ? e.message : e);
-    log(`Gast-Pforte: die Kapseldatei war unlesbar (${reason}) und liegt jetzt als ${path.basename(aside)} daneben; die Konten kommen aus der Pforte neu`);
+    log(`Gast-Zugang: die Kapseldatei war unlesbar (${reason}) und liegt jetzt als ${path.basename(aside)} daneben; die Konten kommen aus dem Gast-Zugang neu`);
     return {};
   }
 }
@@ -157,6 +158,7 @@ function simpleCommands(command) {
     accessResetCreate: (/** @type {{ extId: number, tokenHash: string, validUntil: number, createdBy: string }} */ { extId, tokenHash, validUntil, createdBy }) =>
       command('access_reset_create', { ext_id: extId, token_hash: tokenHash, until: validUntil, created_by: createdBy }),
     accessResetRevoke: (/** @type {number} */ extId) => command('access_reset_revoke', { ext_id: extId }),
+    sessionsEnd: (/** @type {number} */ extId) => command('sessions_end', { ext_id: extId }),
     accessResetSet: (/** @type {boolean} */ enabled) => command('access_reset_set', { enabled }),
     /** Wish for a guest (switch guest_gateway_wish_for): the gateway creates it as a wish of the guest account and answers with the number. */
     wishForGuest: (/** @type {{ extId: number, requestId: string, createdBy: string, imageIds: string[], title: string, link: string|null, material: string|null,
@@ -180,7 +182,7 @@ function deletedEvent(n, { nameFor, atSelfDelete, removeAccount, log }) {
   const kind = n.self === true ? 'self' : n.expired === true ? 'expired' : null;
   let result;
   if (kind && atSelfDelete && name) result = atSelfDelete({ extId, name, kind, counters: n.counters });
-  else if (kind && atSelfDelete) log(`Gast-Pforte: Konto ${extId} in der Pforte gelöscht, aber keine Kapsel mit Namen. Daten in der App nicht angefasst`);
+  else if (kind && atSelfDelete) log(`Gast-Zugang: Konto ${extId} im Gast-Zugang gelöscht, aber keine Kapsel mit Namen. Daten in der App nicht angefasst`);
   removeAccount(extId);
   return result === 'skipped';
 }
@@ -206,7 +208,7 @@ function deletedEvent(n, { nameFor, atSelfDelete, removeAccount, log }) {
  *     permanent: (extId: number, on: boolean) => Promise<any>,
  *     invitationWithHash: (o: InvitationWithHash) => Promise<any>, blockInvitation: (tokenHash: string) => Promise<any>,
  *     accessResetCreate: (o: { extId: number, tokenHash: string, validUntil: number, createdBy: string }) => Promise<any>,
- *     accessResetRevoke: (extId: number) => Promise<any>, accessResetSet: (enabled: boolean) => Promise<any>,
+ *     accessResetRevoke: (extId: number) => Promise<any>, sessionsEnd: (extId: number) => Promise<any>, accessResetSet: (enabled: boolean) => Promise<any>,
  *     wishForGuest: (o: { extId: number, requestId: string, createdBy: string, imageIds: string[], title: string, link: string|null, material: string|null,
  *       quantity: number, note: string|null, purpose: string|null, wanted_by: string|null, colors: Array<{ name: string, hex: string|null }> }) => Promise<any>,
  *     wishMarkWorkshop: (refs: string[]) => Promise<any>,
@@ -258,7 +260,7 @@ export function createGatewayLink({ log = () => {}, dir, client, keyFile, onSelf
       return k.account_id;
     } catch (e) {
       if (!(e instanceof AccountInvalid)) throw e;
-      log(`Gast-Pforte: Konto beim Abgleich übersprungen (${foreignText(e.message)})`);
+      log(`Gast-Zugang: Konto beim Abgleich übersprungen (${foreignText(e.message)})`);
       return null;
     }
   };
@@ -273,7 +275,7 @@ export function createGatewayLink({ log = () => {}, dir, client, keyFile, onSelf
     const all = read();
     const known = new Set(raw.map(putSync));
     const onlyApp = Object.keys(all).filter((id) => !known.has(id)).length;
-    if (onlyApp) log(`Gast-Pforte: ${onlyApp} ${plural(onlyApp, 'Konto', 'Konten')} kennt nur noch die App (Pforte neu oder leer?). `
+    if (onlyApp) log(`Gast-Zugang: ${onlyApp} ${plural(onlyApp, 'Konto', 'Konten')} kennt nur noch die App (Gast-Zugang neu oder leer?). `
       + plural(onlyApp, 'Seine Kapsel bleibt erhalten', 'Ihre Kapseln bleiben erhalten'));
     dirty = true;
     save();
@@ -293,7 +295,7 @@ export function createGatewayLink({ log = () => {}, dir, client, keyFile, onSelf
   /** f2d2-1: an unusable account does not stop later events – report, remove an older capsule for it, skip. */
   const skip = (/** @type {{ seq: number, kind: string, account_id?: unknown }} */ e, /** @type {AccountInvalid} */ err) => {
     if (typeof e.account_id === 'string' && read()[e.account_id]) { delete read()[e.account_id]; remember(); }
-    log(`Gast-Pforte: Ereignis ${e.seq} (${e.kind}) übersprungen: ${foreignText(err.message)}`);
+    log(`Gast-Zugang: Ereignis ${e.seq} (${e.kind}) übersprungen: ${foreignText(err.message)}`);
     return /** @type {'skipped'} */ ('skipped');
   };
   /** Apply an event by kind. */

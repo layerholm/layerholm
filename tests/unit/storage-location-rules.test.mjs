@@ -21,11 +21,12 @@ const state = { locations: PLACES, spools: [
   { status: 'opened', location: 'Box PLA/PETG', material: 'PLA Matte' },
 ] };
 const BOX = PLACES[3];
-let an = true;
+let an = true, amsOn = true;
 const ctx = vm.createContext({
-  state, feat: (k) => (k === 'storage_rules' ? an : true), esc: (s) => String(s), sortAZ: (a, b) => String(a).localeCompare(String(b)),
+  state, feat: (k) => (k === 'storage_rules' ? an : k !== 'ams' || amsOn), esc: (s) => String(s), sortAZ: (a, b) => String(a).localeCompare(String(b)),
   PAGES_NO_BREAK_SPACE: ' ', $$: () => [], document: { addEventListener() {} }, HTMLSelectElement: class {},
   locTree: () => PLACES.map((l) => ({ l, depth: 0 })),
+  locEverything: () => [...state.locations, ...(state.accessoryLocations || [])],
   /**
    * Occupancy of a storage location from the spools in the test state.
    * @param {string} name storage location
@@ -38,7 +39,7 @@ const ctx = vm.createContext({
   },
   Object, String, Set, Array, Number,
 });
-vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'locations.js'), 'utf8'), ctx, { filename: 'locations.js' });
+for (const file of ['locations.js', 'locations-unit.js']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, file), 'utf8'), ctx, { filename: file });
 /** Get a name from the script. @param {string} n */
 const g = (n) => vm.runInContext(n, ctx);
 /** Convert values from the vm environment into normal objects. @param {unknown} v */
@@ -132,7 +133,7 @@ test('Regal: Fächer getrennt von der Proben-Schublade („Proben 2/20“), nich
     { id: 3, name: 'Schublade', parent_id: 1, parent_slots: 1, only_status: 'sample', capacity: 20 }];
   const spools = [{ status: 'new', location: 'Regal' }, { status: 'new', location: 'Schublade' }, { status: 'new', location: 'Schublade' }];
   const source = fs.readFileSync(path.join(PUBLIC, 'stock-basics.js'), 'utf8');
-  const excerpt = [/const locDirect = [\s\S]*?\.length\);/, /function locUsage\([\s\S]*?\n\}/].map((re) => source.match(re)[0]).join('\n');
+  const excerpt = [/const locDirect = [\s\S]*?\.length\);/, /const locSampleDrawer = [\s\S]*?;\n/, /function locUsage\([\s\S]*?\n\}/].map((re) => source.match(re)[0]).join('\n');
   const own = vm.createContext({ state: { locations: places, spools }, Map, Set, Object });
   vm.runInContext(`const locByName = (n) => state.locations.find((l) => l.name === n) || null;\n${excerpt}\nglobalThis.locUsage = locUsage;`, own);
   const u = plain(vm.runInContext('locUsage("Regal")', own));
@@ -149,4 +150,65 @@ test('Funktion aus: kein Vorschlag, Verteilen gibt alles ohne Lagerort zurück',
     assert.deepEqual(plain(g('locationsSuggestions')('PLA', 'new', false, { quantity: 3 })), []);
     assert.deepEqual(plain(g('locationsDistribute')('PLA', 'new', false, { quantity: 3 })), [{ name: '', n: 3 }]);
   } finally { an = true; }
+});
+test('„Nur für“ mit mehreren Haken: ein Treffer reicht, alte Einzelwerte wie bisher', () => {
+  const allowed = g('locationsAllowed');
+  const shelf = { id: 9, name: 'Neu und Refill', only_status: 'new,refill_new', materials: '' };
+  assert.equal(allowed(shelf, 'PLA', 'new', false), true, 'neue Rolle');
+  assert.equal(allowed(shelf, 'PLA', 'new', true), true, 'neuer Refill');
+  assert.equal(allowed(shelf, 'PLA', 'opened', false), false, 'angebrochen nicht');
+  assert.equal(allowed({ only_status: 'opened,refill_new' }, 'PLA', 'new', true), true);
+  assert.equal(allowed({ only_status: 'opened,refill_new' }, 'PLA', 'new', false), false);
+  assert.equal(allowed({ only_status: 'new' }, 'PLA', 'new', true), true, '„neue Rollen“ nimmt wie bisher auch neue Refills');
+  assert.equal(allowed({ only_status: 'opened,sample' }, 'PLA', '', false, true), true, 'Probe');
+  assert.equal(allowed({ only_status: 'sample' }, 'PLA', 'new', false), false, 'nur Proben');
+  assert.equal(g('locationsRuleText')(shelf), 'nur neue Rollen und neue Refills');
+  assert.equal(g('locationsRuleText')({ only_status: 'new' }), 'nur neue Rollen');
+});
+
+test('„Nur für“: aus den Haken wird eine Kommaliste in fester Reihenfolge, Vorschlag und Punkte lesen sie', () => {
+  const rule = g('locationsRuleFromForm');
+  assert.equal(rule({ only_status_refill_new: 'refill_new', only_status_new: 'new' }).only_status, 'new,refill_new');
+  assert.equal(rule({ name: 'x' }).only_status, '', 'nichts angehakt = alle Rollen');
+  const form = g('locationsStatusChecks')('new,refill_new');
+  assert.equal((form.match(/ checked/g) || []).length, 2, 'beide Haken gesetzt');
+  assert.match(form, /neue Rollen, auch Refills/);
+  /** Points of a place for a new ABS spool. */
+  const points = (only, refill) => g('locationsSuggestionPoints')({ name: 'P', only_status: only }, 'ABS', 'new', refill);
+  assert.ok(points('new,refill_new', true) > points('new', true), 'ein Platz für neue Refills geht vor');
+  assert.equal(points('new,refill_new', false), points('new', false));
+});
+
+test('Regeln: der Server speichert genau die Werte, die das Fenster kennt', async () => {
+  const { STATUS_RULES } = await import('../../layerholm/lib/inventory/storage-location-kind.js');
+  assert.deepEqual(plain(g('LOCATIONS_STATUS_VALUES')), STATUS_RULES);
+});
+
+test('Vorlage: alles außer Name und Etiketten, Name mit der nächsten freien Zahl', () => {
+  Object.assign(state, { accessoryLocations: [{ id: 30, name: 'Box 3' }] });
+  PLACES.push({ id: 20, name: 'Box 1', capacity: 4, parent_id: 3, parent_slots: 2, is_dry: 1, only_status: 'new,refill_new', materials: 'PLA', only_accessories: 0, sort: 70 },
+    { id: 21, name: 'box 2' });
+  try {
+    assert.equal(g('locationsNextName')('Box 1'), 'Box 4', 'Box 2 und Box 3 gibt es schon');
+    assert.equal(g('locationsNextName')('Fach 09'), 'Fach 10');
+    assert.equal(g('locationsNextName')('Kiste'), '');
+    assert.equal(g('locationsNextName')('AMS A · Fach 1'), '', 'solche Namen lehnt der Server ab');
+    assert.deepEqual(plain(g('locationsCopyOf')(PLACES.at(-2))), { only_accessories: 0, parent_id: 3, parent_slots: 2, capacity: 4, is_dry: 1,
+      only_status: 'new,refill_new', materials: 'PLA', name: 'Box 4', from_id: 20 });
+  } finally { PLACES.splice(-2); delete state.accessoryLocations; }
+});
+
+test('Name mit Mehrfarb-Einheit: Wörter und vorhandene Einheiten, nicht mitten im Wort', () => {
+  Object.assign(state, { amsUnits: [{ id: 1, name: 'Box (links)', slots: 4 }, { id: 2, name: 'Filamentturm', slots: 4 }] });
+  try {
+    const hit = g('locationsNamesUnit');
+    for (const name of ['AMS 2 Pro A', 'H2D, AMS: C-4', 'ams1', 'CFS-1', 'Regal neben dem Ams', 'MMU', 'ACE Pro', 'AMS_2', 'Box (links) 3', 'Regal am filamentturm']) {
+      assert.equal(hit(name), true, name);
+    }
+    for (const name of ['Amsterdam', 'Damsel', 'Space', 'Face', 'CFSX', 'Regal 1', 'Box (rechts)', 'Filamentturmbau', 'Box links', '']) assert.equal(hit(name), false, name);
+    state.amsUnits = [{ id: 3, name: 'Box 1', slots: 4 }];
+    assert.equal(hit('Box 12'), false, 'eine andere Zahl ist nicht diese Einheit');
+    amsOn = false;
+    assert.equal(hit('AMS 2 Pro A'), false, 'ohne Funktion „ams“ kein Hinweis');
+  } finally { amsOn = true; delete state.amsUnits; }
 });

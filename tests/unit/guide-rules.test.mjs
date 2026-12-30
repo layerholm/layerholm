@@ -12,11 +12,12 @@ const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url)
 const section = (md, heading) => md.slice(md.indexOf(`\n${heading}`) + 1).split(`\n${heading.split(' ')[0]} `)[0];
 
 const INSTALL = read('layerholm/INSTALLATION.md');
+const OPERATION = read('layerholm/OPERATION.md');
 
 // source guard: guides, add-on texts and script output are the thing checked here
 test('add-on and Docker: from outside only through a VPN, no guide tells to forward a port of the app', () => {
   for (const file of ['docs/setup.md', 'homeassistant/layerholm/config.yaml', 'homeassistant/layerholm/DOCS.md', 'layerholm/Caddyfile.example',
-    'layerholm/docker-compose.https.yml', 'layerholm/docker-compose.yml', 'README.md', 'layerholm/INSTALLATION.md']) {
+    'layerholm/docker-compose.https.yml', 'layerholm/docker-compose.yml', 'README.md', 'layerholm/INSTALLATION.md', 'layerholm/OPERATION.md']) {
     assert.doesNotMatch(read(file), /443 \u2192 8443|Port 8443, weiterleiten|Home Assistant, Windows<\/td>/, file);
     assert.doesNotMatch(read(file), /Reverse-Proxy mit HTTPS(\*\*)? (\(z\. B\.|erreich|an die App)/, file);
     assert.doesNotMatch(read(file), /From outside only through a reverse proxy|Go from outside only through/, file);
@@ -39,14 +40,14 @@ test('proxmox script: the named section of INSTALLATION.md exists', () => {
 test('Node version: guides and the Windows start script ask for what package.json asks for', () => {
   const major = JSON.parse(read('layerholm/package.json')).engines.node.match(/\d+/)[0];
   assert.ok(read('layerholm/start-windows.ps1').includes(`$minNode = [version]'${major}.0.0'`));
-  for (const file of ['layerholm/start-windows.ps1', 'docs/setup.md', 'layerholm/INSTALLATION.md', 'README.md']) {
+  for (const file of ['layerholm/start-windows.ps1', 'docs/setup.md', 'layerholm/INSTALLATION.md', 'layerholm/OPERATION.md', 'README.md']) {
     assert.doesNotMatch(read(file), /22\.13|Node(\.js)?( ab)?( Version)? 22/, file);
   }
 });
 
 // source guard: guides, add-on texts and script output are the thing checked here
-test('INSTALLATION.md: the paragraph about the settings file stands before the section on the data folder', () => {
-  const share = section(INSTALL, '## 4. Freigabe');
+test('OPERATION.md: the paragraph about the settings file stands before the section on the data folder', () => {
+  const share = section(OPERATION, '## Freigabe');
   assert.ok(share.indexOf('Die Datei ist nur für root') < share.indexOf('### Datenordner oder Port ändern'));
 });
 

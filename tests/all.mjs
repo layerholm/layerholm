@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { environmentLines } from './environment.mjs';
+import { failingList } from './failing-list.mjs';
 import { normalizeArgs, envValue } from '../tools/legacy-flags.mjs';
 import { treeSpawn, treeKill, abortInstall } from '../tools/process-tree.mjs';
 import { runTempBegin, runWatch, sweepStale } from '../tools/temp-run.mjs';
@@ -38,7 +39,7 @@ const TIMEOUT_MS = (Number(process.env.LAYERHOLM_TEST_TIMEOUT_S) || 10 * 60) * 1
 const SWEEP_TIMEOUT_MS = (Number(process.env.LAYERHOLM_TEST_TIMEOUT_S) || 25 * 60) * 1000;
 /** The same for the whole unit run: about 6 minutes on an idle machine, more than 10 next to other runs (measured 23.12.) */
 const UNIT_RUN_TIMEOUT_MS = (Number(process.env.LAYERHOLM_TEST_TIMEOUT_S) || 30 * 60) * 1000;
-/** Lines of the failed unit tests that the summary shows */
+/** Lines of details of the failed unit tests that the summary shows (every name is listed anyway) */
 const FAILING_LINES = 60;
 /** Lines shown of a script that ended without naming a reason */
 const SILENT_LINES = 8;
@@ -159,7 +160,7 @@ function report(name, r, numbers, green) {
   if (r.blocked.length) console.log(`      network block refused: ${r.blocked.slice(0, 5).join(' · ')}`);
   // node --test repeats the failed tests with their reason in a section of its own at the end
   const failing = green || show ? -1 : r.out.search(/^✖ failing tests:/m);
-  if (failing >= 0) { console.log(r.out.slice(failing).split(/\r?\n/).slice(0, FAILING_LINES).map((l) => `      ${l}`).join('\n')); return; }
+  if (failing >= 0) { console.log(failingList(r.out.slice(failing), FAILING_LINES).map((l) => `      ${l}`).join('\n')); return; }
   if (!show && green) return;
   const all = r.out.split(/\r?\n/).filter(Boolean);
   const reasons = all.filter((l) => show || /^(?:FAIL|FEHLER|Zeitlimit)|Error|skipped|übersprungen/i.test(l)).slice(0, show ? Infinity : 15);
@@ -175,7 +176,7 @@ const result = [];
  * @returns {Promise<void>}
  */
 async function scriptRun(file, slot) {
-  const long = /^(?:every-button-|double-sweep-|access-windows-|f7-edge|clock-times-test)/.test(file);
+  const long = /^(?:every-button-|double-sweep-|access-windows-|access-names|f7-edge|clock-times-test)/.test(file);
   const r = await run([path.join(SCRIPT_DIR, file)], file, slot, long ? SWEEP_TIMEOUT_MS : TIMEOUT_MS);
   const z = count(r.out);
   const green = r.code === 0 && !z.failures.length;

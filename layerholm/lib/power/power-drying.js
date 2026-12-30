@@ -1,5 +1,5 @@
 import { ageMs, monoMs } from '../util/clock.js';
-import { settingSet } from '../core/setting-save.js';
+import { settingSet, settingMap } from '../core/setting-save.js';
 // Drying in the AMS: measure power per drying run (meter reading at the end minus at the start) and detect the outlet of an AMS
 // automatically - if exactly one unit without an assigned outlet is drying, the outlet whose power
 // rises clearly afterwards is its outlet.
@@ -24,8 +24,8 @@ export const kwhText = (wh) => `${(wh / 1000).toLocaleString('de-DE', { minimumF
  * @returns {{ dryStart: Function, dryAutoDetect: () => void, dryEnd: (a: any, pid: number) => number|null, amsPower: Function }}
  */
 export function createPowerDrying({ db, getSettings, notify, getAms, mainPrinterId, allLastAms, amsToApp, outlets, powerConfig, fresh, keyOf, outletName }) {
-  /** "printer:AMS" → { key, wh0 } - meter reading at the start */
-  const dryEnergy = new Map();
+  /** "printer:AMS" → { key, wh0 } - meter reading at the start, stored so that it survives a restart */
+  const dryEnergy = settingMap(db, 'ams_drying_meters');
   /** { pid, amsId, unitId, t0, base: Map(key → { w, wh }) } - as long as exactly one unit without an outlet is drying */
   let dryProbe = null;
 
@@ -38,6 +38,7 @@ export function createPowerDrying({ db, getSettings, notify, getAms, mainPrinter
    */
   function dryStart(a, unit, pid) {
     const key = unit ? keyOf(`ams:${unit.id}`) : null;
+    dryEnergy.delete(`${pid}:${a.id}`); // a new run never inherits an old meter reading
     const o = fresh(key);
     if (o && o.wh !== null) dryEnergy.set(`${pid}:${a.id}`, { key, wh0: o.wh });
     else if (unit && !key && !dryProbe && [...outlets.values()].some((x) => x.w !== null && ageMs(x.ts, x.mono) < OUTLET_FRESH_MS)) {

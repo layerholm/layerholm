@@ -2,6 +2,7 @@
 // and every way that takes the expense away again (receipt deleted, back to incoming, expense deleted, trash) takes the pieces out with it.
 // Nothing new is stored: the booking of an expense is in the history of the part (parts_log), the expense itself carries part_id and pack_qty.
 import { nowIso } from '../core/input-values.js';
+import { tableExists } from '../util/util.js';
 
 /** Category of the expense of a small part; the receipt line carries the category of the previous line or "Zubehör" by default */
 const SMALL_PARTS = 'Kleinteile';
@@ -11,8 +12,6 @@ const PART_NOTE_RE = /Kleinteil \(/;
 
 /** Name as compared: no outer blanks, upper and lower case do not matter. @param {unknown} value @returns {string} */
 const same = (value) => String(value ?? '').trim().toLowerCase();
-/** Is the table there? (tests with a partial database) @param {any} db @param {string} name @returns {boolean} */
-const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
 /** Entries of the shopping list (not the wish list) with this name. @param {any} db @param {unknown} name @returns {any[]} */
 const listEntries = (db, name) => db.prepare("SELECT * FROM shopping WHERE kind = 'other' AND COALESCE(wish, 0) = 0 ORDER BY (group_id IS NOT NULL), id").all()
   .filter((/** @type {any} */ r) => same(r.description) === same(name));
@@ -42,13 +41,13 @@ function keepLink(db, keep, drop) {
   if (!drop.url || drop.url === keep.url || drop.url === keep.url2) return;
   if (!keep.url) keep.url = drop.url;
   else if (!keep.url2) keep.url2 = drop.url;
-  else if (hasTable(db, 'shop_links')) db.prepare('INSERT INTO shop_links (shopping_id, url) VALUES (?, ?)').run(keep.id, drop.url);
+  else if (tableExists(db, 'shop_links')) db.prepare('INSERT INTO shop_links (shopping_id, url) VALUES (?, ?)').run(keep.id, drop.url);
 }
 
 /** Move what hangs on a merged entry to the entry that stays. @param {any} db @param {number} from @param {number} to */
 function moveAttached(db, from, to) {
   for (const table of ['shop_links', 'price_history']) {
-    if (!hasTable(db, table)) continue;
+    if (!tableExists(db, table)) continue;
     db.prepare(`UPDATE OR IGNORE ${table} SET shopping_id = ? WHERE shopping_id = ?`).run(to, from);
     db.prepare(`DELETE FROM ${table} WHERE shopping_id = ?`).run(from);
   }
@@ -70,7 +69,7 @@ function mergeEntry(db, keep, drop) {
  * @param {any} db
  */
 export function partListConvert(db) {
-  if (!hasTable(db, 'shopping') || !db.prepare("SELECT 1 FROM shopping WHERE kind = 'item' LIMIT 1").get()) return;
+  if (!tableExists(db, 'shopping') || !db.prepare("SELECT 1 FROM shopping WHERE kind = 'item' LIMIT 1").get()) return;
   const groups = new Map();
   for (const row of db.prepare("SELECT * FROM shopping WHERE kind IN ('item', 'other') ORDER BY (kind = 'item'), id").all()) {
     const key = JSON.stringify([same(row.description), row.wish || 0, row.group_id || 0]);
@@ -106,7 +105,7 @@ function entryOfLine(db, line) {
  * @returns {{ category: string, part_id: number|null }|null} null = an ordinary expense
  */
 export function smallPartOfLine(db, line) {
-  if (!hasTable(db, 'parts') || !DEFAULT_CATEGORIES.has(same(line.category))) return null;
+  if (!tableExists(db, 'parts') || !DEFAULT_CATEGORIES.has(same(line.category))) return null;
   const parts = db.prepare('SELECT id, name FROM parts').all();
   const carried = parts.find((/** @type {any} */ p) => p.id === Number(line.part_id));
   if (carried) return { category: SMALL_PARTS, part_id: carried.id };
@@ -119,7 +118,7 @@ export function smallPartOfLine(db, line) {
 /** Reason in the history of a part for the booking of this expense (and, with " zurück", its way back). @param {number} id @returns {string} */
 const bookedReason = (id) => `Einkauf #${id}`;
 /** Latest booking or way back of this expense. @param {any} db @param {number} id @returns {any} */
-const lastBooking = (db, id) => (hasTable(db, 'parts_log') ? db.prepare('SELECT * FROM parts_log WHERE reason IN (?, ?) ORDER BY id DESC LIMIT 1')
+const lastBooking = (db, id) => (tableExists(db, 'parts_log') ? db.prepare('SELECT * FROM parts_log WHERE reason IN (?, ?) ORDER BY id DESC LIMIT 1')
   .get(bookedReason(id), `${bookedReason(id)} zurück`) : null);
 
 /** Change the stock of a part (never below 0) and log it. @param {any} db @param {number} partId @param {number} delta @param {string} reason */

@@ -8,6 +8,7 @@ const STATE = `((link) => {
   const [name, qs] = link.slice(1).split('?'), params = new URLSearchParams(qs || '');
   const view = document.getElementById('view');
   if (!ROUTES[name]) return 'no such page';
+  if (name === 'help' && !params.get('t')) return 'leads back to the help';
   if (routeOff(name)) return view.textContent.includes('Funktion') ? '' : 'page is off and does not say so';
   if (name !== 'settings') {
     const tab = params.get('t');
@@ -21,7 +22,9 @@ const STATE = `((link) => {
   if (area.hidden) return area.dataset.need ? '' : 'settings group is hidden';
   if (!target.f) return '';
   const el = jumpFind(area, target.f);
-  if (!el) return 'section is missing in the group';
+  // a section a switched off function takes away: the page says so (jump-page.js)
+  const why = view.querySelector('.jump-note')?.dataset.jumpReason;
+  if (!el) return why && why !== 'unknown' ? '' : 'section is missing in the group';
   return (el.closest('label') || el).closest('[hidden]') ? 'section is hidden' : '';
 })`;
 

@@ -28,7 +28,7 @@ async function click(key, checked, answer) {
 test('switching off the gateway or the wishes asks; cancelling keeps the switch on', async () => {
   for (const key of ['guest_gateway', 'wishes']) {
     const no = await click(key, false, false);
-    assert.match(no.asked.join(), /nimmt Wünsche an[\s\S]*Pforte sperren/);
+    assert.match(no.asked.join(), /nimmt Wünsche an[\s\S]*Gast-Zugang sperren/);
     assert.equal(no.sent.length, 0, 'nothing saved');
     assert.equal(no.box.checked, true, 'switch is on again');
     assert.equal((await click(key, false, true)).sent.length, 1, 'saved after yes');

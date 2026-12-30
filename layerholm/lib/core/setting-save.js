@@ -16,6 +16,28 @@ const UPSERT = 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key)
 export const settingSet = (db, key, value) => db.prepare(UPSERT).run(key, JSON.stringify(value));
 
 /**
+ * A small map kept in one settings row (JSON object): state of a running process that has to survive a restart.
+ * @param {import('./types.js').Db} db
+ * @param {string} key settings key
+ * @returns {{ get: (id: string) => any, set: (id: string, value: unknown) => void, delete: (id: string) => void }}
+ */
+export function settingMap(db, key) {
+  /** The whole map. @returns {Record<string, any>} */
+  const read = () => {
+    const row = /** @type {{ value: string }|undefined} */ (db.prepare('SELECT value FROM settings WHERE key = ?').get(key));
+    return row ? JSON.parse(row.value) : {};
+  };
+  /** Store a changed map. @param {(all: Record<string, any>) => void} change */
+  const update = (change) => { const all = read(); change(all); settingSet(db, key, all); };
+  /** One entry. @param {string} id @returns {any} */
+  const get = (id) => read()[id];
+  /** Store one entry. @param {string} id @param {unknown} value */
+  const set = (id, value) => update((all) => { all[id] = value; });
+  /** Remove one entry, without a write if there is none. @param {string} id */
+  const remove = (id) => { if (id in read()) update((all) => { delete all[id]; }); };
+  return { get, set, delete: remove };
+}
+/**
  * Delete settings (back to the default), one helper instead of DELETE FROM settings in many places (audit run 9, J9-10).
  * @param {import('./types.js').Db} db
  * @param {...string} keys keys

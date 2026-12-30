@@ -2,12 +2,17 @@
 // and/or days, `erledigt` log with costs, notification when something is due.
 // If a Bambu printer reports something maintenance-related (HMS: lubricate, nozzle clogged, belts …), the
 // matching task becomes due immediately. Counter = sum of the recorded prints of this printer.
+import { withoutEmpty } from '../printers/empty-record.js';
 import { isOn } from './features.js';
+import { keptUntilChange } from '../util/change-cache.js';
 import { multicolorNameFromModel } from './terms.js';
 import { round1, round2, round3, errorText, quietReport, plural, dayOrToday, germanDecimal } from '../util/util.js';
 import { readQuantity, strictNumber } from './input-values.js';
 import { mustExist, mustChange } from '../http/http-error.js';
 import { MS_PER_DAY } from '../util/time-units.js';
+
+/** Hours, grams and number of the prints of one printer; answered by the index prints_printer_sums alone. */
+export const COUNTERS_SQL = 'SELECT COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g, COUNT(*) AS n FROM prints WHERE printer_id = ?';
 
 // Suggestions (guide values, adapt to the printer's manual).
 // kinds: design ('all' | 'closed' | 'open' | 'slinger' | 'h3'); only: 'bambu' = Bambu printers only, 'multicolor' = with AMS or CFS
@@ -278,6 +283,18 @@ function createMaintenanceSuggestions({ db, HttpError, getRow, notify, today, fe
 }
 
 /**
+ * One request asks several times (tiles, waiting list, printer tiles): the overview is computed once, until a write or a new day.
+ * @param {import('./types.js').Db} db
+ * @param {() => string} today
+ * @param {() => Array<Record<string, any>>} compute the overview of every printer
+ * @returns {(printerId?: number|null) => object[]} list of all printers or of one, a copy of its own for every caller
+ */
+function keptList(db, today, compute) {
+  const current = keptUntilChange(db, today, compute);
+  return (printerId = null) => structuredClone(printerId ? current().filter((x) => x.printer.id === printerId) : current());
+}
+
+/**
  * Maintenance tasks per printer (intervals, done log, messages, HMS triggers).
  * @param {object} deps
  * @param {import('./types.js').Db} deps.db
@@ -331,8 +348,7 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
    * @returns {{ h: number, kg: number, n: number }}
    */
   function counters(printerId) {
-    const sql = 'SELECT COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g, COUNT(*) AS n FROM prints WHERE printer_id = ?';
-    const r = db.prepare(sql).get(printerId);
+    const r = db.prepare(COUNTERS_SQL).get(printerId);
     return { h: (r.s || 0) / SECONDS_PER_HOUR, kg: (r.g || 0) / GRAMS_PER_KG, n: r.n || 0 };
   }
   /**
@@ -368,12 +384,11 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
       due: hms || frac >= 1, soon: !hms && frac >= SOON_FRACTION && frac < 1, left };
   }
   /**
-   * Overview per active printer: counters, tasks with state (most due first), log, costs.
-   * @param {number | null} [printerId] this printer only (otherwise all)
-   * @returns {object[]}
+   * The calculation behind list(): every active printer.
+   * @returns {Array<Record<string, any>>}
    */
-  function list(printerId = null) {
-    const printers = db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all().filter((p) => !printerId || p.id === printerId);
+  function compute() {
+    const printers = withoutEmpty(db, db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all());
     return printers.map((p) => {
       const c = counters(p.id);
       const tasks = db.prepare(TASKS_SQL).all(p.id)
@@ -386,6 +401,7 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
         cost: round2(cost) };
     });
   }
+  const list = keptList(db, today, compute);
   /** Number of due tasks across all printers. @returns {number} */
   const dueCount = () => list().reduce((n, x) => n + x.due, 0);
   const { save, done } = createMaintenanceTasks({ db, HttpError, getRow, clearNotify, today, counters });

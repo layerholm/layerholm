@@ -24,13 +24,14 @@ async function routerUpdatePrintBadge() {
       if (b) { b.textContent = n; b.hidden = !n; }
     };
     // also remember the numbers for the bar at the top of the printer tab
-    routerPrintCounts = { record: jobs.length, history: rv.review || 0, queue: qc.open || 0 };
+    const record = jobs.filter((/** @type {{ running?: boolean }} */ j) => !j.running).length; // a running print asks for nothing yet
+    routerPrintCounts = { record, history: rv.review || 0, queue: qc.open || 0 };
     // red = something to do (record, rate); otherwise green the number of planned prints in the queue
-    const todo = viewerOnly() ? 0 : jobs.length + (rv.review || 0); // "Nur ansehen" has nothing to record or rate
+    const todo = viewerOnly() ? 0 : record + (rv.review || 0); // "Nur ansehen" has nothing to record or rate
     set('#printer-badge', todo || routerPrintCounts.queue);
     $('#printer-badge')?.classList.toggle('info', !todo && !!routerPrintCounts.queue);
     // Tooltip/screen reader text: what the number counts ("2 to record · 1 to rate")
-    const hint = todo ? [jobs.length && `${jobs.length} zu erfassen`, rv.review && `${rv.review} zu bewerten`].filter(Boolean).join(' · ')
+    const hint = todo ? [record && `${record} zu erfassen`, rv.review && `${rv.review} zu bewerten`].filter(Boolean).join(' · ')
       : `${routerPrintCounts.queue} geplant`;
     for (const attr of ['title', 'aria-label']) $('#printer-badge')?.setAttribute(attr, hint);
     printerNavBadges();
@@ -98,26 +99,27 @@ const MAIN_TABS = ['stock', 'ams', 'printer', 'purchase', 'library'];
 // Related pages: tabs at the top (below the title bar) and which bottom tab lights up.
 // [route, label] – disabled features drop out; if only one page is left, there are no tabs.
 const SUBNAV = [
-  { tab: 'stock', items: [['stock', 'Rollen'], ['small-parts', 'Kleinteile'], ['nozzles', 'Hotends'], ['plates', 'Druckplatten'], ['empty-spools', 'Leerspulen'],
-    ['accessories', 'Zubehör']] },
+  { tab: 'stock', items: [['stock', 'Rollen'], ['small-parts', 'Kleinteile'], ['nozzles', 'Düsen & Hotends'], ['plates', 'Druckplatten'], ['empty-spools', 'Leerspulen'],
+    ['accessories', 'Zubehör'], ['products', 'Fertige Teile']] },
   // if the bottom tab bar is off, "More" shows a tile (old) for the remaining pages
   // Purchasing has its own tabs (purchasing · wishes · incoming · receipt) – no second bar above them (nobar)
-  { tab: 'purchase', nobar: true, items: [['purchase', 'Einkaufsliste'], ['inflow', 'Im Zulauf'], ['goods-receipt', 'Wareneingang'], ['order-mail', 'Bestellmail']], alt: ['📦',
-    'Wareneingang & Zulauf', 'Bestellung buchen, Bestellmail, unterwegs'] },
-  { tab: 'library', items: [['library', 'Modelle'], ['wishes', 'Druckwünsche'], ['guests', 'Gäste', 'admin'], ['archive', 'Druckarchiv']], alt: ['🗂', 'Druckarchiv',
+  { tab: 'purchase', nobar: true, items: [['purchase', 'Einkaufsliste'], ['inflow', 'Unterwegs'], ['goods-receipt', 'Ware einbuchen'], ['order-mail', 'Bestellmail']],
+    alt: ['goods-receipt',
+    'Einbuchen & Unterwegs', 'Bestellung einbuchen, Bestellmail, unterwegs'] },
+  { tab: 'library', items: [['library', 'Modelle'], ['wishes', 'Druckwünsche'], ['guests', 'Gäste', 'admin'], ['archive', 'Druckarchiv']], alt: ['drawers', 'Druckarchiv',
     'Gedruckte Modelle, nachdrucken'] }, // print wishes have their own tile under More › Printing
   { tab: 'more', items: [['colors', 'Farben'], ['calibration', 'Kalibrierung'], ['profile', 'Filamentprofile']] },
   // Analysis: everything for looking back in one place
-  { tab: 'more', items: [['analysis', 'Übersicht'], ['print-statistics', 'Druckstatistik'], ['costs', 'Kosten'], ['power', 'Strom'],
+  { tab: 'more', items: [['analysis', 'Ausgaben & Verbrauch'], ['print-statistics', 'Druckstatistik'], ['costs', 'Ausgaben'], ['power', 'Strom'],
     ['year-review', 'Jahresrückblick'], ['monthreview', 'Monatsrückblick'], ['badges', 'Abzeichen']] },
-  // Printing: projects (with the way to the costing), jobs, maintenance – customers and invoices are under accounting
-  { tab: 'more', items: [['projects', 'Projekte'], ['calculator', 'Kostenrechner'], ['calculation', 'Kalkulation']] },
+  // Working out a price: the two ways first ("quick" or "for a project"), then the list of projects
+  { tab: 'more', items: [['calculator', 'Schnell rechnen'], ['calculation', 'Für ein Projekt (Angebot)'], ['projects', 'Projekte']] },
   { tab: 'more', items: [['board', 'Tafel'], ['calendar', 'Kalender']] },
   { tab: 'more', items: [['maintenance', 'Wartung'], ['repairs', 'Reparaturen']] },
   // Accounting (More › Accounting): invoices · reminders · customers
   { tab: 'more', items: [['invoices', 'Rechnungen'], ['dunnings', 'Mahnungen'], ['customers', 'Kunden']] },
   { tab: 'more', items: [['stocktaking', 'Inventur'], ['humidity', 'Luftfeuchte']] },
-  { tab: 'more', items: [['status', 'Status'], ['log', 'Protokoll', 'admin']] },
+  { tab: 'more', items: [['status', 'Status & Updates'], ['log', 'Protokoll', 'admin']] },
   { tab: 'more', items: [['help', 'Hilfe & FAQ'], ['pdfs', 'Handbuch & PDFs']] },
 ];
 /**
@@ -133,6 +135,8 @@ const routerSubnavOf = (name) => SUBNAV.find((g) => g.items.some(([r]) => r === 
  */
 const routerSubnavItems = (g) => g.items.filter(([r, , only]) => ROUTES[r] && !routeOff(r) && (only !== 'admin' || isAdmin())
   && (r !== 'guests' || routerGuestsTab()));
+/** Label of a tab: without sales words where the app is not used for selling. @param {string} r route @param {string} label @returns {string} */
+const routerSubnavLabel = (r, label) => (r === 'calculation' && featSlim() ? 'Für ein Projekt' : label);
 /** The guests tab stands in the bar only with the guest gateway switched on, with stored guests, or on the page itself. @returns {boolean} */
 const routerGuestsTab = () => feat('guest_gateway') || Boolean(state.settings?.guest_data) || location.hash.startsWith('#guests');
 /**
@@ -149,12 +153,33 @@ function routerDrawSubnav(name) {
     return;
   }
   box.hidden = false;
+  const typing = box.contains(document.activeElement); // whoever chose a tab by key stays on the row
   box.innerHTML = `<div class="seg block-seg" role="tablist">${items.map(([r, l]) => `<button type="button" role="tab" data-sn="${r}" class="${r === name
-    ? 'on' : ''}" aria-selected="${r === name}">${l}</button>`).join('')}</div>`;
+    ? 'on' : ''}" aria-selected="${r === name}">${routerSubnavLabel(r, l)}</button>`).join('')}</div>`;
   /** @type {NodeListOf<HTMLElement>} */ (box.querySelectorAll('[data-sn]')).forEach((b) => b.addEventListener('click', () => { if (
     b.dataset.sn !== name) location.hash = `#${b.dataset.sn}`; }));
-  const on = box.querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-  routerSubnavEdgeHint(/** @type {HTMLElement|null} */ (box.querySelector('.seg')));
+  routerSubnavShow(box, typing);
+}
+/**
+ * The active tab is in view, the arrow keys walk along the row and the edges show that it goes on.
+ * @param {HTMLElement} box the bar
+ * @param {boolean} focus put the keyboard on the active tab
+ * @returns {void}
+ */
+function routerSubnavShow(box, focus) {
+  const on = /** @type {HTMLElement|null} */ (box.querySelector('.on')), seg = /** @type {HTMLElement|null} */ (box.querySelector('.seg'));
+  if (focus) on?.focus({ preventScroll: true });
+  on?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  seg?.addEventListener('keydown', routerSubnavKey);
+  routerSubnavEdgeHint(seg);
+}
+/** Arrow keys, Home and End move along the tabs; Enter opens one. @param {KeyboardEvent} e @returns {void} */
+function routerSubnavKey(e) {
+  const tabs = /** @type {HTMLElement[]} */ ([.../** @type {HTMLElement} */ (e.currentTarget).children]), i = tabs.indexOf(/** @type {HTMLElement} */ (e.target));
+  const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || to === undefined) return;
+  e.preventDefault();
+  tabs[(to + tabs.length) % tabs.length].focus();
 }
 const ROUTER_SUBNAV_EDGE_PX = 4; // this close to the edge the row counts as fully left or fully right
 /**
@@ -170,6 +195,7 @@ function routerSubnavEdgeHint(seg) {
     seg.classList.toggle('more-right', seg.scrollLeft + seg.clientWidth < seg.scrollWidth - ROUTER_SUBNAV_EDGE_PX);
   };
   seg.addEventListener('scroll', check, { passive: true });
+  new ResizeObserver(check).observe(seg); // also after turning the phone
   setTimeout(check, 0);
 }
 let routerLastRoute = '';
@@ -177,9 +203,10 @@ let routerRouteSeq = 0, routerRouteDone = 0;
 /**
  * disabled feature (Settings › Features) or not released for "view only"
  * @param {string} name route
+ * @param {boolean} [led] somebody was led here: the reason is marked like any other place
  * @returns {void}
  */
-function routerShowRouteOff(name) {
+function routerShowRouteOff(name, led) {
   /** Jump target to the switch of the feature this page shows. @type {(n: string) => string} */
   const routerFeatLink = (n) => jumpTarget('features', FEAT_BY_ROUTE[n] ? `f_${FEAT_BY_ROUTE[n]}` : '');
   const adminOnly = FEAT_ADMIN_ROUTES.has(name) && !isAdmin();
@@ -188,6 +215,10 @@ function routerShowRouteOff(name) {
   routerSetTitle(noRight ? 'Nicht freigegeben' : 'Ausgeschaltet'); routerSetTopinfo('');
   view.innerHTML = noRight ? `<div class="empty">${reason}</div>`
     : `<div class="empty">Diese Funktion ist ausgeschaltet.<br>${featSwitchHtml(routerFeatLink(name))}</div>`;
+  if (!led) return;
+  const why = /** @type {HTMLElement} */ (view.querySelector('.empty'));
+  why.dataset.jumpReason = noRight ? (adminOnly ? 'admin' : 'role') : 'feature';
+  jumpShow(why);
 }
 /**
  * Bottom tab that lights up for the page: scanned codes and unknown pages count as storage. If the page itself is in the
@@ -239,6 +270,18 @@ function routerFixPartAddress() {
   if (link?.kind === 'P') history.replaceState(null, '', `#small-parts?id=${link.value}`);
   return location.hash;
 }
+/**
+ * Old address of a page that is a tab under „Drucker“ now: go there and keep the rest of the address (record, place to lead to).
+ * @param {string} tab
+ * @returns {(params?: URLSearchParams|null) => void}
+ */
+const routerToPrinterTab = (tab) => (params) => {
+  const rest = new URLSearchParams(params || '');
+  rest.delete('t');
+  location.replace(`#printer?t=${tab}${rest.size ? `&${rest}` : ''}`);
+};
+/** Is this still the page in the address? A page that only sends on to another one has nothing to mark, the next one does. @param {string} name @returns {boolean} */
+const routerAddressIs = (name) => location.hash.slice(1).split('?')[0] === name;
 /** Draw the page for the address (#name?query); fast further tapping overtakes a page that is still loading. @returns {Promise<void>} */
 async function route() {
   const seq = ++routerRouteSeq;
@@ -251,9 +294,9 @@ async function route() {
   if (name !== 'wishes') wishUpdateBadge(); // number of new print wishes in the menu
   // Phase-out mode: old invoices stay readable even when the feature is off (read-only invoice view, usage-kind.js)
   const onlyRead = name === 'invoices' && legacyParam(new URLSearchParams(qs || ''), 'read') === '1' && !viewerOnly();
-  if (routeOff(name) && !onlyRead) { routerShowRouteOff(name); return; }
-  const fn = ROUTES[name] || renderStock;
-  routerMarkActiveTab(name);
+  const asked = new URLSearchParams(qs || ''); // the place to lead to, before the page rewrites its address (jump-page.js)
+  if (routeOff(name) && !onlyRead) { routerShowRouteOff(name, asked.has('f') || asked.has('do')); return; }
+  const fn = ROUTES[name] || renderStock; routerMarkActiveTab(name);
   toolbarTabLabel(); // name of the multicolor unit (AMS/CFS) follows the printers and the setting
   routerDrawSubnav(ROUTES[name] ? name : 'stock'); testModeBanner(); routerSetTopinfo(''); // a page without a line top right must not keep the last one
   try { await fn(qs ? new URLSearchParams(qs) : null); } catch (e) {
@@ -263,7 +306,7 @@ async function route() {
   // meanwhile navigated elsewhere: if the newer page was already done, this one has overwritten it → redraw
   if (seq !== routerRouteSeq) { if (routerRouteDone === routerRouteSeq) route(); return; }
   routerRouteDone = seq;
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); waitingRouted(name, qs); tourAsk(); jumpPage(name, asked, () => seq === routerRouteSeq && routerAddressIs(name));
 }
 window.addEventListener('hashchange', route);
 
@@ -305,7 +348,7 @@ function routerStartBadgeUpdates() {
   tabpStart(); // progress in the tab title (tab-progress.js)
   routerUpdatePrintBadge();
   /** Models and print wishes: small count queries on the same cycle. */
-  const libBadge = () => { libraryUpdateBadge(); wishUpdateBadge(); };
+  const libBadge = () => { libraryUpdateBadge(); wishUpdateBadge(); void waitingUpdateBadge(); };
   libBadge();
   // show new models from the folder promptly (one small count query)
   setInterval(() => { if (!document.hidden) libBadge(); }, LIB_BADGE_INTERVAL_MS);
@@ -334,6 +377,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   offlineSetup();
   await route();
+  if (!companionStandalone()) routerStartExtras(); // the narrow window next to the slicer has no room for start windows
+});
+/** After the first page: setup wizard, „What's new“, numbers on the tabs, start hints. @returns {void} */
+function routerStartExtras() {
   authMaybeWizard().catch(() => { /* the wizard is optional – the app also runs without it */ });
   const news = routerScheduleWhatsNew();
   scanCheckLost();
@@ -341,4 +388,4 @@ window.addEventListener('DOMContentLoaded', async () => {
   // „Update verfügbar“ comes after the other start windows (update-prompt.js)
   Promise.allSettled([news, moreShowStartupAlerts()]).then(updStart);
   badgesCheckNew();
-});
+}

@@ -352,3 +352,29 @@ CREATE INDEX printer_jobs_ended ON printer_jobs(ended_at);
 CREATE INDEX prints_photo ON prints(photo) WHERE photo IS NOT NULL;
 CREATE INDEX prints_timelapse ON prints(timelapse) WHERE timelapse IS NOT NULL;
 CREATE UNIQUE INDEX projects_token ON projects(public_token) WHERE public_token IS NOT NULL;
+CREATE TABLE power_price_log (from_ms INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL, price REAL NOT NULL);
+CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, note TEXT, model_id INTEGER,
+    auto_file INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, name TEXT NOT NULL,
+    color_hex TEXT, min_stock INTEGER, sku TEXT);
+CREATE TABLE product_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, name TEXT NOT NULL,
+    per_product INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE print_products (id INTEGER PRIMARY KEY AUTOINCREMENT, print_id INTEGER NOT NULL, variant_id INTEGER NOT NULL,
+    product_part_id INTEGER NOT NULL DEFAULT 0, qty INTEGER NOT NULL, good INTEGER);
+CREATE UNIQUE INDEX print_products_once ON print_products(print_id, variant_id, product_part_id);
+CREATE TABLE product_moves (id INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL, product_part_id INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL, qty INTEGER NOT NULL, date TEXT NOT NULL, project_id INTEGER, note TEXT, created_at TEXT NOT NULL);
+CREATE INDEX product_moves_variant ON product_moves(variant_id);
+CREATE TABLE product_transfers (id INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL, from_id INTEGER NOT NULL DEFAULT 0,
+    to_id INTEGER NOT NULL DEFAULT 0, qty INTEGER NOT NULL, date TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX product_transfers_variant ON product_transfers(variant_id);
+CREATE TABLE project_slips (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL UNIQUE, created_at TEXT NOT NULL,
+    carrier TEXT, tracking_no TEXT, shipped_on TEXT);
+CREATE TABLE slip_steps (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL, position INTEGER NOT NULL,
+    kind TEXT NOT NULL, name TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, manual INTEGER NOT NULL DEFAULT 0, done_at TEXT, done_by TEXT);
+CREATE INDEX slip_steps_project ON slip_steps(project_id, position);
+CREATE TABLE queue_ticks (job_id INTEGER PRIMARY KEY, planned_id INTEGER NOT NULL, planned_created TEXT NOT NULL,
+    at TEXT NOT NULL);
+CREATE TABLE print_reprints (print_id INTEGER PRIMARY KEY, again INTEGER NOT NULL, planned_id INTEGER, planned_created TEXT,
+    missing INTEGER, at TEXT NOT NULL);
+CREATE TABLE own_kinds (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);

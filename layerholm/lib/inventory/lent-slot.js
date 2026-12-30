@@ -2,7 +2,7 @@
 // printer keeps reporting it in the same slot, without the slot having been empty or otherwise filled in between, that is no sign of a return.
 // Remembered per spool in alert_state, key "lentslot:<spool id>": { unit, slot, gone?, told?, seen? }.
 import { HttpError } from '../http/http-error.js';
-import { slotLabel } from '../db/slot-place.js';
+import { slotLabel, placeWithPrinter } from '../db/slot-place.js';
 
 const PREFIX = 'lentslot:';
 /** Stored state of a lent spool. @param {any} db @param {number} id spool @returns {any} null = none */
@@ -18,7 +18,7 @@ const drop = (db, id) => { db.prepare('DELETE FROM alert_state WHERE key = ?').r
 /** Name of the slot as the app shows it. @param {any} db @param {number} unitId @param {number} slot @returns {string} */
 function slotName(db, unitId, slot) {
   const unit = db.prepare('SELECT name, slots FROM ams_units WHERE id = ?').get(unitId);
-  return unit ? slotLabel(unit.name, unit.slots, slot) : `Fach ${slot}`;
+  return unit ? placeWithPrinter(db, unitId, slotLabel(unit.name, unit.slots, slot)) : `Fach ${slot}`;
 }
 
 /**

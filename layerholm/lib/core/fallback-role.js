@@ -4,7 +4,7 @@
 // not cover the booking or the printer said so, otherwise nothing is set to 0. Part of lib/printing/orders.js.
 import { round1, jsonOr } from '../util/util.js';
 import { pricePerGram, nominalWeight } from '../printing/print-costs.js';
-import { spoolCharge, restRound, printLineOf } from '../inventory/spool-booking.js';
+import { spoolCharge, restRound, printLineOf, handOpened, creditCeiling } from '../inventory/spool-booking.js';
 import { sameSort } from '../printing/spool-pick.js';
 import { readHistory, fixesOf, wrongSpools, twinOrder, takeovers, shares } from '../printing/tray-usage.js';
 
@@ -77,11 +77,11 @@ function release(db, print, spoolId) {
 /** Give filament back; a spool this print opened and that is full again counts as new. @param {any} db @param {any} print @param {any} spool @param {number} grams */
 function credit(db, print, spool, grams) {
   const full = nominalWeight(spool), sum = spool.remaining_g + grams;
-  if (Math.abs(sum - full) < CENT_G && spool.opened_at === print.date) {
+  if (Math.abs(sum - full) < CENT_G && spool.opened_at === print.date && !handOpened(db, spool.id)) {
     db.prepare("UPDATE spools SET status = 'new', opened_at = NULL, remaining_g = NULL WHERE id = ?").run(spool.id);
     return;
   }
-  db.prepare('UPDATE spools SET remaining_g = ? WHERE id = ?').run(restRound(Math.min(full, sum)), spool.id);
+  db.prepare('UPDATE spools SET remaining_g = ? WHERE id = ?').run(restRound(Math.min(creditCeiling(db, spool, full, print.id), sum)), spool.id);
 }
 
 /**

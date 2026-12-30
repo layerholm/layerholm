@@ -43,9 +43,9 @@ export function marksClean(db) {
  */
 export function guestAccountFor(db, extId, now) {
   if (!Number.isInteger(extId) || /** @type {number} */ (extId) < 0 || /** @type {number} */ (extId) > INT_MAX) throw new RequestError(400, 'Feld ext_id ungültig.');
-  if (emergencyLocked(db)) throw new RequestError(409, 'Die Pforte ist gesperrt.');
+  if (emergencyLocked(db)) throw new RequestError(409, 'Der Gast-Zugang ist gesperrt.');
   const accounts = db.prepare('SELECT id, status, expires_at, permanent FROM accounts WHERE ext_id = ?').all(/** @type {number} */ (extId));
-  if (accounts.length !== 1) throw new RequestError(409, 'Dieses Konto gibt es in der Pforte nicht.');
+  if (accounts.length !== 1) throw new RequestError(409, 'Dieses Konto gibt es im Gast-Zugang nicht.');
   const [k] = accounts;
   if (k.status !== 'active') throw new RequestError(409, 'Dieses Konto ist gesperrt.');
   if (!k.permanent && k.expires_at !== null && Number(k.expires_at) < now) throw new RequestError(409, 'Dieses Konto ist abgelaufen.');
@@ -91,7 +91,7 @@ function markRefs(v) {
 /**
  * Command of the app (it runs inside the transaction of 'befehl()').
  * @param {{ db: import('node:sqlite').DatabaseSync, nowSec: () => number, wishes: { createWithin: (account: any, body: unknown) => { ref: string } },
- *   log?: (kind: string, fields?: Record<string, unknown>) => void }} ctx log: one line without contents (guest number, reference, who entered it)
+ *   log?: (kind: string, fields?: Record<string, unknown>) => void }} ctx log: one line without contents (guest number, reference; no names)
  * @returns {Record<string, (b: any) => Record<string, unknown>>}
  */
 export function createWishForGuestCommands({ db, nowSec, wishes, log = () => {} }) {
@@ -99,12 +99,12 @@ export function createWishForGuestCommands({ db, nowSec, wishes, log = () => {} 
     /** Make a wish of the guest account; an image id must belong to this guest and be loose (wishes.js checks it); the same form id twice gives the same wish. */
     wish_for_guest(b) {
       const now = nowSec();
-      const by = byField(b.created_by);
+      byField(b.created_by); // still checked, but not logged: account names do not belong in the journal
       const form = guestForm(b);
       const account = guestAccountFor(db, b.ext_id, now);
       const { ref } = wishes.createWithin(account, form);
       db.prepare('INSERT OR IGNORE INTO workshop_wishes (wish_ref, created_at) VALUES (?, ?)').run(ref, now);
-      log('wish_for_guest', { ext_id: b.ext_id, ref, created_by: by });
+      log('wish_for_guest', { ext_id: b.ext_id, ref });
       return { ref };
     },
     /**

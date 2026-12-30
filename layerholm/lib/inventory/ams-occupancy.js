@@ -8,6 +8,8 @@ import { mustExist } from '../http/http-error.js';
 import { acceptValue } from '../core/legacy-values.js';
 import { createAmsHoldStore } from './ams-manual-hold.js';
 import { fedSpool, countsFromStart } from '../printing/slot-question.js';
+import { createDryRuns } from './ams-drying-runs.js';
+import { zonedNow } from '../util/local-time.js';
 import { multicolorNameNow } from '../core/terms.js';
 import { plural } from '../util/util.js';
 
@@ -163,6 +165,11 @@ export function createAmsOccupancy(core) {
 }
 
 /**
+ * @typedef {{ a: Record<string, any>, wh: number|null, temp: number|null, min: number, since: number, total: number, startRolls: Set<number>,
+ *   unseen?: { over: boolean, counts: boolean, date: string } }} DriedRun a finished drying: printer AMS, power, minutes, start, spools of the start;
+ *   unseen = its end was not seen
+ */
+/**
  * Why a spool is not recorded as dried after drying (run 10, f10-11: "only 95 of 100 min." sounded contradictory to the rule
  * "at least 90 %", although the spool was not in the slot at the start).
  * @param {boolean} atStart whether the spool was already in the slot when drying began
@@ -186,11 +193,11 @@ export function dryingNotEntered(atStart, minInCompartment, minTotal) {
  * @returns {void}
  */
 export function createAmsDrying(core) {
-  const { today, db, fmtDur, dryLogAdd, amsToApp, notify, amsInserted, spoolLabel } = core;
+  const { today, db, getRow, fmtDur, dryLogAdd, amsToApp, notify, amsInserted, spoolLabel } = core;
   const { dryStart, dryEnd, kwhTxt } = core.late; // parts that are created later: looked up at call time
 
   // ---------- AMS drying: afterwards all spools of this unit get “last dried” = today ----------
-  // per printer: printer AMS number → start (ms) in rt.dryingSince
+  // per printer: printer AMS number → start (ms) in rt.dryingSince; stored as well, so that a restart does not lose it (ams-drying-runs.js)
   // counts only from 20 minutes of drying (briefly tapped and cancelled = not dried); changeable via environment (tests)
   /** Minimum duration from which drying in the AMS counts (environment variable DRY_MIN_MINUTES, otherwise 20 minutes), in ms. @returns {number} */
   const dryMinMs = () => Number(process.env.DRY_MIN_MINUTES ?? 20) * MS_PER_MINUTE;
@@ -202,34 +209,62 @@ export function createAmsDrying(core) {
    * @returns {number[]} spool IDs
    */
   const spoolIdsIn = (unit) => ((unit && unit.slot_list) || []).flatMap((x) => (x.spool ? [Number(x.spool.id)] : []));
+  const runs = createDryRuns(db, dryMinMs);
+  /**
+   * The drying of a unit has ended in front of the app.
+   * @param {Record<string, any>} a unit of the report
+   * @param {import('../core/core.js').PrinterRuntime} rt
+   * @returns {DriedRun|null} the finished run, null if it was too short
+   */
+  function endRun(a, rt) {
+    const since = /** @type {number} */ (rt.dryingSince.get(a.id));
+    rt.dryingSince.delete(a.id);
+    runs.drop(rt, a);
+    const wh = dryEnd(a, rt.pid);
+    const total = monoMs() - since;
+    const startRolls = (rt.dryingRolls && rt.dryingRolls.get(a.id)) || new Set();
+    if (rt.dryingRolls) rt.dryingRolls.delete(a.id);
+    const temp = heatTake(rt, a.id);
+    return total >= dryMinMs() ? { a, wh, temp, min: Math.round(total / MS_PER_MINUTE), total, since, startRolls } : null;
+  }
+  /**
+   * A run that ended while the app was not watching: entered only if the app saw enough of it, and without a power value.
+   * @param {import('./ams-drying-runs.js').UnseenEnd} gone
+   * @param {Record<string, any>} a unit of the report
+   * @param {import('../core/core.js').PrinterRuntime} rt
+   * @returns {DriedRun|null} the finished run, null for a brief tap
+   */
+  function endedUnseen(gone, a, rt) {
+    dryEnd(a, rt.pid); // forget the meter reading: what the outlet used since then is not the drying
+    if (gone.total < dryMinMs()) return null;
+    return { a, wh: null, temp: gone.temp == null ? null : Math.round(gone.temp), min: Math.round(gone.total / MS_PER_MINUTE), total: gone.total,
+      since: monoMs() - (Date.now() - gone.end) - gone.total, startRolls: new Set(gone.spoolIds),
+      unseen: { over: gone.over, counts: gone.certain >= dryMinMs(), date: zonedNow(new Date(gone.end)).ymd } };
+  }
   /**
    * Detect start and end of drying per AMS.
    * @param {Record<string, any>[]} ams AMS units from the report
    * @param {Map<any, Record<string, any>>} map printer AMS → app unit
    * @param {import('../core/core.js').PrinterRuntime} rt runtime of the printer (dryingSince is updated)
-   * @returns {object[]} units that finished drying {a, wh, min}
+   * @returns {DriedRun[]} units that finished drying
    */
   function dryingChanges(ams, map, rt) {
     const finished = [];
     for (const a of ams) {
-      const since = rt.dryingSince.get(a.id);
+      const gone = runs.takeUp(rt, a);
+      if (gone) finished.push(endedUnseen(gone, a, rt));
+      const running = rt.dryingSince.has(a.id);
       if (a.drying) heatNote(rt, a);
-      if (a.drying && !since) {
+      if (a.drying && !running) {
         rt.dryingSince.set(a.id, monoMs());
-        (rt.dryingRolls ??= new Map()).set(a.id, new Set(spoolIdsIn(map.get(a.id)))); // only these spools were in the slot from the start
+        const spoolIds = spoolIdsIn(map.get(a.id)); // only these spools were in the slot from the start
+        (rt.dryingRolls ??= new Map()).set(a.id, new Set(spoolIds));
+        runs.begin(rt, a, spoolIds);
         dryStart(a, map.get(a.id), rt.pid);
-        continue;
-      }
-      if (a.drying || !since) continue;
-      rt.dryingSince.delete(a.id);
-      const wh = dryEnd(a, rt.pid);
-      const total = monoMs() - since;
-      const startRolls = (rt.dryingRolls && rt.dryingRolls.get(a.id)) || new Set();
-      if (rt.dryingRolls) rt.dryingRolls.delete(a.id);
-      const temp = heatTake(rt, a.id);
-      if (total >= dryMinMs()) finished.push({ a, wh, temp, min: Math.round(total / MS_PER_MINUTE), total, since, startRolls });
+      } else if (a.drying) runs.note(rt, a);
+      else if (running) finished.push(endRun(a, rt));
     }
-    return finished;
+    return /** @type {DriedRun[]} */ (finished.filter(Boolean));
   }
   /**
    * Which spools were in the slot (almost) the whole drying? The others came in later or were swapped in between.
@@ -251,28 +286,36 @@ export function createAmsDrying(core) {
     return { dried, partial };
   }
   /**
-   * Record all spools of a fully dried unit as dried today and report it.
-   * @param {{a: Record<string, any>, wh: number|null, temp: number|null, min: number, since: number, total: number, startRolls: Set<number>}} done finished unit
-   *   (printer AMS, power, minutes, start, spools from the start)
+   * Record all spools of a fully dried unit as dried and report it.
+   * @param {DriedRun} done finished unit
    * @param {Record<string, any>} u app unit (slot_list, name)
    * @param {import('../core/core.js').PrinterRuntime} rt runtime of the printer
    * @param {import('../core/types.js').DbStatement} upd UPDATE dried_at
    * @returns {void}
    */
   function markUnitDried(done, u, rt, upd) {
-    const { a, wh, min } = done;
-    const { dried: ids, partial } = splitDriedRolls(done, u);
+    const { a, wh, min, unseen } = done;
+    const { dried: ids, partial } = unseen && !unseen.counts ? { dried: [], partial: [] } : splitDriedRolls(done, u);
+    const date = unseen ? unseen.date : today();
     for (const id of ids) {
-      upd.run(today(), id);
+      upd.run(date, date, id);
       // share of the unit's power per spool
-      dryLogAdd(id, { date: today(), minutes: min, temp: done.temp, source: 'ams', place: u.name,
+      dryLogAdd(id, { date, minutes: min, temp: done.temp, source: 'ams', place: unseen ? `${u.name}, Ende nicht gesehen` : u.name,
         wh: wh != null ? Math.round((wh / ids.length) * 10) / 10 : null });
     }
     const not = partial.length ? `, ${partial.length} nicht (später eingelegt)` : '';
     console.log(`Trocknen fertig: ${u.name} – ${ids.length} ${plural(ids.length, 'Rolle', 'Rollen')} als getrocknet markiert${not}${wh !== null ? `, ${kwhTxt(wh)}` : ''}`);
-    notify('dry', `dry:${rt.pid}:${a.id}:${Date.now()}`, { title: '💧 Trocknen fertig', hash: '#ams',
-      text: `${u.name}: ${ids.length} ${ids.length === 1 ? 'Rolle' : 'Rollen'} als heute getrocknet eingetragen.\n🕒 ${fmtDur(min * 60)}${wh !== null ?
-        ` · ⚡ ${kwhTxt(wh)}` : ''}${partial.length ? `\n⚠️ ${partial.join('\n⚠️ ')}` : ''}` });
+    notify('dry', `dry:${rt.pid}:${a.id}:${Date.now()}`, { title: unseen && !unseen.over ? '💧 Trocknen: Ende unbekannt' : '💧 Trocknen fertig', hash: '#ams',
+      text: driedText(done, u, ids.length, partial) });
+  }
+  /** The message about a finished drying. @param {DriedRun} done @param {Record<string, any>} u @param {number} count @param {string[]} partial @returns {string} */
+  function driedText(done, u, count, partial) {
+    const { wh, min, unseen } = done;
+    const counted = `${count} ${count === 1 ? 'Rolle' : 'Rollen'}`;
+    const lines = [unseen ? `${u.name}: Die App hat das Ende nicht gesehen.` : `${u.name}: ${counted} als heute getrocknet eingetragen.`];
+    if (unseen) lines.push(count ? `${counted} als getrocknet eingetragen.` : 'Nichts eingetragen. Waren die Rollen trocken, trag es selbst ein.');
+    if (!unseen || count) lines.push(`🕒 ${fmtDur(min * 60)}${wh !== null ? ` · ⚡ ${kwhTxt(wh)}` : ''}`);
+    return [...lines, ...partial.map((p) => `⚠️ ${p}`)].join('\n');
   }
   /**
    * AMS drying: afterwards all spools of this unit get “last dried” = today.
@@ -283,12 +326,12 @@ export function createAmsDrying(core) {
   function trackDrying(raw, rt) {
     const p = raw.print || {};
     if (!p.ams || !Array.isArray(p.ams.ams)) return;
-    const ams = summarizePrinter(raw).ams;
+    const ams = summarizePrinter(raw, (getRow('printers', rt.pid) || {}).model).ams;
     rt.lastAms = ams.map((a) => ({ ...a, pid: rt.pid }));
     const map = amsToApp(ams, rt.pid);
     const finished = dryingChanges(ams, map, rt);
     if (!finished.length) return;
-    const upd = db.prepare('UPDATE spools SET dried_at = ? WHERE id = ?');
+    const upd = db.prepare('UPDATE spools SET dried_at = MAX(COALESCE(dried_at, ?), ?) WHERE id = ?');
     for (const done of finished) {
       const u = map.get(done.a.id);
       if (u) markUnitDried(done, u, rt, upd);

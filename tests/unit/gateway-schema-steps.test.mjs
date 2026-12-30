@@ -70,7 +70,7 @@ test('a new step reaches an old file and a new one; the data stays', () => {
   assert.deepEqual([versionOf(upgraded), versionOf(fresh)], [7, 7]);
   assert.equal(upgraded.prepare('SELECT name, nickname FROM accounts').get().name, 'Anna');
   upgraded.close();
-  assert.throws(() => openDb(file), /Schema 7, diese Pforte kennt nur 6/, 'a gateway without the step refuses the file and keeps it');
+  assert.throws(() => openDb(file), /Schema 7, dieser Gast-Zugang kennt nur 6/, 'a gateway without the step refuses the file and keeps it');
   assert.ok(fs.existsSync(file));
 });
 

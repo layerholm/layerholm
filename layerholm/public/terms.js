@@ -14,6 +14,8 @@ const TERMS_UNCHECKED_SCALE_CHIP = `Wiegen mit Chip ab Firmware 2.8: ${TERMS_UNC
 const TERMS_UNCHECKED_BLUETOOTH_SCANNER = `Bluetooth-Scanner: ${TERMS_UNCHECKED}`;
 const TERMS_UNCHECKED_OWN_DRYER = `Eigene Filamenttrockner an einer Steckdose: ${TERMS_UNCHECKED}`;
 const TERMS_UNCHECKED_EMERGENCY = `Notfall-Knopf „Alle Drucker aus“: ${TERMS_UNCHECKED}`;
+const TERMS_UNCHECKED_POWER_BUTTON = `Am echten Gerät lief bisher nur das Ausschalten eines Bambu Lab H2C. ` +
+  `Einschalten über den Knopf und andere Drucker: ${TERMS_UNCHECKED}`;
 const TERMS_BILLING_BETA = 'Beta: Rechnungen, Angebote und Mahnungen liefen bisher nur in automatischen Tests. Prüfe deine Belege, im Zweifel mit dem Steuerberater.';
 // Tested on real hardware: printers by model ID, units by type, outlets by kind; everything else is untested
 const TERMS_CHECKED_PRINTER = ['H2C'];
@@ -26,6 +28,18 @@ const TERMS_CHECKED_OUTLETS = ['shelly'];
  * @returns {boolean}
  */
 function termsStandardUnit(type) { return /^(AMS|CFS|MMU|Toolchanger)\b/i.test(String(type || '')) && !/HT|3H|3P/i.test(String(type || '')); }
+/** The large AMS on top of a printer: which one fits which model (same values as lib/core/terms.js). */
+const TERMS_LARGE_UNITS = { H3C: { type: 'AMS 3H', slots: 9 }, P3C: { type: 'AMS 3P', slots: 7 } };
+/**
+ * The large AMS of a model: null = the model carries none, undefined = unknown or no model. Same rule as lib/core/terms.js.
+ * @param {string|null|undefined} model model ID
+ * @returns {{ type: string, slots: number }|null|undefined}
+ */
+function termsLargeUnitOf(model) {
+  const m = String(model || '').toUpperCase();
+  if (Object.hasOwn(TERMS_LARGE_UNITS, m)) return TERMS_LARGE_UNITS[/** @type {keyof typeof TERMS_LARGE_UNITS} */ (m)];
+  return termsMulticolorOfModel(m) === 'AMS' ? null : undefined;
+}
 /**
  * Name of the multicolor unit of a printer model (ID from DRAWING_MODELS): Bambu → AMS, Creality K2 → CFS, otherwise neutral.
  * @param {string|null|undefined} model model ID
@@ -50,12 +64,20 @@ function termsNameDetermine(models, choice) {
   return names.size === 1 ? [...names][0] : TERMS_NEUTRAL;
 }
 /**
+ * Models of the printers; the empty record of an old installation only counts while there is nothing else.
+ * @returns {(string|null|undefined)[]}
+ */
+function termsModels() {
+  const all = (typeof state === 'undefined' ? null : state.printers) || [], real = all.filter((p) => !p.empty);
+  return (real.length ? real : all).map((p) => p.model);
+}
+/**
  * The name of the multicolor unit now, based on the printers (state.printers) and the setting (state.settings.multicolor_name).
  * @returns {string} "AMS", "CFS" or TERMS_NEUTRAL
  */
 function termsName() {
   const st = typeof state === 'undefined' ? null : state;
-  return termsNameDetermine(((st && st.printers) || []).map((p) => p.model), st && st.settings && st.settings.multicolor_name);
+  return termsNameDetermine(termsModels(), st && st.settings && st.settings.multicolor_name);
 }
 /**
  * Address of a folder in the network share to the print folder; '' where the app knows of no share (Windows, Docker, unknown).
@@ -78,8 +100,7 @@ function termsPrintFolderHtml(folder) {
  * @returns {boolean}
  */
 function termsOnlySpoolAtPrinter() {
-  const st = typeof state === 'undefined' ? null : state;
-  const models = ((st && st.printers) || []).map((p) => p.model).filter(Boolean);
+  const models = termsModels().filter(Boolean);
   return models.length > 0 && models.every((m) => {
     const z = DRAWING_MODELS.find((x) => x.id === m);
     return Boolean(z) && z.brand === 'other' && termsMulticolorOfModel(m) === TERMS_NEUTRAL;

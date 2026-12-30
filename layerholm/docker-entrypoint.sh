@@ -86,7 +86,7 @@ gateway_dir_default() {
   [ -n "$old" ] || { echo "$DATA_DIR/gateway"; return 0; }
   if [ ! -e "$DATA_DIR/gateway" ] && [ ! -L "$DATA_DIR/gateway" ] && [ -d "$DATA_DIR/$old" ] && [ ! -L "$DATA_DIR/$old" ]; then
     if mv "$DATA_DIR/$old" "$DATA_DIR/gateway" 2>/dev/null; then
-      echo "Datenordner der Pforte umbenannt: $old -> gateway" >&2
+      echo "Datenordner des Gast-Zugangs umbenannt: $old -> gateway" >&2
     else
       echo "Hinweis: Der Ordner $DATA_DIR/$old lässt sich nicht in gateway umbenennen (eingehängt?). Er bleibt in Gebrauch; hänge ihn künftig als $DATA_DIR/gateway ein." >&2
       echo "$DATA_DIR/$old"; return 0
@@ -131,12 +131,12 @@ guest_proxy_setup() {
   local list
   [ -f "$OPTIONS_JSON" ] && [ -z "${GATEWAY_PROXY:-}${GATEWAY_PROXY_ADDRESSES:-}" ] || return 0
   if ! list="$(guest_proxy_list)"; then
-    echo "Warnung: Die Option guest_proxy ist ungültig. Erlaubt sind einzelne IP-Adressen (durch Komma getrennt), keine Namen und Netze und nicht 172.30.32.1. Die Pforte startet ohne eingetragenen Proxy."
+    echo "Warnung: Die Option guest_proxy ist ungültig. Erlaubt sind einzelne IP-Adressen (durch Komma getrennt), keine Namen und Netze und nicht 172.30.32.1. Der Gast-Zugang startet ohne eingetragenen Proxy."
     return 0
   fi
   [ -n "$list" ] || return 0
   export GATEWAY_PROXY=1 GATEWAY_PROXY_ADDRESSES="$list" GATEWAY_COOKIE_SECURE="${GATEWAY_COOKIE_SECURE:-1}"
-  echo "Pforte: HTTPS-Proxy eingetragen: $list"
+  echo "Gast-Zugang: HTTPS-Proxy eingetragen: $list"
 }
 if [ "$GATEWAY_ENABLED" = 1 ]; then guest_proxy_setup; fi
 # ---- End HTTPS proxy ----
@@ -144,17 +144,17 @@ if [ "$GATEWAY_ENABLED" = 1 ]; then guest_proxy_setup; fi
 # gateway_prepare: create the folder, give it only to the gateway (700), create the key if it is missing
 gateway_prepare() {
   # before mkdir: the folder lies in the data folder, which belongs to the app, and root must not follow a link from there
-  if [ -L "$GATEWAY_DIR" ]; then echo "Warnung: $GATEWAY_DIR ist ein Link. Die Pforte startet nicht"; return 1; fi
+  if [ -L "$GATEWAY_DIR" ]; then echo "Warnung: $GATEWAY_DIR ist ein Link. Der Gast-Zugang startet nicht"; return 1; fi
   mkdir -p "$GATEWAY_DIR"
   chown -h gateway:gateway "$GATEWAY_DIR" 2>/dev/null || true
   chmod 700 "$GATEWAY_DIR" 2>/dev/null || true
   find "$GATEWAY_DIR" -maxdepth 2 ! -user gateway -exec chown -h gateway:gateway {} + 2>/dev/null || true
-  if [ -L "$GATEWAY_DIR/sync-key.json" ]; then echo "Warnung: sync-key.json ist ein Link. Die Pforte startet nicht"; return 1; fi
-  if [ -L "$GATEWAY_DIR/sync-schluessel.json" ]; then echo "Warnung: sync-schluessel.json ist ein Link. Die Pforte startet nicht"; return 1; fi
+  if [ -L "$GATEWAY_DIR/sync-key.json" ]; then echo "Warnung: sync-key.json ist ein Link. Der Gast-Zugang startet nicht"; return 1; fi
+  if [ -L "$GATEWAY_DIR/sync-schluessel.json" ]; then echo "Warnung: sync-schluessel.json ist ein Link. Der Gast-Zugang startet nicht"; return 1; fi
   # Always run: --create-key first renames old files (old database, key file, separation file and files folder; R32 E1b) and creates the key only if it is missing. An existing key makes the command end with an error (key file exists already): that is the normal case at every start and does not belong in the log (stderr off). If the key is missing afterwards, the check below reports it.
   su-exec gateway env GATEWAY_DATA_DIR="$GATEWAY_DIR" node "$GATEWAY_PROG/server.js" --create-key >/dev/null 2>&1 || true
   # Without a key (e.g. NFS with root_squash) only the gateway does not start; the app keeps running
-  [ -f "$GATEWAY_DIR/sync-key.json" ] || { echo "Warnung: Schlüssel der Pforte nicht anlegbar ($GATEWAY_DIR beschreibbar für den Benutzer gateway?). Die Pforte startet nicht"; return 1; }
+  [ -f "$GATEWAY_DIR/sync-key.json" ] || { echo "Warnung: Schlüssel des Gast-Zugangs nicht anlegbar ($GATEWAY_DIR beschreibbar für den Benutzer gateway?). Der Gast-Zugang startet nicht"; return 1; }
 }
 
 # gateway_app_side: close the data folder for others, provide key and address for the app (only with the app in the same container)
@@ -165,7 +165,7 @@ gateway_app_side() {
   if [ -L "$DATA_DIR/gateway-key.json" ] || { [ -e "$DATA_DIR/gateway-key.json" ] && [ ! -f "$DATA_DIR/gateway-key.json" ]; }; then
     rm -rf -- "$DATA_DIR/gateway-key.json"
   fi
-  [ -f "$GATEWAY_DIR/sync-key.json" ] && [ ! -L "$GATEWAY_DIR/sync-key.json" ] && install -m 600 -o layerholm -g "$APP_GROUP" "$GATEWAY_DIR/sync-key.json" "$DATA_DIR/gateway-key.json" || echo "Warnung: Schlüssel der Pforte fehlt oder ist ein Link. Keine Kopie für die App"
+  [ -f "$GATEWAY_DIR/sync-key.json" ] && [ ! -L "$GATEWAY_DIR/sync-key.json" ] && install -m 600 -o layerholm -g "$APP_GROUP" "$GATEWAY_DIR/sync-key.json" "$DATA_DIR/gateway-key.json" || echo "Warnung: Schlüssel des Gast-Zugangs fehlt oder ist ein Link. Keine Kopie für die App"
   export GATEWAY_URL="${GATEWAY_URL:-http://127.0.0.1:${GATEWAY_SYNC_PORT:-3101}}"
   export GATEWAY_KEY_FILE="${GATEWAY_KEY_FILE:-$DATA_DIR/gateway-key.json}"
   export GATEWAY_APP_DATA="${GATEWAY_APP_DATA:-$DATA_DIR}"
@@ -182,7 +182,7 @@ gateway_process() {
 # gateway_selftest: can the gateway read the app data? Then warn (the app shows the state as well)
 gateway_selftest() {
   su-exec gateway env GATEWAY_DATA_DIR="$GATEWAY_DIR" GATEWAY_APP_DATA="${GATEWAY_APP_DATA:-$([ "${GATEWAY_ONLY:-}" = 1 ] || echo "$DATA_DIR")}" \
-    node --disable-warning=ExperimentalWarning "$GATEWAY_PROG/server.js" --check-separation || echo "Warnung: Die Pforte kann App-Daten lesen. Rechte im Datenordner prüfen."
+    node --disable-warning=ExperimentalWarning "$GATEWAY_PROG/server.js" --check-separation || echo "Warnung: Der Gast-Zugang kann App-Daten lesen. Rechte im Datenordner prüfen."
 }
 
 # gateway_printfiles_warning: the self test of the gateway checks only the data folder. Here the print files: if the gateway user can write there, a warning goes to the log.
@@ -219,7 +219,7 @@ gateway_only() {
 
 # app_with_gateway: app and gateway side by side; the shell passes SIGTERM on to the app and then ends the gateway
 app_with_gateway() {
-  gateway_prepare || { echo "Die Pforte startet nicht; die App läuft ohne sie."; exec su-exec layerholm "$@"; }
+  gateway_prepare || { echo "Der Gast-Zugang startet nicht; die App läuft ohne ihn."; exec su-exec layerholm "$@"; }
   gateway_app_side
   gateway_selftest || true
   gateway_printfiles_warning

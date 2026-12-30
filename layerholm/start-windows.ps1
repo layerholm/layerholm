@@ -144,7 +144,15 @@ $isData = { param($d) (Test-Path (Join-Path $d 'layerholm.db')) }
 $LibraryFolder = 'Layerholm-Library'
 $OldLibraryFolder = Get-OldName 'dir' $LibraryFolder
 $OldLibraryName = Get-OldName 'dir' 'library'
-$isLibrary = { param($d) $leaf = Split-Path $d -Leaf; ($leaf -eq $LibraryFolder) -or ($leaf -eq $OldLibraryFolder) -or ($leaf -eq 'library') -or ($leaf -eq $OldLibraryName) -or -not (Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.PSIsContainer -and $_.Name -match '^\d+$') }) }
+# A model library holds folders with numbers, and so may folders of the user (photos by year). By its content alone a folder therefore counts
+# only as the library when it is the stored one, or when there is a database already (set up again over existing data).
+$isLibrary = {
+  param($d)
+  $leaf = Split-Path $d -Leaf
+  if ($leaf -in @($LibraryFolder, $OldLibraryFolder, 'library', $OldLibraryName | Where-Object { $_ })) { return $true }
+  $other = Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.PSIsContainer -and $_.Name -match '^\d+$') }
+  return -not $other -and ($d -eq "$($cfg.library)".TrimEnd('\') -or (& $isData $cfg.data))
+}
 
 # ---------- setup window ----------
 function Show-Setup($c) {
@@ -213,6 +221,8 @@ if ($ask) {
   $cfg.port = $r.port
   if ($r.autostart -ne $cfg.autostart) { if ($r.autostart) { $Autostart = $true } else { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction SilentlyContinue } }
   $cfg.autostart = $r.autostart
+  # HTTPS chosen anew here: the choice made on the settings page of the app is dropped at the start (https-reset.flag)
+  $httpsChosen = "$($cfg.https_port)|$($cfg.cert)|$($cfg.key)" -ne "$($r.https_port)|$($r.cert)|$($r.key)"
   $cfg.firewall = $r.firewall; $cfg.https_port = $r.https_port; $cfg.cert = $r.cert; $cfg.key = $r.key
 }
 # HTTPS needs both files
@@ -254,6 +264,7 @@ if ($Autostart) { $cfg.autostart = $true }
 
 if (-not $NoDialog) { Write-LegacyNotes $cfg.data }
 New-Item -ItemType Directory -Force -Path $cfg.data, (Join-Path $cfg.data 'printfiles'), $cfg.library | Out-Null
+if ($httpsChosen) { Set-Content -Path (Join-Path $cfg.data 'https-reset.flag') -Value 'Setup chose HTTPS on purpose.' }
 try { $cfg | ConvertTo-Json | Set-Content -Path $InfoFile -Encoding UTF8 } catch { Write-Host "Hinweis: $InfoFile nicht schreibbar." }
 
 # Autostart: task in the task scheduler at login (no window, no browser; paths from installation.json)

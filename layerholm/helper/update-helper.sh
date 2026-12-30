@@ -202,8 +202,9 @@ package_safe() {
   local names types size
   names="$(tar --quoting-style=escape -tzf "$1")" || return 1
   [ -n "$names" ] || return 1
-  if printf '%s\n' "$names" | grep -qvE '^layerholm(/|$)'; then return 1; fi
-  if printf '%s\n' "$names" | grep -qE '(^|/)\.\.(/|$)|\\'; then return 1; fi
+  # no "grep -q" behind a pipe: it stops at the first hit, a long list then ends the writer and pipefail turns the hit into "nothing found"
+  [ -z "$(printf '%s\n' "$names" | grep -vE '^layerholm(/|$)')" ] || return 1
+  [ -z "$(printf '%s\n' "$names" | grep -E '(^|/)\.\.(/|$)|\\')" ] || return 1
   types="$(tar -tvzf "$1" | cut -c1 | sort -u | tr -d '\n')" || return 1
   case "$types" in *[!d-]*) return 1 ;; esac
   size="$(tar --numeric-owner -tvzf "$1" | awk '{s += $3} END {printf "%.0f", s}')" || return 1

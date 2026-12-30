@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { fittingMaterials, materialSelection } from '../../layerholm/lib/inventory/material-help.js';
 import { wishGuestMessage } from '../../layerholm/lib/guests/wish-guest.js';
 import { createWishState } from '../../layerholm/lib/guests/wish-state.js';
+import { iconHtml } from './browser-source.mjs';
 
 /** Muting of the guest gateway pickup (public/gateway-pickup.js); it is not the subject here. */
 const PA_STUBS = { pickupHtml: Array.prototype.join.bind([]), wishLeftoverHtml: () => '', pickupWire: Function.prototype,
@@ -79,17 +80,21 @@ test('Stand: Projekt fertig/übergeben und Warteschlange erledigt (alle Platten)
   assert.throws(() => state.linkPrintFile({ id: 3, status: 'accepted' }, { planned_ids: [10] }), /keinem anderen Wunsch/, 'fremder oder erledigter Eintrag');
 });
 
+/** The scripts of the wish page, in the order the browser loads them. @param {any} ctx */
+function wishScriptsLoad(ctx) {
+  for (const name of ['legacy/old-names.js', 'print-wishes.js', 'wish-material.js']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, name), 'utf8'), ctx);
+}
+
 /**
  * public/print-wishes.js in node:vm with the necessary base names of the app (for the admin form "Wunsch eintragen").
  * @returns {any}
  */
 function adminPage() {
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const ctx = vm.createContext({ ROUTES: {}, esc, CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console,
+  const ctx = vm.createContext({ iconHtml, ROUTES: {}, esc, CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console,
     store: { get: (_k, defaults) => defaults, set: () => {} }, cssCol: (c) => c, me: { id: 1, role: 'admin' },
     ...PA_STUBS }); // pickup: not the subject here
-  vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'legacy/old-names.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'print-wishes.js'), 'utf8'), ctx);
+  wishScriptsLoad(ctx);
   return ctx;
 }
 
@@ -128,11 +133,11 @@ test('Verlauf: bisherige Rückfrage/Antwort werden einmal übernommen (Migration
 test('Admin-Wunschkarte: Hinweis mit dem Namen des Gasts, Verlauf maskiert mit Werkstattname', () => {
   const ctx = adminPage();
   const wishGuestHintHtml = vm.runInContext('wishGuestHintHtml', ctx); // const names are not attached to the global object
-  assert.match(wishGuestHintHtml({ guest_hint: 'changed', user_name: 'Anna' }), /✏ von Anna geändert/);
-  assert.match(wishGuestHintHtml({ guest_hint: 'answer', user_name: 'Anna' }), /↩ Anna hat geantwortet/);
+  assert.match(wishGuestHintHtml({ guest_hint: 'changed', user_name: 'Anna' }), /von Anna geändert/);
+  assert.match(wishGuestHintHtml({ guest_hint: 'answer', user_name: 'Anna' }), />Anna hat geantwortet</);
   assert.match(wishGuestHintHtml({ guest_hint: 'answer', user_name: '<i>x</i>' }), /&#60;i&#62;x/, 'Name maskiert');
   assert.equal(wishGuestHintHtml({ guest_hint: null, user_name: 'Anna' }), '');
-  assert.match(wishGuestHintHtml({ guest_hint: 'both', user_name: 'Anna' }), /↩ Anna hat geantwortet · ✏ von Anna geändert/,
+  assert.match(wishGuestHintHtml({ guest_hint: 'both', user_name: 'Anna' }), /Anna hat geantwortet · (<svg[^>]*><\/svg> )?von Anna geändert/,
     'geantwortet und danach geändert: beides sichtbar');
   const html = ctx.wishTextsHtml({ messages: [{ sender: 'workshop', name: 'Testwerkstatt', text: 'Wirklich?', created_at: '2026-11-28T10:00:00Z' },
     { sender: 'guest', name: 'Anna', text: '<script>', created_at: '2026-11-28T11:00:00Z' }] });
@@ -199,7 +204,8 @@ test('Admin-Wunschkarte: zuklappbar, „Neu“ an der Karte, neue Nachricht mark
   assert.equal(wishIsOpen({ ...w, unread_messages: 0 }), false, 'angenommen ohne Neues: zu');
   assert.equal(wishIsOpen({ ...w, unread_messages: 0, status: 'new' }), true, 'neuer Wunsch (rote Zahl): offen');
   const head = ctx.wishHeadHtml(w, false, true);
-  assert.match(head, /data-wexpand="7" aria-expanded="false"[\s\S]*<b>Halter<\/b>[\s\S]*Angenommen[\s\S]*wish-new">Neu[\s\S]*💬 5[\s\S]*wish-last[^>]*>Testwerkstatt: Nachricht 5/);
+  assert.match(head, new RegExp(/data-wexpand="7" aria-expanded="false"[\s\S]*<b>Halter<\/b>[\s\S]*Angenommen/.source
+    + /[\s\S]*wish-new">Neu[\s\S]*<svg[^>]*><\/svg> 5[\s\S]*wish-last[^>]*>Testwerkstatt: Nachricht 5/.source));
   const texts = ctx.wishTextsHtml(w);
   assert.match(texts, /data-older="7">ältere anzeigen \(2\)/);
   assert.equal((texts.match(/class="wish-message/g) || []).length, 3);
@@ -217,7 +223,7 @@ function adminPageWithList(network) {
   const el = (id) => { const e = { id, innerHTML: '', hidden: true, contains: () => false, addEventListener: () => {} }; els.set(id, e); return e; };
   ['w-list', 'w-hint', 'w-new', 'wish-card-1', 'wish-card-2'].forEach(el);
   const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const ctx = vm.createContext({ ROUTES: {}, esc, CALIB_COLOR_INFO: '', CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console,
+  const ctx = vm.createContext({ iconHtml, ROUTES: {}, esc, CALIB_COLOR_INFO: '', CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console,
     store: { get: (_k, defaults) => defaults, set: () => {} }, cssCol: (c) => c, feat: () => true, me: { role: 'admin' }, routerSetTopinfo: () => {},
     $: (sel) => (sel.startsWith('#') ? els.get(sel.slice(1)) || null : null), $$: (sel) => (sel.startsWith('[id^="wish-text-"]') ? fields : []),
     location: { hash: '#wishes' }, document: { visibilityState: 'visible', activeElement: null }, setTimeout: () => 1, clearTimeout: () => {},
@@ -230,8 +236,7 @@ function adminPageWithList(network) {
     ...PA_STUBS,
     calibFindById: (l, id) => l.find((x) => x.id === Number(id)),
     api: (method, url, body) => { network.push({ url, opt: { method, body } }); return new Promise(() => {}); } });
-  vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'legacy/old-names.js'), 'utf8'), ctx);
-  vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'print-wishes.js'), 'utf8'), ctx);
+  wishScriptsLoad(ctx);
   return { ctx, els, fields: fields, pageState: vm.runInContext('wishPage', ctx) };
 }
 /** Two wishes like GET wishes: 1 new (red number), 2 accepted. @type {() => Record<string, any>[]} */
@@ -290,4 +295,11 @@ test('Admin-Wunschseite: Abfrage nur, solange die Seite offen und sichtbar ist',
   ctx.wishScheduleReload();
   assert.equal(planned, 1, 'andere Seite oder verborgen: keine Abfrage');
   assert.equal(state.timer, 1);
+});
+
+test('the wish card names every material of a split parts list', () => {
+  const { ctx } = adminPageWithList([]);
+  const html = vm.runInContext(`wishCardInnerHtml({ id: 1, title: 'x', qty: 2, status: 'new', status_label: 'Neu', created_at: '2026-12-01T10:00:00Z', messages: [],
+    material: 'PLA', color: 'Rot', parts: [{ material: 'PLA', color: 'Rot', qty: 1 }, { material: 'PETG', color: 'Blau', qty: 1 }] }, false)`, ctx);
+  assert.match(html, /PLA, PETG · Rot, Blau/);
 });

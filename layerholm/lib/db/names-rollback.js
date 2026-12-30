@@ -3,7 +3,7 @@
 // off backup encryption, creates empty old tables next to the full ones and deletes guests of the gateway. So the rollback restores
 // the state from before the update (the copy with marker file ".names" (earlier '.namen'), lib/db/names-before.js) and restores the old folder names.
 // The running database stays as 'vorher-rueckweg-….db' (encrypted if encryption is on) and can be restored in the new
-// version. Called from install.sh (--rollback and roll back) and by hand (Windows, see INSTALLATION.md chapter 6):
+// version. Called from install.sh (--rollback and roll back) and by hand (Windows, see LEGACY-NAMES.md, way back before 15 Dec 2026):
 //   node lib/db/names-rollback.js --data <data folder> --previous <folder of the previous version> [--check | --yes | --auto] [--drop-aside]
 // The old switches '--vorige', '--pruefen' and '--ja' still work (hint and entry in legacy-names.tsv, lib/core/legacy-flags.js).
 // Second path, `--values-back` (E1b3, F3): if the previous version knows the English table names but not all English values (NAMES_VERSION 1: none, 2: without document types),
@@ -198,13 +198,13 @@ export function rollbackWarning(plan) {
     return 'FEHLER: Die vorige Fassung braucht die Datenbank von vor dem Update, aber diese Kopie fehlt '
       + '(backups/before-update-….db oder, bei einem älteren Stand, vorher-update-….db, '
       + 'jeweils mit Datei „.names“ oder „.namen“). '
-      + 'Ohne sie würde die vorige Fassung Gäste der Pforte löschen und die Sicherungs-Verschlüsselung abschalten. Der Rückweg ist so nicht möglich; '
+      + 'Ohne sie würde die vorige Fassung Gäste des Gast-Zugangs löschen und die Sicherungs-Verschlüsselung abschalten. Der Rückweg ist so nicht möglich; '
       + noCopyAdvice();
   }
   return `ACHTUNG: ${plan.reason} Der Rückweg spielt darum den Stand von vor dem Update zurück (gesichert am ${localTimeText(plan.copy.savedAt)}). `
     + 'Alles, was seit dem Update in Layerholm geändert oder angelegt wurde (Drucke, Projekte, Wünsche, Einstellungen), geht dabei verloren. '
     + 'Rechnungen, Zahlungen, Mahnungen und vergebene Rechnungsnummern bleiben erhalten, auch die seit dem Update gestellten (Belege gehen nie zurück). '
-    + 'Gast-Konten, die du seit dem Update eingeladen hast, bleiben bestehen, damit Pforte und App zusammenpassen; ihre Wünsche liegen nur noch in der Pforte. '
+    + 'Gast-Konten, die du seit dem Update eingeladen hast, bleiben bestehen, damit Gast-Zugang und App zusammenpassen; ihre Wünsche liegen nur noch im Gast-Zugang. '
     + 'Auch der Stand der Zugänge geht zurück: Sitzungen, API-Schlüssel und Passwörter sind wieder so wie vor dem Update; '
     + 'was seitdem abgemeldet, widerrufen oder geändert wurde, gilt wieder. '
     + 'Gäste, die du seit dem Update gelöscht hast, bleiben gelöscht (die Löschliste wird auf den alten Stand angewendet). '
@@ -576,7 +576,7 @@ function namesBackInFolder(dataDir, log) {
   previewsBack(dataDir, '', log);
   newFilesBack(dataDir, '', log); // before the folders: it looks under today's folder names
   dataFoldersBack(dataDir, { log });
-  beforeCopiesBack(dataDir, '', log);
+  beforeCopiesBack(dataDir, '', log); // a restore goes back to a version from before these names
 }
 
 /**
@@ -602,7 +602,7 @@ export async function rollbackRun({ dataDir, previousDir, secret, log = console.
     transitionClose(plan.copy.file);
     log(`Datenbank: Stand vom ${localTimeText(plan.copy.savedAt)} zurückgespielt. Der bisherige Stand liegt als ${path.basename(asideFile)} im Ordner backups.`);
     log(invoicesNote(carried));
-    if (carried.guests) log(`Gäste: ${carried.guests} seit dem Update eingeladene(s) Gast-Konto/Gast-Konten bleiben bestehen (ihre Wünsche liegen nur noch in der Pforte).`);
+    if (carried.guests) log(`Gäste: ${carried.guests} seit dem Update eingeladene(s) Gast-Konto/Gast-Konten bleiben bestehen (ihre Wünsche liegen nur noch im Gast-Zugang).`);
     log('Zugänge: Sitzungen, API-Schlüssel und Passwörter sind wieder so wie vor dem Update (seitdem Abgemeldetes oder Geändertes gilt wieder).'
       + (again ? ` Löschliste: ${again} seit dem Update gelöschte Eintrag/Einträge bleiben gelöscht.` : ''));
     deleteListTurn(dataDir, log);
@@ -806,7 +806,7 @@ function nothingToRestore(args, dataDir, plan) {
   if (plan.foldersBack) dataFoldersBack(dataDir); // f12d3-1: the update may have renamed the folders before it failed
   else if (plan.filesBack?.length) dataFoldersBack(dataDir, { only: plan.filesBack }); // E2-Rest: delete list and printer certificates under their old names
   previewsBack(dataDir, argValue(args, '--previous'));
-  beforeCopiesBack(dataDir, '');
+  beforeCopiesBack(dataDir, argValue(args, '--previous')); // a previous version that knows the new prefixes keeps them
   return 0;
 }
 

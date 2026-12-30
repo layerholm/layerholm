@@ -12,9 +12,9 @@ requireEdge();
 
 /** Controls (first data attribute, or #id) that write and therefore are not there for "Nur ansehen". */
 const WRITES = new Set(`#accessories-add #add-exp #add-hotend-single #add-single #b-caps #b-emergency-stop #b-sel #em-add #glance-what-costs #i-scan-bin #label-caps #label-manage
-  #lib-newfolder #lib-selmode #m-add #m-sugg #nfc-read #pf-manual #pj-add #pl-add #pr-assign #pt-add #rep-add #s-add-group #s-add-other #s-add-spool #s-suggest
+  #lib-newfolder #lib-selmode #m-add #m-sugg #nfc-read #pf-manual #pj-add #pl-add #pr-assign #prod-add #pt-add #rep-add #s-add-group #s-add-other #s-add-spool #s-suggest
   #s-to-receipt #salesboard-add #w-new data-ctrl data-eed data-emout data-emv data-from data-invite-project data-invite-what-costs data-loc data-plock-on data-ppow data-ptmv
-  data-ptshop data-repmeld data-sdel data-sdone data-sedit data-sfind data-smove data-wdel data-wplan`.split(/\s+/));
+  data-pnote-done data-pnote-edit data-ptshop data-repmeld data-sdel data-sdone data-sedit data-sfind data-smove data-wdel data-wplan data-wsnooze #waste-scan`.split(/\s+/));
 /** Not writing, still not there: the payment filters need prices and dates, the report buttons of the help are off on purpose. */
 const HELD_BACK = new Set(['data-boardfilter', 'data-report', 'data-pfreload']); // data-pfreload: only on the record tab, which "Nur ansehen" does not get
 /** Pages "Nur ansehen" does not get at all (FEAT_VIEWER_OFF in feature-switches.js). */
@@ -52,6 +52,25 @@ async function walk(who) {
   return pages;
 }
 
+/** The bug button in the header goes with the report buttons of the help: there for the workshop, not for "Nur ansehen", also on the settings. */
+async function bugButton() {
+  for (const [who, hash, hidden] of [['w', '#stock', false], ['v', '#stock', true], ['v', '#settings', true]]) {
+    await edgeCookie(edge, h.call.jar[who], h.app.H);
+    await open(hash, 375);
+    ok(await edge.evalInPage("document.querySelector('#bug-btn').hidden") === hidden, `${who} ${hash}: bug button ${hidden ? 'hidden' : 'shown'}`);
+  }
+}
+
+/** "Werkzeuge" above the roll list: "Nur ansehen" opens it and keeps the tools that only read. */
+async function stockTools() {
+  await edgeCookie(edge, h.call.jar.v, h.app.H);
+  await open('#stock', 375);
+  await edge.evalInPage("document.querySelector('#b-tools').click()");
+  const shown = await edge.evalInPage(CONTROLS);
+  ok(shown.includes('#b-tools') && shown.includes('#b-space'), `view only: the tools open and „Platz“ is there: ${shown.join(' ')}`);
+  ok(!shown.includes('#b-sel') && !shown.includes('#b-caps'), 'view only: nothing that writes among the tools');
+}
+
 /** The order window on the phone: "Nur ansehen" gets a way to open it and no empty window. */
 async function board() {
   await edgeCookie(edge, h.call.jar.v, h.app.H);
@@ -60,7 +79,7 @@ async function board() {
   await waitInPage(edge, "document.querySelector('#modal[open]')");
   const shown = await edge.evalInPage(`[...document.querySelectorAll('#modal button, #modal .small')]
     .filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).join(' | ')`);
-  ok(shown.includes('Auftrag öffnen'), `board menu: „Auftrag öffnen“ is there: ${shown}`);
+  ok(shown.includes('Projekt öffnen'), `board menu: „Projekt öffnen“ is there: ${shown}`);
   ok(!shown.includes('Verschieben'), `board menu: nothing about moving: ${shown}`);
   await shotOf(edge, 'view-board-menu-375');
 }
@@ -91,6 +110,8 @@ try {
     for (const c of w.controls) if (!v.controls.includes(c) && !WRITES.has(c) && !HELD_BACK.has(c)) missing.push(`#${route} ${c}`);
   }
   ok(!missing.length, `every tab and filter of the workshop is there for "Nur ansehen": ${missing.join(', ')}`);
+  await bugButton();
+  await stockTools();
   await board();
   await project();
 } catch (err) {

@@ -19,7 +19,7 @@ const overheadAllowed = () => feat('expense_share') && isAdmin();
 function overheadHintHtml() {
   if (store.get(OVERHEAD_HINT_KEY, false)) return '';
   return `<div class="notice" id="overhead-hint">${esc(USAGE_OVERHEAD_HINT)}
-    <div><button type="button" class="btn sm" id="overhead-hint-remove">Nicht mehr zeigen</button></div></div>`;
+    <div data-css="margin-top:8px"><button type="button" class="btn sm" id="overhead-hint-remove">Nicht mehr zeigen</button></div></div>`;
 }
 /** Wire up „Nicht mehr zeigen“. @param {HTMLElement|Document} root @returns {void} */
 function overheadWireHint(root) {
@@ -67,7 +67,7 @@ const overheadSum = (list, year) => list.filter((e) => String(e.date).startsWith
  */
 const overheadRowHtml = (e) => `<div class="item"><span class="grow"><b>${fmtEur(e.amount)}</b> · ${fmtDate(e.date)}${e.person ? ` · ${esc(e.person)}` : ''}
   <div class="line2">${esc(e.note || '')}${e.project_id && !routeOff('projects') ? ` · <a href="#projects?id=${e.project_id}">Projekt</a>` : ''}</div></span>
-  <button type="button" class="btn sm" data-overhead-remove="${e.id}" aria-label="Löschen">🗑</button></div>`;
+  <button type="button" class="btn sm" data-overhead-remove="${e.id}" aria-label="Löschen">${iconHtml('trash')}</button></div>`;
 /** Overhead contributions page: yearly total, list, new entry. @returns {Promise<void>} */
 async function renderOverhead() {
   routerSetTitle('Unkostenbeiträge'); routerSetTopinfo('');
@@ -77,7 +77,7 @@ async function renderOverhead() {
   const year = String(new Date().getFullYear());
   view.innerHTML = `${overheadHintHtml()}<div class="card card-pad"><b>${year}: ${fmtEur(overheadSum(list, year))}</b>
       <span class="muted small"> erhalten, nur für dich</span>
-      <button type="button" class="btn primary block" id="overhead-new" data-css="margin-top:8px">💶 Unkostenbeitrag erhalten</button></div>
+      <button type="button" class="btn primary block" id="overhead-new" data-css="margin-top:8px">${iconHtml('contribution')} Unkostenbeitrag erhalten</button></div>
     <div class="card" data-css="margin-top:10px">${list.map(overheadRowHtml).join('') || '<div class="empty small">Noch nichts notiert.</div>'}</div>`;
   overheadWireHint(view);
   $('#overhead-new').addEventListener('click', () => overheadDialog({}, renderOverhead));

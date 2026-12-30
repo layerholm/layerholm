@@ -101,15 +101,15 @@ export function createResetCommands(db, nowSec, log = () => {}) {
     access_reset_create(b) {
       const now = nowSec();
       const f = createFields(b, now);
-      if (!resetOn(db)) throw new RequestError(409, 'Das Zurücksetzen ist in der Pforte nicht eingeschaltet.');
-      if (setting(db, 'emergency_lock', '0') === '1') throw new RequestError(409, 'Die Pforte ist gesperrt.');
+      if (!resetOn(db)) throw new RequestError(409, 'Das Zurücksetzen ist im Gast-Zugang nicht eingeschaltet.');
+      if (setting(db, 'emergency_lock', '0') === '1') throw new RequestError(409, 'Der Gast-Zugang ist gesperrt.');
       const account = db.prepare('SELECT status FROM accounts WHERE ext_id = ?').all(f.extId);
-      if (account.length !== 1 || account[0].status !== 'active') throw new RequestError(409, 'Dieses Konto gibt es in der Pforte nicht oder es ist gesperrt.');
+      if (account.length !== 1 || account[0].status !== 'active') throw new RequestError(409, 'Dieses Konto gibt es im Gast-Zugang nicht oder es ist gesperrt.');
       resetLinksEnd(db, f.extId);
       const r = db.prepare('INSERT OR IGNORE INTO reset_links (token_hash, ext_id, valid_until, created_at, created_by) VALUES (?, ?, ?, ?, ?)')
         .run(f.hash, f.extId, f.until, now, f.by);
       if (!r.changes) throw new RequestError(409, 'Diesen Link gibt es schon.');
-      log('access_link_created', { ext_id: f.extId, created_by: f.by, until: f.until });
+      log('access_link_created', { ext_id: f.extId, until: f.until });
       return { created: 1 };
     },
     /** Take back the open reset link of a guest. */

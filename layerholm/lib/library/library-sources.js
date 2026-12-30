@@ -2,7 +2,7 @@
 // (again every 10 minutes, the first time 20 s after start): new files are added, changed ones are read again,
 // vanished ones drop out of the library.
 import fs from 'node:fs';
-import { errorText } from '../util/util.js';
+import { errorText, yieldToEventLoop } from '../util/util.js';
 import path from 'node:path';
 import { walkModels, isInside } from './library-paths.js';
 import { cleanFolder } from './library-folders.js';
@@ -16,9 +16,6 @@ const FIRST_SCAN_AFTER_MS = 20000;
 export const SETTLE_MS = 20000;
 /** after this many files (changed or not) briefly let other requests go first */
 const YIELD_EVERY = 20;
-
-/** Briefly let other requests go first. @returns {Promise<void>} */
-const yieldToEventLoop = () => new Promise((r) => setImmediate(r));
 
 /**
  * Linked folders. Starts the regular read-in when created.
@@ -58,7 +55,7 @@ export function createLibrarySources(ctx, { readTmf }) {
 
   /** Remove the link: its models disappear from the library, the files stay in the folder. @param {number} id @returns {object} */
   function removeSource(id) {
-    const s = existingSource(id);
+    existingSource(id);
     for (const m of db.prepare('SELECT id FROM models WHERE src_id = ?').all(id)) dropModel(m.id);
     db.prepare('DELETE FROM lib_sources WHERE id = ?').run(id);
     return { ok: true, sources: sources() };

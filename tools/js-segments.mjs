@@ -1,7 +1,6 @@
 // Splits JavaScript source into segments: code, comment, string, template (the text parts of a template literal), regex.
 // The expressions inside `${...}` of a template are code. Segments cover the whole text without gaps, so positions map back to the source.
-// Used by tools/german-all.mjs (count names in code only) and tools/rename-field.mjs (replace in code, report everything else),
-// and by tools/route-callers.mjs (read code without comments).
+// Used by tools/german-all.mjs (count names in code only) and by tools/route-callers.mjs (read code without comments).
 // Not a full parser: a `/` after `)` or `]` counts as division, a `/` after `}` or a keyword such as `return` starts a regular expression.
 
 const REGEX_AFTER = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);

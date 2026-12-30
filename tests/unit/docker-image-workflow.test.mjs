@@ -273,3 +273,17 @@ test('Add-on: Docker-Abbild und Add-on-Dockerfile nutzen denselben Einstieg und 
   }
   assert.match(ADDON, /^init: false$/m);
 });
+
+// ---- Name of year and month ----
+// source guard: the workflow runs only on GitHub Actions; the line is taken from it and executed, the tag rule is read as text
+test('Workflow Docker-Abbild: a second release of one day gets the name of year and month as well', { skip: !fs.existsSync(SH) && process.platform === 'win32' }, () => {
+  // the line that works out the name, taken from the workflow and really executed
+  const line = WORKFLOW.match(/^ +(echo "YEAR_MONTH=.+ >> "\$GITHUB_ENV")$/m)?.[1];
+  assert.ok(line, 'line not found');
+  for (const tag of ['v2026.12.24', 'v2026.12.24-2']) {
+    const r = spawnSync(SH, ['-c', line.replace('>> "$GITHUB_ENV"', '')], { timeout: 300000, env: { ...process.env, GITHUB_REF_NAME: tag }, encoding: 'utf8' });
+    assert.equal(r.stdout.trim(), 'YEAR_MONTH=2026.12', r.stderr);
+  }
+  // source guard: the rule runs only on GitHub Actions; it must give the name for a second release of a day and only when pushing
+  assert.match(WORKFLOW, /type=raw,value=\$\{\{ env\.YEAR_MONTH \}\},enable=\$\{\{ env\.PUSH_IMAGE == 'true' && env\.SAME_DAY == 'true' \}\}/);
+});

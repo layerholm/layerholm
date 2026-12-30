@@ -101,12 +101,12 @@ export function createGatewayAccess({ db, HttpError, getSettings, settings: sett
     const gateway = choiceOfGateway(st ? st.answer : null);
     const rejected = st ? st.rejected : '';
     const adopted = choice !== null && gateway === choice;
-    const hint = choice === null ? 'Du hast noch nichts gewählt. Solange das so bleibt, nimmt die Pforte Gäste nur aus deinem Heimnetz an '
+    const hint = choice === null ? 'Du hast noch nichts gewählt. Solange das so bleibt, nimmt der Gast-Zugang Gäste nur aus deinem Heimnetz an '
       + '(außer jemand hat es dort anders eingestellt).'
-      : rejected ? `Die Pforte hat die Einstellung abgelehnt: ${rejected}`
+      : rejected ? `Der Gast-Zugang hat die Einstellung abgelehnt: ${rejected}`
       : adopted ? ''
-      : reachable ? 'Die Pforte hat die Einstellung noch nicht bestätigt.'
-      : 'Pforte nicht erreichbar, die Einstellung wird beim nächsten Abgleich gesendet.';
+      : reachable ? 'Der Gast-Zugang hat die Einstellung noch nicht bestätigt.'
+      : 'Gast-Zugang nicht erreichbar, die Einstellung wird beim nächsten Abgleich gesendet.';
     return { choice, gateway, adopted, rejected, hint };
   }
   /**
@@ -120,7 +120,7 @@ export function createGatewayAccess({ db, HttpError, getSettings, settings: sett
     const so = choiceOut(getSettings());
     const { choice } = accessCheck(body, so, HttpError);
     for (const [k, v] of Object.entries(accessSettings(choice))) settingSet(db, k, v);
-    log(`Gast-Pforte: Zugang von außen geändert von „${ACCESS_NAME[so ?? 'off']}“ auf „${ACCESS_NAME[choice]}“${who ? ` (durch ${who})` : ''}`);
+    log(`Gast-Zugang: Zugang von außen geändert von „${ACCESS_NAME[so ?? 'off']}“ auf „${ACCESS_NAME[choice]}“${who ? ` (durch ${who})` : ''}`);
     reachable = true;
     try { await settings()?.dispatch(); } catch { reachable = false; /* gateway off or gone: the next reconciliation sends again */ }
     return state();

@@ -40,26 +40,29 @@ function authWizardRecall() {
 /** The wizard is over: no reload brings it back. @returns {void} */
 function authWizardForget() {
   try { [AUTH_WIZARD_MARK, AUTH_WIZARD_AT].forEach((key) => sessionStorage.removeItem(key)); } catch { /* without sessionStorage: nothing was kept */ }
+  globalThis.dispatchEvent?.(new Event('screenfree')); // a question of a printer may have waited (ams.js)
 }
 
 /** Starts the setup wizard after the first account is created (and again after a reload), but only if there are no spools yet. @returns {Promise<void>} */
 async function authMaybeWizard() {
   if (sessionStorage.getItem(AUTH_WIZARD_MARK) !== '1') return authWizardBanner();
   // existing data? Then no wizard (existing installation, only an account was created)
-  if (state.spools && state.spools.length) return authWizardDone();
+  if (state.spools && state.spools.length) return authWizardDone(null, false);
   const spools = (await api('GET', 'spools').catch(() => [])) || []; // spools unreadable: better to show the wizard, it changes nothing by itself
-  if (spools.length) return authWizardDone();
+  if (spools.length) return authWizardDone(null, false);
   authWizardStep(authWizardRecall());
 }
 
 /**
  * The wizard is over (finished or skipped): store the answer about new versions, then tell the server that it may look.
  * @param {{ checked: boolean }|null} [updateBox] the box of step 5, if it was on screen
+ * @param {boolean} [tour=true] offer the guided tour; false = there is data already, nobody set this up just now
  * @returns {Promise<void>}
  */
-async function authWizardDone(updateBox) {
+async function authWizardDone(updateBox, tour = true) {
   authWizardForget(); // first: the sample data reload the app while the request below runs
   authWizardLaterForget();
+  if (tour) tourOffer();
   try {
     if (updateBox) await statusUpdateSwitch(updateBox.checked);
     await api('PUT', 'settings', { setup_wizard_done: true });
@@ -105,7 +108,7 @@ function authWizardBanner() {
     <button type="button" class="btn primary sm" id="setup-resume">Assistent fortsetzen</button>
     <button type="button" class="btn sm" id="setup-dismiss">Nicht mehr zeigen</button></div></div>`;
   $('#setup-resume', box)?.addEventListener('click', lockedClick(async () => authWizardResume()));
-  $('#setup-dismiss', box)?.addEventListener('click', lockedClick(() => authWizardDone()));
+  $('#setup-dismiss', box)?.addEventListener('click', lockedClick(() => authWizardDone().then(tourAsk)));
 }
 /** Open the step again that was put aside, with what was typed there. @returns {void} */
 function authWizardResume() {
@@ -135,8 +138,9 @@ function authWizardRestore(record) {
 /** The cancel button and ✕ end the wizard. Every other way of closing it (Escape, back) means "later". @returns {void} */
 function authWizardWireSkip() {
   if (!formModal) return;
+  formEl('form', formModal).dataset.ownClose = '1'; // Escape means "later": nothing typed is lost
   /** Skipped: a box already unticked on screen still counts. */
-  const skip = () => { authLeave.done = true; authWizardDone(authField('input[name="update_check"]')); };
+  const skip = () => { authLeave.done = true; void authWizardDone(authField('input[name="update_check"]')).then(tourAsk); };
   $$('[data-close]', formModal).forEach((b) => b.addEventListener('click', skip));
   const leave = authLeave;
   formAfterClose(() => { if (!leave.done) authWizardLater(leave.step); });
@@ -161,18 +165,18 @@ function authWizardStepsTable(phoneUrl) {
  * @returns {string} HTML
  */
 function authWizardGatewayHtml() {
-  return `<div class="card card-pad" id="wz-gateway" hidden data-css="margin-top:10px"><b>Gäste kommen über die Gast-Pforte</b>
-    <p class="muted small" data-css="margin:4px 0 8px">Die Pforte ist ein eigenes kleines Programm. Gäste lädst du danach auf der Seite <b>Gäste</b> ein (Mehr › Gäste).
+  return `<div class="card card-pad" id="wz-gateway" hidden data-css="margin-top:10px"><b>Gäste kommen über den Gast-Zugang</b>
+    <p class="muted small" data-css="margin:4px 0 8px">Der Gast-Zugang läuft als eigenes kleines Programm. Gäste lädst du danach auf der Seite <b>Gäste</b> ein (Mehr › Gäste).
       Lege fest, wer sie erreicht.</p>
     <label class="check"><input type="radio" name="wz-gateway-reach" value="home" checked> Nur im Heimnetz (Gäste im eigenen WLAN)</label>
     <label class="check"><input type="radio" name="wz-gateway-reach" value="outside"> Auch von außen, mit Zwei-Faktor (dafür brauchst du einen HTTPS-Proxy)</label>
     <p class="muted small" id="wz-gateway-hint" data-css="margin:6px 0 8px"></p>
-    <div class="notice small" id="wz-gateway-missing" hidden data-css="margin:0 0 8px"><div>Noch fehlt die Gast-Pforte. Ohne sie kommt niemand herein.
-      Die Seite <b>Gäste</b> zeigt dir, wie du sie einschaltest.<br>
+    <div class="notice small" id="wz-gateway-missing" hidden data-css="margin:0 0 8px"><div>Noch fehlt das Programm für den Gast-Zugang. Ohne es kommt niemand herein.
+      Die Seite <b>Gäste</b> zeigt dir, wie du es einschaltest.<br>
       <button type="button" class="btn sm" id="wz-gateway-go" data-css="margin-top:6px">Zur Seite „Gäste“</button></div></div>
-    <label class="field">Adresse der Pforte für Gäste (freiwillig)<input type="url" id="wz-gateway-address" maxlength="200" placeholder="http://layerholm.local:3100"
-      autocomplete="off"><small class="muted">Die Adresse, unter der deine Gäste die Pforte im Browser öffnen: Mit http:// oder https:// davor, ohne Pfad.
-      Die App prüft sie hier nicht; ob die Pforte erreichbar ist, siehst du später auf der Seite „Gäste“.</small></label></div>`;
+    <label class="field">Adresse des Gast-Zugangs für Gäste (freiwillig)<input type="url" id="wz-gateway-address" maxlength="200" placeholder="http://layerholm.local:3100"
+      autocomplete="off"><small class="muted">Die Adresse, unter der deine Gäste den Gast-Zugang im Browser öffnen: mit http:// oder https:// davor, ohne Pfad.
+      Die App prüft sie hier nicht; ob der Gast-Zugang erreichbar ist, siehst du später auf der Seite „Gäste“.</small></label></div>`;
 }
 /** Shows the gate block only for a choice other than the only-for-me option. @returns {void} */
 function authWizardGatewayShow() {
@@ -187,9 +191,9 @@ let authNoHome = '';
 let authGatewayMissing = false;
 /** What the hint under the gateway question says for these */
 const AUTH_NO_HOME_HINT = {
-  Docker: 'Unter Docker erkennt die Pforte das Heimnetz nicht. Gäste kommen erst herein, wenn du HTTPS '
+  Docker: 'Unter Docker erkennt der Gast-Zugang das Heimnetz nicht. Gäste kommen erst herein, wenn du HTTPS '
     + 'einrichtest und auf der Seite „Gäste“ den Zugang von außen einschaltest.',
-  'Home Assistant': 'Im Home-Assistant-Add-on erkennt die Pforte das Heimnetz nicht. Gäste kommen erst herein, wenn du einen HTTPS-Proxy beim Add-on unter '
+  'Home Assistant': 'Im Home-Assistant-Add-on erkennt der Gast-Zugang das Heimnetz nicht. Gäste kommen erst herein, wenn du einen HTTPS-Proxy beim Add-on unter '
     + '„guest_proxy“ einträgst und auf der Seite „Gäste“ den Zugang von außen einschaltest.',
 };
 /** Ask what kind of installation this is, and the gateway if it is already connected. @returns {Promise<void>} */
@@ -208,8 +212,8 @@ function authWizardGatewayRange() {
   const hint = $('#wz-gateway-hint');
   if (hint) {
     hint.textContent = outer
-      ? 'Von außen erreichen Gäste die Pforte nur über HTTPS. Dafür setzt du einen Proxy davor (Anleitung gateway/HTTPS-GUIDE.md). Am Router gibst du nur Port 443 frei.'
-      : 'Die Pforte darf auch nur intern laufen. Du brauchst dann keinen Proxy und keine Freigabe im Router.';
+      ? 'Von außen erreichen Gäste den Gast-Zugang nur über HTTPS. Dafür setzt du einen Proxy davor (Anleitung gateway/HTTPS-GUIDE.md). Am Router gibst du nur Port 443 frei.'
+      : 'Du kannst den Gast-Zugang auch nur intern betreiben. Du brauchst dann keinen Proxy und keine Freigabe im Router.';
     if (authNoHome) hint.textContent = AUTH_NO_HOME_HINT[authNoHome];
   }
   const inputEl = /** @type {HTMLInputElement|null} */ ($('#wz-gateway-address'));
@@ -236,7 +240,7 @@ function authStoredReach() {
 }
 /** What the wizard asks before it lets guests in from the internet */
 const AUTH_OUTSIDE_QUESTION = 'Gäste kommen dann auch aus dem Internet herein, mit Zwei-Faktor (Passwort und Code aus einer Authenticator-App). '
-  + 'Dafür braucht die Pforte einen HTTPS-Proxy. Willst du das?';
+  + 'Dafür braucht der Gast-Zugang einen HTTPS-Proxy. Willst du das?';
 /**
  * Step 1: store who reaches the gateway, the same setting the guests page shows. Opening it to the internet asks first;
  * a choice that is stored already stays, so a stricter or looser password rule set there is not changed.
@@ -282,8 +286,8 @@ function authWizardStepsSetup() {
         <b>Bambu Lab</b>, <b>Klipper</b> (Mainsail/Fluidd), <b>OctoPrint</b> und <b>Prusa</b> (PrusaLink). Danach trägst du Zugangscode, API-Key oder
         Passwort ein.</p>
         <p class="small muted">Klipper, OctoPrint, PrusaLink und alle Bambu-Modelle außer dem H2C: ⚠ ${TERMS_UNCHECKED}</p>
-        <button type="button" class="btn primary block" id="wz-find">📡 Drucker im Netz suchen</button>
-        <button type="button" class="btn block" id="wz-hand" data-css="margin-top:8px">✍ Von Hand eintragen (Adresse und Code)</button>
+        <button type="button" class="btn primary block" id="wz-find">${iconHtml('radar')} Drucker im Netz suchen</button>
+        <button type="button" class="btn block" id="wz-hand" data-css="margin-top:8px">${iconHtml('pencil')} Von Hand eintragen (Adresse und Code)</button>
         <div id="wz-found" class="small" data-css="margin-top:8px"></div>
         <p class="muted small">Ohne Drucker arbeitet die App als Filamentlager. Den Drucker trägst du später in den Einstellungen ein.</p>`,
           next: 'Weiter' },
@@ -315,30 +319,29 @@ const authWizardUpdateCard = () => `<div class="card card-pad" data-css="margin-
   und dass Layerholm fragt. Layerholm installiert nichts von selbst.</p>
   <label class="check"><input type="checkbox" name="update_check"${feat('update_check') ? ' checked' : ''}> Nach neuen Versionen suchen</label></div>`;
 
+/** Step 4: short enough for a phone, the details of the nightly backup are folded. @returns {string} HTML */
+const authWizardBackupHtml = () => `<p data-css="margin-top:0">Layerholm legt <b>jede Nacht eine Sicherung</b> an. Du musst nichts tun.</p>
+  <div class="card card-pad"><b>Sicherungen mit Passwort verschlüsseln</b>
+    <p class="muted small" data-css="margin:4px 0 8px">Empfohlen für NAS oder Cloud. Mindestens 10 Zeichen, danach druckst du den Wiederherstellungscode aus.
+      <b>Später entscheiden:</b> Lass beide Felder leer, die Sicherungen bleiben dann unverschlüsselt.
+      <b>Assistent beenden</b> speichert kein Passwort und lässt die übrigen Schritte aus.</p>
+    <label class="field">Passwort<input type="password" name="pw1" autocomplete="new-password"></label>
+    <label class="field">Passwort noch einmal<input type="password" name="pw2" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" name="understood"> Ich habe verstanden: Passwort und Code weg = Sicherung weg.</label></div>
+  ${foldHowtoHtml(`Die Sicherungen bleiben gestaffelt erhalten (7 Tage, 4 Wochen, 12 Monate). Noch sicherer ist eine Kopie auf einem NAS oder einem anderen PC:
+    <b>Einstellungen › Datensicherung &amp; Export</b>.`)}`;
+
 /** Steps 4 and 5 of the wizard: backup, first spools (or sample data). @returns {Object<number, {title: string, body: string, next: string}>} */
 function authWizardStepsFinish() {
   return {
-    4: { title: 'Sicherung',
-      body: `<p data-css="margin-top:0">Layerholm legt <b>jede Nacht eine Sicherung</b> an und hebt sie gestaffelt auf
-        (7 Tage, 4 Wochen, 12 Monate). Du musst nichts tun.</p>
-        <p class="small">Noch sicherer: Lass unter <b>Einstellungen › Datensicherung &amp; Export</b> eine Kopie auf ein NAS oder einen anderen PC legen. Dann liegen die Daten
-          auch außerhalb des Rechners, auf dem Layerholm läuft.</p>
-        <div class="card card-pad"><b>Sicherungen mit Passwort verschlüsseln</b>
-          <p class="muted small" data-css="margin:4px 0 8px">Empfohlen, sobald Sicherungen auf ein NAS oder in die Cloud wandern. Du legst ein Passwort fest (mindestens 10 Zeichen)
-            und bekommst danach einen Wiederherstellungscode zum Ausdrucken.</p>
-          <p class="muted small" data-css="margin:4px 0 8px"><b>Später entscheiden:</b> Lass beide Felder leer. Die Sicherungen laufen weiter, aber unverschlüsselt.
-            Unter Einstellungen › Datensicherung &amp; Export steht ganz oben ein Hinweis, bis du es nachholst.</p>
-          <p class="muted small" data-css="margin:4px 0 8px"><b>Assistent beenden</b> speichert kein Passwort und lässt die übrigen Schritte aus.</p>
-          <label class="field">Passwort<input type="password" name="pw1" autocomplete="new-password"></label>
-          <label class="field">Passwort noch einmal<input type="password" name="pw2" autocomplete="new-password"></label>
-          <label class="check"><input type="checkbox" name="understood"> Ich habe verstanden: Passwort und Code weg = Sicherung weg.</label></div>`, next: 'Später entscheiden' },
+    4: { title: 'Sicherung', body: authWizardBackupHtml(), next: 'Später entscheiden' },
     5: { title: 'Erste Rolle',
       body: `<p data-css="margin-top:0">Gleich geht es weiter: ${authPick || authByHand ? 'erst deinen <b>Drucker</b> eintragen, dann ' : ''}deine <b>erste Rolle</b> anlegen.
-        Den <b>Lagerort</b> legst du dabei mit an. Viele Rollen auf einmal (z. B. eine Bestellung) später über <b>Einkauf › Eingang</b>.</p>
+        Den <b>Lagerort</b> legst du dabei mit an. Viele Rollen auf einmal (z. B. eine Bestellung) später über <b>Einkauf › Ware einbuchen</b>.</p>
         <div class="card card-pad" data-css="margin-top:10px"><b>Beispieldaten zum Ausprobieren</b><p class="muted small" data-css="margin:4px 0 8px">Die App legt erfundene Drucker
           (Attrappen ohne Verbindung), Rollen, Drucke, Projekte und Wünsche an. Unter <i>Einstellungen › Datensicherung &amp; Export › Beispieldaten</i> entfernst du alles mit
           einem Klick wieder. Deine eigenen Einträge bleiben.</p>
-        <button type="button" class="btn block" id="wz-demo">🧪 Beispieldaten laden</button></div>${authWizardUpdateCard()}`, next: 'Los geht’s' },
+        <button type="button" class="btn block" id="wz-demo">${iconHtml('flask')} Beispieldaten laden</button></div>${authWizardUpdateCard()}`, next: 'Los geht’s' },
   };
 }
 

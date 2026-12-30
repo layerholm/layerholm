@@ -15,7 +15,7 @@ function heatSettingsHtml() {
   if (!feat('heat_warning')) return '';
   const s = state.settings || {};
   return `<form id="heat-form" class="card card-pad" data-css="margin-top:8px">
-      <div class="section-title" data-css="margin-top:0"><span>🔥 Warnung: viele Drucker heizen gleichzeitig</span></div>
+      <div class="section-title" data-css="margin-top:0"><span>${iconHtml('flame')} Warnung: viele Drucker heizen gleichzeitig</span></div>
       <p class="muted small" data-css="margin:0 0 6px">Beim Aufheizen ziehen Düse und Bett am meisten Strom. Heizen mehrere Drucker zugleich, kann eine Sicherung auslösen.
         Die App meldet das über deine Benachrichtigungen. Sie schaltet dabei keinen Drucker ab. ${TERMS_UNCHECKED}</p>
       <div class="form-grid">

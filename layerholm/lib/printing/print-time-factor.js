@@ -3,6 +3,7 @@
 
 import { median } from '../util/util.js';
 import { succeededSql } from '../db/open-print.js';
+import { spoolFacts } from '../inventory/spool-facts.js';
 
 // only the latest 60 prints: newer slicer versions and profiles estimate differently
 const RECENT_PRINTS = 60;
@@ -32,8 +33,9 @@ function ratiosByMaterial(rows) {
  * @returns {{ n: number, factor: number|null, by_material: Record<string, { n: number, factor: number|null }> }}
  */
 export function timeFactor(db) {
+  spoolFacts(db);
   const rows = db.prepare(`SELECT p.duration_s, p.planned_s,
-      (SELECT s.material FROM print_items pi JOIN spools s ON s.id = pi.spool_id WHERE pi.print_id = p.id ORDER BY pi.grams DESC LIMIT 1) AS material
+      (SELECT s.material FROM print_items pi JOIN spool_facts s ON s.id = pi.spool_id WHERE pi.print_id = p.id ORDER BY pi.grams DESC LIMIT 1) AS material
     FROM prints p WHERE p.planned_s > 0 AND p.duration_s > 0 AND ${succeededSql('p')} ORDER BY p.id DESC LIMIT ${RECENT_PRINTS}`).all()
     .map((r) => ({ ...r, ratio: r.duration_s / r.planned_s })).filter((r) => r.ratio > MIN_RATIO && r.ratio < MAX_RATIO);
   const enough = Object.entries(ratiosByMaterial(rows)).filter(([, ratios]) => ratios.length >= MIN_SAMPLES);

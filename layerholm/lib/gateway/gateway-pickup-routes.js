@@ -32,7 +32,7 @@ export function createGatewayPickup({ db, HttpError, send, readBody, featOn, tod
   function wish(id) {
     const w = db.prepare('SELECT * FROM wishes WHERE id = ?').get(id);
     if (!w) throw new HttpError(404, 'Wunsch nicht gefunden');
-    if (!w.gateway_ref) throw new HttpError(400, 'Dieser Wunsch stammt nicht aus der Gast-Pforte');
+    if (!w.gateway_ref) throw new HttpError(400, 'Dieser Wunsch stammt nicht aus dem Gast-Zugang');
     return w;
   }
   /** View for the interface. @param {number} id @returns {object} */
@@ -95,7 +95,7 @@ export function createGatewayPickup({ db, HttpError, send, readBody, featOn, tod
   async function handle(/** @type {any} */ req, /** @type {any} */ res, /** @type {string[]} */ parts) {
     const [, what, a, sub] = parts, id = Number(a), m = req.method;
     if (what !== 'wish' || !Number.isInteger(id) || id < 1 || !['pickup', 'photo'].includes(sub)) return false;
-    if (!featOn('guest_gateway_pickup')) throw new HttpError(404, 'Die Abholung der Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('guest_gateway_pickup')) throw new HttpError(404, 'Die Abholung beim Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
     if (sub === 'pickup' && m === 'GET') send(res, 200, view(id));
     else if (sub === 'pickup' && m === 'PUT') send(res, 200, await change(id, await readBody(req)));
     else if (sub === 'photo' && m === 'GET') photoShow(res, id);

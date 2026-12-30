@@ -20,6 +20,9 @@ import { BAMBU_MODELS } from '../core/terms.js';
 
 /** @typedef {import('../core/types.js').Db} Db */
 /** @typedef {import('../core/types.js').DbRow} DbRow */
+
+/** Serial number as in hotends.serial (uppercase, without spaces and hyphens, cf. cleanSerial in lib/db/tables.js). @type {(sn: unknown) => string} */
+export const seriesNorm = (sn) => String(sn || '').toUpperCase().replace(/[\s-]/g, '');
 /**
  * Tool slot of a printer.
  * @typedef {{ index: number, name: string, compartments: number }} ToolSlot compartments = compartments in the changer (0 = none)
@@ -98,13 +101,6 @@ export function rackOf(model) {
 }
 
 /**
- * Can this model carry the large AMS (3H, 3P)? It sits on top of the H3C and the P3C; an unknown model may.
- * @param {string|null|undefined} model
- * @returns {boolean}
- */
-export const carriesLargeAms = (model) => !!modelData(model || '').shelf || !BAMBU_MODELS.includes(String(model || '').toUpperCase());
-
-/**
  * Readable name of a slot, e.g. "rechts" or "Werkzeug 3".
  * @param {ToolSlot[]} places
  * @param {number} index tool index
@@ -169,9 +165,6 @@ export function liveNozzles(state) {
   return out;
 }
 
-/** Serial number normalized like hotends.serial (upper case, without blanks/hyphens). @type {(sn: unknown) => string} */
-const snNorm = (sn) => String(sn || '').toUpperCase().replace(/[\s-]/g, '');
-
 /**
  * What the printer reports as currently inserted per tool (serial number and short text, e.g. H2C), for the unambiguous suggestion.
  * @param {PrinterState|null|undefined} state
@@ -183,7 +176,7 @@ function liveHotendsPerTool(state) {
     const h = z.hotend;
     if (!h || !h.sn) continue;
     const text = [h.diameter ? mm(h.diameter) : '', h.material, h.flow].filter(Boolean).join(' · ');
-    out.set(tool, { sn: snNorm(h.sn), text });
+    out.set(tool, { sn: seriesNorm(h.sn), text });
   }
   return out;
 }
@@ -258,7 +251,7 @@ function suggestionForPlace(f, atPlace, nozzle, name) {
 function suggestionLoudPrinter(f, hotends, reported, name) {
   const g = Number.isInteger(f.tool) ? reported.get(f.tool) : null;
   if (!g) return null;
-  const h = hotends.find((x) => snNorm(x.serial) === g.sn);
+  const h = hotends.find((x) => seriesNorm(x.serial) === g.sn);
   if (h) return { id: h.id, hint: null };
   return { id: null, hint: `${name}: Laut Drucker saß dort ${g.text || 'ein Hotend'}, noch keinem eingetragenen Hotend zugeordnet. Wähle selbst und `
     + 'ordne es unter Drucker › Düse „Hotend zuordnen“ einmal zu, dann wählt die App es künftig selbst.' };

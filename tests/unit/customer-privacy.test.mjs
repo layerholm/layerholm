@@ -274,7 +274,7 @@ test('Löschprotokoll und Meldung genau einmal, zweiter Lauf ändert nichts', ()
   const db = testDb();
   const { invoke, lists } = run(db);
   invoke();
-  const text = '2 alte App-Gäste und 2 Wünsche entfernt, auch angenommene. Gäste laufen jetzt über die Pforte.';
+  const text = '2 alte App-Gäste und 2 Wünsche entfernt, auch angenommene. Gäste laufen jetzt über den Gast-Zugang.';
   assert.deepEqual(lists.protocol, [{ kind: 'app_guests', accountNo: 0, notice: text }], 'Löschprotokoll nennt Gäste und gelöschte Wünsche (m9p-2)');
   assert.deepEqual(lists.notice, [text], 'die Meldung an den Admin sagt dasselbe');
   const before = JSON.stringify([db.prepare('SELECT * FROM users').all(), db.prepare('SELECT * FROM wishes').all()]);
@@ -299,8 +299,8 @@ test('scheitert die Löschliste, bleibt das Konto für den nächsten Start', () 
 });
 
 test('Text der Meldung: Einzahl und Mehrzahl', () => {
-  assert.equal(appGuestsText(1, 1), '1 alter App-Gast und 1 Wunsch entfernt, auch angenommene. Gäste laufen jetzt über die Pforte.');
-  assert.equal(appGuestsText(3, 0), '3 alte App-Gäste und 0 Wünsche entfernt, auch angenommene. Gäste laufen jetzt über die Pforte.');
+  assert.equal(appGuestsText(1, 1), '1 alter App-Gast und 1 Wunsch entfernt, auch angenommene. Gäste laufen jetzt über den Gast-Zugang.');
+  assert.equal(appGuestsText(3, 0), '3 alte App-Gäste und 0 Wünsche entfernt, auch angenommene. Gäste laufen jetzt über den Gast-Zugang.');
 });
 
 test('m9p-1: ohne Konto (nach dem Zurückspielen) löscht guestDataRemove den Wunsch und nimmt den Namen aus Projektperson und Projektnotiz', () => {

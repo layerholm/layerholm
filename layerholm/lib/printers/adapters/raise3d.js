@@ -8,7 +8,7 @@
 //               /v1/job/currentjob (file, progress, layer, times), once /v1/printer/system (number of nozzles)
 // READ ONLY: only GET requests on these paths exist here; no control, no upload, no camera credentials.
 // The app does not fetch the print file for this type; it only knows the file name.
-import { baseUrl, createPoller, readWithLimit, tempReading } from './common.js';
+import { baseUrl, CUT_OFF, createPoller, readWithLimit, tempReading } from './common.js';
 import { httpBelongs } from '../printer-listener.js';
 import { PRINTER_TYPES, PRINTER_UNREACHABLE_HINT } from '../printer-types.js';
 import crypto from 'node:crypto';
@@ -38,6 +38,7 @@ function networkError(e, base) {
   const host = new URL(base).host, c = (e && e.cause && e.cause.code) || '';
   if (e.name === 'TimeoutError' || c === 'ETIMEDOUT') return new Error(`${host} antwortet nicht`);
   if (c === 'ECONNREFUSED') return new Error(`${host} lehnt die Verbindung ab (Remote Access API am Drucker eingeschaltet? Port 10800)`);
+  if (CUT_OFF.has(c)) return new Error(`${host} hat die Verbindung beendet (Drucker startet gerade oder falscher Port?)`);
   return new Error(`${host} nicht erreichbar. ${PRINTER_UNREACHABLE_HINT}`);
 }
 /** Discard the response content so that the connection is freed. @param {Response} r @returns {Promise<void>} */

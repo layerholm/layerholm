@@ -25,8 +25,8 @@ const CLICK_MS = 1500, PAGE_MS = 2500, PRINTER_MS = 8000, REPORT_MS = 1000, STAR
 const RM_TRIES = 8, RM_PAUSE_MS = 300;
 /** AMS slot numbers of the stand-in */
 const SLOTS = ['0', '1', '2', '3'];
-/** Filament left in slot 1 (%), idle temperature of nozzle and bed, length of a tray id */
-const REMAIN = 62, IDLE_TEMP = 25, UUID_LENGTH = 32;
+/** Filament left in slot 1 (%, the new spool of step 3 is full), idle temperature of nozzle and bed, length of a tray id */
+const REMAIN = 100, IDLE_TEMP = 25, UUID_LENGTH = 32;
 /** Longest wait for a button or field: tries and pause */
 const FIND_TRIES = 40, FIND_PAUSE_MS = 250;
 
@@ -41,7 +41,7 @@ const RUNNING = { gcode_state: 'RUNNING', mc_percent: 5, mc_remaining_time: 42, 
   gcode_file: `${JOB}.gcode.3mf` };
 const DONE = { gcode_state: 'FINISH', mc_percent: 100, mc_remaining_time: 0, layer_num: 120 };
 
-/** One full AMS slot (black PLA, 62 %), three empty ones. @returns {object[]} */
+/** One full AMS slot (black PLA), three empty ones. @returns {object[]} */
 const trays = () => SLOTS.map((id) => (id !== '0' ? { id, tray_type: '', tray_color: '00000000', remain: -1 }
   : { id: '0', tray_type: 'PLA', tray_sub_brands: 'PLA Basic', tray_color: '000000FF', remain: REMAIN, nozzle_temp_min: '190', nozzle_temp_max: '230',
     tray_uuid: '0'.repeat(UUID_LENGTH) }));
@@ -168,6 +168,7 @@ async function assistant(t) {
   await t.click('Weiter');
   await t.click('Später entscheiden');
   await t.click('Los geht’s', PAGE_MS);
+  await t.click('Nein'); // the question about the tour would push the pictured content off the phone screen
 }
 
 /** The printer card: example values for the image, then the stand-in. @param {ReturnType<typeof steps>} t */

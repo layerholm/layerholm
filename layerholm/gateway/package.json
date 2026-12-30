@@ -1,7 +1,7 @@
 {
   "name": "layerholm-gateway",
   "version": "0.11.0",
-  "description": "Gast-Pforte von Layerholm (eigenes kleines Programm für Gäste)",
+  "description": "Gast-Zugang von Layerholm (eigenes kleines Programm für Gäste)",
   "type": "module",
   "main": "server.js",
   "license": "MIT",

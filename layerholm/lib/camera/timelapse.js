@@ -115,6 +115,12 @@ function renderEnd(run, out) {
     });
   });
 }
+/** As keepImages; nothing is kept if the guest was deleted while the video was made. @returns {ReturnType<typeof keepImages>|null} */
+export function keptUnlessGone(/** @type {any} */ db, /** @type {any} */ job, /** @type {any} */ session, /** @type {string} */ out, /** @type {string} */ text) {
+  if (!guestGone(db, job.id)) return keepImages(job, session, out, text);
+  fs.rmSync(session.dir, { recursive: true, force: true });
+  return null;
+}
 /**
  * No video: nothing gets lost. The broken output goes, the single images stay (until the retention period ends).
  * @param {{ id: number, name: string }} job
@@ -208,7 +214,7 @@ const sessionOf = (recording) => ({ ...recording, last: -Infinity, busy: false, 
  * @param {number} printerId
  * @returns {ReturnType<typeof keepImages>|null} report of the youngest one, null without any
  */
-function giveUpOlder(db, root, printerId) {
+export function giveUpOlder(db, root, printerId) {
   const prefix = `tmp-${printerId}-`;
   let report = null;
   try {
@@ -226,6 +232,7 @@ function giveUp(/** @type {import('node:sqlite').DatabaseSync} */ db, /** @type 
   if (!n) { fs.rmSync(dir, { recursive: true, force: true }); return null; }
   const job = db.prepare('SELECT id, name FROM printer_jobs WHERE printer_id = ? AND started_at <= ? ORDER BY id DESC LIMIT 1')
     .get(printerId, new Date(started + JOB_AFTER_FIRST_IMAGE_MS).toISOString());
+  if (job && guestGone(db, Number(job.id))) { fs.rmSync(dir, { recursive: true, force: true }); return null; } // deleted guest: no picture is kept
   return keepImages(/** @type {any} */ (job || { id: 0, name: 'Druck' }), /** @type {any} */ ({ dir, n }), `${dir}.mp4`, 'Die App war aus, als der Druck endete');
 }
 
@@ -401,7 +408,7 @@ export function createTimelapse({ db, DATA_DIR, getSettings, featOn, snapshotOf,
     if (!job || guestGone(db, job.id)) { cleanup(); return; } // cannot be assigned → better no video than a wrong one; deleted guest → none
     const name = `job-${job.id}-${Date.now()}.mp4`;
     const out = path.join(DIR, name);
-    try { await renderVideo(session, out); } catch (e) { failure = keepImages(job, session, out, errorText(e)); return; }
+    try { await renderVideo(session, out); } catch (e) { failure = keptUnlessGone(db, job, session, out, errorText(e)) || failure; return; }
     cleanup();
     failure = null;
     if (guestGone(db, job.id)) fs.rmSync(out, { force: true }); // the guest was deleted while the video was made

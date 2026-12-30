@@ -12,10 +12,10 @@ if (!costsUi.open) costsUi.open = {};
 // Categories with individual parts can be grouped differently: [mode, label]
 const COSTS_GROUPS = {
   Filament: [['order', 'Nach Bestellung'], ['maker', 'Nach Hersteller'], ['sort', 'Nach Filament']],
-  'Hotends & Düsen': [['order', 'Nach Bestellung'], ['maker', 'Nach Hersteller'], ['sort', 'Nach Typ']],
+  'Düsen & Hotends': [['order', 'Nach Bestellung'], ['maker', 'Nach Hersteller'], ['sort', 'Nach Typ']],
 };
 /**
- * Filter per printer: expenses and hotends with an assignment; filament and shipping belong to no printer
+ * Filter per printer: expenses, build plates, maintenance and hotends with an assignment; filament and shipping belong to no printer
  * @param {AppCostEntry[]} all all items from /api/costs
  * @returns {AppCostEntry[]} hotend orders with only the matching individual parts
  */
@@ -23,7 +23,7 @@ function costsEntriesForPrinter(all) {
   if (!costsUi.pr) return all;
   const prMatch = (id) => (costsUi.pr === 'none' ? !id : String(id) === String(costsUi.pr));
   return all.flatMap((e) => {
-    if (e.kind === 'expense') return prMatch(e.printer_id) ? [e] : [];
+    if (['expense', 'plate', 'maint'].includes(e.kind)) return prMatch(e.printer_id) ? [e] : [];
     if (e.kind !== 'hotends') return costsUi.pr === 'none' ? [e] : [];
     const ch = e.children.filter((c) => prMatch(c.printer_id));
     return ch.length ? [{ ...e, children: ch, amount: ch.reduce((s, c) => s + c.price, 0) }] : [];
@@ -159,14 +159,14 @@ function costsEntryHtml(e, ctx) {
   const k = costsKeyOf(e);
   const open = !!costsUi.open[k];
   const warr = e.warranty_until ? ` · <span class="${e.warranty_until < ctx.today ? 'muted' : 'ok-txt'}">Garantie bis ${fmtDate(e.warranty_until)}</span>` : '';
-  const flag = e.counts_for_print ? ' · <span title="zählt zu den Druckkosten">🖨</span>' : '';
-  const printer = e.printer_id && ctx.prs.length > 1 && !costsUi.pr ? `🖨 ${ctx.prName(e.printer_id)}` : '';
+  const flag = e.counts_for_print ? ' · <span title="zählt zu den Druckkosten" role="img" aria-label="zählt zu den Druckkosten">' + iconHtml('printer') + '</span>' : '';
+  const printer = e.printer_id && ctx.prs.length > 1 && !costsUi.pr ? `${iconHtml('printer')} ${ctx.prName(e.printer_id)}` : '';
   return `
         <div class="item" data-entrykey="${esc(k)}" data-kind="${e.kind}" data-id="${e.id ?? ''}" ${PRESSABLE} data-css="cursor:pointer">
           ${e.children ? `<span class="chev${open ? ' open' : ''}">›</span>` : ''}
           <span class="grow">
             <div class="line1"><b>${esc(e.description)}</b></div>
-            <div class="line2">${esc([fmtDate(e.date), costsUi.cat ? '' : e.category, e.kind === 'expense' ? e.shop : '', e.order_no, printer].filter(Boolean).join(
+            <div class="line2">${esc([fmtDate(e.date), costsUi.cat ? '' : e.category, e.children ? '' : e.shop, e.order_no, printer].filter(Boolean).join(
               ' · '))}${warr}${flag}</div>
           </span>
           <span class="price">${fmtPaid(e.amount)}</span>
@@ -190,6 +190,24 @@ async function costsOpenEntry(row, ctx) {
     formEditRecord('expenses', rec, ctx.after);
   } catch (e) { fail(e); }
 }
+/** How many items the list by year shows, and for which filter. */
+const costsShown = { filter: '', n: 0 }; // n is set with the first filter (pages.js loads after this file)
+/**
+ * The items to show now: a portion, more on each tap. Another filter or period starts over.
+ * @param {AppCostEntry[]} list all items of the filter
+ * @returns {Set<AppCostEntry>}
+ */
+function costsPortion(list) {
+  const filter = JSON.stringify([costsUi.cat, costsUi.pr, costsUi.q, periodChosen('all')]);
+  if (filter !== costsShown.filter) Object.assign(costsShown, { filter, n: PAGES_PAGE_SIZE });
+  return new Set(list.slice(0, costsShown.n));
+}
+/** The button for the next portion; empty when all are shown. @param {number} shown @param {number} all @returns {string} HTML */
+const costsMoreHtml = (shown, all) => (shown < all ? `<button type="button" class="btn block" id="k-more">Weitere Posten laden (${shown} von ${all})</button>` : '');
+/** Draw the next portion below the ones shown. @param {AppCostsCtx} ctx @returns {void} */
+function costsWireMore(ctx) {
+  $('#k-more')?.addEventListener('click', () => { costsShown.n += PAGES_PAGE_SIZE; costsDrawList(ctx); });
+}
 /** Draws the items by year, with count and total per year. @param {AppCostEntry[]} list @param {AppCostsCtx} ctx @param {boolean} deep @returns {void} */
 function costsDrawByYear(list, ctx, deep) {
   const byYear = new Map();
@@ -199,14 +217,18 @@ function costsDrawByYear(list, ctx, deep) {
     byYear.get(y).push(e);
   }
   ctx.today = today();
-  $('#exp-list').innerHTML = list.length ? [...byYear.entries()].map(([y, items]) => `
+  const portion = costsPortion([...byYear.values()].flat());
+  const rows = new Map();
+  for (const [y, items] of byYear) if (items.some((e) => portion.has(e))) rows.set(y, items.filter((e) => portion.has(e)));
+  $('#exp-list').innerHTML = list.length ? [...byYear.entries()].filter(([y]) => rows.has(y)).map(([y, items]) => `
       <div class="section-title"><span>${esc(y)}</span><span>${items.length} Posten${items.some((e) => e.amount === undefined) ? '' :
          ` · ${fmtEur(items.reduce((s, e) => s + e.amount, 0))}`}</span></div>
-      <div class="card"><template data-rows="${esc(y)}"></template></div>`).join('')
+      <div class="card"><template data-rows="${esc(y)}"></template></div>`).join('') + costsMoreHtml(portion.size, list.length)
     : costsEmptyHtml();
+  costsWireMore(ctx);
   /** Clicks of the rows just drawn. */
   const wire = (scope) => $$('[data-entrykey]', scope).forEach((row) => row.addEventListener('click', () => costsOpenEntry(row, ctx)));
-  pagesDrawRows({ box: $('#exp-list'), lists: byYear, row: (e) => costsEntryHtml(e, ctx), wire }, deep);
+  pagesDrawRows({ box: $('#exp-list'), lists: rows, row: (e) => costsEntryHtml(e, ctx), wire }, deep);
 }
 /** List by category and search; grouped (manufacturer/kind) or by year @param {AppCostsCtx} ctx @returns {void} */
 function costsDrawList(ctx) {
@@ -230,12 +252,12 @@ function costsDrawList(ctx) {
 function costsPageHtml(ctx, catList, total) {
   const { prs } = ctx;
   return `
-    <button class="btn primary block" id="add-exp" data-css="margin-bottom:12px">+ Kosten eintragen</button>
+    <button class="btn primary block" id="add-exp" data-css="margin-bottom:12px">+ Ausgabe eintragen</button>
     <div class="chips wrap" id="k-cats">
       <button class="chip${costsUi.cat ? '' : ' on'}" data-cat="">Alle<small>${fmtPaid(total)}</small></button>
       ${catList.map(([c, sum]) => `<button class="chip${costsUi.cat === c ? ' on' : ''}" data-cat="${esc(c)}">${esc(c)}<small>${fmtPaid(sum)}</small></button>`).join('')}
     </div>
-    ${prs.length > 1 ? `<div class="chips wrap" id="k-pr"><button class="chip${costsUi.pr ? '' : ' on'}" data-pr="">🖨 Alle Drucker</button>${prs.map((p) =>
+    ${prs.length > 1 ? `<div class="chips wrap" id="k-pr"><button class="chip${costsUi.pr ? '' : ' on'}" data-pr="">${iconHtml('printer')} Alle Drucker</button>${prs.map((p) =>
       `<button class="chip${String(costsUi.pr) === String(p.id) ? ' on' : ''}" data-pr="${p.id}">${esc(p.name)}</button>`).join('')}<button class="chip${costsUi.pr === 'none'
         ? ' on' : ''}" data-pr="none">ohne Drucker</button></div>` : ''}
     <div class="chips wrap" id="k-group" hidden></div>
@@ -244,7 +266,7 @@ function costsPageHtml(ctx, catList, total) {
 }
 /** No cost to show: none entered, none in this period, or none for the filter. @returns {string} HTML */
 function costsEmptyHtml() {
-  const start = periodChosen('all') === 'all' ? 'Hier stehen deine Ausgaben. Tippe oben auf „+ Kosten eintragen“.' : 'In diesem Zeitraum gibt es keine Kosten.';
+  const start = periodChosen('all') === 'all' ? 'Hier stehen deine Ausgaben. Tippe oben auf „+ Ausgabe eintragen“.' : 'In diesem Zeitraum gibt es keine Ausgaben.';
   return pagesStartHtml(Boolean(costsUi.cat || costsUi.pr || costsUi.q), start);
 }
 /** "Clear filter" below a filter without a hit. @returns {void} */
@@ -276,7 +298,7 @@ function costsWirePage(ctx) {
   costsWireUnfilter();
   $('#add-exp').addEventListener('click', () => {
     // filament and hotends come in via goods receipt
-    if (feat('goods_receipt') && ['Filament', 'Hotends & Düsen'].includes(costsUi.cat)) { location.hash = '#goods-receipt'; return; }
+    if (feat('goods_receipt') && ['Filament', 'Düsen & Hotends'].includes(costsUi.cat)) { location.hash = '#goods-receipt'; return; }
     formEditRecord('expenses', { date: today(), category: costsUi.cat || '', printer_id: costsUi.pr && costsUi.pr !== 'none' ? Number(costsUi.pr) : null }, ctx.after);
   });
 }
@@ -286,7 +308,7 @@ function costsWirePage(ctx) {
  * @returns {Promise<void>}
  */
 async function renderCosts(query) {
-  routerSetTitle('Kosten');
+  routerSetTitle('Ausgaben eintragen');
   routerSetTopinfo('');
   if (query && query.has('cat')) { costsUi.cat = query.get('cat'); store.set('costsUi', costsUi); }
   await periodLoad('all', costsDraw);
@@ -300,7 +322,8 @@ async function costsDraw(key) {
   const deep = pagesKeepScroll();
   const answer = await api('GET', `costs?period=${encodeURIComponent(key)}`);
   const all = /** @type {AppCostEntry[]} */ (answer.items), zr = /** @type {AppPeriod} */ (answer.period);
-  const prs = state.printers || [];
+  // the empty record only while it has costs
+  const prs = (state.printers || []).filter((p) => !p.empty || all.some((e) => e.printer_id === p.id || e.children?.some((c) => c.printer_id === p.id)));
   if (costsUi.pr && costsUi.pr !== 'none' && !prs.some((p) => String(p.id) === String(costsUi.pr))) costsUi.pr = '';
   const entries = costsEntriesForPrinter(all);
   const cats = new Map();
@@ -313,7 +336,7 @@ async function costsDraw(key) {
     prName: (id) => (prs.find((p) => p.id === id) || {}).name || '',
     after: async () => { const y = window.scrollY; await loadSuggest(); await renderCosts(); window.scrollTo(0, y); },
   };
-  view.innerHTML = periodSelectionHtml(zr.key, zr.years) + costsPageHtml(ctx, catList, total);
+  pagesKeepTyping(() => { view.innerHTML = periodSelectionHtml(zr.key, zr.years) + costsPageHtml(ctx, catList, total); });
   if (!costsUi.group) costsUi.group = {};
   periodBind(view, () => { void renderCosts(); });
   costsWirePage(ctx);

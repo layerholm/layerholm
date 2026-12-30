@@ -13,6 +13,9 @@ const FIELD_MAX = 80;
 /** At most this many printer models in the text */
 const MODELS_MAX = 20;
 
+/** A heading GitHub renders that reads as an underlined line for people ("setext" markdown) instead of "##". @param {string} title */
+const heading = (title) => [title, '-'.repeat(title.length)].join('\n');
+
 /**
  * Reduce a free text to harmless characters (letters, digits, space and . , ( ) + - /). Everything else is dropped so that
  * neither markdown nor addresses or tokens get through.
@@ -38,7 +41,7 @@ export function statusSummary(items) {
     groups.set(group, entry);
   }
   const lines = [...groups].filter(([, n]) => n.warn || n.error).map(([name, n]) => `- ${name}: ${n.error} Fehler, ${n.warn} ${plural(n.warn, 'Warnung', 'Warnungen')}`);
-  return lines.length ? lines : ['- Keine Warnungen und keine Fehler in Mehr › Status'];
+  return lines.length ? lines : ['- Keine Warnungen und keine Fehler in Mehr › Status & Updates'];
 }
 
 /**
@@ -52,18 +55,18 @@ export function reportKind(kind) {
 
 /**
  * Text for the issue (German, because users read it).
- * @param {{ kind?: string, version?: string, platform?: string, node?: string, device?: string, printerType?: string, models?: string[],
+ * @param {{ kind?: string, version?: string, platform?: string, node?: string, device?: string, printerType?: string, page?: string, models?: string[],
  *   statusItems?: { group?: string, state?: string }[] }} input
  * @returns {string} markdown
  */
 export function reportText(input) {
   const kind = reportKind(input.kind);
-  const own = [`## ${REPORT_KINDS[kind].title}: Beschreibung`, '', '(Was ist passiert? Was hast du erwartet? Schreibe keine Passwörter, Adressen oder Namen auf.)', ''];
-  if (kind === 'wish') return [...own, '## Warum brauchst du das?', '', '(Was willst du damit tun?)'].join('\n');
+  const own = [heading(`${REPORT_KINDS[kind].title}: Beschreibung`), '', '(Was ist passiert? Was hast du erwartet? Schreibe keine Passwörter, Adressen oder Namen auf.)', ''];
+  if (kind === 'wish') return [...own, heading('Warum brauchst du das?'), '', '(Was willst du damit tun?)'].join('\n');
   const models = [...new Set(input.models || [])].map(plainField).filter(Boolean).slice(0, MODELS_MAX);
-  const type = plainField(input.printerType);
-  return [...own, '## Schritte zum Nachstellen', '', '1. ', '2. ', '3. ', '', '## Umgebung', '',
+  const type = plainField(input.printerType), page = plainField(input.page);
+  return [...(page ? [`Seite: ${page}`, ''] : []), ...own, heading('Schritte zum Nachstellen'), '', '1. ', '2. ', '3. ', '', heading('Umgebung'), '',
     `- Version: ${plainField(input.version) || '?'}`, `- System: ${plainField(input.platform) || '?'} (Node ${plainField(input.node) || '?'})`,
     `- Gerät: ${plainField(input.device) || '?'}`, ...(type ? [`- Druckertyp: ${type}`] : []), `- Druckermodelle: ${models.join(', ') || 'keine'}`, '',
-    '## Kurzdiagnose (Mehr › Status)', '', ...statusSummary(input.statusItems || []), ''].join('\n');
+    heading('Kurzdiagnose (Mehr › Status & Updates)'), '', ...statusSummary(input.statusItems || []), ''].join('\n');
 }

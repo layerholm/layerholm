@@ -28,6 +28,19 @@ const HMS_UNKNOWN_RETRY_GAP_MS = DAY_MS;
 const HMS_OWN_KEY = 'hms_own_texts';
 const HMS_OWN_TEXT_MAX = 200;
 const HMS_OWN_MAX_ENTRIES = 300;
+/**
+ * Help page of Bambu Lab for a printer message: the one place that builds this address. An HMS code goes to e.bambulab.com, which
+ * leads to the wiki page of the code or to the overview (checked 29.12.2026). A print_error number has no page of its own: it goes
+ * to the list of error codes. Only the code is in the address, never a serial number.
+ * @param {unknown} code HMS code or print_error number, with or without underscores
+ * @returns {string|null} null = not a code
+ */
+export function hmsHelpUrl(code) {
+  const digits = String(code ?? '').replace(/^HMS_/, '').replace(/[_-]/g, '').toUpperCase();
+  if (/^[0-9A-F]{16}$/.test(digits)) return `https://e.bambulab.com/index.php?e=${digits}&s=device_hms&lang=en`;
+  return /^[0-9A-F]{8}$/.test(digits) ? 'https://wiki.bambulab.com/en/hms/error-code' : null;
+}
+
 // HMS code (16 hex digits) or print_error (8 hex digits), without underscores
 const HMS_KEY_RE = /^(?:[0-9A-F]{8}|[0-9A-F]{16})$/;
 // Codes that are (still) missing in Bambu's list. Source: read from the printer display, H2C, 25.11.2026.
@@ -144,14 +157,14 @@ export function createHmsTexts(deps, shared) {
   /**
    * Plain text for an HMS code or a print_error number (XXXX_XXXX).
    * @param {string} code as from the printer
-   * @returns {{ code: string, text: string|null, known: boolean, source: string|null }}
+   * @returns {{ code: string, text: string|null, known: boolean, source: string|null, url: string|null }}
    */
   function hmsInfo(code) {
     const key = hmsKey(code);
     const found = key ? hmsLookup(key) : { text: null, source: null };
     // also reload for a supplement: Bambu's text would be better
     if (key && (found.source === null || found.source === 'supplement')) refreshForUnknown();
-    return { code, text: found.text, known: !!found.text, source: found.source };
+    return { code, text: found.text, known: !!found.text, source: found.source, url: hmsHelpUrl(code) };
   }
 
   /**

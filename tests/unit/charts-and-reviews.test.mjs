@@ -84,6 +84,8 @@ test('gewählte Art gilt, eine nicht erlaubte Wahl fällt auf Balken zurück', (
 const styleOf = (theme) => () => ({ getPropertyValue: (k) => theme[k] || '' });
 /** The parts of the print costs, as pages.js has them. */
 const costPartsSource = /const PAGES_ROUNDING_EUR = [\s\S]*?\nfunction pagesCostParts\(r\) \{[\s\S]*?\n\}/.exec(source('pages.js'))?.[0];
+/** The month names, as period.js has them. */
+const monthNamesSource = /^const PERIOD_MONTHS = .*$/m.exec(source('period.js'))?.[0];
 /** Load a browser file with small stand-ins for the helpers it uses. */
 const load = (file, extra = '', theme = {}) => {
   /** Stand-ins for the helpers the files use. */
@@ -91,7 +93,7 @@ const load = (file, extra = '', theme = {}) => {
     fmtKg: (kg) => `${kg} kg`, fmtEur: (n) => `${Number(n).toFixed(2)} €`,
     pagesFmtDur: (s) => `${Math.round(s / 60)} min`, pagesFmtHours: (h) => `${h} h`, esc: (s) => String(s), feat: () => true,
     getComputedStyle: styleOf(theme), document: { documentElement: {} } };
-  vm.runInNewContext(`${pluralSource()}${costPartsSource}\n${source(file)}\n${extra}`, ctx);
+  vm.runInNewContext(`${pluralSource()}${costPartsSource}\n${monthNamesSource}\n${source(file)}\n${extra}`, ctx);
   return /** @type {any} */ (ctx);
 };
 const month = { month: '2026-11', prints: 4, ok: 3, hours: 12.5, kg: 0.8, cost: 7.5, material: 5, power: 2.5, longest_s: 7200, own_kwh: null,

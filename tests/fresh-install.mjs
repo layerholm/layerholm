@@ -16,7 +16,7 @@ export const databaseOf = (server) => (sql, ...args) => {
  * @returns {Promise<{ call: any, db: (sql: string, ...args: any[]) => any[] }>}
  */
 export async function freshInstall(servers) {
-  const server = await startServer(), call = client(server.H, { strictMode: true });
+  const server = await startServer({ noPrinter: true }), call = client(server.H, { strictMode: true });
   servers.push(server);
   await call('POST', 'auth/setup', { name: 'chef', password: crypto.randomBytes(9).toString('hex') });
   return { call, db: databaseOf(server) };

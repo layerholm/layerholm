@@ -61,6 +61,7 @@ declare function parseQrLink(text: unknown): { kind: string, value: string } | n
 declare const MATERIAL_WEEKS: Array<[string, number]>;
 /** Weeks that an open spool of this material may lie without drying; without its own entry fallbackWeeks */
 declare function matWeeks(material: unknown, fallbackWeeks: number): number;
+declare const withSafetyMargin: (grams: number) => number;
 /** perceived color distance: below it "almost the same" */
 declare const COLOR_SAME_DISTANCE: number;
 /** perceived color distance: below it "the same spool" */
@@ -73,6 +74,9 @@ declare const COLOR_SIMILAR_DISTANCE: number;
 declare function colorRgb(hex: unknown): number[] | null;
 /** perceived distance of two color codes, null without a valid color */
 declare function colorDistanceHex(a: unknown, b: unknown): number | null;
+/** German name of a colour code, coarse ('' = no valid code) */
+declare function colorName(hex: string | null | undefined): string;
+declare function colorNameLike(hex: string | null | undefined, spools: Iterable<{ color?: string | null, color_hex?: string | null }>): string;
 /** perceived color distance ("redmean") of two RGB colors */
 declare function colorDistancePerceived(a: number[], b: number[]): number;
 /** Profile name without the "@Printer ..." suffix (lib/profiles/profile-name.js) */

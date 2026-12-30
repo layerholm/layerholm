@@ -16,7 +16,7 @@
  */
 function settingsHaOutletRowHtml(outlet, index, known) {
   const already = known.has(outlet.source);
-  const parts = [`⚡ ${esc(outlet.power)}`, outlet.energy ? `📈 ${esc(outlet.energy)}` : '', outlet.switch ? `🔌 ${esc(
+  const parts = [`${iconHtml('bolt')} ${esc(outlet.power)}`, outlet.energy ? `${iconHtml('trend')} ${esc(outlet.energy)}` : '', outlet.switch ? `${iconHtml('plug')} ${esc(
     outlet.switch)}` : '<span class="muted">ohne Schalter, nur messen</span>'].filter(Boolean);
   return `<label class="check" data-css="align-items:flex-start;margin:6px 0"><input type="checkbox" name="ha_${index}" value="${esc(outlet.source)}"${already
     ? ' checked disabled' : ''}>
@@ -80,7 +80,8 @@ function settingsHaWirePlainSearch() {
  */
 function settingsHaPickerBody(found, known) {
   const intro = found.outlets.length
-    ? 'Je Steckdose ihr Leistungssensor. Energie (📈) und Schalter (🔌) hat die App über den Namen zugeordnet, prüf das. Ohne Schalter misst Layerholm nur.'
+    ? 'Je Steckdose ihr Leistungssensor. Energie (' + iconHtml('trend') + ') und Schalter (' + iconHtml('plug') +
+      ') hat die App über den Namen zugeordnet, prüf das. Ohne Schalter misst Layerholm nur.'
     : 'Home Assistant kennt keinen Sensor mit Leistung in W. Du kannst Schalter wählen, die nur schalten.';
   return `<p class="small muted" data-css="margin-top:0">${found.auto ? 'Verbunden über das Home-Assistant-Add-on. ' : ''}${intro}</p>
       ${found.outlets.map((outlet, i) => settingsHaOutletRowHtml(outlet, i, known)).join('')}

@@ -3,16 +3,19 @@
 // Entry point: createPrintRebooking (updatePrint, rebookPrintItems, costsNewCompute, deletePrint), core part, created in lib/core/core.js (PARTS).
 // Needs spoolCharge (lib/inventory/spool-booking.js), durationCosts and costRates (lib/printing/print-costs.js), usage log (lib/printing/prints-capture.js).
 // Why the name: not to be confused with createPrintBooking (lib/printing/print-auto-booking.js), which books printer jobs automatically or by button.
-import { DEFAULT_SPOOL_G } from '../util/util.js';
 import { MAX_PRINT_NAME, changedLimitsCheck, gramsChanged, withSpoolLimit } from './print-limits.js';
 import { nominalWeight, pricePerGram, durationCosts } from './print-costs.js';
-import { restRound, spoolCharge, printLineOf, handSince } from '../inventory/spool-booking.js';
+import { restRound, spoolCharge, printLineOf, handSince, handOpened, unknownRestFit, creditCeiling } from '../inventory/spool-booking.js';
 import { mustExist } from '../http/http-error.js';
 import { withSpool, emptiedBefore } from '../db/trashed-spool.js';
 import { strictNumber } from '../core/input-values.js';
 import { cleanRating } from './print-rating.js';
 import { UNSEEN_NOTE } from './job-resume.js';
 import { cutText } from '../../shared/cut-text.js';
+import { recostAround } from '../inventory/product-costs.js';
+import { givenAround, answerCounts } from '../guests/wish-given.js';
+import { reprintWithdraw, reprintRated } from './reprint-withdraw.js';
+import { wishRecount } from '../guests/wish-counted.js';
 
 /** Does the change name the result itself? @param {any} body */
 const sendsRating = (body) => 'success' in body || 'result' in body;
@@ -20,6 +23,25 @@ const sendsRating = (body) => 'success' in body || 'result' in body;
 const SAME_G = 0.01;
 /** A rated print drops the request to check it. @param {Record<string, any>} f changed fields @param {Record<string, any>} p print before @returns {Record<string, any>} */
 const withoutUnseenNote = (f, p) => (f.review === 0 && (f.notes ?? p.notes) === UNSEEN_NOTE ? { ...f, notes: null } : f);
+
+/**
+ * Store the changed fields of a print. A new project also changes what the finished pieces cost the projects.
+ * @param {{ db: import('../core/types.js').Db, transaction: <T>(fn: () => T) => T }} at
+ * @param {Record<string, any>} p print before
+ * @param {number} id
+ * @param {Record<string, any>} f changed fields
+ * @returns {void}
+ */
+function writeChanges({ db, transaction }, p, id, f) {
+  const keys = Object.keys(f);
+  if (!keys.length) return;
+  /** The update itself. */
+  const write = () => {
+    db.prepare(`UPDATE prints SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => f[k]), id);
+  };
+  if (!('project_id' in f) || f.project_id === p.project_id) { write(); return; }
+  transaction(() => recostAround(db, id, write));
+}
 
 /** @typedef {import('../core/types.js').DbRow} DbRow */
 /** @typedef {import('../core/core.js').Core} Core */
@@ -33,6 +55,35 @@ const withoutUnseenNote = (f, p) => (f.review === 0 && (f.notes ?? p.notes) === 
  * @property {(id: number, restore: boolean) => { ok: true; trash_id: number | null; }} deletePrint Delete a print (into the trash);
  *   with restore the spools get their filament back.
  */
+/** Write the changes; a wish and a waiting reprint follow the new counts and result. @param {any} core @param {any} p @param {number} id @param {any} f */
+function writeFollowed(core, p, id, f) {
+  const { db, transaction } = core;
+  transaction(() => {
+    givenAround(db, id, () => {
+      reprintRated(core, p, f);
+      writeChanges({ db, transaction }, p, id, f);
+      answerCounts(db, p, f);
+    });
+    wishRecount(db, id); // after the answer: pieces it no longer gives up are open again
+  });
+}
+
+/**
+ * Delete the rows of a print. Bookings that took its pieces out of the stock get new figures, and a wish gets back what "do not print again" took.
+ * @param {any} db
+ * @param {number} id
+ * @param {() => void} [before] further removal that has to run while the print still counts
+ * @returns {void}
+ */
+export function removePrintRows(db, id, before) {
+  givenAround(db, id, () => recostAround(db, id, () => {
+    before?.();
+    wishRecount(db, id, true);
+    db.prepare('DELETE FROM print_items WHERE print_id = ?').run(id);
+    db.prepare('DELETE FROM prints WHERE id = ?').run(id);
+  }));
+}
+
 /**
  * Positions of a stored print: give a spool its filament back, add a forgotten position, remove it again.
  * @param {Core} core
@@ -49,7 +100,7 @@ function createItemExtras(core, { creditSpool, debitSpool }) {
   function giveBack(p, it) {
     if (it.spool_id) withSpool(db, it.spool_id, () => {
       const old = /** @type {DbRow} */ (getRow('spools', it.spool_id));
-      if (old.remaining_g !== null) creditSpool(old, round2(Number(old.remaining_g) + deductedOf(p.id, it)), p.date);
+      if (old.remaining_g !== null) creditSpool(old, round2(Number(old.remaining_g) + deductedOf(p.id, it)), p);
     });
     dropUsage(p.id, it);
   }
@@ -105,7 +156,7 @@ function createItemExtras(core, { creditSpool, debitSpool }) {
     throw new HttpError(409, 'Rückgängig geht nicht mehr: Position oder Rolle wurden inzwischen geändert. Nichts wurde geändert.');
   }
   /**
-   * New grams for a position whose spool is gone: there is no stock to move, the material cost follows the grams.
+   * New grams for a position whose spool is gone for good: there is no stock to move, the material cost follows the grams.
    * `deducted_g` keeps what was once taken from the spool.
    * @param {Record<string, any>} it Position
    * @param {number|null} spoolId spool asked for
@@ -126,11 +177,11 @@ function createItemExtras(core, { creditSpool, debitSpool }) {
  * New duration or another printer of a recorded print: depreciation, power and the sum follow.
  * @param {Record<string, any>} p previous print
  * @param {Record<string, any>} body input
- * @param {{ getRow: Function, HttpError: any, costRates: Function }} deps
+ * @param {{ getRow: Function, HttpError: any, costRates: Function, priceOf: (printId: number, durationS: number) => number|null }} deps priceOf: price of the job of a print
  * @returns {Record<string, any>} column → new value
  * @throws {Error} HttpError 400 for a printer that does not exist
  */
-function timeAndPrinterChanges(p, body, { getRow, HttpError, costRates }) {
+function timeAndPrinterChanges(p, body, { getRow, HttpError, costRates, priceOf }) {
   /** @type {Record<string, any>} */
   const f = {};
   if (body.printer_id && Number(body.printer_id) !== p.printer_id) {
@@ -138,13 +189,14 @@ function timeAndPrinterChanges(p, body, { getRow, HttpError, costRates }) {
     f.printer_id = Number(body.printer_id);
   }
   if ('duration_s' in body) f.duration_s = Math.round(strictNumber(body.duration_s, 'Druckzeit') ?? 0);
-  if ('duration_s' in f || 'printer_id' in f) Object.assign(f, durationCosts(p, f.duration_s ?? p.duration_s, costRates(f.printer_id ?? p.printer_id)));
+  if ('duration_s' in f || 'printer_id' in f) Object.assign(f, durationCosts(p, f.duration_s ?? p.duration_s,
+    costRates(f.printer_id ?? p.printer_id, priceOf(p.id, f.duration_s ?? p.duration_s))));
   return f;
 }
 /**
  * Filament back to the spools of a print that is deleted (also to spools that lie in the trash).
  * @param {Core} core
- * @param {(s: any, sum: number, printDate: string) => void} creditSpool
+ * @param {(s: any, sum: number, print: Record<string, any>) => void} creditSpool
  * @returns {(p: Record<string, any>, items: Record<string, any>[], id: number) => { debits: object[], debits_print_id: number }}
  */
 function createPrintCredit(core, creditSpool) {
@@ -167,9 +219,10 @@ function createPrintCredit(core, creditSpool) {
   function creditPosition(p, it, id) {
     const s = spoolRow(it.spool_id);
     const known = s.remaining_g !== null, back = known ? deductedOf(id, it) : 0; // nothing to credit: the print still counts no more
-    const sum = known ? round2(Number(s.remaining_g) + back) : null, after = sum === null ? null : Math.min(Number(s.weight_g) || DEFAULT_SPOOL_G, sum);
-    if (sum !== null) creditSpool(s, sum, p.date);
+    const sum = known ? round2(Number(s.remaining_g) + back) : null, after = sum === null ? null : Math.min(creditCeiling(db, /** @type {any} */ (s), nominalWeight(s), p.id), sum);
+    if (sum !== null) creditSpool(s, sum, p);
     logUsage(it.spool_id, today(), back, after, 'print-undo', id);
+    unknownRestFit(db, it.spool_id);
     if (!known) return 0;
     const now = spoolRow(it.spool_id);
     return round2((now.remaining_g ?? nominalWeight(now)) - Number(s.remaining_g)); // no remainder any more: new again, full
@@ -199,7 +252,7 @@ function createPrintCredit(core, creditSpool) {
  */
 export function createPrintRebooking(core) {
   const {
-    ctx, db, round2, HttpError, parseNumber, getRow, transaction, today, trash, effRemaining, spoolLabel, deductedOf, deductedNow, logUsage, costRates, resultFields,
+    ctx, db, round2, HttpError, getRow, transaction, today, trash, effRemaining, spoolLabel, deductedNow, logUsage, costRates, resultFields,
     isSale,
   } = core;
 
@@ -209,12 +262,12 @@ export function createPrintRebooking(core) {
    * Book credited filament back onto the spool. Opened by this print and exactly full again: "new" (more = weighed since); booked out: "opened".
    * @param {object} s Spool (state before booking back)
    * @param {number} sum Remaining weight plus the credit, not capped
-   * @param {string} printDate Date of the print
+   * @param {Record<string, any>} print the print (id, date)
    */
-  function creditSpool(s, sum, printDate) {
-    const full = nominalWeight(s), after = Math.min(full, sum);
+  function creditSpool(s, sum, { id, date: printDate }) {
+    const full = nominalWeight(s), after = Math.min(creditCeiling(db, /** @type {any} */ (s), full, id), sum);
     if (sum <= s.remaining_g) return; // nothing comes back: an empty spool stays empty
-    if (Math.abs(sum - full) < 0.01 && s.opened_at === printDate && s.status !== 'empty') {
+    if (Math.abs(sum - full) < 0.01 && s.opened_at === printDate && s.status !== 'empty' && !handOpened(db, s.id)) {
       db.prepare("UPDATE spools SET status = 'new', opened_at = NULL, remaining_g = NULL WHERE id = ?").run(s.id);
       return;
     }
@@ -249,10 +302,23 @@ export function createPrintRebooking(core) {
     const newSpoolId = ch.spool_id ? Number(ch.spool_id) : it.spool_id;
     const newGrams = gramsChanged(ch.grams, it.grams, HttpError);
     if (newSpoolId === it.spool_id && Math.abs(newGrams - it.grams) < SAME_G) return null;
-    if (!getRow('spools', newSpoolId ?? 0)) return extra.regramGone(it, newSpoolId, newGrams);
+    if (getRow('spools', newSpoolId ?? 0)) return moveItem(p, it, newSpoolId, newGrams);
+    // the same spool in the trash is booked there, so bringing it back shows the new grams; no question about it being empty
+    const inTrash = newSpoolId === it.spool_id && withSpool(db, newSpoolId, () => !moveItem(p, it, newSpoolId, newGrams) || true);
+    return inTrash ? null : extra.regramGone(it, newSpoolId, newGrams);
+  }
+  /**
+   * Give the position back to its spool and charge the new one (or the same one with the new amount).
+   * @param {Record<string, any>} p Print
+   * @param {Record<string, any>} it Position
+   * @param {number} spoolId spool to charge
+   * @param {number} newGrams
+   * @returns {object|null} {id, label} of the spool that became empty because of it
+   */
+  function moveItem(p, it, spoolId, newGrams) {
     extra.giveBack(p, it);
     // 2) charge the new spool (with the same spool, using the state just booked back)
-    const s = getRow('spools', newSpoolId);
+    const s = getRow('spools', spoolId);
     const { before, after } = debitSpool(s, newGrams, p);
     const cost = round2(newGrams * pricePerGram(s));
     db.prepare('UPDATE print_items SET spool_id = ?, label = ?, grams = ?, cost = ?, deducted_g = ? WHERE id = ?').run(s.id, spoolLabel(s), newGrams, cost,
@@ -266,7 +332,12 @@ export function createPrintRebooking(core) {
    * @returns {object[]} spools that became empty because of it
    */
   function rebookPrintItems(p, changes) {
-    return withSpoolLimit(db, p.id, HttpError, () => changes.map((ch) => rebookPrintItem(p, ch)).filter(Boolean));
+    /** The spools of the print as it is now. @returns {number[]} */
+    const spoolsOf = () => db.prepare('SELECT spool_id FROM print_items WHERE print_id = ? AND spool_id IS NOT NULL').all(p.id).map((i) => Number(i.spool_id));
+    const before = spoolsOf();
+    const emptied = withSpoolLimit(db, p.id, HttpError, () => changes.map((ch) => rebookPrintItem(p, ch)).filter(Boolean));
+    for (const id of new Set([...before, ...spoolsOf()])) withSpool(db, id, () => unknownRestFit(db, id));
+    return emptied;
   }
 
   /**
@@ -289,6 +360,11 @@ export function createPrintRebooking(core) {
       return { ...updatePrint(id, rest), emptied };
     });
   }
+  /** Price of a new duration from the printer's job of this print, null = base price or one price. @returns {number|null} */
+  const priceOf = (/** @type {number} */ printId, /** @type {number} */ durationS) => {
+    if (!core.pv || core.pv.tariff.mode() === 'single') return null; // "one price" never looks at the job
+    return core.pv.tariff.jobPrice(db.prepare('SELECT * FROM printer_jobs WHERE print_id = ? ORDER BY id DESC LIMIT 1').get(printId), durationS);
+  };
   /**
    * Changed fields of a print from the input (only those sent along).
    * @param {Record<string, any>} p Previous print
@@ -309,7 +385,7 @@ export function createPrintRebooking(core) {
     if ('notes' in body) f.notes = body.notes ? String(body.notes) : null; if ('rating' in body) f.rating = cleanRating(body.rating);
     if ('sale' in body) f.sale = isSale(body.sale);
     if ('person' in body) f.person = cutText(String(body.person || '').trim(), 60) || null;
-    return withoutUnseenNote({ ...f, ...timeAndPrinterChanges(p, body, { getRow, HttpError, costRates }) }, p);
+    return withoutUnseenNote({ ...f, ...timeAndPrinterChanges(p, body, { getRow, HttpError, costRates, priceOf }) }, p);
   }
   /**
    * Change a print; with items the filament positions are rebooked.
@@ -322,8 +398,9 @@ export function createPrintRebooking(core) {
     const p = mustExist(getRow('prints', id), 'Druck nicht gefunden');
     if (Array.isArray(body.items) && body.items.length) return updatePrintItems(p, id, body);
     const f = changedLimitsCheck(p, printFieldChanges(p, body), today(), HttpError);
-    const keys = Object.keys(f);
-    if (keys.length) db.prepare(`UPDATE prints SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => f[k]), id);
+    core.wasteByHand?.(id, body.waste, false); // checked before anything is written
+    writeFollowed(core, p, id, f);
+    core.wasteByHand?.(id, body.waste, true);
     return getRow('prints', id);
   }
   /**
@@ -353,10 +430,10 @@ export function createPrintRebooking(core) {
       // remember jobs from the printer: on restore the trash checks whether one has been recorded anew in the meantime
       const jobs = db.prepare('SELECT id FROM printer_jobs WHERE print_id = ?').all(id).map((j) => j.id);
       const extraData = { ...(restore ? creditPrintSpools(p, items, id) : {}), jobs };
+      const reprint = reprintWithdraw(core, id);
       if (trash) trash_id = trash.put('print', `${p.name} · ${String(p.date).split('-').reverse().join('.')}${restore ? ' (Filament gutgeschrieben)' : ''}`, { prints: [p],
-        print_items: items }, extraData);
-      db.prepare('DELETE FROM print_items WHERE print_id = ?').run(id);
-      db.prepare('DELETE FROM prints WHERE id = ?').run(id);
+        print_items: items }, { ...extraData, reprint });
+      removePrintRows(db, id);
     });
     return { ok: true, trash_id };
   }

@@ -98,7 +98,7 @@ const receiptDeviceNameHtml = (g) => `${g.kind === 'printer' ? '🖨' : '🧩'} 
  */
 function receiptDevicePositionSelectHtml(chosen) {
   if (!receiptDeviceState.positions.length) return '';
-  const opts = receiptDeviceState.positions.map((p, i) => `<option value="${i}"${chosen === i ? ' selected' : ''}>${esc(p.text)} · ${fmtEur(p.amount)}</option>`).join('');
+  const opts = receiptDeviceState.positions.map((p, i) => `<option value="${i}"${chosen === i ? ' selected' : ''}>${fmtEur(p.amount)} · ${esc(p.text)}</option>`).join('');
   return `<label class="field">Position auf dem Beleg<select data-receipt-device-pos><option value="">keine</option>${opts}</select></label>`;
 }
 /**
@@ -109,7 +109,8 @@ function receiptDevicePositionSelectHtml(chosen) {
 function receiptDeviceRowHtml(g) {
   const note = g.kind === 'printer' ? 'Kaufpreis in der Kostenrechnung' : 'zählt bei „Kosten je Drucker“ beim Drucker ' + terms('der Mehrfarb-Einheit');
   return `<div class="receipt-device-row" data-kind="${g.kind}" data-id="${g.id}">
-      <div class="receipt-device-head"><b>${receiptDeviceNameHtml(g)}</b><button type="button" class="linkbtn danger" data-receipt-device-remove>vom Beleg lösen</button></div>
+      <div class="receipt-device-head"><b>${iconHtml(g.kind === 'printer' ? 'printer' : 'ams')} ${
+        esc(g.name)}</b><button type="button" class="linkbtn danger" data-receipt-device-remove>vom Beleg lösen</button></div>
       <div class="receipt-device-fields"><label class="field">Betrag für dieses Gerät (€) <small class="muted">${note}</small>` +
         `<input type="text" inputmode="decimal" data-receipt-device-amount value="${esc(g.included ? '0,00' : purchaseReceiptMoneyText(g.amount))}"${g.included ? ' disabled' :
           ''}></label>
@@ -148,7 +149,7 @@ function receiptDevicePickHtml(docs) {
  * @returns {string} HTML
  */
 function receiptDeviceBodyHtml(doc, docs) {
-  const link = doc.id ? `<a class="purchase-receipt-link" href="/api/purchase-receipts/receipt/${doc.id}/file" download>🧾 Datei ansehen</a>` +
+  const link = doc.id ? `<a class="purchase-receipt-link" href="/api/purchase-receipts/receipt/${doc.id}/file" download>${iconHtml('invoices')} Datei ansehen</a>` +
     ' · <button type="button" class="linkbtn" id="receipt-device-read-stored">Positionen aus der Datei lesen</button>' : '';
   return `${receiptDevicePickHtml(docs)}${purchaseReceiptFormHtml(doc, link)}
     <div class="section-title"><span>Geräte auf diesem Beleg</span></div>
@@ -337,7 +338,7 @@ function receiptDeviceSetGuess(f, i) {
   if (f.pos) f.pos.value = String(i);
   f.amount.value = purchaseReceiptMoneyText(receiptDeviceState.positions[i].amount);
   purchaseReceiptMarkGuess(f.amount);
-  f.hint.innerHTML = `<div class="ki-warn">🧾 Position „${esc(receiptDeviceState.positions[i].text)}“ passt zum Gerät. Prüfe sie.</div>`;
+  f.hint.innerHTML = `<div class="ki-warn">${iconHtml('invoices')} Position „${esc(receiptDeviceState.positions[i].text)}“ passt zum Gerät. Prüfe sie.</div>`;
 }
 /**
  * Total amount only as a prefill – with a clear note that the receipt may contain other items.
@@ -380,7 +381,7 @@ function receiptDeviceSum() {
   if (rest !== null && rest < -RECEIPT_DEVICE_CENT) { out.innerHTML = `${head} · <span class="purchase-receipt-expired">${fmtEur(-rest)} mehr als der Gesamtbetrag</span>`;
     return; }
   out.innerHTML = rest !== null && rest > RECEIPT_DEVICE_CENT ? `${head} · nicht zugeordnet ${fmtEur(rest)} <span class="muted">(z. B. Filament oder Zubehör; das zählt `
-    + 'über Wareneingang bzw. Kosten, nicht hier)</span>' : head;
+    + 'über „Ware einbuchen“ oder Kosten, nicht hier)</span>' : head;
 }
 /** Devices of the form for the server. @returns {Array<{ kind: string, id: number, amount: string, position: string, included: boolean }>} */
 const receiptDeviceCollect = () => receiptDeviceRows().map((r) => {
@@ -441,7 +442,7 @@ async function receiptDeviceDeleteFile() {
 /** Read a saved file once more (e.g. for line items of a previously uploaded receipt). @returns {Promise<void>} */
 async function receiptDeviceReadStored() {
   const out = $('#purchase-receipt-read');
-  out.innerHTML = '<span class="muted">⏳ Liest den Beleg aus …</span>';
+  out.innerHTML = '<span class="muted">' + iconHtml('waiting') + ' Liest den Beleg aus …</span>';
   try {
     purchaseReceiptUseSuggestion(formEl('#modal form'), await api('POST', `purchase-receipts/receipt/${receiptDeviceState.bid}/parse`));
   } catch (e) { out.textContent = `Auslesen hat nicht geklappt: ${e.message}`; }

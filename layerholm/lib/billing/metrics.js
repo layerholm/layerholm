@@ -74,7 +74,7 @@ function printMetrics(db, metric) {
   metric('layerholm_prints_total', 'Erfasste Drucke je Ergebnis', 'counter', byResult.map((r) => [{ result: r.result }, r.n]));
   metric('layerholm_filament_used_grams_total', 'Verdrucktes Filament je Ergebnis', 'counter', byResult.map((r) => [{ result: r.result }, r.g]));
   metric('layerholm_print_seconds_total', 'Druckzeit je Ergebnis', 'counter', byResult.map((r) => [{ result: r.result }, r.s]));
-  metric('layerholm_print_cost_euros_total', 'Kosten der Drucke je Ergebnis (Material, Strom, Abschreibung …)', 'counter',
+  metric('layerholm_print_cost_euros_total', 'Kosten der Drucke je Ergebnis (Material, Strom, Anteil am Druckerpreis …)', 'counter',
     byResult.map((r) => [{ result: r.result }, r.c]));
 }
 

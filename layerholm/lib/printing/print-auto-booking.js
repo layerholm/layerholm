@@ -211,7 +211,7 @@ function settleEnd({ deps, bookFailedShare }, job, print) {
   const { db, getRow, updatePrint, costsNewCompute } = deps;
   if (job.energy_wh != null) {
     db.prepare('UPDATE prints SET energy_wh = ?, grid_wh = ?, cost_power = ? WHERE id = ?')
-      .run(job.energy_wh, job.grid_wh ?? null, round2(deps.energyCost(job.energy_wh, job.grid_wh)), print.id);
+      .run(job.energy_wh, job.grid_wh ?? null, round2(deps.energyCost(job.energy_wh, job.grid_wh, job)), print.id);
   }
   // exact duration from the printer; otherwise recalculate with the previous duration (power just arrived)
   if (job.start_exact && job.ended_at && !job.end_unseen) updatePrint(print.id, { duration_s: exactDurationS(job) });
@@ -235,7 +235,7 @@ function noCandidate(away, filament) {
  * @returns {Record<string, Function>}
  */
 export function createPrintBooking(deps, shared) {
-  const { db, getRow, getSettings, DATA_DIR, PRINTFILES_DIR, savePrint, updatePrint, costsNewCompute, transaction } = deps;
+  const { db, getRow, getSettings, DATA_DIR, PRINTFILES_DIR, savePrint, updatePrint, transaction } = deps;
   const { formatGrams, localDay, photo, planFor } = shared;
   const PHOTO_DIR = path.join(DATA_DIR, 'photos');
   // print IDs that are being finished right now: if the end arrives twice in quick succession (status message + poll),
@@ -276,9 +276,9 @@ export function createPrintBooking(deps, shared) {
    */
   function bookJob(jobId, result) {
     const job = getRow('printer_jobs', jobId);
-    if (!job) return 'Auftrag nicht gefunden.';
+    if (!job) return 'Druck vom Drucker nicht gefunden.';
     if (job.print_id) return recordedReply(getRow('prints', job.print_id));
-    if (job.dismissed) return 'Der Auftrag wurde verworfen.';
+    if (job.dismissed) return 'Der Druck wurde verworfen.';
     if (blindReasons(job).length) return `${blindReasons(job)[0].text}. Das geht in der App.`;
     const plan = planFor(job);
     if (!plan) return 'Keine Druckdatei. Erfasse den Druck in der App.';
@@ -313,8 +313,8 @@ export function createPrintBooking(deps, shared) {
    */
   function spoolsReason(f, i) {
     const jump = { link: '#ams', button: 'Rolle zuordnen', color: f.color || null };
-    const all = /** @type {any[]} */ (f.candidates || []), { here, detail } = unsureSpool(all);
-    if (!here.length) return { ...noCandidate(all.length, filamentText(f, i)), ...jump };
+    const { here, away, detail } = unsureSpool(/** @type {any[]} */ (f.candidates || []));
+    if (!here.length) return { ...noCandidate(away, filamentText(f, i)), ...jump };
     return { code: 'uncertain', text: `Für ${filamentText(f, i)} ist die Rolle nicht eindeutig (${detail})`, ...jump };
   }
 

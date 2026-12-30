@@ -165,13 +165,16 @@ function markUnseen(log, at) {
  * @returns {{ logJobColor: Function, logJobTray: Function, logPause: Function, logUnseen: Function }}
  */
 export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, jobEvent, transaction }) {
+  /** The report as the printer's entry reads it (units its model cannot carry are left out). @param {any} raw @param {number} pid @returns {any} */
+  const summaryOf = (raw, pid) => summarize(raw, (getRow('printers', pid) || {}).model);
   /**
    * Color of the spool being printed from right now.
    * @param {any} raw printer report
+   * @param {number} pid printer
    * @returns {string|null} "#rrggbb"
    */
-  function activeColor(raw) {
-    const summary = summarize(raw);
+  function activeColor(raw, pid) {
+    const summary = summaryOf(raw, pid);
     const nozzle = activeNozzle(summary);
     if (!nozzle || !nozzle.loaded) return null;
     const tray = nozzle.loaded.ext ? (summary.ext || []).find((t) => !t.empty) : trayInAms(summary, nozzle.loaded);
@@ -191,7 +194,7 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
    */
   function logJobColor(job, raw, percent) {
     let color;
-    try { color = activeColor(raw); } catch { return; }
+    try { color = activeColor(raw, job.printer_id); } catch { return; }
     if (!color) return;
     const log = readLog(job.color_log);
     if (log.length && log[log.length - 1][1] === color) return;
@@ -252,7 +255,7 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
    */
   function printingFrom(raw, pid) {
     let summary;
-    try { summary = summarize(raw); } catch { return null; }
+    try { summary = summaryOf(raw, pid); } catch { return null; }
     const nozzle = activeNozzle(summary);
     if (!nozzle || !nozzle.loaded) return null;
     const { row, place } = spoolAtPrinterTray(summary, pid, nozzle.loaded);
@@ -264,13 +267,13 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
    * @param {any} raw printer report
    * @param {number|null} percent
    * @param {number} pid printer
-   * @returns {void}
+   * @returns {boolean} true = the printer has just named another spool
    */
   function logJobTray(job, raw, percent, pid) {
     const now = printingFrom(raw, pid);
-    if (!now) return;
+    if (!now) return false;
     const log = readLog(job.tray_log), last = slotsOf(log).at(-1);
-    if (!changed(last, now.key, now.spool) || full(log, now.spool)) return;
+    if (!changed(last, now.key, now.spool) || full(log, now.spool)) return false;
     // one transaction: the timeline line of a correction and the history that stops it from being told again
     transaction(() => {
       if (isCorrection(log, last, now)) correct(job, log, last, { to: now.spool, percent: clampPercent(percent) });
@@ -278,6 +281,7 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
       markPlace(log, now);
       save(job, log);
     });
+    return !!now.spool;
   }
   /** The assignment was wrong: the whole print counts for the right spool. @param {any} job @param {any[]} log @param {any[]} last @param {any} fix */
   function correct(job, log, last, { to, percent }) {

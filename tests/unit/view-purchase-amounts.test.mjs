@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer, client, setFeatures } from '../helpers.mjs';
+import { replacerForView } from '../../layerholm/lib/core/view-visibility.js';
 
 const PW = 'Test-pass-4711x';
 let server, call, readKey;
@@ -101,7 +102,12 @@ test('"Nur ansehen" keeps the entries themselves and the price stored at a spool
   assert.match(await answer('spools', 'reader'), /1234\.56/);
   assert.match(await answer('parts', 'reader'), /Magnets 50/);
   assert.match(await answer('parts', 'reader'), /0\.17/);
-  assert.match(await answer('repairs', 'reader'), /Ersatzteil: Fan 40, im Zulauf/);
+  assert.match(await answer('repairs', 'reader'), /Ersatzteil: Fan 40, unterwegs/);
+});
+
+test('a note written before the inbound list was renamed loses its price as well', () => {
+  const note = 'Ersatzteil: Fan 40 (12,00 €), im Zulauf';
+  assert.equal(JSON.stringify({ note }, replacerForView('/api/repairs')), JSON.stringify({ note: 'Ersatzteil: Fan 40, im Zulauf' }));
 });
 
 for (const route of ['/purchases', '%70urchases', '/%65xpenses', 'costs/']) {
@@ -116,4 +122,16 @@ test('the Telegram group route tells only the admin the topic, the chats and the
   const secret = /topic-4711|boss@example\.com/;
   assert.match(await answer('notify/tg-group', ''), secret);
   for (const who of ['worker', 'reader', 'key']) assert.doesNotMatch(await answer('notify/tg-group', who), secret, who);
+});
+
+test('"Nur ansehen" and a read key see note slip, lock and repairs without the name of the account', async () => {
+  const id = (await call('POST', 'printers', { name: 'Third' })).body.id;
+  await setFeatures(call, { printer_memo: true, printer_lock: true });
+  assert.equal((await call('POST', 'printer/note', { id, text: 'Change nozzle' })).status, 200);
+  assert.equal((await call('POST', 'printer/lock', { id, reason: 'Loud fan' })).status, 200);
+  for (const route of ['printer/list', 'printers', 'repairs']) assert.match(await answer(route, ''), /"boss"/, `${route}: the admin sees who it was`);
+  for (const who of ['reader', 'key']) {
+    for (const route of ['printer/list', 'printers', 'repairs', 'glance', `printers/${id}`]) assert.doesNotMatch(await answer(route, who), /"boss"/, `${route} for ${who}`);
+    assert.match(await answer('printer/list', who), /Change nozzle.*Loud fan|Loud fan.*Change nozzle/, 'the texts themselves stay');
+  }
 });

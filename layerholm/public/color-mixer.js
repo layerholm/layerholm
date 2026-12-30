@@ -4,7 +4,7 @@
 
 /** Color dot. @param {string} hex @returns {string} */
 function cmixDot(hex) {
-  return `<span data-css="background:${esc(hex)};display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle"></span>`;
+  return `<span data-css="background:${esc(hex)};display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:middle;border:1px solid var(--dot-ring)"></span>`;
 }
 
 /**
@@ -42,7 +42,7 @@ async function cmixRun() {
 
 /** Open the colour mixer dialog. @returns {void} */
 function cmixOpen() {
-  formOpenModal({ title: '🎨 Farbmischer', cancelLabel: 'Schließen', submitLabel: 'Fertig', onSubmit: () => formModal.close(), body: `
+  formOpenModal({ title: 'Farbmischer', cancelLabel: 'Schließen', submitLabel: 'Fertig', onSubmit: () => formModal.close(), body: `
     <p class="muted small">Wähle eine Wunschfarbe. Die App sucht in deinen Rollen nach einer Mischung aus bis zu drei Farben.</p>
     <div class="row" data-css="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
       <label class="field">Wunschfarbe<input type="color" id="cmix-color" value="#ff8800"></label>

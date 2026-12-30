@@ -5,7 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, APP, APP_URL } from './helpers.mjs';
 
-const { NAMED_FIELDS, EXEMPT_COLUMNS } = await import(`${APP_URL}/lib/util/name-fields.js`);
+const { NAMED_FIELDS, EXEMPT_COLUMNS, ACCOUNT_NAME_COLUMNS, ACCOUNT_NAME_KEPT, PERSON_NAME_COLUMNS } = await import(`${APP_URL}/lib/util/name-fields.js`);
 const exempt = new Set(Object.values(EXEMPT_COLUMNS).flatMap((list) => list.split(/\s+/).filter(Boolean)));
 const named = new Set(NAMED_FIELDS.map((f) => `${f.table}.${f.column}`));
 
@@ -29,6 +29,12 @@ const uncovered = lazy.filter((t) => !exempt.has(`${t}.*`) && !NAMED_FIELDS.some
 // source guard: such a table is not in a fresh database, its name can only come from the code
 ok(!uncovered.length, `tables created later are covered too (${lazy.join(' ')})${uncovered.length ? `: missing ${uncovered.join(' ')}` : ''}`);
 
+// a column that sounds like it holds a person's name says what deleting that person does with it
+const classified = new Set([...ACCOUNT_NAME_COLUMNS, ...ACCOUNT_NAME_KEPT].map((c) => c.join('.')).concat(Object.keys(PERSON_NAME_COLUMNS),
+  'wishes.appointment_by', 'wishes.wanted_by')); // no names: 'guest' or 'workshop', and a date
+const personal = tables.flatMap((t) => columns(t).map((c) => `${t}.${c.name}`)).filter((key) => /\.(user|user_name|by|person|quote_for|lent_to|designer)$|_by$/.test(key));
+const unsorted = personal.filter((key) => !classified.has(key) && !exempt.has(`${key.split('.')[0]}.*`));
+ok(!unsorted.length, `every column with a person's name says how deleting works${unsorted.length ? `: ${unsorted.join(' ')}` : ''}`);
 const known = [...named, ...[...exempt].filter((k) => !k.endsWith('.*'))];
 const stale = known.filter((k) => tables.includes(k.split('.')[0]) && !present.has(k));
 ok(!stale.length, `no entry for a column that does not exist${stale.length ? `: ${stale.join(' ')}` : ''}`);

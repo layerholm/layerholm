@@ -98,9 +98,9 @@ function renderScaling() {
     <p class="muted small" data-css="margin:0 2px 10px">Du willst ein Modell auf ein bestimmtes Maß bringen. Trage das Maß ein, das es jetzt hat,
       und das Maß, das es haben soll. Die Seite nennt dir die Prozent für den Slicer.
       Für nur eine Achse löst du im Slicer die Verhältnis-Sperre und trägst den Wert dieser Achse ein.</p>
-    <div class="section-title"><span>Aus Maßen</span></div>
+    <div class="section-title"><span>Aus gemessenen Werten</span></div>
     <form class="card card-pad" id="scaling-axes" autocomplete="off">${SCALING_AXES.map(scalingAxisRowHtml).join('')}</form>
-    <div class="section-title"><span>Aus einem Maßstab</span></div>
+    <div class="section-title"><span>Aus einem Verhältnis</span></div>
     <form class="card card-pad" id="scaling-ratio" autocomplete="off"><div class="form-grid" data-css="align-items:end">
       <label class="field">Maßstab 1 : x<input type="text" inputmode="decimal" name="ratio" placeholder="z. B. 87"></label>
       <label class="field">Maß am Vorbild (mm), optional<input type="text" inputmode="decimal" name="real_mm" placeholder="z. B. 12000"></label></div>

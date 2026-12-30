@@ -7,6 +7,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { FEATURES } from '../../layerholm/lib/core/features.js';
+import { iconHtml } from './browser-source.mjs';
 
 // ---------- settings jump ----------
 // Unit tests: jump targets into the settings (public/settings-jump.js) and all links to them in the app and server.
@@ -19,7 +20,7 @@ const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 
 const PUBLIC_SETTINGS_JUMP = path.join(APP, 'public');
 /** Escape HTML special characters (like esc() of the interface). @type {(s: string) => string} */
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const ctx = vm.createContext({ esc, URLSearchParams });
+const ctx = vm.createContext({ iconHtml, esc, URLSearchParams });
 vm.runInContext(fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'legacy/old-names.js'), 'utf8'), ctx);
 vm.runInContext(fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'settings-jump.js'), 'utf8'), ctx);
 // function declarations of a classic script end up in the global object, const/let do not – we fetch the arrow function separately
@@ -206,6 +207,18 @@ test('Hash-Routen: jeder bisherige Name besteht weiter', () => {
   assert.deepEqual(PINNED.filter((r) => !found.has(r)), [], 'fehlende Routen: Link, Etikett oder Startseite führt ins Leere');
 });
 
+// source guard: saved choices of an account (own bar, start page) name these keys, so renaming a page must keep them
+test('own bar and start page: every saved key still exists', () => {
+  const bar = ['stock', 'ams', 'printer', 'purchase', 'library', 'projects', 'board', 'calendar', 'customers', 'invoices', 'analysis', 'costs',
+    'maintenance', 'stocktaking', 'colors', 'small-parts', 'archive', 'wishes', 'waiting', 'tablet', 'help'];
+  const start = ['', 'printer', 'ams', 'queue', 'print-statistics', 'board', 'glance', 'purchase', 'costs', 'analysis', 'projects', 'tablet'];
+  /** The array literal of a browser file, read from its source. */
+  const list = (file, name) => new Function(`return ${new RegExp(`const ${name} = (\\[[^]*?\\n\\]);`).exec(
+    fs.readFileSync(path.join(PUBLIC, file), 'utf8'))[1]}`)();
+  assert.deepEqual(list('tabbar.js', 'TOOLBAR_CHOICE').map(([key]) => key).sort(), [...bar].sort());
+  assert.deepEqual(list('startpage.js', 'START_PAGES').map(([key]) => key), start);
+});
+
 test('Hash-Routen: Gegenprobe, eine entfernte Route wird erkannt', () => {
   const found = routesFrom(["const ROUTES = { stock: a, 'goods-receipt': b };\nObject.assign(ROUTES, { ams: c });\nROUTES.glance = d;"]);
   assert.deepEqual([...found].sort(), ['ams', 'glance', 'goods-receipt', 'stock']);
@@ -230,6 +243,7 @@ function cut(src, start, end) {
 const NO_MENU = new Set([
   'more', // the menu itself
   'lid', 'compartment', 'spool', // scanned codes
+  'slip', // the job slip of one project: opened from the project window or its printed QR code
   'print', 'prints', // old addresses that lead to the printer tab
   'nfc', // the NFC button in the title bar (and the search on „More“)
   'mailjob', // one job of the order mail
@@ -259,15 +273,15 @@ function reach(c) {
   /** As public/feature-switches.js routeOff, for one user role. @param {string} r route @returns {boolean} */
   const routeOff = (r) => (c.userRole === 'view' && ['customers', 'invoices', 'calculation', 'calculator'].includes(r)) || (c.userRole !== 'admin' && ADMIN_PAGES.has(r))
     || c.off.has(routeFeature[r]);
-  const ctx = vm.createContext({ routeOff, featSlim: () => c.kind !== 'selling', feat: () => true, terms: (t) => t, byRole: (a, o) => (c.userRole === 'admin' ? a : o),
-    labelsPagesTitle: () => 'Labels', toolbarMoreTiles: () => [] });
+  const ctx = vm.createContext({ iconHtml, routeOff, featSlim: () => c.kind !== 'selling', feat: () => true, terms: (t) => t, byRole: (a, o) => (c.userRole === 'admin' ? a : o),
+    labelsPagesTitle: () => 'Labels', toolbarMoreTiles: () => [], featUsageKind: () => c.kind, routerGuestsTab: () => false, usageHasReceipts: () => false });
   const more = sourceReach('more.js'), router = sourceReach('router.js');
   vm.runInContext([cut(router, 'const MAIN_TABS', '\n'), cut(router, 'const SUBNAV', '\n];'), cut(more, 'const MORE_PARTS', 'const MORE_PDFS').replace(/const MORE_PDFS$/, ''),
     cut(more, 'function moreTileText', '\n}\n'), cut(more, 'function moreLabelsText', '\n}\n'), cut(more, 'const MORE_SLIM', '// "Read NFC"'),
-    'globalThis.out = { SUBNAV, MAIN_TABS, groups: moreMenuGroups() };'].join('\n'), ctx);
-  const { SUBNAV, MAIN_TABS, groups } = ctx.out;
+    'globalThis.out = { SUBNAV, MAIN_TABS, groups: moreMenuGroups(), top: moreTopTiles() };'].join('\n'), ctx);
+  const { SUBNAV, MAIN_TABS, groups, top } = ctx.out;
   const found = new Set(MAIN_TABS.filter((r) => !routeOff(r)));
-  const tiles = groups.flatMap(([, list]) => list);
+  const tiles = [...top, ...groups.flatMap(([, list]) => list)];
   for (const t of tiles) found.add(t[4].find((r) => !routeOff(r)));
   const tabbed = SUBNAV.filter((g) => g.items.some(([r]) => found.has(r))).flatMap((g) => g.items.map(([r]) => r));
   for (const r of tabbed.filter((x) => !routeOff(x))) found.add(r);
@@ -294,7 +308,7 @@ test('every page is reachable for every usage kind and user role, with all featu
 // ---------- links to pages that are switched off ----------
 /** The page helpers with the listed pages off. */
 function pagesWithOff(off, viewer = false) {
-  const box = vm.createContext({ routeOff: (n) => off.includes(n), viewerOnly: () => viewer, FEAT_BY_ROUTE: { library: 'library', archive: 'archive' },
+  const box = vm.createContext({ iconHtml, routeOff: (n) => off.includes(n), viewerOnly: () => viewer, FEAT_BY_ROUTE: { library: 'library', archive: 'archive' },
     jumpTarget, maintenanceFeatOn: () => false, queueTime: String, queueItemHtml: () => '', queueOrderHtml: () => '', queueUploadCardHtml: () => '', queueNeedCardHtml: () => '',
     store: { get: () => '' }, terms: (t) => t, esc });
   /** Test helper read. */
@@ -302,7 +316,9 @@ function pagesWithOff(off, viewer = false) {
   /** One function of a file. */
   const fn = (file, start) => { const t = read(file), a = t.indexOf(start); return t.slice(a, t.indexOf('\n}', a) + 2); };
   const href = read('feature-switches.js').split(/\r?\n/).find((l) => l.startsWith('const featHref'));
-  vm.runInContext([href.replace('const ', 'var '), fn('feature-switches.js', 'function featPageLink'), fn('queue.js', 'function queueHtml')].join('\n'), box);
+  const howto = read('folds.js').split(/\r?\n/).find((l) => l.startsWith('const foldHowtoHtml'));
+  vm.runInContext([href.replace('const ', 'var '), howto.replace('const ', 'var '),
+    fn('feature-switches.js', 'function featPageLink'), fn('queue.js', 'function queueHtml')].join('\n'), box);
   return box;
 }
 
@@ -327,7 +343,7 @@ test('costing page: „Leg zuerst ein Projekt an“ only while there is none', a
   for (const [projects, sentence] of [[[], 'Leg zuerst ein Projekt an, dann kalkuliere.'], [[{}], 'Wähle ein Projekt, dann kalkuliere.']]) {
     let shown = '';
     /** Stubs of the page. */
-    const box = vm.createContext({ esc, featTitle: () => 'Kalkulation', featSlim: () => false, routerSetTitle() {}, routerSetTopinfo() {}, buttonEl: () => ({}),
+    const box = vm.createContext({ iconHtml, esc, featTitle: () => 'Kalkulation', featSlim: () => false, routerSetTitle() {}, routerSetTopinfo() {}, buttonEl: () => ({}),
       /** Stubs of the page. */
       inputEl: () => ({}), pagesWireSearch() {}, projectRowHtml() {}, pagesWireOnce() {}, projectEdit() {},
       /** Stubs of the page. */
@@ -350,9 +366,9 @@ test('costing page: „Leg zuerst ein Projekt an“ only while there is none', a
 function filledQueue(off) {
   /** Stub of every helper of the page that has no say in the links. */
   const none = () => '';
-  const box = vm.createContext({ esc, routeOff: (n) => off.includes(n), viewerOnly: () => false, FEAT_BY_ROUTE: { wishes: 'guest_wishes', purchase: 'purchasing' },
+  const box = vm.createContext({ iconHtml, esc, routeOff: (n) => off.includes(n), viewerOnly: () => false, FEAT_BY_ROUTE: { wishes: 'guest_wishes', purchase: 'purchasing' },
     jumpTarget, maintenanceFeatOn: none, feat: none, store: { get: none }, terms: (t) => t, cssCol: String, fmtNum: String, pagesFmtDur: none, phintLineHtml: none,
-    wishLinkHtml: none, location: { hash: '' }, ICON: none, phintButtonHtml: none, ROUTES: {}, termsPrintFolderHtml: none });
+    wishLinkHtml: none, location: { hash: '' }, ICON: none, phintButtonHtml: none, ROUTES: {}, termsPrintFolderHtml: none, foldHowtoHtml: String });
   const switches = fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'feature-switches.js'), 'utf8');
   const link = switches.slice(switches.indexOf('function featPageLink'), switches.indexOf('\n}', switches.indexOf('function featPageLink')) + 2);
   vm.runInContext(`${link}\n${fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'queue.js'), 'utf8')}`, box);
@@ -364,7 +380,7 @@ function filledQueue(off) {
 test('filled queue: request and shopping list are linked only while their page is on', () => {
   const on = filledQueue([]);
   assert.match(on, /Für einen <a href="#wishes">Druckwunsch<\/a>/);
-  assert.match(on, /href="#purchase">🛒 Zum Einkaufszettel/);
+  assert.match(on, /href="#purchase"><svg[^>]*><\/svg> Zum Einkaufszettel/);
   const off = filledQueue(['wishes', 'purchase']);
   assert.match(off, /Halter/);
   assert.match(off, /PETG Rot/);

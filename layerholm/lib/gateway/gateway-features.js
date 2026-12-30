@@ -27,7 +27,7 @@ export function createFeaturesSend({ db, client, pickupOn: pickupAn, catalogOn: 
       if (text === state) return false;
       try { await client().runCommand('features_set', f); } catch (err) {
         if (/** @type {any} */ (err).status !== 400) throw err;
-        log?.(`Gast-Pforte: Funktionen abgelehnt (${/** @type {Error} */ (err).message}). Sie werden erst nach einer Änderung neu gemeldet`);
+        log?.(`Gast-Zugang: Funktionen abgelehnt (${/** @type {Error} */ (err).message}). Sie werden erst nach einer Änderung neu gemeldet`);
       }
       if (f.pickup || state !== null) newSend();
       state = text;

@@ -82,7 +82,7 @@ function deleteNow({ db, appRemove, reserve, logEntry }, extId) {
   db.prepare('DELETE FROM gateway_guests WHERE user_id = ?').run(extId);
   db.prepare('DELETE FROM gateway_deletion WHERE ext_id = ?').run(extId); // an older command with app part is done with this
   reserve(extId, { kind: 'admin', appPart: false });
-  logEntry({ kind: 'admin', accountNo: extId, app: r.app, listed: r.listed, notice: 'Ohne Pforte gelöscht. Die Löschung dort steht aus' });
+  logEntry({ kind: 'admin', accountNo: extId, app: r.app, listed: r.listed, notice: 'Ohne Gast-Zugang gelöscht. Die Löschung dort steht aus' });
   return {};
 }
 
@@ -186,7 +186,7 @@ export function createGatewayDeletionFlow({ db, gateway: gateway, featOn, getSet
     let counter = z.gateway_counter ? JSON.parse(String(z.gateway_counter)) : null;
     if (!counter) {
       const p = featOn('guest_gateway') ? gateway() : null;
-      if (!p) return { done: false, error: errorNote(extId, 'Die Gast-Pforte ist ausgeschaltet oder nicht eingerichtet') };
+      if (!p) return { done: false, error: errorNote(extId, 'Der Gast-Zugang ist ausgeschaltet oder nicht eingerichtet') };
       try { counter = counterOut(await p.connection.commands.purge(extId)); } catch (e) { return { done: false, error: errorNote(extId, e) }; }
       db.prepare('UPDATE gateway_deletion SET gateway_counter = ? WHERE ext_id = ?').run(JSON.stringify(counter), extId);
     }
@@ -221,7 +221,7 @@ export function createGatewayDeletionFlow({ db, gateway: gateway, featOn, getSet
     async requestDeletion(extId, kind = 'admin') {
       reserve(extId, { kind });
       const r = await attempt(extId);
-      if (!r.done) log(`Gast-Pforte: Löschung des Gast-Kontos ${extId} steht aus (${r.error}). Jedes Abholen wiederholt den Versuch`);
+      if (!r.done) log(`Gast-Zugang: Löschung des Gast-Kontos ${extId} steht aus (${r.error}). Jedes Abholen wiederholt den Versuch`);
       return r.done ? { ok: true, pending: false } : { ok: true, pending: true, error: r.error };
     },
     /** Try waiting deletions once more (after every successful pickup). @returns {Promise<number>} number of completed ones */
@@ -230,7 +230,7 @@ export function createGatewayDeletionFlow({ db, gateway: gateway, featOn, getSet
       const p = featOn('guest_gateway') ? gateway() : null;
       const pendingRows = db.prepare('SELECT ext_id FROM gateway_deletion ORDER BY since LIMIT ?').all(CATCH_UP_PER_TICK);
       if (!p || !pendingRows.length) return 0;
-      for (const z of pendingRows) if ((await attempt(Number(z.ext_id))).done) { n += 1; log(`Gast-Pforte: Löschung des Gast-Kontos ${z.ext_id} nachgeholt`); }
+      for (const z of pendingRows) if ((await attempt(Number(z.ext_id))).done) { n += 1; log(`Gast-Zugang: Löschung des Gast-Kontos ${z.ext_id} nachgeholt`); }
       return n;
     },
     /** The admin deleted the app account himself: only the gateway part is left (queue, a first attempt at once). @param {number} extId @returns {Promise<number>} */

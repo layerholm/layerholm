@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import { createStockTools } from '../../layerholm/lib/inventory/stock-tools.js';
 
 const BASICS = source('basics.js');
@@ -11,7 +11,7 @@ const BASICS = source('basics.js');
 /** Context with the number functions of the page. @param {Record<string, any>} globals @returns {any} */
 function page(globals) {
   const text = BASICS.replaceAll('\r\n', '\n');
-  const ctx = vm.createContext({ ...globals });
+  const ctx = vm.createContext({ iconHtml, ...globals });
   const reader = /^(?:const|function) readNumberText[\s\S]*?^};?\n/m.exec(text)[0];
   vm.runInContext(`${reader}\n${cut(text, 'const parseNum')}\n${/^const fmtNum = .*$/m.exec(text)[0]}`, ctx);
   return ctx;
@@ -37,15 +37,15 @@ test('Beispiel im Lagerort-Fenster: ein Unterort nur für Proben belegt keinen P
 
 /** The number fields of the compartment generator with a button. @param {Record<string, string>} values */
 function generator(values) {
-  const said = [], area = { value: 'alt' };
+  const said = [], area = { value: 'alt', dispatchEvent() { } };
   const made = {};
   /** Element stand-in per selector. @param {string} sel */
   const element = (sel) => (made[sel] ||= { addEventListener(_t, f) { this.click = f; }, innerHTML: '' });
   const ctx = page({ $: element, toast: (m) => said.push(m), qrUi: { mount: 'strut' }, QR_MOUNT_INFO: { strut: { prefix: '' } }, inputValue: (id) => values[id],
     /** Stand-ins for what the page offers. */
-    qrCompartmentGeneratorHtml: () => '', qrDrawCompartmentPreview() { }, qrDrawCompartmentPrinted() { } });
+    qrCompartmentGeneratorHtml: () => '', qrDrawCompartmentPreview() { }, qrDrawCompartmentPrinted() { }, Event: class { } });
   const code = source('qr-print.js');
-  for (const name of ['function qrCompartmentGeneratedCodes', 'function qrDrawCompartmentGenerator']) vm.runInContext(cut(code, name), ctx);
+  for (const name of ['function qrSetCompartmentText', 'function qrCompartmentGeneratedCodes', 'function qrDrawCompartmentGenerator']) vm.runInContext(cut(code, name), ctx);
   ctx.qrDrawCompartmentGenerator({ m: {}, ta: area });
   made['#g-go'].click();
   return { said, area };
@@ -60,7 +60,7 @@ test('Fachbereich „5 bis 3“ sagt, warum nichts passiert', () => {
 
 test('Zu viele Fächer für das Regal: Warnung, nicht gesperrt', () => {
   const usage = { Regal: { used: 12, cap: 3 }, Empty: { used: 2, cap: 3 }, Open: { used: 40, cap: null } };
-  const ctx = vm.createContext({ locUsage: (n) => usage[n], plural: (n, a, b) => (n === 1 ? a : b) });
+  const ctx = vm.createContext({ iconHtml, locUsage: (n) => usage[n], plural: (n, a, b) => (n === 1 ? a : b) });
   vm.runInContext(cut(source('qr-print.js'), 'function qrOverfullText'), ctx);
   assert.match(ctx.qrOverfullText('Regal'), /überfüllt, 12 von 3 Plätzen belegt/);
   assert.equal(ctx.qrOverfullText('Empty') + ctx.qrOverfullText('Open'), '');
@@ -77,7 +77,7 @@ test('Preise an einer Probe: die Seite sagt, warum nichts zu sehen ist', () => {
   db.function('namekey', (v) => String(v ?? '').toLowerCase());
   const tools = createStockTools(/** @type {any} */ ({ db }));
   assert.equal(tools.prices('M|PLA|Rot').only_samples, true);
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ iconHtml });
   vm.runInContext(cut(source('stock-tools.js'), 'function stockToolPriceChart'), ctx);
   assert.match(ctx.stockToolPriceChart({ paid: [], checked: [], only_samples: true }), /nur eine Probe/);
   assert.match(ctx.stockToolPriceChart({ paid: [], checked: [] }), /noch keine Preise/);

@@ -163,13 +163,29 @@ function runNote(func) {
 }
 
 const INSTALL = read('layerholm/install.sh');
-const a = INSTALL.indexOf('legacy_name_note() {');
-const FUNC = INSTALL.slice(a, INSTALL.indexOf('\n}\n', a) + 3);
+const a = INSTALL.indexOf('legacy_name_write() {');
+const FUNC = INSTALL.slice(a, INSTALL.indexOf('\n}\n', INSTALL.indexOf('legacy_name_note() {')) + 3);
 
 test('install.sh: legacy_name_note schreibt nicht durch einen Link', { skip: !BASH && 'kein bash' }, (t) => {
   const r = runNote(FUNC);
   if (!r.ok) return t.skip('Links nicht anlegbar');
   assert.equal(r.target, 'root-datei\n');
+});
+
+test('install.sh: root writes the note of an old name as the owner of the data folder', { skip: !BASH && 'kein bash' }, () => {
+  const tmp = tempDir('lh-note-owner-').replace(/\\/g, '/');
+  fs.mkdirSync(`${tmp}/data`);
+  /** Run as "root" with stand-ins. @param {string} owner owner of the folder @param {string} runuser stand-in for runuser */
+  const run = (owner, runuser) => {
+    const stubs = `id() { echo 0; }\nstat() { echo ${owner}; }\nchown() { :; }\n${runuser}`;
+    spawnSync('bash', ['-c', `DATA_DIR='${tmp}/data'\n${stubs}\n${FUNC}\nlegacy_name_note alt neu`], { timeout: 300000, encoding: 'utf8' });
+  };
+  const note = `${tmp}/data/legacy-names.tsv`, used = `${tmp}/user.txt`;
+  run('app', 'runuser() { return 1; }');
+  assert.ok(!fs.existsSync(note), 'without the rights of the owner nothing is written');
+  run('app', `runuser() { echo "$2" > '${used}'; shift 3; "$@"; }`);
+  assert.equal(fs.readFileSync(used, 'utf8').trim(), 'app');
+  assert.match(fs.readFileSync(note, 'utf8'), /\talt\tneu\n$/);
 });
 
 test('Gegenprobe: ohne die Link-Prüfung wird das Ziel beschrieben', { skip: !BASH && 'kein bash' }, (t) => {

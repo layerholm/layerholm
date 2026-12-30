@@ -100,9 +100,9 @@ export function guestState(z, now) {
  */
 export function guestAddress(value, HttpError, stored = '') {
   const a = String(value ?? '').trim().replace(/\/+$/, '');
-  if (schemeMissing(a)) throw new HttpError(400, schemeMissingText('Adresse der Pforte für Gäste', 'https://gast.example.de'));
-  if (a && !ADDRESS_FORM.test(a)) throw new HttpError(400, 'Adresse der Pforte für Gäste: nur http(s)://Rechner oder http(s)://Rechner:Port, ohne Pfad');
-  if (brokenAddress(a, stored)) throw new HttpError(400, 'Adresse der Pforte für Gäste ungültig (Beispiel: https://gast.example.de)');
+  if (schemeMissing(a)) throw new HttpError(400, schemeMissingText('Adresse des Gast-Zugangs für Gäste', 'https://gast.example.de'));
+  if (a && !ADDRESS_FORM.test(a)) throw new HttpError(400, 'Adresse des Gast-Zugangs für Gäste: nur http(s)://Rechner oder http(s)://Rechner:Port, ohne Pfad');
+  if (brokenAddress(a, stored)) throw new HttpError(400, 'Adresse des Gast-Zugangs für Gäste ungültig (Beispiel: https://gast.example.de)');
   return a;
 }
 
@@ -317,7 +317,7 @@ function createLockedActions({ db, HttpError, lock, reset, needGateway, actions,
   function withdraw(/** @type {number} */ id, /** @type {number} */ now) {
     const held = lock.row(id);
     if (!held || Number(held.attempts) > 0) {
-      throw new HttpError(409, 'Die App hat die Sperre schon zu senden versucht. Freigeben geht erst, wenn die Pforte antwortet');
+      throw new HttpError(409, 'Die App hat die Sperre schon zu senden versucht. Freigeben geht erst, wenn der Gast-Zugang antwortet');
     }
     lock.release(id);
     db.prepare("UPDATE gateway_guests SET status = 'active' WHERE user_id = ?").run(id);
@@ -337,7 +337,7 @@ function createLockedActions({ db, HttpError, lock, reset, needGateway, actions,
  */
 function mustBeOn({ on, HttpError }, m, a, sub) {
   if (on || (m === 'GET' && !a) || (m === 'DELETE' && !sub)) return;
-  throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+  throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
 }
 
 /**
@@ -396,18 +396,18 @@ export function createGatewayGuests({ db, HttpError, send, readBody, featOn, get
   const status = () => ({ ...linkStatus(gateway, featOn, getSettings), state_rejected: stateRejected().length, delete_queued: Boolean(remove?.queueOn()) });
   /** The running gateway, otherwise 409 with a reason (function off, not set up, not connected). @type {() => NonNullable<ReturnType<typeof gateway>>} */
   const needGateway = () => {
-    if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
     const p = gateway();
-    if (!p) throw new HttpError(409, 'Die Gast-Pforte ist nicht eingerichtet (GATEWAY_URL und GATEWAY_KEY_FILE)');
+    if (!p) throw new HttpError(409, 'Der Gast-Zugang ist nicht eingerichtet (GATEWAY_URL und GATEWAY_KEY_FILE)');
     const st = p.status();
     // bt11-7: in the version window (app and gateway at different versions) the connection is not the problem, but the state of the versions
     const version = String(st.lastError || '').includes(VERSIONS_TEXT);
-    if (!st.connected) throw new HttpError(409, version ? VERSIONS_TEXT : 'Die Pforte ist gerade nicht erreichbar. Versuche es später noch einmal');
+    if (!st.connected) throw new HttpError(409, version ? VERSIONS_TEXT : 'Der Gast-Zugang ist gerade nicht erreichbar. Versuche es später noch einmal');
     return p;
   };
   /** Command to the gateway; an error there is passed to the admin as 502 with the reason. */
   const command = async (/** @type {() => Promise<any>} */ f) => {
-    try { return await f(); } catch (e) { throw new HttpError(502, `Die Pforte hat den Befehl nicht angenommen: ${e instanceof Error ? e.message : String(e)}`); }
+    try { return await f(); } catch (e) { throw new HttpError(502, `Der Gast-Zugang hat den Befehl nicht angenommen: ${e instanceof Error ? e.message : String(e)}`); }
   };
   /**
    * Invite a guest: create user and row, send the invitation to the gateway; if that fails, everything is rolled back.
@@ -462,13 +462,13 @@ export function createGatewayGuests({ db, HttpError, send, readBody, featOn, get
     const g = mustExist(guestLine(db, id), 'Gast nicht gefunden');
     const action = actionName(body.action);
     if (!Object.hasOwn(ACTIONS, action)) throw new HttpError(400, 'Unbekannte Aktion (block, release, extend, permanent oder limit)');
-    if (g.status === 'deleting') throw new HttpError(409, 'Die Löschung dieses Gasts steht aus. Layerholm holt sie nach, sobald die Pforte erreichbar ist');
+    if (g.status === 'deleting') throw new HttpError(409, 'Die Löschung dieses Gasts steht aus. Layerholm holt sie nach, sobald der Gast-Zugang erreichbar ist');
     if (g.status === 'invited') throw new HttpError(409, STILL_NO_ACCOUNT);
     const now = nowSec();
     // D15: locking also works when the gateway is unreachable (queue), and so does taking a waiting lock back; all other actions need it at once
     if (action === 'release' && lock.pending(id) && !lock.connected()) return locked.withdraw(id, now);
     const sp = action === 'block' ? await lock.requestDeletion(id) : { pending: false, unknown: false };
-    if (sp.unknown) throw new HttpError(409, 'Die Pforte kennt dieses Konto nicht (neu aufgebaut?). Lade den Gast neu ein');
+    if (sp.unknown) throw new HttpError(409, 'Der Gast-Zugang kennt dieses Konto nicht (neu aufgebaut?). Lade den Gast neu ein');
     if (action !== 'block') await locked.passOn(action, g, body, now);
     appMirror(id, action, new Date(now * MS_PER_SEC).toISOString());
     return { ...displayLine(/** @type {any} */ (guestLine(db, id)), now), block_pending: sp.pending };
@@ -506,12 +506,12 @@ export function createGatewayGuests({ db, HttpError, send, readBody, featOn, get
     const [, what, a, sub] = parts, m = req.method, id = Number(a);
     if (what === 'status' && m === 'GET') { send(res, 200, { ...status(), deletions_open: remove ? remove.list() : [] }); return true; }
     if (what === 'deletion-log' && m === 'GET') { send(res, 200, { entries: remove ? remove.protocol(logCount(req.url)).map(logLineOut) : [] }); return true; }
-    if (what === 'emergency' && !a && (m === 'GET' || m === 'POST')) { // Emergency button 'Pforte sperren' (lib/gateway/gateway-emergency.js)
-      if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (what === 'emergency' && !a && (m === 'GET' || m === 'POST')) { // Emergency button 'Gast-Zugang sperren' (lib/gateway/gateway-emergency.js)
+      if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
       send(res, 200, await emergency.route(m, m === 'POST' ? await readBody(req) : null, String(me?.name || ''))); return true;
     }
     if (what === 'access' && !a && (m === 'GET' || m === 'PUT')) {
-      if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+      if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
       if (m === 'GET') { send(res, 200, access.state()); return true; }
       const body = await readBody(req);
       send(res, 200, await turn(() => access.applyChange(body, String(me?.name || '')))); return true;

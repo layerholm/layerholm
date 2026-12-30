@@ -39,7 +39,7 @@ async function checkRecording(page, edge, width, scheme) {
   await page.shot(`form-${width}-${scheme}`);
   await page.check(tag, 'record form', width);
   await page.inPage("location.hash = '#analysis'");
-  ok(await page.waitFor("document.querySelector('#view').innerText.includes('Neuer Drucker: Abschreibung')"), `${tag}: overview names the rates of each printer`);
+  ok(await page.waitFor("document.querySelector('#view').innerText.includes('Neuer Drucker: Anteil Druckerpreis')"), `${tag}: overview names the rates of each printer`);
   await page.shot(`analysis-${width}-${scheme}`);
   await page.check(tag, 'overview', width);
 }

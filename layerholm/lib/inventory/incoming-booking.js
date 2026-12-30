@@ -3,12 +3,15 @@
 import { randomUUID } from 'node:crypto';
 import { round2 } from '../util/util.js';
 import { HttpError } from '../http/http-error.js';
+import { pieceCents, shippingShares } from './goods-receipt.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow record as SQLite returns it */
 /** @typedef {Record<string, any>} Line line of a draft */
 
 /** Length of a new line id */
 const ID_LENGTH = 8;
+/** Cents of a euro */
+const CENTS = 100;
 
 /**
  * Lines with a line_id each. Reading fills gaps by position (stable until saved), saving gives new and copied lines their own id.
@@ -54,23 +57,53 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
     return [{ ...rest, qty: qty - k, price: String(round2(price - round2(price * k / qty))).replace('.', ',') }];
   }
 
+  /** What stays of the order after the booked pieces. @param {Line[]} lines @param {Map<string, number>} pieces @returns {Line[]} */
+  const restLines = (lines, pieces) => lines.flatMap((line) => restOfLine(line, pieces.get(line.line_id) || 0));
+
+  /** Price of each piece of an open line in cents, as booking it would split it. @param {Line} line @returns {number[]} */
+  function lineCents(line) {
+    const qty = itemQuantity(line.qty), price = parseMoney(line.price) || 0;
+    return pieceCents(line.kind, qty, Math.round((line.price_mode === 'total' ? price : price * qty) * CENTS));
+  }
+
+  /**
+   * Shipping this booking pays of what is open on the order, split like in one booking of everything; what stays is kept in delivery.left.
+   * @param {NonNullable<ReturnType<typeof openDelivery>>} delivery from openDelivery
+   * @param {number[]} booked price of each booked piece in cents
+   * @param {number} sent shipping of the goods receipt in euros
+   * @returns {number} euros
+   */
+  function shippingShare(delivery, booked, sent) {
+    // nothing of the order is booked: it stays as it is, the receipt keeps its own shipping
+    if (!delivery.pieces.size) return sent;
+    // a part was booked since this receipt was loaded: its shipping field is out of date
+    const open = Math.round((delivery.moved ? parseMoney(delivery.draft.shipping) || 0 : sent) * CENTS);
+    const rest = restLines(delivery.lines, delivery.pieces).flatMap(lineCents);
+    const paid = rest.length ? shippingShares([...booked, ...rest], open).slice(0, booked.length).reduce((sum, c) => sum + c, 0) : open;
+    delivery.left = (open - paid) / CENTS;
+    return paid / CENTS;
+  }
+
   /**
    * The entry a goods receipt comes from, checked against what is still open.
    * @param {Line} body goods receipt with incoming_id
-   * @returns {{ id: number, draft: Line, lines: Line[], pieces: Map<string, number> }|null} null without incoming_id
+   * @returns {{ id: number, draft: Line, lines: Line[], pieces: Map<string, number>, moved: boolean, left: number,
+   *   share: (booked: number[], sent: number) => number }|null} null without incoming_id
    * @throws {HttpError} 409 if the entry is gone, or (unless allow_duplicate) more is booked than is open
    */
   function openDelivery(body) {
     const id = Number(body.incoming_id);
     if (!id) return null;
     const row = getRow('incoming', id) || entryFormerly(id);
-    if (!row) throw new HttpError(409, 'Diese Lieferung ist schon gebucht oder nicht mehr im Zulauf.');
+    if (!row) throw new HttpError(409, 'Diese Lieferung ist schon gebucht oder nicht mehr unter „Unterwegs“.');
     let draft = /** @type {Line} */ ({});
     try { draft = JSON.parse(row.draft) || {}; } catch { /* broken draft: nothing to compare with */ }
     const lines = withLineIds(Array.isArray(draft.items) ? draft.items : []);
     const pieces = bookedPieces(Array.isArray(body.items) ? body.items : []);
     if (lines.length && !body.allow_duplicate) refuseOver(lines, pieces);
-    return { id: row.id, draft, lines, pieces };
+    const delivery = { id: row.id, draft, lines, pieces, moved: row.id !== id, left: 0,
+      share: (/** @type {number[]} */ booked, /** @type {number} */ sent) => shippingShare(delivery, booked, sent) };
+    return delivery;
   }
 
   /** The entry that holds the rest of this one (it moved when a part was booked). @param {number} id @returns {DbRow|undefined} */
@@ -103,17 +136,18 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
   }
 
   /**
-   * Take the booked pieces off the entry; an empty entry goes, the shipping counts as paid for the rest.
-   * @param {NonNullable<ReturnType<typeof openDelivery>>} delivery from openDelivery
+   * Take the booked pieces off the entry; an empty entry goes, the shipping not paid yet stays with the rest.
+   * @param {NonNullable<ReturnType<typeof openDelivery>>} delivery from openDelivery, after its share was taken
    * @returns {{ id: number, rest: number }} pieces still on the way
    */
-  function settleDelivery({ id, draft, lines, pieces }) {
+  function settleDelivery({ id, draft, lines, pieces, left }) {
     /** Pieces of the lines. */
     const count = (/** @type {Line[]} */ list) => list.reduce((n, line) => n + itemQuantity(line.qty), 0);
     // lines the app cannot name (an old draft, or only new lines) leave the order as it is
     if (lines.length && !pieces.size) return { id, rest: count(lines) };
-    const rest = lines.flatMap((line) => restOfLine(line, pieces.get(line.line_id) || 0));
-    if (rest.length) return { id: moveRest(id, { ...draft, items: rest, shipping: '', shipping_done: true }), rest: count(rest) };
+    const rest = restLines(lines, pieces), shipping = left ? left.toFixed(2).replace('.', ',') : '';
+    // shipping_done: a part is booked, so its order number is too
+    if (rest.length) return { id: moveRest(id, { ...draft, items: rest, shipping, shipping_done: true }), rest: count(rest) };
     db.prepare('DELETE FROM incoming WHERE id = ?').run(id);
     return { id, rest: 0 };
   }

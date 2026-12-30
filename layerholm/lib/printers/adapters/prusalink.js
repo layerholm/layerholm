@@ -24,10 +24,10 @@ function stateError(printerState) {
 
 /**
  * PrusaLink connection (read only) with polling loop, file fetch and camera image.
- * @param {{ getConfig: () => object, onReport?: Function, getSpool?: Function, log?: Console }} deps
+ * @param {{ getConfig: () => object, onReport?: Function, getSpool?: Function, feat?: (name: string) => boolean, log?: Console }} deps
  * @returns {object} Connection (start, stop, restart, live, raw, fetchFile, snapshot)
  */
-export function createPrusaLink({ getConfig, onReport, getSpool, log = console }) {
+export function createPrusaLink({ getConfig, onReport, getSpool, feat, log = console }) {
   const base = () => baseUrl(getConfig().ip, PRINTER_TYPES.prusalink.port);
   const http = httpClient(base, () => { const c = getConfig(); return c.login ? { user: c.login, pass: c.code } : { apiKey: c.code }; });
   let job = null, jobAt = 0;
@@ -79,7 +79,7 @@ export function createPrusaLink({ getConfig, onReport, getSpool, log = console }
       // only an address on the printer itself (relative or same host), otherwise the app would detour via the network
       if (!isOnPrinter(new URL(dl, `${base()}/`).toString(), base())) throw new Error('Druckdatei: Adresse liegt nicht am Drucker');
       const r = await http.request(dl, { raw: true, timeout: 10 * 60 * 1000, accept: '*/*' });
-      return downloadSlim(r, f.display_name || f.name, dir);
+      return downloadSlim(r, f.display_name || f.name, dir, { waste: feat?.('waste') });
     },
     /**
      * Fetches a camera image from PrusaLink (204 = no camera set up).

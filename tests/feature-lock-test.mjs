@@ -15,7 +15,7 @@ const AREAS = [
   ['GET', 'humidity'], ['GET', 'partial-spools'], ['POST', 'partial-spools'], ['GET', 'calib'], ['GET', 'calib/k'], ['GET', 'parts'],
   ['GET', 'planned'], ['GET', 'planned/count'], ['GET', 'power/stats'], ['GET', 'power/config'],
   ['GET', 'stocktaking'], ['GET', 'stocktaking/missing'], ['GET', 'insights'], ['GET', 'review'], ['GET', 'monthreview'], ['GET', 'badges'], ['GET', 'maintenance'],
-  ['GET', 'diagnosis/1'], ['GET', 'diagnosis/1/file'], ['GET', 'accessories'],
+  ['GET', 'diagnosis/1'], ['GET', 'diagnosis/1/file'], ['GET', 'accessories'], ['GET', 'products'],
   // For friends and acquaintances (lib/guests/friends.js)
   ['GET', 'what-costs/options'], ['GET', 'overhead_contributions'], ['GET', 'glance'],
   // Clean up data with selection: only the file list (storage/dateien); storage status always stays available
@@ -78,6 +78,12 @@ try {
   await toggle({ spare_parts: false, dryer: true });
   ok(!locked(await api('GET', 'power/config')), 'nur Trockner an: GET power/config erreichbar (Dose zuordnen)');
   ok(locked(await api('GET', 'power/stats')), 'nur Trockner an: GET power/stats gesperrt (Auswertung gehört zu Strom)');
+  // reading values from Home Assistant needs its access, and the form with the access saves through power/config
+  for (const key of ['printer_sensors', 'humidity']) {
+    await toggle({ ...all(false), [key]: true });
+    ok(!locked(await api('PUT', 'power/config', {})), `nur ${key} an: Zugang zu Home Assistant speicherbar`);
+    ok(locked(await api('GET', 'power/stats')), `nur ${key} an: Auswertung bleibt gesperrt`);
+  }
   await toggle({ dryer: false, wishes: true });
   ok(locked(await api('GET', 'library')), 'nur Wünsche an: GET library gesperrt');
   ok(!locked(await api('GET', 'library/1/thumb')), 'nur Wünsche an: Vorschaubild eines Modells nicht gesperrt (Bild am Wunsch)');

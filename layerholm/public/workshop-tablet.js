@@ -41,7 +41,7 @@ async function tabletWakeOn() {
 document.addEventListener('visibilitychange', () => { if (document.documentElement.dataset.tablet) tabletWakeOn(); });
 // Tabs in the tablet: you always stay in the tablet; the normal app is only reachable via the whole-app button
 // The compartments tab is only the placeholder: renderTablet substitutes AMS, CFS or compartments (termsCompartments)
-const TABLET_TABS = [['printer', '🖨 Drucker'], ['queue', '📋 Warteschlange', 'queue'], ['ams', '🧩 Fächer']];
+const TABLET_TABS = [['printer', 'Drucker'], ['queue', 'Warteschlange', 'queue'], ['ams', 'Fächer']];
 let tabletTab = 'printer';
 const TABLET_REFRESH_MS = 10000;
 const TABLET_CAM_FRAME_MS = 60000;       // fetch the camera image at most once per minute (the H2C camera is sensitive)
@@ -66,12 +66,12 @@ function tabletChooseTab(tabs, qs) {
  */
 function tabletHeaderHtml(tabs) {
   const tabButtons = tabs.map(([key, label]) => `<button type="button" role="tab" data-tt="${key}" class="${key === tabletTab ? 'on' : ''}">${label}</button>`).join('');
-  const cameraButton = tabletTab === 'printer' ? `<button type="button" class="btn" id="tab-cam">📷 Kamera ${tabletCam ? 'aus' : 'an'}</button>` : '';
-  const logoutButton = me ? `<button type="button" class="btn" id="tab-logout" title="Angemeldet als ${esc(me.name)}">⎋ Abmelden</button>` : '';
+  const cameraButton = tabletTab === 'printer' ? `<button type="button" class="btn" id="tab-cam">${iconHtml('camera')} Kamera ${tabletCam ? 'aus' : 'an'}</button>` : '';
+  const logoutButton = me ? `<button type="button" class="btn" id="tab-logout" title="Angemeldet als ${esc(me.name)}">${iconHtml('logout')} Abmelden</button>` : '';
   return `<div class="tab-top"><span class="tab-clock" id="tab-clock"></span>
       <div class="seg tab-tabs" role="tablist">${tabButtons}</div>
-      <span class="btn-row">${routeOff('print') ? '' : '<a class="btn" href="#print">➕ Druck erfassen</a>'}${
-        cameraButton}<button type="button" class="btn" id="tab-full">⛶ Vollbild</button>
+      <span class="btn-row">${routeOff('print') ? '' : '<a class="btn" href="#print">' + iconHtml('plus') + ' Druck erfassen</a>'}${
+        cameraButton}<button type="button" class="btn" id="tab-full">Vollbild</button>
         <a class="btn" href="#stock" title="Werkstatt-Tablet verlassen">Ganze App</a>${logoutButton}</span></div>
     <div id="tab-body"><div class="empty">Lädt …</div></div>`;
 }
@@ -132,7 +132,7 @@ async function renderTablet(qs) {
   clearInterval(tabletTimer); // old timer gone immediately, not only after the awaits
   routerSetTitle('Werkstatt'); routerSetTopinfo('');
   document.documentElement.dataset.tablet = '1';
-  const tabs = TABLET_TABS.filter(([, , feature]) => !feature || feat(feature)).map(([k, l, f]) => [k, k === 'ams' ? `🧩 ${termsCompartments()}` : l, f]);
+  const tabs = TABLET_TABS.filter(([, , feature]) => !feature || feat(feature)).map(([k, l, f]) => [k, k === 'ams' ? termsCompartments() : l, f]);
   tabletChooseTab(tabs, qs);
   view.innerHTML = tabletHeaderHtml(tabs);
   tabletClock(); // the time takes a row of its own on a phone: filled in later it would push the tabs down
@@ -156,14 +156,19 @@ const tabletClock = () => {
  */
 async function tabletPrinters(box) {
   tabletClock();
-  // without a printer list or plates: the tablet shows a no-printers message or tiles without plate selection instead of failing entirely
-  const [printers, plates] = await Promise.all([feat('printer_link') ? api('GET', 'printer/list').catch(() => []) : [], api('GET', 'plates').catch(() => [])]);
+  // without a printer list or plates: the tablet says so or shows tiles without plate selection instead of failing entirely
+  const [found, plates, units] = await Promise.all([feat('printer_link') ? api('GET', 'printer/list').catch(() => null) : [], api('GET', 'plates').catch(() => []), // null: says so
+    api('GET', 'ams').catch(() => [])]); // without them the drawing shows the estimate of the AMS
+  const printers = printersReal(found), mainId = (printers.find((p) => p.main) || {}).id;
+  // each printer's own units: the drawing shows the remainder of the app
+  for (const p of printers) p.units = units.filter((u) => printers.length < 2 || (u.printer_id ?? mainId) === p.id);
   // a printer without a response simply shows no live data – the other tiles should still appear
   const lives = await Promise.all(printers.map((p) => api('GET', `printer/live?id=${p.id}`).catch(() => null))); // s. o.
   if (!document.contains(box)) return;
   await pointerFree();
   box.innerHTML = `<div class="tab-pgrid">${printers.map((p, i) => tabletPrinterTileHtml(p, lives[i], plates)).join('')
-    || '<div class="card card-pad muted">Keine Drucker eingerichtet.</div>'}</div>`;
+    || `<div class="card card-pad muted">${found ? 'Keine Drucker eingerichtet.' : 'Die Drucker konnten nicht geladen werden.'}</div>`}</div>`;
+  pnoteWire(box, () => tabletPrinters(box));
   $$('[data-tpid]', box).forEach((el) => {
     /** Open the printer large. */
     const open = () => {
@@ -189,7 +194,7 @@ function tabletCamHtml(p, live) {
   if (!tabletCam) return '';
   if (Date.now() - tabletCamStart > TABLET_CAM_MAX_MS) {
     tabletCam = false; tabletCamClear();
-    const button = document.getElementById('tab-cam'); if (button) button.textContent = '📷 Kamera an';
+    const button = document.getElementById('tab-cam'); if (button) button.innerHTML = `${iconHtml('camera')} Kamera an`;
     return '';
   }
   const state = live && /** @type {any} */ (live).printer ? /** @type {any} */ (live).printer.state : '';
@@ -218,43 +223,44 @@ async function tabletCamLoad(pid, frame) {
 }
 /**
  * Tile of a printer: live view or short info, plus defect hint and camera image.
- * @param {Printer & { connected?: boolean, silent?: boolean, defect?: boolean, locked?: PlockInfo|null }} p
+ * @param {Printer & { connected?: boolean, silent?: boolean, defect?: boolean, locked?: PlockInfo|null, units?: AmsUnitWithSlots[], memo?: PnoteMemo|null }} p
  * @param {PrinterLive|null} live
  * @param {BuildPlate[]} plates build plates
  * @returns {string} HTML
  */
 function tabletPrinterTileHtml(p, live, plates) {
-  const liveHtml = live && live.enabled ? printerHtml(live, plates, { compact: true }) : '';
+  const liveHtml = live && live.enabled ? printerHtml(live, plates, { compact: true, units: p.units }) : '';
   const defectNotice = p.defect ? '<div class="notice warn" data-css="margin:0 0 6px;cursor:default">🔴 Defekt gemeldet, siehe Reparaturen</div>' : '';
   const lockNotice = p.locked ? `<div class="notice warn" data-css="margin:0 0 6px;cursor:default">${plockBadgeHtml(p.locked)}</div>` : '';
   const link = p.silent ? 'keine Daten, Seriennummer prüfen' : p.connected ? 'verbunden' : 'nicht verbunden';
   const fallback = `<div class="card card-pad"><b>${esc(p.name)}</b><div class="muted small">${link}</div></div>`;
   // timestamp in the address so the browser does not take the camera image from its cache
   const camera = tabletCamHtml(p, live);
-  return `<div class="tab-ptile" data-tpid="${p.id}" role="button" tabindex="0">${defectNotice}${lockNotice}${liveHtml || fallback}
-      ${camera}</div>`;
+  return `<div class="tab-ptile" data-tpid="${p.id}" role="button" tabindex="0">${defectNotice}${lockNotice}${pnoteTileHtml(p, !!p.memo)}${liveHtml || fallback}
+      ${p.memo ? '' : pnoteMemoHtml(p.id, null, { edit: true })}${psenseBoxHtml(p.id)}${camera}</div>`;
 }
 /**
  * Show the printer large in a dialog over the tablet.
- * @param {Printer} printer
+ * @param {Printer & { units?: AmsUnitWithSlots[] }} printer
  * @param {PrinterLive|null} live
  * @param {BuildPlate[]} plates build plates
  * @returns {void}
  */
 function tabletOpenPrinter(printer, live, plates) {
-  const liveHtml = live && live.enabled ? printerHtml(live, plates, { compact: true }) : '<div class="muted">Keine Live-Daten.</div>';
-  formOpenModal({ title: printer.name, submitLabel: 'Schließen', cancelLabel: 'Zurück', onSubmit() {}, body: `<div class="tab-big-live">${liveHtml}</div>` });
+  const liveHtml = live && live.enabled ? printerHtml(live, plates, { compact: true, units: printer.units }) : '<div class="muted">Keine Live-Daten.</div>';
+  const body = `<div class="tab-big-live">${liveHtml}${psenseBoxHtml(printer.id)}</div>`;
+  formOpenModal({ title: printer.name, submitLabel: 'Schließen', cancelLabel: 'Zurück', onSubmit() {}, body });
 }
 /** AMS: slots with color, material and remainder @param {HTMLElement} box @returns {Promise<void>} */
 async function tabletAms(box) {
   tabletClock();
-  const spools = await api('GET', 'spools?ams=1').catch(() => []); // without a response: shows no spools in the AMS, the next tick tries again
-  const inAms = spools.filter((s) => s.ams_unit_id && s.status !== 'empty');
+  const spools = await api('GET', 'spools?ams=1').catch(() => null); // without a response: says so, the next tick tries again
+  const inAms = (spools || []).filter((s) => s.ams_unit_id && s.status !== 'empty');
   const units = (state.amsUnits || []).filter((u) => inAms.some((s) => s.ams_unit_id === u.id));
   if (!document.contains(box)) return;
   await pointerFree();
   box.innerHTML = units.length ? `<div class="tab-grid">${units.map((u) => tabletAmsUnitHtml(u, inAms)).join('')}</div>`
-    : '<div class="empty">Keine Rollen ' + terms('in einer Mehrfarb-Einheit') + ' eingetragen.</div>';
+    : `<div class="empty">${spools ? `Keine Rollen ${terms('in einer Mehrfarb-Einheit')} eingetragen.` : 'Die Rollen konnten nicht geladen werden.'}</div>`;
 }
 /**
  * One slot: color, material and remainder of the spool.

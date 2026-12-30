@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
+import { createProductTables } from '../../layerholm/lib/inventory/product-tables.js';
 import { createTablesAccess } from '../../layerholm/lib/db/tables.js';
 import { createTrash } from '../../layerholm/lib/db/trash.js';
 import { nameKeyRegister } from '../../layerholm/lib/util/name-key.js';
@@ -40,7 +41,7 @@ function parts(db, dir) {
   const transaction = (fn) => allOrNothing(db, fn);
   const core = /** @type {any} */ ({ ...access, ctx: access, HttpError, db, DATA_DIR: dir, PRINTFILES_DIR: '.', transaction,
     trash: createTrash({ db, HttpError, transaction }), round2: (n) => Math.round(n * 100) / 100, today: () => TODAY, safeName: (n) => n,
-    effRemaining, spoolLabel: (s) => `${s.material} ${s.color}`, computeCost: noCost, onSpoolRevived: idle, onSpoolEmptiedAgain: idle,
+    effRemaining, spoolLabel: (s) => `${s.material} ${s.color}`, computeCost: noCost, onSpoolRevived: idle, onSpoolEmptiedAgain: idle, getSettings: () => ({}),
     costRates: () => ({ depreciation_per_h: 0, power_per_h: 0, consumables_per_h: 0, markup_pct: 0 }) });
   createConsumptionLog(core);
   core.late = { stockTick: idle, queueArchive: idle, applyBackupSplit: createFallbackRole({ ...core, costsNewCompute: idle, jobEvent: idle }).applyBackupSplit };
@@ -65,7 +66,8 @@ function create(left) {
   const dir = tempDir('lh-jobuse-'), file = path.join(dir, 'a.db'), db = new DatabaseSync(file);
   dirs.push(dir);
   setupSchema(db);
-  db.prepare('UPDATE printers SET ip = ?').run(DEVICE);
+  createProductTables(db); // as the start of the app does: deleting a print recalculates the stock bookings
+  db.prepare("INSERT INTO printers (name, ip) VALUES ('P1S', ?)").run(DEVICE);
   for (const id of [1, 2]) {
     db.prepare(`INSERT INTO spools (id, manufacturer, material, color, color_hex, weight_g, remaining_g, status, price)
       VALUES (?, 'Acme', 'PLA', 'Rot', '#ff0000', 1000, ?, 'opened', 20)`).run(id, id === 1 ? left : 1000);
@@ -102,7 +104,7 @@ export function startApp(left = 1000) {
   /** Remainder of a spool. */
   const remaining = (spool = 1) => Number(run.app.core.getRow('spools', spool).remaining_g);
   return {
-    remaining, restart: run.restart, close: run.close, db: () => run.db,
+    remaining, restart: run.restart, close: run.close, db: () => run.db, core: () => run.app.core,
     report: (grams, spool = 1) => send(run.app.api, grams, spool),
     /** Book the job with what its file says. */
     book(grams) { print = run.app.core.savePrint({ name: 'Vase', job_id: 1, items: [{ spool_id: 1, grams }] }).id; },

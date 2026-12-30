@@ -38,7 +38,7 @@ function coreForTest(settings) {
 
 const WITHOUT_EXTRA_COSTS = { power_price: 0, consumables_default_per_h: 0, failure_markup_pct: 0 };
 
-test('Falle: der angelegte Standard-Drucker hat Preis 0 → keine Abschreibung', () => {
+test('Falle: ohne Drucker gibt es keinen Preis → keine Abschreibung', () => {
   const core = coreForTest(WITHOUT_EXTRA_COSTS);
   const r = core.computeCost({ duration_s: 7200, items: [] });
   assert.equal(r.depreciation, 0);
@@ -46,7 +46,7 @@ test('Falle: der angelegte Standard-Drucker hat Preis 0 → keine Abschreibung',
 
 test('Material und Abschreibung eines zweistündigen Drucks', () => {
   const core = coreForTest(WITHOUT_EXTRA_COSTS);
-  core.db.prepare('UPDATE printers SET price = 500, lifetime_hours = 5000').run(); // 500 € / 5000 h = 0,10 €/h
+  core.db.prepare("INSERT INTO printers (name, price, lifetime_hours) VALUES ('P1S', 500, 5000)").run(); // 500 € / 5000 h = 0,10 €/h
   const spool = core.db.prepare("INSERT INTO spools (manufacturer, material, color, price, weight_g, status) VALUES ('Test', 'PLA', 'Rot', 20, 1000, 'new')")
     .run().lastInsertRowid;
   const r = core.computeCost({ duration_s: 7200, items: [{ spool_id: Number(spool), grams: 50 }] });

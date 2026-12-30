@@ -5,10 +5,14 @@
  */
 // Prefix: qr – global names in this file are named qr… or QR_… (tools/global-names.mjs checks this)
 
-/** Base of the links for QR codes and NFC (settings › stock › QR codes and NFC), otherwise the current address @returns {string} */
+/**
+ * Base of the links for QR codes and NFC (settings › stock › QR codes and NFC), otherwise the current address. Small letters for text, clipboard
+ * and chip; the server turns the address into capitals only inside the QR code (smaller modules, art A6).
+ * @returns {string}
+ */
 function qrBase() {
   const s = (typeof state === 'object' && state.settings && state.settings.qr_base) || '';
-  return String(s || location.origin).replace(/(?<!\/)\/+$/, '').toUpperCase();
+  return String(s || location.origin).replace(/(?<!\/)\/+$/, '').toLowerCase();
 }
 
 /**
@@ -17,7 +21,7 @@ function qrBase() {
  */
 function qrBaseHintHtml() {
   const base = qrBase();
-  const local = /^HTTPS?:\/\/([^/]*\.)?(LOCALHOST|127(\.\d+){3}|\[::1\])(:\d+)?(\/|$)/.test(base);
+  const local = /^https?:\/\/([^/]*\.)?(localhost|127(\.\d+){3}|\[::1\])(:\d+)?(\/|$)/i.test(base);
   return `<p class="small" id="qr-base-info" data-css="margin:10px 0 0">Die Codes führen zu <code>${esc(base)}</code>. ${
     jumpLinkHtml('Adresse ändern', 'stock', 'qr-base')}</p>${local ? '<p class="notice warn" id="qr-base-local">Diese Adresse öffnet nur dieser Rechner. ' +
     'Ein Handy findet die App damit nicht. Trag vor dem Drucken die Adresse ein, unter der die App im Netz erreichbar ist.</p>' : ''}`;
@@ -179,9 +183,10 @@ function qrCapsReprintHtml(info) {
  */
 function qrCapsCandidateHtml(s, hotList) {
   const hot = stockHotDry(s.material, hotList);
-  return `<label class="item check">${dot(s.color, 'sm', s.color_hex)}<input type="checkbox" name="s${s.id}"${hot ? ' data-hot' : ''}> <span class="grow">${
-    esc(stockSpoolTitle(s))}${hot ? ' 🔥' : ''}
-    <div class="line2">${esc([SPOOL_STATUS[s.status], s.location, hot ? 'braucht hitzefesten Deckel' : ''].filter(Boolean).join(' · '))}</div></span></label>`;
+  return `<label class="item check" data-lid="${s.id}">${dot(s.color, 'sm', s.color_hex)}<input type="checkbox" name="s${s.id}"${
+    hot ? ' data-hot' : ''}> <span class="grow">${esc(stockSpoolTitle(s))}${hot ? ` ${iconHtml('flame')}` : ''}
+    <div class="line2">${esc([`Nr. ${s.id}`, SPOOL_STATUS[s.status], stockPlaceName(s),
+      hot ? 'braucht hitzefesten Deckel' : ''].filter(Boolean).join(' · '))}</div></span></label>`;
 }
 /**
  * New lids section: count, heat-resistant and spools that get a lid right away.
@@ -194,12 +199,16 @@ function qrCapsNewHtml(info, cand) {
       <div class="form-grid">
         <label class="field">Anzahl neue Deckel<input type="number" inputmode="numeric" name="count" min="1" max="16" value="4"></label>
         <div class="field muted small" data-css="justify-content:end">Angehakte Rollen bekommen gleich einen Deckel; der Rest bleibt frei zum Zuordnen per Scan.</div>
-        <label class="check full"><input type="checkbox" name="heat"> 🔥 Hitzefest: eigene Nummern ab 901, für Rollen, die du heiß trocknest (${esc(info.hot_dry_materials
+        <label class="check full"><input type="checkbox" name="heat"> ${iconHtml('flame')} Hitzefest: eigene Nummern ab 901, für Rollen, die du heiß trocknest (${
+          esc(info.hot_dry_materials
           || 'ASA, PC, PA …')}). In ASA oder PC drucken.</label>
         <div class="full info-box small warn-txt" id="lid-hotwarn" hidden>Eine angehakte Rolle braucht einen hitzefesten Deckel. Ein normaler
           Deckel verzieht sich beim Trocknen. <button type="button" class="btn sm" id="lid-hotfix">Hitzefeste Deckel nehmen</button></div>
       </div>
-      <div class="card" data-css="max-height:34vh;overflow:auto;margin-top:8px">${cand.map((s) => qrCapsCandidateHtml(s, info.hot_dry_materials)).join('')
+      ${cand.length >= SETTINGS_LIST_SEARCH_FROM ? `<input type="search" id="lid-q" placeholder="Rolle suchen: Farbe, Hersteller, Ort, Nummer" autocomplete="off"
+        aria-label="Rolle suchen">` : ''}
+      <div class="card" data-css="max-height:34vh;overflow:auto;margin-top:8px"><div class="empty" id="lid-none" hidden>Keine passende Rolle</div>${
+        cand.map((s) => qrCapsCandidateHtml(s, info.hot_dry_materials)).join('')
         || '<div class="empty">Alle Rollen haben schon einen Deckel</div>'}</div>
       </div>`;
 }
@@ -244,6 +253,7 @@ function qrCapsCompartmentHtml() {
         die App legt die Fächer als Unterorte an und ordnet sie den Etiketten zu)</small>
         <select name="stock"><option value="">nicht anlegen (nur Etiketten)</option>${locTree().map(({ l, depth }) =>
           `<option value="${esc(l.name)}">${'  '.repeat(depth)}${esc(l.name)}</option>`).join('')}</select></label>
+      <p class="full small warn-txt" id="qr-unit-note" role="status" hidden></p>
       <div id="qr-printed"></div>`;
 }
 /**
@@ -258,7 +268,7 @@ function qrCapsModalBody(info, cand) {
       <div data-qbox="lid"${qrUi.tab === 'lid' ? '' : ' hidden'}>${qrCapsLidHtml(info, cand)}</div>
       <div data-qbox="compartment"${qrUi.tab === 'compartment' ? '' : ' hidden'}>${qrCapsCompartmentHtml()}</div>
       <label class="check" data-css="margin-top:10px"><input type="checkbox" name="nfcpocket"${feat('nfc')
-        ? ' checked' : ''}> 📶 Mit Aussparung für NFC-Aufkleber (Ø 25 mm): Deckel innen, Fach-Clips hinten (Clips dann 30 mm breit)</label>
+        ? ' checked' : ''}> ${iconHtml('nfc')} Mit Aussparung für NFC-Aufkleber (Ø 25 mm): Deckel innen, Fach-Clips hinten (Clips dann 30 mm breit)</label>
       ${qrBaseHintHtml()}
       <p class="muted small" data-css="margin:10px 0 0">Druck: Code-Seite liegt auf dem Bett · Filament 1 = Weiß, Filament 2 = Schwarz.</p>`;
 }
@@ -305,6 +315,10 @@ function qrCompartmentInputProblem(codes, nfcQ) {
   if (qrUi.mount === 'own' && !qrCurClip()) return 'Lade zuerst einen Clip hoch';
   return null;
 }
+/** The typed compartment codes. @param {string} text @returns {string[]} */
+const qrCompartmentCodes = (text) => String(text || '').split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean);
+/** Names the compartments get when they are created in a shelf (none without one). @param {string} stock @param {string[]} codes @returns {string[]} */
+const qrCompartmentNames = (stock, codes) => (stock ? codes.map((c) => `${stock} Fach ${c.toUpperCase()}`) : []);
 /** Warning when the shelf now holds more than it has room for (nothing is refused). @param {string} stock @returns {string} '' = fits */
 function qrOverfullText(stock) {
   const { used, cap } = locUsage(stock);
@@ -322,9 +336,10 @@ async function qrDownloadCompartmentLabels(d, nfcQ) {
     toast(`${await downloadFile(`/api/labels/compartment.3mf?mount=${qrUi.mount}&test=1${qrMountQuery()}`)} heruntergeladen`);
     return;
   }
-  const codes = String(d.codes || '').split(/[\s,;]+/).map((c) => c.trim()).filter(Boolean);
+  const codes = qrCompartmentCodes(d.codes);
   const problem = qrCompartmentInputProblem(codes, nfcQ);
   if (problem) { toast(problem); return false; }
+  if (!await locationsUnitConfirmed(qrCompartmentNames(d.stock, codes))) return false;
   store.set('qrUi', qrUi);
   let created = '';
   if (d.stock) {
@@ -348,7 +363,7 @@ async function qrRfidRow(codes) {
   const m = nfcModal('RFID zuordnen', '<div id="rf-txt" class="empty" data-css="padding:24px 0"></div><div id="rf-err" class="small warn-txt" role="alert"></div>');
   const already = new Set();
   for (let i = 0; i < codes.length;) {
-    $('#rf-txt').innerHTML = `📶 Fach <b>${esc(codes[i])}</b> (${i + 1} von ${codes.length}): Handy an den Chip halten …`;
+    $('#rf-txt').innerHTML = `Fach <b>${esc(codes[i])}</b> (${i + 1} von ${codes.length}): Handy an den Chip halten …`;
     const step = await qrRfidStep(codes[i], already, m.signal);
     if (step < 0) return;
     i += step;
@@ -467,6 +482,17 @@ function qrWireCapsCount(m) {
   }));
 }
 
+/** The search over the spools; ticked ones stay in sight, so nobody prints a lid unseen. @param {HTMLElement} m the window @param {Spool[]} cand @returns {void} */
+function qrWireCapsSearch(m, cand) {
+  const field = $('#lid-q', m), byId = new Map(cand.map((s) => [String(s.id), s]));
+  field?.addEventListener('input', () => {
+    const rows = $$('[data-lid]', m);
+    for (const row of rows) row.hidden = !spoolPickHit(byId.get(row.dataset.lid), /** @type {HTMLInputElement} */ (field).value) && !inputEl('input', row).checked;
+    $('#lid-none', m).hidden = rows.some((row) => !row.hidden);
+  });
+  // Enter belongs to the search here, not to the window
+  field?.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.preventDefault(); });
+}
 /** A ticked spool needs a heat-resistant lid but normal ones are chosen: say so, the button switches. @param {HTMLElement} m the window @returns {void} */
 function qrWireCapsHot(m) {
   const heat = inputEl('input[name=heat]', m);
@@ -478,7 +504,12 @@ function qrWireCapsHot(m) {
 
 /* ---------- Print QR codes: handling of the bins tab ---------- */
 /** Bins from the text field, upper-cased. @param {HTMLTextAreaElement} ta @returns {string[]} */
-const qrCompartmentCodesOf = (ta) => String(ta.value || '').split(/[\s,;]+/).map((c) => c.trim().toUpperCase()).filter(Boolean);
+const qrCompartmentCodesOf = (ta) => qrCompartmentCodes(ta.value).map((c) => c.toUpperCase());
+/** Fill the bins field from the app and tell those who watch it. @param {HTMLTextAreaElement} ta @param {string} text */
+function qrSetCompartmentText(ta, text) {
+  ta.value = text;
+  ta.dispatchEvent(new Event('change'));
+}
 /**
  * Storage location options (indented by level), the automatic option first.
  * @param {string|null} cur selected storage location
@@ -527,7 +558,7 @@ function qrDrawCompartmentPrinted(ctx) {
     const codes = qrCompartmentCodesOf(ta);
     const i = codes.indexOf(b.dataset.pcode);
     if (i >= 0) codes.splice(i, 1); else codes.push(b.dataset.pcode);
-    ta.value = codes.join(', ');
+    qrSetCompartmentText(ta, codes.join(', '));
     qrDrawCompartmentPrinted(ctx); qrDrawCompartmentPreview(ctx);
   }));
 }
@@ -579,7 +610,7 @@ function qrDrawCompartmentGenerator(ctx) {
   $('#g-go', m).addEventListener('click', () => {
     const codes = qrCompartmentGeneratedCodes(m, isRegal, pre);
     if (!codes.length) { toast('Nichts eingetragen: „von“ darf nicht größer sein als „bis“'); return; }
-    ta.value = codes.join(', ');
+    qrSetCompartmentText(ta, codes.join(', '));
     qrDrawCompartmentPreview(ctx); qrDrawCompartmentPrinted(ctx);
   });
 }
@@ -629,7 +660,8 @@ function qrClipFaceChipHtml(fc, c, nd) {
 function qrClipOptionsHtml() {
   const nd = qrClipUi.needs, c = qrCurClip();
   if (!qrClipUi.list) return '<div class="full muted small">Lädt …</div>';
-  return `<div class="full info-box small" data-css="display:block">📐 <b>Der Clip braucht</b> eine <b>ebene, flache Fläche</b> von mindestens <b>${varietyDecimalDe(
+  return `<div class="full info-box small" data-css="display:block">${iconHtml('scaling')} <b>Der Clip braucht</b> eine <b>ebene, flache Fläche</b> von mindestens <b>${
+    varietyDecimalDe(
     nd.qr)} × ${varietyDecimalDe(nd.qr)} mm</b> für den QR-Code, mit Fachnummer darunter <b>${varietyDecimalDe(nd.withText)} × ${varietyDecimalDe(
       nd.withText)} mm</b>` +
         `. Gewölbte Flächen gehen nicht. Die App setzt den Code 0,6 mm tief als Farbeinlage ein, dort braucht der Clip mindestens so viel Material. Datei in Millimetern, STL, ` +
@@ -638,11 +670,11 @@ function qrClipOptionsHtml() {
             `Eine kürzere Adresse braucht weniger Platz.</span></div>
       <label class="field">Clip<select id="qo-clip">${qrClipUi.list.length ? qrClipUi.list.map((x) => `<option value="${x.id}"${x.id === qrClipUi.sel ? ' selected' : ''}>${esc(
         x.name)} (${x.size.map((v) => Math.round(v)).join(' × ')} mm)</option>`).join('') : '<option value="">noch keiner</option>'}</select></label>
-      <div class="field" data-css="justify-content:end"><button type="button" class="btn sm" id="qo-up">⬆ Clip hochladen …</button>` +
+      <div class="field" data-css="justify-content:end"><button type="button" class="btn sm" id="qo-up">${iconHtml('upload')} Clip hochladen …</button>` +
         `<input type="file" id="qo-file" accept=".stl,.3mf,.obj" hidden></div>
       ${c ? `<div class="full"><div class="small muted" data-css="margin-bottom:4px">Fläche für den Code (größte zuerst):</div><div class="chips wrap">${c.faces.map((fc) =>
         qrClipFaceChipHtml(fc, c, nd)).join('')}</div></div>
-      <div class="full row" data-css="gap:8px"><button type="button" class="btn sm" id="qo-cdel">🗑 Diesen Clip löschen</button></div>` : ''}`;
+      <div class="full row" data-css="gap:8px"><button type="button" class="btn sm" id="qo-cdel">${iconHtml('trash')} Diesen Clip löschen</button></div>` : ''}`;
 }
 /**
  * Upload the clip file; the server finds the flat faces
@@ -838,7 +870,7 @@ function qrWireCapsCompartment(ctx) {
     qrUi.mount = b.dataset.qm;
     $$('[data-qm]', m).forEach((x) => x.classList.toggle('on', x === b));
     $('#qr-mhint', m).innerHTML = qrMountHintHtml(qrUi.mount);
-    ta.value = '';
+    qrSetCompartmentText(ta, '');
     qrDrawMountOptions(ctx);
     qrDrawCompartmentGenerator(ctx);
     qrDrawCompartmentPreview(ctx);
@@ -848,14 +880,19 @@ function qrWireCapsCompartment(ctx) {
   if (qrUi.mount === 'own' && !feat('custom_clip')) qrUi.mount = 'strut';
   qrDrawMountOptions(ctx);
   if (qrUi.mount === 'own') qrLoadClips(ctx);
+  qrWireUnitNote(ctx);
   let timer = null;
   ta.addEventListener('input', () => {
     clearTimeout(timer);
     timer = setTimeout(() => { qrDrawCompartmentPreview(ctx); qrDrawCompartmentPrinted(ctx); }, QR_INPUT_DEBOUNCE_MS);
   });
   qrDrawCompartmentGenerator(ctx);
-  qrDrawCompartmentPreview(ctx);
-  qrDrawCompartmentPrinted(ctx);
+  qrDrawCompartmentPreview(ctx); qrDrawCompartmentPrinted(ctx);
+}
+/** Note below „Fächer gleich anlegen in“ while the compartments would be named after a multi-color unit. @param {AppCapsCtx} ctx */
+function qrWireUnitNote({ m, ta }) {
+  const stock = /** @type {HTMLSelectElement} */ ($('[name="stock"]', m));
+  locationsUnitWire($('#qr-unit-note', m), () => qrCompartmentNames(stock.value, qrCompartmentCodes(ta.value)), stock, ta);
 }
 /**
  * Switching between the spool lids tab and the bins tab.
@@ -889,6 +926,7 @@ async function qrPrintCaps() {
   qrWireCapsLid(ctx);
   qrWireCapsCount(ctx.m);
   qrWireCapsHot(ctx.m);
+  qrWireCapsSearch(ctx.m, ctx.cand);
   qrWireCapsTabs(ctx.m);
   qrWireCapsCompartment(ctx);
 }

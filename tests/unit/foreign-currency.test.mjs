@@ -10,7 +10,7 @@ import { nameKeyRegister } from '../../layerholm/lib/util/name-key.js';
 import { createAiMatching } from '../../layerholm/lib/ai/ai-assignment.js';
 import { currencyCode } from '../../layerholm/lib/util/util.js';
 import { readText } from '../../layerholm/lib/billing/receipt-reader/rules.js';
-import { cut, source } from './browser-source.mjs';
+import { cut, source, iconHtml } from './browser-source.mjs';
 
 /** A small e-invoice. @param {string} currency @param {string} total */
 const xml = (currency, total) => Buffer.from(`<?xml version="1.0"?><Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
@@ -49,7 +49,7 @@ test('AI reads a dollar receipt: the currency reaches the result', async () => {
 /** The browser functions of the purchase receipt form with stand-ins for the page. */
 function form() {
   const text = source('purchase-receipt.js'), devices = source('purchase-receipt-devices.js');
-  const ctx = vm.createContext({
+  const ctx = vm.createContext({ iconHtml,
     esc: (v) => String(v), legacyValue: (k, v) => v, purchaseReceiptMoneyText: (v) => String(v), PURCHASE_RECEIPT_SOURCE_NAMES: {},
     PURCHASE_RECEIPT_GUESS_CLASS: 'guess', PURCHASE_RECEIPT_GUESS_TITLE: '', HTMLInputElement: class {}, Event: class {},
     PURCHASE_RECEIPT_SUGGEST_FIELDS: [['date', 'purchase_date', 'Kaufdatum'], ['total', 'total', 'Betrag']],

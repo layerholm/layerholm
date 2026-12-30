@@ -152,8 +152,8 @@ test('the number on the tab "record" counts the open jobs from the printer and s
   /** Stand-in for calls without an effect here. @returns {void} */
   const none = () => {};
   const badges = new Map(['record', 'history', 'queue'].map((k) => [`[data-dtb="${k}"]`, { classList: { toggle: none }, setAttribute: none }]));
-  /** Answers of the server: two jobs to record, one print to rate, three planned. @returns {Promise<any>} */
-  const api = async (/** @type {string} */ _, /** @type {string} */ p) => (p === 'printer/jobs' ? [{}, {}] : p === 'printreview' ? { review: 1 } : { open: 3 });
+  /** Answers of the server: two jobs to record and one that still runs, one print to rate, three planned. @returns {Promise<any>} */
+  const api = async (/** @type {string} */ _, /** @type {string} */ p) => (p === 'printer/jobs' ? [{}, { running: true }, {}] : p === 'printreview' ? { review: 1 } : { open: 3 });
   /** Every feature is on. @returns {boolean} */
   const feat = () => true;
   /** Badge of a tab. @returns {any} */

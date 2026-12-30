@@ -12,14 +12,14 @@ const WISH_TAG_LIST_MAX = 5;
 function wishTagHintHtml(t) {
   const other = t.count - 1;
   if (!t.too_much) {
-    const othersNote = other ? ` (${other} ${other === 1 ? 'anderer Auftrag' : 'andere Aufträge'})` : '';
+    const othersNote = other ? ` (${other} ${other === 1 ? 'anderes Projekt' : 'andere Projekte'})` : '';
     return `<div class="notice" data-css="margin:0">Am <b>${fmtDate(t.date)}</b> ist Platz${othersNote}.</div>`;
   }
   const entries = t.items.slice(0, WISH_TAG_LIST_MAX).map((i) => `<li>${esc(i.name)}${i.hours ? ` · ca. ${pagesFmtHours(i.hours)}` : ''}</li>`).join('');
   const free = t.next_free ? `Nächster Tag mit Platz: <b>${fmtDate(t.next_free)}</b> <button type="button" class="btn sm" id="wish-day-free">nehmen</button>` : '';
   const print = t.hours ? ` mit ca. <b>${pagesFmtHours(t.hours)}</b> Druck` : '';
   return `<div class="notice warn" data-css="margin:0">⚠ Am <b>${fmtDate(t.date)}</b> ${plural(t.count, 'stünde', 'stünden')} mit diesem Wunsch <b>${t.count} ${plural(t.count,
-      'Auftrag', 'Aufträge')}</b>${print} an, mehr als die Grenze (${
+      'Projekt', 'Projekte')}</b>${print} an, mehr als die Grenze (${
     t.limits.max} bzw. ${fmtNum(t.limits.hours, 0)} h).${entries ? `<ul class="small">${entries}</ul>` : ' '}${free}</div>`;
 }
 /**

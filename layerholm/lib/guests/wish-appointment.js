@@ -2,6 +2,7 @@
 // the workshop confirms it on acceptance. "Fertig bis" is in the project (projects.due_date, feature "delivery_date"), output `done_by`. On acceptance
 // the app checks the date against the calendar (sales.js calendarTag): too much on that day → note and next free day. "In Bearbeitung" =
 // accepted, at least one print assigned, not yet printed (`in_progress` = number of prints).
+import { nothingPrinted, partsStored } from './wish-parts.js';
 import { isRealDate } from '../util/util.js';
 import { addDays } from '../util/time-units.js';
 import { nowIso } from '../core/input-values.js';
@@ -60,7 +61,8 @@ export function printsOfWish(db, wish) {
  * @returns {number|null} number of prints, otherwise null
  */
 export function inEditing(db, wish) {
-  if (wish.status !== 'accepted') return null;
+  // nothing printed (every piece given up): the card says that, not "(1 erledigt)"
+  if (wish.status !== 'accepted' || nothingPrinted(partsStored(db, wish.id))) return null;
   const n = printsOfWish(db, wish);
   return n > 0 ? n : null;
 }
@@ -69,11 +71,15 @@ export function inEditing(db, wish) {
 function noNames() { /* nothing to do */ }
 
 /**
- * Text for "In Bearbeitung".
- * @param {number} n number of prints
+ * Text for "In Bearbeitung": how many of the wished pieces are finished. The number of prints says nothing about that (a failed one counts as well).
+ * @param {{ qty: number, done_qty: number }[]} parts rows of the wish
  * @returns {string}
  */
-export const editingText = (n) => `In Bearbeitung (${n} ${n === 1 ? 'Druck' : 'Drucke'})`;
+export function editingText(parts) {
+  let wanted = 0, finished = 0;
+  for (const p of parts) { wanted += p.qty; finished += p.done_qty; }
+  return wanted > 1 ? `In Bearbeitung (${finished} von ${wanted} Teilen fertig)` : 'In Bearbeitung';
+}
 
 /**
  * "Fertig bis", load check and "In Bearbeitung" for wishes, with the routes GET/POST wishes/<id>/appointment.

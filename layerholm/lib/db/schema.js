@@ -12,6 +12,7 @@
 //   humidity_log, sort_tags)
 //   Purchase receipts (purchase_receipt_docs, purchase_receipt_devices) are created here in migrate(); the old table 'kaufbelege' was created by
 //   purchase-receipt.js until 28.11.2026.
+import { repairBedTemps } from '../util/sort-temps.js';
 import { varietiesWithoutLargeSmall } from '../inventory/varieties-merge.js';
 import { letterAmsNames, relabelSlotPlaces, slotLabel } from './slot-place.js';
 import { settingSet } from '../core/setting-save.js';
@@ -22,6 +23,7 @@ import { nameKeyRegister } from '../util/name-key.js';
 import { partListConvert } from '../inventory/small-part-list.js';
 import { COLUMN_BACKFILLS, OLD_RECEIPT_TABLE, purchaseReceiptsAdopt, adoptBackupReceipts } from './backfills.js';
 import { createCoreTables, addEarlySpoolColumns, addExpensePurchaseLink, createBaseTables, INCOMING_SQL } from './schema-tables.js';
+import { createReprintTables } from '../printing/reprint-tables.js';
 
 export const DEFAULT_SETTINGS = {
   power_price: 0.35,            // €/kWh
@@ -82,6 +84,10 @@ const INDEXES = [
   'print_items_print ON print_items(print_id)', 'print_items_spool ON print_items(spool_id)',
   'usage_log_spool ON usage_log(spool_id, date)', 'usage_log_print ON usage_log(print_id)',
   'prints_project ON prints(project_id)', 'prints_printer ON prints(printer_id, date)', 'prints_date ON prints(date, id)',
+  // the maintenance counters add up every print of a printer: from the index alone, without reading the rows
+  'prints_printer_sums ON prints(printer_id, duration_s, grams)',
+  // "taken back again?" is asked for every line of the consumption: only the few credits in the index
+  "usage_log_undo ON usage_log(print_id, spool_id) WHERE source = 'print-undo'",
   'printer_jobs_printer ON printer_jobs(printer_id, id)', 'printer_jobs_print ON printer_jobs(print_id)',
   'spools_ams ON spools(ams_unit_id, ams_slot)', 'spools_rfid ON spools(rfid)', 'spools_cap ON spools(cap_no)', 'spools_purchase ON spools(purchase_id)',
   'hotends_purchase ON hotends(purchase_id)', 'expenses_purchase ON expenses(purchase_id)', 'accessory_stock_expense ON accessory_stock(expense_id)',
@@ -198,11 +204,11 @@ export function migrate(db) {
   insertDefaults(db);
   migrateAmsLocations(db);
   if (newExpenseFlags) COLUMN_BACKFILLS['expenses.counts_for_print'](db);
-  addQueueEventAndScaleTables(db, addCol);
+  addQueueEventAndScaleTables(db, addCol); addTariffStorage(db, addCol);
   migrateMultiPrinter(db, addCol);
   addProjectPaidDate(db, addCol);
   createPrintfileArchivedTable(db); createSpoolPhotoTable(db); createQuotePhotoTable(db);
-  createPowerLogRevision(db);
+  createPowerLogRevision(db); createReprintTables(db); repairBedTemps(db);
   addCustomerVatColumn(addCol);
   addAccessoriesStock(db, addCol);
   addHotendPlace(addCol);
@@ -234,6 +240,19 @@ function addLateSteps(db, addCol) {
   varietiesWithoutLargeSmall(db);
   relabelSlotPlaces(db);
   letterAmsNames(db);
+  addOwnKinds(db, addCol);
+}
+
+/**
+ * Own kinds under „Nur für“ (lib/inventory/own-kinds.js). Only added columns and a new table: an earlier version runs on and leaves them alone.
+ * @param {import('../core/types.js').Db} db
+ * @param {AddColumn} addCol
+ * @returns {void}
+ */
+function addOwnKinds(db, addCol) {
+  db.exec('CREATE TABLE IF NOT EXISTS own_kinds (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
+  addCol('locations', 'custom_kinds', 'TEXT');
+  addCol('spools', 'custom_kind', 'INTEGER');
 }
 
 /** Jobs across a restart (lib/printing/job-resume.js): last seen running, end not seen, maybe the same print as another. @param {AddColumn} addCol */
@@ -615,6 +634,7 @@ function addExpenseAndPlateColumns(db, addCol) {
   addCol('plates', 'size', 'TEXT');                // plate size, e.g. `257 × 257 mm` (from the template or by hand)
   // quantity actually deducted from the roll (smaller than grams if the roll had run empty according to the app beforehand and was capped at 0)
   addCol('print_items', 'deducted_g', 'REAL');
+  addWasteColumns(db, addCol);
   // Empty spool for roll sizes other than 1 kg (e.g. 3 kg, 5 kg) per manufacturer; 1 kg values stay in spool_tare
   db.exec(`CREATE TABLE IF NOT EXISTS spool_tare_size (manufacturer TEXT NOT NULL COLLATE NOCASE, weight_g INTEGER NOT NULL,
     grams INTEGER NOT NULL, PRIMARY KEY (manufacturer, weight_g))`);
@@ -622,6 +642,25 @@ function addExpenseAndPlateColumns(db, addCol) {
   // Samples (do not count toward stock) and storage location capacity / "is located in"
   addCol('spools', 'is_sample', 'INTEGER NOT NULL DEFAULT 0');
   return newExpenseFlags;
+}
+
+/**
+ * Flush and prime tower grams of a print position (parts of grams, NULL = not known; lib/printing/waste-items.js). Whoever changes the
+ * grams of a position (editing, another spool, a replacement spool) keeps the same parts: the trigger scales them, so every path does.
+ * @param {import('../core/types.js').Db} db
+ * @param {AddColumn} addCol
+ * @returns {void}
+ */
+function addWasteColumns(db, addCol) {
+  addCol('print_items', 'flush_g', 'REAL');
+  addCol('print_items', 'tower_g', 'REAL');
+  addCol('print_items', 'waste_source', 'TEXT');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS print_items_waste_scale AFTER UPDATE OF grams ON print_items
+    WHEN OLD.flush_g IS NOT NULL AND NEW.grams <> OLD.grams BEGIN
+      UPDATE print_items SET flush_g = CASE WHEN OLD.grams > 0 THEN ROUND(OLD.flush_g * NEW.grams / OLD.grams, 2) ELSE 0 END,
+        tower_g = CASE WHEN OLD.grams > 0 THEN ROUND(OLD.tower_g * NEW.grams / OLD.grams, 2) ELSE 0 END,
+        waste_source = CASE WHEN OLD.waste_source = 'file' THEN 'estimate' ELSE OLD.waste_source END WHERE id = NEW.id;
+    END`);
 }
 
 /**
@@ -641,6 +680,26 @@ function accessoriesPlaceTrigger(db, addCol) {
   }
 }
 /**
+ * Kind „Produktlager“ for finished products (locations.product_store: 0 = none, 1 = only finished products, 2 = filament and finished products). A roll
+ * written past the API into a place for finished products only stays empty; rolls that lie there already keep their place.
+ * @param {import('../core/types.js').Db} db
+ * @param {AddColumn} addCol
+ * @returns {void}
+ */
+function productStoreTrigger(db, addCol) {
+  addCol('locations', 'product_store', 'INTEGER DEFAULT 0'); // nullable: the table API writes NULL for a field not sent
+  const only = 'SELECT 1 FROM locations WHERE name = NEW.location COLLATE NOCASE AND product_store = 1';
+  db.exec(`CREATE TRIGGER IF NOT EXISTS spools_location_products_new AFTER INSERT ON spools
+    WHEN NEW.location IS NOT NULL AND EXISTS (${only}) BEGIN UPDATE spools SET location = NULL WHERE id = NEW.id; END`);
+  db.exec(`CREATE TRIGGER IF NOT EXISTS spools_location_products_update AFTER UPDATE OF location ON spools
+    WHEN NEW.location IS NOT NULL AND NEW.location IS NOT OLD.location AND EXISTS (${only}) BEGIN UPDATE spools SET location = NULL WHERE id = NEW.id; END`);
+}
+/** Columns and safety nets of the kinds of a storage location. @param {import('../core/types.js').Db} db @param {AddColumn} addCol @returns {void} */
+function placeKindTriggers(db, addCol) {
+  accessoriesPlaceTrigger(db, addCol);
+  productStoreTrigger(db, addCol);
+}
+/**
  * Inventory, storage location capacity, shopping list (second shop, prices, groups, refill).
  * @param {import('../core/types.js').Db} db
  * @param {AddColumn} addCol
@@ -657,10 +716,10 @@ function addInventoryAndShoppingColumns(db, addCol) {
   addCol('locations', 'capacity', 'INTEGER');
   addCol('locations', 'parent_id', 'INTEGER');
   addCol('locations', 'parent_slots', 'INTEGER NOT NULL DEFAULT 1');
-  // Storage location rules: only new / only opened rolls ('' = any), only certain materials (comma list, empty = all)
-  addCol('locations', 'only_status', 'TEXT');
-  addCol('locations', 'materials', 'TEXT');
-  accessoriesPlaceTrigger(db, addCol);
+  // Storage location rules (roll states, materials: comma lists); position: own order, empty = by name. Not „sort“: set on every place since its creation
+  for (const c of ['only_status', 'materials']) addCol('locations', c, 'TEXT');
+  addCol('locations', 'position', 'INTEGER');
+  placeKindTriggers(db, addCol);
   for (const [c, d] of [['shop_price', 'REAL'], ['shop_list_price', 'REAL'], ['shop_available', 'INTEGER'], ['prev_available', 'INTEGER'],
     ['shop_checked_at', 'TEXT'], ['shop_error', 'TEXT'], ['shop_tiers', 'TEXT'], ['shop_title', 'TEXT'],
     ['target_price', 'REAL'], ['snooze_until', 'TEXT'], ['dismissed_price', 'REAL']]) addCol('shopping', c, d);
@@ -693,8 +752,8 @@ function addRefillColumns(db, addCol) {
   addCol('shopping', 'pack_qty2', 'INTEGER NOT NULL DEFAULT 1');
 }
 
-// Default settings, first printer and first print plate (only where nothing exists yet)
-/** Default settings, first printer and first print plate. @param {import('../core/types.js').Db} db @returns {void} */
+// Default settings and first print plate (only where nothing exists yet). A printer is not preset: the setup or its owner enters the first one.
+/** Default settings and first print plate. @param {import('../core/types.js').Db} db @returns {void} */
 function insertDefaults(db) {
   // Default style of the installation: new installation → layerholm, existing (also a restored backup) → standard.
   // "New" means: apart from the marker of the empty-spool preset nothing is in the settings yet. OR IGNORE → once per database.
@@ -702,12 +761,6 @@ function insertDefaults(db) {
   db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').run('style_default', JSON.stringify(fresh ? 'layerholm' : 'standard'));
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) insertSetting.run(key, JSON.stringify(value));
-
-  // Create printer
-  if (db.prepare('SELECT COUNT(*) AS n FROM printers').get().n === 0) {
-    db.prepare(`INSERT INTO printers (name, price, lifetime_hours, power_w) VALUES (?, ?, ?, ?)`)
-      .run('Drucker', 0, 5000, 150);
-  }
 
   // Create print plate (the one that came with the printer; the user enters price/purchase themselves)
   if (db.prepare('SELECT COUNT(*) AS n FROM plates').get().n === 0) {
@@ -752,7 +805,7 @@ function moveSpoolsIntoAmsUnit(db, unitId, name, slots) {
 function migrateAmsLocations(db) {
   const amsLocations = db.prepare("SELECT name FROM locations WHERE name LIKE 'AMS%' ORDER BY name COLLATE NOCASE").all().map((r) => r.name);
   if (!amsLocations.length || db.prepare('SELECT COUNT(*) AS n FROM ams_units').get().n !== 0) return;
-  const insertUnit = db.prepare('INSERT INTO ams_units (name, type, slots, sort, printer_id) VALUES (?, ?, ?, ?, 1)');
+  const insertUnit = db.prepare('INSERT INTO ams_units (name, type, slots, sort, printer_id) VALUES (?, ?, ?, ?, (SELECT MIN(id) FROM printers))');
   [...amsLocations, 'Externe Spule'].forEach((name, i) => {
     const type = amsTypeForName(name);
     const slots = type === 'AMS 2 Pro' ? 4 : 1;
@@ -783,13 +836,13 @@ function addQueueEventAndScaleTables(db, addCol) {
   // booked automatically at start: 2 = running, 1 = finished, please rate, 0 = rated; photo of the result
   addCol('prints', 'review', 'INTEGER NOT NULL DEFAULT 0'); addCol('prints', 'open_outcome', 'INTEGER NOT NULL DEFAULT 0'); // 1 = imported as not rated yet
   addCol('prints', 'cost_parts', 'REAL'); // small parts per print (also included in cost_total)
-  addCol('prints', 'photo', 'TEXT');
+  addCol('prints', 'photo', 'TEXT'); addCol('prints', 'file_plate', 'INTEGER'); // plate of the sliced file (null = unknown)
   // Chip number (tray_uuid) of a Bambu roll; preview image from the print file
   addCol('spools', 'rfid', 'TEXT'); addCol('prints', 'thumb', 'TEXT');
   // PV: share from the grid (Wh); the rest came from the own system. NULL = unknown (all grid)
   addCol('power_log', 'grid_wh', 'REAL');
   addCol('printer_jobs', 'grid_wh', 'REAL');
-  addCol('prints', 'grid_wh', 'REAL');
+  addCol('prints', 'grid_wh', 'REAL'); addCol('prints', 'wish_part_id', 'INTEGER'); addCol('prints', 'wish_counted', 'INTEGER'); // row of a wish, parts counted
   // Sum of the measured meter steps during a job (survives a meter reset of the outlet)
   addCol('printer_jobs', 'metered_wh', 'REAL');
   // Color changes during a print (for the print animation): [[percent, "#rrggbb"], …]
@@ -797,6 +850,13 @@ function addQueueEventAndScaleTables(db, addCol) {
   addCol('printer_jobs', 'tray_log', 'TEXT'); // [[percent, "nozzle:AMS:compartment", roll ID]]; which compartment is currently printed from
   createTagEventAndScaleTables(db);
   db.exec(JOB_USE_TABLE);
+}
+
+/** Electricity tariff (lib/power/tariff.js): price of a job as it flowed, sensor prices with time. @param {import('../core/types.js').Db} db @param {AddColumn} addCol */
+function addTariffStorage(db, addCol) {
+  addCol('printer_jobs', 'price_wh', 'REAL');
+  addCol('printer_jobs', 'priced_wh', 'REAL');
+  db.exec('CREATE TABLE IF NOT EXISTS power_price_log (from_ms INTEGER PRIMARY KEY, until_ms INTEGER NOT NULL, price REAL NOT NULL)');
 }
 
 /** Tables for NFC chips, job events and scale. @param {import('../core/types.js').Db} db @returns {void} */
@@ -844,9 +904,16 @@ function moveSinglePrinterSettings(db) {
 /** Printer lock (feature printer_lock, lib/printers/printer-lock.js, lock_reason empty = free) and queue hints (planned_prints.hints). @param {AddColumn} addCol @returns {void} */
 function addPrinterLockColumns(addCol) {
   addCol('planned_prints', 'hints', 'TEXT'); // hints at x % progress (feature print_hints, lib/printing/print-hints.js): JSON [{pct, text}]
+  addCol('printers', 'added_by_user', 'INTEGER'); // 1 = created or saved by a person, never the empty record (lib/printers/empty-record.js)
   addCol('printers', 'lock_reason', 'TEXT');
   addCol('printers', 'locked_by', 'TEXT');
   addCol('printers', 'locked_at', 'TEXT');
+  addCol('printers', 'notes_at', 'TEXT'); // note slip (feature printer_memo, lib/printers/printer-memo.js): when and by whom the text was written,
+  addCol('printers', 'notes_by', 'TEXT');
+  addCol('printers', 'notes_done', 'TEXT'); // and when it was ticked off (NULL = open)
+  // a Bambu printer under a new address (feature printer_relocate, lib/printers/printer-relocate.js): old address, when moved, found but unproven
+  for (const column of ['ip_before', 'ip_moved_at', 'ip_found', 'ip_found_why']) addCol('printers', column, 'TEXT');
+  addCol('printers', 'ha_sensors', 'TEXT'); // sensors from Home Assistant on this printer (lib/power/printer-sensors.js): JSON [{entity, label}]
 }
 
 // ---------- Several printers: connection and model per printer ----------

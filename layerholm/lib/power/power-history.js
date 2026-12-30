@@ -51,6 +51,13 @@ export function createPowerHistory({ db, transaction, pv, pidOfRole, runtimes, A
     }
   }
 
+  /** With a tariff the job keeps the price of its energy as it flowed. @param {number} jobId @param {number} gridWh @param {number} fromTs @param {number} toTs */
+  function addJobPrice(jobId, gridWh, fromTs, toTs) {
+    const price = gridWh > 0 ? pv.tariff?.average(fromTs, toTs) ?? null : null;
+    if (price === null) return;
+    db.prepare('UPDATE printer_jobs SET price_wh = COALESCE(price_wh, 0) + ?, priced_wh = COALESCE(priced_wh, 0) + ? WHERE id = ?').run(gridWh * price, gridWh, jobId);
+  }
+
   /**
    * Remember the new meter reading of an outlet and book the difference to the previous one.
    * @param {Record<string, any>} statements
@@ -69,7 +76,10 @@ export function createPowerHistory({ db, transaction, pv, pidOfRole, runtimes, A
     const wh = outlet.wh - prev.wh;
     if (wh <= 0 || wh > MAX_STEP_WH) return; // meter reset or implausible
     const { printing, job } = jobOfRole(role);
-    if (printing && job && !job.ended_at && job.energy_start_wh != null) statements.addJobGrid.run(wh * share, wh, job.id);
+    if (printing && job && !job.ended_at && job.energy_start_wh != null) {
+      statements.addJobGrid.run(wh * share, wh, job.id);
+      addJobPrice(job.id, wh * share, prev.ts, outlet.ts);
+    }
     spreadOverHours(statements.addHour, { key, role, fromTs: prev.ts, toTs: outlet.ts, wh, printing, share });
   }
 

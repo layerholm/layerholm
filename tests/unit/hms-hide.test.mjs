@@ -20,7 +20,7 @@ function environment({ an = true, viewOnly: onlyView = false } = {}) {
     feat: (n) => (n === 'hide_hms' ? an : n === 'error_help'),
     viewerOnly: () => onlyView,
     store: { get: (key, def) => (storage.has(key) ? JSON.parse(storage.get(key)) : def), set: (key, v) => storage.set(key, JSON.stringify(v)) },
-    printerHmsCodeHtml: (c) => c, lvHmsHelpLink: () => '',
+    printerHmsHelpLink: () => '',
   };
   const names = ['printerHmsHideRead', 'printerHmsVisible', 'printerHmsHideHtml', 'printerHmsHtml', 'printerHmsRowHtml', 'printerHmsOwnHtml'];
   const constants = [/^const PRINTER_HMS_HIDE_KEY = .*;$/m, /^const printerHmsHead = .*;$/m].map((re) => dr.match(re)[0]);

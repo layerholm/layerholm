@@ -4,11 +4,12 @@
 // can be linked or (setting rfid_autocreate) created as a new spool.
 import { spoolHex } from '../inventory/color-names.js';
 import { monoMs } from '../util/clock.js';
-import { hexRgb, DEFAULT_SPOOL_G, errorText, NORMAL_SPOOL_SQL } from '../util/util.js';
+import { colorName } from './color-rules.js';
+import { DEFAULT_SPOOL_G, errorText, NORMAL_SPOOL_SQL } from '../util/util.js';
 import { colorDistanceHex, COLOR_SAME_DISTANCE, COLOR_SIMILAR_DISTANCE } from './color-rules.js';
 import { amsUnitPairs } from './ams-detection.js';
 import { mustExist } from '../http/http-error.js';
-import { slotLabel } from '../db/slot-place.js';
+import { placeWithPrinter, slotLabel } from '../db/slot-place.js';
 import { handHolds, handObserve } from './ams-manual-hold.js';
 import { chipProvesReturn, lentSlotObserve, loanOver } from './lent-slot.js';
 
@@ -38,41 +39,6 @@ const matFits = (appMaterial, trayType) => {
 };
 /** Is the spool from Bambu (only those have chips the printer reads)? @param {Record<string, any>} spool @returns {boolean} */
 const isBambu = (spool) => /bambu/i.test(spool.manufacturer || '');
-
-/**
- * Hue name from hue and lightness.
- * @param {number} hue hue 0–360°
- * @param {number} lightness lightness 0–1
- * @returns {string}
- */
-function hueName(hue, lightness) {
-  if (hue < 15 || hue >= 345) return lightness < 0.3 ? 'Dunkelrot' : 'Rot';
-  if (hue < 40) return lightness < 0.35 ? 'Braun' : 'Orange';
-  if (hue < 65) return 'Gelb';
-  if (hue < 160) return lightness < 0.3 ? 'Dunkelgrün' : 'Grün';
-  if (hue < 200) return 'Türkis';
-  if (hue < 250) return lightness < 0.3 ? 'Dunkelblau' : 'Blau';
-  if (hue < 290) return 'Lila';
-  return 'Pink';
-}
-
-/**
- * Color name from the color value (for newly created Bambu spools without a template).
- * @param {string} hex color value
- * @returns {string} '' for an invalid value
- */
-export function colorName(hex) {
-  const channels = hexRgb(hex);
-  if (!channels) return '';
-  const [r, g, b] = channels.map((v) => v / 255);
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  const lightness = (max + min) / 2, chroma = max - min;
-  // hardly any color share: achromatic
-  if (chroma < 0.08) return lightness > 0.85 ? 'Weiß' : lightness < 0.15 ? 'Schwarz' : 'Grau';
-  let hue = max === r ? ((g - b) / chroma) % 6 : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
-  hue = (hue * 60 + 360) % 360;
-  return hueName(hue, lightness);
-}
 
 /** Bought rolls of a variety, newest first; samples say nothing about price and weight */
 const SAME_SORT_SQL = `SELECT color, color_hex, price, weight_g FROM spools WHERE ${NORMAL_SPOOL_SQL}
@@ -186,7 +152,7 @@ export function createRfidSpools(deps, shared) {
     const linked = activeSpoolWithChip(tray.rfid);
     if (linked) { moveLinkedSpool(linked, unit, slot, where, tray.rfid); return; }
     if (linkSpoolInSlot(unit, slot, tray)) return;
-    rfidUnknown.set(tray.rfid, { unit_id: unit.id, slot, where, type: tray.type, name: tray.name, color: tray.color, pid });
+    rfidUnknown.set(tray.rfid, { unit_id: unit.id, slot, where: placeWithPrinter(db, unit.id, where), type: tray.type, name: tray.name, color: tray.color, pid });
     autoCreateIfWanted(tray.rfid);
   }
 

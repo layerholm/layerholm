@@ -37,13 +37,13 @@ function testDb(trayLog) {
     CREATE TABLE printer_jobs (id INTEGER PRIMARY KEY, name TEXT, state TEXT, percent REAL, tray_log TEXT);
     CREATE TABLE prints (id INTEGER PRIMARY KEY, date TEXT, grams REAL, cost_material REAL);
     CREATE TABLE print_items (id INTEGER PRIMARY KEY, print_id INTEGER, spool_id INTEGER, label TEXT, grams REAL, cost REAL, deducted_g REAL);
-    CREATE TABLE usage_log (id INTEGER PRIMARY KEY, spool_id INTEGER, print_id INTEGER, source TEXT, remaining_after REAL);`);
+    CREATE TABLE usage_log (id INTEGER PRIMARY KEY, spool_id INTEGER, print_id INTEGER, source TEXT, delta_g REAL, remaining_after REAL);`);
   db.prepare("INSERT INTO spools VALUES (55, 'PETG', 'White', '#ffffff', 0, 'opened', 20, 1000, NULL)").run();
   db.prepare("INSERT INTO spools VALUES (94, 'PETG', 'White', '#ffffff', 1000, 'new', 20, 1000, NULL)").run();
   db.prepare("INSERT INTO printer_jobs VALUES (26, 'Shoe Organizer', 'FINISH', 100, ?)").run(trayLog);
   db.prepare("INSERT INTO prints VALUES (1, '2026-11-27', 136.7, 2.73)").run();
   db.prepare("INSERT INTO print_items VALUES (1, 1, 55, 'PETG White', 136.7, 2.73, 60)").run();
-  db.prepare("INSERT INTO usage_log VALUES (1, 55, NULL, 'manual', 60)").run();
+  db.prepare("INSERT INTO usage_log (id, spool_id, source, remaining_after) VALUES (1, 55, 'manual', 60)").run();
   return db;
 }
 
@@ -72,6 +72,16 @@ test('Ersatzrolle: Wechsel wird erkannt, auch wenn dazwischen „kein Fach“ st
   const backup = db.prepare('SELECT remaining_g, status FROM spools WHERE id = 94').get();
   assert.ok(backup.remaining_g < 1000, 'Ersatzrolle ist belastet');
   assert.equal(backup.status, 'opened');
+});
+
+test('Ersatzrolle: an overfilled spool gets its grams back without losing the extra filament', () => {
+  const db = testDb('[[0,"1:254:1",null],[0,"1:2:4",55],[49,"1:254:1",null],[51,"1:2:1",94],[100,"1:254:1",null]]');
+  db.prepare('UPDATE spools SET remaining_g = 1400 WHERE id = 55').run(); // two part spools merged, then 136.7 g printed
+  db.prepare('UPDATE print_items SET deducted_g = 136.7').run();
+  db.prepare("INSERT INTO usage_log (spool_id, print_id, source, delta_g, remaining_after) VALUES (55, 1, 'print', -136.7, 1400)").run();
+  replacement(db).applyBackupSplit(26, 1);
+  const { remaining_g: left } = db.prepare('SELECT remaining_g FROM spools WHERE id = 55').get();
+  assert.ok(left > 1400 && left < 1536.7, `1536.7 g before the print, minus its share: ${left}`);
 });
 
 test('Ersatzrolle: ohne Wechsel bleibt alles, wie es ist', () => {
@@ -167,7 +177,8 @@ test('dialog "where does the spool go?": a sample is suggested as a sample', () 
   const asked = [];
   /** Stands in for the storage suggestion. */
   const locationsSuggestions = (...args) => { asked.push(args[3]); return []; };
-  const ctx = vm.createContext({ locationsSuggestions, locationsPreselect: String, locationsSuggestionHtml: String, locationOptions: String, dot: String, esc: String,
+  const ctx = vm.createContext({ locationsSuggestions, locationsPreselect: String, locationsSuggestionHtml: String, locationOptions: String,
+    locPickWrap: String, dot: String, esc: String,
     stockSpoolTitle: String });
   vm.runInContext(cut(ams, 'function amsAskOldHtml'), ctx);
   ctx.amsAskOldHtml({ material: 'PLA', is_sample: 1 }, false, false);
@@ -181,16 +192,16 @@ test('dialog "where does the spool go?": a sample is suggested as a sample', () 
 test('GET humidity: is_dry is 0 or 1 and follows the place around it', async () => {
   const db = new DatabaseSync(':memory:');
   nameKeyRegister(db); // like the server's own connection
-  db.exec(`CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT, sort INTEGER, parent_id INTEGER, is_dry INTEGER);
+  db.exec(`CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT, sort INTEGER, parent_id INTEGER, is_dry INTEGER, position INTEGER);
     CREATE TABLE loc_sensors (location TEXT, entity TEXT, max_rh REAL); CREATE TABLE humidity_log (ts TEXT, location TEXT, rh REAL);
-    INSERT INTO locations VALUES (1, 'Schrank', 1, NULL, 1), (2, 'Fach', 2, 1, 0), (3, 'Offenes Fach', 3, 1, -1), (4, 'Regal', 4, NULL, 0)`);
+    INSERT INTO locations (id, name, sort, parent_id, is_dry) VALUES (1, 'Schrank', 1, NULL, 1), (2, 'Fach', 2, 1, 0), (3, 'Offenes Fach', 3, 1, -1), (4, 'Regal', 4, NULL, 0)`);
   let seen;
   /** Keep the answer. @param {unknown} _res @param {number} _status @param {any} body */
   const send = (_res, _status, body) => { seen = body; };
   const deps = { db, getSettings: Object, HttpError: Error, send, readBody: null, featOn: Boolean, notifyQuietly: String };
   const humidity = createStockHumidity(/** @type {any} */ (deps));
   await humidity.handleRoutes({ method: 'GET' }, {}, undefined);
-  assert.deepEqual(seen.locations.map((l) => l.is_dry), [1, 1, 0, 0]);
+  assert.deepEqual(seen.locations.map((l) => l.is_dry), [1, 0, 0, 1]); // the places come by name, not in the order of creation
 });
 
 // ---------- low limit ----------

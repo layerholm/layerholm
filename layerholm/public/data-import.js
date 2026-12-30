@@ -79,6 +79,7 @@
  * @property {{name: string, grams: number}|null} [heaviest]
  * @property {{date: string, n: number}|null} [busiest]
  * @property {Array<{r: string, n: number}>} fails
+ * @property {Record<string, any>} [waste] flush and prime tower (feature "waste")
  */
 /**
  * Empty spool variety
@@ -123,7 +124,7 @@ const IMPORT_KIND = {
   spools: { t: 'Rollen',
     hint: 'Hersteller und Material sind Pflicht. Eine Zeile mit Anzahl 3 = drei Rollen; leere und verbrauchte Rollen überspringt Layerholm, außer im eigenen Lager-Export. ' +
       'Bleibt der Farbcode leer, nimmt Layerholm ihn von gleichen Rollen oder aus der Farbtabelle des Herstellers.' },
-  costs: { t: 'Kosten / Ausgaben',
+  costs: { t: 'Ausgaben',
     hint: 'Beschreibung ist Pflicht. Betrag = Preis der ganzen Zeile; „Drucker“ ordnet die Ausgabe einem vorhandenen Drucker zu (gleicher Name). Lege Drucker vorher ' +
       'an oder importiere sie.' },
   printers: { t: 'Drucker', hint: 'Name ist Pflicht. Die Verbindung (IP, Zugangscode bzw. API-Key) trägst du danach in den Einstellungen beim Drucker ein.' },
@@ -186,28 +187,29 @@ function importCardHtml(kind, last) {
  const undoButton = last.count ? `<button type="button" class="btn" id="imp-undo">↶ Letzten Import zurücknehmen (${last.count} ${esc(
     importCountWord(last.kind, last.count, last.kind_label))})</button>` : '';
   return `<div class="card card-pad">
-    <p class="muted small" data-css="margin-top:0">Daten aus einer Tabelle übernehmen: Excel (.xlsx) oder CSV (Trennzeichen ; oder ,).
+    <p class="muted small" data-css="margin-top:0">Daten aus einer Tabelle übernehmen: Excel (.xlsx) oder CSV (Trennzeichen ; oder , oder Tabulator).
       Auch Exporte aus <b>Spoolman</b> (CSV oder JSON) und <b>Bambuddy</b> (CSV) funktionieren. Du siehst zuerst eine Vorschau und
       ordnest die Spalten zu. Die Vorschau zählt auch die Dubletten (Einträge, die du schon hast). Den letzten Import kannst du danach zurücknehmen.
       Tipp: <b>Vorlage herunterladen</b>, ausfüllen, wieder einlesen.</p>
     <label class="field full">Importart<select id="imp-kind">${kindOptions}</select></label>
     <p class="muted small" id="imp-hint">${esc(IMPORT_KIND[kind].hint)}</p>
     <div class="btn-row" data-css="flex-wrap:wrap">
-      <label class="btn primary">📄 Datei wählen<input type="file" id="imp-file" accept=".csv,.xlsx,.txt,.tsv,.json" hidden></label>
-      <a class="btn" id="imp-tpl" href="/templates/import-${kind}.csv" download="layerholm-import-${kind}.csv">⬇ Vorlage herunterladen</a>
-      <button type="button" class="btn" id="imp-sm"${kind === 'spools' ? '' : ' hidden'}>🧵 Aus Spoolman …</button>
+      <label class="btn primary">${iconHtml('file')} Datei wählen<input type="file" id="imp-file" accept=".csv,.xlsx,.txt,.tsv,.json" hidden></label>
+      <a class="btn" id="imp-tpl" href="/templates/import-${kind}.csv" download="layerholm-import-${kind}.csv">${iconHtml('download')} Vorlage herunterladen</a>
+      <button type="button" class="btn" id="imp-sm"${kind === 'spools' ? '' : ' hidden'}>${iconHtml('stock')} Aus Spoolman …</button>
       ${undoButton}
     </div>
   </div>`;
 }
 
 const IMPORT_HUEFORGE_CARD = `<div class="card card-pad" data-css="margin-top:10px">
-    <p class="small" data-css="margin-top:0"><b>🎨 HueForge</b>: Exportiere deine Filamente mit Farbcode und TD-Wert als HueForge-Bibliothek oder übernimm in HueForge
+    <p class="small" data-css="margin-top:0"><b>${
+      iconHtml('colors')} HueForge</b>: Exportiere deine Filamente mit Farbcode und TD-Wert als HueForge-Bibliothek oder übernimm in HueForge
       gemessene TD-Werte.</p>
     <p class="muted small" id="hf-info">Lädt …</p>
     <div class="btn-row" data-css="flex-wrap:wrap">
-      <a class="btn" href="/api/hueforge/export.json" download>⬇ Für HueForge exportieren</a>
-      <label class="btn">⬆ TD-Werte aus HueForge<input type="file" id="hf-file" accept=".json" hidden></label>
+      <a class="btn" href="/api/hueforge/export.json" download>${iconHtml('download')} Für HueForge exportieren</a>
+      <label class="btn">${iconHtml('upload')} TD-Werte aus HueForge<input type="file" id="hf-file" accept=".json" hidden></label>
     </div>
   </div>`;
 
@@ -297,13 +299,24 @@ function importKeptPlaces(result) {
 }
 
 /** Singular and plural of the import kinds (server labels are plural). */
-const IMPORT_COUNT_WORDS = { spools: ['Rolle', 'Rollen'], costs: ['Ausgabe', 'Kosten / Ausgaben'], prints: ['Druck (Historie)', 'Drucke (Historie)'] };
+const IMPORT_COUNT_WORDS = { spools: ['Rolle', 'Rollen'], costs: ['Ausgabe', 'Ausgaben'], prints: ['Druck (Historie)', 'Drucke (Historie)'] };
 
 /** Noun for a number of imported records. @param {string|undefined} kind @param {number} n @param {string} [label] plural label of the server @returns {string} */
 const importCountWord = (kind, n, label) => {
   const words = IMPORT_COUNT_WORDS[kind || 'spools'];
   return words ? plural(n, words[0], words[1]) : label || 'Rollen';
 };
+
+/**
+ * A line for the result of an import that created places named after a multi-color unit ('' = none).
+ * @param {Set<number>} before numbers of the places that existed before the import
+ * @returns {Promise<string>}
+ */
+async function importUnitPlaces(before) {
+  locationsSet(await api('GET', 'locations'));
+  const names = state.locations.filter((l) => !before.has(l.id) && locationsNamesUnit(l.name)).map((l) => l.name);
+  return names.length ? `Lagerorte mit AMS oder CFS im Namen: ${names.join(', ')}. Die Fächer führt die App selbst` : '';
+}
 
 /**
  * Shows what an import or its undo changed without leaving the page: the stock page redraws itself; in the settings the printers section does,
@@ -519,8 +532,10 @@ function importDialog(p, box) {
       const notes = [result.skipped && `${result.skipped} ${plural(result.skipped, 'Zeile', 'Zeilen')} übersprungen`,
         result.duplicates && `${result.duplicates} ${plural(result.duplicates, 'Dublette', 'Dubletten')} ausgelassen`,
         result.left_out && `${result.left_out} ${plural(result.left_out, 'Rollen-Zeile', 'Rollen-Zeilen')} ausgelassen`].filter(Boolean);
-      toast([`${result.created} ${importCountWord(p.kind, result.created, what)} angelegt`, ...notes].join(' · '));
+      const before = new Set(state.locations.map((l) => l.id));
       await importRefresh(p.kind);
+      notes.push(await importUnitPlaces(before));
+      toast([`${result.created} ${importCountWord(p.kind, result.created, what)} angelegt`, ...notes.filter(Boolean)].join(' · '));
       if (box) importSettingsSection(box);
       // the window closes first, then the list of the skipped rows opens
       if (result.skipped) formNext(() => importSkippedDialog(result));

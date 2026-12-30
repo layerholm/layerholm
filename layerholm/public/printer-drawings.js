@@ -16,11 +16,13 @@
  * @typedef {{ color?: string, empty?: boolean, pct?: number|null, run?: boolean }} PrTray  Tray of the large AMS (H3C/P3C)
  * @typedef {{ model?: string, plateCol: string, nozzles: PrNozzle[], trayOf?(z: PrNozzle): ({ color?: string }|null),
  *   printing?: boolean, paused?: boolean, finished?: boolean, pct?: number|null, colorLog?: Array<[number, string]>|null, objCol: string,
- *   amsTrays?: PrTray[], tool?: number }} PrKindState  Drawing state of a printer (from printer.js or settings.js, live state or preview)
+ *   amsTrays?: PrTray[], tool?: number, chamberTgt?: number|null, heats?: boolean }} PrKindState
+ *   Drawing state of a printer (from printer.js or settings.js, live state or preview)
  */
 
 /** Smallest font size in the on-screen text of a drawing (audit run 11 D2, ui2-3) */
 const DRAWING_MIN_FONT = 12;
+// hot = active chamber heating according to the maker (bambulab.com, checked 29.12.2026); its waves only while a target is set
 // Models: build type controls the drawing; nozzles = nozzles as delivered; ams = matching AMS kinds
 /** @type {PrModel[]} */
 const DRAWING_MODELS = [
@@ -32,11 +34,12 @@ const DRAWING_MODELS = [
   { id: 'P2S', name: 'P2S', kind: 'box', nozzles: 1, ams: 'AMS 2 Pro / AMS HT', note: 'geschlossen · 256 mm', screen: 'top', body: '#2d3136', trim: '#4a5057' },
   { id: 'X1C', name: 'X1 Carbon', kind: 'box', nozzles: 1, ams: 'AMS', note: 'geschlossen · 256 mm', screen: 'top', body: '#1d2024', trim: '#33383e', label: 'X1C' },
   { id: 'X1E', name: 'X1E', kind: 'box', nozzles: 1, ams: 'AMS', note: 'geschlossen, beheizte Kammer · 256 mm', screen: 'top', body: '#3a3f45', trim: '#5a6168', hot: true },
-  { id: 'X2D', name: 'X2D', kind: 'box', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'geschlossen · zwei Düsen', screen: 'top', body: '#202327', trim: '#454b52' },
-  { id: 'H2S', name: 'H2S', kind: 'h2', nozzles: 1, ams: 'AMS 2 Pro / AMS HT', note: 'groß · eine Düse · 340 mm' },
-  { id: 'H2D', name: 'H2D', kind: 'h2', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'groß · zwei Düsen · 350 mm' },
-  { id: 'H2C', name: 'H2C', kind: 'h2', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'groß · Düsenwechsler (Vortek)' },
-  { id: 'H3C', name: 'H3C', kind: 'h3', tools: 9, nozzles: 1, ams: 'AMS 3H (fest oben, 9 Fächer) + weitere AMS möglich', note: 'Werkzeugwechsler · 9 Druckköpfe · 330 mm' },
+  { id: 'X2D', name: 'X2D', kind: 'box', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'geschlossen · zwei Düsen', screen: 'top', body: '#202327', trim: '#454b52', hot: true },
+  { id: 'H2S', name: 'H2S', kind: 'h2', nozzles: 1, ams: 'AMS 2 Pro / AMS HT', note: 'groß · eine Düse · 340 mm', hot: true },
+  { id: 'H2D', name: 'H2D', kind: 'h2', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'groß · zwei Düsen · 350 mm', hot: true },
+  { id: 'H2C', name: 'H2C', kind: 'h2', nozzles: 2, ams: 'AMS 2 Pro / AMS HT', note: 'groß · Düsenwechsler (Vortek)', hot: true },
+  { id: 'H3C', name: 'H3C', kind: 'h3', tools: 9, nozzles: 1, ams: 'AMS 3H (fest oben, 9 Fächer) + weitere AMS möglich', note: 'Werkzeugwechsler · 9 Druckköpfe · 330 mm',
+    hot: true },
   { id: 'P3C', name: 'P3C', kind: 'h3', tools: 7, nozzles: 1, ams: 'AMS 3P (fest oben, 7 Fächer) + bis zu 4 weitere AMS', note: 'Werkzeugwechsler · 7 Druckköpfe · 256 mm',
     amsName: 'AMS 3P', small: true },
   // other manufacturers (Klipper/Moonraker, OctoPrint, PrusaLink): only the build type for the drawing, one spool on the printer
@@ -74,7 +77,7 @@ const DRAWING_MODELS = [
 // tests/unit/printer-types.test.mjs with lib/printers/printer-types.js (the models above likewise with the server's model list).
 const DRAWING_IFACES = [
   { id: 'bambu', name: 'Bambu Lab (LAN-Modus)', addr: 'IP-Adresse', addrPh: '192.168.1.50', code: 'Zugangscode', codePh: '8 Zeichen vom Display', serial: true,
-    hint: 'MQTT (Port 8883) und FTPS (990) im Heimnetz. Zugangscode: am Drucker unter Einstellungen › Netzwerk (LAN-Zugangscode). ' +
+    hint: 'Läuft im Heimnetz: MQTT zum Mitlesen (Port 8883), FTPS zum Senden von Dateien (Port 990). Zugangscode: am Drucker unter Einstellungen › Netzwerk (LAN-Zugangscode). ' +
       'Lehnt der Drucker trotz richtigem Code ab, schalte dort den LAN-Modus mit Entwicklermodus ein.' },
   { id: 'moonraker', name: 'Klipper (Moonraker)', pickLabel: 'Klipper (Moonraker): auch Creality K1/K2, Voron, Sovol',
     addr: 'Adresse (IP oder Name, Port 7125)', addrPh: '192.168.1.60 oder voron.local:7125', code: 'API-Key (optional)',
@@ -275,7 +278,7 @@ function printerTypeBox(o, m) {
     ${m.screen === 'low' ? drawingScreen(o, 44, 294, 52, 24) : ''}
     <rect x="44" y="${doorY}" width="212" height="${doorB - doorY}" rx="5" fill="url(#${uid}-ch)"/>
     <rect x="44" y="${doorY}" width="212" height="${doorB - doorY}" rx="5" fill="url(#${uid}-led)"/>
-    ${m.hot ? `<rect x="60" y="${doorB - 30}" width="26" height="18" rx="2" fill="#2a2e33"/>${gfxHeat(64, doorB - 46)}` : ''}
+    ${m.hot ? `<rect x="60" y="${doorB - 30}" width="26" height="18" rx="2" fill="#2a2e33"/>${o.heats ? gfxHeat(64, doorB - 46) : ''}` : ''}
     <line x1="64" y1="${doorY + 10}" x2="64" y2="${doorB - 4}" stroke="#3b4046" stroke-width="2.5"/><line x1="236" y1="${doorY +
       10}" x2="236" y2="${doorB - 4}" stroke="#3b4046" stroke-width="2.5"/>
     <g>
@@ -462,7 +465,7 @@ function printerTypeSlinger(o, m) {
 }
 
 /* ---------- H3C / P3C: tool changer with 9 or 7 print heads, large AMS fixed on top ---------- */
-// H3C: AMS 3H, 9 trays (front 5, back 4, dryer tray), 330 mm. P3C: AMS 3P, 7 trays (front 4, back 3, dryer
+// H3C: AMS 3H, 9 trays (front 1-3-5-7-9, back 2-4-6-8, dryer tray; not checked on a device), 330 mm. P3C: AMS 3P, 7 trays (front 1-3-5-7, back 2-4-6, dryer
 // accessory only), 256 mm – drawn a bit smaller. o.amsTrays (optional): trays of the large AMS; o.tool: active head.
 // Colors of the trays as long as the printer reports none (preview in the settings)
 const DRAWING_H3_DEMO_COLORS = ['#e8590c', '#2f9e44', '#1c7ed6', '#f1f3f5', '#212529', '#fab005', '#c2255c', '#7048e8', '#868e96'];
@@ -506,11 +509,12 @@ function drawingH3Spool(uid, x, cy, w, h, t, back) {
  * @returns {string} SVG
  */
 function drawingH3Ams(uid, m, trays) {
-  const n = trays.length, frontCount = Math.ceil(n / 2), p3 = n < 9;
+  const n = trays.length, frontCount = Math.ceil(n / 2), p3 = /3P/.test(m.amsName || ''); // the model says which one it is
   // Spacing of the spools so that frontCount spools fit across the width at the front; the rear ones are offset in between
   const gap = 240 / frontCount, xFront = (i) => 30 + gap / 2 + i * gap, xBack = (k) => 30 + gap + k * gap;
-  const back = Array.from({ length: n - frontCount }, (_, k) => drawingH3Spool(uid, xBack(k), 44, 28, 54, trays[frontCount + k], true)).join('');
-  const front = Array.from({ length: frontCount }, (_, i) => drawingH3Spool(uid, xFront(i), 74, 31, 62, trays[i], false)).join('');
+  // the rows take turns: odd slot numbers in front, even ones behind
+  const back = Array.from({ length: n - frontCount }, (_, k) => drawingH3Spool(uid, xBack(k), 44, 28, 54, trays[2 * k + 1], true)).join('');
+  const front = Array.from({ length: frontCount }, (_, k) => drawingH3Spool(uid, xFront(k), 74, 31, 62, trays[2 * k], false)).join('');
   const dryer = p3 ? '' : `<rect x="${xBack(2) - 22}" y="12" width="${xBack(3) - xBack(2) +
     44}" height="30" rx="4" fill="none" stroke="#f08c00" stroke-width="1.2" stroke-dasharray="3 2" opacity=".85"/>
     <text x="${(xBack(2) + xBack(3)) / 2}" y="21" text-anchor="middle" font-size="6" fill="#f08c00">Trockner</text>`;
@@ -582,7 +586,7 @@ function printerTypeH3(o, m) {
   const headTop = 160 - 36;
   // AMS 3H on top (own space, 110 high), below it the printer shifted down by 40
   return `<svg class="pr-svg h2-svg" viewBox="0 0 300 400" role="img" aria-label="${m.name} mit ${m.amsName || 'AMS 3H'} von vorn">${drawingDefs(uid)}
-    ${drawingH3Ams(uid, m, trays)}
+    ${drawingH3Ams(uid, m, [...trays, ...(o.amsTrays || []).slice(n)])}
     <g transform="translate(0 40)">
     <rect x="22" y="70" width="256" height="272" rx="8" fill="#c9cdd1"/>
     <rect x="22" y="70" width="256" height="272" rx="8" fill="none" stroke="#9aa1a8" stroke-width="1.5"/>
@@ -590,7 +594,7 @@ function printerTypeH3(o, m) {
     <text x="264" y="98" text-anchor="end" class="h2-logo" data-css="fill:#3a3f45"><tspan font-size="12" font-weight="700">${m.name}</tspan></text>
     <rect x="36" y="118" width="228" height="214" rx="5" fill="url(#${uid}-ch)"/>
     <rect x="36" y="118" width="228" height="214" rx="5" fill="url(#${uid}-led)"/>
-    ${active ? gfxHeat(48, 304) : ''}
+    ${o.heats ? gfxHeat(48, 304) : ''}
     ${drawingH3Tubes(trays)}
     <rect x="58" y="${(bedTop + 10).toFixed(1)}" width="184" height="5" rx="1.5" fill="#2f3439"/>
     ${drawingPlate(o, 150, bedTop, 172)}
@@ -869,7 +873,7 @@ const DRAWING_TYPE_BY_KIND = {
  */
 function printerType(o) {
   const m = drawingModel(o.model);
-  const withLabel = { ...o, model: m.label || m.id };
+  const withLabel = { ...o, model: m.label || m.id, heats: !!(m.hot && (o.chamberTgt ?? 0) > 0) };
   const drawKind = DRAWING_TYPE_BY_KIND[m.kind];
   return drawKind ? drawKind(withLabel, m) : printerTypeH2(withLabel);
 }

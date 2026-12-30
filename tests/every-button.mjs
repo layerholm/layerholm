@@ -39,7 +39,7 @@ addEventListener('click', (e) => { const a = e.target.closest && e.target.closes
 export const LIST = `(root) => { const seen = new Set(), out = [];
   const kinds = 'button, summary, select, [role=button], a.btn, input[type=checkbox], input[type=radio], .pick, .chip' + (window.__cards || '');
   for (const el of document.querySelectorAll(':is(' + root + ') :is(' + kinds + ')')) {
-    if (el.disabled || !el.checkVisibility() || el.closest('[hidden]')) continue;
+    if (el.disabled || !el.checkVisibility({ visibilityProperty: true }) || el.closest('[hidden]')) continue;
     // a plain chip (nothing but the class) only shows something, it is not a button
     if (el.tagName === 'SPAN' && el.className === 'chip' && !Object.keys(el.dataset).length) continue;
     const group = el.closest('[data-grp]')?.dataset.grp || '', words = (el.textContent || '').trim();
@@ -69,15 +69,15 @@ const TYPE_SOMETHING = `(() => { const form = document.querySelector('#modal[ope
   if (!field) return '';
   const number = field.type === 'number' || field.inputMode === 'decimal'; // never the value already there: „Bearbeiten“ sends changes only
   field.value = field.value === (number ? '7' : 'Probe 7') ? (number ? '8' : 'Probe 8') : (number ? '7' : 'Probe 7');
-  field.dispatchEvent(new Event('input', { bubbles: true })); form.dataset.probe = '1'; return field.tagName; })()`;
+  field.dispatchEvent(new Event('input', { bubbles: true })); form.dataset.probe = '1'; return field.name + '=' + field.value; })()`;
 
 /** Cheap signature of the page for „has it stopped changing?“: the full state above takes a second on the settings page. */
 const SHAPE = `location.hash + ' ' + document.body.innerHTML.length + ' ' + Math.round(scrollY)`;
 
 /** With another account: rows that open a card are clicked too (they are no buttons). */
 export const CARDS = `window.__cards = ', [data-act=card], [data-tp], [data-kp], [data-entrykey], [data-zubid]';`;
-/** Page script: what "Nur ansehen" must never see outside its own account: a form that can be sent. */
-const OPEN_FORMS = `location.hash.startsWith('#settings') ? 0 : [...document.querySelectorAll('form [type=submit]')]
+/** Page script: what "Nur ansehen" must never see outside its own account: a form that can be sent (choosing job slips to print only reads: view-gate.js). */
+const OPEN_FORMS = `location.hash.startsWith('#settings') ? 0 : [...document.querySelectorAll('form [type=submit]:not(#slip-print-go)')]
   .filter((b) => b.checkVisibility() && !b.disabled && !b.closest('[data-grp="account"]')).length`;
 /** What an account without the right would be told: the server's refusals as text on the page. */
 const REFUSED_TEXT = /Fehler beim Laden|Nur ansehen\. Dieses Konto|Nur für Admins/;
@@ -144,16 +144,16 @@ const REFUSALS = [
   { at: /^#settings\?g=others › „Suchen“$/, call: /^GET \/api\/sales\/names\?q= → 400$/, message: /Mindestens 3 Zeichen/, why: 'the search field is empty' },
   { at: /^#settings\?g=power › „Testen“$/, call: /^POST \/api\/power\/cloud\/test → 400$/, why: 'no cloud account is entered' },
   { at: /^#settings\?g=power › „↻ Dosen abfragen“$/, call: /^GET \/api\/power\/scan\?ips= → 400$/, why: 'no address is entered' },
-  { at: /^#settings\?g=power › „🏠 Aus Home Assistant wählen“$/, call: /^GET \/api\/power\/ha-outlets → 400$/, message: /Adresse und Zugangsschlüssel/,
+  { at: /^#settings\?g=power › „Aus Home Assistant wählen“$/, call: /^GET \/api\/power\/ha-outlets → 400$/, message: /Adresse und Zugangsschlüssel/,
     why: 'Home Assistant is not set up' },
-  { at: /^#settings\?g=printer › „📷 Kamera testen“$/, call: /^GET \/api\/printer\/snapshot\?.*test=1.* → 502$/, message: /./, why: 'the fake printer has no camera' },
-  { at: /^#print(er)? › „📷 Kamerabild“/, call: /^GET \/api\/printer\/snapshot\?id=\d+&t=\d+ → 502$/, message: /./, why: 'the fake printer has no camera' },
+  { at: /^#settings\?g=printer › „Kamera testen“$/, call: /^GET \/api\/printer\/snapshot\?.*test=1.* → 502$/, message: /./, why: 'the fake printer has no camera' },
+  { at: /^#print(er)? › „Kamerabild“/, call: /^GET \/api\/printer\/snapshot\?id=\d+&t=\d+ → 502$/, message: /./, why: 'the fake printer has no camera' },
   { at: /› „Aufzeichnung starten“$/, call: /^POST \/api\/diagnosis\/\d+\/start → 409$/, message: /./, why: 'a recording needs a Bambu connection, or one is already running' },
   { at: /^#settings\?g=backup › „(Jetzt kopieren|Verbindung testen)“$/, call: /^POST \/api\/offsite\/(run|test) → 400$/, message: /Kein Ziel eingetragen/,
     why: 'no network drive is set up' },
   { at: /^#settings\?g=backup › „Komplettsicherung jetzt“$/, call: /^POST \/api\/backup-plan\/full → 400$/, message: /ein Ziel eintragen/, why: 'no network drive' },
   { at: /^#settings\?g=backup › „Jetzt schicken“$/, call: /^POST \/api\/comfort\/report → 400$/, message: /Nicht gesendet/, why: 'no channel is set up' },
-  { at: /^#settings\?g=backup › „🧪 Beispieldaten laden“$/, call: /^POST \/api\/demo\/seed → 409$/, message: /./, why: 'the sample data is already there' },
+  { at: /^#settings\?g=backup › „Beispieldaten laden“$/, call: /^POST \/api\/demo\/seed → 409$/, message: /./, why: 'the sample data is already there' },
   { at: /^#customers › „\+ Kunde“ › „Speichern“$/, call: /^POST \/api\/customers → 400$/, message: /Feld „Name“ fehlt/, why: 'the window is saved empty' },
 ];
 
@@ -196,6 +196,8 @@ export class Sweep {
     // settings groups and other folds are closed at first; what is inside them is clicked too
     // only inside the part that is clicked: every fold of the settings loads its own data
     await edge.evalInPage(`document.querySelectorAll(${JSON.stringify(`details:is(${root}), :is(${root}) details`)}).forEach((d) => { d.open = true; })`);
+    // so are the tools above the roll list („Werkzeuge“)
+    await edge.evalInPage(`document.querySelector(${JSON.stringify(root)})?.querySelector('#b-tools[aria-expanded="false"]')?.click()`);
     await this.settle();
     await edge.evalInPage('window.__errors.length = 0; window.__fx.length = 0');
   }
@@ -317,11 +319,14 @@ export class Sweep {
   async typedKept(route, root, opener, inner) {
     await this.open(route, root);
     await this.press(root, opener.key);
-    if (!await this.edge.evalInPage(TYPE_SOMETHING)) return;
+    const typed = await this.edge.evalInPage(TYPE_SOMETHING);
+    if (!typed) return;
     if (!await this.press('#modal', inner.key)) return;
     const seen = await this.observed();
     const safe = seen.fx.some((f) => ['confirm', 'link', 'print', 'window'].includes(f.kind) || (f.kind === 'fetch' && f.method !== 'GET'));
-    const there = await this.edge.evalInPage("!!document.querySelector('#modal[open] form[data-probe]')");
+    // the same window, or one drawn anew that took the typed value along (template of a storage location)
+    const there = await this.edge.evalInPage(`!!document.querySelector('#modal[open] form[data-probe]')
+      || [...document.querySelectorAll('#modal[open] form [name]')].some((e) => e.name + '=' + e.value === ${JSON.stringify(typed)})`);
     if (!there && !safe) this.findings.push(`${route} › „${opener.name}“ › „${inner.name}“ (${this.width} px): Getipptes geht verloren`);
     await this.edge.evalInPage('window.__errors && (window.__errors.length = 0)');
   }

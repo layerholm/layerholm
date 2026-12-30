@@ -210,10 +210,10 @@ async function check(nm, k) {
  * @param {{ list: boolean, code: string, filter: string[] }} opt
  * @returns {void}
  */
-function reports(title, messages, opt) {
+export function reports(title, messages, opt) {
   const perFile = new Map();
   for (const m of messages) perFile.set(m.file, (perFile.get(m.file) || 0) + 1);
-  if (opt.list) listShow(messages, opt);
+  listShow(messages, opt); // every message is an error: name file and line
   for (const [file, n] of [...perFile].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) console.log(`${String(n).padStart(5)}  ${file}`);
   const codes = new Map();
   for (const m of messages) codes.set(m.code, (codes.get(m.code) || 0) + 1);
@@ -251,10 +251,11 @@ function optionsRead(argv) {
  * Check and report all configurations of the chosen areas.
  * @param {string} nm folder node_modules with typescript
  * @param {ReturnType<typeof optionsRead>} opt
- * @returns {Promise<{ sum: number, files: number, broken: boolean, state: { files: Record<string, Record<string, number>>, factories: {} } }>}
+ * @returns {Promise<{ sum: number, files: number, broken: boolean, state: { files: Record<string, Record<string, number>>, factories: {} },
+ *   others: ReturnType<typeof split> }>}
  */
 async function allAreas(nm, opt) {
-  const result = { sum: 0, files: 0, broken: false, state: { files: {}, factories: {} } };
+  const result = { sum: 0, files: 0, broken: false, state: { files: {}, factories: {} }, others: [] };
   const configs = (opt.area ? [opt.area] : Object.keys(AREAS)).flatMap((name) => AREAS[name]);
   // all tsc runs at the same time (concept 01.12., A3); reported afterwards in the usual order
   const results = await Promise.all(configs.map((k) => check(nm, k)));
@@ -267,6 +268,7 @@ async function allAreas(nm, opt) {
     reports(k.title, messages, opt);
     result.sum += messages.length;
     result.files += new Set(messages.map((m) => m.file)).size;
+    result.others.push(...rest);
     for (const m of rest) { const d = (result.state.files[m.file] ||= {}); d[k.measure] = (d[k.measure] || 0) + 1; }
   }
   return result;
@@ -276,12 +278,23 @@ async function allAreas(nm, opt) {
 const TYPE_STATE = path.join(HERE, 'type-state.json');
 
 /**
+ * The places behind a risen sum: the messages of the files the risen line names.
+ * @param {string[]} risen lines of stateCompare
+ * @param {ReturnType<typeof split>} others messages that count against the state only
+ * @returns {string[]} "file:line code text"
+ */
+export function risenPlaces(risen, others) {
+  return others.filter((m) => risen.some((r) => r.includes(m.file))).map((m) => `${m.file}:${m.line} ${m.code} ${m.text}`);
+}
+
+/**
  * Compare the measurement with type-state.json or write it down with --lower-state / --create-state (only when running over everything).
  * @param {{ files: Record<string, Record<string, number>>, factories: Record<string, number> }} measured
  * @param {string[]} argv
+ * @param {ReturnType<typeof split>} others messages that count against the state only
  * @returns {number} number of sums that rose (count as an error)
  */
-function typeState(measured, argv) {
+function typeState(measured, argv, others) {
   argv = normalizeArgs(argv);
   const create = argv.includes('--create-state') && !fs.existsSync(TYPE_STATE);
   const old = stateRead(TYPE_STATE);
@@ -298,6 +311,7 @@ function typeState(measured, argv) {
   const sum = stateSums(measured.files);
   console.log(`Type state (must not rise): noImplicitAny ${sum.noImplicitAny || 0} · strictNullChecks ${sum.strictNullChecks || 0}`);
   risen.forEach((g) => console.log(`Risen: ${g}`));
+  risenPlaces(risen, others).forEach((l) => console.log(l));
   if (fallen.length) console.log('Type state has fallen: write it down with "node tools/type-check.mjs --lower-state".');
   return risen.length;
 }
@@ -312,8 +326,8 @@ async function main(argv) {
   if (opt.badArea) { console.error(`--only expects ${Object.keys(AREAS).join(' or ')}`); return 2; }
   const nm = tsFolder();
   if (!nm) return withoutTypeScript();
-  const { sum, files, broken, state } = await allAreas(nm, opt);
-  const stateError = opt.area || opt.filter.length ? 0 : typeState(state, argv);
+  const { sum, files, broken, state, others } = await allAreas(nm, opt);
+  const stateError = opt.area || opt.filter.length ? 0 : typeState(state, argv, others);
   console.log(`Type check: ${sum} errors in ${files} file(s).`);
   if (broken) return 2;
   return sum || stateError ? 1 : 0;

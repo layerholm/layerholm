@@ -76,8 +76,8 @@ try {
   const onlyView = await api('POST', 'printer/hotends/remaining', { id: old.id, answer: 'stock' }, 'v');
   ok(onlyView.status === 403, `Nur ansehen darf nicht antworten (${onlyView.status})`);
   const answer = await api('POST', 'printer/hotends/remaining', { id: old.id, answer: 'stock' });
-  ok(answer.status === 200 && answer.body.status === 'stock' && answer.body.tool_slot === null && answer.body.printer_id === null,
-    `Ins Lager: Status stock, Platz und Drucker leer (${JSON.stringify(answer.body)})`);
+  ok(answer.status === 200 && answer.body.status === 'stock' && answer.body.tool_slot === null && answer.body.printer_id === p.id,
+    `Ins Lager: Status stock, Platz leer, Drucker bleibt (${JSON.stringify(answer.body)})`);
   ok(!((await live()).hotend_questions || []).length, 'Frage beantwortet → weg');
 
   // ---- Feature off: no assignment, no list, no known_hotends ----

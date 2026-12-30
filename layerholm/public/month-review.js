@@ -6,7 +6,6 @@
 
 let monthReviewMonth = null;
 const MONTH_REVIEW_HOURS_PER_DAY = 24, MONTH_REVIEW_PERCENT = 100;
-const MONTH_REVIEW_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 /** Picture layout in pixels: edge length, padding, font sizes, line distance. */
 const MONTH_REVIEW_PX = { size: 600, pad: 44, title: 30, big: 112, bigMin: 44, line: 30, lineGap: 44, foot: 22, radius: 28, border: 3 };
 /** Most lines of detail on one card: all cost kinds and the own power. */
@@ -15,7 +14,7 @@ const MONTH_REVIEW_MAX_LINES = 8, MONTH_REVIEW_LEADING = 4;
 /** Month as text, e.g. "November 2026". @param {string} month YYYY-MM @returns {string} */
 function monthReviewLabel(month) {
   const [year, mm] = month.split('-');
-  return `${MONTH_REVIEW_NAMES[Number(mm) - 1] || ''} ${year}`;
+  return `${PERIOD_MONTHS[Number(mm) - 1] || ''} ${year}`;
 }
 
 /**
@@ -33,6 +32,7 @@ function monthReviewCards(r) {
     { id: 'filament', title: 'Filament', big: fmtKg(r.kg, 2), lines: r.colors.map((c) => `${c.color || 'ohne Farbe'}: ${fmtNum(c.g, 1)} g`) },
     { id: 'costs', title: 'Kosten', big: fmtEur(r.cost), lines: [...pagesCostParts(r).map(([name, eur]) => `${name} ${fmtEur(eur)}`),
       ...(r.own_kwh === null ? [] : [`${fmtNum(r.own_kwh, 1)} kWh aus eigenem Strom gespart`])] },
+    r.waste ? wasteReviewCard(r.waste) : null,
     color ? { id: 'favourite', title: 'Beliebteste Farbe', big: color.color || 'ohne Farbe', lines: material ? [`Material: ${material.material}`] : [] } : null,
     r.longest_s ? { id: 'longest', title: 'Längster Druck', big: pagesFmtDur(r.longest_s), lines: [] } : null,
     r.prints > (r.unrated || 0) ? { id: 'success', title: 'Erfolgsquote', big: `${Math.round((r.ok / (r.prints - (r.unrated || 0))) * MONTH_REVIEW_PERCENT)} %`,

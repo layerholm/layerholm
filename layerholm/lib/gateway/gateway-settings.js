@@ -90,7 +90,7 @@ export function createSettingsSend({ client, getSettings, log = () => {} }) {
       } catch (e) {
         if (/** @type {any} */ (e).status !== 400) throw e;
         rejected = /** @type {Error} */ (e).message || 'rejected';
-        log(`Gast-Pforte: Löschfristen abgelehnt (${/** @type {Error} */ (e).message}). Sie werden erst nach einer Änderung neu gemeldet`);
+        log(`Gast-Zugang: Löschfristen abgelehnt (${/** @type {Error} */ (e).message}). Sie werden erst nach einer Änderung neu gemeldet`);
       }
       sent = t;
       return true;

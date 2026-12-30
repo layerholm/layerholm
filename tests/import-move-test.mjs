@@ -93,14 +93,15 @@ try {
   ok(/Unbekannt PETG Grau/.test(pb.view[1].title) && /750 g · neue Rolle/.test(pb.view[1].sub) && /18,00/.test(pb.view[1].sub),
     `Bambuddy Zeile 2: ${pb.view[1].title} | ${pb.view[1].sub}`);
 
-  // ---- CSV: formulas are neutralised ----
+  // ---- CSV: formulas stay text ----
   const evil = 'Hersteller;Material;Farbe;Notiz\n=cmd|\' /C calc\'!A0;PLA;+SUM(1+1);@HYPERLINK("http://x")\n\'-2+3;PETG;-Rot;\n';
   const pe = await raw('evil.csv', evil);
   const re = await call('POST', 'import/run', { token: pe.token, mapping: pe.mapping });
-  const evilSpools = (await call('GET', 'spools')).filter((s) => /cmd|SUM|2\+3|HYPERLINK|Rot/.test(JSON.stringify(s)));
-  const formula = /^[=+\-@]/;
-  const clean = evilSpools.every((x) => ![x.manufacturer, x.color, x.notes].some((t) => formula.test(t || '')));
-  ok(re.created === 2 && clean, `Formeln entschärft: ${evilSpools.map((x) => [x.manufacturer, x.color, x.notes].join('|')).join(' / ')}`);
+  const stored = (await call('GET', 'spools')).filter((s) => /cmd|SUM|2\+3|HYPERLINK|Rot/.test(JSON.stringify(s)));
+  const texts = stored.map((x) => [x.manufacturer, x.color, x.notes].join('|')).sort();
+  ok(re.created === 2 && texts.join(' / ') === '-2+3|-Rot| / =cmd|\' /C calc\'!A0|+SUM(1+1)|@HYPERLINK(http://x)', `Texte wie geschrieben: ${texts.join(' / ')}`);
+  const exported = String(await call('GET', 'export/stock.csv'));
+  ok(!/(^|;)"?[=+\-@][^;]*(cmd|SUM|HYPERLINK|Rot|2\+3)/m.test(exported) && /'=cmd/.test(exported), 'der Export entschärft jede Formel');
 
   // ---- limits ----
   const many = `Hersteller;Material\n${'A;PLA\n'.repeat(5001)}`;

@@ -13,7 +13,7 @@ const SWITCHOVER = {
         '#settings?g=features&f=f_spoolman'],
     ['Etiketten', 'Neue QR-Deckel und Fachschilder unter Etiketten drucken. Alte Spoolman-Etiketten gelten nicht mehr.', '#labels']] },
   excel: { t: 'Excel- oder Google-Tabelle', steps: [
-    ['Vorlage holen', 'Einstellungen › Datensicherung & Export › Import: Vorlage für Rollen (und Kosten, Drucker, Druck-Historie) herunterladen.',
+    ['Vorlage holen', 'Einstellungen › Datensicherung & Export › Import: Vorlage für Rollen (und Ausgaben, Drucker, Druck-Historie) herunterladen.',
       '#settings?g=backup&f=import-settings'],
     ['Spalten zuordnen', 'Lade deine Tabelle als CSV oder Excel hoch. Die App erkennt die Spalten, du prüfst die Vorschau und übernimmst. Den Import kannst du zurücknehmen.',
       '#settings?g=backup&f=import-settings'],
@@ -69,7 +69,7 @@ function switchoverStepsHtml(from, done) {
 }
 /** Switch-over page (with a source parameter); ticks are only remembered on this device. @param {URLSearchParams|undefined} qs @returns {void} */
 function renderSwitchover(qs) {
-  routerSetTitle('Umsteigen'); routerSetTopinfo('');
+  routerSetTitle('Daten übernehmen'); routerSetTopinfo('');
   const from = qs && legacyValue('switchSource', legacyParam(qs, 'from'));
   const done = store.get('switchoverDone', {});
   if (!from || !SWITCHOVER[from]) { view.innerHTML = switchoverOverviewHtml(done); return; }

@@ -17,7 +17,7 @@ export const UPDATE_MARKS = 'update_marks';
 /** Folder install.sh installs into */
 const LINUX_APP_DIR = '/opt/layerholm';
 /** Service wrapper that the Windows setup puts next to the program folder */
-const WINDOWS_SERVICE = 'layerholm-service.exe';
+export const WINDOWS_SERVICE = 'layerholm-service.exe';
 
 /**
  * Command that loads the release and installs it (Linux, Proxmox container, Raspberry Pi).

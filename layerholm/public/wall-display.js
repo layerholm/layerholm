@@ -152,12 +152,14 @@ function wallTileHtml(printer, live) {
  * @returns {Promise<void>}
  */
 async function wallDraw(body) {
-  const printers = await api('GET', 'printer/list').catch(() => []); // no response: "no printers" message, the next tick retries
+  const found = await api('GET', 'printer/list').catch(() => null); // no response: says so, the next tick retries
+  const printers = printersReal(found);
   const lives = await Promise.all(printers.map((p) => api('GET', `printer/live?id=${p.id}`).catch(() => null))); // no response: name only
   if (!document.contains(body)) return;
   const clock = $('#wall-clock');
   if (clock) clock.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  body.innerHTML = printers.length ? printers.map((p, i) => wallTileHtml(p, lives[i])).join('') : '<div class="wall-empty">Keine Drucker eingerichtet.</div>';
+  const empty = found ? 'Keine Drucker eingerichtet.' : 'Die Drucker konnten nicht geladen werden.';
+  body.innerHTML = printers.length ? printers.map((p, i) => wallTileHtml(p, lives[i])).join('') : `<div class="wall-empty">${empty}</div>`;
 }
 /** Toggle fullscreen on or off. @returns {void} */
 function wallToggleFullscreen() {

@@ -315,9 +315,10 @@ export function wrap(f) {
     f(req, res).catch((raw) => {
       // Disk errors outside database transactions (creating, renaming a file …): 507 instead of 500 (bt11-13)
       const full = !(raw instanceof RequestError) && isPlateFull(raw);
-      const e = full ? Object.assign(new RequestError(HTTP_PLATE_FULL, 'Die Pforte hat gerade keinen Speicher frei. Versuche es später noch einmal.'), { closeAfter: true }) : raw;
+      const e = full ? Object.assign(new RequestError(HTTP_PLATE_FULL, 'Der Gast-Zugang hat gerade keinen Speicher frei. Versuche es später noch einmal.'),
+        { closeAfter: true }) : raw;
       const known = e instanceof RequestError;
-      if (full) console.error(`${new Date().toISOString()} gateway disk_full (Die Platte der Pforte ist voll: bitte Platz schaffen)`);
+      if (full) console.error(`${new Date().toISOString()} gateway disk_full (Die Platte des Gast-Zugangs ist voll: bitte Platz schaffen)`);
       else if (!known) console.error(`${new Date().toISOString()} gateway request_error ${cutText(String(e && e.message).replace(/\p{Cc}+/gu, ' '), 200)}`);
       if (!res.headersSent) sendJson(res, known ? e.status : 500, { error: known ? e.message : 'Fehler', ...(known ? e.extra : {}) });
       if (known && (e.status === 413 || e.closeAfter)) res.once('finish', () => req.socket?.destroy());

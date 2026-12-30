@@ -2,4 +2,4 @@
 import { windowRun } from './window-walk.mjs';
 
 await windowRun('help', [
-  'Bevor du verkaufst', 'Was ist neu: alle Änderungen', '🐞 Fehler melden', '💡 Wunsch äußern', '🩺 Problem mit dem Drucker melden']);
+  'Bevor du verkaufst', 'Was ist neu: alle Änderungen', 'Fehler melden', 'Wunsch äußern', 'Problem mit dem Drucker melden']);

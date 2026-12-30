@@ -17,7 +17,7 @@ const GATEWAY_LINES = RUN.split('\n').filter((z) => /LayerholmGateway|gateway-se
 
 // source guard: which lines of the Inno script hang on the optional task; runs only inside a built setup, the installer is tried on the Windows test VM
 test('Aufgabe aus: die Pforte ist ab Werk nicht gewählt, jede Pforten-Zeile hängt an der Aufgabe', () => {
-  assert.match(CODE, /^Name: "pforte"; Description: "Gast-Pforte einrichten[^"]*"; Flags: unchecked$/m);
+  assert.match(CODE, /^Name: "pforte"; Description: "Gast-Zugang einrichten[^"]*"; Flags: unchecked$/m);
   assert.ok(GATEWAY_LINES.length >= 10);
   for (const z of GATEWAY_LINES) assert.match(z, /Tasks: pforte/, `ohne Aufgabe: ${z}`);
   assert.match(CODE, /layerholm-gateway-service\.exe"; DestDir: "\{app\}"; Flags: ignoreversion; Tasks: pforte; AfterInstall: WriteGatewayXml/);
@@ -35,7 +35,7 @@ test('Dienst: eigene Hülle, virtuelles Konto, nie als LocalSystem gestartet', (
   assert.match(ready, /GatewayState := -1;[\s\S]*?Exec\(Service, 'uninstall'/, 'scheitert das Konto, wird der Dienst wieder entfernt');
   const order = RUN.indexOf('layerholm-gateway-service.exe"; Parameters: "install"');
   assert.ok(order >= 0 && order < RUN.indexOf('Check: GatewayReady'), 'erst einrichten, dann Konto prüfen');
-  assert.ok(RUN.indexOf('Gast-Pforte starten') < RUN.indexOf('Layerholm starten'), 'Pforte startet vor der App (Update-Fenster)');
+  assert.ok(RUN.indexOf('Gast-Zugang starten') < RUN.indexOf('Layerholm starten'), 'Pforte startet vor der App (Update-Fenster)');
 });
 
 // source guard: the service definition the setup writes: permissions and variables; the Pascal code cannot run without ISCC

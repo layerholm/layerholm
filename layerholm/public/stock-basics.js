@@ -8,7 +8,8 @@
  * DEFAULT_SPOOL_G); only when called: feat (feature-switches.js), stockRefresh (stock.js), renderAms (ams.js), viewerOnly
  * (feature-switches.js), profCoverLoad (profile.js).
  * Provides: undoable, undoChange, undoSend, tareOf, loadSuggest, FIELDS, locById, locByName, locPath, locDescendants,
- * locCounts, locUsage, locTree, capText, locationOptions, LOCATION_NEW_VALUE, locRemember, locFollow, locCatchUp.
+ * locCounts, locUsage, locTree, capText, locationOptions, LOCATION_NEW_VALUE, locRemember, locFollow, locCatchUp,
+ * printersReal, printersShown.
  */
 // Prefix: none – base names without a prefix like in basics.js (exception in tools/global-names.mjs, list of files without a prefix)
 
@@ -68,6 +69,30 @@ function tareOf(s) {
   return { g: hit.grams, src: hit.src === 'db' ? `${hit.manufacturer}${size}, Filament-Datenbank` : `${hit.manufacturer}${size}` };
 }
 
+/** Printers without the empty record of older installations (`empty`, lib/printers/empty-record.js): what lists show. @param {any[]} list */
+const printersReal = (list) => (list || []).filter((p) => !p.empty);
+/** The same for a choice: a stored printer stays (`keep`), and a choice never ends up without any entry. @param {any[]} list @param {unknown} [keep] */
+const printersShown = (list, keep) => {
+  const shown = (list || []).filter((p) => !p.empty || p.id === keep);
+  return shown.length ? shown : list || [];
+};
+
+/** The printer to name before a unit: only while another printer has a unit of the same name ('' otherwise). @type {(u: any, units?: any[], printers?: any[]) => string} */
+const stockUnitPrinter = (u, units = state.amsUnits, printers = state.printers) => {
+  const list = printersShown(printers), main = (list.find((p) => p.main) || list[0])?.id ?? null;
+  /** The printer a unit sits on. @type {(x: any) => any} */
+  const of = (x) => x.printer_id ?? main;
+  return (units || []).some((x) => x.name === u.name && of(x) !== of(u)) ? list.find((p) => p.id === of(u))?.name || '' : '';
+};
+/** Name of a unit for display. @type {(u: any, units?: any[], printers?: any[]) => string} */
+const stockUnitTitle = (u, units, printers) => [stockUnitPrinter(u, units, printers), u.name].filter(Boolean).join(' · ');
+/** Where a spool lies, for display: the stored text; in a unit with the printer in front where needed. @type {(s: any, units?: any[], printers?: any[]) => string} */
+const stockPlaceName = (s, units = state.amsUnits, printers = state.printers) => {
+  const u = s.ams_unit_id ? (units || []).find((x) => x.id === s.ams_unit_id) : null;
+  if (!u) return s.location || '';
+  return [stockUnitPrinter(u, units, printers), s.location || (u.slots > 1 ? `${u.name} · Fach ${s.ams_slot}` : u.name)].filter(Boolean).join(' · ');
+};
+
 /**
  * Load suggestion lists, storage locations, varieties, settings, AMS, empty spools and printers into state and fill the <datalist> elements.
  * @returns {Promise<void>}
@@ -75,8 +100,8 @@ function tareOf(s) {
 async function loadSuggest() {
   /** @type {StorageLocation[]} */
   let allLocations = [];
-  [state.suggest, allLocations, state.sorts, state.settings, state.amsUnits, state.tare] = await Promise.all([
-    api('GET', 'suggest'), api('GET', 'locations'), api('GET', 'sorts'), api('GET', 'settings'), api('GET', 'ams_units'), api('GET', 'spool_tare')]);
+  [state.suggest, allLocations, state.sorts, state.settings, state.amsUnits, state.tare, state.ownKinds] = await Promise.all([api('GET', 'suggest'),
+    api('GET', 'locations'), api('GET', 'sorts'), api('GET', 'settings'), api('GET', 'ams_units'), api('GET', 'spool_tare'), api('GET', 'own_kinds')]);
   locationsSet(allLocations);
   displayAdoptDefaultStyle(state.settings);
   state.printers = await api('GET', 'printer/list').catch(() => state.printers || []); // a failed call keeps the list of before
@@ -98,9 +123,11 @@ const FIELDS = {
     { k: 'weight_g', l: 'Rollengewicht (g)', type: 'number', weights: true },
     // Storage location near the top: lay users did not get all the way down (audit run 5, Lb-7)
     { k: 'location', l: 'Lagerort', type: 'location' },
+    // only while there is an own kind (own-kinds.js)
+    { k: 'custom_kind', l: 'Eigene Art', type: 'ownkind' },
     { k: 'is_sample', l: 'Probe (zählt nicht zum Bestand)', type: 'checkbox', full: true },
     // Refill: filament without its own spool – occupies a reusable spool from stock › empty spools when opened
-    { k: 'refill', l: '♻ Refill (ohne eigene Spule, kommt auf eine Mehrweg-Spule)', type: 'checkbox', full: true },
+    { k: 'refill', l: 'Refill (ohne eigene Spule, kommt auf eine Mehrweg-Spule)', type: 'checkbox', full: true },
     { k: 'remaining_g', l: 'Restgewicht (g)', type: 'number', hint: 'nur Filament, ohne Spule' },
     { k: 'tare_g', l: 'Leerspule (g)', type: 'number', hint: 'leer = Wert des Herstellers' },
     { k: 'price', l: 'Preis (€)', type: 'money', hint: 'bezahlt' },
@@ -111,7 +138,7 @@ const FIELDS = {
     { k: 'opened_at', l: 'Angebrochen am', type: 'date' },
     { k: 'emptied_at', l: 'Verbraucht am', type: 'date' },
     { k: 'dried_at', l: 'Zuletzt getrocknet', type: 'date' },
-    { k: 'lot', l: 'Charge / Lot', hint: 'vom Etikett', feat: 'lot' },
+    { k: 'lot', l: 'Charge / Lot', hint: 'Nummer der Herstellungsreihe, steht auf dem Etikett', feat: 'lot' },
     { k: 'notes', l: 'Notiz', type: 'textarea', full: true },
   ],
   hotends: [
@@ -119,7 +146,7 @@ const FIELDS = {
     { k: 'manufacturer', l: 'Hersteller', list: 'manufacturer' },
     { k: 'size', l: 'Größe (mm)', type: 'nozzle' },
     { k: 'nozzle_type', l: 'Düsenmaterial', list: 'nozzle_type' },
-    { k: 'flow', l: 'Flow', list: 'flow' },
+    { k: 'flow', l: 'Flow', list: 'flow', hint: 'High Flow lässt mehr Material durch' },
     { k: 'price', l: 'Preis (€)', type: 'money' },
     { k: 'purchase_date', l: 'Kaufdatum', type: 'date' },
     { k: 'shop', l: 'Shop', list: 'shop' },
@@ -150,7 +177,9 @@ const FIELDS = {
 
 /* ---------- Storage locations: "located in", capacity ---------- */
 /** Storage location by id. @param {number|null|undefined} id @returns {StorageLocation|null} */
-const locById = (id) => state.locations.find((l) => l.id === id) || state.accessoryLocations.find((l) => l.id === id) || null;
+const locById = (id) => locEverything().find((l) => l.id === id) || null;
+/** Every place: filament, accessories and product stores. @returns {StorageLocation[]} */
+const locEverything = () => [...state.locations, ...state.accessoryLocations, ...state.productLocations];
 /**
  * Is this place dry? An own statement (is_dry 1 dry, -1 not dry) counts, otherwise that of the place it lies in (like
  * dryPlaceNames in lib/inventory/drying-advice.js).
@@ -168,16 +197,17 @@ const locationDryValue = (checked, parentId) => {
   return checked ? 1 : -1;
 };
 /** Storage location by name. @param {string|null|undefined} n @returns {StorageLocation|null} */
-const locByName = (n) => state.locations.find((l) => l.name === n) || state.accessoryLocations.find((l) => l.name === n) || null;
+const locByName = (n) => locEverything().find((l) => l.name === n) || null;
 /**
  * Sort storage locations from the API: locations for filament go to state.locations (all filament selections), locations only for accessories and
- * spare parts go to state.accessoryLocations (nozzles, small parts, settings).
+ * spare parts go to state.accessoryLocations (nozzles, small parts, settings), stores for finished products only to state.productLocations.
  * @param {StorageLocation[]} items All locations from the API
  * @returns {void}
  */
 function locationsSet(items) {
   const sorted = [...items].sort((a, b) => sortAZ(a.name, b.name));
-  state.locations = sorted.filter((l) => !l.only_accessories);
+  state.locations = sorted.filter((l) => !l.only_accessories && l.product_store !== 1);
+  state.productLocations = sorted.filter((l) => !l.only_accessories && l.product_store === 1);
   state.accessoryLocations = sorted.filter((l) => l.only_accessories);
 }
 // Things kept on this device (draft of a goods receipt, stock filter, queued bookings) name storage locations. They also keep the
@@ -261,6 +291,8 @@ const locCounts = (spools) => {
  * @returns {number}
  */
 const locDirect = (name, spools, counts) => (counts ? counts.get(name) || 0 : spools.filter((s) => s.status !== 'empty' && !s.ams_unit_id && s.location === name).length);
+/** Is this a drawer for samples only? Without an own kind ticked as well. @param {StorageLocation} c @returns {boolean} */
+const locSampleDrawer = (c) => c.only_status === 'sample' && !String(c.custom_kinds || '').split(',').some((id) => (state.ownKinds || []).some((k) => String(k.id) === id));
 /**
  * Occupancy of a storage location: spools directly at the location plus slots that sub-locations (e.g. sample compartment) occupy.
  * @param {string} name Name of the storage location
@@ -273,24 +305,24 @@ function locUsage(name, spools = state.spools || [], counts = null) {
   const direct = locDirect(name, spools, counts);
   const children = l ? state.locations.filter((c) => c.parent_id === l.id) : [];
   // Sub-location with the "samples only" rule (drawer): own maximum, occupies no slot in the parent, shown separately
-  const samples = children.filter((c) => c.only_status === 'sample');
-  const kids = children.filter((c) => c.only_status !== 'sample').reduce((s, c) => s + (c.parent_slots ?? 1), 0);
+  const samples = children.filter(locSampleDrawer);
+  const kids = children.filter((c) => !locSampleDrawer(c)).reduce((s, c) => s + (c.parent_slots ?? 1), 0);
   const cap = l && l.capacity ? l.capacity : null;
   return { used: direct + kids, direct, kids, cap, free: cap !== null ? cap - direct - kids : null,
     samples: samples.map((c) => ({ name: c.name, used: locDirect(c.name, spools, counts), cap: c.capacity || null })) };
 }
 /**
- * Tree order: main locations, below them their sub-locations
- * @param {boolean} [withAccessories] also the locations only for accessories and spare parts (settings, nozzles); otherwise only filament locations
+ * Tree order: main locations, below them their sub-locations; by name, or as sorted by hand (position)
+ * @param {boolean|'all'} [withAccessories] also the locations only for accessories and spare parts (nozzles); 'all': product stores too (settings)
  * @returns {Array<{ l: StorageLocation, depth: number }>}
  */
 function locTree(withAccessories = false) {
   const out = [];
-  const locations = withAccessories ? [...state.locations, ...state.accessoryLocations] : state.locations;
+  const locations = withAccessories === 'all' ? locEverything() : withAccessories ? [...state.locations, ...state.accessoryLocations] : state.locations;
   const parentOf = (l) => (l.parent_id && locById(l.parent_id) ? l.parent_id : null);
   /** Storage locations that lie directly in location pid. */
   const byParent = (pid) => locations.filter((l) => parentOf(l) === pid)
-    .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || sortAZ(a.name, b.name));
+    .sort((a, b) => (a.position ?? Infinity) - (b.position ?? Infinity) || sortAZ(a.name, b.name));
   /** Collect storage locations under pid in order, sub-locations right behind (at most 10 levels). */
   const walk = (pid, depth) => {
     if (depth > 10) return;

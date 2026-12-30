@@ -6,18 +6,23 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { APP, ok } from './helpers.mjs';
-import { cut, lockSource } from './unit/browser-source.mjs';
+import { cut, lockSource, iconHtml } from './unit/browser-source.mjs';
 import { FEATURES } from '../layerholm/lib/core/features.js';
 import { STRIP_AREAS } from '../layerholm/lib/core/toolbar.js';
 import { routeNew } from '../layerholm/lib/core/route-names.js';
 
 const read = (f) => fs.readFileSync(`${APP}/public/${f}`, 'utf8');
-/** Evaluate the literal between "const NAME =" and the end text. */
+/** Evaluate the literal between "const NAME =" and the end text; the settings tile of more.js comes from its function. */
 const literal = (src, name, end) => {
   const a = src.indexOf(`const ${name} =`);
   const b = src.indexOf(end, a);
-  return new Function('byRole', `return ${src.slice(a + `const ${name} =`.length, b + end.indexOf(']') + 1)}`)((admin) => admin); // the tiles as the admin reads them
+  const tile = src.includes('function moreSettingsTile') ? cut(src, 'function moreSettingsTile') : '';
+  const body = `${tile} return ${src.slice(a + `const ${name} =`.length, b + end.indexOf(']') + 1)}`;
+  return new Function('byRole', body)((admin) => admin); // the tiles as the admin reads them
 };
+
+/** A one-line object literal of a file, read from its source. */
+const literalMap = (src, name) => new Function(`return ${new RegExp(`const ${name} = (\\{[^\\n]*\\});`).exec(src)[1]}`)();
 
 // ---------- Tiles under "Mehr" ----------
 const more = read('more.js'), router = read('router.js');
@@ -25,12 +30,12 @@ const MENU = literal(more, 'MORE_MENU', '\n];');
 const SUBNAV = literal(router, 'SUBNAV', '\n];');
 const group = (name) => (MENU.find(([g]) => g === name) || [name, []])[1];
 const routesFrom = (tiles) => tiles.flatMap((t) => t[4]);
-ok(MENU.map(([g]) => g).join() === 'Lager & Sorten,Drucken,Buchhaltung,Auswertung,App', `Gruppen unter „Mehr“: ${MENU.map(([g]) => g).join(' · ')}`);
-const printing = routesFrom(group('Drucken')), book = routesFrom(group('Buchhaltung'));
-ok(['projects', 'calculator', 'board', 'calendar', 'maintenance', 'repairs'].every((r) => printing.includes(r)), `Printing: ${printing.join(', ')}`);
+ok(MENU.map(([g]) => g).join() === 'Heute,Drucken,Lager,Geld,Bildschirme,Selten gebraucht', `Gruppen unter „Mehr“: ${MENU.map(([g]) => g).join(' · ')}`);
+const printing = routesFrom(group('Drucken')), money = routesFrom(group('Geld'));
+ok(['wishes', 'guests', 'board', 'calendar', 'maintenance', 'repairs'].every((r) => printing.includes(r)), `Printing: ${printing.join(', ')}`);
 ok(!['customers', 'invoices', 'dunnings', 'calculation'].some((r) => printing.includes(r)), 'customers, invoices, dunnings, calculation are not under printing');
-ok(['invoices', 'dunnings', 'customers', 'calculation'].every((r) => book.includes(r)), `Accounting: ${book.join(', ')}`);
-ok(group('Buchhaltung').some((t) => t[0] === '#calculation' && t[4].join() === 'calculation'), 'own tile for calculation under accounting');
+ok(['invoices', 'dunnings', 'customers', 'calculation', 'calculator', 'projects'].every((r) => money.includes(r)), `Money: ${money.join(', ')}`);
+ok(group('Geld').some((t) => t[2] === 'Preis ausrechnen' && t[4].join() === 'calculator,projects,calculation'), 'one tile to work out a price');
 // every route of a tile has a page (ROUTES in any browser file)
 const all = fs.readdirSync(`${APP}/public`).filter((f) => f.endsWith('.js')).map(read).join('\n');
 const pages = new Set([...all.matchAll(/ROUTES(?:\.([\w-]+)|\['([\w-]+)'\])\s*=/g)].map((m) => m[1] || m[2]));
@@ -40,14 +45,17 @@ const without = [...new Set(MENU.flatMap(([, t]) => routesFrom(t)))].filter((r) 
 ok(!without.length, `jede Kachel-Route hat eine Seite${without.length ? `: fehlt ${without.join(', ')}` : ` (${pages.size} Seiten)`}`);
 // PC side menu is built from the same tiles: run the real sidebar builder on a stand-in page
 const side = { innerHTML: '' };
-const sidebarNames = ['function moreMenuGroups', 'function deviceBuildSidebar', 'function deviceSidebarVisibleLinks', 'function deviceSidebarGroupHtml'];
+const sidebarNames = ['function moreMenuGroups', 'function deviceBuildSidebar', 'function deviceSidebarTop', 'function deviceSidebarVisibleLinks',
+  'function deviceSidebarGroupHtml'];
 const deviceSource = read('device.js');
-const sctx = vm.createContext({
-  MORE_MENU: MENU, featSlim: () => false, moreTileText: (t) => t, moreReplacementTiles: () => [], toolbarMoreTiles: () => [], routeOff: () => false,
+const sctx = vm.createContext({ iconHtml,
+  MORE_MENU: MENU, moreTopTiles: () => literal(more, 'MORE_TOP', '\n];'), featSlim: () => false, moreTileText: (t) => t, routeOff: () => false,
+  moreReplacementTiles: () => [], toolbarMoreTiles: () => [],
   /** Stand-in of the page: toolbarApply. */
-  esc: String, DEVICE_SIDE_BADGE: {}, mode: 'pc', toolbarApply() {}, routerMarkActiveTab() {}, deviceSidebarEnsureParts: () => side, deviceSidebarLogoutHtml: () => '',
+  esc: String, iconHtml: (name) => name, DEVICE_SIDE_BADGE: {}, MORE_RARE_GROUP: 'Selten gebraucht', mode: 'pc', toolbarApply() {}, routerMarkActiveTab() {},
+  deviceSidebarEnsureParts: () => side, deviceSidebarLogoutHtml: () => '',
   /** Stand-in of the page: wishBadgesShow. */
-  wishBadgesShow() {}, deviceMarkSidebar() {}, $: () => ({ addEventListener() {} }),
+  wishBadgesShow() {}, async waitingUpdateBadge() {}, deviceMarkSidebar() {}, $: () => ({ addEventListener() {} }),
 });
 vm.runInContext(`${lockSource()}const deviceMode = () => mode;`, sctx);
 vm.runInContext(sidebarNames.map((n) => cut(n === 'function moreMenuGroups' ? more : deviceSource, n)).join('\n'), sctx);
@@ -60,13 +68,15 @@ ok(side.innerHTML === '', 'auf dem Handy bleibt das Seitenmenü leer');
 
 // Models switched off (D6-2): replacement tile only "Druckarchiv" - print wishes have their own tile, no second name for '#wuensche'
 const replacementSrc = more.slice(more.indexOf('function moreReplacementTiles'), more.indexOf('\n}\n', more.indexOf('function moreReplacementTiles')) + 2);
-const replacement = new Function('SUBNAV', 'routeOff', `${replacementSrc}\nreturn moreReplacementTiles;`)(SUBNAV, (r) => r === 'library' || r === 'purchase')(MENU);
-const archiveTile = replacement.find((k) => k[4].includes('archive'));
+const replacement = new Function('SUBNAV', 'routeOff', 'MORE_ALT_GROUP', `${replacementSrc}\nreturn moreReplacementTiles;`)(SUBNAV,
+  (r) => r === 'library' || r === 'purchase', literalMap(more, 'MORE_ALT_GROUP'))(MENU);
+const [archiveGroup, archiveTile] = replacement.find(([, k]) => k[4].includes('archive')) || [];
+ok(archiveGroup === 'Drucken' && replacement.some(([g, k]) => g === 'Lager' && k[4].includes('inflow')), 'replacement tiles join Printing and Stock');
 ok(archiveTile && archiveTile[2] === 'Druckarchiv' && archiveTile[4].join() === 'archive' && !/Wünsche/.test(archiveTile.join(' ')),
   `Ersatzkachel bei Modelle aus: ${archiveTile ? `${archiveTile[2]} (${archiveTile[4].join(', ')})` : 'missing'}`);
-const wishLinks = [...MENU.flatMap(([, t]) => t), ...replacement].filter((k) => k[0] === '#wishes' || k[4].includes('wishes'));
+const wishLinks = [...MENU.flatMap(([, t]) => t), ...replacement.map(([, k]) => k)].filter((k) => k[0] === '#wishes' || k[4].includes('wishes'));
 ok(wishLinks.length === 1 && wishLinks[0][2] === 'Druckwünsche', `genau eine Kachel für Druckwünsche (${wishLinks.map((k) => k[2]).join(', ')})`);
-ok(replacement.some((k) => k[4].join() === 'inflow,goods-receipt,order-mail'), 'Einkauf aus: Ersatzkachel für Zulauf, Eingang, Bestellmail bleibt');
+ok(replacement.some(([, k]) => k[4].join() === 'inflow,goods-receipt,order-mail'), 'Einkauf aus: Ersatzkachel für Zulauf, Eingang, Bestellmail bleibt');
 
 // ---------- Tabs at the top ----------
 const tab = (r) => (SUBNAV.find((g) => g.items.some(([x]) => x === r)) || { items: [] }).items.map(([x]) => x);
@@ -78,7 +88,7 @@ ok(!duplicate.length, `keine Seite in zwei Reitergruppen${duplicate.length ? `: 
 
 // ---------- Settings › Features ----------
 const HEAD = literal(read('feature-switches.js'), 'FEAT_GROUPS_HEAD', '\n];').map(([k]) => k);
-const lctx = vm.createContext({});
+const lctx = vm.createContext({ iconHtml });
 vm.runInContext(read('legacy/old-names.js'), lctx);
 /** Feature group in the current spelling. @param {string} g old or new name @returns {string} */
 const featureGroup = (g) => lctx.legacyValue('featureGroup', g);
@@ -100,13 +110,13 @@ const featureInfo = { key: 'customers', group: 'accounting', title: 'Kundenkarte
 function searchList(slim) {
   /** Stand-in of the page: addEventListener. */
   const listeners = {}, search = { value: '', addEventListener: (type, fn) => { listeners[type] = fn; } }, none = { hidden: true };
-  const fctx = vm.createContext({
+  const fctx = vm.createContext({ iconHtml,
     /** Stand-in of the page: set. */
     FEATURE_LIST: [featureInfo], legacyValue: lctx.legacyValue, state: { settings: {} }, store: { get: (_k, d) => d, set() {} }, terms: String, esc: String, feat: () => false,
     grpSwitchHtml: () => '', jumpLinkHtml: () => '', inputEl: () => search, usageKindOf: () => (slim ? 'personal' : 'selling'),
     $: (sel) => (sel === '#feat-none' ? none : null), $$: (sel) => (sel === '.feat-grp' ? [fgroup] : sel === '[data-frow]' ? [row] : []),
   });
-  vm.runInContext(read('feature-switches.js'), fctx);
+  vm.runInContext(`${read('search-words.js')}\n${read('feature-switches.js')}`, fctx);
   const html = vm.runInContext('featRowHtml', fctx)(featureInfo, 'Buchhaltung');
   /** Stand-in of the page: addEventListener. */
   const row = { dataset: { fq: /data-fq="([^"]*)"/.exec(html)[1] }, hidden: false }, fgroup = { dataset: {}, hidden: false, open: false, addEventListener() {} };
@@ -129,7 +139,7 @@ ok(back.found && back.group && !back.none, 'leeres Suchfeld zeigt wieder alles')
 
 // ---------- Bar: preset per role ----------
 const MAIN_TABS = literal(router, 'MAIN_TABS', '];');
-const ctx = vm.createContext({ MAIN_TABS, feat: () => true, routeOff: () => false, me: { role: 'workshop', role_label: 'Werkstatt' }, matchMedia: undefined });
+const ctx = vm.createContext({ iconHtml, MAIN_TABS, feat: () => true, routeOff: () => false, me: { role: 'workshop', role_label: 'Werkstatt' }, matchMedia: undefined });
 vm.runInContext(read('tabbar.js'), ctx);
 const run = (code) => vm.runInContext(code, ctx);
 const perSpool = run('TOOLBAR_PER_SPOOL');
@@ -144,11 +154,13 @@ ok(run('toolbarOwn = null; toolbarCurrent().join()') === 'tablet,board,calendar,
 // Accounts without admin right only see "Mein Konto" - the bar must be there
 /** Render and wire "Mein Konto" for a role; returns whether the bar section was filled. */
 function accountBar(admin) {
-  const filled = [], actx = vm.createContext({
+  const filled = [], actx = vm.createContext({ iconHtml,
     /** Stand-in of the page: authLogout. */
     me: { name: 'w', role_label: 'Werkstatt' }, isAdmin: () => admin, esc: String, authLogout() {}, authTwoFaSection() {}, startPageSection() {},
-    /** Stand-in of the page: authBindSection. */
-    authBindSection() {}, authExtAccessSection() {}, toolbarAccountSection: (el) => filled.push(el.id),
+    /** Stand-in of the page: the section "Fehler melden". */
+    reportSettingsHtml: () => '', reportSettingsSection() {},
+    /** Stand-in of the page: authBindSection and its neighbours. */
+    authBindSection() {}, httpsSettingsSection() {}, authExtAccessSection() {}, toolbarAccountSection: (el) => filled.push(el.id),
     /** Stand-in of the page: addEventListener. */
     $: (sel) => (html.includes(`id="${sel.slice(1)}"`) ? { id: sel.slice(1), addEventListener() {} } : null),
   });
@@ -166,7 +178,7 @@ ok(typeof ctx.toolbarAccountSection === 'function', 'toolbarAccountSection vorha
 
 // ---------- History: printer filter ----------
 const saved = {};
-const dctx = vm.createContext({
+const dctx = vm.createContext({ iconHtml, printersReal: (p) => p || [],
   store: { get: (k, d) => (k in saved ? JSON.parse(saved[k]) : d), set: (k, v) => { saved[k] = JSON.stringify(v); } },
   state: { printers: [{ id: 1 }, { id: 2 }] }, URLSearchParams, esc: (s) => String(s ?? ''), feat: () => true,
   fmtDate: (d) => d, fmtNum: (n) => String(n), fmtEur: (n) => `${n} €`, pagesFmtDur: () => '1 h', cssCol: (c) => c, pagesSolidColor: () => '#000',
@@ -187,7 +199,7 @@ const chips = d('printsPrinterChipsHtml(stats)');
 ok(/data-ddr=""/.test(chips) && /data-ddr="1"/.test(chips) && /data-ddr="2"[^>]*>|class="chip on" data-ddr="2"/.test(chips) && /data-ddr="none"/.test(chips),
   'Chips: Alle Drucker, je Drucker, ohne Drucker – gewählter markiert');
 const line = d('printsRowHtml({ id: 7, name: "Teil", date: "2026-11-01", duration_s: 60, grams: 3, cost_total: 1, success: 1, items: [], printer_name: "A1 mini" })');
-ok(line.includes('🖨 A1 mini'), 'Zeile im Verlauf nennt den Drucker');
+ok(line.includes('data-icon="printer"></svg> A1 mini'), 'Zeile im Verlauf nennt den Drucker');
 d('printsUi.dr = "99"');
 ok(d('printsCheckPrinter(stats)') === true && d('printsUi.dr') === '', 'unbekannter Drucker im Filter → zurück auf alle');
 dctx.state.printers = [{ id: 1 }];
@@ -195,14 +207,15 @@ dctx.onePrinter = { printers: [{ id: 1, name: 'X1C', n: 5 }] };
 d('printsUi.dr = "1"');
 ok(d('printsCheckPrinter(onePrinter)') === true && d('printsShowPrinter') === false && d('printsPrinterChipsHtml(onePrinter)') === '',
   'nur ein Drucker: keine Auswahl, Filter zurückgesetzt');
-ok(!d('printsRowHtml({ id: 7, name: "Teil", date: "2026-11-01", duration_s: 60, grams: 3, cost_total: 1, success: 1, items: [], printer_name: "X1C" })').includes('🖨'),
+const single = d('printsRowHtml({ id: 7, name: "Teil", date: "2026-11-01", duration_s: 60, grams: 3, cost_total: 1, success: 1, items: [], printer_name: "X1C" })');
+ok(!single.includes('data-icon="printer"'),
   'nur ein Drucker: kein Druckername in der Zeile');
 
 // ---------- Printer area: one tab "Erfassen" ("Vom Drucker · Selbst erfassen") ----------
 const replaced = [];
 const view = { innerHTML: 'FORMULAR', insertAdjacentHTML() {} };
 const button = () => ({ addEventListener() {}, dataset: {} });
-const pctx = vm.createContext({
+const pctx = vm.createContext({ iconHtml,
   document: { addEventListener() {} }, URLSearchParams, location: { hash: '#printer?t=record', hostname: 'layerholm' },
   history: { replaceState: (_a, _b, h) => { replaced.push(h); pctx.location.hash = h; } }, feat: () => true, viewerOnly: () => false, view: view, formModal: { open: false },
   esc: (s) => String(s ?? ''), cssCol: (c) => c, fmtDate: (d) => d, fmtNum: (n) => String(n), localIsoDate: () => '2026-11-28', pagesFmtDur: () => '1 h',

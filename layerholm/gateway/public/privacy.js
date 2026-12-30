@@ -22,7 +22,7 @@ async function guestPageStart() {
   if (!netz) {
     const p = document.createElement('p');
     p.className = 'error';
-    p.textContent = 'Keine Verbindung zur Pforte. Die Angaben der Werkstatt (Name, Kontakt, Fristen) fehlen deshalb; es gelten die Vorgaben.';
+    p.textContent = 'Keine Verbindung zum Gast-Zugang. Die Angaben der Werkstatt (Name, Kontakt, Fristen) fehlen deshalb; es gelten die Vorgaben.';
     card.append(p);
   }
   privacyFull(card, info);

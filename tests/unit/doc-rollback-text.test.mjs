@@ -45,11 +45,14 @@ test('f12d2-1, l12d2-6: the booklets and the README name the real rollback, not 
 /** The Docker part of "back to the previous version" in the guide. @returns {string} */
 const dockerWayBack = () => section(read('layerholm/INSTALLATION.md'), '### Zurück zur vorigen Fassung – Docker');
 
+/** Update steps of the Docker way: the previous version is tagged there. @returns {string} */
+const dockerUpdate = () => section(read('layerholm/INSTALLATION.md'), '### Aktualisieren (Docker)');
+
 const OLD_HEADING = '#### Stände vor dem 15.12.2026';
 /** The normal way back (previous version from 15.12.2026 on). @returns {string} */
-const normalWay = () => dockerWayBack().split(OLD_HEADING)[0];
+const normalWay = () => dockerWayBack();
 /** The way back to a version from before 15.12.2026. @returns {string} */
-const oldWay = () => dockerWayBack().split(OLD_HEADING)[1] ?? '';
+const oldWay = () => section(read('layerholm/LEGACY-NAMES.md'), OLD_HEADING);
 
 /**
  * Run a documented `docker compose run … node /app/<script> <args>` line without Docker: /app is the program folder, /data the data folder,
@@ -208,7 +211,7 @@ test('rel-ha: both documented gateway commands give the gateway folder its old n
 
 // source guard: order of the steps, warnings and shell commands (docker tag, mv) that only the reader carries out; the node commands run above
 test('bt12d2-1, rel-ha: the Docker rollback restores the data first, renames the folders back, warns, and names the old images', () => {
-  const whole = dockerWayBack(), docker = oldWay();
+  const whole = dockerWayBack(), update = dockerUpdate(), docker = oldWay();
   for (const needle of ['docker compose stop', 'vorher-rueckweg', 'geht dabei verloren']) assert.ok(docker.includes(needle), needle);
   const back = docker.indexOf('--names-back-for');
   const data = docker.indexOf('names-rollback.js --data /data --previous /tmp --yes');
@@ -217,22 +220,23 @@ test('bt12d2-1, rel-ha: the Docker rollback restores the data first, renames the
   assert.ok(data < docker.indexOf('docker tag layerholm:vorige ghcr.io'), 'data before image');
   assert.match(docker.slice(back - 200, back + 60), /--user 10100/, 'the gateway tool runs as the gateway user, the folder belongs to it');
   assert.match(docker, /kein weiteres `docker compose run` mit dem neuen Abbild/, 'run re-renames the folders at start');
-  assert.match(whole, /`layerholm:latest`/, 'old compose files name the image layerholm:latest');
-  assert.match(whole, /docker tag ghcr\.io\/layerholm\/layerholm:latest layerholm:vorige/, 'compose files up to 0eb36edf name the ghcr image');
-  assert.equal((whole.match(/^\s*```/gm) || []).length % 2, 0, 'every code block is closed');
+  assert.match(update, /`layerholm:latest`/, 'old compose files name the image layerholm:latest');
+  assert.match(update, /docker tag ghcr\.io\/layerholm\/layerholm:latest layerholm:vorige/, 'compose files up to 0eb36edf name the ghcr image');
+  for (const part of [whole, update, docker]) assert.equal((part.match(/^\s*```/gm) || []).length % 2, 0, 'every code block is closed');
 });
 
 // source guard: run 19, M1. Repeating the update (abort, repair) must not tag the new version as the previous one; only the reader can leave the line out
 test('M1: the Docker guides say to tag the previous version only once per new version, before the tag commands', () => {
-  const guide = dockerWayBack(), compose = read('layerholm/docker-compose.yml');
+  const guide = dockerUpdate(), compose = read('layerholm/docker-compose.yml');
   const warning = guide.indexOf('nur einmal je neuer Fassung');
-  assert.ok(warning > 0 && warning < guide.indexOf('docker tag ghcr.io/layerholm/layerholm:latest layerholm:vorige\ndocker compose pull'));
+  const tag = guide.indexOf('docker tag ghcr.io/layerholm/layerholm:latest layerholm:vorige');
+  assert.ok(warning > 0 && warning < tag && tag < guide.indexOf('docker compose pull'), `${warning} ${tag}`);
   assert.ok(compose.indexOf('only once per new version') > 0 && compose.indexOf('only once per new version') < compose.indexOf('Way 1: docker tag'));
 });
 
 // source guard: prose of the guides and one comment in the entrypoint: the old folder name must not be told to anyone
 test('f12d2-2: the key renewal names the folder gateway, not pforte, for Docker and the add-on', () => {
-  for (const rel of ['layerholm/INSTALLATION.md', 'docs/handbook.md']) {
+  for (const rel of ['layerholm/OPERATION.md', 'docs/handbook.md']) {
     const text = read(rel);
     assert.match(text, /im Ordner `gateway` des Datenordners/, rel);
     assert.doesNotMatch(text, /im Ordner `pforte` des Datenordners/, rel);
@@ -287,7 +291,7 @@ test('j12d2-1: one rule for environment variables in both places', () => {
 // source guard: run 19, N3. The add-on container is called addon_<repo>_layerholm or app_<repo>_layerholm, depending on Home Assistant; a command that only
 // the reader types has to find it by itself (checked on the Home Assistant test machine: the filter returns app_local_layerholm)
 test('N3: no guide names the add-on container, the command finds it', () => {
-  for (const rel of ['docs/setup.md', 'layerholm/INSTALLATION.md', 'layerholm/lib/auth/encryption-off.js']) {
+  for (const rel of ['docs/setup.md', 'layerholm/OPERATION.md', 'layerholm/lib/auth/encryption-off.js']) {
     const text = read(rel);
     assert.doesNotMatch(text, /addon_<Kennung>/, rel);
     assert.match(text, /docker exec -it \$\(docker ps -qf 'name=_layerholm\$'\) node server\.js/, rel);

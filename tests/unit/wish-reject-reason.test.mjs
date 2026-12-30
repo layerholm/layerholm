@@ -173,7 +173,7 @@ test('Gast-Seite: abgelehnt zeigt den Grund nur als Text; ohne Grund wie bisher;
 function rejectPage(typed = '') {
   const log = /** @type {any[]} */ ([]), windows = /** @type {any[]} */ ([]), listeners = /** @type {Function[]} */ ([]);
   const button = { dataset: { wst: '5', s: 'rejected' }, addEventListener: (/** @type {string} */ _t, /** @type {Function} */ fn) => listeners.push(fn) };
-  const ctx = loadScripts(['legacy/old-names.js', 'print-wishes.js'], {
+  const ctx = loadScripts(['legacy/old-names.js', 'wish-material.js', 'print-wishes.js'], {
     ROUTES: {}, $: (/** @type {string} */ sel) => (sel === '#wish-text-5' ? { value: typed } : null),
     $$: (/** @type {string} */ sel) => (sel === '[data-wst]' ? [button] : []),
     /** Stand-in of the page: api. */

@@ -8,7 +8,7 @@ import { setImmediate as settle } from 'node:timers/promises';
 
 /** A source file of the app's pages. @param {string} name @returns {string} */
 const source = (name) => fs.readFileSync(new URL(`../../layerholm/public/${name}`, import.meta.url), 'utf8');
-const BUSY = source('basics.js').match(/^async function withBusy[\s\S]*?^}$/m)?.[0];
+const BUSY = source('basics.js').match(/^function focusReturn[\s\S]*?^async function withBusy[\s\S]*?^}$/m)?.[0];
 
 /** The area with a loaded catalogue; `press` taps a button of it. @returns {{ calls: string[], press: () => void, edit: () => void }} */
 function area() {

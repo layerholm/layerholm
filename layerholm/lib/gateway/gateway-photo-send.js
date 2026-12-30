@@ -39,7 +39,7 @@ export function createPhotoSend({ db, storage, client, log }) {
       else await client().deletePhoto(String(w.gateway_ref));
     } catch (err) {
       if (/** @type {any} */ (err).status !== 400) throw err;
-      log(`Gast-Pforte: Foto zu Wunsch ${w.gateway_ref} abgelehnt (${/** @type {Error} */ (err).message})`);
+      log(`Gast-Zugang: Foto zu Wunsch ${w.gateway_ref} abgelehnt (${/** @type {Error} */ (err).message})`);
       if (sha) remember = `${REJECTED}${sha}`;
     }
     db.prepare('UPDATE wishes SET finished_photo_sent = ? WHERE id = ?').run(remember, w.id);

@@ -32,7 +32,7 @@ const login = (name) => guest('POST', '/api/auth/login', { name, password: PW })
 /** Lock or limit a guest in the app. */
 const change = (id, body) => call('PUT', `gateway/guests/${id}`, body);
 /** The gateway lines of the app log as one text. */
-const appLog = () => lineRead(app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Pforte')?.t || '';
+const appLog = () => lineRead(app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Zugang')?.t || '';
 
 /** Invite, redeem and wait until the app knows the account. */
 async function member(name, body = { permanent: true }) {
@@ -101,7 +101,7 @@ try {
   ok(await waitUntil(async () => /from_outside|off/.test(JSON.stringify(await access())) && (await gatewayAccess()).from_outside === false, 20000),
     'access from outside is off again');
   const text = appLog();
-  ok(new RegExp(`Konto ${emil}: In der Pforte war es noch freigegeben`).test(text) && new RegExp(`Konto ${clara}: In der Pforte war es noch da`).test(text),
+  ok(new RegExp(`Konto ${emil}: Im Gast-Zugang war es noch freigegeben`).test(text) && new RegExp(`Konto ${clara}: Im Gast-Zugang war es noch da`).test(text),
     'every intervention is in the log by number');
   ok(!/Konto \d+[^|]*(Emil|Clara|Finn|Ina|Rita)/.test(text), 'the log lines of the comparison carry no names');
 

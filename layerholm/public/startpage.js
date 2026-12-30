@@ -15,7 +15,7 @@
 /* ================= Own start page ================= */
 const START_PAGES = [
   ['', 'Lager (Standard)'], ['printer', 'Drucker'], ['ams', 'Mehrfarb-Einheit'], ['queue', 'Warteschlange'], ['print-statistics', 'Druckstatistik'],
-  ['board', 'Tafel'], ['glance', 'Auf einen Blick'], ['purchase', 'Einkaufszettel'], ['costs', 'Kosten'], ['analysis', 'Auswertung'],
+  ['board', 'Tafel'], ['glance', 'Startübersicht'], ['purchase', 'Einkaufszettel'], ['costs', 'Ausgaben eintragen'], ['analysis', 'Ausgaben & Verbrauch'],
   ['projects', 'Projekte'], ['tablet', 'Werkstatt-Tablet'],
 ];
 /**

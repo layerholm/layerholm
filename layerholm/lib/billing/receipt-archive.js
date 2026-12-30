@@ -9,9 +9,11 @@
 // being created ("after every new receipt"). Customer data is a complete snapshot each time that displaces an older one –
 // "after every receipt" would use up the kept snapshots in a short time; daily or weekly fits there.
 import { rejectOwnFolder } from '../backup/offsite.js';
+import { completeLastSlot } from '../backup/backup.js';
+import { zoneParts, zoneInstant } from '../util/local-time.js';
 import { storedTime } from '../util/clock.js';
 import { createNetworkTarget, targetKind, checkAccessInput, targetLabel } from '../backup/network-target.js';
-import { errorText, quietReport } from '../util/util.js';
+import { errorText, quietReport, TZ } from '../util/util.js';
 import { createReceiptsStorage, stableHash } from './receipt-archive-receipts.js';
 import { createCustomersStates, dropCsvRows } from './receipt-archive-customers.js';
 import { settingSet, settingDelete } from '../core/setting-save.js';
@@ -37,7 +39,7 @@ const CHECK_ARCHIVE = 'Einstellungen › Datensicherung & Export › Belegarchiv
 /**
  * @typedef {object} ArchivePlan schedule
  * @property {string} mode per_receipt | daily | weekly | manual
- * @property {string} time "HH:MM" (local time of the server)
+ * @property {string} time "HH:MM" (wall clock of the app's time zone)
  * @property {number} day weekday 0 = Sunday … 6 = Saturday
  * @property {number} [keep] customer data only: number of snapshots to keep
  */
@@ -50,24 +52,17 @@ const CHECK_ARCHIVE = 'Einstellungen › Datensicherung & Export › Belegarchiv
  */
 const validTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ''));
 
-/** Last scheduled time up to now (daily / weekly), otherwise null. @param {ArchivePlan} plan @param {Date} [now] @returns {Date|null} */
+/** Last scheduled time up to now (daily / weekly) in the app's time zone, otherwise null. @param {ArchivePlan} plan @param {Date} [now] @returns {Date|null} */
 export function lastSlot(plan, now = new Date()) {
   if (plan.mode !== 'daily' && plan.mode !== 'weekly') return null;
-  const [h, m] = plan.time.split(':').map(Number);
-  const weekly = plan.mode === 'weekly';
-  const slot = new Date(now);
-  slot.setHours(h, m, 0, 0);
-  if (weekly) slot.setDate(slot.getDate() - ((slot.getDay() - plan.day + 7) % 7));
-  if (slot > now) slot.setDate(slot.getDate() - (weekly ? 7 : 1));
-  return slot;
+  return completeLastSlot(/** @type {any} */ (plan), now); // same rule as the complete backup
 }
 /** Next scheduled time (for display), otherwise null. @param {ArchivePlan} plan @param {Date} [now] @returns {Date|null} */
 export function nextSlot(plan, now = new Date()) {
   const last = lastSlot(plan, now);
   if (!last) return null;
-  const next = new Date(last);
-  next.setDate(next.getDate() + (plan.mode === 'weekly' ? 7 : 1));
-  return next;
+  const [h, m] = plan.time.split(':').map(Number), p = zoneParts(TZ, last);
+  return zoneInstant(TZ, p.year, p.month, p.day + (plan.mode === 'weekly' ? 7 : 1), h, m);
 }
 /**
  * Is a scheduled run due? (last attempt before the last scheduled time – also catch up if the

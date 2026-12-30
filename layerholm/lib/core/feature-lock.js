@@ -19,6 +19,9 @@ import { FEATURES, isOn } from './features.js';
 /** Socket assignment (power/config, scan, cloud, 'ha-steckdosen') also needs dryers, emergency off and smoke detectors. */
 export const OUTLETS_USER = ['power_meter', 'dryer', 'emergency_stop', 'smoke_alarm'];
 
+/** Features that read Home Assistant without needing an outlet. */
+const HA_READERS = ['humidity', 'homeassistant', 'printer_sensors'];
+
 /** @type {Record<string, LockRule>} area → rule */
 const LOCK_PER_AREA = {
   // Preview image stays visible for print wishes with a model (public/print-wishes.js), even if the library is off
@@ -35,6 +38,8 @@ const LOCK_PER_AREA = {
   parts: { keys: ['small_parts', 'spare_parts'] },
   planned: { keys: ['queue'] },
   accessories: { keys: ['accessories'] },
+  products: { keys: ['product_stock'] },
+  slips: { keys: ['job_slip'] },
   // only the respective page queries these areas (public/stocktaking.js, analysis.js, year-review.js, maintenance.js)
   stocktaking: { keys: ['stocktake'] },
   insights: { keys: ['evaluation'] },
@@ -46,7 +51,8 @@ const LOCK_PER_AREA = {
   // only the file list for tidying up (storage/files); storage state and the tidy-up-now action are always reachable
   storage: { keys: ['data_cleanup'], exempt: (parts) => parts[1] !== 'files' },
   // only the evaluation belongs solely to `power_meter`; the socket assignment needs further features
-  power: { keys: OUTLETS_USER },
+  // the form with the access to Home Assistant saves here too: whoever only reads values from it must be able to enter the access
+  power: { keys: OUTLETS_USER, exempt: (parts, _method, st) => parts[1] === 'config' && HA_READERS.some((key) => isOn(st, key)) },
   // For friends and acquaintances (lib/guests/friends.js)
   'what-costs': { keys: ['what_costs'] },
   overhead_contributions: { keys: ['expense_share'] },
@@ -54,6 +60,10 @@ const LOCK_PER_AREA = {
   gateway: { keys: ['guest_gateway'], exempt: (parts, method) => parts[1] === 'guests' && parts.length === (method === 'DELETE' ? 3 : 2)
     && (method === 'GET' || method === 'DELETE') },
   glance: { keys: ['overview'] },
+  waiting: { keys: ['waiting_list'] },
+  reprints: { keys: ['reprint_missing'] },
+  pickup: { keys: ['pickup_reminder'] },
+  'license-hints': { keys: ['license_hint'] },
 };
 /** Subpaths of power that hang solely on the feature `power_meter`. */
 const ONLY_POWER = new Set(['stats']);

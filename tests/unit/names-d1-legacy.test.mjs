@@ -130,7 +130,7 @@ test('export: the sheet of the contributions keeps its name, the LIESMICH lists 
   assert.match(files['csv/Unkostenbeiträge.csv'], /id;date;amount;person;project_id;note\r\n1;2026-12-01;4,5;Anna;;Halter/);
   const readme = files[README_FILE];
   assert.match(readme, /Umbenannt \(alt → neu\)/);
-  assert.match(readme, /Blatt „Druckaufträge“ \(Tabelle printer_jobs\): Spalte book_grund → book_reason/);
+  assert.match(readme, /Blatt „Drucke vom Drucker“ \(Tabelle printer_jobs\): Spalte book_grund → book_reason/);
   const old = exportOf(['CREATE TABLE unkosten (id INTEGER PRIMARY KEY, date TEXT, amount REAL)', "INSERT INTO unkosten VALUES (1, '2026-12-01', 4.5)"]);
   assert.ok(!('csv/Unkostenbeiträge.csv' in old) && 'csv/unkosten.csv' in old, 'Gegenprobe: a table under the old name would get a raw sheet name');
 });

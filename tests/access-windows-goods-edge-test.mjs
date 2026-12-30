@@ -6,4 +6,4 @@ await windowRun('goods', [
   'Leerspulen entsorgt', 'Leerspulen verkauft', 'Leerspulen-Sorte anlegen', 'Magnet × mm (Beispiel)', 'Neu: Hotend / Düse', 'Neue Druckplatte',
   'Neues Kleinteil', 'Neues Zubehör', 'PEI-Platte texturiert (Beispiel)', 'Stück je Packung', 'Trockenmittel kg (Beispiel)',
   'Trockenmittel kg (Beispiel): Bestand korrigieren', '⇄ „Einschmelzmutter M (Beispiel)“ zusammenführen', '⇄ „Trockenmittel kg (Beispiel)“ zusammenlegen',
-  '✂ Einschmelzmutter M (Beispiel) aufteilen']);
+  'Einschmelzmutter M (Beispiel) aufteilen']);

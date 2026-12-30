@@ -80,7 +80,7 @@ async function slot(page) {
   const unit = await call('POST', 'ams_units', { name: 'AMS 1', type: 'AMS', slots: 4 });
   const [first, other] = [await spool('Schwarz'), await spool('Orange')];
   await call('POST', 'ams/load', { unit_id: unit.id, slot: 1, spool_id: first.id });
-  await show(page, '#ams', 'typeof amsSlotMenu === "function" && state.spools.length > 0 && !!document.querySelector(".slot")');
+  await show(page, '#ams', 'typeof amsSlotMenu === "function" && state.spools.length > 0 && !!document.querySelector("#view .card")');
   await page.inPage(`(async () => { const u = (await api("GET", "ams"))[0]; await amsSlotMenu(u, u.slot_list[0]); document.querySelector('#modal [data-m="out"]').click(); })()`);
   await page.waitFor('!!document.querySelector("#modal[open] [data-old]")');
   await call('POST', 'ams/load', { unit_id: unit.id, slot: 1, spool_id: other.id, old_action: 'stock' });

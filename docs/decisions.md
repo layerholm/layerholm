@@ -1,6 +1,6 @@
 # Layerholm – Decisions
 
-What is here: the basic decisions of the project, each with its reason, the counter-argument and the line you should not cross. What is elsewhere: how the code is built in [architecture.md](architecture.md), the rules in detail in [code-rules.md](code-rules.md), the rebuild plan in [refactor.md](refactor.md).
+What is here: the basic decisions of the project, each with its reason, the counter-argument and the line you should not cross. What is elsewhere: how the code is built in [architecture.md](architecture.md), the rules in detail in [code-rules.md](code-rules.md).
 
 Before every "I'll just tidy this up", ask yourself whether the thing is listed here. Then it is deliberate.
 
@@ -57,3 +57,9 @@ Before every "I'll just tidy this up", ask yourself whether the thing is listed 
 - **Reason:** Installations run in workshops without anyone reading beforehand what changes. An update must not break anything.
 - **Against:** The transition layer stays in the code as long as old backups and scripts exist.
 - **Do not:** The fixed bytes with which existing data is encrypted stay unchanged (`lib/core/format-ids.js`, test with control check). Do not remove an old name without a test that starts an installation with old names.
+
+## 10. One repository, and German names that stay
+- **Decision:** App, gateway, Home Assistant add-on, Windows setup, Proxmox script and the firmware of the scale live in one repository. Under the surface some German names stay on purpose: the wire of sync protocol 9, the information under Art. 15 DSGVO, the Telegram commands, the hash routes (they stand in mails, on labels and in saved start pages), the setup task `pforte` (the setup remembers the choice under this name) and the Windows service wrapper `layerholm-dienst.exe`.
+- **Reason:** It is one product with several ways to run it. The names that stay are stored or sent by installations, older versions or devices outside the update.
+- **Against:** The English rule has exceptions you must know.
+- **Do not:** Do not rename one of these without a test that starts an installation with the old name and a way back to the previous version.

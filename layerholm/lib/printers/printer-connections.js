@@ -16,8 +16,13 @@ import { acceptValue } from '../core/legacy-values.js';
 import { subscribeSocket } from './printer-listener.js';
 import { toolPlaces } from './hotend-slot.js';
 import { lockedPrinters } from './printer-lock.js';
+import { overdueTasks } from './printer-hints.js';
+import { memoOf } from './printer-memo.js';
+import { startRelocate, movedOf, forgetMoveStamp } from './printer-relocate.js';
 import { createHotendDetection, nozzlesWithNames } from './hotend-detection.js';
 import { inOneStep } from '../db/all-or-nothing.js';
+import { removeMisfitUnits } from '../db/slot-place.js';
+import { emptyRecords } from './empty-record.js';
 import { isStandardUnit } from '../core/terms.js';
 
 /**
@@ -62,6 +67,19 @@ function pinUnits(db, units, main) {
 }
 
 /**
+ * Connection data from a row of the table printers.
+ * @param {DbRow} p row
+ * @param {boolean} camera feature "extra_camera" is on (otherwise no extra camera)
+ * @returns {PrinterCfg}
+ */
+function configOfRow(p, camera) {
+  const iface = ifaceOf(p);
+  return { id: p.id, name: p.name, model: p.model || IFACES[iface].defaultModel, own_model: p.model || '', iface, login: String(p.login || '').trim(),
+    ip: String(p.ip || '').trim(), serial: String(p.serial || '').trim(), code: String(p.code || '').trim(), enabled: !!p.live && !!p.active, fetch: !!p.fetch,
+    track_switch: p.track_switch || '', camera_url: camera ? String(p.camera_url || '').trim() : '' };
+}
+
+/**
  * Monitor printers: one connection per active printer (MQTT or HTTP depending on the interface) and its runtime data
  * (runtimes), assignment of the printer AMS to the app units.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -87,11 +105,8 @@ export function createPrinterConnections(core) {
    */
   const printerConfig = (pid = mainPrinterId()) => {
     const p = pid ? getRow('printers', pid) : null;
-    if (!p) return { id: null, name: '', model: 'H2C', iface: 'bambu', login: '', ip: '', serial: '', code: '', enabled: false, fetch: false, camera_url: '' };
-    const iface = ifaceOf(p);
-    return { id: p.id, name: p.name, model: p.model || IFACES[iface].defaultModel, iface, login: String(p.login || '').trim(), ip: String(p.ip || '').trim(),
-      serial: String(p.serial || '').trim(), code: String(p.code || '').trim(), enabled: !!p.live && !!p.active, fetch: !!p.fetch, track_switch: p.track_switch || '',
-      camera_url: functionAn('extra_camera') ? String(p.camera_url || '').trim() : '' }; // extra camera only if the feature is on
+    return p ? configOfRow(p, functionAn('extra_camera'))
+      : { id: null, name: '', model: 'H2C', iface: 'bambu', login: '', ip: '', serial: '', code: '', enabled: false, fetch: false, camera_url: '' };
   };
   // Printers without AMS (other makers): one slot for the printer spool per printer; the spool in it is shown by the live view
   /**
@@ -227,6 +242,10 @@ export function createPrinterSync(core) {
   const { syncPrinters } = core;
 
   setTimeout(syncPrinters, 3000);
+  // Bambu under a new address (lib/printers/printer-relocate.js)
+  startRelocate({ db: core.db, functionAn: (k) => core.functionAn(k), runtimes: core.runtimes, printerConfig: core.printerConfig, syncPrinters,
+    logEvent: (/** @type {any} */ level, /** @type {any} */ area, /** @type {any} */ text) => core.logEvent(level, area, text),
+    notify: (/** @type {any} */ type, /** @type {any} */ key, /** @type {any} */ msg) => core.notify(type, key, msg) });
   // printer enabled/disabled → follow up connections; only report errors (e.g. database briefly locked),
   // never let the whole process terminate
   setInterval(() => { try { syncPrinters(); } catch (e) { console.error('Drucker abgleichen:', errorText(e)); } }, MS_PER_MINUTE).unref();
@@ -344,19 +363,31 @@ export function createPowerAndOrders(core) {
       tool_slot: h.tool_slot, changer: h.changer, compartment: h.compartment, ...(h.sn in entered ? { entered: entered[h.sn] } : {}) }]));
   }
   // all printers at a glance (for the selection at the top of the live view)
+  /**
+   * What a connected printer reports: the code of a print error, the codes of its messages.
+   * @param {Record<string, any>|null} l live state
+   * @returns {{ error?: string, messages?: string[] }}
+   */
+  const reports = (l) => (l?.status === 'connected' && !l.silent ? { ...(l.print?.error ? { error: String(l.print.error) } : {}),
+    ...(l.hms?.length ? { messages: l.hms } : {}) } : {});
   /** All active printers at a glance (connected, defective, state, progress, control). @returns {Record<string, any>[]} */
   function printersOverview() {
     // open repair cases: mark the printer as defective (tablet, queue, status)
     const defect = functionAn('repairs') ? getRepair().defectPrinters() : new Set();
     const locks = functionAn('printer_lock') ? lockedPrinters(db) : new Map(); // locked by a person with reason and name
-    return db.prepare('SELECT id, name, model, ip, active FROM printers ORDER BY id').all().filter((p) => p.active).map((p) => {
+    const overdue = overdueTasks(functionAn, core.maintenance); // due maintenance, a hint on the tile (lib/printers/printer-hints.js)
+    const memos = functionAn('printer_memo'); // note slip per printer (lib/printers/printer-memo.js)
+    const relocate = functionAn('printer_relocate'); // Bambu under a new address (lib/printers/printer-relocate.js)
+    const empty = emptyRecords(db);
+    return db.prepare('SELECT * FROM printers ORDER BY id').all().filter((p) => p.active).map((p) => {
       const l = runtimes.has(p.id) ? runtimes.get(p.id).conn.live() : null;
       const c = printerConfig(p.id);
       return { id: p.id, name: p.name, model: c.model, iface: c.iface, connected: !!(l && l.status === 'connected' && !l.silent),
-        silent: !!l?.silent, configured: !!String(p.ip || '').trim(),
-        defect: defect.has(p.id), locked: locks.get(p.id) || null,
+        silent: !!l?.silent, configured: !!String(p.ip || '').trim(), empty: empty.has(p.id), printed: !!empty.get(p.id),
+        defect: defect.has(p.id), locked: locks.get(p.id) || null, overdue: overdue.get(p.id) || [], memo: memos ? memoOf(p) : null,
+        moved: relocate ? movedOf(p) : null,
         tools: toolPlaces(c.model, l, (db.prepare('SELECT MAX(tool_slot) AS m FROM hotends WHERE printer_id = ?').get(p.id).m ?? -1) + 1),
-        state: l && l.print ? l.print.state : null, percent: l && l.print ? l.print.percent : null, main: p.id === mainPrinterId(),
+        state: l && l.print ? l.print.state : null, percent: l && l.print ? l.print.percent : null, main: p.id === mainPrinterId(), ...reports(l),
         control: functionAn('live_control') ? controlCaps(c.iface) : [] };
     });
   }
@@ -505,10 +536,11 @@ export function createPrinterSettings(core) {
     if (!getRow('printers', pid)) throw new HttpError(404, 'Drucker nicht gefunden');
     const iface = printerIfaceFrom(body, pid);
     const before = getRow('printers', pid);
-    const sets = printerAddressSets(body, iface, before);
+    const sets = Object.assign(printerAddressSets(body, iface, before), { added_by_user: 1 });
     printerOptionSets(body, iface === 'bambu', sets, before);
     refuseSharedSerial(db, pid, sets.serial, before.serial);
-    const keys = Object.keys(sets);
+    forgetMoveStamp(/** @type {Record<string, any>} */ (before), sets);
+    const keys = Object.keys(sets), gone = removeMisfitUnits(core, before, sets);
     db.prepare(`UPDATE printers SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...keys.map((k) => sets[k]), pid);
     // other printer (IP, serial number or access code changed): learn its certificate anew (lib/printers/printer-certificate.js)
     // (a damaged list is also recreated on saving)
@@ -519,7 +551,7 @@ export function createPrinterSettings(core) {
     const rt = runtimes.get(pid);
     syncPrinters();
     if (rt && runtimes.get(pid) === rt) rt.conn.restart();
-    return publicPrinterConfig(pid);
+    return { ...publicPrinterConfig(pid), ...gone };
   });
   /**
    * Connection data for the browser (without access code, only code_set).

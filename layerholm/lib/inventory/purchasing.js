@@ -3,7 +3,7 @@
 import { fetchShopPrice, fetchShipping } from './prices.js';
 import { varietyGroupKey } from './varieties.js';
 import { nameKey } from '../util/name-key.js';
-import { consumptionCounts } from './spool-booking.js';
+import { consumedSql } from './spool-facts.js';
 import { USE_MIN_DAYS, usePerDay, useWindowSql } from './use-rate.js';
 import { discover, hostOf } from './shop-search.js';
 import { DEFAULTS as KI_DEFAULTS } from '../ai/ai.js';
@@ -11,7 +11,7 @@ import { llmConfig, llmOn } from '../ai/llm.js';
 import { DEFAULT_SPOOL_G, errorText, plural } from '../util/util.js';
 import { strictNumber } from '../core/input-values.js';
 import { MS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
-import { mustExist, HttpError, mustChange } from '../http/http-error.js';
+import { mustExist, mustChange } from '../http/http-error.js';
 import { lentStillReported, lentStillSeen } from './lent-slot.js';
 import { leadForSort, leadNote } from './lead-times.js';
 import { cleanPackQty, packFigures, packOf } from './pack-price.js';
@@ -905,7 +905,7 @@ export function createOrderSuggestion(core) {
     const firstLog = db.prepare('SELECT MIN(date) AS d FROM usage_log').get().d, used = new Map();
     if (!firstLog || (Date.now() - Date.parse(firstLog)) / MS_PER_DAY < USE_MIN_DAYS) return used;
     for (const u of db.prepare(`SELECT s.manufacturer, s.material, COALESCE(s.color,'') AS color, -SUM(u.delta_g) AS g, MIN(u.date) AS first FROM usage_log u
-      JOIN spools s ON s.id = u.spool_id WHERE ${consumptionCounts('u.')} AND s.is_sample IS NOT 1 AND ${useWindowSql('u.date')} GROUP BY 1,2,3`).all()) {
+      JOIN spool_facts s ON s.id = u.spool_id WHERE ${consumedSql(db, 'u.')} AND s.is_sample IS NOT 1 AND ${useWindowSql('u.date')} GROUP BY 1,2,3`).all()) {
       const key = sortKey3(u.manufacturer, u.material, u.color), sum = used.get(key) || { g: 0, first: u.first };
       used.set(key, { g: sum.g + u.g, first: u.first < sum.first ? u.first : sum.first }); // two spellings add up
     }
@@ -947,14 +947,13 @@ export function createOrderSuggestion(core) {
         `Mindestbestand ${sort.min_stock}, da sind ${stock.have.get(key) || 0}`);
     }
   }
-  // Range tight: the remainder does not last beyond the lead time, no new spool, nothing inbound or on the list
   /**
-   * Need from the range: varieties that would be empty before the next delivery.
+   * Need from the range: varieties that would be empty before the next delivery, without a new spool and with nothing inbound or on the list.
    * @param {DemandFn} add
-   * @param {{ active: DbRow[], stock: ReturnType<typeof stockBySort>, incoming: Map<string, number>, onList: Map<string, number>, lead: ReturnType<typeof leadLookup> }} ctx
+   * @param {{ bySort: Map<string, DbRow>, stock: ReturnType<typeof stockBySort>, incoming: Map<string, number>, onList: Map<string, number>, lead: any }} ctx
    * @returns {void}
    */
-  function addRangeNeeds(add, { active, stock, incoming, onList, lead: leadOf }) {
+  function addRangeNeeds(add, { bySort, stock, incoming, onList, lead: leadOf }) {
     const latest = firstByVariety(db.prepare('SELECT manufacturer, material, color FROM spools ORDER BY id DESC').all());
     for (const [key, gramsPerDay] of usagePerDayBySort()) {
       if (gramsPerDay <= 0) continue;
@@ -962,7 +961,7 @@ export function createOrderSuggestion(core) {
       const [manufacturer, material, color] = key.split('|');
       const lead = leadOf({ manufacturer, material, color });
       if (days > lead.days || (stock.haveNew.get(key) || 0) > 0 || (incoming.get(key) || 0) > 0 || (onList.get(key) || 0) > 0) continue;
-      const spool = active.find((x) => spoolSortKey(x) === key) || latest(manufacturer, material, color);
+      const spool = bySort.get(key) || latest(manufacturer, material, color);
       if (!spool) continue;
       add(key, { manufacturer: spool.manufacturer, material: spool.material, color: spool.color || '' }, 1,
         `reicht nur noch ~${days} ${dayWord(days)} (${Math.round(gramsPerDay * 7)} g/Woche)${leadNote(lead)}`, { days, lead_days: lead.days, lead_source: lead.source });
@@ -977,6 +976,7 @@ export function createOrderSuggestion(core) {
     const leadDays = Math.max(ORDER_LEAD_MIN_DAYS, Number(getSettings().order_lead_days) || ORDER_LEAD_DEFAULT_DAYS);
     const active = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").all();
     const stock = stockBySort(active), incoming = incomingBySort(), onList = onListBySort();
+    const bySort = new Map(active.toReversed().map((s) => [spoolSortKey(s), s])); // first spool of each variety, once: a search per variety is slow
     const rows = new Map();
   /** Record the need of a variety (largest need wins; extra = further fields of the row, e.g. days). @type {DemandFn} */
     const add = (key, label, need, reason, extra = {}) => {
@@ -989,10 +989,10 @@ export function createOrderSuggestion(core) {
     addMinStockNeeds(add, stock, incoming, onList);
     const index = purchaseIndex(db);
     const lead = leadLookup(db, { suppliersFor: (row) => suppliersFor(row, index), shopText: getSettings().shop_lead_days, fallback: leadDays });
-    addRangeNeeds(add, { active, stock, incoming, onList, lead });
+    addRangeNeeds(add, { bySort, stock, incoming, onList, lead });
     const items = [...rows.values()].map((row) => {
       const suppliers = suppliersFor(row, index);
-      return { ...row, suppliers, best: suppliers[0] || null, color_hex: (active.find((s) => spoolSortKey(s) === row.key) || {}).color_hex || null };
+      return { ...row, suppliers, best: suppliers[0] || null, color_hex: bySort.get(row.key)?.color_hex || null };
     });
     return { lead_days: leadDays, items: items.sort((a, b) => (a.best ? a.best.shop : '~').localeCompare(b.best ? b.best.shop : '~')) };
   }

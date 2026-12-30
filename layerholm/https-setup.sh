@@ -154,7 +154,8 @@ ask_secret() {
 check_duckdns() {
   local sub="${ALIAS:-$BASE}" answer
   sub="${sub%.duckdns.org}"; sub="${sub##*.}"
-  answer="$(curl -fsS "https://www.duckdns.org/update?domains=${sub}&token=${DuckDNS_Token}&txt=layerholm-test" 2>/dev/null || true)"
+  # the address holds the token: over stdin, so that it is not in the process list
+  answer="$(printf 'url = "https://www.duckdns.org/update?domains=%s&token=%s&txt=layerholm-test"\n' "$sub" "$DuckDNS_Token" | curl -fsS -K - 2>/dev/null || true)"
   if [ "$answer" = "OK" ]; then echo "    DuckDNS: Token und Name „${sub}.duckdns.org“ passen."; return; fi
   echo "    DuckDNS lehnt ab: Token passt nicht zum Namen „${sub}.duckdns.org“ (Token frisch von duckdns.org kopieren,"
   echo "    Name muss dort in deiner Liste stehen)."
@@ -180,6 +181,11 @@ forget_old_acme() {
 }
 
 mkdir -p "$CERT_DIR"
+# Every run writes the same two files. A copy of the present ones keeps an earlier address working that the new certificate does not cover.
+FORMER_CERT="$CERT_DIR/$CERT_BASE-former-$(date +%Y%m%d%H%M%S)"
+if [ -f "$CERT_DIR/$CERT_BASE.crt" ] && [ -f "$CERT_DIR/$CERT_BASE.key" ]; then
+  cp -p "$CERT_DIR/$CERT_BASE.crt" "$FORMER_CERT.crt"; cp -p "$CERT_DIR/$CERT_BASE.key" "$FORMER_CERT.key"
+fi
 TLS_LINE=""
 # ---------------------------------------------------------------- Fetch the certificate
 if [ "$ID" = "caddy" ]; then
@@ -197,7 +203,7 @@ elif [ "$ID" = "files" ]; then
   grep -q "BEGIN CERTIFICATE" "$SRC_CRT" || { echo "Das ist keine PEM-Zertifikatsdatei: $SRC_CRT"; exit 1; }
   grep -q "PRIVATE KEY" "$SRC_KEY" || { echo "Das ist kein PEM-Schlüssel: $SRC_KEY"; exit 1; }
   if command -v openssl >/dev/null 2>&1; then
-    openssl x509 -in "$SRC_CRT" -noout -checkhost "$NAME" 2>/dev/null | grep -q "does match" \
+    [ -n "$(openssl x509 -in "$SRC_CRT" -noout -checkhost "$NAME" 2>/dev/null | grep "does match")" ] \
       || echo "Hinweis: Das Zertifikat scheint nicht für $NAME ausgestellt zu sein. Der Browser wird warnen."
     END="$(openssl x509 -in "$SRC_CRT" -noout -enddate 2>/dev/null | cut -d= -f2 || true)"; [ -n "$END" ] && echo "Gültig bis: $END"
   fi
@@ -278,7 +284,10 @@ old_blocks_to_keep() {
   while IFS=$'\t' read -r names tls; do
     read -r _ crt key _ <<<"$tls"
     [ -f "$crt" ] && [ -f "$key" ] || continue   # without certificate files Caddy cannot serve the name
-    [ "$crt" = "$CERT_DIR/$CERT_BASE.crt" ] && continue   # the new certificate gets these files right away
+    if [ "$crt" = "$CERT_DIR/$CERT_BASE.crt" ]; then   # these files hold the new certificate by now: take the copy made before
+      crt="$FORMER_CERT.crt"; key="$FORMER_CERT.key"; tls="tls $crt $key"
+      [ -f "$crt" ] || continue
+    fi
     keep=""
     set -f
     for n in $(echo "$names" | tr ',' ' '); do
@@ -287,7 +296,10 @@ old_blocks_to_keep() {
       keep="${keep:+$keep, }$n"
     done
     set +f
-    [ -n "$keep" ] && printf '%s {\n\t%s\n\treverse_proxy 127.0.0.1:%s\n}\n' "$keep" "$(echo "$tls" | sed 's/^[ \t]*//')" "$APP_PORT"
+    # an if, not "&&": the last command of the loop is the result of the function, and set -e would end the script when nothing is kept
+    if [ -n "$keep" ]; then
+      printf '%s {\n\t%s\n\treverse_proxy 127.0.0.1:%s\n}\n' "$keep" "$(echo "$tls" | sed 's/^[ \t]*//')" "$APP_PORT"
+    fi
   done < <(old_https_blocks)
 }
 
@@ -327,6 +339,11 @@ if ! caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1; then
   echo "Caddyfile wäre fehlerhaft, alte Fassung wiederhergestellt. Prüfen: caddy validate --config $CF"; exit 1
 fi
 systemctl reload caddy || systemctl restart caddy
+if grep -Fq "$FORMER_CERT.crt" "$CF"; then
+  echo "Hinweis: Die frühere Adresse bleibt mit ihrem alten Zertifikat erreichbar. Es wird nicht mehr erneuert und läuft nach einiger Zeit ab."
+else
+  rm -f "$FORMER_CERT.crt" "$FORMER_CERT.key"
+fi
 
 echo
 echo "Fertig: https://$NAME"

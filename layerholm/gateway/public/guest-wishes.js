@@ -56,7 +56,7 @@ async function guestListLoad(content, background) {
 async function guestWishesList() {
   const card = guestEl('section', '', 'card');
   const content = guestEl('div');
-  const fresh = guestEl('button', 'Neuer Wunsch');
+  const fresh = guestEl('button', 'Neuer Wunsch', 'main-action');
   fresh.addEventListener('click', () => guestNewStart(null));
   card.append(guestEl('h2', 'Was darf es sein?'), content, fresh);
   guestApp.append(card);
@@ -155,12 +155,16 @@ function guestParts(parts) {
   return dd;
 }
 
+/** Names without repeats (upper and lower case count as one), comma separated. @param {any[]} names @returns {string} */
+const guestNames = (names) => [...new Map(names.filter(Boolean).map((n) => [String(n).toLowerCase(), n])).values()].join(', ');
+
 /** Details of the wish as a list (without empty rows). @param {any} w @returns {HTMLElement} */
 function guestDetails(w) {
   const dl = guestEl('dl', '', 'details');
   guestDetailRow(dl, 'Gestellt am', guestDayText(w.day));
-  guestDetailRow(dl, 'Farben', (w.colors || []).map((f) => f.name).join(', '));
-  guestDetailRow(dl, 'Material', w.material);
+  const rows = (w.parts || []).length > 1 ? w.parts : []; // a split list: name every material and color of its rows
+  guestDetailRow(dl, 'Farben', guestNames([...rows.map((p) => p.color), ...(w.colors || []).map((f) => f.name)]));
+  guestDetailRow(dl, 'Material', rows.length ? guestNames(rows.map((p) => p.material)) : w.material);
   guestDetailRow(dl, 'Anzahl', String(w.quantity));
   guestDetailRow(dl, 'Wofür', guestPurposeText(w.purpose));
   guestDetailRow(dl, 'Wunschtermin', w.wanted_by ? guestDayText(w.wanted_by) : '');

@@ -58,7 +58,7 @@ try {
   db.exec('DROP TRIGGER boom');
   const done = await swap(old, { with: next, old_to: 'stock', old_location: 'Kiste', expect: expectOf(old) }, 'w');
   ok(done.status === 200 && where(next) === JSON.stringify(['installed', p1, 0, 0, null, 'Regal', null]), `neue sitzt am Platz der alten (${where(next)})`);
-  ok(where(old) === JSON.stringify(['stock', null, null, 0, null, 'Kiste', null]), `alte ist frei und im Lager am gewählten Ort (${where(old)})`);
+  ok(where(old) === JSON.stringify(['stock', p1, null, 0, null, 'Kiste', null]), `alte ist frei, im Lager am gewählten Ort, Drucker bleibt (${where(old)})`);
   const again = await swap(old, { with: next, old_to: 'stock', expect: done.body.old && expectOf(next) });
   ok(again.status === 409, `zweites Antippen mit dem alten Stand: 409 (${again.status})`);
   const gone = await swap(next, { with: next, old_to: 'stock' });
@@ -172,11 +172,11 @@ try {
   ok(u[u1]?.prints === 1 && u[u2]?.prints === 1 && u[u1].hours === 1 && u[u2].hours === 1, `Nutzung je Düse stimmt (${JSON.stringify(u)})`);
   ok(JSON.stringify((await call('GET', 'prints')).body.find((x) => x.name === 'before').hotend_ids) === JSON.stringify([u1]), 'gebuchte Drucke behalten ihre Düse');
   const costAfter = await costs();
-  // like the answer "Ins Lager" to a replaced nozzle: in stock it belongs to no printer, the new one counts for this printer
+  // the old one goes into stock and stays assigned: what was bought for the printer counts in its costs, as a spare assigned by hand does
   /** Ids and prices of the nozzles in a printer's costs. */
   const hotendsOf = (json) => JSON.parse(json).items.filter((i) => i.kind === 'hotend').map((i) => [i.id, i.price]);
-  ok(JSON.stringify(hotendsOf(costBefore)) === JSON.stringify([[u1, 11]]) && JSON.stringify(hotendsOf(costAfter)) === JSON.stringify([[u2, 23]]),
-    `Kosten je Drucker: vorher die alte, danach die neue (${JSON.stringify([hotendsOf(costBefore), hotendsOf(costAfter)])})`);
+  ok(JSON.stringify(hotendsOf(costBefore)) === JSON.stringify([[u1, 11]]) && JSON.stringify(hotendsOf(costAfter)) === JSON.stringify([[u2, 23], [u1, 11]]),
+    `Kosten je Drucker: vorher die alte, danach beide (${JSON.stringify([hotendsOf(costBefore), hotendsOf(costAfter)])})`);
 } catch (e) {
   ok(false, `Abbruch: ${e.message}`);
 } finally {

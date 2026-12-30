@@ -4,9 +4,9 @@
 // content across the full width. Remembered in the device's browser (localStorage "deviceView") – each device has its own choice.
 // If the window gets narrow (e.g. PC window at half width), the layout automatically falls back to the phone bar (style.css).
 const DEVICE_DEVICES = [
-  ['phone', '📱', 'Handy', 'Menü unten, alles untereinander, für den Daumen'],
-  ['tablet', '📲', 'Tablet', 'Schmale Leiste links, mehr Platz für Listen und Karten'],
-  ['pc', '🖥', 'PC / Laptop', 'Menü links mit allen Bereichen, Inhalt über die ganze Breite'],
+  ['phone', 'phone', 'Handy', 'Menü unten, alles untereinander, für den Daumen'],
+  ['tablet', 'tablet', 'Tablet', 'Schmale Leiste links, mehr Platz für Listen und Karten'],
+  ['pc', 'wall', 'PC / Laptop', 'Menü links mit allen Bereichen, Inhalt über die ganze Breite'],
 ];
 // Ask only when nothing else is open: check every 2 s, at most 150 times (5 minutes)
 const DEVICE_ASK_RETRY_MS = 2000;
@@ -46,13 +46,13 @@ function deviceSet(device) {
  */
 function deviceChoiceHtml(current) {
   return `<div class="dev-pick">${DEVICE_DEVICES.map(([key, icon, title, sub]) => `<button type="button" class="dev-opt${current === key ? ' on' : ''}" data-dev="${key}">
-    <span class="dev-i" aria-hidden="true">${icon}</span><b>${title}</b><span class="muted small">${sub}</span></button>`).join('')}</div>`;
+    <span class="dev-i" aria-hidden="true">${iconHtml(icon)}</span><b>${title}</b><span class="muted small">${sub}</span></button>`).join('')}</div>`;
 }
 
 /** Currently unsuitable to ask: not logged in, a window is open or the setup wizard is running @returns {boolean} */
 function deviceAskMustWait() {
   const loggedIn = !!me;
-  return !loggedIn || /** @type {HTMLDialogElement} */ ($('#modal'))?.open || sessionStorage.getItem('setupWizard') === '1';
+  return !loggedIn || companionStandalone() || /** @type {HTMLDialogElement} */ ($('#modal'))?.open || sessionStorage.getItem('setupWizard') === '1';
 }
 
 /** Attaches clicks to the buttons in the open device dialog (instant preview, "Later" is remembered for the session). @returns {void} */
@@ -137,11 +137,13 @@ function deviceSidebarVisibleLinks(tiles) {
 function deviceSidebarGroupHtml([group, tiles]) {
   const links = deviceSidebarVisibleLinks(tiles);
   if (!links.length) return '';
-  return `<div class="side-group">${esc(group)}</div>${links.map(([href, icon, title]) =>
-    `<a class="side-link" href="${href}"><span class="side-i" aria-hidden="true">${icon}</span><span>${esc(title)}</span>${DEVICE_SIDE_BADGE[href] || ''}</a>`).join('')}`;
+  const list = links.map(([href, icon, title]) =>
+    `<a class="side-link" href="${href}"><span class="side-i" aria-hidden="true">${iconHtml(icon)}</span><span>${esc(title)}</span>${DEVICE_SIDE_BADGE[href] || ''}</a>`).join('');
+  if (group === MORE_RARE_GROUP) return `<details class="side-rare"><summary class="side-group">${esc(group)}</summary>${list}</details>`;
+  return `${group ? `<div class="side-group">${esc(group)}</div>` : ''}${list}`;
 }
 /** Red number on entries of the left menu (filled by the respective page, e.g. wishBadgesShow in print-wishes.js) */
-const DEVICE_SIDE_BADGE = { '#wishes': '<i class="badge" data-wish-badge hidden></i>' };
+const DEVICE_SIDE_BADGE = { '#wishes': '<i class="badge" data-wish-badge hidden></i>', '#waiting': '<i class="badge" data-wait-badge hidden></i>' };
 
 /**
  * Log out at the bottom of the sidebar, with account name
@@ -150,7 +152,14 @@ const DEVICE_SIDE_BADGE = { '#wishes': '<i class="badge" data-wish-badge hidden>
 function deviceSidebarLogoutHtml() {
   if (!me) return '';
   return `<div class="side-group">Konto</div><button type="button" class="side-link side-logout" id="side-logout" title="Angemeldet als ${esc(
-    me.name)}"><span class="side-i" aria-hidden="true">⎋</span><span>Abmelden <small class="muted">(${esc(me.name)})</small></span></button>`;
+    me.name)}"><span class="side-i" aria-hidden="true">${iconHtml('logout')}</span><span>Abmelden <small class="muted">(${esc(me.name)})</small></span></button>`;
+}
+
+/** The four fixed buttons (more.js) at the end of the left menu on a PC, so that stock and printers stand at the top. @param {HTMLElement} nav @returns {void} */
+function deviceSidebarTop(nav) {
+  if (!$('#side-top', nav)) $('#side-more', nav)?.insertAdjacentHTML('afterend', '<div class="side-top" id="side-top"></div>');
+  const box = $('#side-top', nav);
+  if (box) box.innerHTML = deviceMode() === 'pc' ? deviceSidebarGroupHtml(['', moreTopTiles()]) : '';
 }
 
 /** Sidebar: the tabs of the bottom bar (selectable per account, tabbar.js) plus – on PC – all areas from "More" @returns {void} */
@@ -162,6 +171,7 @@ function deviceBuildSidebar() {
   // determine the active tab again: the previously marked one may now be hidden (e.g. PC → phone: only 5 + "More" left)
   routerMarkActiveTab();
   const moreBox = deviceSidebarEnsureParts(nav);
+  deviceSidebarTop(nav);
   if (deviceMode() !== 'pc') {
     moreBox.innerHTML = '';
     deviceMarkSidebar();
@@ -169,6 +179,7 @@ function deviceBuildSidebar() {
   }
   moreBox.innerHTML = moreMenuGroups().map(deviceSidebarGroupHtml).join('') + deviceSidebarLogoutHtml();
   wishBadgesShow(); // redrawn menu entries get their number again right away
+  void waitingUpdateBadge();
   $('#side-logout', moreBox)?.addEventListener('click', lockedClick(() => authLogout()));
   deviceMarkSidebar();
 }
@@ -179,7 +190,12 @@ function deviceMarkSidebar() {
   // do not stretch pages with forms and running text across the full width on PC (keep them readable)
   document.documentElement.dataset.page = current.slice(1) || 'stock';
   // only links (log out is a button)
-  $$('a.side-link').forEach((a) => a.classList.toggle('active', (a.getAttribute('href') || '').split('?')[0] === current));
+  $$('a.side-link').forEach((a) => {
+    const here = (a.getAttribute('href') || '').split('?')[0] === current;
+    a.classList.toggle('active', here);
+    if (here) a.closest('details')?.setAttribute('open', ''); // the marked page must be visible
+    if (here && a.closest('#side-more')) a.scrollIntoView?.({ block: 'nearest' }); // and not half under the lower edge
+  });
 }
 window.addEventListener('hashchange', deviceMarkSidebar);
 // Feature on/off also changes the sidebar

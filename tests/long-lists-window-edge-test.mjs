@@ -2,7 +2,7 @@
 // behind "Alle N ansehen"; a very long hotend name in the print window breaks instead of scrolling the window sideways.
 // With EDGE_SHOTS=<folder> a PNG per state. Without Edge: skipped.
 import { ok, startServer, client } from './helpers.mjs';
-import { requireEdge, edgeSession } from './edge-page.mjs';
+import { APP_STARTED, requireEdge, edgeSession } from './edge-page.mjs';
 import { eachScreen } from './edge-cdp.mjs';
 
 requireEdge();
@@ -49,11 +49,29 @@ async function hotendWindow(tag, width) {
   await inPage('formModal.close()');
 }
 
+/** Another printer in the window of a print: its own nozzle stands in front, the chosen one stays chosen. @param {string} tag */
+async function otherPrinter(tag) {
+  await inPage(`(() => { state.printers = [{ id: 1, name: 'Werkbank', model: 'P1S' }, { id: 2, name: 'Regal', model: 'P1S' }];
+    const hotends = [1, 2].map((id) => ({ id, name: 'Düse ' + id, status: 'installed', size: 0.4, printer_id: id, tool_slot: 0 })), p = { printer_id: 1, hotend_ids: [1] };
+    const choice = '<select name="printer_id"><option value="1">Werkbank</option><option value="2">Regal</option></select>';
+    formOpenModal({ title: 'Druck', body: choice + printsPrintDetailHotendsHtml(p, hotends), onSubmit() {} });
+    printsPrintDetailWireHotends(p, hotends); })()`);
+  const front = "[...document.querySelectorAll('#pd-hotends > [data-pd-hid]')].map((b) => b.dataset.pdHid).join()";
+  ok(await inPage(front) === '1', `${tag}: vorn die Düse des Druckers`);
+  await inPage("(() => { const s = document.querySelector('#modal [name=printer_id]'); s.value = '2'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  ok(await inPage(front) === '2', `${tag}: nach dem Wechsel die des neuen: ${await inPage(front)}`);
+  ok(await inPage('printsPrintDetailHotendIds().join()') === '1', `${tag}: die gewählte bleibt gewählt`);
+  await inPage("document.querySelector('#pd-hotends > [data-pd-hid]').click()");
+  ok(await inPage('printsPrintDetailHotendIds().sort().join()') === '1,2', `${tag}: neu gezeichnete Knöpfe wählen`);
+  await inPage('formModal.close()');
+}
+
 await edgeSession('edge-longlists-', S, call, async (page, edge) => {
   ({ inPage, open, shot, check, waitFor } = page);
   await eachScreen(edge, async ({ tag, width }) => {
-    await open('#more', "typeof moreStartupAlertsHtml === 'function' && typeof printsPrintDetailHotendsHtml === 'function' && document.querySelector('#app')");
+    await open('#more', `typeof moreStartupAlertsHtml === 'function' && typeof printsPrintDetailHotendsHtml === 'function' && ${APP_STARTED}`);
     await hintWindow(tag, width);
     await hotendWindow(tag, width);
+    await otherPrinter(tag);
   });
 });

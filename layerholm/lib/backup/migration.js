@@ -236,7 +236,7 @@ export function createMigration({ db, DATA_DIR, HttpError, send, trash, userCoun
    */
   const setting = (key) => {
     const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
-    try { return row ? JSON.parse(row.value) : null; } catch { return null; }
+    try { return row ? JSON.parse(row.value) : null; } catch { return null; /* unreadable counts as not stored */ }
   };
   /**
    * Store a setting as JSON.

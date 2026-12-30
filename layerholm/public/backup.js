@@ -35,10 +35,9 @@
 const BACKUP_POLL_MS = 1500;
 /** Levels: key, name, unit */
 const BACKUP_LEVELS = [['daily', 'Täglich', 'Tage'], ['weekly', 'Wöchentlich', 'Wochen'], ['monthly', 'Monatlich', 'Monate'], ['yearly', 'Jährlich', 'Jahre']];
-const BACKUP_WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const BACKUP_MODES = [['daily', 'täglich'], ['weekly', 'wöchentlich'], ['monthly', 'monatlich']];
 /** Display name per kind of NAS backup (lib/backup/migration.js listNas) @type {Object<string, string>} */
-const BACKUP_KINDS = { night: '🌙 Nächtlich', complete: '📦 Komplett', media: '🖼 Medienpaket (Fotos, Clips)' };
+const BACKUP_KINDS = { night: 'Nächtlich', complete: 'Komplett', media: 'Medienpaket (Fotos, Clips)' };
 /**
  * Label of a kind of backup (new or old word; unknown = nightly).
  * @param {string} kind night | media | complete (or the old word)
@@ -160,7 +159,7 @@ function backupPlanHtml(p) {
   const opt = (/** @type {string} */ v, /** @type {string} */ t, /** @type {boolean} */ sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
   return `<label class="field">Intervall<select name="mode">${BACKUP_MODES.map(([v, t]) => opt(v, t, legacyValue('backupMode', p.mode) === v)).join('')}</select></label>
       <label class="field">Uhrzeit<input type="time" name="time" value="${esc(p.time)}"></label>
-      <label class="field" data-backup-mode="weekly">Wochentag<select name="day">${BACKUP_WEEKDAYS.map((t, i) => opt(String(i), t, p.day === i)).join('')}</select></label>
+      <label class="field" data-backup-mode="weekly">Wochentag<select name="day">${RECEIPT_ARCHIVE_WEEKDAYS.map((t, i) => opt(String(i), t, p.day === i)).join('')}</select></label>
       <label class="field" data-backup-mode="monthly">Tag im Monat<input type="number" inputmode="numeric" min="1" max="28" name="mday" value="${esc(p.mday)}"></label>`;
 }
 // Explanation of the media package (lib/backup/backup.js mediaDue/buildMedia) in the full-backup form
@@ -297,7 +296,7 @@ function backupCodeShow(code) {
       <p class="small">Der Code öffnet deine verschlüsselten Sicherungen wie das Passwort, falls du es vergisst, auch auf einem neuen Rechner.
         Drucke ihn aus oder schreibe ihn auf und lege ihn getrennt von Layerholm ab. Die App zeigt ihn <b>nur jetzt</b> an und speichert ihn nirgends.</p>
       <p class="backup-code">${esc(code)}</p>
-      <div class="btn-row backup-code-off"><button type="button" class="btn" id="backup-code-print">🖨 Drucken</button></div>
+      <div class="btn-row backup-code-off"><button type="button" class="btn" id="backup-code-print">${iconHtml('printer')} Drucken</button></div>
       <p class="small bad-txt backup-code-off">⚠ Passwort und Code weg = Sicherung weg.</p>
       <label class="check backup-code-off"><input type="checkbox" name="notiert" required> Ich habe den Code notiert oder ausgedruckt.</label>
       <div class="btn-row backup-code-off"><button class="btn primary" value="ok">Weiter</button></div></form>`;
@@ -334,7 +333,7 @@ function backupPlainPackagesHtml(p) {
  */
 function backupCryptoActiveHtml(v, plainTarget, packages) {
   const when = backupWhen(v.since);
-  return `<div class="card card-pad" id="backup-crypto"><p class="small" data-css="margin-top:0">🔒 Nacht-, Medien-, Komplett- und Umzugspakete
+  return `<div class="card card-pad" id="backup-crypto"><p class="small" data-css="margin-top:0">${iconHtml('lock')} Nacht-, Medien-, Komplett- und Umzugspakete
       (auch die Kopie in der Home-Assistant-Sicherung) werden verschlüsselt (AES-256, Schlüssel ${esc(v.kid)}, seit ${when}).
       Passwort und Wiederherstellungscode stehen nirgends in Layerholm. Zum Zurückspielen und für den Umzug brauchst du eins von beiden.
       Ältere verschlüsselte Pakete bleiben mit dem Passwort und dem Code lesbar, die beim Schreiben galten.</p>
@@ -719,7 +718,7 @@ async function backupNasPick(out, access, item, done) {
 function backupRestoreNotes(result) {
   const receipts = result.receipts_missing ? `Achtung: ${result.receipts_missing} Kaufbeleg(e) der Datenbank haben keine Datei. `
     + 'Spiele danach die Komplettsicherung oder das Medienpaket mit den Belegen ein, falls es eines davon gibt.' : '';
-  const keys = result.gateway_files_ignored ? 'Schlüssel der Gast-Pforte aus einem unverschlüsselten Paket übernimmt Layerholm nicht.' : '';
+  const keys = result.gateway_files_ignored ? 'Schlüssel des Gast-Zugangs aus einem unverschlüsselten Paket übernimmt Layerholm nicht.' : '';
   return [receipts, keys, result.test_notice, result.package_note].filter(Boolean).join(' ');
 }
 /** Settings: list with the saved access of the NAS copy @param {HTMLElement} box */

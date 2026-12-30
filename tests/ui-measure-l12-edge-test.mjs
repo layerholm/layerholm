@@ -71,7 +71,7 @@ async function gatewayOff() {
   /** Stored feature switches. */
   const features = async () => ((await call('GET', 'settings')).body.ui || {}).features || {};
   ok(await waitUntil(async () => (await features()).guest_gateway === true && (await features()).wishes === true, 8000, 200),
-    'the button „Gast-Pforte einschalten“ switches on the gateway and the print wishes');
+    'the button „Gast-Zugang einschalten“ switches on the gateway and the print wishes');
   ok(await waitUntil(async () => (await call('GET', 'gateway/status')).body.connected === true, 8000, 200), 'the gateway is connected');
 }
 
@@ -168,7 +168,7 @@ async function guestsPage() {
   const gap = await inPage(`(() => { const f = document.querySelector('.notice .field'), r = document.createRange(); r.setStart(f.parentElement, 0); r.setEndBefore(f);
     return Math.round(f.getBoundingClientRect().top - r.getBoundingClientRect().bottom); })()`);
   ok(gap >= 6, `field in the hint box keeps a distance (${gap} px)`);
-  ok(await inPage("document.querySelector('#view').innerText.includes('Dateien sind in der Pforte noch aus')"), 'the page shows that the gateway takes no files yet');
+  ok(await inPage("document.querySelector('#view').innerText.includes('Dateien sind im Gast-Zugang noch aus')"), 'the page shows that the gateway takes no files yet');
   await show('#guests', "document.querySelector('a[href*=\"usage-contact\"]')");
   await click('a[href*="usage-contact"]');
   ok(await waitInPage(edge, `(() => { const e = document.querySelector('#usage-contact'), r = e.getBoundingClientRect(); return document.activeElement === e && r.top > 0
@@ -184,9 +184,9 @@ async function statusPage() {
   const old = Object.keys(routes).find((k) => routes[k] === 'glance');
   await call('GET', old);
   await screen(375);
-  await show('#status', "document.querySelector('.st-head') && document.querySelector('#view').innerText.includes('Gast-Pforte')");
+  await show('#status', "document.querySelector('.st-head') && document.querySelector('#view').innerText.includes('Gast-Zugang')");
   const text = await inPage("document.querySelector('#view').textContent");
-  ok(/Gast-Pforte[\s\S]*an, verbunden/.test(text), 'admin: the status page has a row for the guest gateway');
+  ok(/Gast-Zugang[\s\S]*an, verbunden/.test(text), 'admin: the status page has a row for the guest gateway');
   // source guard: false hit. The text of the page running in Edge is checked; only the old address comes from the alias table
   ok(new RegExp(`/api/${old}[\\s\\S]*/api/glance`).test(text), 'the status page shows the old address that was called');
   const head = await json(`(() => { const b = document.querySelector('.st-head-btns'), c = document.querySelector('.st-head');
@@ -207,7 +207,7 @@ async function statusViewer() {
   await viewer('POST', 'auth/login', { name: 'viewer', password: PASSWORD });
   await edgeCookie(edge, viewer.jar.a, app.H);
   await show('#status', "document.querySelector('.st-head') && document.querySelector('.st-row')");
-  ok(!await inPage("document.querySelector('#view').textContent.includes('Gast-Pforte')"), 'view only: no row for the guest gateway');
+  ok(!await inPage("document.querySelector('#view').textContent.includes('Gast-Zugang')"), 'view only: no row for the guest gateway');
   await edgeCookie(edge, call.jar.a, app.H);
 }
 

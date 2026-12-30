@@ -113,6 +113,7 @@ test('Vorschlag im Browser: Position, deren Text zum Gerät passt', () => {
 function oldReceiptsMigrated() {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
+  db.prepare("INSERT INTO printers (id, name) VALUES (1, 'P1S')").run();
   db.exec('DROP TABLE purchase_receipt_devices; DROP TABLE purchase_receipt_docs;');
   db.exec(`CREATE TABLE ${OLD_RECEIPT_TABLE} (kind TEXT NOT NULL, ref_id INTEGER NOT NULL, shop TEXT, price REAL, purchase_date TEXT, warranty_months INTEGER,
     file TEXT, file_name TEXT, file_type TEXT, file_size INTEGER, updated_at TEXT, PRIMARY KEY (kind, ref_id))`); // old table without receipt_no

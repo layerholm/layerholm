@@ -202,7 +202,7 @@ export function createRebuild({ db, nowSec }) {
     const small = smallName(k.name);
     const sameName = db.prepare('SELECT id, ext_id FROM accounts WHERE name_lower = ?').get(small);
     const present = db.prepare('SELECT id, pass_hash, status FROM accounts WHERE ext_id = ?').get(k.ext_id);
-    if (sameName && (!present || sameName.id !== present.id)) throw new Rejected('Der Name ist in der Pforte schon vergeben');
+    if (sameName && (!present || sameName.id !== present.id)) throw new Rejected('Der Name ist im Gast-Zugang schon vergeben');
     if (present) return 'present';
     db.prepare(`INSERT INTO accounts (id, ext_id, name, name_lower, pass_hash, strong_password, totp_secret, totp_last, recovery_hashes, status, expires_at, permanent, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(newId(), k.ext_id, k.name, small, k.pass_hash, k.password_strong, k.totp_secret, k.totp_last, k.recovery,
@@ -213,9 +213,9 @@ export function createRebuild({ db, nowSec }) {
   /** Create a wish if the number does not exist yet (otherwise unchanged); returns number, rev and highest guest message. */
   const wish = (/** @type {ReturnType<typeof checkWish>} */ w) => {
     const k = db.prepare('SELECT id FROM accounts WHERE ext_id = ?').get(w.ext_id);
-    if (!k) throw new Rejected('Das Konto zum Wunsch fehlt in der Pforte');
+    if (!k) throw new Rejected('Das Konto zum Wunsch fehlt im Gast-Zugang');
     const known = db.prepare('SELECT account_id, rev FROM wishes WHERE ref = ?').get(w.ref);
-    if (known && known.account_id !== k.id) throw new Rejected('Die Nummer gehört in der Pforte zu einem anderen Konto');
+    if (known && known.account_id !== k.id) throw new Rejected('Die Nummer gehört im Gast-Zugang zu einem anderen Konto');
     const fresh = !known;
     if (fresh) {
       wishInsert(db, String(k.id), w);

@@ -19,13 +19,13 @@ const POWER_CLOSED_DAYS = 2;
 const LAST_HOUR = 23;
 
 /** @typedef {{ print: number, idle: number, ams: number, eur: number, grid: number }} PowerSum Wh per kind and costs */
-/** @typedef {{ print: number, idle: number, ams: number, grid: number, whp: number, gc: number }} RawPowerSum */
+/** @typedef {{ print: number, idle: number, ams: number, grid: number, whp: number, gc: number, eur: number }} RawPowerSum eur only with a tariff */
 
 /** Empty sum for the power evaluation (print, idle, AMS, costs). @returns {PowerSum} */
 const blankPowerSum = () => ({ print: 0, idle: 0, ams: 0, eur: 0, grid: 0 });
 // Raw sums per local day: whp = positive Wh, gc = grid share of it (for the euros, see mergePowerSum)
 /** Empty sum of the raw values for the power evaluation. @returns {RawPowerSum} */
-const blankRawSum = () => ({ print: 0, idle: 0, ams: 0, grid: 0, whp: 0, gc: 0 });
+const blankRawSum = () => ({ print: 0, idle: 0, ams: 0, grid: 0, whp: 0, gc: 0, eur: 0 });
 
 /**
  * Binary search: first UTC hour of the day that no longer belongs to the local day firstDay.
@@ -82,23 +82,25 @@ function addRawRow(bucket, key, row) {
   if (!bucket.has(key)) bucket.set(key, blankRawSum());
   const x = /** @type {RawPowerSum} */ (bucket.get(key));
   if (row.g === 'ams') x.ams += row.wh; else { x.print += row.pw; x.idle += row.wh - row.pw; }
-  x.grid += row.grid; x.whp += row.whp; x.gc += row.gc;
+  x.grid += row.grid; x.whp += row.whp; x.gc += row.gc; x.eur += row.eur ?? 0;
 }
 
 /**
  * Merge the raw sum of a day into a bucket (day or month) and compute the costs. The costs per day from the daily
  * sums are the same as the sum of the costs per hour: pv.coster is in Wh and grid share linear
- * (grid × price + rest × feed-in tariff, or all × price). So euros are always at the current price.
+ * (grid × price + rest × feed-in tariff, or all × price). With "one price" the euros are always at the current price; with a
+ * tariff (by time or from Home Assistant) every hour was priced at its own time already (timed, see powerSumsByDay).
  * @param {Map<string, PowerSum>} bucket
  * @param {string} key
  * @param {RawPowerSum} x
  * @param {(wh: number, grid?: number|null) => number} costOf
+ * @param {boolean} [timed]
  * @returns {void}
  */
-function mergePowerSum(bucket, key, x, costOf) {
+function mergePowerSum(bucket, key, x, costOf, timed) {
   if (!bucket.has(key)) bucket.set(key, blankPowerSum());
   const y = /** @type {PowerSum} */ (bucket.get(key));
-  y.print += x.print; y.idle += x.idle; y.ams += x.ams; y.grid += x.grid; y.eur += costOf(x.whp, x.gc);
+  y.print += x.print; y.idle += x.idle; y.ams += x.ams; y.grid += x.grid; y.eur += timed ? x.eur : costOf(x.whp, x.gc);
 }
 
 /** Names of the roles without printer or unit */
@@ -113,6 +115,14 @@ function lastDays(days, byDay) {
     daily.push({ date: d, ...(byDay.get(d) || blankPowerSum()) });
   }
   return daily;
+}
+
+/** Euros of one stored hour at its own price, null with "one price". @param {any} pv @returns {((row: Record<string, any>) => number)|null} */
+function hourEurosOf(pv) {
+  const at = pv.tariff?.pricer();
+  if (!at) return null;
+  const costOf = pv.coster();
+  return (row) => costOf(row.whp, row.gc, pv.tariff.hourPrice(at, row.hour));
 }
 
 /** Evaluation of the power page. @param {import('./power.js').PowerContext} ctx @returns {{ cachedPowerStats: (url: URL) => object }} */
@@ -147,8 +157,10 @@ export function createPowerEvaluation({ db, getSettings, getRow, pv, getAms, pid
       FROM power_log WHERE (role = 'printer' OR role GLOB 'printer:*' OR role LIKE 'ams:%') AND ${range} GROUP BY hour, g ORDER BY hour`);
     const byDay = new Map();
     let first = null;
+    const euros = hourEurosOf(pv);
     for (const row of rows.iterate(bound)) {
       if (!first) first = row.hour;
+      if (euros) row.eur = euros(row);
       addRawRow(byDay, localDay(row.hour), row);
     }
     return { byDay, first };
@@ -164,7 +176,7 @@ export function createPowerEvaluation({ db, getSettings, getRow, pv, getAms, pid
     try {
       const rev = db.prepare('SELECT rev FROM power_log_rev WHERE id = 1').get();
       const n = db.prepare('SELECT COUNT(*) AS n FROM power_log WHERE hour < ?').get(cutoff).n;
-      return rev ? `${rev.rev}|${n}` : null;
+      return rev ? `${rev.rev}|${n}|${pv.tariff?.signature(Date.parse(`${cutoff}:00:00Z`)) ?? ''}` : null;
     } catch { return null; } // older database without trigger table (tests) - sum anew every time
   }
 
@@ -192,10 +204,10 @@ export function createPowerEvaluation({ db, getSettings, getRow, pv, getAms, pid
     const cutoff = `${new Date(Date.now() - POWER_CLOSED_DAYS * DAY_MS).toISOString().slice(0, 10)}T00`;
     const closed = closedPowerSums(localDay, cutoff);
     const recent = powerSumsByDay(localDay, 'hour >= ?', cutoff);
-    const costOf = pv.coster(); // read power price/PV once, not per day
+    const costOf = pv.coster(), timed = !!pv.tariff && pv.tariff.mode() !== 'single'; // read power price/PV once, not per day
     const byDay = new Map(), byMonth = new Map();
     for (const part of [closed.byDay, recent.byDay]) {
-      for (const [day, x] of part) { mergePowerSum(byDay, day, x, costOf); mergePowerSum(byMonth, day.slice(0, 7), x, costOf); }
+      for (const [day, x] of part) { mergePowerSum(byDay, day, x, costOf, timed); mergePowerSum(byMonth, day.slice(0, 7), x, costOf, timed); }
     }
     return { byDay, byMonth, first: closed.first || recent.first };
   }
@@ -242,7 +254,9 @@ export function createPowerEvaluation({ db, getSettings, getRow, pv, getAms, pid
     const monthly = [...byMonth].map(([month, x]) => ({ month, ...x })).sort((a, b) => b.month.localeCompare(a.month));
     const meters = powerMeters(map, label);
     const prints = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(energy_wh), 0) AS wh, COALESCE(SUM(cost_power), 0) AS eur FROM prints WHERE energy_wh > 0').get();
-    return { price, pv: pv.enabled() ? { feed_in: Number(getSettings().feed_in_price) || 0 } : null, since: first ? localDay(first) : null, daily, monthly, meters, prints };
+    const tariff = !pv.tariff || pv.tariff.mode() === 'single' ? null : pv.tariff.status();
+    const feed = pv.enabled() ? { feed_in: Number(getSettings().feed_in_price) || 0 } : null;
+    return { price, tariff, pv: feed, since: first ? localDay(first) : null, daily, monthly, meters, prints };
   }
 
   /** Evaluation for ?days= (7 ... 92), remembered for one minute. @param {URL} url @returns {object} */

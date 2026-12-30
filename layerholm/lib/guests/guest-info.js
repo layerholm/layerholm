@@ -4,6 +4,9 @@
 
 import { imagesForInfo } from './wish-images.js';
 import { wishTraces } from './wish-traces.js';
+import { infoProjectTexts, visibleFields } from './customer-info.js';
+/** Visible name of the shipping block of a project */
+const SHIPPING = 'Versand';
 /** Milliseconds per second */
 const MS_PER_SEC = 1000;
 /** Columns of a wish that belong in the disclosure (no internal flags like seen, guest_hint, planned_id) */
@@ -37,7 +40,30 @@ const filled = (line) => Object.fromEntries(Object.entries(line).filter(([, v]) 
 function projectFrom(db, projectId) {
   if (!projectId) return null;
   const p = db.prepare('SELECT name, stage, person, created_at FROM projects WHERE id = ?').get(projectId);
-  return p ? filled(p) : null;
+  return p ? { ...filled(p), ...shippingOf(db, projectId), ...moneyOf(db, projectId) } : null;
+}
+
+/**
+ * Cost contributions and booking notes of a project, as the customer disclosure names them; no empty lists.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} projectId
+ * @returns {Record<string, object[]>}
+ */
+function moneyOf(db, projectId) {
+  return Object.fromEntries(Object.entries(infoProjectTexts(db, [projectId])).filter(([, rows]) => rows.length));
+}
+
+/**
+ * Where the parcel of a project went (job slip), under visible names; nothing without such data.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} projectId
+ * @returns {Record<string, Record<string, any>>}
+ */
+function shippingOf(db, projectId) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'project_slips'").get()) return {};
+  const slip = db.prepare('SELECT carrier, tracking_no, shipped_on FROM project_slips WHERE project_id = ?').get(projectId);
+  const sent = slip ? visibleFields(slip, { carrier: 'Versanddienst', tracking_no: 'Sendungsnummer', shipped_on: 'Versanddatum' }) : {};
+  return Object.keys(sent).length ? { [SHIPPING]: sent } : {};
 }
 
 /**

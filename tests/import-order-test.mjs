@@ -58,7 +58,7 @@ async function leftOutAndBack({ files, sum }) {
   const done = await B.call('POST', 'import/run', { token: p.token, mapping: p.mapping, skip_spool_lines: false });
   ok(done.created === 5 && done.left_out === 0 && await total(B) === sum - 6000 - 2450 + 8450, `costs alone keep every amount (${done.created}, ${await total(B)} of ${sum})`);
   const stock = await previewFile(B, 'stock', files.stock);
-  ok(stock.notes.some((n) => /Deine Kosten enthalten schon 2 Zeilen über 84,50 € für Rollen/.test(n)), `stock preview warns (${stock.notes})`);
+  ok(stock.notes.some((n) => /Deine Ausgaben enthalten schon 2 Zeilen über 84,50 € für Rollen/.test(n)), `stock preview warns (${stock.notes})`);
   const again = await B.call('POST', 'import/run', { token: stock.token, mapping: stock.mapping, dry: true });
   ok(again.notes.join() === stock.notes.join(), 'also after a change of the columns');
   const C = await fresh();

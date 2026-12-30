@@ -1,6 +1,5 @@
 // german-all: allow legacy names (this test feeds the counter with deliberately German trap names)
-// Self test of tools/german-all.mjs: one trap per category must be found (counterproof), clean code must not, the diff lock and the state work,
-// and every file of the repository has exactly one owner package.
+// Self test of tools/german-all.mjs: one trap per category must be found (counterproof), clean code must not, the diff lock and the state work.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,13 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { scanFile, scanPath } from '../../tools/german-all-scan.mjs';
 import { germanKind } from '../../tools/german-all-words.mjs';
 import { CATEGORIES, scanRoot, summarize, countsOf, risen, readState, addedLines, diffViolations, filesOfRoot } from '../../tools/german-all.mjs';
-import { loadOwnerMap, ownerOf, globToRegExp } from '../../tools/german-all-owner.mjs';
 import { parseVisible, visibleAllowed } from '../../tools/german-all-visible.mjs';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..', '..');
 const TRAPS = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'legacy', 'german-all-traps.json'), 'utf8'));
-const MAP = loadOwnerMap();
 
 /**
  * Categories found in a trap file (path and content).
@@ -84,10 +81,11 @@ test('visible list: needs a reason, allows only the listed word in the listed fi
 });
 
 test('state: counts do not rise (counterproof: a risen value is reported)', () => {
-  const counts = countsOf(summarize(scanRoot(ROOT, MAP)), Object.keys(MAP.packages));
+  const counts = countsOf(summarize(scanRoot(ROOT)));
+  assert.deepEqual(Object.keys(readState()), CATEGORIES, 'one limit per category');
   assert.deepEqual(risen(counts, readState()), []);
-  assert.equal(risen({ 1: { A: 3 } }, { 1: { A: 2 } }).length, 1);
-  assert.equal(risen({ 1: { A: 2 } }, { 1: { A: 2 } }).length, 0);
+  assert.equal(risen({ A: 3 }, { A: 2 }).length, 1);
+  assert.equal(risen({ A: 2 }, { A: 2 }).length, 0);
 });
 
 test('diff lock: a new line with a German name or comment is a violation, an English line is not', () => {
@@ -104,9 +102,9 @@ test('diff lock: a new line with a German name or comment is a violation, an Eng
   git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'base');
   const base = git('rev-parse', 'HEAD').stdout.trim();
   fs.writeFileSync(file, 'const one = 1;\nconst two = 2;\n');
-  assert.deepEqual(diffViolations(scanRoot(dir, MAP), addedLines(dir, base)), []);
+  assert.deepEqual(diffViolations(scanRoot(dir), addedLines(dir, base)), []);
   fs.writeFileSync(file, 'const one = 1;\nconst rechnungSumme = 2;\n// Das ist ein deutscher Kommentar, der nicht sein darf.\n');
-  const bad = diffViolations(scanRoot(dir, MAP), addedLines(dir, base));
+  const bad = diffViolations(scanRoot(dir), addedLines(dir, base));
   assert.equal(bad.length, 2, bad.join('\n'));
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -126,20 +124,8 @@ test('file list: only versioned files count, files that git ignores or does not 
   fs.writeFileSync(path.join(dir, 'layerholm/lib/core/built.js'), 'const rechnungSumme = 2;\n');
   fs.writeFileSync(path.join(dir, 'layerholm/lib/core/unknown.js'), 'const rechnungSumme = 3;\n');
   assert.deepEqual(filesOfRoot(dir).filter((f) => f.endsWith('.js')), ['layerholm/lib/core/kept.js']);
-  assert.ok(scanRoot(dir, MAP).every((f) => !/built|unknown/.test(f.rel)), 'counterproof: with --others the ignored file would be scanned');
+  assert.ok(scanRoot(dir).every((f) => !/built|unknown/.test(f.rel)), 'counterproof: with --others the ignored file would be scanned');
   fs.rmSync(dir, { recursive: true, force: true });
-});
-
-test('owner map: every file of the repository has exactly one package, the packages are 1 to 6', () => {
-  assert.deepEqual(Object.keys(MAP.packages), ['1', '2', '3', '4', '5', '6']);
-  const missing = filesOfRoot(ROOT).filter((f) => !ownerOf(MAP, f));
-  assert.deepEqual(missing, [], 'files without an owner: add a rule or an entry in tools/name-owner-map.json');
-  for (const f of Object.keys(MAP.files)) assert.ok(fs.existsSync(path.join(ROOT, f)), `entry for a missing file: ${f}`);
-  assert.ok(globToRegExp('a/**').test('a/b/c.js') && !globToRegExp('a/*').test('a/b/c.js'));
-});
-
-test('shared files are named and have an owner', () => {
-  for (const s of MAP.shared) { assert.ok(fs.existsSync(path.join(ROOT, s.path)), s.path); assert.ok(ownerOf(MAP, s.path), s.path); assert.ok(s.rule.length > 10); }
 });
 
 /** German comment line numbers of a file. @param {string} rel @param {string} text @returns {number[]} */
@@ -199,12 +185,4 @@ test('pieces of names: English ones, prose in comments and the names of files pe
     ['layerholm/x.sh', '# the folder used to be $APP_DIR.alt\nmv "$APP_DIR" "$APP_DIR.old"\n'], ['layerholm/lib/util/user-file-names.js', "export const SUFFIX = '.fehler';\n"],
   ];
   for (const [file, text] of clean) assert.deepEqual(scanFile(file, text).hits.filter((h) => h.cat === 'F'), [], text);
-});
-
-// source guard: a key listed twice is lost by JSON.parse, only the text of tools/name-owner-map.json shows it
-test('the owner map has no entry twice and none for a file that is gone', () => {
-  const raw = fs.readFileSync(path.join(ROOT, 'tools', 'name-owner-map.json'), 'utf8');
-  const listed = [...raw.matchAll(/^\s*"([^"]+)":\s*\d/gm)].map((m) => m[1]);
-  assert.deepEqual(listed.filter((f, i) => listed.indexOf(f) !== i), [], 'listed twice');
-  assert.deepEqual(Object.keys(MAP.files).filter((f) => !fs.existsSync(path.join(ROOT, f))), [], 'file is gone');
 });

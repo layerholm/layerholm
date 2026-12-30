@@ -63,7 +63,7 @@ const countText = (/** @type {number} */ n, /** @type {number} */ digits, /** @t
   return `${shown} ${shown === '1' ? one : many}`;
 };
 /** Usage line of a hotend or build plate. @param {{ prints: number, hours: number, grams: number, failed?: number, unrated?: number }} u @returns {string} */
-const usageText = (u) => `🖨 ${u.prints} ${plural(u.prints, 'Druck', 'Drucke')} · ${pagesFmtHours(u.hours)} · ${fmtNum(u.grams / 1000, 2)} kg${
+const usageText = (u) => `${u.prints} ${plural(u.prints, 'Druck', 'Drucke')} · ${pagesFmtHours(u.hours)} · ${fmtNum(u.grams / 1000, 2)} kg${
   u.failed ? ` · ${u.failed} ${plural(u.failed, 'Fehldruck', 'Fehldrucke')}` : ''}${u.unrated ? ` · ${u.unrated} noch nicht bewertet` : ''}`;
 const PRICE_EPSILON = 0.005;        // prices count as equal within half a cent
 const FOCUS_DELAY_MS = 100;         // focus only once the window is open (otherwise the keyboard does not pop up)
@@ -206,6 +206,26 @@ const fmtKg = (kg, d = 1) => fmtWeight(Number(kg) * KG_G, d);
  */
 const fmtDate = (s) => (s ? String(s).replace(/[<>&"']/g, '').split('-').reverse().join('.') : '–');
 /**
+ * A disabled button loses the keyboard focus to the page, and a window opened meanwhile gives it back to the page on closing (art A5).
+ * Call before disabling; the returned function, called after enabling, puts the focus back on the button, after the window if one is open.
+ * @param {HTMLElement} btn
+ * @returns {() => void}
+ */
+function focusReturn(btn) {
+  if (typeof document !== 'object' || document.activeElement !== btn) return () => {};
+  return () => {
+    const dialog = /** @type {HTMLDialogElement|null} */ (document.querySelector('dialog[open]'));
+    /** Once no window is open any more. */
+    const back = () => {
+      if (dialog?.open) return;
+      dialog?.removeEventListener('close', back);
+      if (btn.isConnected && document.activeElement === document.body) btn.focus({ preventScroll: true });
+    };
+    if (dialog && !dialog.contains(btn)) dialog.addEventListener('close', back);
+    else if (document.activeElement === document.body && btn.isConnected) btn.focus({ preventScroll: true });
+  };
+}
+/**
  * Block a button during a request and show "…" (or text); always release it afterwards – even after an error that
  * appears as a notice (fail). For new buttons instead of a hand-written disabled = true (concept 01.12., stage 4).
  * staysBlocked: stay blocked after success (with the label the action set, e.g. a check mark) – for buttons that only count once
@@ -219,7 +239,7 @@ const fmtDate = (s) => (s ? String(s).replace(/[<>&"']/g, '').split('-').reverse
  * @returns {Promise<void>}
  */
 async function withBusy(btn, action, text = '…', { staysBlocked = false } = {}) {
-  const before = btn.textContent;
+  const before = btn.textContent, refocus = focusReturn(btn);
   btn.disabled = true;
   if (text !== null) btn.textContent = text;
   try {
@@ -227,6 +247,7 @@ async function withBusy(btn, action, text = '…', { staysBlocked = false } = {}
   } catch (err) { fail(err); }
   btn.disabled = false;
   if (text !== null) btn.textContent = before;
+  refocus();
 }
 /**
  * Click handler for a button that creates, counts or books something: locked while the action runs, so a double tap acts once.
@@ -244,11 +265,13 @@ const lockedSubmit = (action) => (e) => {
   const form = /** @type {HTMLFormElement} */ (e.currentTarget), buttonEl = /** @type {HTMLButtonElement|null} */ (e.submitter);
   if (form.dataset.busy) return;
   form.dataset.busy = '1';
+  const refocus = buttonEl && focusReturn(buttonEl);
   if (buttonEl) buttonEl.disabled = true;
   (async () => {
     try { await action(e); } catch (err) { fail(err); }
     delete form.dataset.busy;
     if (buttonEl) buttonEl.disabled = false;
+    refocus?.();
   })();
 };
 /** Time with year: „01.12.2026, 14:05“ */
@@ -457,6 +480,8 @@ const apiError = (data, status) => Object.assign(new Error((data && data.error) 
   certificate: (data && data.certificate) || null, duplicate: !!(data && data.duplicate), lent: !!(data && data.lent), in_slot: !!(data && data.in_slot),
   occupied: (data && data.occupied) || null, alarm: !!(data && data.alarm), confirm: !!(data && data.confirm),
   reason: (data && data.reason) || '', status });
+/** Tell leave-guard.js that the server stored something: what was typed before is safe. @param {number} sent time of the request @returns {void} */
+function apiSaved(sent) { document.dispatchEvent(new CustomEvent('layerholm:saved', { detail: sent })); }
 /**
  * Request to the app's own API (/api/…), data to and fro as JSON.
  * @param {'GET'|'POST'|'PUT'|'DELETE'} method
@@ -466,11 +491,10 @@ const apiError = (data, status) => Object.assign(new Error((data && data.error) 
  * @throws {Error} error message of the server; booking queued offline: error with `queued: true`
  */
 async function api(method, url, body) {
+  const wire = body ? legacyRequest(url, body) : body, sent = performance.now();
   let res, data = null;
-  const wire = body ? legacyRequest(url, body) : body;
   try {
-    res = await fetch('/api/' + url, {
-      method,
+    res = await fetch('/api/' + url, { method,
       headers: body ? { 'Content-Type': 'application/json' } : {},
       body: wire ? JSON.stringify(wire) : undefined,
     });
@@ -488,6 +512,7 @@ async function api(method, url, body) {
     if (data && data.alarm) return apiDespiteAlarm(method, url, body, apiError(data, res.status));
     throw apiError(data, res.status);
   }
+  if (method !== 'GET') apiSaved(sent);
   return legacyAnswer(url, data);
 }
 
@@ -719,7 +744,13 @@ function toastWhenFree(msg, label, onClick, shown) {
   }
   toastWithButton(msg, label, onClick);
   appToastOwn = false; // no action of the person: a window opened from now on does not belong to it
+  toastLeavesWithPage(t);
   shown();
+}
+/** It is no answer to anything on the page: the next page is free of it. @param {HTMLElement} t the message element @returns {void} */
+function toastLeavesWithPage(t) {
+  const button = t.querySelector('.toast-undo');
+  window.addEventListener('hashchange', () => { if (t.querySelector('.toast-undo') === button) t.classList.remove('show', 'has-btn'); }, { once: true });
 }
 /**
  * The button of the notice. After a successful "undo" the windows that asked about the undone action close as well.
@@ -900,6 +931,10 @@ const HOTEND_STATUS = { stock: 'Im Lager', installed: 'Verbaut', defective: 'Def
  * @returns {string} HTML
  */
 const pill = (status, map) => `<span class="pill ${esc(status)}">${esc(map[status] || status)}</span>`;
+/** Booked out by a stocktaking that did not find it (older versions left only the note); the server's rule: lostSql in spool-facts.js. @param {any} s @returns {boolean} */
+const spoolLost = (s) => s.status === 'empty' && (!!s.missing_at || /bei Inventur .* nicht gefunden/.test(s.notes || ''));
+/** Status of a spool as coloured label: a lost one was not used up. @param {any} s @returns {string} HTML */
+const spoolPill = (s) => pill(s.status, spoolLost(s) ? { empty: 'Fehlbestand' } : SPOOL_STATUS);
 
 /** An icon with a short word below it: on a phone a tooltip cannot be read. @param {string} icon SVG @param {string} word @returns {string} HTML */
 const iconCaption = (icon, word) => `${icon}<span class="ic-cap" aria-hidden="true">${word}</span>`;
@@ -918,7 +953,9 @@ const ICON = {
 // fetch the spools themselves with ensureSpools().
 const state = { suggest: {}, spools: [], hotends: [], expenses: [], purchases: [], stats: null, locations: /** @type {StorageLocation[]} */ ([]),
   /** Locations only for accessories and spare parts (no filament), see locationsSet */
-  accessoryLocations: /** @type {StorageLocation[]} */ ([]), sorts: [], settings: {}, amsUnits: [], tare: [],
+  accessoryLocations: /** @type {StorageLocation[]} */ ([]), productLocations: /** @type {StorageLocation[]} */ ([]), sorts: [], settings: {}, amsUnits: [], tare: [],
+  /** Own kinds under „Nur für“ (own-kinds.js) */
+  ownKinds: /** @type {{ id: number, name: string }[]} */ ([]),
   /** Network share to the print folder (samba, ha, none), '' until read; see termsShareAddress */
   share: '',
   /** Nozzle coverage of the slicer profiles (profile.js, feature "profile_gaps") */
@@ -933,6 +970,17 @@ async function ensureSpools(maxAgeMs = SPOOLS_MAX_AGE_MS) {
 // empty spool weight (tareOf), loadSuggest, form fields (FIELDS) and location helpers (loc…): stock-basics.js
 
 /**
+ * File name the server gives in Content-Disposition: filename*=UTF-8''… (with umlauts) before filename="…".
+ * @param {Response} r
+ * @param {string} fallback when the answer names none
+ * @returns {string}
+ */
+function headerFileName(r, fallback) {
+  const cd = r.headers.get('Content-Disposition') || '';
+  const star = cd.match(/filename\*=UTF-8''([^;\s]+)/i);
+  return star ? decodeURIComponent(star[1]) : (cd.match(/filename="?([^";]+)"?/)?.[1] || fallback);
+}
+/**
  * Load a file from the server and save it – errors as a notice instead of an empty page
  * @param {string} url address
  * @returns {Promise<string>} name of the saved file
@@ -941,10 +989,7 @@ async function downloadFile(url) {
   const r = await fetch(url);
   if (!r.ok) { let msg = 'Download fehlgeschlagen'; try { msg = (await r.json()).error || msg; } catch {
     /* no JSON error message: general text stays */ } throw new Error(msg); }
-  // file name: prefer filename*=UTF-8''… (with umlauts), otherwise filename="…"
-  const cd = r.headers.get('Content-Disposition') || '';
-  const star = cd.match(/filename\*=UTF-8''([^;\s]+)/i);
-  const name = star ? decodeURIComponent(star[1]) : (cd.match(/filename="?([^";]+)"?/)?.[1] || 'download.3mf');
+  const name = headerFileName(r, 'download.3mf');
   saveBlob(name, await r.blob());
   return name;
 }

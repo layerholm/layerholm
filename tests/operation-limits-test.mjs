@@ -7,7 +7,7 @@ import { ok, startServer, client, APP_URL, tempDir, waitUntil } from './helpers.
 import path from 'node:path';
 import fs from 'node:fs';
 
-const s = await startServer();
+const s = await startServer({ noPrinter: true });
 const call = client(s.H);
 try {
   const pw = crypto.randomBytes(9).toString('hex');

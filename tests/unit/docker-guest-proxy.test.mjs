@@ -37,7 +37,7 @@ test('option empty, missing or broken options.json: nothing is set, no warning',
 test('option with addresses: proxy on, these addresses only, secure cookie', SKIP, () => {
   const out = start('{"guest_proxy": " 172.30.33.5, 192.168.178.5 "}');
   assert.ok(out.includes('P=1 L=172.30.33.5,192.168.178.5 C=1'), out);
-  assert.match(out, /Pforte: HTTPS-Proxy eingetragen: 172\.30\.33\.5,192\.168\.178\.5/);
+  assert.match(out, /Gast-Zugang: HTTPS-Proxy eingetragen: 172\.30\.33\.5,192\.168\.178\.5/);
 });
 
 test('unusable option: a clear line, and the gateway stays as closed as without it', SKIP, () => {

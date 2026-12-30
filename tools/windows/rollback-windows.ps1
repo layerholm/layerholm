@@ -197,8 +197,8 @@ function Sync-GatewayDir {
   if ($leaf -notin $names) { return }
   $other = Join-Path (Split-Path $want -Parent) ($names | Where-Object { $_ -ne $leaf })
   if (-not (Test-Path -LiteralPath $other)) { return }
-  if (Move-Folder $other $want) { Write-Line "Gast-Pforte: Datenordner heißt jetzt $(Split-Path $want -Leaf) (so liest ihn die Fassung, die jetzt läuft)." }
-  else { Write-Line "WARNUNG: Der Datenordner $other lässt sich nicht in $(Split-Path $want -Leaf) umbenennen; die Pforte findet ihre Daten sonst nicht. Benenne ihn von Hand um." 'Yellow' }
+  if (Move-Folder $other $want) { Write-Line "Gast-Zugang: Datenordner heißt jetzt $(Split-Path $want -Leaf) (so liest ihn die Fassung, die jetzt läuft)." }
+  else { Write-Line "WARNUNG: Der Datenordner $other lässt sich nicht in $(Split-Path $want -Leaf) umbenennen; der Gast-Zugang findet seine Daten sonst nicht. Benenne ihn von Hand um." 'Yellow' }
 }
 function Invoke-GatewayBack {
   $gateway = Join-Path $AppDir 'gateway'
@@ -311,7 +311,7 @@ function Start-Services([bool]$withGateway) {
 if (Test-Path -LiteralPath $SwapDir) { Start-Services $GatewayRan; Stop-With 1 "FEHLER: $SwapDir liegt noch da (Rest eines früheren Versuchs). Lösche den Ordner und starte noch einmal. Nichts geändert." 'Red' }
 if (-not (Invoke-GatewayBack)) {
   Start-Services $GatewayRan
-  Stop-With 1 'FEHLER: Die Datenbank der Pforte ließ sich nicht auf das alte Schema zurückstellen (Meldung oben). Es wurde nichts getauscht; die neue Fassung läuft weiter.' 'Red'
+  Stop-With 1 'FEHLER: Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen (Meldung oben). Es wurde nichts getauscht; die neue Fassung läuft weiter.' 'Red'
 }
 if (-not (Move-Folder $AppDir $SwapDir)) {
   Start-Services $GatewayRan
@@ -352,7 +352,7 @@ if ($DataBack) {
   Write-Line "Löschfrist: Die vorige Fassung räumt 'vorher-rueckweg-....db' und 'vorher-update-....db' nicht selbst auf. Sie enthalten auch Daten von Gästen. Lösche sie nach 90 Tagen von Hand (Ordner $Data\backups)."
   Write-Line 'Prüfe in der App: Einstellungen › Datensicherung & Export (Verschlüsselung) und Mehr › Status.'
 }
-if ($GatewayRan -and -not (Test-Path -LiteralPath (Join-Path $AppDir 'pforte\server.js')) -and -not (Test-Path -LiteralPath (Join-Path $AppDir 'gateway\server.js'))) { Write-Line 'Hinweis: Die vorige Fassung hat keine Gast-Pforte; der Pforten-Dienst bleibt angehalten.' 'Yellow' }
+if ($GatewayRan -and -not (Test-Path -LiteralPath (Join-Path $AppDir 'pforte\server.js')) -and -not (Test-Path -LiteralPath (Join-Path $AppDir 'gateway\server.js'))) { Write-Line 'Hinweis: Die vorige Fassung hat keinen Gast-Zugang; der Dienst des Gast-Zugangs bleibt angehalten.' 'Yellow' }
 if (-not $NoHealthTest) {
   $port = [int]($(if (Get-XmlEnv $ServiceXml 'PORT') { Get-XmlEnv $ServiceXml 'PORT' } else { '3000' }))
   if (Test-Healthy $port) { Write-Line "Layerholm läuft (http://localhost:$port)." 'Green' }

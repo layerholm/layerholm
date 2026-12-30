@@ -13,7 +13,7 @@ import { hotendSuggestion } from '../../layerholm/lib/printers/hotend-slot.js';
 function world() {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare("UPDATE printers SET model = 'H2C'").run();
+  db.prepare("INSERT INTO printers (name, model) VALUES ('H2C', 'H2C')").run();
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const add = db.prepare('INSERT INTO hotends (name, size, flow, serial, status, printer_id, tool_slot) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const old = Number(add.run('Alt', 0.4, 'Standard', 'ERFUNDENALT', 'installed', pid, 0).lastInsertRowid);

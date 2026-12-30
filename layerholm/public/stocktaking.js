@@ -2,7 +2,7 @@
 /* Layerholm – stocktaking page: choose storage location, tick off or scan spools (lid QR, box barcode),
    reconciliation with missing stock and the list of missing spools.
    Provides: renderStocktaking, invScan, inv…-helper functions, invDrawMissing.
-   Depends on: basics.js, pages.js; at runtime ams.js (amsMatchesSearch), locations.js (locationsCapBar).
+   Depends on: basics.js, pages.js; at runtime spool-picker.js (spoolPickHit), locations.js (locationsCapBar).
    Classic script: all top-level names are global (other scripts use them) – do not rename. */
 // Prefix: inv (stocktaking) – global names in this file are called inv… or INV_… (checked by tools/global-names.mjs)
 
@@ -24,6 +24,8 @@ const INV_OTHER_CODES = {
   T: 'Das Etikett steht für eine Sorte, nicht für eine Rolle. Scanne Deckel, Rollen-Etikett oder Karton-Strichcode',
   D: 'Das ist ein Druck-Etikett. Scanne Deckel, Rollen-Etikett oder Karton-Strichcode',
   P: 'Das ist ein Kleinteil-Etikett. Scanne Deckel, Rollen-Etikett oder Karton-Strichcode',
+  G: 'Das ist ein Drucker-Aufkleber. Scanne Deckel, Rollen-Etikett oder Karton-Strichcode',
+  J: 'Das ist der Code eines Auftragszettels, kein Etikett einer Rolle. Scanne Deckel, Rollen-Etikett oder Karton-Strichcode',
 };
 /**
  * Is the spool at the stocktaking location (special case: no storage location)?
@@ -31,7 +33,9 @@ const INV_OTHER_CODES = {
  * @param {string} loc storage location or INV_NO_LOCATION
  * @returns {boolean}
  */
-const invAtLoc = (s, loc) => (loc === INV_NO_LOCATION ? !s.location : s.location === loc);
+const invAtLoc = (s, loc) => (loc === INV_NO_LOCATION ? invHasNoPlace(s) : s.location === loc);
+/** No storage location the app knows: none, or the name of a deleted one @param {Spool} s @returns {boolean} */
+const invHasNoPlace = (s) => !s.location || !state.locations.some((l) => l.name === s.location);
 /**
  * Display name of the stocktaking place.
  * @param {string} loc storage location or INV_NO_LOCATION
@@ -114,7 +118,8 @@ function invDrawPlaceGone(inv) {
  */
 async function invRenderStart(all, startLoc) {
   const done = Object.fromEntries((await api('GET', 'stocktaking')).map((r) => [r.location, r.date]));
-  view.innerHTML = invStartHtml(all, done);
+  pagesKeepTyping(() => { view.innerHTML = invStartHtml(all, done); });
+  invWireSearch();
   invDrawMissing();
   const addLoc = $('#i-addloc');
   if (addLoc) addLoc.addEventListener('click', () => locationsEdit({}, () => renderStocktaking()));
@@ -133,18 +138,35 @@ async function invRenderStart(all, startLoc) {
 function invStartHtml(all, done) {
   const counts = new Map();
   for (const s of all) if (invCountable(s) && s.location) counts.set(s.location, (counts.get(s.location) || 0) + 1);
-  const noLoc = all.filter((s) => invCountable(s) && !s.location).length;
+  const noLoc = all.filter((s) => invCountable(s) && invHasNoPlace(s)).length;
   const first = locTree().length ? 'Tippe unten einen Lagerort an. Scanne dann' : (noLoc ? 'Tippe oben auf „Rollen ohne Lagerort“. Scanne dann' : 'Scanne');
   return `
       <p class="small" data-css="margin:0 2px 10px">${first} die Rollen (Karton-Strichcode oder Deckel) oder hake sie ab.
         Am Ende gleicht die App mit dem Bestand ab. Rollen ${terms('in einer Mehrfarb-Einheit')} zählen hier nicht mit.</p>
       ${all.length || state.locations.length ? '' : '<div class="notice small">Noch nichts im Lager. Leg erst Rollen und Lagerorte an, dann lohnt sich die Inventur.</div>'}
-      <button class="btn block" id="i-scan-bin" data-css="margin-bottom:8px"><span>📷 Fach-Etikett scannen
+      <button class="btn block" id="i-scan-bin" data-css="margin-bottom:8px"><span>${iconHtml('camera')} Fach-Etikett scannen
         <span class="muted small">(wenn du schon Fach-Etiketten hast)</span></span></button>
       ${noLoc ? `<button class="notice warn" data-loc="${INV_NO_LOCATION}">⚠ ${noLoc} ${noLoc === 1
         ? 'Rolle' : 'Rollen'} ohne Lagerort<span>prüfen und einsortieren ›</span></button>` : ''}
+      ${invSearchHtml()}
       <div class="card">${locTree().map(({ l, depth }) => invLocationButtonHtml(l.name, depth, counts, done, all)).join('') || invNoLocationsHtml(noLoc)}</div>
       <div id="inv-missing"></div>`;
+}
+/** Search over the storage locations, once there are many. @returns {string} HTML */
+const invSearchHtml = () => (locTree().length >= SETTINGS_LIST_SEARCH_FROM ? `<input type="search" id="i-q" placeholder="Lagerort suchen …" aria-label="Lagerort suchen"
+    value="${esc(pagesTyped('invQ'))}" data-css="width:100%;margin-bottom:8px"><p class="muted small" id="i-count" role="status" data-css="margin:0 2px 6px"></p>` : '');
+/** Hide the locations whose path does not hold the searched words. @returns {void} */
+function invFilterPlaces() {
+  const field = /** @type {HTMLInputElement|null} */ ($('#i-q'));
+  if (!field) return;
+  const rows = $$('.card [data-loc]', view), shown = rows.filter((b) => searchMatches(locPath(b.dataset.loc), field.value));
+  for (const b of rows) b.hidden = !shown.includes(b);
+  $('#i-count').textContent = shown.length === rows.length ? '' : shown.length ? `${shown.length} von ${rows.length} Lagerorten` : 'Kein Lagerort passt.';
+}
+/** Remember what is typed and filter at once. @returns {void} */
+function invWireSearch() {
+  $('#i-q')?.addEventListener('input', (e) => { pagesTypedSet('invQ', /** @type {HTMLInputElement} */ (e.target).value); invFilterPlaces(); });
+  invFilterPlaces();
 }
 /**
  * Empty storage location tree: instead of a dead end, a button to create one and the hint that counting without a storage location also works (l2d2-1).
@@ -240,12 +262,13 @@ function invLentHtml(lent, back) {
 function invRowHtml(ctx, s, extra) {
   const on = ctx.inv.found.includes(s.id) || extra;
   const r = stockRemainingInfo(s);
+  const was = ctx.isNone() && s.location ? `war in „${s.location}“` : ''; // the place was deleted
+  const state = s.status === 'new' ? 'neu' : r ? `${fmtNum(r.g, 0)} g · ${r.pct} %` : 'angebrochen';
   return `<div class="item inv-row${on ? ' inv-on' : ''}" data-iid="${s.id}" ${PRESSABLE} aria-pressed="${on}" data-css="cursor:pointer">
       <span class="inv-check">${on ? '✓' : ''}</span>
       ${dot(s.color, 'sm', s.color_hex)}
       <span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
-        <div class="line2">${esc([fmtDate(s.purchase_date), s.status === 'new' ? 'neu' : r ? `${fmtNum(r.g, 0)} g · ${r.pct} %` : 'angebrochen'].filter(Boolean).join(
-          ' · '))}</div></span>
+        <div class="line2">${esc([`Nr. ${s.id}`, fmtDate(s.purchase_date), state, was].filter(Boolean).join(' · '))}</div></span>
       ${s.status !== 'empty' ? `<button class="icon-btn" data-iscale="${s.id}" aria-label="Wiegen" title="Restgewicht anpassen">${ICON.scale}</button>` : ''}
     </div>`;
 }
@@ -307,10 +330,11 @@ function invCheckTopHtml(ctx, exp, extras, foundN) {
         <div class="muted small">${foundN} von ${exp.length} gefunden${extras.length ? ` · ${extras.length} zusätzlich` : ''}</div>
         <div class="bar" data-css="margin-top:6px"><span class="fill" data-css="display:block;width:${exp.length ? (foundN / exp.length) * 100 : 0}%"></span></div>
       </div>
-      <button class="btn primary block" id="i-scan" data-css="margin-bottom:8px">📷 Rolle scannen <small>(Karton-Strichcode oder Deckel)</small></button>
-      <button class="btn block" id="i-scanmany" data-css="margin-bottom:8px">🖼 Mehrere Fotos auf einmal auswerten <small>(erst alle Rollen fotografieren)</small></button>
+      <button class="btn primary block" id="i-scan" data-css="margin-bottom:8px">${iconHtml('camera')} Rolle scannen <small>(Karton-Strichcode oder Deckel)</small></button>
+      <button class="btn block" id="i-scanmany" data-css="margin-bottom:8px">${
+        iconHtml('image')} Mehrere Fotos auf einmal auswerten <small>(erst alle Rollen fotografieren)</small></button>
       <form id="i-codeform" data-css="display:flex;gap:6px;margin-bottom:8px">
-        <input type="text" id="i-code" data-usbscan placeholder="Nummer eintippen, z. B. C33/023" autocomplete="off" autocapitalize="characters" spellcheck="false" ` +
+        <input type="text" id="i-code" data-usbscan placeholder="Nummer eintippen, z. B. 105" autocomplete="off" autocapitalize="characters" spellcheck="false" ` +
           `data-css="flex:1;min-width:0">
         <button class="btn" type="submit">OK</button>
       </form>`;
@@ -370,6 +394,22 @@ function invWireRows(ctx, redraw) {
   }));
 }
 /**
+ * A plain number is the number of a spool, unless it is remembered as the code of a carton.
+ * @param {StocktakeContext} ctx
+ * @param {string} code what was typed
+ * @returns {Promise<boolean>} true = was a spool, done
+ */
+async function invTypedNumber(ctx, code) {
+  if (!/^#?\d{1,7}$/.test(code)) return false;
+  const id = Number(code.replace('#', ''));
+  try {
+    if (!(await invLoadSpools()).some((s) => s.id === id)) return false;
+    if (!code.startsWith('#') && (await api('GET', `codes/${encodeURIComponent(code)}`)).sort) return false;
+    await invMarkLabelled(ctx, id);
+  } catch (e) { fail(e); }
+  return true;
+}
+/**
  * Number of a spool/box without a barcode (e.g. Filament Unger "C33/023") – is remembered like a barcode
  * @param {StocktakeContext} ctx
  * @param {Event} ev submit
@@ -379,6 +419,7 @@ async function invSubmitTypedCode(ctx, ev) {
   ev.preventDefault();
   const code = inputValue('#i-code').trim().toUpperCase().replace(/\s+/g, '').replace(INV_SCANNER_JUNK, '');
   if (scanTypedLink(code)) { await invHandleCode(ctx, { kind: 'qr', value: code }).catch(fail); return; }
+  if (await invTypedNumber(ctx, code)) return;
   if (!INV_CODE_RE.test(code)) { toast('Tippe die Nummer so ein, wie sie draufsteht (z. B. C33/023)'); return; }
   try {
     const sort = await scanSortForCode(code);
@@ -504,7 +545,7 @@ async function invMarkSort(ctx, sort, code) {
  * @returns {void}
  */
 function invOfferOtherSpool(ctx, sort, here, name) {
-  const { inv, byId } = ctx;
+  const { byId } = ctx;
   const elsewhere = [...byId.values()].filter((s) => s.status !== 'empty' && !invIsLent(s) && invSameSort(s, sort) && !(ctx.atLoc(s) && !s.ams_unit_id));
   formOpenModal({
     title: name,
@@ -644,7 +685,7 @@ function invPickExtra(ctx) {
   /** List spools from other storage locations matching the search term. */
   const list = () => {
     const query = inputValue('#ix-q').trim().toLowerCase();
-    const rows = [...byId.values()].filter((s) => s.status !== 'empty' && !invIsLent(s) && s.location !== inv.loc && amsMatchesSearch(s, query)).slice(0, INV_EXTRA_MAX_SHOWN);
+    const rows = [...byId.values()].filter((s) => s.status !== 'empty' && !invIsLent(s) && s.location !== inv.loc && spoolPickHit(s, query)).slice(0, INV_EXTRA_MAX_SHOWN);
     $('#ix-list').innerHTML = rows.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
         <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">im System: ${esc(s.location || (s.ams_unit_id ? termsName() : 'ohne Lagerort'))}</div></span>
         <button type="button" class="btn sm" data-take="${s.id}">Hierher</button></div>`).join('') 
@@ -698,7 +739,8 @@ function invReconcileHtml(ctx, exp, extras, missing, foundList) {
       ${ctx.isNone() && foundList.length ? `<div class="section-title"><span>Gefunden: Lagerort wählen</span><span>${foundList.length}</span></div>
         <div class="card">${foundList.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
           <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(fmtDate(s.purchase_date))}${s.is_sample ? ' · Probe' : ''}</div></span>
-          <select data-place="${s.id}" data-css="max-width:48%"><option value="">ohne Lagerort lassen</option>${treeOpts('')}</select></div>`).join('')}</div>` : ''}
+          ${locPickWrap(`<select data-place="${s.id}" aria-label="Lagerort"><option value="">ohne Lagerort lassen</option>
+            ${treeOpts('')}</select>`, true)}</div>`).join('')}</div>` : ''}
       ${exp.length ? invMissingHtml(missing, tree.length ? treeOpts('loc:') : '') : '<div class="empty">Laut App liegt hier keine Rolle mehr.</div>'}
       ${extras.length ? `<div class="section-title"><span>Zusätzlich (schon hierher gebucht)</span><span>${extras.length}</span></div>
         <div class="card">${extras.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>`).join(
@@ -717,13 +759,10 @@ function invMissingHtml(missing, moveOptions) {
   return missing.length ? `<div class="section-title"><span>Fehlt</span><span>${missing.length}</span></div>
         <div class="card">${missing.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
           <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(fmtDate(s.purchase_date))} · ${fmtItemPrice(s.price)}</div></span>
-          <select data-miss="${s.id}" data-css="max-width:48%">
-            <option value="keep">Noch einmal suchen</option>
-            <option value="empty">Ausbuchen (leer)</option>
-            ${moveOptions}
-          </select></div>`).join('')}</div>
-        <p class="muted small" data-css="margin:6px 2px">„Ausbuchen“ markiert die Rolle als leer mit Notiz. Die Kosten bleiben erhalten.</p>` : '<div class="empty">Alles ' +
-          'gefunden. 🎉</div>';
+          ${locPickWrap(`<select data-miss="${s.id}" aria-label="Was tun?"><option value="keep">Noch einmal suchen</option>
+            <option value="empty">Ausbuchen (leer)</option>${moveOptions}</select>`, true)}</div>`).join('')}</div>
+        <p class="muted small" data-css="margin:6px 2px">„Ausbuchen“ markiert die Rolle als leer mit Notiz. Die Kosten bleiben erhalten.</p>`
+      : illustrationsEmptyHtml('Alles gefunden.');
 }
 /**
  * The spools as they are now; of the given ones those that are still here. A spool that was moved, loaded into the AMS, lent out, used up
@@ -795,14 +834,25 @@ async function invFinish(ctx, exp, extras, missing) {
     const changed = missing.length - still.length, expected = exp.length - changed;
     const sorted = await invPlaceFound(ctx);
     const { booked, moved, lost } = await invApplyMissing(ctx, still);
-    if (!await invFollowPlace(ctx)) return;
+    const written = [...sorted.changes, ...booked, ...moved];
+    if (!await invFollowPlace(ctx)) return invTellStopped(written);
     await api('POST', 'stocktaking', { location: ctx.isNone() ? 'ohne Lagerort' : ctx.inv.loc, expected, found: expected - still.length, missing: still.length,
       extra: extras.length });
     store.set('stocktaking', null);
-    undoChange(invSavedText(sorted.changes.length, booked.length, changed, sorted.lost + lost), [...sorted.changes, ...booked, ...moved]);
+    undoChange(invSavedText(sorted.changes.length, booked.length, changed, sorted.lost + lost), written);
     await loadSuggest();
     location.hash = '#stock';
   } catch (e) { fail(e); }
+}
+/**
+ * The place was deleted while finishing: the stocktaking is not saved, but what was already written can be taken back.
+ * @param {SpoolChange[]} written
+ * @returns {void}
+ */
+function invTellStopped(written) {
+  if (!written.length) return;
+  undoChange(`Den Lagerort gibt es nicht mehr. Die Inventur ist nicht gespeichert, ${written.length} ${plural(written.length, 'Änderung steht', 'Änderungen stehen')} schon`,
+    written);
 }
 /**
  * The notice after finishing.
@@ -898,7 +948,7 @@ function invMissingRowHtml(s) {
             === 'stocktaking' ? `fehlt seit ${fmtDate(s.missing_since)}` : `verbraucht am ${fmtDate(s.emptied_at)}`}${s.location ? ` · war in ${esc(locPath(
             s.location))}` : ''} · gekauft ${fmtDate(s.purchase_date)} · ${fmtItemPrice(s.price)}${s.notes ? ` · ${esc(s.notes)}` : ''}</div>
           <div class="miss-act">
-            <select data-mloc="${s.id}" aria-label="Lagerort">${invMissingLocationOptions(s.location)}</select>
+            ${locPickWrap(`<select data-mloc="${s.id}" aria-label="Lagerort">${invMissingLocationOptions(s.location)}</select>`)}
             <button class="btn sm primary" data-mback="${s.id}">Doch da</button>
             <button class="btn sm" data-mgone="${s.id}" title="Aus dieser Liste nehmen, bleibt verbraucht">${legacyValue('stocktakeKind', s.kind)
               === 'stocktaking' ? 'Endgültig weg' : 'Stimmt, leer'}</button>
@@ -921,6 +971,6 @@ function invWireMissingRows(box) {
       await api('POST', 'stocktaking/dismiss', { id: Number(b.dataset.mgone) });
       toast('Aus dem Fehlbestand genommen');
       invDrawMissing();
-    } catch (e) { fail(e); }
+    } catch (e) { fail(e); invDrawMissing(); }
   })));
 }

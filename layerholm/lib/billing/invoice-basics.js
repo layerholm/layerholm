@@ -49,7 +49,7 @@ export function withDocType(data) {
   return data && data.type && docType(data.type) !== data.type ? { ...data, type: docType(data.type) } : data;
 }
 export const SMALL_HINT = 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet (Kleinunternehmer).';
-/** Small-amount invoice up to this gross amount (§ 33 UStDV): without recipient and tax number */
+/** Small-amount invoice up to this gross amount (§ 33 UStDV): without recipient and tax number; § 34a sentence 2 keeps that for small businesses */
 export const SMALL_AMOUNT = 250;
 /** the same credit note or payment within this many seconds counts as sent twice (409) */
 export const DUPLICATE_SECONDS = 10;
@@ -130,7 +130,7 @@ export const mwstInputOk = (rate) => rate === null || rate === 0 || vatRateOk(ra
 /** Message for an invalid tax rate */
 export const MWST_ERROR = `Steuersatz ungültig. Erlaubt sind 0 % (keine MwSt.) oder ${MWST_MIN} bis ${MWST_MAX} %`;
 /**
- * Amount with two decimals and a comma, first rounded commercially (1.005 → '1,01', not '1,00').
+ * Plain number for CSV cells: two decimals and a comma, first rounded commercially (1.005 → '1,01', not '1,00'). Amounts people read: formatEuro (util.js).
  * @param {number} value
  * @returns {string} '12,30'
  */

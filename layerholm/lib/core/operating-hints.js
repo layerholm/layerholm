@@ -27,7 +27,7 @@ export function rightsEntries(dataDir, env = process.env) {
   const keyName = !fs.existsSync(path.join(dataDir, newKey)) && fs.existsSync(path.join(dataDir, oldKey)) ? oldKey : newKey;
   return [
     { name: 'Einstellungsdatei (Passwörter, Zugangsdaten)', file: env.LAYERHOLM_ENV_FILE || ENV_FILE_STANDARD, max: MODE_SETTING },
-    { name: 'Schlüssel der Gast-Pforte (Kopie)', file: path.join(dataDir, keyName), max: MODE_KEY },
+    { name: 'Schlüssel des Gast-Zugangs (Kopie)', file: path.join(dataDir, keyName), max: MODE_KEY },
     { name: 'Schlüssel der Gäste-Kapseln', file: path.join(dataDir, 'gateway-capsule.key'), max: MODE_KEY },
     { name: 'Datenbank (Passwort-Hashes)', file: path.join(dataDir, 'layerholm.db'), max: MODE_DATABASE },
   ];

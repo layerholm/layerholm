@@ -46,11 +46,11 @@ export function startOutageAlarm({ status, featOn, notify, event = () => {}, int
   /** Send out the message. @param {'outage'|'recovered'} kind @param {number} minutes @returns {void} */
   const report = (kind, minutes) => {
     const text = kind === 'outage'
-      ? `Die Gast-Pforte antwortet seit über ${minutes} Minuten nicht. Gäste erreichen ihre Wünsche nicht. Prüfen: Dienst der Pforte, Platte, Netz.`
-      : 'Die Gast-Pforte antwortet wieder.';
-    try { event(kind === 'outage' ? 'warn' : 'info', `Gast-Pforte: ${text}`); } catch { /* log itself broken */ }
+      ? `Der Gast-Zugang antwortet seit über ${minutes} Minuten nicht. Gäste erreichen ihre Wünsche nicht. Prüfen: Dienst des Gast-Zugangs, Platte, Netz.`
+      : 'Der Gast-Zugang antwortet wieder.';
+    try { event(kind === 'outage' ? 'warn' : 'info', `Gast-Zugang: ${text}`); } catch { /* log itself broken */ }
     try {
-      Promise.resolve(notify('gateway', null, { title: kind === 'outage' ? '⚠ Gast-Pforte nicht erreichbar' : '✅ Gast-Pforte erreichbar',
+      Promise.resolve(notify('gateway', null, { title: kind === 'outage' ? '⚠ Gast-Zugang nicht erreichbar' : '✅ Gast-Zugang erreichbar',
         hash: '#guests', text, urgent: kind === 'outage' }))
         .catch(() => { /* notification channel broken: the event log has the entry */ });
     } catch { /* notification channel broken: the event log has the entry */ }

@@ -10,7 +10,7 @@ import http from 'node:http';
 import { llmChat, llmTest } from '../../layerholm/lib/ai/llm.js';
 import { createAiQueue } from '../../layerholm/lib/ai/ai-queue.js';
 import vm from 'node:vm';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import { HttpError } from './http-fakes.mjs';
 
 // ---------- ai address ----------
@@ -267,7 +267,7 @@ test('429 stays "busy" with many retries', async () => {
 function visible(on, channel) {
   const groups = source('settings-groups.js');
   const needs = groups.slice(groups.indexOf('const grpAiNeeds'), groups.indexOf('\n', groups.indexOf('const grpAiNeeds')));
-  const ctx = vm.createContext({ feat: (k) => on.includes(k), grpSetOpen: {} });
+  const ctx = vm.createContext({ iconHtml, feat: (k) => on.includes(k), grpSetOpen: {} });
   vm.runInContext(`${cut(groups, 'function grpOpen')}\n${needs}\nglobalThis.html = grpOpen('ki', '', 'KI', '', grpAiNeeds({ channel: '${channel}' }));`, ctx);
   return !/ hidden>/.test(ctx.html);
 }

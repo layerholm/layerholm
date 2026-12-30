@@ -26,11 +26,12 @@ const NUMBER_FIELDS = {
   'ams-graphic.js': ['temp_min', 'temp_max'], 'backup.js': ['${kind}.${key}', 'mday'], 'calendar.js': ['cal_max_orders'], 'color-mixer.js': [],
   'empty-spools.js': ['q_${e.id}', 'count'], 'gateway-catalog.js': ['data-catalog-point'], 'homeassistant.js': ['port', 'interval'], 'interface.js': ['port'],
   'invoice-settings.js': ['biz_pay_days'], 'label-printers.js': ['copies'], 'maintenance.js': ['every_prints', 'every_days'],
-  'print-form.js': ['pf-h', 'pf-m', 'pf-pok', 'pf-ptot'], 'print-hints.js': ['pct${i}'], 'prints.js': ['minutes', 'parts_ok', 'parts_total'],
+  'print-form.js': ['pf-h', 'pf-m', 'pf-plate-qty', 'pf-pok', 'pf-ptot'], 'print-hints.js': ['pct${i}'], 'prints.js': ['hours', 'minutes', 'parts_ok', 'parts_total'],
   'projects.js': ['data-pq', 'pjp-qty'], 'purchase-entry.js': ['data-xpack'], 'purchase-receipt.js': ['warranty_months'],
   'qr-print.js': ['count', 'g-r1', 'g-r2', 'g-f1', 'g-f2'], 'receipt-archive.js': ['${prefix}_keep'], 'remaining-weight.js': ['qty'],
   'reminder.js': ['pay_days', 'dun_pay_days'], 'repair.js': ['qty'], 'settings.js': ['min', 'off_min', 'cool_c', 'quiet_from', 'quiet_to'],
-  'spool-actions.js': ['no', 'cr-no'], 'storage.js': ['storage_warn_free_mb', 'storage_min_free_mb', 'storage_archive_max_mb', 'stor-age'],
+  'spool-actions.js': ['no', 'cr-no'], 'uncollected.js': ['data-uncollected-days'],
+  'storage.js': ['storage_warn_free_mb', 'storage_min_free_mb', 'storage_archive_max_mb', 'stor-age'],
 };
 
 /** The number fields of a script: name, id, data attribute or class of each. @param {string} text @returns {string[]} */
@@ -158,7 +159,7 @@ test('a price kept from before a failed check says so', () => {
 // vm environment with a counted fail(). Control check: a replica with the behavior before staysBlocked (always release).
 
 const SOURCE = fs.readFileSync(path.join(APP, 'public', 'basics.js'), 'utf8');
-const FUNCTION = SOURCE.match(/async function withBusy\([\s\S]*?\n\}\n/)[0];
+const FUNCTION = SOURCE.match(/function focusReturn\([\s\S]*?async function withBusy\([\s\S]*?\n\}\n/)[0];
 
 /** Load the function fresh; fail collects the errors. @param {string} [source] */
 function load(source = FUNCTION) {

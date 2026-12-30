@@ -22,18 +22,20 @@ function ppowContentHtml(outlet) {
   }
   if (!outlet.ok) return '<div class="small warn-txt">Die Steckdose antwortet gerade nicht. Sobald sie antwortet, erscheint hier der Knopf.</div>';
   if (outlet.on == null) return '<div class="small muted">Die Steckdose meldet nicht, ob sie an ist. Die App kann sie hier nicht schalten.</div>';
-  const [direction, label, now] = outlet.on ? ['off', '🔌 Drucker ausschalten', 'Steckdose ist an.'] : ['on', '🔌 Drucker einschalten', 'Steckdose ist aus.'];
-  return `<div class="btn-row"><button type="button" class="btn sm" data-ppow="${direction}">${label}</button></div>
+  const [direction, label, now] = outlet.on ? ['off', 'Drucker ausschalten', 'Steckdose ist an.'] : ['on', 'Drucker einschalten', 'Steckdose ist aus.'];
+  return `<div class="btn-row"><button type="button" class="btn sm" data-ppow="${direction}">${iconHtml('plug')} ${label}</button></div>
     <div class="small muted" data-css="margin-top:4px">${now}</div>`;
 }
 /**
- * Area below the printer card.
+ * Area below the printer card. With the function off an admin gets the way to set it up.
  * @param {{ id: number, name: string }|undefined} printer
  * @param {{ power?: PpowOutlet|null }|null} live
- * @returns {string} HTML (empty without the function, for other accounts than admins or without live data)
+ * @returns {string} HTML (empty for other accounts than admins, and with the function on without live data)
  */
 function ppowBoxHtml(printer, live) {
-  return printer && live && ppowMay() ? `<div id="ppow-box" data-css="margin-top:10px">${ppowContentHtml(live.power)}</div>` : '';
+  if (!printer || !isAdmin()) return '';
+  if (!feat('power_button')) return `<p class="small muted" data-css="margin:10px 2px 0">${jumpLinkHtml('Vom Handy ausschalten? Einrichten ›', 'power', 'f_power_button')}</p>`;
+  return live && ppowMay() ? `<div id="ppow-box" data-css="margin-top:10px">${ppowContentHtml(live.power)}</div>` : '';
 }
 /** Wires the shown area again after it was drawn anew @type {function(): void} */
 let ppowRewire = () => {};

@@ -105,7 +105,7 @@ try {
       await walkInWindow(tag, width);
       await search(tag, width, { route: '#projects', input: '#pj-q', text: 'Kein Projekt passt zum Filter.', row: '#pj-list [data-pj]' });
       await search(tag, width, { route: '#customers', input: '#customer-query', text: 'Kein Kunde passt zur Suche.', row: '#customer-list [data-customerid]' });
-      await search(tag, width, { route: '#board', input: '#salesboard-query', text: 'Kein Auftrag auf der Tafel passt zum Filter.', row: '[data-tp]' });
+      await search(tag, width, { route: '#board', input: '#salesboard-query', text: 'Kein Projekt auf der Tafel passt zum Filter.', row: '[data-tp]' });
     });
     await call('PUT', 'settings', { usage_type: 'friends' });
     await eachScreen(edge, async ({ tag, width }) => statusLink(`Freunde ${tag}`, width));

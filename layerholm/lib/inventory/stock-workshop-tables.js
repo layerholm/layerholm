@@ -3,6 +3,8 @@
 
 import { boardColumnCreate } from '../core/project-board.js';
 import { ensureImageTable } from '../guests/wish-images.js';
+import { createProductTables } from './product-tables.js';
+import { createSlipTables } from '../billing/job-slip-tables.js';
 
 /**
  * Does the table have this column? false also if the table does not exist.
@@ -116,6 +118,8 @@ export function createStockWorkshopTables(db) {
   addWishReadState(db);
   addWishEnteredColumn(db);
   boardColumnCreate(db);
+  createProductTables(db);
+  createSlipTables(db);
 }
 
 /**
@@ -184,6 +188,10 @@ function createWishParts(db) {
   db.exec('CREATE INDEX IF NOT EXISTS wish_parts_wish ON wish_parts(wish_id, position)');
   db.exec('CREATE TRIGGER IF NOT EXISTS wish_parts_cleanup AFTER DELETE ON wishes BEGIN DELETE FROM wish_parts WHERE wish_id = OLD.id; END');
   addColumnIfMissing(db, 'planned_prints', 'wish_part_id', 'INTEGER');
+  // lost pieces nobody prints again ("Nicht nachdrucken"): they never count as printed
+  addColumnIfMissing(db, 'wish_parts', 'given_up', 'INTEGER NOT NULL DEFAULT 0');
+  // an older version does not know "given up" and counted those pieces as printed (way back and forward again)
+  db.exec('UPDATE wish_parts SET done_qty = qty - given_up WHERE done_qty > qty - given_up');
   db.exec(`INSERT INTO wish_parts (wish_id, qty, material, color, color_hex, done_qty, position)
     SELECT w.id, MAX(1, COALESCE(w.qty, 1)), w.material, w.color, w.color_hex,
       CASE WHEN w.status IN ('printed', 'collected') THEN MAX(1, COALESCE(w.qty, 1)) ELSE 0 END, 0

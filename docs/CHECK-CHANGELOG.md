@@ -1,6 +1,6 @@
 # Review changelog: who checked what and when
 
-What is here: which review runs took place, what they found and what changed because of them. What is elsewhere: changes for users in [layerholm/CHANGELOG.md](../layerholm/CHANGELOG.md), the rebuild plan in [docs/refactor.md](refactor.md).
+What is here: which review runs took place, what they found and what changed because of them. What is elsewhere: changes for users in [layerholm/CHANGELOG.md](../layerholm/CHANGELOG.md).
 
 This log shows how Layerholm was checked. All the code was written with the help of AI (Claude by Anthropic).
 Human review: the owner, by testing on real printers and by reading the reports. The AI review runs do not replace an
@@ -36,15 +36,20 @@ Every reviewing side worked without knowing the bugs of the earlier runs. Fixed 
 | 26.12.2026 | Run 19 | whole app | 0/4/~28/~41 |
 | 26.12.2026 | Run 20 (last one before the beta) | targeted at the fixes of run 19 | 0/3 high, a few medium, the small ones went to a list for after the beta |
 | 26.12.2026 | Security reading of all changes since 24.12. | four agents that only read the code | 7 findings to fix before the beta, 6 small ones for after it |
+| 28.–29.12.2026 | Run 21 | whole app before v2026.12.29: security (code reading), money, printing, privacy, operations, junior developer, design, layperson | see the owner's review log |
+| 29.12.2026 | Runs 22 to 24 | whole app again, with fresh agents each time; also documentation, gaps in the tests, needless code and a large workshop with many printers and rolls | see the owner's review log |
+| 29.12.2026 | Run 25 (reduced) | three agents: everything new since run 24, a layperson in a large workshop, upgrade from v2026.12.27-2 on Linux, Docker and Home Assistant | 0/2/8/11 |
 
 The owner keeps a separate list of risks that were accepted on purpose (for example: supply chain in `install.sh` and `Dockerfile` without a
 checksum, some long files, data sources without a fixed version).
-State of 23.12.2026:
+State of 30.12.2026:
 
 - **Run 11:** pass 3 was not clean (3 high). All findings were fixed afterwards; a targeted re-check by one fresh agent found nothing high or medium, and its five low findings were fixed too.
 - **Run 12:** no full pass was free of high findings. After pass 3 the owner chose targeted re-checks instead of a fourth pass. All high and medium findings were fixed; the fix for the last high one (Windows setup did not compile) had no independent re-run at that time. 12 points stayed open and the installation matrix was not run.
 - **Runs 13 to 20:** every run found new high findings, the last one three. All of them were fixed, each with a test that is red without the fix.
   The owner then ended the review runs for the first beta. The fixes of run 20 and of the security reading had no independent re-run.
+- **Runs 21 to 25:** run 25 found nothing critical and two high points: a search that also showed other shelves and a wrong count of the spools left. All clear findings are fixed. The owner decides on questions of style.
+  No fresh agent has looked at the fixes of run 25. The automatic tests have checked them.
 - **Attacks were not tried out** in these runs: the attacker role did not finish, the security review reads the code only.
 - **Not checked:** the error cases of `proxmox-install.sh` (taken container number, invalid name, missing package), a gateway of a much older version,
   real printers from other makers, several days of continuous operation.

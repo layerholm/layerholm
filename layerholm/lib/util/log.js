@@ -186,3 +186,18 @@ export function createLog({ db }) {
   }
   return { event, list, prune, hookConsole };
 }
+
+/**
+ * Messages of one part of the app: one line on the console (journal) and one in the event log. Through console.log there would be a second log line
+ * (hookConsole writes every console line into the log).
+ * @param {(level: string, area: string, text: string) => void} logEvent
+ * @param {string} area shown as area; a leading "area: " of the message is dropped there
+ * @param {(line: string) => void} [write] (for tests)
+ * @returns {(level: string, message: string) => void}
+ */
+export function oneLineFor(logEvent, area, write = (line) => { process.stdout.write(`${line}\n`); }) {
+  return (level, message) => {
+    write(message);
+    try { logEvent(level, area, message.startsWith(`${area}: `) ? message.slice(area.length + 2) : message); } catch { /* log itself broken */ }
+  };
+}

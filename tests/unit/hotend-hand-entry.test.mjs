@@ -43,7 +43,7 @@ function world(t) {
   t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 25) });
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare("UPDATE printers SET model = 'H2C'").run();
+  db.prepare("INSERT INTO printers (name, model) VALUES ('H2C', 'H2C')").run();
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const add = db.prepare('INSERT INTO hotends (name, size, serial, status, printer_id, tool_slot) VALUES (?, 0.4, ?, ?, ?, ?)');
   const old = Number(add.run('Alt', ALT, 'installed', pid, 0).lastInsertRowid);

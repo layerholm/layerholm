@@ -5,6 +5,8 @@
 // Core part createStocktaking (lib/core/core.js); table inventories, booking out via the spools (status empty, missing_at, missing_prev).
 import { mustExist } from '../http/http-error.js';
 import { INV_NOTE } from '../util/util.js';
+import { airtightReopen } from './airtight.js';
+import { dropLostBadge } from '../billing/badges.js';
 
 /** longest note of a stocktaking (characters) */
 const INVENTORY_NOTES_MAX = 500;
@@ -57,16 +59,18 @@ export function createStocktaking(core) {
     const s = mustExist(getRow('spools', Number(body.id)), 'Rolle nicht gefunden');
     if (s.status !== 'empty') throw new HttpError(409, 'Die Rolle ist nicht ausgebucht');
     const since = listMissing().find((x) => x.id === s.id)?.missing_since || s.emptied_at || today();
-    // missing_prev = "status|remaining weight" (new bookings out); older ones: opened if an opening date is present
-    const [pStatus, pRest] = String(s.missing_prev || '').split('|');
+    // missing_prev = "status|remaining weight|airtight since" (new bookings out); older ones: opened if an opening date is present
+    const [pStatus, pRest, pAirtight] = String(s.missing_prev || '').split('|');
     const prev = ['new', 'opened'].includes(pStatus) ? pStatus : (s.opened_at ? 'opened' : 'new');
     const rest = pRest !== undefined && pRest !== '' && Number.isFinite(Number(pRest)) ? Number(pRest) : null;
     const loc = 'location' in body ? (String(body.location || '').trim() || null) : s.location;
+    const packed = airtightReopen(s, pAirtight, since);
     const notes = (s.notes || '').replace(INV_NOTE, '').trim() || null;
     return transaction(() => {
+      dropLostBadge(db, s);
       db.prepare(`UPDATE spools SET status = ?, emptied_at = NULL, remaining_g = ?, opened_at = CASE WHEN ? = 'new' THEN NULL ELSE opened_at END,
-        location = ?, notes = ?, missing_at = NULL, missing_prev = NULL, ams_unit_id = NULL, ams_slot = NULL WHERE id = ?`)
-        .run(prev, rest, prev, loc, notes, s.id);
+        location = ?, notes = ?, missing_at = NULL, missing_prev = NULL, ams_unit_id = NULL, ams_slot = NULL, airtight_since = ?, airtight_days = ? WHERE id = ?`)
+        .run(prev, rest, prev, loc, notes, packed.airtight_since, packed.airtight_days, s.id);
       // reverse the consumption booking of the booking out, otherwise it counts as used up
       // only the booking of this booking out; with nothing left in the spool there was none
       if (rest !== 0) {
@@ -83,8 +87,9 @@ export function createStocktaking(core) {
    */
   function dismissMissing(id) {
     const s = mustExist(getRow('spools', id), 'Rolle nicht gefunden');
-    if (s.missing_at) core.onSpoolRevived(id); // an empty spool that an earlier version booked for a spool nobody found
-    db.prepare("UPDATE spools SET missing_at = NULL, missing_prev = 'done' WHERE id = ?").run(id);
+    if (s.status !== 'empty') throw new HttpError(409, 'Die Rolle ist inzwischen wieder im Lager');
+    if (s.missing_at && s.missing_prev !== 'done') core.onSpoolRevived(id); // an empty spool that an earlier version booked for a spool nobody found
+    db.prepare("UPDATE spools SET missing_prev = 'done' WHERE id = ?").run(id); // missing_at stays: the spool remains a shortfall (spool-facts.js)
     return { ok: true };
   }
 

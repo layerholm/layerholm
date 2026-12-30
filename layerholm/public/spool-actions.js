@@ -25,11 +25,11 @@ function spoolRowRemainingHtml(s, r) {
  * @returns {string} HTML
  */
 function spoolRowPackHtml(s) {
-  const refill = s.refill ? ' <span class="pill" title="Refill ohne eigene Spule">♻ Refill</span>' : '';
-  const pack = stockIsSealed(s) ? ' <span class="pill new" title="Noch eingeschweißt">🔒</span>'
+  const refill = s.refill ? ' <span class="pill" title="Refill ohne eigene Spule">' + iconHtml('reuse') + ' Refill</span>' : '';
+  const pack = stockIsSealed(s) ? ' <span class="pill new" title="Noch eingeschweißt" role="img" aria-label="Noch eingeschweißt">' + iconHtml('lock') + '</span>'
     : stockIsAirtight(s) ? ` <span class="pill new" title="Luftdicht verpackt seit ${fmtDate(String(s.airtight_since).slice(0,
-      10))}. Die Zeit fürs Trocknen pausiert">🔐 luftdicht</span>` : '';
-  const lent = feat('lent') && s.lent_to ? ` <span class="pill" title="verliehen an ${esc(s.lent_to)}">🤝 ${esc(s.lent_to)}</span>` : '';
+      10))}. Die Zeit fürs Trocknen pausiert">${iconHtml('airtight')} luftdicht</span>` : '';
+  const lent = feat('lent') && s.lent_to ? ` <span class="pill" title="verliehen an ${esc(s.lent_to)}">${iconHtml('lend')} ${esc(s.lent_to)}</span>` : '';
   return refill + pack + lent + spoolWeighHtml(s) + spoolReelBadgeHtml(s);
 }
 /* ---------- Samples: no spool of their own, but they can be wound on one from the empty spools ---------- */
@@ -39,7 +39,8 @@ const spoolReelPossible = (s) => feat('empty_spools') && !viewerOnly() && s.stat
 const spoolReelOpen = (s) => spoolReelPossible(s) && s.reel_id == null && !(Number(s.tare_g) > 0) && (s.status === 'opened' || !!s.ams_unit_id);
 /** "On a spool?" badge: the question stays here after ways without the dialog (scale, printer, chip, bulk change). @param {Spool} s @returns {string} HTML */
 function spoolReelBadgeHtml(s) {
-  return spoolReelOpen(s) ? ` <button class="pill bad" data-act="reel" data-id="${s.id}" title="Liegt die Probe auf einer Leerspule?">🧺 Auf Spule?</button>` : '';
+  return spoolReelOpen(s) ? ` <button class="pill bad" data-act="reel" data-id="${s.id}" title="Liegt die Probe auf einer Leerspule?">${
+    iconHtml('empty-spool')} Auf Spule?</button>` : '';
 }
 /**
  * Ask whether the sample is on a spool, if that is still open. Waits for a window that is in use.
@@ -67,7 +68,7 @@ const spoolReelChoice = (s, spools) => spools.length > 0 || s.reel_id > 0;
  */
 function spoolReelHtml(s, spools) {
   const choice = spoolReelChoice(s, spools) ? `<label class="field">Welche Leerspule?<select name="reel">${spools.map((e) => `<option value="${e.id}"${e.id === s.reel_id
-    ? ' selected' : ''}>${esc(e.manufacturer)} · ${esc(e.name)} (${e.count} da)</option>`).join('')}${formKeptOption(s.reel_id || '', spools.map((e) => e.id),
+    ? ' selected' : ''}>${e.count} da · ${esc(e.manufacturer)} · ${esc(e.name)}</option>`).join('')}${formKeptOption(s.reel_id || '', spools.map((e) => e.id),
       'gelöschte Leerspule')}</select></label>
       <label class="field" data-css="margin-top:10px">Leere Spule wiegt (g)<input type="text" ${QUANTITY_ATTRS} name="tare" autocomplete="off"></label>
       <button type="button" class="btn block" id="reel-no" data-css="margin-top:10px">Nein, ohne Spule</button>`
@@ -126,7 +127,7 @@ function spoolReelWire(s, spools) {
 function spoolWeighHtml(s) {
   if (!(Number(s.weigh_g) > 0) || s.status === 'empty') return '';
   return ` <button class="pill bad" data-act="rest" data-id="${s.id}" title="Laut App leer, der Drucker zog aber weiter: ${fmtNum(s.weigh_g, 0)} g ` +
-    `nicht abgebucht. Rolle wiegen und den Rest eintragen.">⚖ wiegen</button>`;
+    `nicht abgebucht. Rolle wiegen und den Rest eintragen.">${iconHtml('balance')} wiegen</button>`;
 }
 /**
  * List price, drying button and empty prediction
@@ -135,10 +136,10 @@ function spoolWeighHtml(s) {
  */
 function spoolRowHintsHtml(s) {
   const listP = s.price && s.list_price > s.price + PRICE_EPSILON ? ` <s class="muted small" title="Listenpreis ohne Rabatt">${fmtEur(s.list_price)}</s>` : '';
-  const wet = stockNeedsDrying(s) ? ` <button class="pill wet" data-act="dry" data-id="${s.id}" title="Als heute getrocknet markieren">💧 trocknen</button>` : '';
+  const wet = stockNeedsDrying(s) ? ` <button class="pill wet" data-act="dry" data-id="${s.id}" title="Als heute getrocknet markieren">${iconHtml('drop')} trocknen</button>` : '';
   const fc = s.status !== 'empty' && state.forecast ? state.forecast[s.id] : null;
   const soon = fc && fc.days <= FORECAST_SOON_DAYS ? ` <span class="pill opened" title="Aus dem Verbrauch der letzten Wochen (${fmtNum(fc.per_week_g,
-    0)} g/Woche)">⏳ leer ${stockFcTxt(fc)}</span>` : '';
+    0)} g/Woche)">${iconHtml('waiting')} leer ${stockFcTxt(fc)}</span>` : '';
   return listP + wet + soon;
 }
 /**
@@ -148,7 +149,7 @@ function spoolRowHintsHtml(s) {
  */
 function spoolRowHtml(s) {
   const next = SPOOL_NEXT_ACTION[s.status];
-  const info = [fmtDate(s.purchase_date), s.location, s.shop, s.weight_g && s.weight_g !== DEFAULT_SPOOL_G ? fmtWeight(s.weight_g, 2) : '', s.cap_no
+  const info = [fmtDate(s.purchase_date), stockPlaceName(s), s.shop, s.weight_g && s.weight_g !== DEFAULT_SPOOL_G ? fmtWeight(s.weight_g, 2) : '', s.cap_no
     ? `Deckel ${s.cap_no}` : '',
     xfText('spool', s.extra)].filter(Boolean).join(' · ');
   const scale = s.status !== 'empty'
@@ -157,13 +158,13 @@ function spoolRowHtml(s) {
     <div class="item${stockSel.has(s.id) ? ' sel' : ''}">
       ${stockSelMode ? `<input type="checkbox" class="sel-chk" data-sel="${s.id}"${stockSel.has(s.id) ? ' checked' : ''} aria-label="Rolle auswählen">` : ''}
       <span class="grow spool-open" data-act="card" data-id="${s.id}" role="button" tabindex="0" title="Alles zu dieser Rolle">
-        <div class="line1">${pill(s.status, SPOOL_STATUS)} <span class="price">${fmtItemPrice(s.price)}</span>${spoolRowPackHtml(s)}${spoolRowHintsHtml(s)}</div>
+        <div class="line1">${spoolPill(s)} <span class="price">${fmtItemPrice(s.price)}</span>${spoolRowPackHtml(s)}${spoolRowHintsHtml(s)}</div>
         <div class="line2">${esc(info)}${s.notes ? ` · <i>${esc(s.notes)}</i>` : ''}</div>
         ${spoolRowRemainingHtml(s, stockRemainingInfo(s))}
       </span>
-      <button class="btn sm" data-act="${next[0]}" data-id="${s.id}">${next[1]}</button>
+      <span class="spool-buttons"><button class="btn sm" data-act="${next[0]}" data-id="${s.id}">${next[1]}</button>
       ${scale}
-      <button class="icon-btn" data-act="card" data-id="${s.id}" aria-label="Rollenkarte öffnen (Wiegen, Bearbeiten, Deckel …)" title="Rollenkarte">${ICON.more}</button>
+      <button class="icon-btn" data-act="card" data-id="${s.id}" aria-label="Rollenkarte öffnen (Wiegen, Bearbeiten, Deckel …)" title="Rollenkarte">${ICON.more}</button></span>
     </div>`;
 }
 
@@ -283,7 +284,10 @@ async function spoolAction(id, act, shown) {
  */
 const spoolConfirmColdCap = (material, no) => confirm(
   `${material} wird heiß getrocknet. Deckel ${no} ist ein normaler (PETG-)Deckel und kann sich verziehen. Hitzefeste Deckel haben Nummern ab 901. Trotzdem zuordnen?`);
-const SPOOL_AMS_AFTER_CAP = { title: 'Gleich ' + terms('in die Mehrfarb-Einheit') + ' legen?', cancel: 'Bleibt im Lager', offered: true };
+// the title is read when the window opens: the name of the unit is only known once the printers are loaded
+const SPOOL_AMS_AFTER_CAP = { offered: true, cancel: 'Bleibt im Lager',
+  /** @returns {string} */
+  get title() { return 'Gleich ' + terms('in die Mehrfarb-Einheit') + ' legen?'; } };
 /**
  * Content of "attach cap?": scan, type the number, hint on heat-resistant caps, into the AMS without a cap.
  * @param {Spool} s
@@ -295,11 +299,11 @@ function spoolOfferCapHtml(s, auto) {
     s))}</b><br><span class="muted small">${s.status === 'opened' ? 'ist angebrochen' : 'hat noch keinen Deckel'}</span></span></div>
       <p class="muted small">Ein Deckel ist ein gedruckter Stöpsel mit QR-Code für die Mitte der Rolle. Steck einen freien hinein und scanne ihn,
         dann findet die App genau diese Rolle wieder.</p>
-      ${stockHotDry(s.material, state.settings.hot_dry_materials) ? `<div class="info-box small" data-css="display:block">🔥 <b>${esc(
+      ${stockHotDry(s.material, state.settings.hot_dry_materials) ? `<div class="info-box small" data-css="display:block">${iconHtml('flame')} <b>${esc(
         s.material)}</b> wird heiß getrocknet. Nimm einen <b>hitzefesten Deckel (Nummer ab 901)</b>, normale PETG-Deckel verziehen sich.</div>` : ''}
-      <button type="button" class="btn primary block" id="oc-scan">📷 Deckel scannen</button>
+      <button type="button" class="btn primary block" id="oc-scan">${iconHtml('camera')} Deckel scannen</button>
       <label class="field" data-css="margin-top:10px">oder Deckelnummer eintippen<input type="number" inputmode="numeric" name="no" min="1" placeholder="z. B. 12"></label>
-      ${s.ams_unit_id ? '' : '<button type="button" class="btn block" id="oc-ams" data-leave data-css="margin-top:10px">🧩 Ohne Deckel '
+      ${s.ams_unit_id ? '' : '<button type="button" class="btn block" id="oc-ams" data-leave data-css="margin-top:10px">' + iconHtml('ams') + ' Ohne Deckel '
         + terms('in die Mehrfarb-Einheit') + ' legen</button>'}
       ${auto ? '<button type="button" class="linkbtn" id="oc-never">Nicht mehr fragen</button>' : ''}`;
 }
@@ -345,7 +349,7 @@ async function spoolUncap(s) {
 function spoolCapRowHtml(s) {
   return `<div class="field full" id="cr-row"><span>QR-Deckel (mit NFC-Aufkleber)</span>
       <div class="btn-row" data-css="align-items:center"><b id="cr-cur" data-css="flex:1 0 auto">${s.cap_no ? `Deckel ${esc(s.cap_no)}` : 'keiner'}</b>
-        <button type="button" class="btn sm" id="cr-scan" data-css="flex:0 0 auto;white-space:nowrap">📷 Scannen</button>
+        <button type="button" class="btn sm" id="cr-scan" data-css="flex:0 0 auto;white-space:nowrap">${iconHtml('camera')} Scannen</button>
         <input type="number" inputmode="numeric" id="cr-no" placeholder="Nr." aria-label="Deckelnummer" data-css="width:5.5em;flex:0 0 auto">
         <button type="button" class="btn sm" id="cr-set">Zuordnen</button>
         <button type="button" class="btn sm" id="cr-off"${s.cap_no ? '' : ' hidden'}>Abnehmen</button></div></div>`;

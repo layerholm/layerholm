@@ -5,8 +5,9 @@
 // Nothing leaves the app. The numbers are only counts and sums.
 import { SECONDS_PER_HOUR } from '../util/time-units.js';
 import { GRAMS_PER_KG } from '../printing/print-costs.js';
-import { round3 } from '../util/util.js';
+import { INV_NOTE, localDay, round3 } from '../util/util.js';
 import { ratedSql } from '../db/open-print.js';
+import { lostSql, spoolFacts, shortfallLine } from '../inventory/spool-facts.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
 /**
@@ -58,6 +59,30 @@ export function cleanStreakDays(rows) {
   return best >= STREAK_DAYS ? best : 0;
 }
 
+/** Characters of a date like 2026-12-30 */
+const YMD_CHARS = 10;
+/** The mark of the badge for the first empty spool. */
+const EMPTY_MARK = 'badge:first_spool_empty';
+
+/**
+ * Run it for a lost spool that is looked at or comes back. An older version counted it as printed empty. Its mark goes when nothing
+ * but lost spools can have set it:
+ * it is no older than the loss, and no other spool is or was used up.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} spool used-up spool (id, missing_at, emptied_at, notes); only a lost one counts
+ * @returns {void}
+ */
+export function dropLostBadge(db, spool) {
+  if (!spool.missing_at && !INV_NOTE.test(spool.notes || '')) return;
+  const mark = db.prepare('SELECT value FROM alert_state WHERE key = ?').get(EMPTY_MARK);
+  const since = String(spool.missing_at || spool.emptied_at || '');
+  if (!mark || localDay(String(mark.value).split(' ')[0]) < since.slice(0, YMD_CHARS)) return;
+  spoolFacts(db);
+  const other = db.prepare(`SELECT 1 FROM spool_facts WHERE id <> ?1 AND status = 'empty' AND NOT ${lostSql()}
+    UNION SELECT 1 FROM usage_log u WHERE u.spool_id <> ?1 AND u.source = 'empty' AND NOT ${shortfallLine('u.')}`).get(spool.id);
+  if (!other) db.prepare('DELETE FROM alert_state WHERE key = ?').run(EMPTY_MARK);
+}
+
 /**
  * Badges.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -77,7 +102,7 @@ export function createBadges(core) {
     const streak = cleanStreakDays(db.prepare(`SELECT date, success FROM prints WHERE ${ratedSql('prints')} AND ${where('prints')} ORDER BY date, id`).all()
       .map((r) => ({ date: String(r.date), success: r.success })));
     return { prints: p.n, kg: round3(p.g / GRAMS_PER_KG), hours: round2(p.s / SECONDS_PER_HOUR), streak_days: streak,
-      spools_emptied: db.prepare(`SELECT COUNT(*) AS n FROM spools WHERE emptied_at IS NOT NULL AND ${where('spools')}`).get()?.n,
+      spools_emptied: db.prepare(`SELECT COUNT(*) AS n FROM spools WHERE emptied_at IS NOT NULL AND NOT ${lostSql()} AND ${where('spools')}`).get()?.n,
       scale_readings: db.prepare(`SELECT COUNT(*) AS n FROM scale_log WHERE ${where('scale_log')}`).get()?.n };
   }
   /**
@@ -89,6 +114,7 @@ export function createBadges(core) {
   }
   /** All badges with progress. Writes the mark for every badge earned with own entries. @returns {{ badges: object[], earned: number, total: number, stats: object }} */
   function badges() {
+    db.prepare(`SELECT id, missing_at, emptied_at, notes FROM spools WHERE ${lostSql()}`).all().forEach((s) => dropLostBadge(db, s));
     const st = stats(), own = stats(true), old = kept();
     const list = BADGE_DEFS.map((d) => {
       const value = st[d.stat], now = value >= d.target, earned = now || old.has(d.id);

@@ -31,7 +31,8 @@ ok(appointmentRead('', TODAY, error) === null && appointmentRead(null, TODAY, er
 ok(throws('2026-12-06') === 400 && throws('2026-02-30') === 400 && throws('tomorrow') === 400 && throws(20261231) === 400 && throws('2027-12-09') === 400 &&
   appointmentRead('2027-12-08', TODAY, error) === '2027-12-08',
   'Termin: Vergangenheit, unechtes Datum, Text, Zahl und mehr als ein Jahr voraus abgelehnt');
-ok(editingText(1) === 'In Bearbeitung (1 Druck)' && editingText(3) === 'In Bearbeitung (3 Drucke)', 'Text „In Bearbeitung (n Drucke)“');
+ok(editingText([{ qty: 1, done_qty: 0 }]) === 'In Bearbeitung' && editingText([{ qty: 10, done_qty: 5 }, { qty: 2, done_qty: 0 }]) === 'In Bearbeitung (5 von 12 Teilen fertig)',
+  'Text „In Bearbeitung“ nennt fertige Teile, nicht Drucke');
 ok(onBoard(1, {}) === true && onBoard(0, {}) === false && onBoard(null, {}) === false && onBoard(null, { usage_type: 'selling' }) === true &&
   onBoard(0, { usage_type: 'selling' }) === false,
   'Tafel-Haken: gesetzt/nicht gesetzt gelten, unentschieden folgt der Nutzungsart');
@@ -156,11 +157,11 @@ try {
   const d1 = await call('POST', 'prints', { name: 'Halter 1', date: tag(0), duration_s: 600, project_id: pj, items: [] });
   ok(d1.status === 201 || d1.status === 200, `Druck im Projekt angelegt (${d1.status} ${JSON.stringify(d1.body).slice(0, 100)})`);
   const g1 = await wish(bear.id);
-  ok(g1.in_progress === 1 && g1.status_label === 'In Bearbeitung (1 Druck)' &&
+  ok(g1.in_progress === 1 && g1.status_label === 'In Bearbeitung' &&
     g1.status === 'accepted', `mit einem Druck: ${g1.status_label} (Stand in der Datenbank bleibt angenommen)`);
   await call('POST', 'prints', { name: 'Halter 2', date: tag(0), duration_s: 600, project_id: pj, items: [] });
-  ok((await wish(bear.id)).status_label === 'In Bearbeitung (2 Drucke)' &&
-    (await wish(bear.id)).in_progress === 2, 'zwei Drucke: „In Bearbeitung (2 Drucke)“, auch für die Werkstatt');
+  ok((await wish(bear.id)).status_label === 'In Bearbeitung' &&
+    (await wish(bear.id)).in_progress === 2, 'zwei Drucke, ein Teil gewünscht: „In Bearbeitung“ ohne Zahl, auch für die Werkstatt');
   await call('PUT', `wishes/${bear.id}`, { status: 'printed' });
   ok((await wish(bear.id)).status_label === 'Gedruckt' &&
     (await wish(bear.id)).in_progress === null, 'danach gilt „Gedruckt“, nicht mehr „In Bearbeitung“');

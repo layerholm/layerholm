@@ -17,6 +17,7 @@ import { createInvoice } from '../billing/invoice.js';
 import { createTestMode, testRecipient } from '../billing/test-mode.js';
 import { DEFAULTS as KI_DEFAULTS } from '../ai/ai.js';
 import { llmConfig } from '../ai/llm.js';
+import { withoutEmpty } from '../printers/empty-record.js';
 import { summarize as summarizePrinter } from '../printers/printer-state.js';
 import { cameraGate as cameraImage, cameraGateSettings } from '../camera/camera-gate.js';
 import { fileURLToPath } from 'node:url';
@@ -40,13 +41,16 @@ import { createVirusScan } from '../backup/virus-scan.js';
 import { createTigerTag } from '../labels/spooltags.js';
 import { createDiagnosis } from './diagnosis.js';
 import { createAccessories } from '../inventory/accessories.js';
-import { DEFAULT_SPOOL_G, escHtml, lowLimit, onShelf } from '../util/util.js';
+import { createProducts } from '../inventory/product-routes.js';
+import { createJobSlips } from '../billing/job-slip-routes.js';
+import { DEFAULT_SPOOL_G, errorText, escHtml, lowLimit, onShelf } from '../util/util.js';
 import { createNotifications } from '../mail/notifications.js';
 import { settingSet } from './setting-save.js';
 import { addOldNames } from '../util/old-names.js';
 import { multicolorNameNow } from './terms.js';
 import { acceptValue, valuesOfScope } from './legacy-values.js';
 import { cutText } from '../../shared/cut-text.js';
+import { placeWithPrinter, botPlaceData, haSlotName } from '../db/slot-place.js';
 
 /** Result words of the Telegram buttons "book" and "rate": the new ones and the old ones that buttons in earlier messages still carry (scope bot.print_result) */
 const RESULT_WORDS = [...new Set(['good', 'flawed', 'failed', ...valuesOfScope('bot.print_result').keys()])].join('|');
@@ -104,7 +108,7 @@ export function createDevicesModule(core) {
   const { ctx, db, HttpError, send, getRow, readBody, spoolLabel, getSettings } = core;
   const { filamentDb: getFilamentDb } = core.late; // created only later: looked up at call time
 
-  const pv = createPv({ getSettings });
+  const pv = createPv({ getSettings, db });
   const profiles = createProfiles({ db, HttpError, send });
   /**
    * Empty weight of a spool according to the filament database (for the scale).
@@ -189,7 +193,8 @@ export function createMessages(core) {
     for (const s of spools) {
       const rem = effRemaining(s);
       if (rem === null || rem > lowLimit(s.weight_g, lowG)) continue;
-      low.push({ label: spoolLabel(s), rest: rem, where: s.ams_unit_id ? `${units.get(s.ams_unit_id) || multicolorNameNow()} Fach ${s.ams_slot}` : (s.location || 'ohne Ort'),
+      const inUnit = s.ams_unit_id ? placeWithPrinter(db, s.ams_unit_id, `${units.get(s.ams_unit_id) || multicolorNameNow()} Fach ${s.ams_slot}`) : '';
+      low.push({ label: spoolLabel(s), rest: rem, where: inUnit || s.location || 'ohne Ort',
         spare: shelf.filter((x) => x.id !== s.id && !x.is_sample && sk(x) === sk(s) && x.status === 'new').length });
     }
     const under = [];
@@ -225,7 +230,7 @@ export function createMessages(core) {
       onButton: (/** @type {string} */ d) => onBotButton(d),
       snapshot: () => sharedSnapshot(printerConfig()),
       printers: () => [...runtimes.keys()].map((pid) => ({ id: pid, name: printerConfig(pid).name, live: liveWithPower(pid) })),
-      ams_name: (/** @type {number} */ id) => { const u = id ? db.prepare('SELECT name FROM ams_units WHERE id = ?').get(id) : null; return u ? u.name : null; },
+      ...botPlaceData(db),
       // newer features (queried only at the command – by then workbench, maintenance etc. are created too)
       feat: (/** @type {string} */ k) => functionAn(k),
       mailJob: (/** @type {string} */ text) => (ctx.mailJob ? ctx.mailJob(text) : Promise.reject(new Error('Mail-Auswertung fehlt'))),
@@ -299,6 +304,8 @@ export function createMessages(core) {
  * @property {ReturnType<typeof import('../inventory/stock-workshop.js').createStockWorkshop>} stockWorkshop
  * @property {ReturnType<typeof import('./diagnosis.js').createDiagnosis>} diagnosis Diagnosis recording per printer (listen only)
  * @property {ReturnType<typeof import('../inventory/accessories.js').createAccessories>} accessories Accessories stock: inventory for cost items (lib/inventory/accessories.js)
+ * @property {ReturnType<typeof import('../inventory/product-routes.js').createProducts>} products Stock of finished products (lib/inventory/product-routes.js)
+ * @property {ReturnType<typeof import('../billing/job-slip-routes.js').createJobSlips>} jobSlips Job slips per project (lib/billing/job-slip-routes.js)
  */
 /**
  * Test mode for selling with what it takes from the core (lib/billing/test-mode.js).
@@ -333,7 +340,7 @@ export function createExtraModules(core) {
     db, getRow, HttpError, DATA_DIR, PRINTFILES_DIR, today, send, readBody, transaction, SHARE_DIR, BACKUP_DIR, storage, offsite, effRemaining, spoolLabel,
     getSettings, qrBase, pv, logUsage, getAms, amsDeps, parseFile, suggestFor, savePrint, slicedPath, designKey, archiveList, queueAddFile, typeFits, windowsOf,
     quietFor, updatePrint, costsNewCompute, orderSuggest, listBackups, packageImport, runBackup, dryLogAdd, mainPrinterId, printerConfig, roleOf,
-    runtimes, connOf, bambuLive, ACTIVE,
+    runtimes, bambuLive, ACTIVE,
     prTag, unitsOf, amsToApp, notifications, notify, clearNotify, notifyConfig, fresh, keyOf, outlets, powerConfig, shellyGet, powerSwitch, printersOverview,
     applyBackupSplit,
   } = core;
@@ -351,7 +358,7 @@ export function createExtraModules(core) {
     inQuiet: (/** @type {number} */ pid) => { const q = quietFor(pid); if (!q) return null; const n = Date.now(); return windowsOf(q, n, 1).some(([a, b]) => n >= a &&
       n < b) ? q : null; },
     fresh, keyOf, outlets, powerConfig, shellyGet, powerSwitch, backupSplit: applyBackupSplit, today, ...amsDeps, canWrite: (/** @type {number} */ n) => storage.canWrite(n),
-      energyCost: (/** @type {number} */ wh, /** @type {number|null} */ grid) => pv.cost(wh, grid),
+      energyCost: (/** @type {number} */ wh, /** @type {number|null} */ grid, /** @type {any} */ job) => pv.cost(wh, grid, pv.tariff.jobPrice(job)),
     onHms: (/** @type {number} */ pid, /** @type {string} */ code, /** @type {string} */ text) => maintenance.fromHms(pid, code, text), typeFits,
     // Replacement for the photo at the end of a print: last time-lapse frame (the time-lapse is created further down)
     replacementImage: (/** @type {number} */ pid) => (core.timelapse ? core.timelapse.lastImage(pid) : null),
@@ -375,14 +382,14 @@ export function createExtraModules(core) {
     const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").all();
     // unknown remainder counts as half a spool
     const g = spools.reduce((s, x) => s + (effRemaining(x) ?? (x.weight_g || DEFAULT_SPOOL_G) / 2), 0);
-    let order = [];
-    try { order = orderSuggest().items || []; } catch { /* order suggestion broken: the sensor then shows 0 instead of aborting everything */ }
+    let order = null; // stays null when the suggestion fails: then without this sensor, 0 would mean nothing to order
+    try { order = orderSuggest().items || []; } catch (e) { console.error('Bestellvorschlag für Home Assistant:', errorText(e)); }
     return [
       { id: 'stock_spools', name: 'Rollen im Lager', state: spools.length, unit: 'Rollen', icon: 'mdi:printer-3d-nozzle', state_class: 'measurement',
         attrs: { new: spools.filter((s) => s.status === 'new').length, opened: spools.filter((s) => s.status === 'opened').length } },
       { id: 'stock_kg', name: 'Filament im Lager', state: Math.round(g) / 1000, unit: 'kg', device_class: 'weight', state_class: 'measurement', icon: 'mdi:weight-kilogram' },
-      { id: 'reorder', name: 'Sorten nachbestellen', state: order.length, icon: 'mdi:cart-arrow-down', state_class: 'measurement',
-        attrs: { varieties: order.map((o) => [o.manufacturer, o.material, o.color].filter(Boolean).join(' ')).slice(0, 30) } },
+      ...(order ? [{ id: 'reorder', name: 'Sorten nachbestellen', state: order.length, icon: 'mdi:cart-arrow-down', state_class: 'measurement',
+        attrs: { varieties: order.map((o) => [o.manufacturer, o.material, o.color].filter(Boolean).join(' ')).slice(0, 30) } }] : []),
       { id: 'shopping_list', name: 'Einkaufszettel', state: db.prepare(`SELECT COUNT(*) AS n FROM shopping${functionAn('wishlist') ? '' : ' WHERE COALESCE(wish, 0) = 0'}`).get().n,
         unit: 'Einträge', icon: 'mdi:cart', state_class: 'measurement' },
     ];
@@ -437,7 +444,7 @@ export function createExtraModules(core) {
    */
   function haSlotEntity(u, sl) {
     const s = sl.spool, rem = s ? effRemaining(s) : null, full = s ? s.weight_g || DEFAULT_SPOOL_G : null;
-    return { id: `ams_${u.id}_${sl.slot}`, name: u.slots > 1 ? `${u.name} Fach ${sl.slot}` : u.name, unit: 'g', device_class: 'weight', state_class: 'measurement',
+    return { id: `ams_${u.id}_${sl.slot}`, name: haSlotName(db, u, sl.slot), unit: 'g', device_class: 'weight', state_class: 'measurement',
       icon: 'mdi:printer-3d-nozzle-outline',
       state: s ? (rem != null ? Math.round(rem) : null) : 0,
       attrs: s ? { spool: spoolLabel(s), manufacturer: s.manufacturer, material: s.material, color: s.color || null, color_hex: s.color_hex || null,
@@ -450,7 +457,7 @@ export function createExtraModules(core) {
     const dueList = ml.flatMap((x) => x.tasks.filter((t) => t.due).map((t) => `${x.printer.name}: ${t.title}`));
     out.push({ id: 'maintenance_due', name: 'Wartung fällig', state: dueList.length, icon: 'mdi:wrench-clock', state_class: 'measurement', attrs: { tasks: dueList } });
     out.push(...haSystemEntities());
-    for (const p of printersOverview()) out.push(...haPrinterEntities(p, ml.find((y) => y.printer.id === p.id)));
+    for (const p of printersOverview().filter((x) => !x.empty)) out.push(...haPrinterEntities(p, ml.find((y) => y.printer.id === p.id)));
     for (const u of getAms()) out.push(...u.slot_list.map((sl) => haSlotEntity(u, sl)));
     return haPublished(out, functionAn);
   }
@@ -531,7 +538,7 @@ export function createExtraModules(core) {
     featOn: (/** @type {string} */ k) => functionAn(k), today, offsite, invoiceMod, dunning });
   receiptArchive.start();
   const sales = createSales({ db, HttpError, send, readBody, invoiceMod, transaction, getSettings: () => getSettings(), plannedProgress: (/** @type {number} */ id) =>
-    assist.plannedList(id).progress, progressByProject: () => assist.progressByProject(), today,
+    assist.plannedList(id).progress, progressByProject: () => assist.progressByProject(), today, slipCounts: () => core.jobSlips.counts(),
     /**
      * After anonymizing a customer, also remove their data from the receipt archive.
      * @param {string} no customer number
@@ -547,20 +554,20 @@ export function createExtraModules(core) {
     snapshotOf: (/** @type {number} */ pid) => cameraImage.image(printerConfig(pid)), notify: (/** @type {Parameters<typeof notify>} */ ...a) => notify(...a) });
   const security = createSecurity({ db, getSettings: () => getSettings(), notify: (...a) => notify(...a), featOn: (k) => functionAn(k), powerConfig, powerSwitch, outlets,
     dryLogAdd, getRow, today, HttpError, send, readBody });
-  notifications.startDailyReminders({ dunning, stockTools, assist }); // daily reminders (spools, dunning levels, delivery dates)
+  notifications.startDailyReminders({ dunning, stockTools, assist, pickupDue: () => core.pickupDue() }); // daily reminders (spools, dunning, dates, pickup)
   const stockWorkshop = createStockWorkshop({ db, transaction, getSettings: () => getSettings(), getRow, notify: (...a) => notify(...a),
     HttpError, send, readBody, qrBase, library, queueAddFile, featOn: (k) => functionAn(k), slicedPath, virusScan, DATA_DIR, safeName: libName, liveKOf,
     filamentDb: () => filamentDb, deleteList: core.ctx.deleteList, gatewayWishes: core.ctx.gatewayWishes, gatewayInfo: core.ctx.gatewayInfo,
     canWrite: (/** @type {number} */ n) => storage.canWrite(n) });
   // Diagnosis recording (feature `diagnostics`): listens in on the existing connections – lib/core/diagnosis.js
   const diagnosis = createDiagnosis({ HttpError, send, readBody, printerConfig, runtimes, appVersion });
-  // Accessories stock (feature `accessories`): inventory for cost items, check of the fields like the cost page – lib/inventory/accessories.js
-  const accessories = createAccessories({ db, HttpError, send, readBody, transaction });
+  // Accessories stock (feature `accessories`, lib/inventory/accessories.js) and stock of finished products (`product_stock`, lib/inventory/product-routes.js)
+  const forStock = { db, HttpError, send, readBody, transaction }, accessories = createAccessories(forStock), products = createProducts({ ...forStock, trash: core.trash, today });
+  const jobSlips = createJobSlips({ ...forStock, getSettings: () => getSettings(), qrBase, plannedList: assist.plannedList, progressByProject: () => assist.progressByProject() });
   Object.assign(core, /** @satisfies {CoreExtraModules} */ ({
-    assist, tigertag, maintenance, purchase_receipt: purchaseReceipt, repair, haEntities, appVersion, ha, library, spoolmanApi, filamentDb, virusScan,
-      stockTools, printStatistics,
+    assist, tigertag, maintenance, purchase_receipt: purchaseReceipt, repair, haEntities, appVersion, ha, library, spoolmanApi, filamentDb, virusScan, stockTools, printStatistics,
     backupTest, comfort, invoiceMod, dunning, testMode: testModeOf(core), receiptArchive, sales, security, stockWorkshop,
-      diagnosis, accessories,
+      diagnosis, accessories, products, jobSlips,
   }));
 }
 
@@ -597,7 +604,7 @@ export function createTelegramButtons(core) {
    */
   function botTimelapse(jobId) {
     const job = getRow('printer_jobs', jobId);
-    if (!job) return { html: 'Auftrag nicht gefunden.', done: false };
+    if (!job) return { html: 'Druck vom Drucker nicht gefunden.', done: false };
     const f = job.print_id && timelapse ? timelapse.videoPath(job.print_id) : null;
     if (f) {
       if (fs.statSync(f).size > TELEGRAM_VIDEO_MAX_BYTES) return { html: '🎞 Das Video ist zu groß für Telegram. In der App beim Druck ansehen.', done: false };
@@ -636,12 +643,14 @@ export function createTelegramButtons(core) {
    */
   async function botPowerSwitch(mm) {
     const [, what, id, confirmed] = mm, on = what === 'on', pid = id ? Number(id) : undefined, printer = id ? `:${id}` : '';
-    if (!id && Number(db.prepare('SELECT COUNT(*) AS n FROM printers').get()?.n) > 1) {
+    if (!id && withoutEmpty(db, db.prepare('SELECT id FROM printers').all()).length > 1) {
       return { done: false, html: 'Dieser Knopf ist alt und nennt keinen Drucker. Schalte die Steckdose in der App unter Drucker.' };
     }
     try {
       if (on) core.security.alarmGuard(); // nobody to ask here: no while the smoke alarm runs
       await assist.switchPrinter(on, pid, !!confirmed);
+      const printerName = core.printerConfig(pid || core.mainPrinterId()).name, state = on ? 'Die Steckdose ist eingeschaltet' : 'Die Steckdose ist ausgeschaltet';
+      core.logEvent('warn', 'Steckdose', `${printerName}: ${state} (Telegram)${confirmed && !on ? ' (Zustand des Druckers war unklar)' : ''}`);
       const tag = escHtml(prTag(pid));
       return { html: on ? `🔌 Drucker-Dose ist wieder an${tag}.` : `🔌 Drucker ist aus${tag}.`, done: true,
         buttons: on ? [] : [[{ text: '🔌 Wieder einschalten', data: `on:p${printer}` }]] };

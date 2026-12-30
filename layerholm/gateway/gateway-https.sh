@@ -50,8 +50,8 @@ case "$DOMAIN" in
   *.*) ;;
   *) fail "Die Domain braucht mindestens einen Punkt: $DOMAIN" ;;
 esac
-[ -L "$ENV_GATEWAY" ] && fail "$ENV_GATEWAY ist ein Link. Der Ordner gehört der Pforte; ein Link dort könnte root auf fremde Dateien lenken."
-[ -f "$ENV_GATEWAY" ] || fail "Die Einstellungsdatei der Pforte fehlt ($ENV_GATEWAY). Zuerst die App mit install.sh einrichten."
+[ -L "$ENV_GATEWAY" ] && fail "$ENV_GATEWAY ist ein Link. Der Ordner gehört dem Gast-Zugang; ein Link dort könnte root auf fremde Dateien lenken."
+[ -f "$ENV_GATEWAY" ] || fail "Die Einstellungsdatei des Gast-Zugangs fehlt ($ENV_GATEWAY). Zuerst die App mit install.sh einrichten."
 
 # set_line works on a copy ($WORK_FILE) in a file owned by root; only at the end mv (rename does not follow a link) replaces gateway.env
 # Old names (lib/legacy-env.tsv, copy of shared/legacy-env.tsv): if an older gateway.env still holds the old name, exactly that line is switched to the new one
@@ -98,8 +98,9 @@ mv -f "$WORK_FILE" "$ENV_GATEWAY"
 
 if [ -f "$CADDYFILE" ] && grep -Fq "reverse_proxy 127.0.0.1:3100" "$CADDYFILE"; then
   echo "Caddy leitet schon auf 127.0.0.1:3100 weiter; der Caddyfile bleibt unverändert."
+  grep -Eq "^([^#]*[[:space:],/])?${DOMAIN//./\\.}(:443)?[[:space:]]*(,|\{)" "$CADDYFILE" || OTHER_DOMAIN=1
   if ! grep -Fq "header_up X-Forwarded-For" "$CADDYFILE"; then
-    echo "WARNUNG: Im vorhandenen Caddy-Block fehlt 'header_up X-Forwarded-For {remote_host}'. Trage ihn von Hand in den reverse_proxy-Block der Pforte ein:" >&2
+    echo "WARNUNG: Im vorhandenen Caddy-Block fehlt 'header_up X-Forwarded-For {remote_host}'. Trage die Zeile von Hand in den reverse_proxy-Block des Gast-Zugangs ein:" >&2
     echo "    reverse_proxy 127.0.0.1:3100 { header_up X-Forwarded-For {remote_host} }" >&2
   fi
 else
@@ -109,7 +110,10 @@ else
 fi
 
 if command -v systemctl >/dev/null 2>&1 && [ -z "$ROOT_DIR" ]; then
-  systemctl restart "$SERVICE" || echo "WARNUNG: Die Pforte ließ sich nicht neu starten." >&2
+  systemctl restart "$SERVICE" || echo "WARNUNG: Der Gast-Zugang ließ sich nicht neu starten." >&2
   systemctl reload caddy 2>/dev/null || echo "Hinweis: Caddy ist nicht aktiv; installiere ihn (WITH_PROXY=1 bash install.sh) und lade ihn neu." >&2
+fi
+if [ "${OTHER_DOMAIN:-0}" = 1 ]; then
+  fail "Noch nicht fertig: Im Caddyfile steht eine andere Adresse. Trage in $CADDYFILE über der Weiterleitung auf Port 3100 $DOMAIN ein und lade Caddy neu."
 fi
 echo "Fertig. Port 3100 ist nur über https://$DOMAIN erreichbar. Im Router nur 443 weiterleiten, nie 3100 oder 3101."

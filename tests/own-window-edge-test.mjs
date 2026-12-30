@@ -48,7 +48,7 @@ async function mailWindow(page, tag, width) {
   await page.inPage('(window.__answer({ error: "Postfach gibt es nicht" }, 400), true)');
   await page.settled();
   const after = await page.inPage('document.querySelector("#modal[open]")?.innerText || ""');
-  ok(/✉ Senden/.test(after) && !/unterwegs/.test(after), `${tag}: abgelehnt: Fenster bleibt, Knopf wieder „Senden“`);
+  ok(/Senden/.test(after) && !/unterwegs/.test(after), `${tag}: abgelehnt: Fenster bleibt, Knopf wieder „Senden“`);
   await page.inPage('(window.__answer = null, document.querySelector("#modal button[type=submit]").click(), true)');
   await page.waitFor('window.__answer');
   await page.inPage(`(document.querySelector("#modal [data-close]").click(), window.__second(), window.__answer({ to: 'kunde@example.org', attachments: [] }, 200), true)`);

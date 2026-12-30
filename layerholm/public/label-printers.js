@@ -195,7 +195,7 @@ async function labelPrinterPrintUrls(urls, fallback) {
   const printers = await labelPrinterList();
   if (!printers.length) { fallback(); return; }
   formOpenModal({
-    title: `${labelPrinterCountText(urls.length)} drucken`, submitLabel: '🏷 Drucken',
+    title: `${labelPrinterCountText(urls.length)} drucken`, submitLabel: 'Drucken',
     body: labelPrinterPrintDialogHtml(printers),
     /**
      * Print labels on the chosen label printer or fall back to browser printing.
@@ -264,7 +264,8 @@ function labelPrinterEditorRowHtml(printer, index, editor) {
         <label class="field">Art<select data-lp="type"><option value="brother_ql"${isZpl ? '' : ' selected'}>Brother QL</option><option value="zpl"${isZpl
           ? ' selected' : ''}>Zebra / ZPL</option></select></label>
         <label class="field">Adresse (IP oder Name)<input data-lp="host" value="${esc(printer.host || '')}" placeholder="192.168.178.50" spellcheck="false"></label>
-        <label class="field">Port<input data-lp="port" value="${esc(printer.port || LABEL_PRINTER_DEFAULT_PORT)}" inputmode="numeric"></label>
+        <label class="field">Port <small class="muted">meist 9100</small><input data-lp="port" value="${esc(printer.port || LABEL_PRINTER_DEFAULT_PORT)}"
+          inputmode="numeric"></label>
         ${isZpl ? labelPrinterEditorZplFieldsHtml(printer) : labelPrinterEditorQlFieldsHtml(printer, editor)}
         <div class="field"><span class="btn-row">${printer.id ? `<button type="button" class="btn sm" data-lptest="${esc(
           printer.id)}">Testetikett</button>` : ''}<button type="button" class="btn sm danger" data-lpdel="${index}">Entfernen</button></span></div></div>`;

@@ -20,7 +20,8 @@ const PARTS_SET_NAME = /set|sortiment|kit|\(\d{3,}\s*st/i;
 function partsChipsHtml(categories, lowCount) {
   if (!categories.length) return '';
   const chip = (value, label) => `<button type="button" class="chip${partsUi.cat === value ? ' on' : ''}" data-ptcat="${esc(value)}">${esc(label)}</button>`;
-  const lowChip = lowCount ? `<button type="button" class="chip${partsUi.cat === PARTS_LOW_FILTER ? ' on' : ''}" data-ptcat="${PARTS_LOW_FILTER}">⚠ Knapp ${lowCount}</button>` :
+  const lowChip = lowCount ? `<button type="button" class="chip${partsUi.cat === PARTS_LOW_FILTER ? ' on' : ''}" data-ptcat="${PARTS_LOW_FILTER}">${iconHtml('alert')} Knapp ${
+    lowCount}</button>` :
     '';
   return `<div class="chips wrap" data-css="margin-bottom:8px"><button type="button" class="chip${partsUi.cat ? '' : ' on'}" data-ptcat="">Alle</button>${categories.map((c) =>
     chip(c, c)).join('')}${lowChip}</div>`;
@@ -42,7 +43,7 @@ function partsHintsHtml(items) {
   const sets = items.filter((p) => p.stock >= PARTS_SET_MIN_STOCK && PARTS_SET_NAME.test(p.name));
   const duplicateHint = duplicates.length ? `<div class="notice info stack" data-css="cursor:default">⇄ Doppelt: ${duplicates.map(esc).join(
     ', ')}<span>Eintrag antippen › „Zusammenführen …“, dann stimmt der Bestand.</span></div>` : '';
-  const setHint = sets.length ? `<div class="notice info stack" data-css="cursor:default">✂ Sortiment: ${sets.map((p) => esc(p.name)).join(
+  const setHint = sets.length ? `<div class="notice info stack" data-css="cursor:default">${iconHtml('scissors')} Sortiment: ${sets.map((p) => esc(p.name)).join(
     ', ')}<span>Antippen › „Set aufteilen …“: je Größe ein eigenes Teil, damit die Stückliste genau rechnet.</span></div>` : '';
   return duplicateHint + setHint;
 }
@@ -68,7 +69,7 @@ function partsBoughtRowHtml(expense) {
  */
 function partsBoughtHtml(bought) {
   if (!bought.length) return '';
-  return `<div class="section-title"><span>🧾 Gekauft (Kosten › Kleinteile)</span><span>${bought.filter((e) => !e.part_name).length} offen</span></div>
+  return `<div class="section-title"><span>${iconHtml('invoices')} Gekauft (Ausgaben › Kleinteile)</span><span>${bought.filter((e) => !e.part_name).length} offen</span></div>
       <div class="card">${bought.map(partsBoughtRowHtml).join('')}</div>`;
 }
 
@@ -80,15 +81,15 @@ function partsBoughtHtml(bought) {
  */
 function partsPageHtml(data, lowCount) {
   return `<div class="btn-row" data-css="margin-bottom:8px"><button type="button" class="btn primary" id="pt-add">＋ Kleinteil</button>
-      ${routeOff('labels') ? '' : '<a class="btn" href="#labels?kind=part">🏷 Etiketten</a>'}</div>
+      ${routeOff('labels') ? '' : '<a class="btn" href="#labels?kind=part">' + iconHtml('labels') + ' Etiketten</a>'}</div>
     <input type="search" class="search" id="pt-q" placeholder="Suchen" value="${esc(partsUi.q)}" data-css="margin-bottom:8px">
     ${partsChipsHtml(data.categories, lowCount)}
     ${partsHintsHtml(data.items)}
     <div class="card" id="pt-list"></div>
-    ${partsBoughtHtml(data.bought || [])}
-    <p class="small muted" data-css="margin:10px 2px 0">Für Einschmelzmuttern, Magnete, Schrauben, Kugellager … Unter der Mindestmenge kommt eine Meldung;
-      mit 🛒 setzt du das Teil auf den Einkaufszettel. Welche Teile ein Modell braucht, legst du in der Modell-Bibliothek fest (Stückliste). Dort buchst du
-      den Verbrauch mit einem Tipp ab.</p>`;
+    ${partsBoughtHtml(data.bought || [])}`
+    + foldHowtoHtml(`Für Einschmelzmuttern, Magnete, Schrauben, Kugellager … Unter der Mindestmenge kommt eine Meldung;
+      mit ${iconHtml('purchase')} setzt du das Teil auf den Einkaufszettel. Welche Teile ein Modell braucht, legst du in der Modell-Bibliothek fest (Stückliste). Dort buchst du
+      den Verbrauch mit einem Tipp ab.`);
 }
 
 /**
@@ -112,12 +113,12 @@ function partsMatches(part, query) {
 function partsRowHtml(part) {
   const lowPill = part.low ? ' <span class="pill" data-css="background:#e03131;color:#fff">knapp</span>' : '';
   const category = part.category ? `${esc(part.category)} · ` : '';
-  const location = part.location ? `📍 ${esc(part.location)} · ` : '';
-  const minimum = part.min != null ? `min. ${fmtNum(part.min, 0)}` : 'ohne Mindestmenge';
+  const location = part.location ? `${iconHtml('pin')} ${esc(part.location)} · ` : '';
+  const minimum = part.min != null ? `min. ${fmtNum(part.min, 2)}` : 'ohne Mindestmenge';
   const shopButton = part.low ? `<button type="button" class="btn sm" data-ptshop="${part.id}" title="Auf den Einkaufszettel"
-    aria-label="${esc(part.name)}: auf den Einkaufszettel">🛒</button>` : '';
-  return `<div class="item"><span class="grow" data-ptedit="${part.id}" ${PRESSABLE} data-css="cursor:pointer;min-width:0"><b>${esc(part.name)}</b>${lowPill}
-        <div class="line2">${category}${location}${minimum}</div></span>
+    aria-label="${esc(part.name)}: auf den Einkaufszettel">${iconHtml('purchase')}</button>` : '';
+  return `<div class="item"><span class="grow tap-row" data-ptedit="${part.id}" ${PRESSABLE}><span class="grow"><b>${esc(part.name)}</b>${lowPill}
+        <div class="line2">${category}${location}${minimum}</div></span><span class="chev-r" aria-hidden="true">›</span></span>
         <button type="button" class="btn sm" data-ptmv="${part.id}" data-d="-1" aria-label="${
           esc(part.name)}: eins weniger">−</button><b data-css="min-width:3.5em;text-align:center">${calibFmtCount(
           part.stock)} <small class="muted">${esc(part.unit)}</small></b><button type="button" class="btn sm" data-ptmv="${part.id}" data-d="1" aria-label="${
@@ -252,7 +253,8 @@ function partsFormHtml(p, cats) {
       <label class="field">Preis je Einheit (€)<input name="price" inputmode="decimal" value="${numberText(p?.price)}"></label>
       <label class="field full">Link zum Nachkaufen<input name="url" value="${esc(p ? p.url || '' : '')}" placeholder="https://…"></label>
       <label class="field full">Notiz<input name="note" value="${esc(p ? p.note || '' : '')}"></label>
-      ${p ? '<div class="btn-row field full"><button type="button" class="btn sm" id="pt-split" data-leave="ask" title="Sortiment in einzelne Teile zerlegen">✂ Set aufteilen ' +
+      ${p ? '<div class="btn-row field full"><button type="button" class="btn sm" id="pt-split" data-leave="ask" title="Sortiment in einzelne Teile zerlegen">' +
+        iconHtml('scissors') + ' Set aufteilen ' +
         '…</button><button type="button" class="btn sm" id="pt-merge" ' +
         'title="Diesen Eintrag in ein anderes Kleinteil übernehmen" data-leave="ask">⇄ Zusammenführen …</button></div>' : ''}</div>`;
 }
@@ -319,9 +321,9 @@ const partsSetBaseName = (name) => name.replace(/\s*\(\d+\s*St(ü|ue)ck\)\s*/gi,
 function partsSplitSumHtml(sum, set) {
   const unit = esc(set.unit || 'Stk');
   let outcome = ' · zu viel';
-  if (sum < set.stock) outcome = ` · Rest ${fmtNum(set.stock - sum, 0)} bleibt im Set`;
+  if (sum < set.stock) outcome = ` · Rest ${fmtNum(set.stock - sum, 2)} bleibt im Set`;
   else if (sum === set.stock) outcome = ' · das Set wird danach entfernt (Kauf und Verweise wandern zum ersten Teil)';
-  return `Zusammen <b class="${sum > set.stock ? 'bad-txt' : ''}">${fmtNum(sum, 0)}</b> von ${fmtNum(set.stock, 0)} ${unit}${outcome}`;
+  return `Zusammen <b class="${sum > set.stock ? 'bad-txt' : ''}">${fmtNum(sum, 2)}</b> von ${fmtNum(set.stock, 2)} ${unit}${outcome}`;
 }
 
 /**
@@ -366,7 +368,7 @@ async function partsSubmitSplit(set, rows, formData) {
   if (!items.length) { toast('Mindestens eine Zeile mit Name und Anzahl'); return false; }
   const result = await api('POST', `parts/${set.id}/split`, { items });
   toast(`${result.ids.length} ${plural(result.ids.length, 'Kleinteil', 'Kleinteile')} angelegt${result.removed ? ', Set entfernt'
-      : `, ${fmtNum(result.rest, 0)} ${plural(result.rest, 'bleibt im Set', 'bleiben im Set')}`}`);
+      : `, ${fmtNum(result.rest, 2)} ${plural(result.rest, 'bleibt im Set', 'bleiben im Set')}`}`);
   renderSmallParts();
 }
 
@@ -388,13 +390,24 @@ async function partsSplitDialog(set) {
     /** @type {HTMLInputElement[]} */ ($$('#modal [data-spq]')).forEach((x) => x.addEventListener('input', () => { rows[Number(x.dataset.spq)].qty = x.value; updateSum(); }));
     $$('#modal [data-spd]').forEach((x) => x.addEventListener('click', () => { rows.splice(Number(x.dataset.spd), 1); drawRows(); }));
   };
-  formOpenModal({ title: `✂ ${set.name} aufteilen`, submitLabel: 'Aufteilen', body: partsSplitBodyHtml(set), onSubmit: (d) => partsSubmitSplit(set, rows, d) });
+  formOpenModal({ title: `${set.name} aufteilen`, submitLabel: 'Aufteilen', body: partsSplitBodyHtml(set), onSubmit: (d) => partsSubmitSplit(set, rows, d) });
   drawRows();
   $('#sp-add').addEventListener('click', () => {
     rows.push(newRow());
     drawRows();
     $$('#modal [data-spn]').pop()?.focus();
   });
+}
+
+/**
+ * Without an entry of the same name nothing is preselected: a merge cannot be undone.
+ * @param {WbPart[]} others same names first
+ * @param {(x: WbPart) => boolean} isSameName
+ * @returns {string} options of the merge dialog
+ */
+function partsMergeOptionsHtml(others, isSameName) {
+  return (isSameName(others[0]) ? '' : '<option value="">Kleinteil wählen</option>') +
+    others.map((x) => `<option value="${x.id}">${fmtNum(x.stock, 2)} ${esc(x.unit)} · ${esc(x.name)}${isSameName(x) ? ' (gleicher Name)' : ''}</option>`).join('');
 }
 
 /** Merge duplicates: take this part over into another one (same names first). @param {WbPart} p @returns {Promise<void>} */
@@ -407,20 +420,25 @@ async function partsMergeDialog(p) {
   const isSameName = (x) => calibNormName(x.name) === calibNormName(p.name);
   others.sort((a, b) => Number(isSameName(b)) - Number(isSameName(a)) || a.name.localeCompare(b.name, 'de'));
   if (!others.length) { toast('Kein anderes Kleinteil vorhanden'); return; }
-  const options = others.map((x) => `<option value="${x.id}">${esc(x.name)} · ${fmtNum(x.stock, 0)} ${esc(x.unit)}${isSameName(x) ? ' (gleicher Name)' : ''}</option>`).join('');
+  const options = partsMergeOptionsHtml(others, isSameName);
   formOpenModal({ title: `⇄ „${p.name}“ zusammenführen`, submitLabel: 'Zusammenführen',
-    body: `<p class="small muted" data-css="margin-top:0">Für doppelte Einträge (z. B. zweimal dasselbe gekauft). Der Bestand addiert sich (${fmtNum(p.stock, 0)} ${esc(
-      p.unit)} kommen dazu), den Stückpreis mittelt die App nach Menge. Käufe, Stücklisten und Warteschlange zeigen danach auf das gewählte Teil. „${esc(p.name)}“ verschwindet.</p>
+    body: `<p class="small muted" data-css="margin-top:0">Für doppelte Einträge (z. B. zweimal dasselbe gekauft). Der Bestand addiert sich (${fmtNum(p.stock, 2)} ${esc(
+      p.unit)} kommen dazu), den Stückpreis mittelt die App nach Menge. Käufe, Stücklisten und Warteschlange zeigen danach auf das gewählte Teil. „${esc(p.name)}“ verschwindet.
+      Das kannst du nicht rückgängig machen.</p>
       <label class="field full">In dieses Kleinteil übernehmen<select name="into">${options}</select></label>`,
-    /**
-     * Merge the small part into the chosen one (stock added, price averaged).
-     * @param {Object<string, any>} d form values (into)
-     * @returns {Promise<void>}
-     */
+    /** Merge into the chosen part. @param {Object<string, any>} d form values (into) @returns {Promise<false|void>} false keeps the window open */
     async onSubmit(d) {
+      if (!partsMergeConfirmed(p, others.find((x) => x.id === Number(d.into)))) return false;
       const merged = await formChangesOvertaken(() => api('POST', `parts/${p.id}/merge`, { into: Number(d.into) }), renderSmallParts);
-      if (merged) { toast(`Zusammengeführt: ${merged.name} · ${fmtNum(merged.stock, 0)} ${merged.unit}`); renderSmallParts(); } // null: the list is drawn again
+      if (merged) { toast(`Zusammengeführt: ${merged.name} · ${fmtNum(merged.stock, 2)} ${merged.unit}`); renderSmallParts(); } // null: the list is drawn again
     } });
+}
+
+/** May p go into the chosen part? Different units are added as bare numbers, so ask. @param {WbPart} p @param {WbPart|undefined} into @returns {boolean} */
+function partsMergeConfirmed(p, into) {
+  if (!into) { toast('Wähle zuerst ein Kleinteil'); return false; }
+  return into.unit === p.unit || confirm(`„${p.name}“ zählt in ${p.unit}, „${into.name}“ in ${into.unit}. Die App rechnet nicht um, sie addiert ${fmtNum(p.stock, 2)} ` +
+    `auf ${fmtNum(into.stock, 2)}. Rückgängig machen kannst du das nicht. Trotzdem zusammenführen?`);
 }
 ROUTES['small-parts'] = renderSmallParts;
 
@@ -433,7 +451,7 @@ ROUTES['small-parts'] = renderSmallParts;
 function partsBomItemHtml(x) {
   const enough = x.stock >= x.qty;
   return `<div class="item"><span class="grow">${calibFmtCount(x.qty)} × <b>${esc(x.name)}</b></span><span class="small ${enough ? 'good-txt' : 'bad-txt'}">${enough
-    ? '✓' : '✗'} ${fmtNum(x.stock, 0)} ${esc(x.unit)} da</span></div>`;
+    ? '✓' : '✗'} ${fmtNum(x.stock, 2)} ${esc(x.unit)} da</span></div>`;
 }
 
 /**
@@ -444,7 +462,7 @@ function partsBomItemHtml(x) {
 function partsBomSectionHtml(bom) {
   const list = bom.length ? bom.map(partsBomItemHtml).join(
     '') : '<div class="empty small">Noch nichts hinterlegt. Hier stehen z. B. Magnete, Schrauben oder Einschmelzmuttern, die das Modell braucht.</div>';
-  return `<div class="section-title" data-css="margin-top:10px"><span>🔩 Benötigtes Material (je Druck)</span></div>
+  return `<div class="section-title" data-css="margin-top:10px"><span>${iconHtml('nozzle')} Benötigtes Material (je Druck)</span></div>
     <div class="card">${list}</div>
     <div class="btn-row" data-css="margin-top:6px"><button type="button" class="btn sm" id="bom-edit">✎ Material bearbeiten</button>${bom.length
       ? '<button type="button" class="btn sm" id="bom-use">Verbrauch abbuchen …</button>' : ''}</div>
@@ -484,10 +502,16 @@ async function partsBomUse(box, model) {
   const times = prompt('Wie oft gedruckt bzw. zusammengebaut?', '1');
   if (!times) return;
   try {
-    await api('POST', `parts/bom/${model.id}`, { times: Number(times) });
-    toast('Abgebucht');
+    const after = await api('POST', `parts/bom/${model.id}`, { times: Number(times) });
+    toast(partsBomUsedText(after));
     partsLibBomSection(box, model);
   } catch (e) { fail(e); }
+}
+
+/** Notice after booking: what was not there in full. @param {Array<WbBomItem & { missing?: number }>} items @returns {string} */
+function partsBomUsedText(items) {
+  const short = items.filter((x) => x.missing).map((x) => `${x.name} (${fmtNum(x.missing, 2)} ${x.unit} zu wenig)`);
+  return short.length ? `Abgebucht, was da war. Es hat nicht gereicht: ${short.join(', ')}` : 'Abgebucht';
 }
 
 /**

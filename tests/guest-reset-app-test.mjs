@@ -13,7 +13,7 @@ const h = fromWire(raw);
 const call = wrapCall(raw.call);
 const guest = wrapGuest(raw['guest']);
 /** Log of the app (guest gateway area) as one text. */
-const appLog = () => lineRead(h.app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Pforte')?.t || '';
+const appLog = () => lineRead(h.app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Zugang')?.t || '';
 /** Guest row of the list. */
 const line = async (name) => ((await call('GET', 'gateway/guests')).body.guests || []).find((g) => g.name === name);
 /** Log in at the gateway. */

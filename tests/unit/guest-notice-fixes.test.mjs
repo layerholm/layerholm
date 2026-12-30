@@ -107,7 +107,7 @@ async function pickupAnswer(connected) {
 }
 
 test('pickup: while the gateway does not answer, no "at most 20 seconds" is promised', async () => {
-  for (const [connected, expected] of /** @type {const} */ ([[false, /sobald die Pforte wieder erreichbar ist/], [true, /höchstens 20 Sekunden/]])) {
+  for (const [connected, expected] of /** @type {const} */ ([[false, /sobald der Gast-Zugang wieder erreichbar ist/], [true, /höchstens 20 Sekunden/]])) {
     const view = await pickupAnswer(connected);
     const said = [];
     /** Stand-in request. @returns {Promise<object>} */
@@ -151,6 +151,7 @@ function scannerLine(signatures) {
   const scanner = { engine: 'ClamAV', ready: true, note: '', signatures: signatures.toISOString() };
   const core = /** @type {any} */ ({ DATA_DIR: os.tmpdir(), virusScan: { info: Object.bind(null, scanner) } });
   core.functionAn = Boolean.bind(null, false);
+  core.platformInfo = Object.bind(null, {});
   core.filamentDb = { info: Object.bind(null, {}) };
   core.db = new DatabaseSync(':memory:');
   const lines = /** @type {string[][]} */ ([]);
@@ -210,7 +211,7 @@ test('Telegram group: no sentence about buttons it does not get; the own chat ke
 
 /** What the settings and the handbook call urgent. */
 const URGENT = ['Druckerfehler', 'Pausen', 'Abbrüche', 'Druckstart', 'Trockner', 'Notfall-Knopf', 'Rauchmelder', 'Drucker-Zertifikat', 'Speicher',
-  'Sicherung', 'Belegarchiv', 'Sicherungsverschlüsselung', 'Gast-Pforte', 'Sicherheitsmeldungen', 'Virenfund'];
+  'Sicherung', 'Belegarchiv', 'Sicherungsverschlüsselung', 'Gast-Zugang', 'Sicherheitsmeldungen', 'Virenfund'];
 
 test('quiet hours: settings and handbook list every source of urgent messages', () => {
   const settings = read('layerholm/public/settings.js').replace(/\s+/g, ' ');

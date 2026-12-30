@@ -61,6 +61,9 @@ const SEND = {
   /** Invite first, then block. */
   invitation_block: async (w) => { await w.link.commands.invitationWithHash({ tokenHash: HASH, name: 'Ben', extId: 8, validUntil: 1_800_600_000 });
     await w.link.commands.blockInvitation(HASH); },
+  /** Sign the guest in first, then sign them out. */
+  sessions_end: async (w) => { w.db.prepare("INSERT INTO sessions VALUES ('t', 'k-anna', 1, 1, 1900000000, 0, 0)").run();
+    await w.link.commands.sessionsEnd(7); },
   account_block: (w) => w.link.commands.block(7),
   /** Block first, then release. */
   account_release: async (w) => { await w.link.commands.block(7); await w.link.commands.release(7); },
@@ -98,6 +101,7 @@ const SEND = {
 const HOLDS = {
   account_create_invitation: ["SELECT name FROM invitations WHERE ext_id = 8", 'Ben'],
   invitation_block: ['SELECT active FROM invitations', 0],
+  sessions_end: ['SELECT COUNT(*) FROM sessions', 0],
   account_block: ['SELECT status FROM accounts', 'blocked'],
   account_release: ['SELECT status FROM accounts', 'active'],
   account_extend: ['SELECT expires_at FROM accounts', 1_800_900_000],
@@ -116,8 +120,8 @@ const HOLDS = {
   catalog_set: ["SELECT COUNT(*) FROM settings WHERE key = 'catalog'", 1],
 };
 
-/** Known to the gateway without a sender in this app: earlier apps still send it. */
-const ONLY_READ = ['sessions_end'];
+/** Known to the gateway without a sender in this app. */
+const ONLY_READ = /** @type {string[]} */ ([]);
 
 // source guard: contract of app and gateway. The list of kinds is read from the code so that a new command cannot go without a check in the table
 test('every command the app sends has a check here', () => {

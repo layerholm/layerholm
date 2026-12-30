@@ -31,7 +31,7 @@ export function part(text, from, to) {
   assert.ok(b > a, `Ende fehlt: ${to}`);
   return text.slice(a, b + to.length);
 }
-export const NOTE = part(INSTALL, 'legacy_name_note() {', '\n}\n');
+export const NOTE = part(INSTALL, 'legacy_name_write() {', '\n}\n') + part(INSTALL, 'legacy_name_note() {', '\n}\n');
 export const YES_BLOCK = part(INSTALL, '# Old names of package 1', '\nalias_env\n'); // the table legacy/aliases-p1.tsv (kind env) carries the old name of YES
 
 /**

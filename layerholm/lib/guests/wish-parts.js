@@ -20,7 +20,8 @@ const LINES_TEXT_MAX = 450;
 const LINES_MAX = 12;
 
 /**
- * @typedef {{ id: number|null, qty: number, material: string|null, color: string|null, color_hex: string|null, done_qty: number, position: number, reprint: number }} WishPart
+ * @typedef {{ id: number|null, qty: number, material: string|null, color: string|null, color_hex: string|null, done_qty: number, position: number,
+ *   reprint: number, given_up: number }} WishPart
  */
 
 /**
@@ -31,10 +32,11 @@ const LINES_MAX = 12;
  */
 export function partsStored(db, wishId) {
   try {
-    const sql = 'SELECT id, qty, material, color, color_hex, done_qty, position, reprint FROM wish_parts WHERE wish_id = ? ORDER BY position, id';
+    const sql = 'SELECT id, qty, material, color, color_hex, done_qty, position, reprint, given_up FROM wish_parts WHERE wish_id = ? ORDER BY position, id';
     return db.prepare(sql).all(wishId)
       .map((r) => ({ id: Number(r.id), qty: Number(r.qty), material: r.material ?? null, color: r.color ?? null, color_hex: r.color_hex ?? null,
-        done_qty: Number(r.done_qty) || 0, position: Number(r.position) || 0, reprint: Number(r.reprint) || 0 }));
+        done_qty: Number(r.done_qty) || 0, position: Number(r.position) || 0, reprint: Number(r.reprint) || 0,
+        given_up: Number(r.given_up) || 0 }));
   } catch { return []; /* table missing (partial database): then the list is derived from the wish */ }
 }
 
@@ -45,7 +47,7 @@ export function partsStored(db, wishId) {
  */
 function derivedRow(wish) {
   const qty = Math.max(1, Number(wish.qty) || 1);
-  return { id: null, qty, material: wish.material || null, color: wish.color || null, color_hex: wish.color_hex || null, position: 0, reprint: 0,
+  return { id: null, qty, material: wish.material || null, color: wish.color || null, color_hex: wish.color_hex || null, position: 0, reprint: 0, given_up: 0,
     done_qty: ['printed', 'collected'].includes(wish.status) ? qty : 0 };
 }
 
@@ -63,17 +65,102 @@ function looseCopies(loose, qty) {
 }
 
 /**
+ * Pieces of a row that still have to be printed: quantity minus printed minus given up ("do not print again").
+ * @param {{ qty: number, done_qty: number, given_up?: number }} r
+ * @returns {number}
+ */
+export const openOf = (r) => Math.max(0, r.qty - r.done_qty - (r.given_up || 0));
+
+/**
  * Finished copies of one row out of the queue: its own entry (done = all, otherwise what the entry counted down), for the first row also the loose entries.
  * @param {WishPart} row
  * @param {boolean} first is it the first row
- * @param {Array<{ qty: number, done: number, wish_part_id: number|null }>} entries all entries of the wish
+ * @param {Array<{ qty: number, done: number, wish_part_id: number|null, file?: string|null, plate?: number|null }>} entries all entries of the wish
  * @param {Array<{ qty: number, done: number }>} loose entries without a row
  * @returns {number}
  */
 function queueCopies(row, first, entries, loose) {
-  const own = entries.find((e) => e.wish_part_id !== null && Number(e.wish_part_id) === row.id);
-  const fromEntry = own ? (own.done ? row.qty : Math.max(0, row.qty - (Number(own.qty) || 0))) : 0;
-  return Math.max(fromEntry, first ? looseCopies(loose, row.qty) : 0);
+  const own = entries.filter((e) => e.wish_part_id !== null && Number(e.wish_part_id) === row.id);
+  return Math.max(plateCopies(own, row.qty), first ? looseCopies(loose, row.qty) : 0);
+}
+
+/**
+ * Finished pieces of the own entries of a row. Several plates of one file are all needed for one piece, so the plate that is furthest behind counts;
+ * several entries of the same plate (a reprint) count the one that is furthest.
+ * @param {Array<{ qty: number, done: number, file?: string|null, plate?: number|null }>} own
+ * @param {number} qty quantity of the row
+ * @returns {number}
+ */
+function plateCopies(own, qty) {
+  /** @type {Map<string, number>} */
+  const plates = new Map();
+  for (const e of own) {
+    const key = e.file ? `${e.plate}` : '';
+    plates.set(key, Math.max(plates.get(key) ?? 0, e.done ? qty : Math.max(0, qty - (Number(e.qty) || 0))));
+  }
+  return plates.size ? Math.min(...plates.values()) : 0;
+}
+
+/** Entries that print missing pieces again (lib/printing/reprint.js) and are still open. */
+const REPRINTS_SQL = `SELECT e.qty, e.wish_part_id FROM planned_prints e JOIN print_reprints r ON r.planned_id = e.id AND r.planned_created = e.created_at
+  WHERE e.wish_id = ? AND r.again = 1 AND e.done = 0`;
+
+/** Rows whose reprint was deleted (again = 2): their pieces stay open, only what is stored counts (lib/printing/reprint-tables.js). */
+const DELETED_SQL = `SELECT t.qty - t.done_qty - t.given_up AS qty, t.id AS wish_part_id FROM print_reprints r JOIN wish_parts t ON t.id = r.planned_id
+  WHERE t.wish_id = ? AND r.again = 2`;
+
+/** Those entries of a wish; none without the table (partial database). @param {import('../core/types.js').Db} db @param {number} wishId @returns {any[]} */
+function reprintsOpen(db, wishId) {
+  try {
+    return [...db.prepare(REPRINTS_SQL).all(wishId), ...db.prepare(DELETED_SQL).all(wishId)];
+  } catch { return []; /* no print_reprints table (partial database) */ }
+}
+
+/**
+ * The open pieces of a row are covered otherwise (queued again, a file linked): a deleted reprint of it is no longer asked about.
+ * @param {import('../core/types.js').Db} db
+ * @param {number|null} partId
+ * @returns {void}
+ */
+export function deletedCovered(db, partId) {
+  try {
+    db.prepare("UPDATE print_reprints SET again = 1, planned_id = NULL, planned_created = NULL WHERE again = 2 AND planned_id = ?").run(partId);
+  } catch { /* no print_reprints table (partial database) */ }
+}
+
+/**
+ * A person says anew what is printed in a row: earlier answers "do not print again" no longer belong to it.
+ * @param {import('../core/types.js').Db} db
+ * @param {number|null} partId
+ * @returns {void}
+ */
+export function givenForget(db, partId) {
+  try {
+    db.prepare('UPDATE print_reprints SET planned_id = NULL, planned_created = NULL WHERE again = 0 AND planned_id = ?').run(partId);
+  } catch { /* no print_reprints table (partial database) */ }
+}
+
+/** Is nothing printed at all because pieces were given up? Then the wish is not printed. @param {WishPart[]} rows @returns {boolean} */
+export const nothingPrinted = (rows) => rows.some((r) => r.given_up > 0) && rows.every((r) => r.done_qty <= 0);
+
+/** The same as a condition on a row of `wishes`. */
+export const NOTHING_PRINTED_SQL = `(EXISTS (SELECT 1 FROM wish_parts g WHERE g.wish_id = wishes.id AND g.given_up > 0)
+  AND NOT EXISTS (SELECT 1 FROM wish_parts d WHERE d.wish_id = wishes.id AND d.done_qty > 0))`;
+
+/**
+ * Most pieces of a row the queue may count as finished while pieces of it are printed again: all but what the reprint still has open. Without this a
+ * second entry of the row (ticked off before, or the other plates) would count the lost pieces as printed.
+ * @param {WishPart} row
+ * @param {boolean} first is it the first row (it owns the entries without a row)
+ * @param {Array<{ qty: number, wish_part_id: number|null }>} again open reprint entries of the wish
+ * @param {WishPart[]} rows
+ * @returns {number}
+ */
+function reprintCap(row, first, again, rows) {
+  /** Is it the link of no row? @param {number|null} id */
+  const loose = (id) => !rows.some((r) => id !== null && Number(id) === r.id);
+  const mine = again.filter((e) => (first && loose(e.wish_part_id)) || Number(e.wish_part_id) === row.id);
+  return Math.min(row.qty, ...mine.map((e) => row.qty - (Number(e.qty) || 0)));
 }
 
 /**
@@ -84,9 +171,15 @@ function queueCopies(row, first, entries, loose) {
  * @returns {WishPart[]} copies with done_qty as effective value
  */
 function withQueue(db, wishId, rows) {
-  const entries = /** @type {any[]} */ (db.prepare('SELECT id, qty, done, wish_part_id FROM planned_prints WHERE wish_id = ?').all(wishId));
+  const entries = /** @type {any[]} */ (db.prepare('SELECT * FROM planned_prints WHERE wish_id = ?').all(wishId));
   const loose = entries.filter((e) => !rows.some((r) => e.wish_part_id !== null && Number(e.wish_part_id) === r.id));
-  return rows.map((r, i) => ({ ...r, done_qty: Math.max(0, Math.min(r.qty, Math.max(r.done_qty, queueCopies(r, i === 0, entries, loose)))) }));
+  const again = reprintsOpen(db, wishId);
+  /** Finished pieces the queue knows of; its entries count only what is not given up. @param {WishPart} r @param {number} i */
+  const queued = (r, i) => {
+    const need = { ...r, qty: r.qty - r.given_up };
+    return Math.min(reprintCap(need, i === 0, again, rows), queueCopies(need, i === 0, entries, loose));
+  };
+  return rows.map((r, i) => ({ ...r, done_qty: Math.max(0, Math.min(r.qty - r.given_up, Math.max(r.done_qty, queued(r, i)))) }));
 }
 
 /**
@@ -148,7 +241,14 @@ export function partsFollow(db) {
  * @returns {void}
  */
 export function partsAllDone(db, wishId) {
-  try { db.prepare('UPDATE wish_parts SET done_qty = qty WHERE wish_id = ? AND done_qty < qty').run(wishId); } catch { /* no table (partial database) */ }
+  try {
+    // "printed" by hand although nothing counted as printed: then nothing is given up either
+    for (const r of nothingPrinted(partsStored(db, wishId)) ? partsStored(db, wishId) : []) {
+      db.prepare('UPDATE wish_parts SET given_up = 0 WHERE id = ?').run(r.id);
+      givenForget(db, r.id);
+    }
+  } catch { /* partial database */ }
+  try { db.prepare('UPDATE wish_parts SET done_qty = qty - given_up WHERE wish_id = ? AND done_qty < qty - given_up').run(wishId); } catch { /* no table (partial database) */ }
 }
 
 /**
@@ -157,7 +257,8 @@ export function partsAllDone(db, wishId) {
  * @returns {void}
  */
 export function partsDoneForPrinted(db) {
-  const sql = "UPDATE wish_parts SET done_qty = qty WHERE done_qty < qty AND wish_id IN (SELECT id FROM wishes WHERE status IN ('printed', 'collected'))";
+  const sql = `UPDATE wish_parts SET done_qty = qty - given_up WHERE done_qty < qty - given_up
+    AND wish_id IN (SELECT id FROM wishes WHERE status IN ('printed', 'collected'))`;
   try { db.prepare(sql).run(); } catch { /* no table */ }
 }
 

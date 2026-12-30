@@ -14,6 +14,7 @@ import { dataFolderState } from '../backup/docker-data.js';
 import { periodOutRequest, periodContains } from '../util/period.js';
 import { createScaleKitRoute } from '../scale/scale-kit.js';
 import { mustChange } from './http-error.js';
+import { withoutEmpty } from '../printers/empty-record.js';
 import { createHotendPlaceRoutes } from '../printers/hotend-place.js';
 import { onlyView, printerCostsForView } from '../core/view-visibility.js';
 
@@ -123,7 +124,7 @@ function simpleRoutes(core) {
     readBody, HttpError, reply, archivePage, archiveDownload, archiveRestore, queueFit, orderSuggest, timelapse: timelapse, listTare, saveTare, assist, saveIdleConfig,
     publicSettings, getSettings, setSettings, pv, pvTest, getAms, loadSlot, unloadSlot, listShipping, saveShipping, getAlerts, snooze, dismiss, seenLent,
     dismissWarranty, storage, platformInfo, updatePrompt, spoolmanApi, ha, haEntities, backup: backup, encryption, offsite, runOffsiteNow, receiptArchive,
-      IMPORT_ROUTES,
+      IMPORT_ROUTES, WASTE_ROUTES,
   } = core;
   /**
    * Handler that sends fn() as JSON with status 200.
@@ -156,7 +157,13 @@ function simpleRoutes(core) {
       restore: { POST: async ({ req, res }) => reply(res, 200, archiveRestore(String((await readBody(req)).file || ''))) },
     },
     // for "view only" and API read keys without the link of a print wish (it comes from the guest)
-    queue: { fit: { GET: async ({ req, res }) => reply(res, 200, queueFitFor(req.me, queueFit())) } },
+    queue: {
+      fit: { GET: async ({ req, res }) => reply(res, 200, queueFitFor(req.me, queueFit())) },
+      // feature "next_print": proposal per idle printer; POST skips or hides it, a start goes through planned/<id>/send
+      next: { GET: ok200(() => core.nextPrintList()), POST: async ({ req, res }) => reply(res, 200, core.nextPrintChoose(await readBody(req))) },
+      // feature "printer_timeline": running and planned prints per printer, read only
+      timeline: { GET: async ({ req, res }) => reply(res, 200, core.timelineView(req.me)) },
+    },
     order: { suggest: { GET: ok200(() => orderSuggest()) } },
     timelapse: { status: { GET: ok200(() => timelapse.status()) } },
     spool_tare: { '*': { GET: ok200(() => listTare()), PUT: async ({ req, res }) => reply(res, 200, saveTare(await readBody(req))) } },
@@ -172,6 +179,8 @@ function simpleRoutes(core) {
     pv: {
       status: { GET: ok200(() => pv.status()) },
       test: { POST: async ({ req, res }) => reply(res, 200, await pvTest(await readBody(req))) },
+      price: { GET: ok200(() => pv.tariff.status()) },
+      'price-test': { POST: async ({ req, res }) => reply(res, 200, await pv.tariff.test((await readBody(req)).ha_price_entity)) },
     },
     ams: {
       '': { GET: ok200(() => getAms()) },
@@ -275,7 +284,7 @@ function simpleRoutes(core) {
       // 202: keeps running in the background, progress via GET receipt-archive (progress)
       run: { POST: async ({ req, res }) => reply(res, 202, receiptArchive.runNow(await readBody(req))) },
     },
-    import: IMPORT_ROUTES,
+    import: IMPORT_ROUTES, waste: WASTE_ROUTES,
   };
 }
 
@@ -337,13 +346,13 @@ function areaHandler(core, labelPrinter) {
   const {
     reply, HttpError, assist, stockTools, printStatistics, salesRoutes, invoiceRoutes, comfort, security,
       colorTableRoute, hueforgeRoutes, filamentDbRoute,
-    profiles, maintenance, repair, purchase_receipt: purchaseReceipt, library, diagnosis, accessories, SPOOLTAG_ROUTES, PRINTER_ROUTES, failReasons,
+    profiles, maintenance, repair, purchase_receipt: purchaseReceipt, library, diagnosis, accessories, products, jobSlips, SPOOLTAG_ROUTES, PRINTER_ROUTES, failReasons,
       SPOOLPHOTO_ROUTES, QUOTEPHOTO_ROUTES, STATUSLIGHT_ROUTES, COLORMIXER_ROUTES,
       printReview, printRoutes, plannedRoutes,
     powerRoutes, labelRoutes, mailRoutes, customFieldRoutes, traceRoute, partialSpoolRoutes, sortRoutes, codeRoutes, botPreview, notifyRoutes, ratesOverview,
     statusRoutes, logRoutes, uiRoutes, nfc, printFileRoutes, spoolUsage, usageStats, projectSummaryRoute, projectQuote, allCosts, shoppingRoutes,
     insights, printerCosts, functionAn, spoolForecast, inventoryRoutes, backupRoutes, yearReview, monthReview, badges, emptySpoolRoutes, exportRoute,
-    whatCosts: whatCostsOf, glance,
+    whatCosts: whatCostsOf, glance, waiting, wasteOfPeriod,
     db,
   } = core;
   /**
@@ -355,7 +364,7 @@ function areaHandler(core, labelPrinter) {
   const insightsImPeriod = (url, me) => {
     const period = periodOutRequest(url, db, null);
     const byPrinter = printerCosts(period);
-    return { ...insights(period, me), by_printer: onlyView(me) ? printerCostsForView(byPrinter) : byPrinter };
+    return { ...insights(period, me), by_printer: onlyView(me) ? printerCostsForView(byPrinter) : byPrinter, waste: wasteOfPeriod(period) };
   };
   /** Costs: without the period query parameter the whole list as before; with a period { items (only entries dated within it), period }. @param {URL} url @returns {object} */
   const costsImPeriod = (url) => {
@@ -366,6 +375,10 @@ function areaHandler(core, labelPrinter) {
     // For friends and acquaintances (lib/guests/friends.js)
     'what-costs': ({ req, res, parts, url }) => whatCostsOf.handle(req, res, parts, url),
     glance: ({ req, res, parts }) => glance.handle(req, res, parts),
+    waiting: ({ req, res, parts }) => waiting.handle(req, res, parts),
+    reprints: ({ req, res, parts }) => core.reprintRoutes(req, res, parts),
+    pickup: ({ req, res, parts }) => core.pickupRoutes(req, res, parts),
+    'license-hints': ({ req, res, parts }) => core.licenseRoutes(req, res, parts),
     shelfwarmers: ({ res, method }) => method === 'GET' && reply(res, 200, assist.shelfWarmers()),
     stockplus: ({ req, res, url, method, action }) => stockTools.handle(action, method, url, req, res),
     printplus: ({ req, res, url, method, action }) => printStatistics.handle(action, method, url, req, res),
@@ -381,6 +394,8 @@ function areaHandler(core, labelPrinter) {
     repairs: ({ req, res, parts }) => repair.handle(req, res, parts),
     diagnosis: ({ req, res, parts }) => diagnosis.handle(req, res, parts),
     accessories: ({ req, res, parts }) => accessories.handle(req, res, parts),
+    products: ({ req, res, parts }) => products.handle(req, res, parts),
+    slips: ({ req, res, parts }) => jobSlips.handle(req, res, parts),
     'purchase-receipts': ({ req, res, parts, url }) => purchaseReceipt.handle(req, res, parts, url),
     library: ({ req, res, parts, url }) => library.handle(req, res, parts, url),
     spooltag: (route) => tableRoute(SPOOLTAG_ROUTES, route),
@@ -488,7 +503,7 @@ export function createApiEntry(core) {
   core.apiEntry = iface;
   // Metrics for Prometheus/Grafana (feature "prometheus"): GET /metrics with its own key
   const metrics = createMetrics({ db, getSettings: () => getSettings(), featOn: (k) => functionAn(k), version: appVersion, HttpError, send,
-    printers: () => db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all(), live: (pid) => bambuLive(pid) });
+    printers: () => withoutEmpty(db, db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all()), live: (pid) => bambuLive(pid) });
   return {
     stockWorkshop, handle, logUsage, effRemaining, listShopping, scaleAuthorized: (req, urlPath) => nfc.scaleAuthorized(req, urlPath), scaleLevel2: () => nfc.level2On(),
     scaleRestOn: () => nfc.restOn(),

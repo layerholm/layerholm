@@ -24,7 +24,7 @@ sie werden nicht mit dem Programm verteilt.
 | Bambu Lab: Texte der Druckermeldungen (HMS) | Fehlermeldungen des Druckers im Klartext | gehören Bambu Lab; nur zur Anzeige beim Nutzer abgerufen |
 | Farbtabellen von Filament Unger und SUNLU (PETG), `layerholm/lib/inventory/color-tables.js` | Farbcode (Hex) zu Farbnamen der Hersteller | Farbnamen und Hex-Werte von den öffentlichen Herstellerseiten (Stand 11/2026), nur als Sachangaben übernommen; Namen gehören den Herstellern |
 | Shopseiten (Preisprüfung, nur wenn eingerichtet) | Preis und Versand eines vom Nutzer eingetragenen Artikels | Inhalte gehören den Shops. Die Abfrage läuft beim Nutzer selbst; manche Shops erlauben automatische Abfragen in ihren Nutzungsbedingungen nicht. Der Nutzer entscheidet, welche Shops er prüft. |
-| DuckDuckGo (HTML-Suche, `lib/inventory/shop-search.js`; Link `duckduckgo.com` bei Druckerfehlern, `lib/printers/printer-messages.js`) | Shop-Suche bei der Preisprüfung, Lösungslink | Dienst, kein verteilter Inhalt; die Nutzungsbedingungen des Anbieters gelten |
+| DuckDuckGo (HTML-Suche, `lib/inventory/shop-search.js`; Link `duckduckgo.com` zur Suche nach einer Wartungsanleitung, `public/maintenance.js`) | Shop-Suche bei der Preisprüfung, Wartungsanleitung | Dienst, kein verteilter Inhalt; die Nutzungsbedingungen des Anbieters gelten |
 
 ## Dienste, die der Nutzer selbst einrichtet
 
@@ -36,7 +36,7 @@ Die App spricht diese Dienste nur an, wenn der Nutzer die Funktion einschaltet u
 | ntfy (`ntfy.sh` oder eigener Server) | Benachrichtigungen aufs Handy |
 | Telegram (Bot-API, `api.telegram.org`) | Benachrichtigungen, Gruppe, Druckdatei per Telegram |
 | KI-Anbieter: OpenAI-kompatible Schnittstellen, Anthropic (`api.anthropic.com`), lokal Ollama | Bestellmails, Kaufbelege und Etikett-Foto auslesen, Preisprüfung, freie Telegram-Fragen. Persönliche Angaben entfernt die App nur aus Bestellmails und Kaufbelegen (bei Kaufbelegen abschaltbar) |
-| GitHub (Projektseite) | Update-Prüfung (ab Werk an, abschaltbar) und Issues für „Fehler melden“ (du fügst den Text selbst ein); Issues sind öffentlich |
+| GitHub (Projektseite) | Update-Prüfung (ab Werk an, abschaltbar) und Issues für „Fehler melden“ (du fügst den Text selbst ein oder sendest ihn per E-Mail); Issues sind öffentlich |
 
 ## Docker-Abbild: Pakete aus Alpine Linux
 

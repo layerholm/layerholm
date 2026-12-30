@@ -36,6 +36,9 @@ import { runTempBegin, runWatch, sweepStale } from './temp-run.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const MAX_LINES_ERROR = 30;
+/** Lines that name a place or a risen value: shown first and all of them when a step is red */
+const FINDING = /^\S+\.(?:[cm]?js|json|ts|css|html):\d+[ :]|^Risen:|^(?:FAIL|✖) /;
+const MAX_FINDINGS = 100;
 const MS_PER_S = 1000;
 const WIDTH_STATUS = 12, WIDTH_NAME = 11, WIDTH_TIME = 6;
 const STEPS = ['features', 'code', 'types', 'names', 'compare', 'selftest', 'python', 'unit', 'tests'];
@@ -240,7 +243,7 @@ function exceptionsNumber() {
 }
 
 /**
- * Sums for the debt barometer (docs/refactor.md section 1) from the outputs of the steps.
+ * Sums for the debt barometer from the outputs of the steps.
  * @param {Record<string, { out: string }>} results results per step
  * @returns {string[]} lines to print (empty when code and types did not run)
  */
@@ -254,7 +257,18 @@ export function barometer(results) {
 }
 
 /**
- * One line per step; when red, the last lines of the output.
+ * What a red step shows: the findings first, then the end of everything else.
+ * @param {string[]} lines output of the step
+ * @returns {string[]}
+ */
+function redLines(lines) {
+  const findings = lines.filter((l) => FINDING.test(l));
+  const more = findings.length > MAX_FINDINGS ? [`… ${findings.length - MAX_FINDINGS} more findings (run with --show)`] : [];
+  return [...findings.slice(0, MAX_FINDINGS), ...more, ...lines.filter((l) => !FINDING.test(l)).slice(-MAX_LINES_ERROR)];
+}
+
+/**
+ * One line per step; when red, first the findings with their place, then the last lines of the rest.
  * @param {string} name step
  * @param {{ code: number, out: string, ms: number, skipped?: string }} r result
  * @param {boolean} show show everything
@@ -266,7 +280,7 @@ function report(name, r, show) {
   console.log(`${status.padEnd(WIDTH_STATUS)} ${name.padEnd(WIDTH_NAME)} ${time} s${r.skipped ? `  - ${r.skipped}` : ''}`);
   if (!r.out || (r.code === 0 && !show)) return;
   const lines = r.out.split(/\r?\n/).filter((l) => l.trim() && !/\[(Exception:|factory function\])/.test(l)); // allowed exceptions are no errors
-  console.log((show ? lines : lines.slice(-MAX_LINES_ERROR)).map((l) => `    ${l}`).join('\n'));
+  console.log((show ? lines : redLines(lines)).map((l) => `    ${l}`).join('\n'));
 }
 
 /**

@@ -11,7 +11,7 @@ await call('POST', 'auth/setup', { name: 'owner', password: crypto.randomUUID() 
 
 /** Open the edit window of a spool. @param {any} page @param {number} id */
 async function edit(page, id) {
-  await page.open('#stock', 'typeof formEditRecord === "function" && document.querySelector("#view .card")');
+  await page.open('#stock', 'typeof formEditRecord === "function" && state.spools.length > 0 && document.querySelector("#view > *")');
   await page.inPage(`api("GET", "spools").then((all) => (formEditRecord("spools", all.find((s) => s.id === ${id}), stockRefresh), true))`);
   await page.waitFor('document.querySelector("#modal[open] [name=remaining_g]")');
 }

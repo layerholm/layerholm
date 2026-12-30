@@ -71,7 +71,7 @@ test('every old field of every block is counted as soon as a signed-in request s
 
 test('S: a switch to protocol 9 (older gateway) is counted under Alte Namen, protocol 10 is not', () => {
   const lines = [];
-  const key = 'Gast-Pforte: Protokoll 9 (deutsche Namen)';
+  const key = 'Gast-Zugang: Protokoll 9 (deutsche Namen)';
   /**
    * Count of the protocol 9 note.
    * @returns {number}
@@ -131,7 +131,7 @@ test('a connection to a gateway that only knows the old paths is counted through
   const dir = tempDir('lh-protocol-');
   fs.writeFileSync(path.join(dir, 'key.json'), JSON.stringify({ key: 'ab'.repeat(32) }));
   const env = { GATEWAY_URL: `http://127.0.0.1:${/** @type {any} */ (old.address()).port}`, GATEWAY_KEY_FILE: path.join(dir, 'key.json') };
-  const key = 'Gast-Pforte: Protokoll 9 (deutsche Namen)';
+  const key = 'Gast-Zugang: Protokoll 9 (deutsche Namen)';
   /** Count of the note. @returns {number} */
   const count = () => legacyUseReport().api_paths.find((h) => h.old === key)?.count ?? 0;
   const before = count();

@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Text of a file, line breaks and the marks of quotes folded away. @param {string} file @returns {string} */
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r?\n(> ?)?\s*/g, ' ');
-const FILES = ['README.md', 'docs/introduction.md', 'docs/handbook.md', 'docs/setup.md', 'layerholm/INSTALLATION.md', 'layerholm/gateway/HTTPS-GUIDE.md',
+const FILES = ['README.md', 'docs/introduction.md', 'docs/handbook.md', 'docs/setup.md', 'layerholm/INSTALLATION.md', 
+  'layerholm/OPERATION.md', 'layerholm/LEGACY-NAMES.md', 'layerholm/gateway/HTTPS-GUIDE.md',
   'layerholm/public/help-faq-1.js', 'layerholm/public/help-faq-2.js', 'scale/README.md', 'scale/BUILD.md'];
 // Claims that were wrong: the gateway ran from the internet with real guests, the scale reads chips, the Proxmox installation is in daily use
 const WRONG = [/Internet hat noch niemand geprüft/, /Nur mit Attrappen geprüft/, /ebenso wenig das Lesen von Chips/,
@@ -22,7 +23,7 @@ test('no text still calls something untried that ran on the installation', () =>
 
 // source guard: the texts are the thing under test
 test('what only runs in automatic tests says so in the introduction and the handbook', () => {
-  const sentence = /Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks und API-Schlüssel laufen bisher nur in automatischen Tests/;
+  const sentence = /Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks(,| und) API-Schlüssel (und die neuen Funktionen )?laufen bisher nur in automatischen Tests/;
   for (const file of ['docs/introduction.md', 'docs/handbook.md']) assert.match(read(file), sentence, file);
 });
 

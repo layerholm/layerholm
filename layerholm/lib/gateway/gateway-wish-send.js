@@ -48,7 +48,7 @@ const COLOR_NAME_MAX = 60;
 /** Gateway state in words for the log (the value itself is English). */
 const STATE_WORD = { received: 'Eingegangen', query: 'Rückfrage', accepted: 'Angenommen', partial: 'Teilweise', finished: 'Fertig',
   ready_for_pickup: 'Abholbereit', collected: 'Abgeholt', rejected: 'Abgelehnt', withdrawn: 'Zurückgezogen' };
-const ADVICE_LINE = 'Beratung in der Pforte:';
+const ADVICE_LINES = ['Beratung im Gast-Zugang:', 'Beratung in der Pforte:']; // the second one: notes stored before
 const DATE_FORM = /^\d{4}-\d{2}-\d{2}$/;
 const HEX_FORM = /^#[0-9a-f]{6}$/i;
 
@@ -57,7 +57,7 @@ const HEX_FORM = /^#[0-9a-f]{6}$/i;
  * @param {unknown} note
  * @returns {string|null}
  */
-export const noteVersion = (note) => cutText(String(note ?? '').split('\n').filter((z) => !z.startsWith(ADVICE_LINE)).join('\n').trim(), NOTE_MAX) || null;
+export const noteVersion = (note) => cutText(String(note ?? '').split('\n').filter((z) => !ADVICE_LINES.some((a) => z.startsWith(a))).join('\n').trim(), NOTE_MAX) || null;
 
 /**
   * Colors of the wish as a gateway list: the first color, then the others (more_colors); without names the color code counts as the name.
@@ -203,13 +203,13 @@ export function createWishSend({ db, client, retrieve, log, info = log, pickupOn
       const a = await client().state({ ref, expected_rev: rev, ...fields });
       rejected.delete(ref);
       const fresh = a && Number.isSafeInteger(a.rev) ? a.rev : rev;
-      info(`Gast-Pforte: ${what} zu Wunsch ${ref} gesendet (Stand ${/** @type {Record<string, string>} */ (STATE_WORD)[fields.state] ?? fields.state ?? '-'}, Revision ${fresh})`);
+      info(`Gast-Zugang: ${what} zu Wunsch ${ref} gesendet (Stand ${/** @type {Record<string, string>} */ (STATE_WORD)[fields.state] ?? fields.state ?? '-'}, Revision ${fresh})`);
       return fresh;
     } catch (err) {
       if (!rejection(err)) throw err;
       if (!rejected.has(ref)) rejected.set(ref, new Date().toISOString());
       if (!quiet) {
-        log(`Gast-Pforte: ${what} zu Wunsch ${ref} abgelehnt (${/** @type {Error} */ (err).message}). Der Gast sieht dort weiter den alten Stand, `
+        log(`Gast-Zugang: ${what} zu Wunsch ${ref} abgelehnt (${/** @type {Error} */ (err).message}). Der Gast sieht dort weiter den alten Stand, `
           + 'bis sich der Soll-Stand ändert');
       }
       return rev; // rejected: the same request would be rejected again, the revision stays
@@ -234,7 +234,7 @@ export function createWishSend({ db, client, retrieve, log, info = log, pickupOn
   async function errorAtSend(w, st, err) {
     const status = /** @type {any} */ (err)?.status;
     if (status === 404) {
-      log(`Gast-Pforte: Wunsch ${w.gateway_ref} kennt die Pforte nicht mehr. Die Verbindung des Wunschs wird gelöst`);
+      log(`Gast-Zugang: Er kennt Wunsch ${w.gateway_ref} nicht mehr. Die Verbindung des Wunschs wird gelöst`);
       refReserve(db, Number(w.id), String(w.gateway_ref));
       db.prepare('UPDATE wishes SET gateway_ref = NULL WHERE id = ?').run(w.id);
       return false;
@@ -290,7 +290,7 @@ export function createWishSend({ db, client, retrieve, log, info = log, pickupOn
   async function photoSend(w) {
     if (!photo || !pickupAn()) return;
     try { await photo.dispatch(w); } catch (err) {
-      log(`Gast-Pforte: Foto zu Wunsch ${w.gateway_ref} nicht gesendet (${/** @type {Error} */ (err).message}). Nächster Versuch beim nächsten Takt`);
+      log(`Gast-Zugang: Foto zu Wunsch ${w.gateway_ref} nicht gesendet (${/** @type {Error} */ (err).message}). Nächster Versuch beim nächsten Takt`);
     }
   }
   /**

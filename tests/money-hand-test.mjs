@@ -175,6 +175,8 @@ async function dunningClub() {
   await api('POST', `invoices/${r.id}/reminder`, {});
   ok((await req('POST', `invoices/${r.id}/reminder`, { level: 2, fee: 40 })).status === 400, 'hand 9: a club pays no flat rate');
 }
+/** Look at the other order as well: the payment a second after the cancellation */
+const LATER = process.env.LAYERHOLM_TEST_LATER === '1', SECOND_MS = 1100;
 /** 10: flat rate kept at cancellation: the new invoice of the same project may not charge it again. */
 async function keptFees() {
   at('2027-03-01 12:00');
@@ -185,10 +187,13 @@ async function keptFees() {
   await api('POST', `invoices/${first.id}/reminder`, { level: 2 });
   await api('POST', `invoices/${first.id}/cancel`, { reason: 'again', keep_fees: true });
   ok((await stateOf(first.id)).fees === 40, 'hand 10: the kept flat rate stays on the cancelled invoice');
+  if (LATER) await new Promise((go) => { setTimeout(go, SECOND_MS); }); // the other order of the day
   await pay(first.id, 40);
   const after = await stateOf(first.id);
-  ok(after.status === 'cancelled' && after.fees_open === 0 && (await yearRows(2027, first.no)).join(' | ') === '40,00 6,39 | 0,00 -6,39',
-    'hand 10: the kept fee is paid on the cancelled invoice, VAT in all 0');
+  // cancelled and paid within the same second: booked with VAT and taken back; a second later: without VAT from the start
+  const rows = (await yearRows(2027, first.no)).join(' | ');
+  ok(after.status === 'cancelled' && after.fees_open === 0 && ['40,00 6,39 | 0,00 -6,39', '40,00 0,00'].includes(rows),
+    `hand 10: the kept fee is paid on the cancelled invoice, VAT in all 0 (${rows})`);
   const again = await api('POST', `invoices/project/${pid}`, {});
   at('2027-06-01 12:00');
   await api('POST', `invoices/${again.id}/reminder`, {});

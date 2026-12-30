@@ -60,7 +60,7 @@ echo "  Enter übernimmt den Vorschlag in Klammern."
 echo
 ask CTID    "Container-Nummer"            "$NEXTID"
 ask CT_NAME "Name (auch für http://<Name>.local)" "layerholm"
-ask WITH_CLAMD "Virenscanner clamd für die Gast-Pforte dazu? Braucht rund 1 GB mehr, beim Signatur-Update kurz bis 2 GB (1 = ja, 0 = nein)" "0"
+ask WITH_CLAMD "Virenscanner clamd für den Gast-Zugang dazu? Braucht rund 1 GB mehr, beim Signatur-Update kurz bis 2 GB (1 = ja, 0 = nein)" "0"
 [[ "$WITH_CLAMD" =~ ^[01]$ ]] || die "Bitte 1 oder 0 eingeben."
 # App and gateway together need about 170 MB; clamd about 1 GB at rest, briefly up to 1.9 GB while reloading the signatures (bt11-6)
 if [ "$WITH_CLAMD" = "1" ]; then RAM_DEFAULT=3072; SWAP=1024; else RAM_DEFAULT=2048; SWAP=512; fi
@@ -138,7 +138,7 @@ pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteracti
 
 echo
 printf '\033[1;32mFertig!\033[0m Layerholm läuft im Container %s.\n' "$CTID"
-echo "  Updates später: neues Paket in den Container kopieren und install.sh erneut ausführen (INSTALLATION.md, Abschnitt „6. Update einspielen“)."
+echo "  Updates später: neues Paket in den Container kopieren und install.sh erneut ausführen (INSTALLATION.md, Abschnitt „Proxmox und Linux“)."
 
 # Last, so that it is on the screen: address and setup code. Only the characters of a code are printed (the file comes out of the container).
 CODE="$(pct exec "$CTID" -- head -n 1 /var/lib/layerholm/setup-code.txt 2>/dev/null | tr -cd 'A-Za-z0-9-' || true)"

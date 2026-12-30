@@ -8,7 +8,8 @@
 // Prefix: rep (repair) – global names in this file are called rep… or REP_… (tools/global-names.mjs checks this)
 
 const repUi = { device: '' }; // filter "history per device": '' = all, otherwise 'printer:3' / 'ams:2' / 'other:Name'
-const REP_ICON = { defective: '🔴', checking: '🔍', waiting_part: '📦', in_repair: '🛠', ok: '✅' };
+const REP_ICON = { defective: '🔴', checking: '🔍', waiting_part: '📦', in_repair: '🛠', ok: '✅' }; // options are plain text
+const REP_DRAWING = { defective: 'alert', checking: 'search', waiting_part: 'goods-receipt', in_repair: 'repairs', ok: 'checkbox' };
 
 /**
  * Repair case (server: repair endpoint)
@@ -62,12 +63,12 @@ async function renderRepairs(params = null) {
   const shown = d.items.filter((r) => !repUi.device || repDeviceKey(r) === repUi.device);
   const open = shown.filter((r) => r.status !== 'ok'), done = shown.filter((r) => r.status === 'ok');
   const cards = (list) => list.map((r) => repCardHtml(r, stateName)).join('');
-  view.innerHTML = `<div class="board-bar"><button class="btn primary" id="rep-add">⚠ Defekt melden</button>
+  view.innerHTML = `<div class="board-bar"><button class="btn primary" id="rep-add">${iconHtml('alert')} Defekt melden</button>
       ${repDeviceFilterHtml(devices)}<input type="search" id="rep-search" placeholder="Suchen: Gerät, Fehler, Ticket …" aria-label="Reparaturen durchsuchen"></div>
     <div class="section-title"><span>Offen</span><span>${open.length}</span></div>
-    <div class="card">${cards(open) || '<div class="empty">Nichts kaputt 🎉</div>'}</div>
+    <div class="card">${cards(open) || illustrationsEmptyHtml('Nichts kaputt.')}</div>
     ${done.length ? `<div class="section-title"><span>Erledigt</span><span>${done.length}</span></div><div class="card">${cards(done)}</div>` : ''}
-    <p class="muted small" data-css="margin:8px 2px">Die Warteschlange schlägt einen Drucker mit offenem Vorgang nicht vor. Ersatzteile kommen in den Zulauf;
+    <p class="muted small" data-css="margin:8px 2px">Die Warteschlange schlägt einen Drucker mit offenem Vorgang nicht vor. Ersatzteile kommen nach „Unterwegs“;
       beim Buchen stehen sie als Kosten beim Drucker. Ohne Garantie bucht die App weitere Kosten beim Abschluss auf den Drucker.</p>`;
   $('#rep-add').addEventListener('click', () => repNewDialog(d));
   $('#rep-dev')?.addEventListener('change', (e) => {
@@ -104,8 +105,8 @@ async function repLoadOpen() {
 function repButtonHtml(kind, id) {
   if (!repMayReport() || !id) return '';
   const fall = repOpen.get(`${kind}:${id}`);
-  if (fall) return `<a class="btn sm" href="#repairs?case=${fall}" title="Vorgang öffnen">🛠 Reparatur offen</a>`;
-  return `<button type="button" class="btn sm" data-repmeld="${kind}:${id}">🛠 Defekt melden</button>`;
+  if (fall) return `<a class="btn sm" href="#repairs?case=${fall}" title="Vorgang öffnen">${iconHtml('repairs')} Reparatur offen</a>`;
+  return `<button type="button" class="btn sm" data-repmeld="${kind}:${id}">${iconHtml('repairs')} Defekt melden</button>`;
 }
 /**
  * Wires up the "report defect" buttons in an area.
@@ -143,7 +144,7 @@ function repFilter(text) {
  * @returns {string} HTML
  */
 const repTicketLinkHtml = (url) => (url && /^https?:\/\//i.test(url)
-  ? `<a class="purchase-receipt-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">🎫 Ticket öffnen ↗</a>` : '');
+  ? `<a class="purchase-receipt-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ticket öffnen ↗</a>` : '');
 /**
  * Row "Ticket 12345 · open ticket" (empty without a ticket).
  * @param {RepCase} r
@@ -177,7 +178,7 @@ function repCardHtml(r, stateName) {
   const partsText = repCostsText(r.parts.length, partsSum, Number(r.cost) || 0);
   const total = partsSum + (Number(r.cost) || 0);
   return `<div class="rep-case" data-search="${esc(repSuchText(r))}"><button class="item pick" data-rep="${r.id}">
-      <span class="grow"><b>${REP_ICON[r.status] || ''} ${esc(r.device_name)}: ${esc(r.title)}</b>
+      <span class="grow"><b>${iconHtml(REP_DRAWING[r.status] || '')} ${esc(r.device_name)}: ${esc(r.title)}</b>
       <div class="line2">${esc(stateName[r.status] || r.status)} · gemeldet ${fmtDate(r.opened_at)}${r.closed_at ? ` · OK seit ${fmtDate(r.closed_at)}` : ''}${repWarrantyText(
         r.warranty)}${partsText}</div></span>
       ${total ? `<span class="price">${fmtEur(total)}</span>` : ''}</button>${repTicketHtml(r)}</div>`;
@@ -262,7 +263,8 @@ function repWireWarrantySuggestion(d, deviceSelect) {
 function repReceiptHtml(kind, id, b) {
   const until = b.warranty_until ? `<span class="${b.expired ? 'purchase-receipt-expired' : ''}">${b.expired ? 'Garantie abgelaufen am' : 'Garantie bis'} ${fmtDate(
     b.warranty_until)}</span> <span class="muted">(laut Kaufbeleg)</span>` : '';
-  const link = b.has_file && !purchaseReceiptIsViewer() ? `<a class="purchase-receipt-link" href="${purchaseReceiptFileUrl(kind, id)}" download>🧾 Beleg ansehen</a>` : '';
+  const link = b.has_file && !purchaseReceiptIsViewer() ? `<a class="purchase-receipt-link" href="${purchaseReceiptFileUrl(kind, id)}" download>${
+    iconHtml('invoices')} Beleg ansehen</a>` : '';
   return [until, link].filter(Boolean).join(' · ');
 }
 
@@ -284,7 +286,7 @@ function repDialog(d, r) {
   formOpenModal({ title: `${r.device_name}: ${r.title}`, submitLabel: 'Speichern',
     body: `${r.receipt && r.device_id ? `<p class="small" data-css="margin:0 0 8px">${repReceiptHtml(r.device_kind, r.device_id, r.receipt)}</p>` : ''}
     ${repTicketHtml(r)}${repEditFormHtml(d, r)}
-    <div class="section-title"><span>Ersatzteile</span><button type="button" class="linkbtn" id="rep-part" data-leave>+ Ersatzteil (in den Zulauf)</button></div>
+    <div class="section-title"><span>Ersatzteile</span><button type="button" class="linkbtn" id="rep-part" data-leave>+ Ersatzteil bestellen</button></div>
     ${repPartsHtml(r)}
     <div class="section-title"><span>Verlauf</span></div>
     ${repLogHtml(r, stateName)}`,
@@ -316,7 +318,7 @@ function repEditFormHtml(d, r) {
       <label class="field">Garantiefall?<select name="warranty"><option value=""${selected(r.warranty == null)}>noch unklar</option><option value="yes"${selected(
         r.warranty === true)}>ja, Garantie</option><option value="no"${selected(r.warranty === false)}>nein, selbst zahlen</option></select></label>
       <label class="field full" id="rep-cost-w">Weitere Kosten (€) <small class="muted">` +
-        `Werkstatt, Versand … ohne Ersatzteile aus dem Zulauf. Die App bucht sie beim Abschluss auf den Drucker</small>` +
+        `Werkstatt, Versand … ohne Ersatzteile aus „Unterwegs“. Die App bucht sie beim Abschluss auf den Drucker</small>` +
           `<input type="text" inputmode="decimal" name="cost" value="${r.cost != null ? String(r.cost).replace('.', ',') : ''}"></label>
       <label class="field full">Notiz zum Verlauf <small class="muted">optional</small>` +
         `<input type="text" name="note" maxlength="300" placeholder="z. B. Support angeschrieben, Ticket 12345"></label>
@@ -344,7 +346,7 @@ function repPartsHtml(r) {
   const price = (p) => (p.price ? fmtEur(p.price * p.qty) : r.warranty ? 'Garantie' : '–');
   /** Row of a spare part. */
   const row = (p) => `<div class="item"><span class="grow">${p.qty > 1 ? `${p.qty} × ` : ''}${esc(p.description)}<div class="line2">${fmtDate(p.at)}${p.shop ? ` · ${esc(
-    p.shop)}` : ''} · im Zulauf</div></span><span class="price">${price(p)}</span></div>`;
+    p.shop)}` : ''} · unterwegs</div></span><span class="price">${price(p)}</span></div>`;
   return `<div class="card">${r.parts.map(row).join('') || '<div class="empty small">Noch keine</div>'}</div>`;
 }
 /**
@@ -356,7 +358,7 @@ function repPartsHtml(r) {
 function repLogHtml(r, stateName) {
   /** Row in the history. */
   const row = (l) => {
-    const status = l.status ? `<b>${REP_ICON[l.status] || ''} ${esc(stateName[l.status] || l.status)}</b>${l.note ? ': ' : ''}` : '';
+    const status = l.status ? `<b>${iconHtml(REP_DRAWING[l.status] || '')} ${esc(stateName[l.status] || l.status)}</b>${l.note ? ': ' : ''}` : '';
     const when = new Date(l.ts).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
     return `<div class="item"><span class="grow">${status}${esc(l.note || '')}<div class="line2">${when}${l.user ? ` · ${esc(l.user)}` : ''}</div></span></div>`;
   };
@@ -365,14 +367,14 @@ function repLogHtml(r, stateName) {
 /** Spare part into incoming orders; with warranty it costs nothing @param {RepCase} r @returns {void} */
 function repPartDialog(r) {
   formOpenModal({
-    title: 'Ersatzteil bestellen', submitLabel: 'In den Zulauf',
+    title: 'Ersatzteil bestellen', submitLabel: 'Nach Unterwegs',
     body: `<div class="form-grid"><label class="field full">` +
       `Ersatzteil<input type="text" name="description" maxlength="120" required placeholder="z. B. Hotend 0,4 mm, Lüfter, Schneidmesser"></label>
         <label class="field">Anzahl<input type="number" name="qty" min="1" max="99" value="1"></label>
         <label class="field">Preis je Stück (€)${r.warranty ? ' <small class="muted">Garantie: 0 €</small>' : ''}<input type="text" inputmode="decimal" name="price"${r.warranty
           ? ' value="0" readonly' : ''}></label>
         <label class="field full">Shop / Händler <small class="muted">optional</small><input type="text" name="shop" maxlength="80" list="dl-shop"></label></div>
-        <p class="small muted">Das Teil steht danach unter Einkauf › Im Zulauf. Beim Buchen (Ware angekommen) erfasst die App es als Kosten beim Drucker.</p>`,
+        <p class="small muted">Das Teil steht danach unter Einkauf › Unterwegs. Beim Buchen (Ware angekommen) erfasst die App es als Kosten beim Drucker.</p>`,
     /**
      * Put a spare part for the case into incoming orders.
      * @param {Object<string, any>} p form values
@@ -381,7 +383,7 @@ function repPartDialog(r) {
     async onSubmit(p) {
       const seen = `${r.parts.length}|${r.closed_at || ''}`;
       if (!await formChangesOvertaken(() => api('POST', `repairs/${r.id}/part`, { ...p, seen }), renderRepairs)) return;
-      toast('Im Zulauf');
+      toast('Unterwegs');
       renderRepairs();
     },
   });

@@ -130,17 +130,19 @@ function haModeButtonsHtml(mode) {
 function haMqttFieldsHtml(settings) {
   return `<div id="ha-mqtt"${settings.mode === 'mqtt' ? '' : ' hidden'}>
       <div class="form-grid">
-        <label class="field">Broker-Adresse<input name="host" value="${esc(settings.host)}" placeholder="192.168.178.50" autocomplete="off" spellcheck="false"></label>
-        <label class="field">Port<input type="number" inputmode="numeric" name="port" value="${esc(settings.port)}"></label>
+        <label class="field">Adresse des MQTT-Servers (Broker)<input name="host" value="${esc(settings.host)}" placeholder="192.168.178.50"
+          autocomplete="off" spellcheck="false"></label>
+        <label class="field">Port <small class="muted">meist 1883</small><input type="number" inputmode="numeric" name="port" value="${esc(settings.port)}"></label>
         <label class="field">Benutzer<input name="user" value="${esc(settings.user)}" autocomplete="off" spellcheck="false"></label>
         <label class="field">Passwort<input type="password" name="pass" placeholder="${settings.pass_set ? 'gespeichert, leer lassen' : ''}" autocomplete="new-password"></label>
         <label class="field">Discovery-Präfix <small class="muted">(meist so lassen)</small><input name="prefix" value="${esc(settings.prefix)}" spellcheck="false"></label>
         <label class="check" data-css="align-self:end"><input type="checkbox" name="tls"${settings.tls ? ' checked' : ''}> verschlüsselt (TLS)</label>
       </div>
-      <p class="muted small">In Home Assistant: <i>Einstellungen › Apps</i> (früher <i>Add-ons</i>) › <b>Mosquitto broker</b> installieren und starten, unter <i>` +
+      <p class="muted small">MQTT ist ein Meldedienst, über den Geräte Werte austauschen. In Home Assistant: <i>Einstellungen › Apps</i> (früher <i>Add-ons</i>)
+        › <b>Mosquitto broker</b> installieren und starten, unter <i>` +
         `Einstellungen › Personen › Benutzer</i> einen Benutzer z. B. „layerholm“ anlegen und hier eintragen. Die Sensoren erscheinen dann unter <i>` +
           `Geräte › MQTT › Layerholm</i>.</p>
-      <p class="muted small">Mit TLS verschlüsselt Layerholm die Verbindung, prüft aber das Zertifikat des Brokers nicht. Trag deshalb nur einen Broker in deinem Heimnetz ein.</p>
+      <p class="muted small">Mit TLS verschlüsselt Layerholm die Verbindung, prüft aber das Zertifikat des Servers nicht. Trag deshalb nur einen Server in deinem Heimnetz ein.</p>
     </div>`;
 }
 
@@ -153,10 +155,10 @@ function haRemainingFieldsHtml(settings) {
   const remainingHint = settings.rest_ready
     ? `Nutzt die Verbindung zu <b>${esc(settings.ha_url)}</b> (Einstellungen › Strom &amp; Steckdosen).`
     : '<span class="warn-txt">Erst unter ' +
-      '<a href="#settings?g=power&amp;f=pw-access">Einstellungen › Strom &amp; Steckdosen</a> die Adresse von Home Assistant und einen Token eintragen.</span>';
+      '<a href="#settings?g=power&amp;f=pw-access">Einstellungen › Strom &amp; Steckdosen</a> die Adresse von Home Assistant und einen Zugangsschlüssel (Token) eintragen.</span>';
   return `<div id="ha-rest"${settings.mode === 'rest' ? '' : ' hidden'}>
       <p class="small" data-css="margin-top:0">${remainingHint}</p>
-      <p class="muted small">Ohne Broker, aber die Sensoren (sensor.layerholm_…) gehören
+      <p class="muted small">Das geht ohne MQTT-Server. Die Sensoren (sensor.layerholm_…) gehören dann aber
         zu keinem Gerät und fehlen nach einem Neustart von Home Assistant, bis Layerholm das nächste Mal sendet.</p>
     </div>`;
 }

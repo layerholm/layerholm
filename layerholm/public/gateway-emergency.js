@@ -13,14 +13,14 @@
 const EMERGENCY_TEMPLATE = [
   'Hallo [Name],',
   '',
-  'in der Gast-Pforte von [Werkstatt] ist etwas passiert: [Was ist passiert?]',
+  'im Gast-Zugang von [Werkstatt] ist etwas passiert: [Was ist passiert?]',
   '',
   'Betroffen sind diese Daten: [Welche Daten sind betroffen?] Zeitraum: [seit wann, bis wann].',
   '',
-  'Das habe ich getan: Ich habe die Pforte gesperrt und alle Anmeldungen beendet. Die Ursache ist [behoben / noch in Prüfung].',
+  'Das habe ich getan: Ich habe den Gast-Zugang gesperrt und alle Anmeldungen beendet. Die Ursache ist [behoben / noch in Prüfung].',
   '',
   'Das solltest du tun:',
-  '1. Ändere dein Passwort in der Pforte, sobald sie wieder offen ist. Nutzt du dasselbe Passwort woanders, ändere es auch dort.',
+  '1. Ändere dein Passwort im Gast-Zugang, sobald er wieder offen ist. Nutzt du dasselbe Passwort woanders, ändere es auch dort.',
   '2. Nutzt du die Zwei-Faktor-Anmeldung, melde dich bei mir. Ich lade dich neu ein, dann richtest du sie neu ein.',
   '3. Sei vorsichtig bei Nachrichten, die angeblich von mir kommen. Frag im Zweifel bei mir nach.',
   '',
@@ -30,8 +30,8 @@ const EMERGENCY_TEMPLATE = [
 ].join('\n');
 
 /** Confirmation before locking */
-const EMERGENCY_QUESTION_LOCK = `<b>Pforte jetzt sperren?</b> Die Pforte meldet alle Gäste ab, offene Einladungen gelten nicht mehr, der Zugang von außen geht auf „aus“,
-  und die Pforte zeigt Gästen „Vorübergehend geschlossen“, auch im Heimnetz. Die App löscht nichts.`;
+const EMERGENCY_QUESTION_LOCK = `<b>Gast-Zugang jetzt sperren?</b> Der Gast-Zugang meldet alle Gäste ab, offene Einladungen gelten nicht mehr, der Zugang von außen geht auf „aus“,
+  und der Gast-Zugang zeigt Gästen „Vorübergehend geschlossen“, auch im Heimnetz. Die App löscht nichts.`;
 /** Confirmation before unlocking */
 const EMERGENCY_QUESTION_LIFT = `<b>Sperre aufheben?</b> Gäste können sich danach im Heimnetz wieder anmelden. Der Zugang von außen bleibt aus, bis du ihn oben neu wählst.
   Einladungen von vorher gelten nicht mehr, lade Gäste neu ein. Hebe die Sperre erst auf, wenn die Ursache behoben ist.`;
@@ -59,7 +59,7 @@ function emergencyTemplate() {
 function emergencyBlockedHtml(s) {
   const sinceText = s.since ? ` seit ${esc(emergencyTime(s.since))}` : '';
   const situation = s.hint ? `<p class="small" data-css="margin:6px 0 0" role="status">${esc(s.hint)}</p>` : '';
-  return `<div class="notice" role="status"><span class="pill empty">Pforte gesperrt</span>${sinceText}
+  return `<div class="notice" role="status"><span class="pill empty">Gast-Zugang gesperrt</span>${sinceText}
     <p class="small" data-css="margin:6px 0 0">Gäste sehen „Vorübergehend geschlossen“, auch im Heimnetz. Zugang von außen steht auf „aus“, offene Einladungen gelten nicht mehr.
     Schritte bei einer Datenpanne: Handbuch, Kapitel „Notfall: Datenpanne“.</p>${situation}
     <button type="button" class="btn" id="emergency-lift" data-css="margin-top:8px">Sperre aufheben</button><div id="emergency-question" aria-live="polite"></div></div>`;
@@ -69,9 +69,9 @@ function emergencyBlockedHtml(s) {
  * @returns {string} HTML
  */
 function emergencyOpenHtml() {
-  return `<p class="small" data-css="margin:0 0 6px">Bei einem Verdacht, dass Fremde in die Pforte gekommen sind oder ein Zugang gestohlen wurde:
+  return `<p class="small" data-css="margin:0 0 6px">Bei einem Verdacht, dass Fremde in den Gast-Zugang gekommen sind oder ein Zugang gestohlen wurde:
     sperren, dann in Ruhe klären. Schritte: Handbuch, Kapitel „Notfall: Datenpanne“.</p>
-    <button type="button" class="btn danger" id="emergency-lock">Pforte sperren</button><div id="emergency-question" aria-live="polite"></div>`;
+    <button type="button" class="btn danger" id="emergency-lock">Gast-Zugang sperren</button><div id="emergency-question" aria-live="polite"></div>`;
 }
 /**
  * Text template for guests with copy button.
@@ -134,7 +134,7 @@ function emergencyAsk(box, question, yes, los) {
 async function emergencySend(box, on) {
   const s = await api('POST', 'gateway/emergency', { locked: on, confirmed: true });
   await emergencyShow(box, s);
-  toast(on ? 'Pforte gesperrt' : 'Sperre aufgehoben');
+  toast(on ? 'Gast-Zugang gesperrt' : 'Sperre aufgehoben');
 }
 /**
  * Draw the area into the container and wire it up (only with feature “guest_gateway”, admin only).

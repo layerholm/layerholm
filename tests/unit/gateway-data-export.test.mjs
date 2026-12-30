@@ -150,7 +150,7 @@ test('a11b-4: unbekannte Felder, ein fremder Hinweis und Steuerzeichen fallen we
   assert.deepEqual(a.wishes[0].colors, [{ name: 'Rot', hex: '#ff0000' }]);
   assert.equal(a.login_log[0].address, '1.2.3.4', 'Gegenprobe: bekannte Daten bleiben');
   assert.equal(a.failed_attempts_counted, 3);
-  assert.match(a.notice, /die Pforte kennt nur einen Prüfwert davon/);
+  assert.match(a.notice, /der Gast-Zugang kennt nur einen Prüfwert davon/);
   assert.deepEqual(Object.keys(infoCheck('Unsinn')).includes('account'), true, 'auch Unsinn ergibt eine gültige Form');
 });
 
@@ -183,7 +183,7 @@ test('a11b-4: unbekannte Angaben der Pforte werden verworfen und im Hinweis gena
 });
 
 test('k11-9: Fotos liegen auch in der Pforte, Verantwortlicher nie leer, Hinweis nennt Protokolle', () => {
-  assert.deepEqual(placesFrom(true).photos, ['App', 'Gast-Pforte']);
+  assert.deepEqual(placesFrom(true).photos, ['App', 'Gast-Zugang']);
   assert.deepEqual(placesFrom(false).photos, ['App']);
   const db = new DatabaseSync(':memory:');
   db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, role TEXT, created_at TEXT); INSERT INTO users VALUES (7, 'Anna', 'guest', '2026-12-01');");
@@ -369,9 +369,9 @@ test('Löschfristen: gesendet wird nur bei Änderung, Ablehnung wird erst nach �
 
 test('Orte der Auskunft: mit Pforte beide Teile, ohne nur die App (Gegenprobe)', () => {
   assert.deepEqual(placesFrom(false).account, ['App']);
-  assert.deepEqual(placesFrom(true).account, ['App', 'Gast-Pforte']);
+  assert.deepEqual(placesFrom(true).account, ['App', 'Gast-Zugang']);
   assert.deepEqual(placesFrom(false).sessions, ['App']);
-  assert.deepEqual(placesFrom(true).sessions, ['Gast-Pforte']);
+  assert.deepEqual(placesFrom(true).sessions, ['Gast-Zugang']);
 });
 
 /**

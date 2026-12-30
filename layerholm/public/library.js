@@ -109,7 +109,7 @@ async function renderLibrary() {
  * @returns {string} HTML
  */
 function libraryJobNoticeHtml(job) {
-  return job && job.running ? `<div class="notice" data-css="margin-top:10px">⏳ ${esc(job.label)}: ${job.done} von ${job.total
+  return job && job.running ? `<div class="notice" data-css="margin-top:10px">${iconHtml('waiting')} ${esc(job.label)}: ${job.done} von ${job.total
     || '?'} … ${byRole('<a href="#settings?g=libset">Einstellungen › Modell-Bibliothek</a>', '')}</div>` : '';
 }
 /**
@@ -144,15 +144,28 @@ function libraryPageHtml(page, storage) {
       <select id="lib-sort" aria-label="Sortierung">${Object.entries(LIBRARY_SORT).map(([k, l]) => `<option value="${k}"${libraryUi.sort === k ? ' selected' :
         ''}>${l}</option>`).join(
         '')}</select>
-      <button type="button" class="btn${libraryUi.select ? ' primary' : ''}" id="lib-selmode">☑ ${libraryUi.select ? 'Auswahl beenden' : 'Auswählen'}</button></div>
+      <button type="button" class="btn${libraryUi.select ? ' primary' : ''}" id="lib-selmode">${iconHtml('checkbox')} ${libraryUi.select ? 'Auswahl beenden' :
+        'Auswählen'}</button></div>
     ${data.tags.length ? libraryTagChipsHtml(data.tags) : ''}
     ${page.subs.length && !libraryUi.q ? `<div class="lib-grid" data-css="margin-bottom:10px">${page.subs.map(librarySubfolderHtml).join('')}</div>` : ''}
     <div class="lib-grid" id="lib-grid"></div>
     <div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="lib-loadmore" hidden></button></div>
     <div id="lib-selbar"></div>
-    <p class="small muted" data-css="margin:12px 2px 0">Die Dateien liegen ${onWindows || (data.lib_path && !/[\\/]bibliothek$/.test(data.lib_path)) ? `in <code>${esc(
-      data.lib_path)}</code>` : 'im Datenordner unter <code>bibliothek</code>'} (🔗 = aus einem verknüpften Ordner, die Datei bleibt dort). Die nächtliche Datenbank-Sicherung ` +
-        `enthält sie nicht, das Umzugspaket schon.${byRole(' Ablageort und verknüpfte Ordner: <a href="#settings?g=libset">Einstellungen › Modell-Bibliothek</a>.', '')}</p>`;
+    ${libraryFootHtml(data, onWindows)}`;
+}
+/**
+ * Below the models: what the backup leaves out stays in sight, where the files lie is folded.
+ * @param {LibraryData} data
+ * @param {boolean} onWindows library is on Windows
+ * @returns {string} HTML
+ */
+function libraryFootHtml(data, onWindows) {
+  const own = onWindows || (data.lib_path && !/[\\/]bibliothek$/.test(data.lib_path));
+  return `<p class="small muted" data-css="margin:12px 2px 0">`
+    + `Die nächtliche Datenbank-Sicherung enthält die Modelle nicht, das Umzugspaket schon.</p>`
+    + foldHowtoHtml(`Die Dateien liegen ${own
+      ? `in <code>${esc(data.lib_path)}</code>` : 'im Datenordner unter <code>bibliothek</code>'} (${iconHtml('link')} = aus einem verknüpften
+      Ordner, die Datei bleibt dort).${byRole(' Ablageort und verknüpfte Ordner: <a href="#settings?g=libset">Einstellungen › Modell-Bibliothek</a>.', '')}`);
 }
 /**
  * Drop area for uploading, with collapsed details.
@@ -163,12 +176,12 @@ function libraryPageHtml(page, storage) {
  */
 function libraryDropHtml(data, cur, onWindows) {
   return `<div class="lib-drop card" id="lib-drop">
-      <b>📤 Dateien hierher ziehen</b> oder <label class="btn sm primary" data-css="margin-left:6px">` +
+      <b>${iconHtml('upload')} Dateien hierher ziehen</b> oder <label class="btn sm primary" data-css="margin-left:6px">` +
         `Dateien wählen<input type="file" id="lib-file" multiple accept="${LIBRARY_UPLOAD_ACCEPT}" hidden></label>${libraryIsPath(cur)
-          ? ` <span class="small muted">Ziel: <b>📁 ${esc(libraryFolderLabel(cur))}</b></span>` : ''}
+          ? ` <span class="small muted">Ziel: <b>${iconHtml('projects')} ${esc(libraryFolderLabel(cur))}</b></span>` : ''}
       <div id="lib-prog" class="small" data-css="margin-top:6px"></div>
       <!-- Einzelheiten zusammengeklappt, solange schon Modelle da sind – die Bibliothek selbst steht im Vordergrund -->
-      <details class="small muted lib-more"${data.count ? '' : ' open'}><summary>Dateiarten, Schlagworte, Netzlaufwerk-Ordner</summary>
+      <details class="small muted lib-more"${data.count ? '' : ' open'}><summary>Dateiarten, Schlagworte, Druckordner</summary>
         <div data-css="margin-top:6px">` +
           `STL, 3MF, OBJ (mit 3D-Ansicht), STEP, SCAD, F3D (nur aufbewahren). Schlagworte für alle: <input type="text" id="lib-tags" placeholder="z. B. halter, werkstatt" ` +
             `data-css="max-width:220px"></div>
@@ -183,9 +196,10 @@ function libraryDropHtml(data, cur, onWindows) {
  * @returns {string} HTML
  */
 function libraryInboxHtml(data, onWindows) {
-  if (onWindows) return `<div data-css="margin-top:6px">📂 Oder Dateien in den Ordner <b>${esc(data.lib_path)}</b> kopieren (oder in <b>${esc(
-    data.inbox_path)}</b>). Die App holt sie innerhalb einer Minute. Unterordner erscheinen hier als Ordner; die Nummern-Ordner 1, 2, 3 … verwaltet die App selbst.</div>`;
-  return `<div data-css="margin-top:6px">📂 Oder in den Ordner ${termsPrintFolderHtml(data.inbox)} legen (Unterordner erscheinen hier
+  if (onWindows) return `<div data-css="margin-top:6px">${iconHtml('upload')} Oder kopiere Dateien in diesen Ordner: ${foldPathHtml(data.lib_path)}
+    oder in diesen: ${foldPathHtml(data.inbox_path)} Die App holt sie innerhalb einer Minute.
+    Unterordner erscheinen hier als Ordner; die Nummern-Ordner 1, 2, 3 … verwaltet die App selbst.</div>`;
+  return `<div data-css="margin-top:6px">${iconHtml('upload')} Oder in den Ordner ${termsPrintFolderHtml(data.inbox)} legen (Unterordner erscheinen hier
     als Ordner). Die App holt sie innerhalb einer Minute.</div>`;
 }
 /**
@@ -197,7 +211,7 @@ function libraryInboxHtml(data, onWindows) {
 function libraryFolderChipsHtml(data, cur) {
   return `<div class="chips wrap" data-css="margin:12px 0 4px">
       <button type="button" class="chip${cur === '' ? ' on' : ''}" data-lfold="">Alle <small>${data.count}</small></button>
-      ${data.new ? `<button type="button" class="chip${cur === '__new' ? ' on' : ''}" data-lfold="__new">✨ Neu <small>${data.new}</small></button>` : ''}
+      ${data.new ? `<button type="button" class="chip${cur === '__new' ? ' on' : ''}" data-lfold="__new">Neu <small>${data.new}</small></button>` : ''}
       ${data.folders.length ? `<button type="button" class="chip${cur === '__none' ? ' on' : ''}" data-lfold="__none">Ohne Ordner</button>` : ''}
       <button type="button" class="chip" id="lib-newfolder">＋ ${libraryIsPath(cur) ? 'Unterordner' : 'Ordner'}</button>
     </div>`;
@@ -210,7 +224,7 @@ function libraryFolderChipsHtml(data, cur) {
 function libraryCrumbsHtml(cur) {
   const crumbs = cur.split('/').map((seg, i, a) => ({ name: seg, path: a.slice(0, i + 1).join('/') }));
   const crumbHtml = (c, i) => ` › ${i === crumbs.length - 1 ? `<b>${esc(c.name)}</b>` : `<a data-lfold="${esc(c.path)}">${esc(c.name)}</a>`}`;
-  return `<div class="lib-crumbs"><a data-lfold="">📁 Alle</a>${crumbs.map(crumbHtml).join('')}
+  return `<div class="lib-crumbs"><a data-lfold="">${iconHtml('projects')} Alle</a>${crumbs.map(crumbHtml).join('')}
       <span class="grow"></span><button type="button" class="btn sm" id="lib-renfolder">✎ Umbenennen</button><button type="button" class="btn sm" id="lib-delfolder">` +
         `Ordner löschen</button></div>`;
 }
@@ -220,7 +234,8 @@ function libraryCrumbsHtml(cur) {
  * @returns {string} HTML
  */
 function libraryTagChipsHtml(tags) {
-  return `<div class="chips wrap" data-css="margin-bottom:10px"><button type="button" class="chip${libraryUi.tag ? '' : ' on'}" data-ltag="">🏷 Alle</button>${tags.map((t) =>
+  return `<div class="chips wrap" data-css="margin-bottom:10px"><button type="button" class="chip${libraryUi.tag ? '' : ' on'}" data-ltag="">${iconHtml('labels')} Alle</button>${
+    tags.map((t) =>
     `<button type="button" class="chip${libraryUi.tag === t.t ? ' on' : ''}" data-ltag="${esc(t.t)}">${esc(t.t)} <small>${t.n}</small></button>`).join('')}</div>`;
 }
 /**
@@ -228,7 +243,8 @@ function libraryTagChipsHtml(tags) {
  * @param {LibraryFolder} fo
  * @returns {string} HTML
  */
-const librarySubfolderHtml = (fo) => `<div class="card lib-folder" data-lfold="${esc(fo.name)}"><span class="ic">📁</span><span data-css="min-width:0"><b>${esc(libraryLeaf(
+const librarySubfolderHtml = (fo) => `<div class="card lib-folder" data-lfold="${esc(fo.name)}"><span class="ic">${iconHtml('projects')}</span><span data-css="min-width:0"><b>${
+  esc(libraryLeaf(
   fo.name))}</b><span class="small muted">${libraryModelCount(fo.total)}</span></span></div>`;
 
 /**
@@ -301,10 +317,12 @@ function libraryEmptyText(page) {
 function libraryCardHtml(m, cur) {
   return `<div class="card lib-card${libraryUi.sel.has(m.id) ? ' sel' : ''}" data-lib="${m.id}">
       <div class="lib-thumb">${m.is_new ? '<span class="lib-new">NEU</span>' : ''}${m.linked
-        ? '<span class="lib-link" title="aus einem verknüpften Ordner">🔗</span>' : ''}${libraryCardThumbHtml(m)}</div>
+        ? '<span class="lib-link" title="aus einem verknüpften Ordner" role="img" aria-label="aus einem verknüpften Ordner">' + iconHtml('link') + '</span>' : ''}${
+          libraryCardThumbHtml(m)}</div>
       <div class="lib-body"><b title="${esc(m.name)}">${esc(m.name)}</b><div class="small muted">${esc(m.kind_label)} · ${fmtBytes(m.size)}${m.bbox ? ` · ${m.bbox.map((x) =>
         fmtNum(x, 0)).join('×')} mm` : ''}</div>
-        ${m.designer ? `<div class="small muted">von ${esc(m.designer)}</div>` : ''}${m.folder && cur !== m.folder ? `<div class="small muted">📁 ${esc(libraryFolderLabel(
+        ${m.designer ? `<div class="small muted">von ${esc(m.designer)}</div>` : ''}${m.folder && cur !== m.folder ? `<div class="small muted">${iconHtml('projects')} ${
+          esc(libraryFolderLabel(
           m.folder))}</div>` : ''}${m.tags.length ? `<div class="small muted">${m.tags.map(esc).join(', ')}</div>` : ''}</div>
       ${libraryUi.select ? `<span class="lib-check">${libraryUi.sel.has(m.id) ? '✓' : ''}</span>` : ''}</div>`;
 }
@@ -315,7 +333,7 @@ function libraryCardHtml(m, cur) {
  */
 function libraryCardThumbHtml(m) {
   if (m.thumb) return `<img src="/api/library/${m.id}/thumb?v=${encodeURIComponent(m.created_at)}" alt="" loading="lazy">`;
-  return m.kind === 'step' || m.kind === 'stp' ? '📐' : '🧊';
+  return iconHtml(m.kind === 'step' || m.kind === 'stp' ? 'scaling' : 'library');
 }
 /** Bar of the multi-selection @param {LibraryPage} page @returns {void} */
 function libraryDrawSelBar(page) {
@@ -325,10 +343,10 @@ function libraryDrawSelBar(page) {
   const disabled = n ? '' : ' disabled';
   const allSelected = page.shown.length && page.shown.every((m) => libraryUi.sel.has(m.id));
   bar.innerHTML = `<div class="lib-selbar"><b>${n} ausgewählt</b><button type="button" class="btn sm" data-sa="all">${allSelected ? 'Keine' : 'Alle'}</button>
-      <span class="grow"></span><button type="button" class="btn sm" data-sa="move"${disabled}>📁 Verschieben</button>` +
-        `<button type="button" class="btn sm" data-sa="tag"${disabled}>🏷 Schlagwort</button>
+      <span class="grow"></span><button type="button" class="btn sm" data-sa="move"${disabled}>${iconHtml('projects')} Verschieben</button>` +
+        `<button type="button" class="btn sm" data-sa="tag"${disabled}>${iconHtml('labels')} Schlagwort</button>
       <button type="button" class="btn sm" data-sa="seen"${disabled}>✓ Gesehen</button>` +
-        `<button type="button" class="btn sm danger" data-sa="delete"${disabled}>🗑 Löschen</button></div>`;
+        `<button type="button" class="btn sm danger" data-sa="delete"${disabled}>${iconHtml('trash')} Löschen</button></div>`;
   $$('[data-sa]', bar).forEach((b) => b.addEventListener('click', lockedClick(() => librarySelAction(page, b.dataset.sa))));
 }
 /**
@@ -657,7 +675,7 @@ async function librarySaveModel(model, f, form) {
  */
 function libraryModelBodyHtml(m, folders, meshable) {
   return `${libraryModelPreviewHtml(m, meshable)}
-      ${m.linked ? `<div class="info-box small" data-css="display:block;margin:6px 0">🔗 Aus einem verknüpften Ordner, die Datei bleibt dort:
+      ${m.linked ? `<div class="info-box small" data-css="display:block;margin:6px 0">${iconHtml('link')} Aus einem verknüpften Ordner, die Datei bleibt dort:
         <code data-css="word-break:break-all">${esc(
         m.ext_path)}</code></div>` : ''}
       <div class="small" data-css="margin:6px 0">${esc(m.kind_label)} · ${fmtBytes(m.size)}${m.bbox ? ` · <b>${m.bbox.map((x) => fmtNum(x, 1)).join(' × ')} mm</b>` : ''}${
@@ -687,7 +705,8 @@ function libraryModelPreviewHtml(m, meshable) {
  * @returns {string} HTML
  */
 function libraryModelOriginHtml(m) {
-  return `<div class="info-box small" data-css="display:block;margin-bottom:6px">${m.mw_profile_id ? '🌐 MakerWorld' : '👤 Herkunft'}${m.designer ? ` · von <b>${esc(
+  return `<div class="info-box small" data-css="display:block;margin-bottom:6px">${m.mw_profile_id ? iconHtml('globe') + ' MakerWorld' : iconHtml('customers') + ' Herkunft'}${
+    m.designer ? ` · von <b>${esc(
     m.designer)}</b>` : ''}${m.license ? ` · Lizenz: ${esc(m.license)}` : ''}${m.profile ? `<br>Profil: ${esc(m.profile)}` : ''}</div>`;
 }
 /**
@@ -696,7 +715,8 @@ function libraryModelOriginHtml(m) {
  * @returns {string} HTML
  */
 function libraryModelStatsHtml(st) {
-  return `<div class="info-box small" data-css="display:block">🗂 Im Druckarchiv: ${st.count}× gedruckt${st.count > 1 && st.count > (st.unrated || 0) ? ` (${Math.round((
+  return `<div class="info-box small" data-css="display:block">${iconHtml('drawers')} Im Druckarchiv: ${st.count}× gedruckt${st.count > 1 && st.count > (st.unrated || 0) ? ` (${
+    Math.round((
     st.ok / (st.count - (st.unrated || 0))) * 100)} % gut)` : ''}${st.unrated ? ` · ${st.unrated} noch nicht bewertet` : ''},
       zuletzt ${fmtDate(st.last)}${st.avg_g != null ? ` · Ø ${fmtNum(st.avg_g, 1)} g` : ''}${st.avg_cost != null ? ` · ${fmtEur(
       st.avg_cost)}` : ''}${st.avg_s ? ` · ${pagesFmtDur(st.avg_s)}` : ''}</div>`;
@@ -709,7 +729,7 @@ function libraryModelStatsHtml(st) {
  */
 function libraryModelFormHtml(m, folders) {
   return `<div class="form-grid">
-        ${m.is_new ? '<div class="info-box small" data-css="display:block;grid-column:1/-1">✨ <b>Neu</b>: Vergib Schlagworte und Ordner, dann <b>Speichern</b>. Danach ' +
+        ${m.is_new ? '<div class="info-box small" data-css="display:block;grid-column:1/-1"><b>Neu</b>: Vergib Schlagworte und Ordner, dann <b>Speichern</b>. Danach ' +
           'gilt das Modell nicht mehr als neu.</div>' : ''}
         <label class="field full">Name<input name="name" value="${esc(m.name)}"></label>
         <label class="field full">Ordner<select name="folder" id="lib-fsel">${libraryFolderOptions(folders, m.folder || '')}</select></label>
@@ -729,13 +749,14 @@ function libraryModelFormHtml(m, folders) {
  */
 function libraryModelButtonsHtml(m, meshable) {
   return `<div class="btn-row" data-css="flex-wrap:wrap;margin-top:6px">
-        <a class="btn sm" href="/api/library/${m.id}/file">⬇ Herunterladen</a>
-        ${m.sliced && feat('queue') ? '<button type="button" class="btn sm primary" id="lib-queue">📋 In die Warteschlange</button>' : ''}
-        ${m.sliced && queueAnySendOn() ? '<button type="button" class="btn sm" id="lib-send">📤 Direkt drucken …</button>' : ''}
-        <button type="button" class="btn sm" id="lib-share">📂 In den Druckordner</button>
+        <a class="btn sm" href="/api/library/${m.id}/file">${iconHtml('download')} Herunterladen</a>
+        ${m.sliced && feat('queue') ? '<button type="button" class="btn sm primary" id="lib-queue">' + iconHtml('queue') + ' In die Warteschlange</button>' : ''}
+        ${m.sliced && queueAnySendOn() ? '<button type="button" class="btn sm" id="lib-send">' + iconHtml('upload') + ' Direkt drucken …</button>' : ''}
+        <button type="button" class="btn sm" id="lib-share">${iconHtml('upload')} In den Druckordner</button>
         ${libraryModelSourceHtml(m)}
-        ${meshable ? '<button type="button" class="btn sm" id="lib-reset">↺ Ansicht</button><button type="button" class="btn sm" id="lib-thumb">🖼 Als Vorschaubild</button>' : ''}
-        ${feat('wishes') ? '<button type="button" class="btn sm" id="lib-wish">🙋 Wunsch</button>' : ''}
+        ${meshable ? '<button type="button" class="btn sm" id="lib-reset">↺ Ansicht</button><button type="button" class="btn sm" id="lib-thumb">' + iconHtml('image') +
+          ' Als Vorschaubild</button>' : ''}
+        ${feat('wishes') ? '<button type="button" class="btn sm" id="lib-wish">' + iconHtml('wishes') + ' Wunsch</button>' : ''}
       </div>`;
 }
 /**
@@ -744,10 +765,10 @@ function libraryModelButtonsHtml(m, meshable) {
  * @returns {string} HTML
  */
 function libraryModelSourceHtml(m) {
-  if (m.source_url) return `<a class="btn sm" href="${esc(m.source_url)}" target="_blank" rel="noopener">🔗 Quelle</a>`;
+  if (m.source_url) return `<a class="btn sm" href="${esc(m.source_url)}" target="_blank" rel="noopener">${iconHtml('link')} Quelle</a>`;
   if (!m.mw_profile_id) return '';
   return `<a class="btn sm" href="https://makerworld.com/de/search/models?keyword=${encodeURIComponent(
-    m.name)}" target="_blank" rel="noopener" title="Die Datei enthält keinen Link zur Modellseite. Suche nach dem Titel">🔎 Auf MakerWorld suchen</a>`;
+    m.name)}" target="_blank" rel="noopener" title="Die Datei enthält keinen Link zur Modellseite. Suche nach dem Titel">${iconHtml('search')} Auf MakerWorld suchen</a>`;
 }
 /** Wire up buttons and fields in the model window. @param {LibraryModel} m @param {HTMLDialogElement} dialog @returns {void} */
 function libraryWireModel(m, dialog) {

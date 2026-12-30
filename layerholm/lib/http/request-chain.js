@@ -37,6 +37,7 @@ import { isDevicesWay } from '../util/device-routes.js';
  * @property {(req: AppRequest, res: AppResponse, parts: string[]) => boolean} handleTrash trash
  * @property {(req: AppRequest, res: AppResponse) => any} handleSpoolBulk bulk change of the spools
  * @property {(req: AppRequest, res: AppResponse) => any} handleSpoolUndo step back of spool changes
+ * @property {(req: AppRequest, res: AppResponse) => any} handleLocationOrder own order of the storage locations
  * @property {(resource: string, method: string|undefined, id: number|null) => void} rejectBlockedDeletes blocked delete routes
  * @property {(req: AppRequest, res: AppResponse, parts: string[], url: URL, id: number) => Promise<boolean>} handleShopGroup shop groups
  * @property {(req: AppRequest, res: AppResponse, table: TableName, id: number|null, url: URL) => Promise<boolean>} handleTable generic CRUD
@@ -113,7 +114,7 @@ function auditChanges(core, req, res, parts, me) {
  */
 function createHandleApi(deps) {
   const { core, ai, handleTrash, handleSpoolBulk, handleSpoolUndo, rejectBlockedDeletes, handleShopGroup, handleTable, handlePurchaseRoutes, handleIncoming,
-    handleInfoRoutes } = deps;
+    handleInfoRoutes, handleLocationOrder } = deps;
   /**
    * Core interface /api/… (stock, goods receipt, incoming deliveries, trash …), after the AI and core modules (step 7.).
    * Sign-in, permissions and feature lock have already been checked here.
@@ -131,6 +132,7 @@ function createHandleApi(deps) {
     if (resource === 'trash' && handleTrash(req, res, parts)) return;
     if (resource === 'spools' && idStr === 'bulk' && req.method === 'POST' && !parts[2]) return handleSpoolBulk(req, res);
     if (resource === 'spools' && idStr === 'undo' && req.method === 'POST' && !parts[2]) return handleSpoolUndo(req, res);
+    if (resource === 'locations' && idStr === 'order' && req.method === 'POST' && !parts[2]) return handleLocationOrder(req, res);
     const id = idStr ? Number(idStr) : null;
     if (idStr && !Number.isInteger(id)) throw new HttpError(400, 'Ungültige ID');
     rejectBlockedDeletes(resource, req.method, id);

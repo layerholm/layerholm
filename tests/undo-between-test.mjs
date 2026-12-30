@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { ok, setFeatures, waitUntil } from './helpers.mjs';
 import { printWorld } from './print-world.mjs';
 
-const { calls, message, printer, s, call, inDb, spool, connect, LOG } = await printWorld({ NO_BOT: '' });
+const { calls, question, printer, s, call, inDb, spool, connect, LOG } = await printWorld({ NO_BOT: '' });
 /** @param {number} id */
 const stored = async (id) => (await call('GET', `spools/${id}`)).body;
 /** A change as the app sends it for "Rückgängig". @param {number} id @param {object} body */
@@ -19,7 +19,7 @@ async function printerBooks(file) {
   Object.assign(printer, { file, state: 'printing' });
   await waitUntil(() => jobs() > before, 40000);
   printer.state = 'complete';
-  const data = (await message(file.replace('.gcode', ''))).reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data;
+  const data = (await question(file.replace('.gcode', ''))).reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data;
   const update = { update_id: before + 1, callback_query: { id: `q${before}`, data, message: { message_id: 1, chat: { id: 42 } } } };
   fs.appendFileSync(`${LOG}.in`, `${JSON.stringify(update)}\n`);
   await waitUntil(() => calls().some((c) => c.method === 'answerCallbackQuery' && /Gebucht/.test(c.fields.text)), 30000);

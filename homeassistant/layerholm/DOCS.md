@@ -15,7 +15,7 @@ Layerholm wird privat und ohne Geschäftstätigkeit bereitgestellt: kostenlos, o
 
 Zwei Wege:
 
-- **Über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), Adresse `https://github.com/layerholm/layerholm` eintragen. Home Assistant holt ein fertiges Abbild von ghcr.io (Intel/AMD und ARM 64 Bit) und baut nichts. Dieser Weg ist noch nicht geprüft.
+- **Über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), Adresse `https://github.com/layerholm/layerholm` eintragen. Home Assistant holt ein fertiges Abbild von ghcr.io (Intel/AMD und ARM 64 Bit) und baut nichts. Dieser Weg lief in einer Test-VM (Intel/AMD), auf ARM ist er ungeprüft.
 - **Aus dem Paket** `layerholm-ha-addon.tar.gz`: Home Assistant baut das Add-on dann auf dem Gerät.
   1. Installiere das Add-on *Samba share* und starte es.
   2. Lade das Paket herunter, entpacke es am PC und kopiere den Ordner `layerholm` nach `\\<Home-Assistant-IP>\addons` (das ist `/addons/local`).
@@ -74,7 +74,7 @@ Statt einer IP-Adresse kannst du in Layerholm jede Steckdose eintragen, die Home
 4. **Übernehmen**, dann **Speichern**.
 5. Bei der Dose *Drucker* (oder dein AMS) wählen und wieder speichern.
 
-Ohne Messung steht „misst nicht“ statt Watt. Die App schaltet die Dose. Stromverlauf, Strom je Druck und Strom beim Trocknen fehlen dann, und die AMS-Dose erkennt die App nicht. Für die Druckkosten rechnet sie mit der Watt-Angabe des Druckers. Beim Leerlauf schaltet sie nur aus, wenn der Drucker seinen Zustand und die Düsentemperatur meldet.
+Ohne Messung steht „misst nicht“ statt Watt. Die App schaltet die Dose. Stromverlauf, Strom je Druck und Strom beim Trocknen fehlen dann, und die AMS-Dose erkennt die App nicht. Für die Druckkosten rechnet sie mit der Watt-Angabe des Druckers. Beim Leerlauf schaltet sie nur aus, wenn der Drucker seinen Zustand und alle Temperaturen meldet.
 
 ⚠ Tasmota, FRITZ!DECT und Home Assistant als Steckdose: Nicht an echtem Gerät geprüft. Automatisches Ausschalten nach Leerlauf: Nicht an echtem Gerät geprüft.
 
@@ -82,23 +82,23 @@ Ohne Messung steht „misst nicht“ statt Watt. Die App schaltet die Dose. Stro
 
 Unter *Einstellungen › Datensicherung & Export* lassen sich die Sicherungspakete mit einem Passwort verschlüsseln; die Kopie für die HA-Sicherung (`ha-backup.db`) ist dann mitverschlüsselt. Du bekommst einmal einen Wiederherstellungscode. **Passwort und Code weg = Sicherung weg.** Bewahre beides getrennt von Home Assistant auf.
 
-## Gast-Pforte
+## Gast-Zugang
 
-Die Gast-Pforte ist im Add-on enthalten und ab Werk aus. Gäste brauchen HTTPS, auch im eigenen WLAN (siehe „HTTPS-Proxy für die Gäste“ weiter unten). Die Pforte läuft als zweiter Prozess im selben Container, unter dem Benutzer `gateway` (früher `pforte`), mit eigenen Daten in `/data/gateway` (früher `/data/pforte`; der Start benennt den Ordner selbst um).
+Der Gast-Zugang ist im Add-on enthalten und ab Werk aus. Gäste brauchen HTTPS, auch im eigenen WLAN (siehe „HTTPS-Proxy für die Gäste“ weiter unten). Er läuft als zweiter Prozess im selben Container, unter dem Benutzer `gateway` (früher `pforte`), mit eigenen Daten in `/data/gateway` (früher `/data/pforte`; der Start benennt den Ordner selbst um).
 
-- **Gäste gibt es nur über die Pforte.**
+- **Gäste gibt es nur über den Gast-Zugang.**
 - **Einschalten:** Option `guest_gateway` auf der Konfigurationsseite. Früher hieß sie `gast_pforte`. Hattest du sie eingeschaltet, übernimmt das Add-on die Einstellung beim ersten Start nach dem Update selbst. Port 3101 bleibt zu, er gehört der App.
 - **Adresse für Gäste:** Die Anmeldeseite liegt unter `/guest`. Alte Links mit `/gast` funktionieren weiter.
-- **Watchdog einschalten.** Fällt die App aus, beendet der Container auch die Pforte. Der Supervisor startet das Add-on nur neu, wenn auf der Add-on-Seite der Schalter *Watchdog* an ist. Ab Werk ist er aus.
-- **Druckordner:** Ab Werk ist der Druckeingang `/share/layerholm` für alle beschreibbar (Modus 777). Das Samba-Add-on und der HA-Share schreiben als fremder Benutzer dort hinein. Mit eingeschalteter Pforte kann dann auch der Pforten-Prozess im Container dort schreiben. Schalte die Option `printfiles_private` („Druckordner privat“) ein, damit nur die App dort schreibt (Modus 770). Der Preis: Samba und der HA-Share kommen nicht mehr hinein, Druckdateien legst du dann über die App ab. Die Option sperrt den ganzen Druckordner, auch wenn die Pforte aus ist. Beim Start steht im Protokoll eine Warnung, solange der Pforten-Benutzer dort schreiben kann.
-- **Gäste zählen als außen.** Im Add-on kommen alle Gäste scheinbar von einer Adresse im Docker-Netz. Die Pforte behandelt darum jeden Gast als von außen: HTTPS-Pflicht und die strengeren Regeln gelten für alle. Netze, die als innen zählen, lassen sich im Add-on nicht eintragen.
-- **Kein Virenscanner im Add-on.** Das Add-on startet kein clamd und setzt `GATEWAY_CLAMD` nicht. Die Pforte scannt Uploads nicht sofort, die App prüft jede Datei danach selbst. Die Strenge für clamd (`GATEWAY_CLAMD_STRICT`) greift im Add-on darum nie.
-- **Sicherung:** Die Datenbank der Pforte steht per `backup_exclude` nicht in der Add-on-Sicherung. Vor dem Sichern legt `backup_pre` eine Kopie der App-Datenbank an (`ha-backup.db`, nur für die App lesbar), die Pforte kann sie nicht lesen. Hast du aus dem Paket installiert, enthält die Sicherung auch das Abbild des Add-ons. Nach dem Wiederherstellen baut die App die Pforte aus ihren eigenen Daten neu auf.
+- **Watchdog einschalten.** Fällt die App aus, beendet der Container auch den Gast-Zugang. Der Supervisor startet das Add-on nur neu, wenn auf der Add-on-Seite der Schalter *Watchdog* an ist. Ab Werk ist er aus.
+- **Druckordner:** Ab Werk ist der Druckeingang `/share/layerholm` für alle beschreibbar (Modus 777). Das Samba-Add-on und der HA-Share schreiben als fremder Benutzer dort hinein. Mit eingeschaltetem Gast-Zugang kann dann auch sein Prozess im Container dort schreiben. Schalte die Option `printfiles_private` („Druckordner privat“) ein, damit nur die App dort schreibt (Modus 770). Der Preis: Samba und der HA-Share kommen nicht mehr hinein, Druckdateien legst du dann über die App ab. Die Option sperrt den ganzen Druckordner, auch wenn der Gast-Zugang aus ist. Beim Start steht im Protokoll eine Warnung, solange der Benutzer `gateway` dort schreiben kann.
+- **Gäste zählen als außen.** Im Add-on kommen alle Gäste scheinbar von einer Adresse im Docker-Netz. Der Gast-Zugang behandelt darum jeden Gast als von außen: HTTPS-Pflicht und die strengeren Regeln gelten für alle. Netze, die als innen zählen, lassen sich im Add-on nicht eintragen.
+- **Kein Virenscanner im Add-on.** Das Add-on startet kein clamd und setzt `GATEWAY_CLAMD` nicht. Der Gast-Zugang scannt Uploads nicht sofort, die App prüft jede Datei danach selbst. Die Strenge für clamd (`GATEWAY_CLAMD_STRICT`) greift im Add-on darum nie.
+- **Sicherung:** Die Datenbank des Gast-Zugangs steht per `backup_exclude` nicht in der Add-on-Sicherung. Vor dem Sichern legt `backup_pre` eine Kopie der App-Datenbank an (`ha-backup.db`, nur für die App lesbar), der Gast-Zugang kann sie nicht lesen. Hast du aus dem Paket installiert, enthält die Sicherung auch das Abbild des Add-ons. Nach dem Wiederherstellen baut die App den Gast-Zugang aus ihren eigenen Daten neu auf.
 - **Stand:** An einer echten Installation mit echten Gästen nicht geprüft. Probiere es mit eigenen Testgästen aus.
 
 ### HTTPS-Proxy für die Gäste
 
-Ohne HTTPS-Proxy kommt kein Gast herein. Die Pforte macht selbst kein HTTPS. Du brauchst einen Proxy mit einem Zertifikat, zum Beispiel das Add-on *Nginx Proxy Manager*, und einen Namen, der auf deinen Anschluss zeigt. Am Router gibst du nur Port 443 auf den Proxy frei, nie 3100.
+Ohne HTTPS-Proxy kommt kein Gast herein. Der Gast-Zugang macht selbst kein HTTPS. Du brauchst einen Proxy mit einem Zertifikat, zum Beispiel das Add-on *Nginx Proxy Manager*, und einen Namen, der auf deinen Anschluss zeigt. Am Router gibst du nur Port 443 auf den Proxy frei, nie 3100.
 
 1. Schalte beim Add-on Layerholm die Option `guest_gateway` ein und starte es.
 2. Lege im Proxy einen Host für deine Gäste an, mit Zertifikat und erzwungenem HTTPS. Ziel:
@@ -106,10 +106,10 @@ Ohne HTTPS-Proxy kommt kein Gast herein. Die Pforte macht selbst kein HTTPS. Du 
    - **Proxy läuft auf einem anderen Gerät:** Gib im Netzwerk-Reiter den Port 3100 frei und trag als Ziel die IP von Home Assistant ein.
 3. Öffne im Browser einmal `https://<dein Name>/guest`.
 4. Öffne beim Add-on Layerholm das *Protokoll*. Dort steht: „Eine Anfrage mit Proxy-Kopfzeile kommt von …“. Die Adresse darin ist dein Proxy. Bei einem Add-on beginnt sie meist mit `172.30.33.`, bei einem anderen Gerät ist es dessen IP im Heimnetz.
-5. Trag genau diese Adresse auf der Konfigurationsseite bei `guest_proxy` ein und starte das Add-on neu. Im Protokoll steht dann „Pforte: HTTPS-Proxy eingetragen“.
+5. Trag genau diese Adresse auf der Konfigurationsseite bei `guest_proxy` ein und starte das Add-on neu. Im Protokoll steht dann „Gast-Zugang: HTTPS-Proxy eingetragen“.
 6. Trag in Layerholm unter *Mehr › Gäste* die Adresse mit `https://` ein, schalte *Zugang von außen* ein und tippe auf *Speichern*.
 
-Trag nur die Adresse deines Proxys ein. Wer unter einer eingetragenen Adresse bei der Pforte ankommt, darf ihr sagen, von wo er kommt und ob seine Verbindung verschlüsselt ist. Netze und Namen nimmt die Option darum nicht an, und `172.30.32.1` auch nicht: Unter dieser Adresse können Verbindungen vieler Geräte ankommen. Bei `172.30.32.1` im Protokoll leite den Proxy an den Hostnamen des Add-ons weiter.
+Trag nur die Adresse deines Proxys ein. Wer unter einer eingetragenen Adresse beim Gast-Zugang ankommt, darf ihm sagen, von wo er kommt und ob seine Verbindung verschlüsselt ist. Netze und Namen nimmt die Option darum nicht an, und `172.30.32.1` auch nicht: Unter dieser Adresse können Verbindungen vieler Geräte ankommen. Steht im Protokoll `172.30.32.1`, leite den Proxy an den Hostnamen des Add-ons weiter.
 
 Ein Add-on bekommt nach einem Neustart manchmal eine neue Adresse. Kommen Gäste dann nicht mehr herein, steht die neue im Protokoll. Trag sie ein. Geprüft an einem echten Home Assistant mit nachgestellten Proxy-Anfragen: Ein Gast mit eingetragener Adresse kommt herein, gefälschte Angaben werden abgewiesen. Mit einem echten Proxy-Add-on ist der Weg noch nicht geprüft.
 
@@ -117,7 +117,7 @@ Ein Add-on bekommt nach einem Neustart manchmal eine neue Adresse. Kommen Gäste
 
 Layerholm kann zusätzlich über HTTPS auf Port 8443 antworten. Schalte dafür auf der Konfigurationsseite die Option `https` ein und gib im Netzwerk-Reiter den Port 8443 frei. Das Zertifikat liest das Add-on aus dem Ordner `ssl`. Die Dateinamen stehen in `certfile` (ab Werk `fullchain.pem`) und `keyfile` (ab Werk `privkey.pem`). Ein erneuertes Zertifikat lädt die App alle zwölf Stunden neu.
 
-Die Option ist fürs Heimnetz. Gib Port 3000 und 8443 nie ins Internet frei. Im Add-on kommen Anfragen oft scheinbar aus dem Heimnetz, deshalb erkennt die App nicht sicher, dass sie von außen kommen. Von unterwegs erreichst du die App nur per VPN, Gäste kommen über die Gast-Pforte.
+Die Option ist fürs Heimnetz. Gib Port 3000 und 8443 nie ins Internet frei. Im Add-on kommen Anfragen oft scheinbar aus dem Heimnetz, deshalb erkennt die App nicht sicher, dass sie von außen kommen. Von unterwegs erreichst du die App nur per VPN, Gäste kommen über den Gast-Zugang.
 
 ## Sensoren in Home Assistant
 

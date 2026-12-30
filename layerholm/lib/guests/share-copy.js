@@ -1,13 +1,18 @@
 // Copies of a guest's file that the app itself put into the share of the print files: "put in share" of the library model
-// and the file fetched back from the printer. Deleting the guest removes such a copy only if its content equals a file of the
-// guest, it is a regular file (no link) and no record that stays still needs it. Entry: shareCopiesPlan(db, places, guest) →
-// call the returned function after the records of the guest are gone. The guest files are read before, they disappear with them.
+// and the file fetched back from the printer. Deleting the guest removes such a copy only if the app made it (noted when written; copies older
+// than these notes count as made by the app), its content equals a file of the guest, it is a regular file (no link) and no record that stays still
+// needs it. A file the owner puts into the share by hand stays. Entry: shareCopyNote(db, dir, result) after every copy, shareNotes(db) at start,
+// shareCopiesPlan(db, places, guest) → call the returned function after the records of the guest are gone. The guest files are read before.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { tableExists } from '../util/util.js';
+import { copyIntoShare } from '../core/write-failure.js';
+import { settingSet } from '../core/setting-save.js';
+import { jsonOr, tableExists } from '../util/util.js';
 
 const CHUNK_BYTES = 1 << 20;
+const NOTES_KEY = 'share_copies';
+const NOTES_MAX = 1000;
 
 /**
  * The guest's side of the comparison.
@@ -108,6 +113,73 @@ function stillNeeded(db, places, name, key) {
 }
 
 /**
+ * The notes: since when the app keeps them and two hashes per copy it wrote (content, name with content). Created at the first call.
+ * @param {import('../core/types.js').Db} db
+ * @returns {{ since: number, copies: string[] }}
+ */
+export function shareNotes(db) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(NOTES_KEY);
+  const kept = row ? jsonOr(String(row.value), null) : null;
+  if (Number.isFinite(kept?.since) && Array.isArray(kept.copies)) return kept;
+  const fresh = { since: Date.now(), copies: [] };
+  settingSet(db, NOTES_KEY, fresh);
+  return fresh;
+}
+
+/** The note of one copy: no file name in clear, it may name a guest. @param {string} key size and hash @param {string} name @returns {string} */
+const noteOf = (key, name) => `${key} ${createHash('sha256').update(`${name.toLowerCase()}\n${key}`).digest('hex')}`;
+
+/**
+ * Forget the notes about the guest's files, also of copies that left the share earlier. A copy that stays because a record needs it keeps its note.
+ * @param {import('../core/types.js').Db} db
+ * @param {Set<string|null>} keys size and hash of the guest's files
+ * @param {Set<string>} stay notes of copies that stay
+ * @returns {void}
+ */
+function notesForget(db, keys, stay) {
+  const notes = shareNotes(db);
+  settingSet(db, NOTES_KEY, { since: notes.since, copies: notes.copies.filter((note) => !keys.has(note.split(' ')[0]) || stay.has(note)) });
+}
+
+/**
+ * Remember that the app wrote this copy (a file that was there already is not its copy).
+ * @param {import('../core/types.js').Db} db
+ * @param {string} dir the share
+ * @param {{ file: string, present: boolean }} copy result of copyIntoShare
+ * @returns {void}
+ */
+export function shareCopyNote(db, dir, copy) {
+  const key = copy.present ? null : contentKey(path.join(dir, copy.file));
+  if (!key) return;
+  const notes = shareNotes(db);
+  settingSet(db, NOTES_KEY, { since: notes.since, copies: [...notes.copies, noteOf(key, copy.file)].slice(-NOTES_MAX) });
+}
+
+/**
+ * Did the app write this file? Noted, or older than the notes (then it cannot be told apart, as before).
+ * @param {{ since: number, copies: string[] }} notes
+ * @param {string} full
+ * @param {string} note
+ * @returns {boolean}
+ */
+function appMade(notes, full, note) {
+  const born = fs.statSync(full).birthtimeMs;
+  return notes.copies.includes(note) || (born > 0 && born < notes.since);
+}
+
+/**
+ * Put a file into the share and note it as a copy of the app.
+ * @param {import('../core/types.js').Db} db
+ * @param {Parameters<typeof copyIntoShare>} args source, share, name
+ * @returns {ReturnType<typeof copyIntoShare>}
+ */
+export function copyIntoShareNoted(db, ...args) {
+  const copy = copyIntoShare(...args);
+  shareCopyNote(db, args[1], copy);
+  return copy;
+}
+
+/**
  * Note the guest's files and the names their copies can have in the share.
  * @param {import('../core/types.js').Db} db
  * @param {import('./guest-workshop.js').Places} places
@@ -121,9 +193,13 @@ export function shareCopiesPlan(db, places, guest) {
   const keys = new Set(files.map((f) => contentKey(f.full)).filter(Boolean));
   const names = new Set([...files.map((f) => f.name), ...printedNames(db, guest.prints)].map((n) => path.basename(n)));
   return () => {
+    const notes = shareNotes(db), stay = new Set();
     for (const name of names) {
       const copy = path.join(dir, name), key = contentKey(copy);
-      if (key && keys.has(key) && !stillNeeded(db, places, name, key)) fs.rmSync(copy, { force: true });
+      if (!key || !keys.has(key) || !appMade(notes, copy, noteOf(key, name))) continue;
+      if (stillNeeded(db, places, name, key)) stay.add(noteOf(key, name));
+      else fs.rmSync(copy, { force: true });
     }
+    notesForget(db, keys, stay);
   };
 }

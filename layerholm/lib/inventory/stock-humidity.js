@@ -1,10 +1,11 @@
 // Humidity in storage: one humidity sensor from Home Assistant per storage location. Layerholm queries it regularly,
 // keeps a history and notifies when it gets too humid (filament absorbs water – replace the desiccant).
 import { haConnection, haReady } from '../power/ha-connection.js';
-import { jsonExplained, redirectRefused, REDIRECT_TEXT } from '../util/util.js';
+import { jsonExplained, redirectRefused, REDIRECT_TEXT, haNumber, haSaid } from '../util/util.js';
 import { readText, nowIso, strictNumber } from '../core/input-values.js';
 import { MS_PER_DAY as DAY_MS } from '../util/time-units.js';
 import { dryPlaceNames } from './drying-advice.js';
+import { TABLES } from '../db/tables.js';
 
 const MINUTE_MS = 60000;
 /** query all sensors this often */
@@ -60,7 +61,7 @@ export function createStockHumidity({ db, getSettings, HttpError, send, readBody
     try {
       const temperatureEntity = humidityEntity.replace(/humidity|feuchte|luftfeuchtigkeit/i, (x) => (/humidity/i.test(x) ? 'temperature' : 'temperatur'));
       const temperature = await haState(temperatureEntity);
-      return temperature.entity_id !== humidityState.entity_id && Number.isFinite(Number(temperature.state)) ? Number(temperature.state) : null;
+      return temperature.entity_id !== humidityState.entity_id ? haNumber(temperature.state) : null;
     } catch { return null; } // no temperature sensor: humidity alone is enough
   }
 
@@ -71,8 +72,8 @@ export function createStockHumidity({ db, getSettings, HttpError, send, readBody
    */
   async function readHumiditySensor(sensor) {
     const state = await haState(sensor.entity);
-    const rh = Number(state.state);
-    if (!Number.isFinite(rh)) throw new Error(`Sensor meldet „${state.state}“`);
+    const rh = haNumber(state.state);
+    if (rh === null) throw new Error(haSaid(state.state));
     const temp = await matchingTemperature(sensor.entity, state);
     humidityState.set(sensor.entity, { rh, temp, at: nowIso(), error: null });
     recordReading(sensor.row, rh, temp);
@@ -117,7 +118,7 @@ export function createStockHumidity({ db, getSettings, HttpError, send, readBody
 
   /** Storage locations to choose from; is_dry is what counts for the place (own statement or that of the place it lies in), 0 or 1. */
   function locationChoices() {
-    const rows = /** @type {any[]} */ (db.prepare('SELECT id, name, parent_id, is_dry FROM locations ORDER BY sort, sortkey(name)').all());
+    const rows = /** @type {any[]} */ (db.prepare(`SELECT id, name, parent_id, is_dry FROM locations ORDER BY ${TABLES.locations.order}`).all());
     const dry = dryPlaceNames(rows);
     return rows.map((l) => ({ name: l.name, is_dry: Number(dry.has(l.name)) }));
   }

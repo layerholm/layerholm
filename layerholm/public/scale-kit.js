@@ -278,7 +278,7 @@ async function scaleKitDownload(button) {
  * @returns {string} HTML
  */
 function scaleKitSettingsGroupHtml() {
-  const open = grpOpen('scale-kit', '🛠', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile und Firmware zum Herunterladen'); // without need: always visible
+  const open = grpOpen('scale-kit', 'balance', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile und Firmware zum Herunterladen'); // without need: always visible
   return `${open}<p class="muted small" data-css="margin-top:0">Du hast noch keine Waage? Hier stehen Bauanleitung, Stückliste und Kauflinks.
     Die Druckteile (3MF und STL), den Lötplan
     und die Firmware lädst du hier herunter.</p><a class="btn" href="#scale-kit">Waage selbst bauen öffnen</a>${grpClose}`;

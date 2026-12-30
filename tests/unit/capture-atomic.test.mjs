@@ -53,7 +53,7 @@ function capture(db, { wrap = (split) => split, jobEvent = () => {} } = {}) {
   const idle = () => {};
   const core = /** @type {any} */ ({ ...access, ctx: access, HttpError, db, DATA_DIR: tempDir('lh-capture-data-'), PRINTFILES_DIR: '.',
     round2: (n) => Math.round(n * 100) / 100,
-    today: () => '2026-12-24', safeName: (n) => n, effRemaining: (s) => s.remaining_g, spoolLabel: (s) => `${s.material} ${s.color}`,
+    today: () => '2026-12-24', safeName: (n) => n, effRemaining: (s) => s.remaining_g, spoolLabel: (s) => `${s.material} ${s.color}`, getSettings: () => ({}),
     computeCost: (p) => ({ rates: {}, items: p.items.map((i) => ({ ...i, cost: 0 })), material: 0, depreciation: 0, consumables: 0, power: 0, markup: 0, total: 0,
       energy_wh: null, grid_wh: null }) });
   createConsumptionLog(core);

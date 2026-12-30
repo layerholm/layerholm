@@ -8,7 +8,7 @@
 // The order of the elements follows the XML schema (CII D16B) – it is prescribed there.
 // Checked with the KoSIT validator (scenario "EN16931 (CII)") – change the output only together with a new check.
 // Long building blocks are joined via ${…} or + – the generated XML is identical character for character.
-import { round2, germanDay } from '../util/util.js';
+import { round2, germanDay, formatEuro } from '../util/util.js';
 
 const CII_GUIDELINE = 'urn:cen.eu:en16931:2017';
 const TYPE_CODE = { invoice: '380', cancellation: '381', credit_note: '381' };
@@ -185,9 +185,15 @@ function headerTax(d, cat, rate, exempt) {
 function paymentTerms(d, credit) {
   if (credit) return '<ram:SpecifiedTradePaymentTerms><ram:Description>Der Betrag wird verrechnet bzw. erstattet.</ram:Description></ram:SpecifiedTradePaymentTerms>';
   if (d.paid_on) return `<ram:SpecifiedTradePaymentTerms><ram:Description>Betrag erhalten am ${germanDay(d.paid_on)}.</ram:Description></ram:SpecifiedTradePaymentTerms>`;
-  return `<ram:SpecifiedTradePaymentTerms><ram:Description>Zahlbar bis ${germanDay(d.due_date)} ohne Abzug.</ram:Description>`
+  return `<ram:SpecifiedTradePaymentTerms><ram:Description>${dueText(d)}</ram:Description>`
     + `${d.due_date ? date('DueDateDateTime', d.due_date) : ''}</ram:SpecifiedTradePaymentTerms>`;
 }
+/** What is to be paid until when; names money that was received already. @param {any} d document @returns {string} */
+export const dueText = (d) => (d.prepaid
+  ? `Schon erhalten: ${formatEuro(d.prepaid)}. Noch ${formatEuro(round2(d.total - d.prepaid))} zahlbar bis ${germanDay(d.due_date)} ohne Abzug.`
+  : `Zahlbar bis ${germanDay(d.due_date)} ohne Abzug.`);
+/** Money received before the document was issued: all of it or a part. @param {any} d document @returns {number} */
+export const prepaidOf = (d) => (d.paid_on ? d.total : d.prepaid || 0);
 /**
  * Returns the totals.
  * @param {any} d document
@@ -196,9 +202,9 @@ function paymentTerms(d, credit) {
 const monetarySummation = (d) => '<ram:SpecifiedTradeSettlementHeaderMonetarySummation>'
   + `<ram:LineTotalAmount>${xmlAmount(d.net)}</ram:LineTotalAmount><ram:TaxBasisTotalAmount>${xmlAmount(d.net)}</ram:TaxBasisTotalAmount>`
   + `<ram:TaxTotalAmount currencyID="EUR">${xmlAmount(d.tax)}</ram:TaxTotalAmount><ram:GrandTotalAmount>${xmlAmount(d.total)}</ram:GrandTotalAmount>`
-  // already paid: the whole amount is prepaid, nothing is due (BR-CO-16, BR-CO-25)
-  + (d.paid_on ? `<ram:TotalPrepaidAmount>${xmlAmount(d.total)}</ram:TotalPrepaidAmount>` : '')
-  + `<ram:DuePayableAmount>${xmlAmount(d.paid_on ? 0 : d.total)}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>`;
+  // money received already is prepaid, only the rest is due (BR-CO-16, BR-CO-25)
+  + (prepaidOf(d) ? `<ram:TotalPrepaidAmount>${xmlAmount(prepaidOf(d))}</ram:TotalPrepaidAmount>` : '')
+  + `<ram:DuePayableAmount>${xmlAmount(d.total - prepaidOf(d))}</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation>`;
 /**
  * Returns the reference to the original invoice (empty without a reference)
  * @param {any} d document

@@ -26,7 +26,7 @@ const until = (ready) => waitUntil(() => edge.evalInPage(`(() => { try { return 
 /** What the area shows now. @returns {Promise<{ calls: number, n: number, label: string, off: boolean, image: number, text: string }>} */
 const area = () => edge.evalInPage(`(() => { const box = document.querySelector('.pr-cam'), b = box && box.querySelector('[data-prcam]'),
     i = document.querySelector('.lv-gfx > svg .pr-cam-pic image + image');
-  return { calls: window.__shots, n: document.querySelectorAll('[data-prcam]').length, label: b ? b.textContent : '', off: !!b && b.disabled,
+  return { calls: window.__shots, n: document.querySelectorAll('[data-prcam]').length, label: b ? b.textContent.trim() : '', off: !!b && b.disabled,
     image: i ? i.getBoundingClientRect().width : 0, text: box ? box.innerText : '' }; })()`);
 /** Picture of the page. @param {string} file @returns {Promise<void>} */
 const shotTo = async (file) => fs.writeFileSync(file, Buffer.from((await edge.dispatch('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -55,7 +55,7 @@ async function largeWindow(tag) {
 /** Tap, wait, image, count down, end. @param {string} tag @param {number} width @returns {Promise<void>} */
 async function imageComesAndGoes(tag, width) {
   let a = await area();
-  ok(a.n === 1 && a.label === '📷 Kamerabild' && !a.off && a.image === 0 && a.calls === 0,
+  ok(a.n === 1 && a.label === 'Kamerabild' && !a.off && a.image === 0 && a.calls === 0,
     `${tag}: Knopf ist da, von selbst wird kein Bild geholt (${JSON.stringify(a)})`);
   await tapTwice();
   a = await area();
@@ -76,7 +76,7 @@ async function imageComesAndGoes(tag, width) {
   await edge.evalInPage('window.__skip = 61000');
   await until("!document.querySelector('.pr-cam-pic')");
   a = await area();
-  ok(a.image === 0 && !a.off && a.label === '📷 Kamerabild' && a.calls === 1, `${tag}: nach einer Minute ist das Bild weg und der Knopf frei (${JSON.stringify(a)})`);
+  ok(a.image === 0 && !a.off && a.label === 'Kamerabild' && a.calls === 1, `${tag}: nach einer Minute ist das Bild weg und der Knopf frei (${JSON.stringify(a)})`);
 }
 /** An error is readable, locks shorter, and the next tap asks again. @param {string} tag @returns {Promise<void>} */
 async function errorLocks(tag) {

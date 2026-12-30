@@ -3,6 +3,7 @@
 import { qrMatrix } from '../util/qr.js';
 import { varietyWhere } from '../inventory/varieties.js';
 import { escHtml } from '../util/util.js';
+import { escapeAttribute } from '../core/input-values.js';
 import { qrLink } from '../util/qr-link.js';
 import { fontSize, fitText } from './label-sheet.js';
 
@@ -16,6 +17,8 @@ const QR_SIZE_MM = 27;
 const TEXT_X = 32.5;
 const TEXT_WIDTH_MM = 28.5;
 const DATE = /\d{2}\.\d{2}\.\d{4}/;
+/** Printer sticker: font sizes and line positions in mm */
+const PRINTER_STICKER = { size: { name: 5.2, model: 4.4, hint: 3.4 }, y: [7.5, 13, 20, 24.5] };
 
 /**
   * QR code as SVG rectangles (one per dark module), with a quiet zone.
@@ -52,7 +55,7 @@ function labelLines(lines, yPositions) {
  */
 function labelFrame({ url, colorHex, lines, yPositions }) {
   const qr = qrRects(url);
-  const colorStripe = colorHex ? `<rect x="29.5" y="2" width="1.6" height="25" fill="${escHtml(colorHex)}" stroke="#000" stroke-width="0.15"/>` : '';
+  const colorStripe = colorHex ? `<rect x="29.5" y="2" width="1.6" height="25" fill="${escapeAttribute(colorHex)}" stroke="#000" stroke-width="0.15"/>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="62mm" height="29mm" viewBox="0 0 62 29">
 <rect width="62" height="29" fill="#fff"/>
 <g transform="translate(1 1) scale(${QR_SIZE_MM / qr.size})" fill="#000" shape-rendering="crispEdges">${qr.rects}</g>
@@ -83,6 +86,23 @@ export function labelSvg(spool, base) {
     lines: [...head, [spool.color || '', 4.4, REGULAR], [dateLine, 3.4, REGULAR],
       [spool.cap_no ? `Deckel ${spool.cap_no}` : `Rolle ${spool.id}`, 3.4, REGULAR]],
     yPositions: split ? [6, 11.5, 16.5, 21.5, 26] : [7.5, 13, 19, 24.5],
+  });
+}
+
+/**
+ * Sticker for a printer with a QR code on /G<number>: the address holds nothing but the number, so a new name or a restored backup
+ * keeps it valid. No address or access code of the printer is in it.
+ * @param {{ id: number, name: string, model?: string|null }} printer
+ * @param {string} base address of Layerholm
+ * @returns {string} SVG
+ */
+export function printerLabelSvg(printer, base) {
+  const { name, model, hint } = PRINTER_STICKER.size;
+  return labelFrame({
+    url: qrLink(base, 'G', printer.id),
+    colorHex: null,
+    lines: [[printer.name, name, BOLD], [printer.model || '', model, REGULAR], ['Scannen öffnet', hint, REGULAR], ['diesen Drucker', hint, REGULAR]],
+    yPositions: PRINTER_STICKER.y,
   });
 }
 

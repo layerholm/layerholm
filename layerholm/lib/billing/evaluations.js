@@ -1,12 +1,13 @@
 // Core › evaluations: empty forecast, evaluations and year review (see lib/core/core.js).
-import { DEFAULT_SPOOL_G, round2, round3, jsonOr } from '../util/util.js';
+import { groupBy, DEFAULT_SPOOL_G, round2, round3, jsonOr } from '../util/util.js';
 import { USE_MIN_DAYS, usePerDay, useWindowSql } from '../inventory/use-rate.js';
 import { varietyGroupKey } from '../inventory/varieties.js';
 import { failedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
-import { consumptionCounts } from '../inventory/spool-booking.js';
+import { consumedSql, lostSql, shortfallLine, spoolFacts } from '../inventory/spool-facts.js';
 import { SECONDS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { GRAMS_PER_KG, WATT_PER_KW, COST_KINDS_SQL, costKinds } from '../printing/print-costs.js';
 import { periodCompute, periodCondition, periodBarsCondition } from '../util/period.js';
+import { projectStock } from '../inventory/project-stock.js';
 
 /**
  * What createEvaluations adds to the core (areas: see Core in lib/core/core.js).
@@ -28,8 +29,8 @@ import { periodCompute, periodCondition, periodBarsCondition } from '../util/per
 function insightsUsage(db, barPeriod, period) {
   const bars = periodBarsCondition(barPeriod, 'date'), range = periodCondition(period, 'u.date');
   const months = db.prepare(`SELECT substr(date,1,${barPeriod.dateChars}) AS month, ROUND(-SUM(delta_g)/1000.0, 3) AS kg FROM usage_log
-    WHERE ${consumptionCounts()} AND ${bars.sql} GROUP BY month ORDER BY month`).all(...bars.args);
-  const used = `FROM usage_log u JOIN spools s ON s.id = u.spool_id WHERE ${consumptionCounts('u.')} AND ${range.sql}`;
+    WHERE ${consumedSql(db)} AND ${bars.sql} GROUP BY month ORDER BY month`).all(...bars.args);
+  const used = `FROM usage_log u JOIN spool_facts s ON s.id = u.spool_id WHERE ${consumedSql(db, 'u.')} AND ${range.sql}`;
   const byMaterial = db.prepare(`SELECT COALESCE(s.material,'–') AS material, ROUND(-SUM(u.delta_g)/1000.0, 3) AS kg,
     ROUND(SUM(-u.delta_g * COALESCE(s.price,0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost ${used} GROUP BY namekey(s.material)
     ORDER BY kg DESC`).all(...range.args);
@@ -39,18 +40,36 @@ function insightsUsage(db, barPeriod, period) {
   return { months, byMaterial, byColor };
 }
 /**
+ * What the stocktakings could not find (booked out in the period), only if there is any: spools, grams and what they had cost.
+ * @param {import('../core/types.js').Db} db
+ * @param {Period} period
+ * @returns {{ spools: number, g: number, cost: number }|null}
+ */
+function insightsShortfall(db, period) {
+  spoolFacts(db);
+  const range = periodCondition(period, 'u.date');
+  const sum = db.prepare(`SELECT COUNT(DISTINCT u.spool_id) AS spools, ROUND(-SUM(u.delta_g), 1) AS g,
+    ROUND(SUM(-u.delta_g * COALESCE(s.price,0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost
+    FROM usage_log u LEFT JOIN spool_facts s ON s.id = u.spool_id WHERE u.delta_g < 0 AND ${shortfallLine('u.')} AND ${range.sql}`).get(...range.args);
+  return sum?.spools ? { spools: Number(sum.spools), g: Number(sum.g), cost: Number(sum.cost) } : null;
+}
+/**
  * The 8 most expensive projects by the cost of their prints (in the period).
  * @param {import('../core/types.js').Db} db
  * @param {Period|null} period only prints of this period; null = all
  * @returns {object[]}
  */
-function topProjectsList(db, period) {
-  const range = periodCondition(period, 'p.date');
-  return db.prepare(`SELECT pr.id, pr.name, pr.closed, COUNT(p.id) AS prints, ROUND(SUM(p.cost_total), 2) AS cost, COALESCE(SUM(p.grams), 0) AS grams,
-      COALESCE(SUM(p.duration_s), 0) AS s FROM projects pr JOIN prints p ON p.project_id = pr.id WHERE ${range.sql}
-    GROUP BY pr.id ORDER BY cost DESC, pr.closed, pr.created_at DESC, pr.id DESC LIMIT 8`).all(...range.args)
-    .map((p) => ({ id: p.id, name: p.name, closed: p.closed, prints: p.prints, cost: p.cost || 0, grams: round2(p.grams), hours: round2(p.s / SECONDS_PER_HOUR) }));
+function topProjectsList(db, period, settings) {
+  const range = periodCondition(period, 'p.date'), stock = projectStock(db, settings, period);
+  const rows = db.prepare(`SELECT pr.id, pr.name, pr.closed, COUNT(p.id) AS prints, SUM(p.cost_total) AS cost, COALESCE(SUM(p.grams), 0) AS grams,
+      COALESCE(SUM(p.duration_s), 0) AS s FROM projects pr LEFT JOIN prints p ON p.project_id = pr.id AND ${range.sql}
+    GROUP BY pr.id ORDER BY pr.closed, pr.created_at DESC, pr.id DESC`).all(...range.args);
+  return rows.filter((p) => p.prints || stock.get(Number(p.id))?.cost)
+    .map((p) => ({ id: p.id, name: p.name, closed: p.closed, prints: p.prints, cost: round2((Number(p.cost) || 0) + (stock.get(Number(p.id))?.cost || 0)),
+      grams: round2(p.grams), hours: round2(Number(p.s) / SECONDS_PER_HOUR) }))
+    .sort((a, b) => b.cost - a.cost).slice(0, TOP_PROJECTS);
 }
+const TOP_PROJECTS = 8;
 
 /**
  * Problems per hotend and print problem rates for the evaluation.
@@ -102,16 +121,17 @@ function createHotendProblems(deps) {
    * @returns {object}
    */
   function insightsFailures(period) {
+    spoolFacts(db);
     const range = periodCondition(period, 'p.date'), args = range.args;
     const failByMat = db.prepare(`SELECT s.material, ROUND(SUM(pi.grams),1) AS grams,
       ROUND(SUM(CASE WHEN ${ratedSql('p')} THEN pi.grams ELSE 0 END),1) AS rated_g,
       ROUND(SUM(CASE WHEN ${ratedSql('p')} THEN pi.grams * COALESCE(p.waste_pct, CASE WHEN p.success = 0 THEN 100 ELSE 0 END) / 100.0 ELSE 0 END),1) AS failed
-      FROM print_items pi JOIN prints p ON p.id = pi.print_id LEFT JOIN spools s ON s.id = pi.spool_id WHERE ${range.sql} GROUP BY s.material
+      FROM print_items pi JOIN prints p ON p.id = pi.print_id LEFT JOIN spool_facts s ON s.id = pi.spool_id WHERE ${range.sql} GROUP BY s.material
       ORDER BY grams DESC`).all(...args);
     const failByPlate = problemRates(db.prepare(`SELECT COALESCE(pl.name, 'ohne Platte') AS name, COUNT(*) AS n, SUM(p.success = 0 OR p.flawed = 1) AS bad
       FROM prints p LEFT JOIN plates pl ON pl.id = p.plate_id WHERE ${range.sql} AND ${ratedSql('p')} GROUP BY pl.id`).all(...args));
     const failMatReason = db.prepare(`SELECT COALESCE(s.material, '–') AS material, COALESCE(p.fail_reason, 'ohne Angabe') AS reason, COUNT(DISTINCT p.id) AS n
-      FROM prints p JOIN print_items pi ON pi.print_id = p.id LEFT JOIN spools s ON s.id = pi.spool_id
+      FROM prints p JOIN print_items pi ON pi.print_id = p.id LEFT JOIN spool_facts s ON s.id = pi.spool_id
       WHERE (p.success = 0 OR p.flawed = 1) AND ${ratedSql('p')} AND ${range.sql} GROUP BY namekey(s.material), reason ORDER BY n DESC LIMIT 12`).all(...args);
     return {
       fail_reasons: db.prepare(`SELECT COALESCE(fail_reason, 'ohne Angabe') AS reason, COUNT(*) AS n FROM prints p WHERE ${failedSql('p')} AND ${range.sql}
@@ -130,7 +150,7 @@ function createHotendProblems(deps) {
  * @returns {void}
  */
 export function createEvaluations(core) {
-  const { db, getRow, today, effRemaining, addDays, getSettings, ratesOverview, publicSettings } = core;
+  const { db, today, effRemaining, addDays, getSettings, ratesOverview, publicSettings } = core;
 
   // ---------- Empty forecast per spool: own consumption of the last 60 days ----------
   // Only from 20 g of consumption; period of at least 14 days (otherwise a single large print would be extrapolated).
@@ -140,7 +160,7 @@ export function createEvaluations(core) {
    */
   function spoolForecast() {
     const rows = db.prepare(`SELECT u.spool_id AS id, -SUM(u.delta_g) AS g, MIN(u.date) AS first FROM usage_log u JOIN spools s ON s.id = u.spool_id
-      WHERE ${consumptionCounts('u.')} AND ${useWindowSql('u.date')} AND s.status <> 'empty' GROUP BY u.spool_id`).all();
+      WHERE ${consumedSql(db, 'u.')} AND ${useWindowSql('u.date')} AND s.status <> 'empty' GROUP BY u.spool_id`).all();
     const out = /** @type {Record<number, { days: number, per_week_g: number, date: string }>} */ ({});
     const spools = new Map(db.prepare("SELECT * FROM spools WHERE status <> 'empty'").all().map((s) => [s.id, s]));
     for (const r of rows) {
@@ -167,13 +187,13 @@ export function createEvaluations(core) {
   function insightsReach() {
     const active = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").all();
     const used = db.prepare(`SELECT s.manufacturer, s.material, COALESCE(s.color,'') AS color, -SUM(u.delta_g) AS g, MIN(u.date) AS first FROM usage_log u
-      JOIN spools s ON s.id = u.spool_id WHERE ${consumptionCounts('u.')} AND s.is_sample IS NOT 1 AND ${useWindowSql('u.date')}
+      JOIN spool_facts s ON s.id = u.spool_id WHERE ${consumedSql(db, 'u.')} AND s.is_sample IS NOT 1 AND ${useWindowSql('u.date')}
       GROUP BY namekey(trim(s.manufacturer)), namekey(trim(s.material)), namekey(trim(COALESCE(s.color,'')))`).all();
     const firstLog = db.prepare('SELECT MIN(date) AS d FROM usage_log').get().d;
     const age = firstLog ? (Date.now() - Date.parse(firstLog)) / MS_PER_DAY : 0;
-    const reach = [];
+    const reach = [], byVariety = groupBy(active, varietyGroupKey);
     for (const u of age >= USE_MIN_DAYS ? used : []) {
-      const sp = active.filter((s) => varietyGroupKey(s) === varietyGroupKey(u)); // samples count neither as stock nor as consumption
+      const sp = byVariety.get(varietyGroupKey(u)) || []; // samples count neither as stock nor as consumption
       // unknown remainder counts as half a spool
       const rem = sp.reduce((sum, s) => sum + (effRemaining(s) ?? (s.weight_g || DEFAULT_SPOOL_G) / 2), 0);
       const perDay = usePerDay(u.g, u.first);
@@ -225,8 +245,8 @@ export function createEvaluations(core) {
       AND warranty_until >= ? ORDER BY warranty_until LIMIT 12`).all(today());
     const fails = insightsFailures(period);
     return {
-      use_by_material: usage.byMaterial, use_by_color: usage.byColor, top_projects: topProjectsList(db, period),
-      months: usage.months, reach: reach.slice(0, 10), usage_since: firstLog, prints: insightsPrints(period),
+      use_by_material: usage.byMaterial, use_by_color: usage.byColor, top_projects: topProjectsList(db, period, getSettings()),
+      shortfall: insightsShortfall(db, period || barPeriod), months: usage.months, reach: reach.slice(0, 10), usage_since: firstLog, prints: insightsPrints(period),
       fail_reasons: fails.fail_reasons, fail_by_material: fails.fail_by_material, fail_by_plate: fails.fail_by_plate, fail_by_hotend: fails.fail_by_hotend,
       fail_mat_reason: fails.fail_mat_reason, flawed: fails.flawed, warranties, rates: ratesOverview(), settings: st, period: period,
     };
@@ -297,11 +317,12 @@ export function createYearReview(core) {
    * @returns {{colors: object[], materials: object[]}}
    */
   function reviewFilament(from, to) {
+    spoolFacts(db);
     const colors = db.prepare(`SELECT s.color, s.color_hex, s.material, s.manufacturer, SUM(pi.grams) AS g
-      FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spools s ON s.id = pi.spool_id
+      FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id
       WHERE p.date BETWEEN ? AND ? GROUP BY namekey(COALESCE(s.color, '')), namekey(COALESCE(s.color_hex, '')) ORDER BY g DESC LIMIT 8`).all(from, to).map((r) => ({ ...r,
         g: Math.round(r.g) }));
-    const materials = db.prepare(`SELECT s.material, SUM(pi.grams) AS g FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spools s ON s.id = pi.spool_id
+    const materials = db.prepare(`SELECT s.material, SUM(pi.grams) AS g FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id
       WHERE p.date BETWEEN ? AND ? GROUP BY s.material ORDER BY g DESC LIMIT 8`).all(from, to).map((r) => ({ ...r, g: Math.round(r.g) }));
     return { colors, materials };
   }
@@ -331,7 +352,8 @@ export function createYearReview(core) {
    * @returns {object}
    */
   function reviewUpkeep(from, to) {
-    const bought = db.prepare('SELECT COALESCE(SUM(COALESCE(is_sample, 0) = 0), 0) AS n, COALESCE(SUM(price), 0) AS eur, COALESCE(SUM(weight_g), 0) AS g '
+    const bought = db.prepare('SELECT COALESCE(SUM(COALESCE(is_sample, 0) = 0), 0) AS n, COALESCE(SUM(price), 0) AS eur, '
+      + 'COALESCE(SUM(CASE WHEN COALESCE(is_sample, 0) = 0 THEN weight_g END), 0) AS g '
       + 'FROM spools WHERE purchase_date BETWEEN ? AND ?')
       .get(from, to);
     const dried = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(minutes), 0) AS min FROM dry_log WHERE date BETWEEN ? AND ?').get(from, to);
@@ -339,7 +361,8 @@ export function createYearReview(core) {
     try { maint = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(cost), 0) AS cost FROM maint_log WHERE done_at BETWEEN ? AND ?').get(from,
       to); } catch { /* table missing (maintenance never used) – then 0 */ }
     return { bought: { n: bought.n, eur: round2(bought.eur), kg: round3(bought.g / GRAMS_PER_KG) },
-      emptied: db.prepare('SELECT COUNT(*) AS n FROM spools WHERE emptied_at BETWEEN ? AND ? AND COALESCE(is_sample, 0) = 0').get(from, to).n,
+      emptied: db.prepare('SELECT COUNT(*) AS n FROM spools WHERE emptied_at BETWEEN ? AND ? AND COALESCE(is_sample, 0) = 0 '
+        + `AND NOT ${lostSql()}`).get(from, to).n,
       dried: { n: dried.n, hours: round2(dried.min / 60) }, maint: { n: maint.n, cost: round2(maint.cost) } };
   }
   /**
@@ -365,7 +388,7 @@ export function createYearReview(core) {
       power: round2(P.power), ...costKinds(P), kwh: round2(P.wh / WATT_PER_KW), sold: P.sold,
       months: reviewMonths(from, to), colors, materials, designs: reviewDesigns(from, to), printers: rec.printers, longest: rec.longest, heaviest: rec.heaviest,
         fails: rec.fails, busiest: rec.busiest,
-      bought: upkeep.bought, emptied: upkeep.emptied, dried: upkeep.dried, maint: upkeep.maint };
+      bought: upkeep.bought, emptied: upkeep.emptied, dried: upkeep.dried, maint: upkeep.maint, waste: core.wasteOfDays?.(from, to) };
   }
 
   Object.assign(core, /** @satisfies {CoreYearReview} */ ({ yearReview }));

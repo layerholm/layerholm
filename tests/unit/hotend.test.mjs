@@ -11,6 +11,7 @@ import { zipFiles } from '../../layerholm/lib/util/zip.js';
 import { toolPlaces, liveNozzles, hotendSuggestion, SIDE_NAMES } from '../../layerholm/lib/printers/hotend-slot.js';
 import { spoolLabel } from '../../layerholm/lib/util/util.js';
 import { HttpError } from '../../layerholm/lib/http/http-error.js';
+import { putAway } from '../../layerholm/lib/printers/hotend-place.js';
 import { createHotendDetection, replacedHotends, reportedHotends } from '../../layerholm/lib/printers/hotend-detection.js';
 
 // ---------- hotend page ----------
@@ -42,7 +43,7 @@ test('Regression Prüflauf 3 (F3-7): Datei nutzt rechts, nur links ist ein Hoten
 function coreForTest(model, live = null) {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare('UPDATE printers SET model = ?').run(model);
+  db.prepare("INSERT INTO printers (name, model) VALUES ('P1S', ?)").run(model);
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const runtimes = new Map(live ? [[pid, { conn: { live: () => live, raw: () => ({}) } }]] : []);
   const core = {
@@ -201,7 +202,7 @@ const REASON = [[0, sn(100)], [1, sn(101)], [16, sn(116)], [18, sn(118)], [19, s
 function layout(h) {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare("UPDATE printers SET model = 'H2C'").run();
+  db.prepare("INSERT INTO printers (name, model) VALUES ('H2C', 'H2C')").run();
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const id = Number(db.prepare("INSERT INTO hotends (name, size, status, serial, printer_id, tool_slot, changer, slot_compartment) VALUES ('Alt', 0.4, 'installed', ?, ?, ?, ?, ?)")
     .run(h.serial, pid, h.tool_slot, h.changer, h.compartment).lastInsertRowid);
@@ -269,10 +270,21 @@ function fall(answer) {
   return t;
 }
 
+test('a nozzle without printer taken out of the only printer is stored with it; with two printers it stays without', () => {
+  for (const second of [false, true]) {
+    const t = layout({ serial: sn(1), tool_slot: 0, changer: 0, compartment: null });
+    if (second) t.db.prepare("INSERT INTO printers (name, active) VALUES ('Two', 1)").run();
+    t.db.prepare('UPDATE hotends SET printer_id = NULL').run();
+    putAway(t.db, t.lineText(), 'stock');
+    assert.deepEqual([t.lineText().status, t.lineText().printer_id], ['stock', second ? null : t.pid]);
+    t.db.close();
+  }
+});
+
 test('Antworten: Ins Lager / Defekt / Entsorgt setzen Status und leeren den Platz; Später verschiebt ohne neue Frage', () => {
-  const stock = fall('stock').lineText();
+  const stored = fall('stock'), stock = stored.lineText();
   assert.deepEqual([stock.status, stock.printer_id, stock.tool_slot, stock.changer, stock.slot_compartment, stock.missing, stock.retired_at],
-    ['stock', null, null, 0, null, null, null]);
+    ['stock', stored.pid, null, 0, null, null, null], 'the nozzle stays with its printer');
   const broken = fall('defective');
   const d = broken.lineText();
   assert.deepEqual([d.status, d.printer_id, d.tool_slot, d.missing], ['defective', broken.pid, null, null]);

@@ -30,7 +30,16 @@ try {
   // "from outside" with access switched off = block page (403); home network = normal response (200)
   const seenAs = async (base, headers) => ((await call(base, 'GET', 'auth/state', undefined, headers)).s === 403 ? 'outside' : 'home');
   ok(await seenAs(local, outside) === 'outside', 'Proxy auf demselben Rechner: X-Forwarded-For zählt (von außen erkannt)');
-  ok(await seenAs(lan, outside) === 'home', 'fremdes Gerät ohne Eintrag: X-Forwarded-For wird ignoriert');
+  ok(await seenAs(lan, outside) === 'outside', 'Proxy auf einem anderen Gerät ohne Eintrag: Internet bleibt Internet');
+  ok(await seenAs(lan, { 'x-forwarded-for': '8.8.8.8:51234' }) === 'outside', 'dasselbe mit Port an der Adresse');
+  ok(await seenAs(lan, { 'x-forwarded-for': '[2003:db8::1]:443' }) === 'outside', 'dasselbe mit IPv6 und Port');
+  ok(await seenAs(lan, { 'x-forwarded-for': '192.168.178.50' }) === 'home', 'derselbe Proxy, Gerät aus dem Heimnetz: Heimnetz');
+  ok(await seenAs(lan, { 'x-forwarded-for': 'unknown' }) === 'home', 'keine Adresse im Kopf: zählt nicht');
+  const page = await fetch(`${lan}/`, { headers: { ...outside, 'x-forwarded-proto': 'https' } });
+  ok(page.status === 403 && /Reverse-Proxy/.test(await page.text()), 'die Seite nennt den fehlenden Eintrag');
+  await call(local, 'PUT', 'auth/external', { enabled: true });
+  ok(await seenAs(lan, { ...outside, 'x-forwarded-proto': 'https' }) === 'outside', 'auch bei eingeschaltetem Zugriff von außen erst nach dem Eintrag');
+  await call(local, 'PUT', 'auth/external', { enabled: false });
   ok((await call(local, 'PUT', 'auth/external', { proxies: '8.8.8.8' })).s === 400, 'Proxy-Adresse aus dem Internet abgelehnt');
   ok((await call(local, 'PUT', 'auth/external', { proxies: 'nas.local' })).s === 400, 'Name statt IP abgelehnt');
   const saved = await call(local, 'PUT', 'auth/external', { proxies: `${lanIp}, ${lanIp}` });
@@ -40,7 +49,7 @@ try {
   const login = await call(lan, 'POST', 'auth/login', { name: 'admin', password: 'test-password-123' }, outside);
   ok(login.s === 403, `Anmeldung von außen bei ausgeschaltetem Zugriff abgelehnt (${login.s})`);
   await call(local, 'PUT', 'auth/external', { proxies: [] });
-  ok(await seenAs(lan, outside) === 'home', 'Eintrag entfernt: X-Forwarded-For wieder ignoriert');
+  ok(await seenAs(lan, outside) === 'outside', 'Eintrag entfernt: wieder abgewiesen');
 
   // body is not an object → 400 instead of a server error
   for (const body of [null, 5, 'text', [1]]) ok((await call(local, 'PUT', 'auth/external', body)).s === 400, `PUT auth/external mit ${JSON.stringify(body)} → 400`);

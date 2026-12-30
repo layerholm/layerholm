@@ -60,10 +60,10 @@ function receiptArchiveHintHtml(compact = false) {
     In Deutschland sind Rechnungen und Buchungsbelege in der Regel <b>8 Jahre</b>, Bücher, Aufzeichnungen und Jahresabschlüsse <b>10 Jahre</b> aufzubewahren,
     unverändert und jederzeit lesbar. Was genau für dich gilt, sagt dir deine Steuerberaterin oder dein Steuerberater.
     Layerholm hilft dabei (nächtliche Sicherung, Kopie auf NAS, Belegarchiv), ersetzt das aber nicht. Das ist keine Rechtsberatung.`;
-  if (compact) return `<details class="card card-pad small" data-css="margin:10px 0 8px"><summary>ℹ️ Aufbewahrung der Belege: deine
+  if (compact) return `<details class="card card-pad small" data-css="margin:10px 0 8px"><summary>Aufbewahrung der Belege: deine
     Verantwortung</summary><p data-css="margin:6px 0 0">${text}${feat('receipt_archive')
       ? '' : byRole(' Tipp: Funktion „Belegarchiv“ (Einstellungen › Funktionen) legt jeden Beleg zusätzlich als Datei auf dem NAS ab.', '')}</p></details>`;
-  return `<div class="card card-pad small" data-css="margin-bottom:8px">ℹ️ ${text}</div>`;
+  return `<div class="card card-pad small" data-css="margin-bottom:8px">${text}</div>`;
 }
 /** Readable time @param {string|null|undefined} iso @returns {string} */
 const receiptArchiveWhen = (iso) => fmtDateTime(iso);
@@ -178,7 +178,7 @@ function receiptArchiveFormHtml(o, admin) {
     <b class="small">Belege</b>
     <div class="form-grid">${receiptArchivePlanHtml('receipts', o.receipts, RECEIPT_ARCHIVE_RECEIPT_MODES)}</div>
     <p class="small" data-css="margin:4px 0 10px">${receiptArchiveReceiptsStatusHtml(st.receipts || {})} · ${esc(receiptArchiveNextText(o.receipts, o.next.receipts))}</p>
-    <b class="small">Kundendaten</b> <span class="muted small">Kunden, Aufträge mit Kunde und Rechnungsausgangsbuch als CSV nach
+    <b class="small">Kundendaten</b> <span class="muted small">Kunden, Projekte mit Kunde und Rechnungsausgangsbuch als CSV nach
       <code>Kundendaten\\Datum_Uhrzeit</code></span>
     <div class="form-grid">${receiptArchivePlanHtml('customers', o.customers, RECEIPT_ARCHIVE_CUSTOMERS_MODES)}</div>
     <p class="small" data-css="margin:4px 0 10px">${receiptArchiveCustomersStatusHtml(st.customers || {})} · ${esc(receiptArchiveNextText(o.customers, o.next.customers))}</p>

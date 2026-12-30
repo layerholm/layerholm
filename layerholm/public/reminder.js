@@ -1,6 +1,6 @@
 'use strict';
 /* Layerholm – dunning (feature dunning, server: lib/billing/dunning.js). Reminders page next to the invoices:
-   filters (level, status, year, search), overdue invoices with last and next level, sent reminders;
+   filters (level, status, year, search), overdue invoices with last and next level, earlier reminders;
    in an invoice's document window its reminders and the create-reminder button; creating a reminder (level, fee, deadline, text), then as
    PDF download or by email. Limits (days per level, fees, deadline) are set by the admin at the bottom. */
 // Prefix: dunning (reminder) – global names in this file are named dunning… or DUNNING_… (tools/global-names.mjs checks this)
@@ -36,8 +36,10 @@ const DUNNING_STATE_NAME = { open: 'offen', paid: 'bezahlt', done: 'erledigt' };
 const dunningUi = { level: '', status: '', year: '', q: '' };
 
 /** Reminders page: filters, overdue invoices (remind now), sent reminders and (admin) settings. @returns {Promise<void>} */
-async function renderDunnings() {
+async function renderDunnings(qs) {
   routerSetTitle('Mahnungen'); routerSetTopinfo('');
+  // link to one invoice (#dunnings?no=…): search for its number, without other filters
+  if (qs?.get('no')) Object.assign(dunningUi, { level: '', status: '', year: '', q: qs.get('no') });
   if (!feat('dunning')) {
     view.innerHTML = '<div class="empty">Das Mahnwesen ist ausgeschaltet.<br>' + `${featSwitchHtml('#settings?g=features&f=f_dunning')}</div>`;
     return;
@@ -111,9 +113,9 @@ async function dunningDrawLists(data) {
   const filtered = Object.values(dunningUi).some(Boolean);
   box.innerHTML = `<div class="section-title"><span>Jetzt mahnen</span></div>
     <p class="muted small" data-css="margin:0 2px 8px">Überfällige Rechnungen. <b>Fällig</b> heißt: Die nächste Stufe ist laut Einstellung dran (Tage
-      nach Fälligkeit bzw. nach der letzten Stufe).</p>
-    <div class="card">${overdue.map(dunningRowHtml).join('') || `<div class="empty">${filtered ? 'Keine Treffer.' : 'Keine überfälligen Rechnungen 🎉'}</div>`}</div>
-    <div class="section-title"><span>Verschickte Mahnungen</span><small class="muted">${sent.length}</small></div>
+      nach Fälligkeit bzw. nach der letzten Stufe).${overdue.some((x) => x.test) ? ' Testrechnungen stehen sofort hier, damit du das Mahnen ausprobieren kannst.' : ''}</p>
+    <div class="card">${overdue.map(dunningRowHtml).join('') || illustrationsEmptyHtml(filtered ? 'Keine Treffer.' : 'Keine überfälligen Rechnungen.')}</div>
+    <div class="section-title"><span>Bisherige Mahnungen</span><small class="muted">${sent.length}</small></div>
     <div class="card">${sent.map(dunningSentRowHtml).join('') || `<div class="empty">${filtered ? 'Keine Treffer.' : 'Noch keine Mahnungen.'}</div>`}</div>`;
   $$('[data-dun]', box).forEach((b) => b.addEventListener('click', () => dunningDialog(data, data.items.find((x) => x.id === Number(b.dataset.dun)))));
   // tap a sent reminder → invoice with payments, all reminders (PDF) and related documents
@@ -169,7 +171,7 @@ async function dunningInvoiceDraw(box, invoiceId, invoiceNo, after) {
  */
 function dunningInvoiceHtml(list, item) {
   const rows = list.map((m) => `<div class="item" data-css="padding:6px 10px"><span class="grow small">${esc(m.title)} · ${fmtDate(m.date)}${m.fee
-    ? ` · Gebühr ${fmtEur(m.fee)}` : ''}</span><button type="button" class="btn sm" data-dunpdf="${m.id}">⬇ PDF</button></div>`).join('');
+    ? ` · Gebühr ${fmtEur(m.fee)}` : ''}</span><button type="button" class="btn sm" data-dunpdf="${m.id}">${iconHtml('download')} PDF</button></div>`).join('');
   const later = item && !item.next_due ? '<small class="muted">laut Einstellung noch nicht dran</small>' : '';
   const button = item && item.next_level ? `<div class="btn-row" data-css="margin-top:6px"><button type="button" class="btn sm${item.next_due
     ? ' primary' : ''}" id="dun-create" data-leave>⚠ ${esc(item.next_title)} erstellen</button>${later}</div>` : '';
@@ -183,7 +185,7 @@ function dunningInvoiceHtml(list, item) {
  */
 function dunningRowHtml(x) {
   const last = x.last ? `zuletzt: ${esc(x.last.title || '')} am ${fmtDate(x.last.date)}` : 'noch nicht gemahnt';
-  const next = !x.next_level ? '<span class="pill">alle Stufen verschickt</span>'
+  const next = !x.next_level ? '<span class="pill">alle Stufen erstellt</span>'
     : `<span class="pill${x.next_due ? ' warn' : ''}">${x.next_due ? 'fällig: ' : 'später: '}${esc(x.next_title)}</span>`;
   return `<button class="item pick" data-dun="${x.id}"><span class="grow"><b>${esc(x.no)}</b>${x.test
     ? ' <span class="pill warn">Test</span>' : ''}${x.sample ? ' <span class="pill warn">Beispiel</span>' : ''} · ${esc(x.customer || 'ohne Kunde')}
@@ -259,6 +261,10 @@ function dunningDialogBodyHtml(data, item, level) {
  * @returns {string} HTML (empty if the level is already due)
  */
 function dunningEarlyHintHtml(item) {
+  if (item.test && item.due_date >= today()) {
+    return `<div class="notice warn">⚠ Diese Rechnung ist noch nicht fällig (fällig am ${fmtDate(item.due_date)}). Zum Ausprobieren kannst du trotzdem mahnen.
+      Die neue Frist zählt ab der Fälligkeit.</div>`;
+  }
   if (!item.next_level || item.next_due || !item.next_wait_days) return '';
   const since = item.last ? `der letzten Mahnung (${esc(item.last.title || 'Mahnung')})` : 'der Fälligkeit';
   return `<div class="notice warn">⚠ Seit ${since} sind erst <b>${item.next_waited ?? 0} von ${item.next_wait_days} ${plural(item.next_wait_days, 'Tag', 'Tagen')}</b> vergangen,
@@ -312,8 +318,8 @@ function dunningDoneDialog(dunning, item) {
     title: `${dunning.title} zu ${item.no}`, submitLabel: 'Fertig', cancelLabel: 'Schließen', onSubmit() {},
     body: `<p class="small" data-css="margin-top:0">Offener Betrag ${fmtEur(dunning.total_due)}${dunning.fees_due ? ` (davon Mahngebühr ${fmtEur(
       dunning.fees_due)})` : ''}, zahlbar bis ${fmtDate(dunning.pay_until)}.</p>
-      <div class="btn-row"><button type="button" class="btn" id="dun-pdf">⬇ PDF</button>${feat('email')
-        ? '<button type="button" class="btn primary" id="dun-mail">✉ Per E-Mail</button>' : ''}</div>`,
+      <div class="btn-row"><button type="button" class="btn" id="dun-pdf">${iconHtml('download')} PDF</button>${feat('email')
+        ? '<button type="button" class="btn primary" id="dun-mail">' + iconHtml('mail') + ' Per E-Mail</button>' : ''}</div>`,
   });
   $('#dun-pdf').addEventListener('click', () => invoiceReceiptDownload(`invoices/reminder/${dunning.id}/pdf`, fileName));
   $('#dun-mail')?.addEventListener('click', () => {

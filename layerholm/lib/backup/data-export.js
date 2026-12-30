@@ -18,7 +18,7 @@ import { cutText } from '../../shared/cut-text.js';
 const BOOKKEEPING = 'demo_|test_project_state$|receipt_archive_files$|wish_traces$|'
   + 'gateway_(reset_links|wish_ref)$|spoolman_job_use$|';
 const SKIP = new RegExp('^(' + BOOKKEEPING + 'sqlite_|settings$|users?$|sessions?$|auth|api_keys?|tokens?|alert_state$|notify_queue$|power_log$|power_log_rev$'
-  + '|power_meter$|printfile_archived$|scale_log$|job_events$|spool_photos$|quote_photos$|label_map$|app_log|log$|trash$|ai_jobs$|lib_sources$|_)', 'i');
+  + '|power_price_log$|power_meter$|printfile_archived$|scale_log$|job_events$|spool_photos$|quote_photos$|label_map$|app_log|log$|trash$|ai_jobs$|lib_sources$|_)', 'i');
 // Columns with credentials (printers.code = Bambu access code / API key / password, login = user name on the printer)
 const SECRET_COL = /^(code|login|pass|pin)$|token|password|passwd|secret|access_code|pass_hash|totp|api_key|apikey/i;
 // Sheet names for known tables; their order is also the order of the sheets
@@ -31,14 +31,20 @@ const NICE = { spools: 'Rollen', prints: 'Drucke', print_items: 'Druck-Filamente
   accessory_stock: 'Zubehör-Bestand', overhead_contributions: 'Unkostenbeiträge' };
 // The other tables: a sheet only when they hold something. Every exported table has a German name here or above (tests/export-tables-test.mjs).
 const MORE_NAMES = { ai_alias: 'KI-Zuordnungen', dry_log: 'Trocknungen', dunnings: 'Mahnungen', empty_spool_log: 'Leerspulen-Verlauf', empty_spools: 'Leerspulen',
-  filament_profiles: 'Filament-Profile', gateway_block_pending: 'Pforte Sperren offen', gateway_delete_pending: 'Pforte Löschungen offen',
-  gateway_delete_times: 'Pforte Löschzeiten', gateway_deleted: 'Pforte gelöschte Wünsche', gateway_deletion: 'Pforte Löschaufträge',
-  gateway_deletion_log: 'Pforte Lösch-Protokoll', gateway_files: 'Pforte Dateien', gateway_guests: 'Pforte Gäste', gateway_inquiry_open: 'Pforte Auskünfte offen',
-  humidity_log: 'Luftfeuchte-Verlauf', incoming: 'Zulauf', invoice_logos: 'Rechnungs-Logos', invoice_numbers_issued: 'Vergebene Rechnungsnummern',
+  filament_profiles: 'Filament-Profile', gateway_block_pending: 'Gast-Zugang Sperren offen', gateway_delete_pending: 'Gast-Zugang Löschungen offen',
+  gateway_delete_times: 'Gast-Zugang Löschzeiten', gateway_deleted: 'Gast-Zugang gelöschte Wünsche',
+  gateway_deletion: 'Gast-Zugang Löschaufträge',
+  gateway_deletion_log: 'Gast-Zugang Lösch-Protokoll', gateway_files: 'Gast-Zugang Dateien', gateway_guests: 'Gast-Zugang Gäste',
+  gateway_inquiry_open: 'Gast-Zugang Auskünfte offen',
+  humidity_log: 'Luftfeuchte-Verlauf', incoming: 'Unterwegs', invoice_logos: 'Rechnungs-Logos', invoice_numbers_issued: 'Vergebene Rechnungsnummern',
   invoices: 'Rechnungen', label_prints: 'Gedruckte Etiketten', loc_sensors: 'Lagerort-Sensoren', maint_log: 'Wartungs-Verlauf', model_parts: 'Modell-Teile',
-  model_profiles: 'Modell-Profile', models: 'Modelle', nfc_tags: 'NFC-Chips', parts_log: 'Kleinteile-Verlauf', payments: 'Zahlungen',
-  planned_parts: 'Warteschlange Kleinteile', price_history: 'Preisverlauf', printer_jobs: 'Druckaufträge', purchase_receipt_devices: 'Kaufbelege Geräte',
-  purchase_receipt_docs: 'Kaufbelege', repair_log: 'Reparatur-Verlauf', repairs: 'Reparaturen', shop_groups: 'Shop-Gruppen', shop_links: 'Shop-Links',
+  model_profiles: 'Modell-Profile', models: 'Modelle', nfc_tags: 'NFC-Chips', own_kinds: 'Eigene Arten', parts_log: 'Kleinteile-Verlauf', payments: 'Zahlungen',
+  planned_parts: 'Warteschlange Kleinteile', price_history: 'Preisverlauf', print_products: 'Drucke für den Vorrat', printer_jobs: 'Drucke vom Drucker',
+  print_reprints: 'Nachdruck-Antworten', queue_ticks: 'Warteschlange abgehakt',
+  product_moves: 'Bestandsbuchungen', product_parts: 'Produkt-Teile', product_transfers: 'Umlagerungen fertiger Teile',
+  product_variants: 'Produkt-Varianten', products: 'Produkte', purchase_receipt_devices: 'Kaufbelege Geräte',
+  purchase_receipt_docs: 'Kaufbelege', project_slips: 'Auftragszettel', slip_steps: 'Auftragszettel-Schritte',
+  repair_log: 'Reparatur-Verlauf', repairs: 'Reparaturen', shop_groups: 'Shop-Gruppen', shop_links: 'Shop-Links',
   shop_shipping: 'Shop-Versandkosten', sort_codes: 'Sorten-Codes', sort_tags: 'Sorten-Chips', spool_tare: 'Leerspulen-Gewichte',
   spool_tare_size: 'Leerspulen-Gewichte je Größe', webhooks: 'Webhooks', wish_images: 'Wunsch-Fotos', wish_messages: 'Wunsch-Nachrichten', wish_parts: 'Wunsch-Teile' };
 // Excel allows at most 31 characters per sheet name; duplicate names are shortened to 28 and get "_<number>" appended
@@ -217,8 +223,23 @@ const readmeText = (day) => `Layerholm: alle Daten vom ${germanDay(day)}\r\n\r\n
   + 'csv/: dieselben Daten als CSV (Semikolon, UTF-8), für andere Programme.\r\n\r\n'
   + 'Nicht enthalten: Einstellungen mit Zugangsdaten, Benutzer und Passwörter, Fotos und Druckdateien.\r\n'
   + 'Zum Wiederherstellen ist die Datensicherung (Einstellungen › Datensicherung & Export) gedacht, nicht diese Datei.\r\n'
-  + 'Der Import der App liest diese CSV-Dateien nicht. Dafür gibt es unter „Export (Excel / CSV)“ die Knöpfe „Lager“, „Kosten“ und „Drucke“.\r\n'
+  + 'Der Import der App liest diese CSV-Dateien nicht. Dafür gibt es unter „Export (Excel / CSV)“ die Knöpfe „Lager“, „Ausgaben“ und „Drucke“.\r\n'
   + renamedText();
+
+/**
+ * Addresses may carry credentials. A camera address keeps everything but user, password and query; of a webhook only the server stays (the path
+ * is often the secret itself).
+ * @param {string} table
+ * @param {Record<string, any>} row changed in place
+ * @returns {void}
+ */
+export function addressWithoutSecrets(table, row) {
+  const column = table === 'printers' ? 'camera_url' : table === 'webhooks' ? 'url' : '';
+  if (!column || !row[column]) return;
+  const url = URL.canParse(row[column]) ? new URL(row[column]) : null;
+  if (!url?.host) row[column] = '';
+  else row[column] = table === 'webhooks' ? `${url.protocol}//${url.host}` : `${url.protocol}//${url.host}${url.pathname}`;
+}
 
 /**
  * Column names of a table without BLOB columns (photos and other bytes do not belong in the export) and without secrets.
@@ -276,6 +297,7 @@ export function createDataExport({ db, HttpError, featOn }) {
       if (!head.length) continue;
       const rows = db.prepare(`SELECT ${head.map((h) => `"${h}"`).join(', ')} FROM "${table}"`).all();
       if (table === 'incoming') for (const row of rows) row.draft = draftWithoutPhotos(row.draft);
+      for (const row of rows) addressWithoutSecrets(table, row);
       if (!rows.length && !NICE[table]) continue;
       sheets.push({ table, name: sheetName(table, usedNames), head, rows });
     }

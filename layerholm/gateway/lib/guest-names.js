@@ -76,16 +76,6 @@ export function dialectOf(req) {
 }
 
 /**
- * Used only by tests.
- * Does the request come from a guest page with English field names (dialect en or en2)?
- * @param {import('node:http').IncomingMessage} req
- * @returns {boolean}
- */
-export function isNewDialect(req) {
-  return dialectOf(req) !== '';
-}
-
-/**
  * Set how this request is answered: the answer of every sendJson goes through the translator of the dialect (res.syncAnswer, the same hook as the sync dialect).
  * New pages get the English names, a page from before the update gets the German names (and words) it was written for.
  * @param {import('node:http').IncomingMessage} req

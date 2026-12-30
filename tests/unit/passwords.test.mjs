@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { passwordRules, passwordDefects, passwordHasSequence } from '../../layerholm/shared/password.js';
-import { clientIp, isExternalIp, setTrustedProxies, createAuth } from '../../layerholm/lib/auth/auth.js';
+import { createAuth } from '../../layerholm/lib/auth/auth.js';
+import { clientIp, isExternalIp, setTrustedProxies } from '../../layerholm/lib/auth/outside.js';
 import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { HttpError } from '../../layerholm/lib/http/http-error.js';

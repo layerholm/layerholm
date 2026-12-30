@@ -30,7 +30,7 @@ await admin('POST', 'auth/setup', { name: 'chef', password: PW });
     db.close();
     const res = await call('GET', 'sales/year.csv?year=2026');
     const withCookie = res.status === 200 && typeof res.body === 'string' ? res.body : '';
-    ok(/Hotends & Düsen;Hotend 0,4 mm;-49,90/.test(withCookie), 'Hotend als Ausgabe −49,90');
+    ok(/Düsen & Hotends;Hotend 0,4 mm;-49,90/.test(withCookie), 'Hotend als Ausgabe −49,90');
     ok(/Druckplatten;PEI;-29,95/.test(withCookie), 'Druckplatte als Ausgabe −29,95');
     ok(/Versand;Versand Shop A;-4,99/.test(withCookie), 'nicht verteilter Versand als Ausgabe −4,99');
     ok(!/Shop B/.test(withCookie) && !/;Alt;/.test(withCookie), 'verteilter Versand und Vorjahres-Platte nicht gezählt');

@@ -151,7 +151,7 @@ function asset(files, name, repo) {
  * Read what is needed from the GitHub answer (releases/latest). Drafts, pre-releases and unreadable answers give null.
  * @param {unknown} answer
  * @param {string} repo project page
- * @returns {{ tag: string, url: string, setup: string, package: boolean, signed: boolean, sha256: string, published: string, notes: string[] }|null}
+ * @returns {{ tag: string, url: string, setup: string, setup_signed: boolean, package: boolean, signed: boolean, sha256: string, published: string, notes: string[] }|null}
  */
 export function releaseRead(answer, repo) {
   const a = /** @type {Record<string, any>|null} */ (answer && typeof answer === 'object' ? answer : null);
@@ -161,9 +161,10 @@ export function releaseRead(answer, repo) {
     ? a.html_url : `${repo}/releases/latest`;
   const files = Array.isArray(a.assets) ? a.assets : [];
   const setup = asset(files, /Setup\.exe$/i, repo), pack = asset(files, /^layerholm\.tar\.gz$/, repo);
-  // what the update helper needs to check the package
+  // what the update helper needs to check the package, on Windows the setup
   const signed = !!(pack && asset(files, /^layerholm-release\.txt$/, repo) && asset(files, /^layerholm-release\.txt\.sig$/, repo));
+  const setupSigned = !!(setup?.name === 'Layerholm-Setup.exe' && asset(files, /^layerholm-setup\.txt$/, repo) && asset(files, /^layerholm-setup\.txt\.sig$/, repo));
   const sha = /^sha256:([0-9a-f]{64})$/.exec(String((pack && pack.digest) || ''));
-  return { tag, url, setup: setup ? setup.browser_download_url : '', package: !!pack, signed, sha256: sha ? sha[1] : '',
+  return { tag, url, setup: setup ? setup.browser_download_url : '', setup_signed: setupSigned, package: !!pack, signed, sha256: sha ? sha[1] : '',
     published: versionsDate(String(a.published_at || '').slice(0, DATE_CHARS)) || '', notes: notesExtract(a.body) };
 }

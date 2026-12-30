@@ -13,7 +13,7 @@ const URLS = ['queue/fit', 'planned', 'planned?project_id=1', 'alerts', 'shoppin
   'prints?limit=20', 'expenses', 'projects', 'projects?fields=pick', 'customers', 'hotends', 'plates', 'locations', 'printers', 'sorts', 'sales/board',
   'sales/customers', 'invoices/open', 'invoices/ledger?year=2026', 'invoices/selection?project_id=1', 'library', 'accessories', 'maintenance', 'repairs',
   'parts', 'wishes', 'projectsummary', 'costs', 'insights?period=all', 'forecast', 'badges', 'glance', 'planned/parts-needs', 'planned/count',
-  'shopping/count', 'wishes/count', 'stats', 'prints/stats?year=2026'];
+  'shopping/count', 'wishes/count', 'stats', 'prints/stats?year=2026', 'waiting', 'waiting/count'];
 /** more reads on the larger set than this means: it grows with the entries */
 const SLACK = 3;
 const SMALL = { spools: 30, planned: 8, shopping: 8, projects: 4, expenses: 8, printers: 2, office: 6 };

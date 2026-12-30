@@ -81,6 +81,11 @@ function receiptRecipient({ HttpError, admin, test, wanted, own, known }) {
   if (!test && !admin && !known().has(to.toLowerCase())) throw new HttpError(403, 'Belege an andere Adressen als die des Kunden kann nur ein Admin verschicken');
   return to;
 }
+/** Note for the log: a document went to another address than the stored one of its customer. @returns {string} */
+function foreignMark(/** @type {any} */ db, /** @type {any} */ body, /** @type {string} */ to, /** @type {boolean} */ test) {
+  const foreign = !test && (body.invoice_id || body.dunning_id) && !storedRecipients(db, body).has(to.toLowerCase());
+  return foreign ? ' (nicht die gespeicherte Adresse des Kunden)' : '';
+}
 /**
  * Host and port of the request, checked (error 400).
  * @param {any} HttpError
@@ -118,6 +123,38 @@ function mailMarks(ctx, body, test) {
   return isSampleMail(ctx, body) ? { head: `${SAMPLE_MARK}\n\n`, start: 'BEISPIEL: ' } : { head: '', start: '' };
 }
 
+/**
+ * Stored customer addresses for the document (invoice, dunning notice or project/quote), lowercased. A document that exists decides alone:
+ * a project_id sent with it could be another customer's.
+ * @param {any} db
+ * @param {any} body request (invoice_id, dunning_id, project_id)
+ * @returns {Set<string>}
+ */
+function storedRecipients(db, body) {
+  const out = new Set();
+  /**
+  * Add the email address of a customer, if one is stored.
+  * @param {number|null|undefined} id customer
+   * @returns {void}
+   */
+  const addCustomer = (id) => {
+    const c = id ? db.prepare('SELECT email FROM customers WHERE id = ?').get(id) : null;
+    if (c && c.email) out.add(String(c.email).toLowerCase());
+  };
+  const dunning = body.dunning_id ? db.prepare('SELECT invoice_id FROM dunnings WHERE id = ?').get(Number(body.dunning_id)) : null;
+  const invoiceId = dunning ? dunning.invoice_id : Number(body.invoice_id) || null;
+  const inv = invoiceId ? db.prepare('SELECT customer_id, project_id, data FROM invoices WHERE id = ?').get(invoiceId) : null;
+  if (inv) {
+    addCustomer(inv.customer_id);
+    let d = null; try { d = JSON.parse(inv.data || 'null'); } catch { d = null; } // broken document data: only the customer master data
+    if (d && d.to && d.to.email) out.add(String(d.to.email).toLowerCase());
+  }
+  // an invoice without customer takes the customer of its own project, never of one the request names
+  const projectId = invoiceId ? inv && !inv.customer_id && inv.project_id : body.project_id;
+  const project = projectId ? db.prepare('SELECT customer_id FROM projects WHERE id = ?').get(Number(projectId)) : null;
+  if (project) addCustomer(project.customer_id);
+  return out;
+}
 /**
  * API routes for email (set up the mail server, test, send receipts) and custom extra fields.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -206,34 +243,6 @@ export function createMailRoutes(core) {
     return result;
   }
   /**
-   * Stored customer addresses for the document (invoice, dunning notice or project/quote), lowercased.
-   * @param {any} body request (invoice_id, dunning_id, project_id)
-   * @returns {Set<string>}
-   */
-  function knownRecipients(body) {
-    const out = new Set();
-    /**
-    * Add the email address of a customer, if one is stored.
-    * @param {number|null|undefined} id customer
-     * @returns {void}
-     */
-    const addCustomer = (id) => {
-      const c = id ? db.prepare('SELECT email FROM customers WHERE id = ?').get(id) : null;
-      if (c && c.email) out.add(String(c.email).toLowerCase());
-    };
-    const dunning = body.dunning_id ? db.prepare('SELECT invoice_id FROM dunnings WHERE id = ?').get(Number(body.dunning_id)) : null;
-    const invoiceId = dunning ? dunning.invoice_id : Number(body.invoice_id) || null;
-    const inv = invoiceId ? db.prepare('SELECT customer_id, data FROM invoices WHERE id = ?').get(invoiceId) : null;
-    if (inv) {
-      addCustomer(inv.customer_id);
-      let d = null; try { d = JSON.parse(inv.data || 'null'); } catch { d = null; } // broken document data: only the customer master data
-      if (d && d.to && d.to.email) out.add(String(d.to.email).toLowerCase());
-    }
-    const project = body.project_id ? db.prepare('SELECT customer_id FROM projects WHERE id = ?').get(Number(body.project_id)) : null;
-    if (project) addCustomer(project.customer_id);
-    return out;
-  }
-  /**
    * Recipient, label and attachments for a dunning notice, a document or a quote (quote PDF)
    * @param {JsonBody} body to, label, format, dunning_id | invoice_id | project_id (+ offer)
    * @returns {MailPartList}
@@ -280,7 +289,7 @@ export function createMailRoutes(core) {
     const parts = receiptMailParts(body), test = testActive(db);
     const { label, attachments } = parts;
     const to = receiptRecipient({ HttpError, admin: req.me.role === 'admin', test, wanted: parts.to, own: () => testRecipient(getSettings(), mailConfig().from),
-      known: () => knownRecipients(body) });
+      known: () => storedRecipients(db, body) });
     const rawHtml = String(body.html || '');
     if (rawHtml.length > MAIL_HTML_MAX_CHARS) throw new HttpError(413, 'Zu groß');
     const html = receiptMailHtml(rawHtml, body.text);
@@ -292,7 +301,9 @@ export function createMailRoutes(core) {
       await sendMail(mailConfig(), { to, subject, text, html: html || undefined,
         attachments, replyTo: EMAIL_RE.test(settings.biz_email || '') ? settings.biz_email : undefined });
     } catch (e) { throw mailHttpError(HttpError, e); }
-    logEvent('info', 'E-Mail', `${label} an ${to}${attachments.length ? ` (Anhang: ${attachments.map((x) => x.filename).join(', ')})` : ''}`, req.me.name);
+    const mark = foreignMark(db, body, to, test);
+    logEvent('info', 'E-Mail', `${label} an ${to}${mark}${
+      attachments.length ? ` (Anhang: ${attachments.map((x) => x.filename).join(', ')})` : ''}`, req.me.name);
     return { ok: true, to, attachments: attachments.map((x) => x.filename), xml: attachments.some((x) => /\.xml$/.test(x.filename)) };
   }
   /** /api/mail/… @param {ApiRoute} route @returns {Promise<boolean>} */

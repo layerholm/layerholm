@@ -1,6 +1,7 @@
 // An older Shelly says what it is, and the drying outlet: start, end, and a socket that does not answer at the end.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { createPowerSources } from '../../layerholm/lib/power/powersrc.js';
 import { createPowerDrying } from '../../layerholm/lib/power/power-drying.js';
 
@@ -15,7 +16,9 @@ test('a Shelly of the older generation: the message names the generation, no rea
 
 test('drying: consumption from the meter; a socket that does not answer at the end gives no number', () => {
   let reading = { wh: 100, w: 300 };
-  const drying = createPowerDrying(/** @type {any} */ ({ outlets: new Map(), keyOf: () => 'plug#0', fresh: () => reading }));
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  const drying = createPowerDrying(/** @type {any} */ ({ db, outlets: new Map(), keyOf: () => 'plug#0', fresh: () => reading }));
   drying.dryStart({ id: 0 }, { id: 5 }, 1);
   reading = { wh: 340, w: 0 };
   assert.equal(drying.dryEnd({ id: 0 }, 1), 240);

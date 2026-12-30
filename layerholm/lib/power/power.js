@@ -6,6 +6,7 @@
 import { ageMs, monoMs } from '../util/clock.js';
 import { createPowerSources, multiCh, relayName } from './powersrc.js';
 import { errorText } from '../util/util.js';
+import { emptyRecords } from '../printers/empty-record.js';
 import { routeHandler } from '../http/routes-helper.js';
 import { readPowerConfig, createPowerAssignment } from './power-assignment.js';
 import { ASK_OUTLET_ROLE, forgetOutletQuestion } from './outlet-owner.js';
@@ -104,7 +105,8 @@ function createPowerRoutes(ctx, parts) {
    */
   function printerRoles(map) {
     const all = db.prepare('SELECT id, name, active FROM printers ORDER BY id').all();
-    const list = all.filter((p) => p.active || Object.values(map).includes(roleOf(p.id))).map((p) => ({ id: p.id, name: p.name, role: roleOf(p.id) }));
+    const empty = emptyRecords(db), used = Object.values(map);
+    const list = all.filter((p) => (p.active && !empty.has(p.id)) || used.includes(roleOf(p.id))).map((p) => ({ id: p.id, name: p.name, role: roleOf(p.id) }));
     const gone = Object.values(map).filter((role) => /^printer:\d+$/.test(role) && !all.some((p) => roleOf(p.id) === role));
     return [...list, ...gone.map((role) => ({ id: Number(role.split(':')[1]), name: 'im Papierkorb oder gelöscht', role }))];
   }
@@ -200,7 +202,7 @@ function createPowerRoutes(ctx, parts) {
  */
 export function createPower(deps) {
   const ctx = powerContext(deps);
-  const { db, HttpError, getRow, readBody, reply, pv, mainPrinterId, roleOf, allLastAms, getAssist, psrc, outlets, stripErr, powerConfig, fresh, keyOf } = ctx;
+  const { db, HttpError, getRow, pv, mainPrinterId, roleOf, psrc, outlets, stripErr, powerConfig, fresh, keyOf } = ctx;
   const search = createStripsSearch(ctx);
   const assignment = createPowerAssignment(ctx, search);
   const scanCheck = createScanCheck({ HttpError, expand: (l) => psrc.expand(l), splitSources: assignment.splitSources });

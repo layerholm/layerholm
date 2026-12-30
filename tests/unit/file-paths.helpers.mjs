@@ -138,7 +138,7 @@ export function pagePaths(folder) {
 }
 
 /** Paths that are written while the program runs or by the build, so they need not be in the tree */
-const MADE_LATER = [/(^|\/)VERSION$/, /^data(\/|$)/, /^installation\.json$/];
+const MADE_LATER = [/(^|\/)VERSION$/, /^data(\/|$)/, /^installation\.json$/, /^\.\.\/update-state$/];
 /** Look-ups with a second choice: the clone keeps the scale files next to the program folder, the packages inside it */
 const SECOND_CHOICE = [/^\.\.\/scale$/, /^scale-kit$/];
 

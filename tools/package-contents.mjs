@@ -32,11 +32,12 @@ export const APP_FILES = ['server.js', 'package.json', 'LICENSE', 'THIRD-PARTY.m
 export const APP_FOLDER = ['public', 'lib', 'ai', 'shared', 'legacy'];
 /** What each package adds (top level files only) */
 export const EXTRA = {
-  main: ['INSTALLATION.md', 'install.sh', 'Dockerfile', 'docker-compose.yml', 'docker-entrypoint.sh', 'docker-licenses.sh', '.dockerignore', 'docker-compose.https.yml',
+  main: ['INSTALLATION.md', 'OPERATION.md', 'LEGACY-NAMES.md',
+    'install.sh', 'Dockerfile', 'docker-compose.yml', 'docker-entrypoint.sh', 'docker-licenses.sh', '.dockerignore', 'docker-compose.https.yml',
     'Caddyfile.example', 'unraid-template.xml', 'https-setup.sh',
     'https-ddnss.sh', 'start-windows.cmd', 'start-windows.ps1', 'uninstall-windows.cmd', 'uninstall-windows.ps1'],
   homeassistant: ['docker-entrypoint.sh'],
-  windows: ['INSTALLATION.md'],
+  windows: ['INSTALLATION.md', 'OPERATION.md', 'LEGACY-NAMES.md'],
 };
 /** What a package adds as whole folders: the update helper only where install.sh can set it up; the license texts only where the Dockerfile is */
 export const EXTRA_FOLDER = { main: ['helper', 'licenses'], homeassistant: [], windows: [] };

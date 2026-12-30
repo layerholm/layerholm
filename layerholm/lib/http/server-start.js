@@ -1,15 +1,13 @@
-// Starting up the HTTP server: create the server, shutdown and safety net for errors, WebSocket, open the port, own HTTPS.
-// Entry points: createHttpServer(handleRequest) and the functions attachUpgrade, installProcessGuards, openPort, startHttps.
+// Starting up the HTTP server: create the server, shutdown and safety net for errors, WebSocket, open the port. The own HTTPS is in
+// lib/http/https-server.js.
+// Entry points: createHttpServer(handleRequest) and the functions attachUpgrade, installProcessGuards, openPort.
 // Called in this order by server.js, after the database, the modules and the request chain (lib/http/request-chain.js) are in place.
 import http from 'node:http';
-import https from 'node:https';
-import fs from 'node:fs';
 import net from 'node:net';
-import path from 'node:path';
-import { clientIp, isExternalIp, isTrustedProxyAddress } from '../auth/auth.js';
+import { comesFromOutside, isTrustedProxyAddress } from '../auth/outside.js';
 import { guardStalledSockets, limitPerAddress, WRITE_STALL_MS } from '../../shared/socket-guard.js';
 import { dataFolderState } from '../backup/docker-data.js';
-import { openWithRetry, portProblem } from '../../shared/port-open.js';
+import { openWithRetry } from '../../shared/port-open.js';
 import { errorText } from '../util/util.js';
 
 /** @typedef {import('../core/types.js').AppRequest} AppRequest Request */
@@ -18,21 +16,17 @@ import { errorText } from '../util/util.js';
 // Otherwise Node aborts every request including its body after 5 min - a migration package (up to 50 GB) over WLAN/VPN takes longer.
 // During a migration, its own idle timeout (lib/backup/migration.js) protects against slow trickling; against hanging headers
 // headersTimeout still applies (Node default 60 s).
-const REQUEST_TIMEOUT_MS = 6 * 3600 * 1000;
+export const REQUEST_TIMEOUT_MS = 6 * 3600 * 1000;
 /** Errors within this time (milliseconds) count towards the upper limit */
 const ERROR_WINDOW_MS = 60000;
 /** this many unexpected errors per time window, after that the service exits */
 const ERROR_AT_MOST = 20;
-/** Refresh of the certificates: every twelve hours */
-const CERTIFICATE_RELOAD_MS = 12 * 3600000;
 /** A connection that has not sent a single request byte after this long is closed (s12d2-1): without it empty connections stay open for ever. */
 const CONNECT_IDLE_MS = 30000;
 /** So many connections at once; more are refused. A home workshop needs a few dozen (browsers, printers, scale, camera streams). */
 const MAX_CONNECTIONS = 1024;
 /** At most so many connections from one address (s12d3-1). Proxies and the own machine are exempt; behind an unlisted proxy all clients share one address. */
 const MAX_PER_ADDRESS = 200;
-/** Port of the own HTTPS in the Home Assistant add-on when "https" is on there */
-const ADDON_HTTPS_PORT = 8443;
 
 /**
  * Close connections that never send a request, and cap the number of connections. Before the first request the timer is a plain idle
@@ -79,7 +73,7 @@ export function attachUpgrade({ server, core, hostAllowed }) {
     socket.on('error', () => {});
     // Spoolman WebSocket only under a known host name (DNS rebinding, see hostAllowed)
     try {
-      /** @type {AppRequest} */ (req).isExternal = isExternalIp(clientIp(req));
+      /** @type {AppRequest} */ (req).isExternal = comesFromOutside(req);
       if (!hostAllowed(/** @type {AppRequest} */ (req)) || !core.spoolmanApi.upgrade(req, socket)) socket.destroy();
     } catch { socket.destroy(); /* broken handshake: close the connection */ }
   });
@@ -165,52 +159,4 @@ export function openPort({ server, core, port, hosts, version, dbFile, dataDir }
     }
   };
   openWithRetry(server, { port, host }).then(opened, (e) => { console.error(`FEHLER: Layerholm startet nicht. ${errorText(e)}`); process.exit(1); });
-}
-
-/**
- * Settings for the own HTTPS: HTTPS_PORT + TLS_CERT + TLS_KEY (PEM files); in the Home Assistant add-on the options
- * "https", "certfile", "keyfile" (certificates from /ssl).
- * @param {NodeJS.ProcessEnv} env environment
- * @returns {{ port: number, cert: string, key: string }|null} null if no HTTPS is set up
- */
-function httpsConfig(env) {
-  let port = Number(env.HTTPS_PORT || 0), cert = env.TLS_CERT || '', key = env.TLS_KEY || '';
-  try {
-    const o = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
-    if (o && o.https) {
-      port = port || ADDON_HTTPS_PORT;
-      cert = cert || path.join('/ssl', o.certfile || 'fullchain.pem');
-      key = key || path.join('/ssl', o.keyfile || 'privkey.pem');
-    }
-  } catch { /* not Home Assistant */ }
-  return port && cert && key ? { port, cert, key } : null;
-}
-
-/**
- * Own HTTPS - for installations without a proxy in front (Home Assistant add-on, Windows, Docker): passes requests and WebSocket
- * on to the HTTP server and reloads renewed certificates (e.g. Let's Encrypt in Home Assistant) every twelve hours.
- * @param {object} deps
- * @param {import('node:http').Server} deps.server HTTP server that answers the requests
- * @param {string} deps.host address the server binds to
- * @param {NodeJS.ProcessEnv} [deps.env] environment (default: that of the process)
- * @returns {void}
- */
-export function startHttps({ server, host, env = process.env }) {
-  const cfg = httpsConfig(env);
-  if (!cfg) return;
-  try {
-    const opts = () => ({ cert: fs.readFileSync(cfg.cert), key: fs.readFileSync(cfg.key) });
-    const tls = https.createServer({ ...opts(), requestTimeout: REQUEST_TIMEOUT_MS }, (req, res) => server.emit('request', req, res));
-    guardIdleSockets(tls, { event: 'secureConnection' });
-    tls.on('upgrade', (req, socket, head) => server.emit('upgrade', req, socket, head));
-    // failed TLS handshakes (scanners, wrong protocol) are normal and no reason for messages
-    tls.on('tlsClientError', () => {});
-    // the app keeps running over HTTP; without this handler the safety net would only print a stack
-    tls.on('error', (e) => console.error(`HTTPS nicht gestartet. ${portProblem(e, { port: cfg.port, host, portName: 'HTTPS_PORT', hostName: 'HOST' })}`));
-    tls.listen(cfg.port, host, () => console.log(`HTTPS auf Port ${cfg.port} (Zertifikat: ${cfg.cert})`));
-    // pick up renewed certificates (e.g. Let's Encrypt in Home Assistant)
-    setInterval(() => {
-      try { tls.setSecureContext(opts()); } catch (e) { console.error('HTTPS: Zertifikat nicht lesbar –', /** @type {Error} */ (e).message); }
-    }, CERTIFICATE_RELOAD_MS).unref();
-  } catch (e) { console.error(`HTTPS nicht gestartet: ${/** @type {Error} */ (e).message} (Zertifikat ${cfg.cert}, Schlüssel ${cfg.key})`); }
 }

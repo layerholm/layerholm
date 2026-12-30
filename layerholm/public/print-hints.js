@@ -14,7 +14,7 @@ const phintMayEdit = () => feat('print_hints') && !viewerOnly();
  */
 function phintLineHtml(it) {
   if (!feat('print_hints') || !it.hints || !it.hints.length) return '';
-  return `<div class="small muted" data-css="margin:2px 0">🔔 ${it.hints.map((h) => `bei ${h.pct} %: ${esc(h.text)}`).join(' · ')}</div>`;
+  return `<div class="small muted" data-css="margin:2px 0">${iconHtml('bell')} ${it.hints.map((h) => `bei ${h.pct} %: ${esc(h.text)}`).join(' · ')}</div>`;
 }
 /**
  * Button „Hinweise“ on an entry.
@@ -23,7 +23,8 @@ function phintLineHtml(it) {
  */
 function phintButtonHtml(it) {
   if (!phintMayEdit()) return '';
-  return `<button type="button" class="btn sm" data-qhints="${it.id}" title="Erinnerung bei einem Fortschritt, zum Beispiel Magnete einlegen">🔔 Hinweise</button>`;
+  return `<button type="button" class="btn sm" data-qhints="${it.id}" title="Erinnerung bei einem Fortschritt, zum Beispiel Magnete einlegen">${
+    iconHtml('bell')} Hinweise</button>`;
 }
 /**
  * Wire the hint buttons.

@@ -103,7 +103,7 @@ export function createInflow({ parseMoney, itemQuantity, db, cleanValue, getRow,
    */
   function deleteIncoming(id) {
     const row = mustExist(getRow('incoming', id), 'Nicht gefunden');
-    const trashId = trash.put('incoming', `Zulauf: ${row.shop || 'ohne Shop'} vom ${germanDate(row.date || '')}`, { incoming: [row] });
+    const trashId = trash.put('incoming', `Unterwegs:${row.shop || 'ohne Shop'} vom ${germanDate(row.date || '')}`, { incoming: [row] });
     db.prepare('DELETE FROM incoming WHERE id = ?').run(id);
     return trashId;
   }

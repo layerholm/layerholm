@@ -10,7 +10,7 @@ import { backupMonths } from '../../layerholm/lib/core/retention.js';
 import { createCommands } from '../../layerholm/gateway/lib/commands.js';
 import { legalTextsRead, LEGAL_MAX as GATEWAY_LEGAL_MAX } from '../../layerholm/gateway/lib/legal-texts.js';
 import { openDb } from '../../layerholm/gateway/lib/db.js';
-import { source, cut, guestPluralSource } from './browser-source.mjs';
+import { source, cut, guestHeadSource } from './browser-source.mjs';
 
 /** File of the gateway as text. @param {string} p @returns {string} */
 const gatewaySource = (p) => fs.readFileSync(new URL(`../../layerholm/gateway/public/${p}`, import.meta.url), 'utf8');
@@ -107,7 +107,7 @@ const text = (e) => [e.textContent, ...e.children.map(text)].join(' ');
 /** Load the privacy script of the gateway in a mock UI. @returns {any} */
 function privacyScript() {
   const ctx = vm.createContext({ document: { createElement: el } });
-  vm.runInContext(guestPluralSource(), ctx);
+  vm.runInContext(guestHeadSource(), ctx);
   vm.runInContext(`${gatewaySource('privacy-text.js')}\nthis.privacyFull = privacyFull; this.privacyFooter = privacyFooter; this.privacyWithFooter = privacyWithFooter;`, ctx);
   return ctx;
 }
@@ -117,15 +117,15 @@ test('Datenschutzhinweis der Pforte: IP 7 Tage, Löschliste, Sicherungen, Dienst
   const target = el('div');
   ctx.privacyFull(target, {});
   const t = text(target);
-  assert.match(t, /Schutz der Anmeldung\. Die Pforte löscht die volle Adresse nach 7 Tagen/);
-  assert.match(t, /Löschliste[\s\S]*nur eine Nummer und einen verschlüsselten Abdruck deines Namens/);
+  assert.match(t, /Schutz der Anmeldung\. Der Gast-Zugang löscht die volle Adresse nach 7 Tagen/);
+  assert.match(t, /Löschliste[\s\S]*nur eine Nummer und einen Prüfwert deines Namens/);
   assert.match(t, /Zurückspielen einer Sicherung holt gelöschte Gäste und ihre Daten nicht zurück/);
   assert.match(t, /Sicherungen bleiben bis zu rund 13 Monate, die Kopie auf dem NAS eingeschlossen/);
   assert.match(t, /Reverse-Proxy[\s\S]*DynDNS-Anbieter[\s\S]*nicht deine[\s\S]*Zertifizierungsstelle[\s\S]*Let's Encrypt[\s\S]*öffentlich protokolliert/);
   assert.match(t, /löscht die Werkstatt alles von dir: Konto, Sitzungen, Einladungen, alle Wünsche \(auch angenommene\) mit Nachrichten, Links, Antworten, /);
   assert.match(t, /Terminen und Abholung, Fotos, Dateien/);
-  assert.match(t, /Druckaufträge, die die Werkstatt schon gedruckt hat, bleiben in ihrer eigenen Übersicht ohne deinen Namen und ohne deine Dateien/);
-  assert.match(t, /noch nicht gedruckte Aufträge in der Warteschlange, Protokollzeilen mit deinem Namen/);
+  assert.match(t, /Was die Werkstatt schon gedruckt hat, bleibt in ihrer eigenen Übersicht ohne deinen Namen und ohne deine Dateien/);
+  assert.match(t, /noch nicht gedruckte Einträge in der Warteschlange, Protokollzeilen mit deinem Namen/);
   assert.match(t, /Steht dein Name auf einer Rechnung, bleibt er dort/);
   assert.match(t, /Meldungen, die sie schon verschickt hat[\s\S]*nicht zurückholen/);
   const withValue = el('div');
@@ -164,7 +164,7 @@ async function legalPage(path, answer) {
   const container = () => app;
   const document = { createElement: el, getElementById: container };
   const ctx = vm.createContext({ document, location: { pathname: path }, fetch: fetchStub, JSON, String, GUEST_DIALECT_HEADERS: {} });
-  vm.runInContext(gatewaySource('legal.js'), ctx);
+  vm.runInContext(guestHeadSource() + gatewaySource('legal.js'), ctx);
   await new Promise((r) => setTimeout(r, 10));
   return app.replacedFlag;
 }

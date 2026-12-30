@@ -45,11 +45,12 @@ const queueNozzleTxt = (n) => (n && !n.ok ? `Düse passt nicht: Datei ${queueMmT
  */
 const queueRerender = (hash) => { if (location.hash === hash) queueRender(); };
 /**
- * Color dot with material.
+ * Color dot with material and colour name.
  * @param {WsQueueFilament} f
  * @returns {string} HTML
  */
-const queueFilamentHtml = (f) => `<span class="q-fil"><i data-css="background:${cssCol(f.color || '#888')}"></i>${esc(f.type || '?')}</span>`;
+const queueFilamentHtml = (f) => `<span class="q-fil"><i data-css="background:${cssCol(f.color || '#888')}"></i>${
+  esc([f.type || '?', colorNameLike(f.color, state.spools || [])].filter(Boolean).join(' '))}</span>`;
 /**
  * All filaments of an entry that are used to a notable degree.
  * @param {WsQueueItem} it
@@ -89,7 +90,11 @@ async function queueRender(root) {
   const { partNeeds, filamentNeeds } = await queueLoadNeeds();
   if (isPage) routerSetTopinfo(queue.length ? `${queue.length} geplant` : '');
   await pointerFree();
-  target.innerHTML = queueHtml(queue, partNeeds, filamentNeeds);
+  target.innerHTML = `<div data-np-box></div><div data-reprint-box></div><div data-tl-box></div>${queueHtml(queue, partNeeds, filamentNeeds)}`;
+  const drawnAt = location.hash;
+  timelineMount($('[data-tl-box]', target), target);
+  nextPrintMount($('[data-np-box]', target), { after: () => queueRerender(drawnAt) });
+  void reprintMount(target, () => queueRerender(location.hash));
   if (routerPrintCounts.queue !== queue.length) { routerPrintCounts.queue = queue.length; routerUpdatePrintBadge(); }
   printerNav(); // switcher "Printers · New · Record · History · Queue"
   queueWire(queue);
@@ -97,13 +102,13 @@ async function queueRender(root) {
 }
 /**
  * Material: small parts per entry (bill of materials of the model + own) and filament demand of all open entries.
- * If one of the responses is missing, the material box simply stays empty.
+ * If one of the responses is missing, the box says so (queueNeedCardHtml).
  * @returns {Promise<{partNeeds: WsPartNeeds, filamentNeeds: WsFilamentNeeds}>}
  */
 async function queueLoadNeeds() {
   const [partNeeds, filamentNeeds] = await Promise.all([
-    api('GET', 'planned/parts-needs').catch(() => ({ needs: [], items: {} })),
-    api('GET', 'planned').catch(() => ({ needs: [] })),
+    api('GET', 'planned/parts-needs').catch(() => ({ needs: [], items: {}, failed: true })),
+    api('GET', 'planned').catch(() => ({ needs: [], failed: true })),
   ]);
   return { partNeeds, filamentNeeds };
 }
@@ -117,20 +122,36 @@ async function queueLoadNeeds() {
 function queueHtml(queue, partNeeds, filamentNeeds) {
   const partsOn = maintenanceFeatOn('small_parts'), orderOn = maintenanceFeatOn('queue_order');
   const lastEnd = queue.flatMap((it) => it.plan || []).map((p) => p.end).sort().pop();
-  const scheduleHtml = lastEnd && maintenanceFeatOn('queue_schedule') ? `<div class="card card-pad small" data-css="margin-bottom:10px">🕒 Alles Geplante wäre etwa <b>${queueTime(
+  const scheduleHtml = lastEnd && maintenanceFeatOn('queue_schedule') ? `<div class="card card-pad small" data-css="margin-bottom:10px">${
+    iconHtml('clock')} Alles Geplante wäre etwa <b>${queueTime(
     lastEnd)}</b> fertig (Schätzung aus den Slicer-Zeiten, ohne Pausen zwischen den Drucken außer 5 min Abräumen).</div>` : '';
-  const listHtml = queue.length ? queue.map((it, i) => queueItemHtml(it, partsOn, partNeeds, orderOn ? queueOrderHtml(queue, i) : '')).join('')
+  const cards = queue.map((it, i) => queueItemHtml(it, partsOn, partNeeds, orderOn ? queueOrderHtml(queue, i) : ''));
+  const listHtml = queue.length ? queueCardsHtml(queue, cards)
     : `<div class="card card-pad"><b>Nichts geplant.</b><p class="muted small">Geslicte Datei oben hochladen oder in den Ordner
       <b>Warteschlange</b> legen. Oder in der ${featPageLink('#library', 'Modell-Bibliothek')} bzw. im ${
       featPageLink('#archive', 'Druckarchiv')} „In die Warteschlange“ wählen, oder bei
       einem Projekt einplanen.</p></div>`;
-  return queueUploadCardHtml(store.get('queueSlicer', 'bambustudio')) + queueNeedCardHtml(partNeeds, filamentNeeds) + `${scheduleHtml}${listHtml}
-    <p class="small muted" data-css="margin:10px 2px 0">` +
-      `„Kann los“ heißt: jede Farbe aus der Druckdatei steckt gerade ${terms('in der Mehrfarb-Einheit')} dieses Druckers (Material und ähnliche Farbe). Ist der Drucker frei, ` +
+  return queueUploadCardHtml(store.get('queueSlicer', 'bambustudio')) + queueNeedCardHtml(partNeeds, filamentNeeds) + `${scheduleHtml}${listHtml}`
+    + foldHowtoHtml(`„Kann los“ heißt: jede Farbe aus der Druckdatei steckt gerade ${terms('in der Mehrfarb-Einheit')} dieses Druckers (Material und ähnliche Farbe). ` +
+        `Ist der Drucker frei, ` +
         `klickst du „Im Slicer öffnen“ und ` +
         `druckst dort. Klipper, OctoPrint und PrusaLink bekommen die Datei auch direkt („An … senden“). Startet ein Drucker eine Datei mit demselben Namen, steht hier ` +
           `„läuft gerade“; ist sie gut fertig, zählt die App die Anzahl herunter bzw. hakt den Eintrag ab. Wird ein Drucker frei und passt ein geplanter Druck, ` +
-            `schickt die App eine Benachrichtigung. Ist ein Drucker aus und du hast dort keine passende Rolle eingetragen, steht „Stand unbekannt“.</p>`;
+            `schickt die App eine Benachrichtigung. Ist ein Drucker aus und du hast dort keine passende Rolle eingetragen, steht „Stand unbekannt“.`);
+}
+/** With many printers this many entries stay open, the rest of a long queue is folded */
+const QUEUE_OPEN_ENTRIES = 10;
+/**
+ * The cards of the entries; a long queue of a large workshop folds its later entries away (nothing is folded for a single one).
+ * @param {WsQueueItem[]} queue
+ * @param {string[]} cards one per entry
+ * @returns {string} HTML
+ */
+function queueCardsHtml(queue, cards) {
+  const rest = cards.length - QUEUE_OPEN_ENTRIES;
+  if (rest < 2 || !(queue[0].printers.length > QUEUE_ALL_PRINTERS_UP_TO)) return cards.join('');
+  const title = `${rest} ${plural(rest, 'weiterer Eintrag', 'weitere Einträge')}`;
+  return cards.slice(0, QUEUE_OPEN_ENTRIES).join('') + foldKeptHtml('queue-later', title, cards.slice(QUEUE_OPEN_ENTRIES).join(''));
 }
 /**
  * Card for uploading and choosing the slicer.
@@ -140,7 +161,7 @@ function queueHtml(queue, partNeeds, filamentNeeds) {
 function queueUploadCardHtml(slicer) {
   return `<div class="card card-pad" data-css="margin-bottom:10px">
       <div class="row" data-css="gap:8px;flex-wrap:wrap;align-items:center">
-        <label class="btn primary">📤 Geslicte Datei hochladen<input type="file" id="q-up" multiple accept=".3mf,.gcode,.bgcode" hidden></label>
+        <label class="btn primary">${iconHtml('upload')} Geslicte Datei hochladen<input type="file" id="q-up" multiple accept=".3mf,.gcode,.bgcode" hidden></label>
         <label class="small" data-css="display:flex;gap:6px;align-items:center;white-space:nowrap">Öffnen mit <select id="q-slicer">${Object.entries(QUEUE_SLICERS).map(([k, s]) =>
           `<option value="${k}"${k === slicer ? ' selected' : ''}>${s.name}</option>`).join('')}</select></label>
       </div>
@@ -157,27 +178,48 @@ function queueUploadCardHtml(slicer) {
  * @returns {string} HTML (empty without demand)
  */
 function queueNeedCardHtml(partNeeds, filamentNeeds) {
+  if (/** @type {any} */ (partNeeds).failed || /** @type {any} */ (filamentNeeds).failed) {
+    return '<div class="card card-pad small warn-txt" data-css="margin-bottom:10px">' + iconHtml('stock') + ' Der Materialbedarf konnte nicht geladen werden.</div>';
+  }
   const missingParts = partNeeds.needs.filter((x) => x.missing > 0);
   const missingFilament = (filamentNeeds.needs || []).filter((x) => x.missing_g > 0);
-  if (!missingParts.length && !missingFilament.length) {
-    return partNeeds.needs.length ? '<div class="card card-pad small good-txt" data-css="margin-bottom:10px">📦 Material für die Warteschlange: alles im Lager ✓</div>' : '';
+  const unweighed = (filamentNeeds.needs || []).filter((x) => x.unknown_rest?.length);
+  if (!missingParts.length && !missingFilament.length && !unweighed.length) {
+    return partNeeds.needs.length ? '<div class="card card-pad small good-txt" data-css="margin-bottom:10px">' + iconHtml('stock') +
+      ' Material für die Warteschlange: alles im Lager ✓</div>' : '';
   }
   return `<div class="card card-pad small" data-css="margin-bottom:10px">
-      <b>📦 Für alles in der Warteschlange fehlt:</b>
+      ${missingParts.length || missingFilament.length ? '<b>' + iconHtml('stock') + ' Für alles in der Warteschlange fehlt:</b>' : ''}
       ${missingFilament.map(queueMissingFilamentHtml).join('')}
-      ${missingParts.map((x) => `<div>🔩 ${esc(x.name)}: <b class="bad-txt">${fmtNum(x.missing, 0)} ${esc(x.unit || 'Stk')}</b> <span class="muted">(${fmtNum(x.need,
+      ${missingParts.map((x) => `<div>${iconHtml('nozzle')} ${esc(x.name)}: <b class="bad-txt">${fmtNum(x.missing, 0)} ${esc(x.unit || 'Stk')}</b> <span class="muted">(${
+        fmtNum(x.need,
         0)} nötig, ${fmtNum(x.stock, 0)} da)</span></div>`).join('')}
+      ${unweighed.map(queueUnweighedHtml).join('')}
       <div class="btn-row" data-css="margin-top:6px">${missingParts.length
-        ? '<button type="button" class="btn sm" id="q-pshop">🛒 Fehlende Kleinteile auf den Einkaufszettel</button>' : ''}${missingFilament.length && !routeOff('purchase')
-          ? '<a class="btn sm" href="#purchase">🛒 Zum Einkaufszettel</a>' : ''}</div></div>`;
+        ? '<button type="button" class="btn sm" id="q-pshop">' + iconHtml('purchase') + ' Fehlende Kleinteile auf den Einkaufszettel</button>' : ''}${missingFilament.length &&
+          !routeOff('purchase')
+          ? '<a class="btn sm" href="#purchase">' + iconHtml('purchase') + ' Zum Einkaufszettel</a>' : ''}</div></div>`;
+}
+/** What to do about rolls with an unknown rest (also on the project). @param {string[]} rolls @returns {string} */
+const weighFirstText = (rolls) => (rolls.length === 1 ? 'Wiege die Rolle, dann weiß die App, ob sie reicht.'
+  : 'Wiege die Rollen ohne Restgewicht, dann weiß die App, ob sie reichen.');
+/**
+ * Row for a kind whose weighed rolls are not enough while others have an unknown rest.
+ * @param {{label: string, need_g: number, have_g: number, unknown_rest?: string[]}} x
+ * @returns {string} HTML
+ */
+function queueUnweighedHtml(x) {
+  return `<div>${iconHtml('balance')} ${esc(x.label)}: <b class="warn-txt">Rest unbekannt</b> <span class="muted">(${fmtNum(x.need_g,
+    0)} g nötig${x.have_g ? `, ${fmtNum(x.have_g, 0)} g gewogen` : ''})</span>
+    <div class="warn-txt">${esc(weighFirstText(x.unknown_rest ?? []))}</div></div>`;
 }
 /**
  * "missing … g" row for a filament.
- * @param {{label: string, color_hex?: string, need_g: number, have_g: number, missing_g: number, no_code?: string[]}} x
+ * @param {{label: string, color_hex?: string, need_g: number, have_g: number, missing_g: number, unknown_rest?: string[], no_code?: string[]}} x
  * @returns {string} HTML
  */
 function queueMissingFilamentHtml(x) {
-  const swatch = x.color_hex ? `<i data-css="display:inline-block;width:10px;height:10px;border-radius:50%;background:${cssCol(x.color_hex)};vertical-align:0"></i> ` : '🧵 ';
+  const swatch = x.color_hex ? `<i class="q-need-dot" data-css="background:${cssCol(x.color_hex)}"></i> ` : `${iconHtml('stock')} `;
   return `<div>${swatch}${esc(x.label)}: <b class="bad-txt">${fmtNum(x.missing_g, 0)} g</b> <span class="muted">(${fmtNum(x.need_g, 0)} g nötig, ${fmtNum(x.have_g,
     0)} g da)</span>${x.no_code?.length ? `<div class="warn-txt">${esc(noColorCodeText(x.no_code))}</div>` : ''}</div>`;
 }
@@ -190,9 +232,16 @@ function queueMissingFilamentHtml(x) {
 function queuePartsLineHtml(partNeeds, itemId) {
   const parts = partNeeds.items[itemId];
   if (!parts || !parts.length) return '';
-  return `<div class="small" data-css="margin:4px 0">🔩 ${parts.map((x) => `<span class="${x.ok ? 'good-txt' : 'bad-txt'}">${fmtNum(x.qty, x.qty % 1 ? 1 : 0)} × ${esc(
+  return `<div class="small" data-css="margin:4px 0">${iconHtml('nozzle')} ${parts.map((x) => `<span class="${x.ok ? 'good-txt' : 'bad-txt'}">${fmtNum(x.qty, x.qty % 1 ? 1 :
+    0)} × ${esc(
     x.name)} ${x.ok ? '✓' : '✗'}</span>`).join(' · ')}</div>`;
 }
+/** Name of an entry as HTML. A print wish is stored with a sign in front of its name (older versions expect it): the list draws it. @param {string} name @returns {string} */
+const queueNameHtml = (name) => (name.startsWith('🙋 ') ? `${iconHtml('wishes')} ${esc(name.slice(3))}` : esc(name));
+/** The recommendation as a line of its own, with two or three printers (more: it leads its row). @param {WsQueueItem} it @returns {string} HTML */
+const queueBestHtml = (it) => (it.best && it.printers.length > 1 && it.printers.length <= QUEUE_ALL_PRINTERS_UP_TO
+  ? `<div class="small" data-css="margin:2px 0 4px">${iconHtml('wishes')} Empfohlen: <b>${esc(it.best.name)}</b> <span class="muted">· ${esc(it.best.why)}</span></div>`
+  : '');
 /**
  * Card of a queue entry.
  * @param {WsQueueItem} it
@@ -203,25 +252,71 @@ function queuePartsLineHtml(partNeeds, itemId) {
  */
 function queueItemHtml(it, partsOn, partNeeds, orderHtml = '') {
   return `
-    <div class="card card-pad" data-css="margin-bottom:10px">
-      <div data-css="display:flex;justify-content:space-between;gap:8px"><b>${esc(it.name)}${it.qty > 1
+    <div class="card card-pad" data-qitem="${it.id}" tabindex="-1" data-css="margin-bottom:10px">
+      <div data-css="display:flex;justify-content:space-between;gap:8px"><b>${queueNameHtml(it.name)}${it.qty > 1
         ? ` <span class="muted">× ${it.qty}</span>` : ''}</b><span class="small muted">${it.duration_s ? pagesFmtDur(it.duration_s) : ''}</span></div>
       ${orderHtml}
       ${queueRunningHtml(it)}
       ${it.wish ? queueWishHtml(it) : ''}
       ${phintLineHtml(it)}
+      <div data-reprint-note="${it.id}"></div>
       <div class="small" data-css="margin:4px 0">${queueUsedFilamentsHtml(it)}</div>
       ${partsOn ? queuePartsLineHtml(partNeeds, it.id) : ''}
-      ${it.best && it.printers.length > 1 ? `<div class="small" data-css="margin:2px 0 4px">⭐ Empfohlen: <b>${esc(it.best.name)}</b> <span class="muted">· ${esc(
-        it.best.why)}</span></div>` : ''}
-      <div class="q-printers">${it.printers.map(queuePrinterHtml).join('') || '<div class="small muted">Kein Drucker verbunden.</div>'}</div>
+      ${queueBestHtml(it)}
+      <div class="q-printers">${queuePrintersHtml(it)}</div>
       ${it.plan && it.plan.length && maintenanceFeatOn('queue_schedule')
-        ? `<div class="small" data-css="margin-top:6px">🕒 ${it.plan.map(queuePlanHtml).join(' ')}</div>` : ''}
+        ? `<div class="small" data-css="margin-top:6px">${iconHtml('clock')} ${it.plan.map(queuePlanHtml).join(' ')}</div>` : ''}
       <div class="btn-row" data-css="margin-top:8px;flex-wrap:wrap">${queueButtonsHtml(it, partsOn)}</div>
     </div>`;
 }
+/** Up to this many printers every entry lists all of them */
+const QUEUE_ALL_PRINTERS_UP_TO = 3;
+/** Without a recommendation this many printers that could start at once stay open */
+const QUEUE_READY_SHOWN = 2;
+/**
+ * Printers an entry shows openly: with many of them the recommended one, without a recommendation those that could start now.
+ * @param {WsQueueItem} it
+ * @returns {WsQueuePrinter[]}
+ */
+function queueShownPrinters(it) {
+  if (it.printers.length <= QUEUE_ALL_PRINTERS_UP_TO) return it.printers;
+  if (it.best) return it.printers.filter((p) => p.id === it.best.id);
+  return it.printers.filter((p) => p.fits && p.connected && !p.busy).slice(0, QUEUE_READY_SHOWN);
+}
+/** The swap suggestion below the row names every missing filament: the row leaves them out. @param {WsQueuePrinter} p @returns {WsQueuePrinter} */
+const queueSaidBySwap = (p) => (p.connected && p.swap?.length && p.swap.length >= p.missing.length ? { ...p, missing: [] } : p);
+/**
+ * Printer rows of an entry; the others are folded away, each with its button to send there.
+ * @param {WsQueueItem} it
+ * @returns {string} HTML
+ */
+function queuePrintersHtml(it) {
+  if (!it.printers.length) return '<div class="small muted">Kein Drucker verbunden.</div>';
+  const shown = queueShownPrinters(it), rest = it.printers.filter((p) => !shown.includes(p));
+  if (!rest.length) return shown.map((p) => queuePrinterHtml(p)).join('');
+  // many printers: the recommendation leads its own row instead of a line of its own
+  const open = shown.map((p) => queuePrinterHtml(queueSaidBySwap(p), it.best?.id === p.id ? `${iconHtml('wishes')} Empfohlen: ` : '')).join('');
+  const rows = rest.map((p) => queuePrinterHtml(p) + (queueCanSend(p, it.file) ? `<div class="btn-row">${queueSendButtonHtml(it, p)}</div>` : '')).join('');
+  return open + foldKeptHtml(`queue-${it.id}`, queueRestText(it, shown, rest), rows);
+}
+/**
+ * Heading of the folded printers; says how many of them can take the file if no open one can.
+ * @param {WsQueueItem} it
+ * @param {WsQueuePrinter[]} shown
+ * @param {WsQueuePrinter[]} rest
+ * @returns {string}
+ */
+function queueRestText(it, shown, rest) {
+  const all = shown.length ? `${rest.length} ${plural(rest.length, 'weiterer Drucker', 'weitere Drucker')}` : `Alle ${rest.length} Drucker`;
+  const send = shown.some((p) => queueCanSend(p, it.file)) ? 0 : rest.filter((p) => queueCanSend(p, it.file)).length;
+  return send ? `${all} · an ${send} kannst du direkt senden` : all;
+}
 /** Names of the priorities: value 0, 1, 2 */
 const QUEUE_PRIORITIES = ['normal', 'hoch', 'eilig'];
+/** Remove button of an entry. @param {WsQueueItem} it @returns {string} HTML */
+const queueDeleteHtml = (it) => `<button type="button" class="icon-btn" data-qdel="${it.id}" aria-label="Entfernen">${ICON.trash}</button>`;
+/** With many printers and an order row the remove button sits there. @param {WsQueueItem} it @returns {boolean} */
+const queueDeleteInOrder = (it) => it.printers.length > QUEUE_ALL_PRINTERS_UP_TO && maintenanceFeatOn('queue_order') && !viewerOnly();
 /**
  * Priority and up/down buttons of an entry (feature "queue_order"). Moving only works within the same priority.
  * @param {WsQueueItem[]} queue whole list in display order
@@ -231,13 +326,18 @@ const QUEUE_PRIORITIES = ['normal', 'hoch', 'eilig'];
 function queueOrderHtml(queue, i) {
   const it = queue[i], prio = it.priority || 0;
   const up = i > 0 && (queue[i - 1].priority || 0) === prio, down = i < queue.length - 1 && (queue[i + 1].priority || 0) === prio;
+  if (viewerOnly()) return prio ? `<div class="q-order small muted">Priorität: ${QUEUE_PRIORITIES[prio]}</div>` : ''; // read only: a word, no choice
   const options = QUEUE_PRIORITIES.map((n, v) => `<option value="${v}"${v === prio ? ' selected' : ''}>${n}</option>`).join('');
   return `<div class="q-order small" role="group" aria-label="Reihenfolge von ${esc(it.name)}">
     <label>Priorität <select data-qprio="${it.id}" class="q-prio-${prio}">${options}</select></label>
     <button type="button" class="icon-btn" data-qmove="${it.id}" data-dir="up" aria-label="${esc(it.name)} nach oben"${up ? '' : ' disabled'}>↑</button>
     <button type="button" class="icon-btn" data-qmove="${it.id}" data-dir="down" aria-label="${esc(it.name)} nach unten"${down ? '' : ' disabled'}>↓</button>
+    ${queueDeleteInOrder(it) ? queueDeleteHtml(it) : ''}
   </div>`;
 }
+/** Which wish the entry is for; with its title if the entry is named differently. @param {any} it @returns {string} HTML */
+const queueWishName = (it) => (it.wish.title && !it.name.includes(it.wish.title)
+  ? `Für den ${featPageLink('#wishes', 'Druckwunsch')} „${esc(it.wish.title)}“` : `Für einen ${featPageLink('#wishes', 'Druckwunsch')}`);
 /**
  * "Print request" note on the entry (without file: placeholder, link and sliced file still missing).
  * @param {WsQueueItem} it
@@ -245,7 +345,7 @@ function queueOrderHtml(queue, i) {
  */
 const queueWishHtml = (it) => (it.wish?.withdrawn ? `<div class="notice warn small">✖ Gast hat zurückgezogen. Der ${featPageLink('#wishes', 'Druckwunsch')} `
   + 'ist erledigt. Lösch den Eintrag, wenn du ihn nicht mehr drucken willst.</div>'
-  : `<div class="small" data-css="margin:4px 0">🙋 Für einen ${featPageLink('#wishes', 'Druckwunsch')}${it.file ? ''
+  : `<div class="small" data-css="margin:4px 0">${iconHtml('wishes')} ${queueWishName(it)}${it.file ? ''
   : ', noch ohne geslicte Datei: Link öffnen, slicen, dann „Druckdatei verknüpfen“'}. Ist er gedruckt, gilt der Wunsch als erledigt.</div>`);
 /**
  * Buttons for the print request: "open link" (http/https only) and – without file – "link print file".
@@ -253,7 +353,7 @@ const queueWishHtml = (it) => (it.wish?.withdrawn ? `<div class="notice warn sma
  * @returns {string} HTML
  */
 const queueWishButtonsHtml = (it) => (it.wish ? `${wishLinkHtml(it.wish.link)}${it.file || it.wish.withdrawn ? ''
-  : `<button type="button" class="btn sm primary" data-qwish="${it.id}">📎 Druckdatei verknüpfen</button>`}` : '');
+  : `<button type="button" class="btn sm primary" data-qwish="${it.id}">${iconHtml('clip')} Druckdatei verknüpfen</button>`}` : '');
 /**
  * Link a sliced file to the print request of an entry: upload one or choose a queue entry with a file.
  * The placeholder without file then goes away (server: POST wishes/<id>, print-file link endpoint, lib/guests/wish-state.js).
@@ -263,7 +363,7 @@ const queueWishButtonsHtml = (it) => (it.wish ? `${wishLinkHtml(it.wish.link)}${
  */
 function queueWishFileDialog(it, queue) {
   const other = queue.filter((q) => q.file && !q.wish && q.id !== it.id);
-  formOpenModal({ title: '📎 Druckdatei zum Wunsch', submitLabel: 'Verknüpfen', onSubmit: (d) => queueWishLink(it, d),
+  formOpenModal({ title: 'Druckdatei zum Wunsch', submitLabel: 'Verknüpfen', onSubmit: (d) => queueWishLink(it, d),
     body: `<p class="small muted" data-css="margin-top:0">Die geslicte Datei ersetzt den Merkposten „${esc(it.name)}“. Ist sie gedruckt und abgehakt,
       gilt der Wunsch als gedruckt.</p>
       <label class="field full">Geslicte Datei hochladen<input type="file" id="q-wish-up" accept=".3mf,.gcode,.bgcode"></label>
@@ -283,7 +383,7 @@ async function queueWishLink(it, d) {
   try {
     if (fileItem) $('#q-wish-prog').textContent = `Lädt ${fileItem.name} …`;
     const ids = fileItem ? (await queueUploadFile(fileItem, it.qty)).ids : [Number(d.entry)];
-    await api('POST', `wishes/${it.wish.id}/printfile`, { planned_ids: ids });
+    await api('POST', `wishes/${it.wish.id}/printfile`, { planned_ids: ids, note_id: it.id });
     toast('Druckdatei mit dem Wunsch verknüpft');
     queueRender();
   } catch (e) { fail(e); return false; }
@@ -294,21 +394,23 @@ async function queueWishLink(it, d) {
  * @returns {string} HTML
  */
 function queueRunningHtml(it) {
-  const running = it.printers.find((p) => p.running);
-  if (!running) return '';
-  return `<div class="info-box small" data-css="display:block;margin:6px 0">▶ <b>Läuft gerade auf ${esc(running.name)}</b>${running.progress != null
-    ? ` (${running.progress} %)` : ''}. Er zählt nicht mehr in der Zeitplanung${it.qty > 1
-      ? ` (noch ${it.qty - 1}× geplant)` : ''}. Nach dem fertigen Druck ${it.qty > 1
+  const running = it.printers.filter((p) => p.running), rest = it.qty - running.length;
+  if (!running.length) return '';
+  const names = running.map((p) => `${esc(p.name)}${p.progress != null ? ` (${p.progress} %)` : ''}`).join(' und ');
+  return `<div class="info-box small" data-css="display:block;margin:6px 0">${iconHtml('play')} <b>Läuft gerade auf ${names}</b>. ${running.length > 1
+    ? 'Diese Drucke zählen' : 'Er zählt'} nicht mehr in der Zeitplanung${it.qty > 1
+      ? ` (noch ${Math.max(0, rest)}× geplant)` : ''}. Nach dem fertigen Druck ${it.qty > 1
         ? 'zählt die App den Eintrag herunter' : 'hakt die App den Eintrag ab'}; bricht der Druck ab, bleibt er in der Warteschlange.</div>`;
 }
 /**
  * Row per printer: fits/does not fit, status, short spools, swap suggestion.
  * @param {WsQueuePrinter} p
+ * @param {string} [lead] word before the name, e.g. the recommendation
  * @returns {string} HTML
  */
-function queuePrinterHtml(p) {
+function queuePrinterHtml(p, lead = '') {
   if (p.locked) return `<div class="small muted">✗ <b>${esc(p.name)}</b>: ${plockBadgeHtml(p.locked)}</div>`;
-  return `<div class="small ${p.fits ? 'good-txt' : 'muted'}">${p.fits ? '✓' : '✗'} <b>${esc(p.name)}</b> ${queuePrinterStatusHtml(p)}${p.connected
+  return `<div class="small ${p.fits ? 'good-txt' : 'muted'}">${p.fits ? '✓' : '✗'} ${lead}<b>${esc(p.name)}</b> ${queuePrinterStatusHtml(p)}${p.connected
     ? '' : ` <span class="muted">(${p.silent ? 'keine Daten' : 'nicht verbunden'})</span>`}</div>${queueShortHtml(p)}${queueSwapHtml(p)}`;
 }
 /**
@@ -325,13 +427,18 @@ function queuePrinterStatusHtml(p) {
     nozzleProblem ? `<span class="warn-txt">${esc(nozzleProblem)}</span>` : ''].filter(Boolean);
   return partList.length ? `: ${partList.join(' · ')}` : '';
 }
+/** The check whether the rolls are enough failed. */
+const REST_UNCHECKED = 'Die App konnte nicht prüfen, ob der Rest reicht.';
 /**
  * Color loaded but the spool is not enough → remaining weight and replacement spool from storage
  * @param {WsQueuePrinter} p
  * @returns {string} HTML
  */
 function queueShortHtml(p) {
-  return (p.short || []).map((s) => `<div class="small warn-txt" data-css="margin:2px 0 4px 18px">⚠ ${esc(s.label)} reicht nicht: braucht ${fmtNum(s.need_g,
+  if (p.rest_unchecked) return `<div class="small warn-txt" data-css="margin:2px 0 4px 18px">${iconHtml('balance')} ${REST_UNCHECKED}</div>`;
+  const unknown = (p.unweighed || []).map((label) => `<div class="small warn-txt" data-css="margin:2px 0 4px 18px">${iconHtml('balance')} ${esc(label)}: Rest unbekannt.
+    Wiege die Rolle, dann prüft die App, ob sie reicht.</div>`).join('');
+  return unknown + (p.short || []).map((s) => `<div class="small warn-txt" data-css="margin:2px 0 4px 18px">⚠ ${esc(s.label)} reicht nicht: braucht ${fmtNum(s.need_g,
     0)} g, Rest ca. ${fmtNum(s.rem_g, 0)} g
     ${s.spare ? queueSpareHtml(s.spare) : '<span class="muted">→ keine Ersatzrolle mit genug Rest im Lager</span>'}</div>`).join('');
 }
@@ -351,7 +458,8 @@ function queueSpareHtml(spare) {
  */
 function queueSwapHtml(p) {
   if (!(p.swap && p.swap.length && p.connected)) return '';
-  return `<div class="small" data-css="margin:2px 0 6px 18px;padding:6px 8px;border-left:3px solid var(--accent, #00bea8)">🔁 <b>Zum Drucken tauschen:</b>${p.swap.map(
+  return `<div class="small" data-css="margin:2px 0 6px 18px;padding:6px 8px;border-left:3px solid var(--accent, #00bea8)">${iconHtml('reuse')} <b>Zum Drucken tauschen:</b>${
+    p.swap.map(
     queueSwapStepHtml).join('')}</div>`;
 }
 /**
@@ -375,7 +483,7 @@ function queueSwapIntoHtml(into) {
   return ` in <b>${esc(into.ams)}${into.slot ? ` · Fach ${into.slot}` : ''}</b>${out}`;
 }
 /** How the plan entry stands to the quiet times. @param {WsQueuePlan} pl @returns {string} */
-const queueQuietText = (pl) => (pl.quiet_run ? ' · 🌙 läuft in die Ruhezeit' : (pl.quiet_shift ? ' · 🌙 nach der Ruhezeit' : ''));
+const queueQuietText = (pl) => (pl.quiet_run ? ' · läuft in die Ruhezeit' : (pl.quiet_shift ? ' · nach der Ruhezeit' : ''));
 /**
  * Schedule pill per plate, plus a note on the PV window (solar power)
  * @param {WsQueuePlan} pl
@@ -393,8 +501,8 @@ function queuePlanHtml(pl) {
  */
 function queuePvHtml(pl) {
   if (pl.pv_pct == null) return '';
-  if (pl.pv_pct >= QUEUE_PV_GOOD_PCT) return ` <span class="pill new" title="Anteil des Drucks in den Sonnenstunden">🌞 ${pl.pv_pct} % im PV-Fenster</span>`;
-  return pl.pv_start ? ` <span class="pill" title="Dann läuft der Großteil im PV-Fenster">⛅ besser ab ${queueTime(pl.pv_start)} starten</span>` : '';
+  if (pl.pv_pct >= QUEUE_PV_GOOD_PCT) return ` <span class="pill new" title="Anteil des Drucks in den Sonnenstunden">${iconHtml('sun')} ${pl.pv_pct} % im PV-Fenster</span>`;
+  return pl.pv_start ? ` <span class="pill" title="Dann läuft der Großteil im PV-Fenster">${iconHtml('sun')} besser ab ${queueTime(pl.pv_start)} starten</span>` : '';
 }
 /**
  * Buttons of an entry: send, slicer, file, material, printed, remove.
@@ -405,21 +513,24 @@ function queuePvHtml(pl) {
 function queueButtonsHtml(it, partsOn) {
   return `${queueWishButtonsHtml(it)}${it.file ? queueSendButtonsHtml(it) : ''}${it.file ? `<button type="button" class="btn sm${it.printers.some((p) => queueCanSend(p, it.file))
     ? '' : ' primary'}" data-qopen="${it.id}" title="${esc(
-      it.file)}">▶ Im Slicer öffnen</button><button type="button" class="btn sm" data-qdl="${it.id}">⬇ Datei</button>` : ''}${partsOn
+      it.file)}">${iconHtml('play')} Im Slicer öffnen</button><button type="button" class="btn sm" data-qdl="${it.id}">${iconHtml('download')} Datei</button>` : ''}${partsOn
         ? `<button type="button" class="btn sm" data-qparts="${it.id}" title="Benötigtes Material (Kleinteile) für diesen Druck">` +
-          `🔩 Material</button>` : ''}${phintButtonHtml(it)}<button type="button" class="btn sm" data-qdone="${it.id}">✓ Gedruckt</button>` +
-            `<button type="button" class="icon-btn" data-qdel="${it.id}" aria-label="Entfernen">${ICON.trash}</button>`;
+          `${iconHtml('small-parts')} Material</button>` : ''}${phintButtonHtml(it)}<button type="button" class="btn sm" data-qdone="${it.id}">✓ Gedruckt</button>` +
+            (queueDeleteInOrder(it) ? '' : queueDeleteHtml(it));
 }
 /**
- * One button per printer that can receive the file directly – the recommended one first
+ * One button per openly shown printer that can receive the file directly – the recommended one first
  * @param {WsQueueItem} it
  * @returns {string} HTML
  */
 function queueSendButtonsHtml(it) {
   const isBest = (p) => it.best && p.id === it.best.id;
-  return it.printers.filter((p) => queueCanSend(p, it.file)).sort((a, b) => Number(isBest(b)) - Number(isBest(a)))
-    .map((p) => `<button type="button" class="btn sm${p.fits ? ' primary' : ''}" data-qsend="${it.id}" data-p="${p.id}">📤 An ${esc(p.name)} senden</button>`).join('');
+  return queueShownPrinters(it).filter((p) => queueCanSend(p, it.file)).sort((a, b) => Number(isBest(b)) - Number(isBest(a)))
+    .map((p) => queueSendButtonHtml(it, p)).join('');
 }
+/** Button that sends the file of an entry to a printer. @param {WsQueueItem} it @param {WsQueuePrinter} p @returns {string} HTML */
+const queueSendButtonHtml = (it, p) => `<button type="button" class="btn sm${p.fits ? ' primary' : ''}" data-qsend="${it.id}" data-p="${p.id}">${
+  iconHtml('upload')} An ${esc(p.name)} senden</button>`;
 /** Wires up all queue buttons and, if applicable, opens the send dialog from the link. @param {WsQueueItem[]} queue @returns {void} */
 function queueWire(queue) {
   const itemById = (id) => queue.find((x) => x.id === Number(id));
@@ -488,6 +599,10 @@ function queueWireOrder() {
   }));
   $$('[data-qmove]').forEach((b) => b.addEventListener('click', () => queueMove(b.dataset.qmove, b.dataset.dir)));
 }
+/** Open the folded parts around an element so it can be shown and focused. @param {Element} el @returns {void} */
+function queueUnfold(el) {
+  for (let box = el.closest('details'); box; box = box.parentElement?.closest('details') ?? null) box.open = true;
+}
 /**
  * Move an entry one place up or down, then return focus to the button (keyboard).
  * @param {string|undefined} id entry
@@ -499,7 +614,9 @@ async function queueMove(id, dir) {
   await queueRender();
   const same = `[data-qmove="${id}"]:not([disabled])`;
   const again = /** @type {HTMLElement|null} */ (document.querySelector(`${same}[data-dir="${dir}"]`) || document.querySelector(same));
-  if (again) again.focus();
+  if (!again) return;
+  queueUnfold(again); // moved into the folded part of a long queue
+  again.focus();
 }
 /**
  * Upload files one after another; a faulty file is reported, the others continue
@@ -568,13 +685,15 @@ function queueSendFromHash(queue) {
  * Send to the printer – with safety prompt (bed clear, filament), start or upload only.
  * @param {WsQueueItem} it
  * @param {WsQueuePrinter} p
- * @returns {void}
+ * @param {{ job: number, after: () => void }|null} [proposal] from "next print" (next-print.js): the server checks it again
+ * @returns {Promise<void>}
  */
-function queueSendDialog(it, p) {
+async function queueSendDialog(it, p, proposal = null) {
+  const notes = await snoteLoad(it.id, p.id);
   formOpenModal({
     title: `An ${p.name} senden`,
-    body: queueSendBodyHtml(it, p),
-    submitLabel: '📤 Senden',
+    body: queueSendBodyHtml(it, p, snoteHtml(notes, p.id)),
+    submitLabel: 'Senden',
     /**
      * Send the file to the printer (and start) – only after the confirmations.
      * @returns {Promise<false|void>} false = window stays open
@@ -583,13 +702,15 @@ function queueSendDialog(it, p) {
       const start = d.mode !== 'upload';
       if (start && d.bed_clear !== 'on') { toast('Bestätige, dass das Druckbett frei ist'); return false; }
       if (start && d.own_risk !== 'on') { toast('Bestätige „auf eigene Gefahr“'); return false; }
+      if (start && snoteBedMissing(d)) { toast('Bestätige, dass die passende Druckplatte drauf liegt'); return false; }
       const r = await api('POST', `planned/${it.id}/send`, { printer_id: p.id, start, bed_clear: d.bed_clear === 'on', own_risk: d.own_risk === 'on',
-        levelling: d.levelling === 'on', timelapse: d.timelapse === 'on' });
+        levelling: d.levelling === 'on', timelapse: d.timelapse === 'on', suggested_job: proposal?.job });
       toast(queueSendResultText(r));
       const here = location.hash;
-      setTimeout(() => queueRerender(here), QUEUE_RERENDER_DELAY_MS);
+      setTimeout(() => (proposal ? proposal.after() : queueRerender(here)), QUEUE_RERENDER_DELAY_MS);
     },
   });
+  snoteWire();
 }
 /**
  * Message after sending: uploaded or started, with slot assignment.
@@ -605,9 +726,10 @@ function queueSendResultText(r) {
  * Content of the send dialog: file, warnings, mode, safety prompts.
  * @param {WsQueueItem} it
  * @param {WsQueuePrinter} p
+ * @param {string} [notes] HTML of the notes before a start (start-notes.js)
  * @returns {string} HTML
  */
-function queueSendBodyHtml(it, p) {
+function queueSendBodyHtml(it, p, notes = '') {
   const nozzleProblem = queueNozzleTxt(p.nozzle);
   return `<div class="info-box small" data-css="display:block"><b>${esc(it.file)}</b>${it.duration_s ? ` · ${pagesFmtDur(it.duration_s)}` : ''}<br>${queueUsedFilamentsHtml(
     it)}</div>
@@ -615,6 +737,7 @@ function queueSendBodyHtml(it, p) {
           ' ')}. Wechsle erst das Filament (oder ordne die Rolle in Layerholm richtig zu).</div>` : ''}
         ${nozzleProblem ? `<div class="notice warn" data-css="margin:8px 0">⚠ ${esc(
           nozzleProblem)}. Die Datei ist für eine andere Düse geslict. Fluss und Maße stimmen dann nicht.</div>` : ''}
+        ${queueUnknownRestHtml(p)}${notes}
         <label class="field full" data-css="margin:8px 0">Was soll passieren?<select name="mode"><option value="start">Hochladen und gleich drucken</option>` +
           `<option value="upload">Nur hochladen (am Drucker starten)</option></select></label>
         <label class="check"><input type="checkbox" name="bed_clear"> Das Druckbett ist leer und vorbereitet (Platte drauf, sauber)</label>
@@ -625,13 +748,17 @@ function queueSendBodyHtml(it, p) {
         <p class="small muted">Layerholm prüft vorher, ob ${esc(
           p.name)} verbunden und frei ist. Danach erkennt Layerholm den Druck wie gewohnt, bucht ihn und zieht ihn in der Warteschlange ab.</p>`;
 }
+/** Rolls whose rest is unknown, one sentence each. @param {WsQueuePrinter} p @returns {string} HTML */
+const queueUnknownRestHtml = (p) => (p.rest_unchecked ? [REST_UNCHECKED]
+  : (p.unweighed || []).map((label) => `${esc(label)}: Den Rest kennt die App nicht. Ob er reicht, ist offen.`))
+  .map((text) => `<div class="notice warn" data-css="margin:8px 0">${iconHtml('balance')} ${text}</div>`).join('');
 /**
  * Warning and extra options when sending to Bambu printers.
  * @returns {string} HTML
  */
 function queueBambuNoticeHtml() {
   return `<div class="notice warn" data-css="margin:8px 0">⚠ <b>Auf eigene Gefahr:</b> Bambu dokumentiert das Starten über das Heimnetz nicht offiziell. Layerholm
-    lädt die Datei per FTPS auf die SD-Karte und startet sie mit der Platte aus der Datei. Die Filamente ordnet Layerholm den AMS-Fächern nach Material und Farbe zu.
+    lädt die Datei übers Heimnetz auf die SD-Karte und startet sie mit der Platte aus der Datei. Die Filamente ordnet Layerholm den AMS-Fächern nach Material und Farbe zu.
     Fehlt eins, startet Layerholm nicht. Bei Druckern mit zwei Düsen nur hochladen. Bleib in der Nähe, bis die erste Schicht liegt.</div>
           <label class="check"><input type="checkbox" name="levelling" checked> Bett vorher vermessen</label>
           <label class="check"><input type="checkbox" name="timelapse"> Zeitraffer am Drucker aufnehmen</label>`;
@@ -651,7 +778,7 @@ async function queuePlannedPartsDialog(pid) {
   }
   const ctx = { pid, data, parts, rows: data.own.map((x) => ({ part_id: x.part_id, qty: x.qty })), drawn: queuePartsPlain(data.own) };
   ctx.draw = () => queuePartsDrawOwn(ctx);
-  formOpenModal({ title: `🔩 Material: ${data.name}`, submitLabel: 'Speichern',
+  formOpenModal({ title: `Material: ${data.name}`, submitLabel: 'Speichern',
     body: queuePartsBodyHtml(ctx),
     /** Save the material list of the job. @returns {Promise<boolean|void>} */
     async onSubmit() {
@@ -714,7 +841,7 @@ function queuePartsModelHtml(ctx) {
   return `<div class="section-title"><span>Aus dem Modell „${esc(model.name)}“</span></div>
         <div class="card card-pad small" data-css="margin-bottom:8px">${model.parts.length ? model.parts.map((x) => `<div>${fmtNum(x.qty, x.qty % 1 ? 1 : 0)} × ${esc(
           x.name)} ${queuePartsStockHtml(ctx, x)}</div>`).join('') : '<span class="muted">Keine Stückliste hinterlegt.</span>'}
-        <div class="muted" data-css="margin-top:4px">Ändern in der Modell-Bibliothek (Modell öffnen › 🔩 Benötigtes Material). Die Änderung gilt für jeden Druck dieses
+        <div class="muted" data-css="margin-top:4px">Ändern in der Modell-Bibliothek (Modell öffnen › Benötigtes Material). Die Änderung gilt für jeden Druck dieses
           Modells.</div></div>`;
 }
 /** Draws the own parts and wires up selection, quantity and removal. @param {WsPartsCtx} ctx @returns {void} */
@@ -820,4 +947,4 @@ async function queuePartsUseOnce(pid, times) {
   await api('POST', `planned/${pid}/parts-use`, { again: true, times });
 }
 // own page of the queue: sits in the printers tab
-ROUTES.queue = () => { location.replace('#printer?t=queue'); };
+ROUTES.queue = (params) => routerToPrinterTab('queue')(params);

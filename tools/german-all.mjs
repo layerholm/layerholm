@@ -1,10 +1,10 @@
 // German names under the hood: ONE counter for everything (replaces german-names.mjs and german-props.mjs).
-// Usage: node tools/german-all.mjs [--list] [--category A] [--package 3] [--file text] [--json] [--lower-state] [--create-state] [--no-diff] [--root dir]
+// Usage: node tools/german-all.mjs [--list] [--category A] [--file text] [--json] [--lower-state] [--create-state] [--no-diff] [--root dir]
 // Categories: A identifiers, B keys and properties, C stored values and SQL words, D wire/MCP/HA/firmware, E routes, F file names, G CSS classes, ids,
 // data attributes, H environment variables and switches, I log fields, J A..I inside tests, K German comment lines (counted per line).
 // No keep list. Comments are English everywhere. Allowed German names: `legacy/**` folders (old names as data for migration, rollback and aliases), alias tests that carry the line
 // `// german-all: allow legacy names (<reason>)` and have `alias`, `rollback` or `legacy` in the file name, and tools/german-visible.tsv (visible text only).
-// Two locks: (1) the state per package and category in tools/german-all-state.json may only fall; (2) diff lock: a line added since the base commit
+// Two locks: (1) the state per category in tools/german-all-state.json may only fall; (2) diff lock: a line added since the base commit
 // (tools/german-all-base.txt) that carries a German name or a German comment turns the chain red at once.
 // Exit code: 0 = ok, 1 = state risen or diff lock hit, 2 = wrong call.
 import fs from 'node:fs';
@@ -12,7 +12,6 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanFile, scanPath, exempt, kindOf } from './german-all-scan.mjs';
-import { loadOwnerMap, ownerOf } from './german-all-owner.mjs';
 import { visibleAllowed, loadVisible } from './german-all-visible.mjs';
 import { normalizeArgs } from './legacy-flags.mjs';
 
@@ -54,57 +53,50 @@ export function filesOfRoot(root) {
 /**
  * Scan every file of a root.
  * @param {string} root folder
- * @param {ReturnType<typeof loadOwnerMap>} map owner map
- * @returns {{ rel: string, pkg: number, hits: object[], comments: { german: number[], total: number } }[]}
+ * @returns {{ rel: string, hits: object[], comments: { german: number[], total: number } }[]}
  */
-export function scanRoot(root, map) {
+export function scanRoot(root) {
   const visible = loadVisible();
   return filesOfRoot(root).filter((rel) => !SKIP_PATH.test(rel)).map((rel) => {
     const abs = path.join(root, rel);
     const text = kindOf(rel) ? fs.readFileSync(abs, 'utf8') : '';
     const scan = scanFile(rel, text);
     const hits = [...scan.hits, ...(text && exempt(rel, text) ? [] : scanPath(rel))].filter((h) => !visibleAllowed(visible, rel, h.name));
-    return { rel, pkg: ownerOf(map, rel), hits, comments: scan.comments };
+    return { rel, hits, comments: scan.comments };
   });
 }
 
 /**
- * Sum up: sites and distinct names per package and category.
+ * Sum up: sites and distinct names per category.
  * @param {ReturnType<typeof scanRoot>} files scanned files
- * @returns {Record<string, Record<string, { sites: number, names: Set<string> }>>}
+ * @returns {Record<string, { sites: number, names: Set<string> }>}
  */
 export function summarize(files) {
-  const out = {};
+  const out = Object.fromEntries(CATEGORIES.map((c) => [c, { sites: 0, names: new Set() }]));
   for (const f of files) {
-    const row = (out[f.pkg] ||= Object.fromEntries(CATEGORIES.map((c) => [c, { sites: 0, names: new Set() }])));
-    for (const h of f.hits) { row[h.cat].sites++; row[h.cat].names.add(h.name); }
-    row.K.sites += f.comments.german.length;
+    for (const h of f.hits) { out[h.cat].sites++; out[h.cat].names.add(h.name); }
+    out.K.sites += f.comments.german.length;
   }
   return out;
 }
 
 /**
- * Counts for the state file: sites per package and category.
+ * Counts for the state file: sites per category.
  * @param {ReturnType<typeof summarize>} sum summary
- * @param {string[]} packages package numbers
- * @returns {Record<string, Record<string, number>>}
+ * @returns {Record<string, number>}
  */
-export function countsOf(sum, packages) {
-  return Object.fromEntries(packages.map((p) => [p, Object.fromEntries(CATEGORIES.map((c) => [c, sum[p]?.[c].sites ?? 0]))]));
+export function countsOf(sum) {
+  return Object.fromEntries(CATEGORIES.map((c) => [c, sum[c].sites]));
 }
 
 /**
  * Compare the counts with the state: every value that rose.
- * @param {Record<string, Record<string, number>>} counts current counts
- * @param {Record<string, Record<string, number>>} state allowed counts
+ * @param {Record<string, number>} counts current counts
+ * @param {Record<string, number>} state allowed counts
  * @returns {string[]}
  */
 export function risen(counts, state) {
-  const out = [];
-  for (const [p, row] of Object.entries(counts)) {
-    for (const [c, n] of Object.entries(row)) if (n > (state[p]?.[c] ?? 0)) out.push(`package ${p} category ${c}: ${state[p]?.[c] ?? 0} -> ${n}`);
-  }
-  return out;
+  return Object.entries(counts).filter(([c, n]) => n > (state[c] ?? 0)).map(([c, n]) => `category ${c}: ${state[c] ?? 0} -> ${n}`);
 }
 
 /**
@@ -159,18 +151,14 @@ function newFilesOf(root, base) {
 }
 
 /**
- * Table text: rows = packages, columns = categories.
+ * Table text: the categories as columns, one row with the sums.
  * @param {ReturnType<typeof summarize>} sum summary
- * @param {string[]} packages package numbers
  * @returns {string}
  */
-export function tableText(sum, packages) {
-  const head = ['pkg', ...CATEGORIES, 'total'].map((s) => s.padStart(COLUMN_WIDTH)).join('');
-  const rows = packages.map((p) => {
-    const cells = CATEGORIES.map((c) => sum[p]?.[c].sites ?? 0);
-    return [p, ...cells, cells.reduce((a, b) => a + b, 0)].map((n) => String(n).padStart(COLUMN_WIDTH)).join('');
-  });
-  return [head, ...rows].join('\n');
+export function tableText(sum) {
+  const cells = CATEGORIES.map((c) => sum[c].sites);
+  return [[...CATEGORIES, 'total'], [...cells, cells.reduce((a, b) => a + b, 0)]]
+    .map((row) => row.map((n) => String(n).padStart(COLUMN_WIDTH)).join('')).join('\n');
 }
 
 /**
@@ -184,7 +172,7 @@ function options(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith('--')) throw new Error(`unknown argument ${a}`);
-    o[a.slice(2)] = ['category', 'package', 'file', 'root', 'base'].includes(a.slice(2)) ? argv[++i] : true;
+    o[a.slice(2)] = ['category', 'file', 'root', 'base'].includes(a.slice(2)) ? argv[++i] : true;
   }
   return o;
 }
@@ -198,7 +186,6 @@ function options(argv) {
 function listLines(files, o) {
   const out = [];
   for (const f of files) {
-    if (o.package && String(f.pkg) !== o.package) continue;
     if (o.file && !f.rel.includes(o.file)) continue;
     for (const h of f.hits) if (!o.category || h.cat === o.category) out.push(`${f.rel}:${h.line} ${h.cat} ${h.name}${h.suspect ? ' (suspect)' : ''}`);
     if ((!o.category || o.category === 'K')) for (const l of f.comments.german) out.push(`${f.rel}:${l} K comment`);
@@ -227,34 +214,24 @@ export function main(argv) {
   let o;
   try { o = options(argv); } catch (e) { console.error(e.message); return 2; }
   const root = o.root ? path.resolve(String(o.root)) : REPO;
-  const map = loadOwnerMap();
-  const packages = Object.keys(map.packages);
-  const files = scanRoot(root, map);
-  const sum = summarize(files), counts = countsOf(sum, packages);
+  const files = scanRoot(root);
+  const sum = summarize(files), counts = countsOf(sum);
   if (o.json) { console.log(JSON.stringify({ counts }, null, 1)); return 0; }
   if (o.list) { console.log(listLines(files, o).join('\n')); return 0; }
   if (o['create-state'] || o['lower-state']) return stateWrite(counts, Boolean(o['create-state']));
-  return check(root, files, sum, counts, packages, o);
+  return check(root, files, sum, counts, o);
 }
 
 /**
  * Write the state: create it, or lower values (never raise).
- * @param {Record<string, Record<string, number>>} counts current counts
+ * @param {Record<string, number>} counts current counts
  * @param {boolean} create write even when the values rise
  * @returns {number}
  */
 function stateWrite(counts, create) {
   const old = readState();
-  /**
-   * The value to write: a lower one, never a higher one (unless the state is created).
-   * @param {string} p package
-   * @param {string} c category
-   * @param {number} n current count
-   * @returns {number}
-   */
-  const keep = (p, c, n) => (create ? n : Math.min(n, old[p]?.[c] ?? n));
-  const next = Object.fromEntries(Object.entries(counts).map(([p, row]) => [p, Object.fromEntries(Object.entries(row).map(([c, n]) => [c, keep(p, c, n)]))]));
-  const note = 'Upper limit of German names per package and category (tools/german-all.mjs). Values may only fall.';
+  const next = Object.fromEntries(Object.entries(counts).map(([c, n]) => [c, create ? n : Math.min(n, old[c] ?? n)]));
+  const note = 'Upper limit of German names per category (tools/german-all.mjs). Values may only fall.';
   fs.writeFileSync(STATE_FILE, `${JSON.stringify({ note, counts: next }, null, 1)}\n`);
   console.log('state written');
   return 0;
@@ -262,7 +239,7 @@ function stateWrite(counts, create) {
 
 /**
  * Read the state file.
- * @returns {Record<string, Record<string, number>>}
+ * @returns {Record<string, number>}
  */
 export function readState() {
   return fs.existsSync(STATE_FILE) ? JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')).counts : {};
@@ -273,13 +250,12 @@ export function readState() {
  * @param {string} root repository
  * @param {ReturnType<typeof scanRoot>} files scanned files
  * @param {ReturnType<typeof summarize>} sum summary
- * @param {Record<string, Record<string, number>>} counts counts
- * @param {string[]} packages package numbers
+ * @param {Record<string, number>} counts counts
  * @param {Record<string, string | boolean>} o options
  * @returns {number}
  */
-function check(root, files, sum, counts, packages, o) {
-  console.log(tableText(sum, packages));
+function check(root, files, sum, counts, o) {
+  console.log(tableText(sum));
   const problems = risen(counts, readState());
   const base = o['no-diff'] ? '' : baseOf(root, o.base ? String(o.base) : '');
   if (base) problems.push(...diffViolations(files, addedLines(root, base), newFilesOf(root, base)).map((v) => `new line with a German name: ${v}`));

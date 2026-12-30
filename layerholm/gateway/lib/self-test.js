@@ -42,13 +42,13 @@ function attempt(fn) {
 export function checkSeparation(paths, opt = {}) {
   const fs = opt.fs || nodeFs;
   const isRoot = opt.isRoot ?? (typeof process.getuid === 'function' && process.getuid() === 0);
-  if (isRoot) return { result: 'unknown', checked: 0, reason: 'als root ausgeführt. Die Prüfung muss als Pforten-Benutzer laufen' };
+  if (isRoot) return { result: 'unknown', checked: 0, reason: 'als root ausgeführt. Die Prüfung muss als Benutzer des Gast-Zugangs laufen' };
   if (!paths.length) return { result: 'unknown', checked: 0, reason: 'GATEWAY_APP_DATA nicht eingetragen' };
   let locked = 0;
   const unchecked = [];
   for (const p of paths) {
     const probes = [attempt(() => fs.readdirSync(p)), ...APP_DATABASES.map((n) => attempt(() => fs.closeSync(fs.openSync(path.join(p, n), 'r'))))];
-    if (probes.includes('readable')) return { result: 'readable', checked: paths.length, reason: `Daten der App sind für den Pforten-Benutzer lesbar: ${p}` };
+    if (probes.includes('readable')) return { result: 'readable', checked: paths.length, reason: `Daten der App sind für den Benutzer des Gast-Zugangs lesbar: ${p}` };
     if (probes.includes('locked')) locked += 1;
     else unchecked.push(p);
   }

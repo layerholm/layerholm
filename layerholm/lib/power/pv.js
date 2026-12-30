@@ -6,7 +6,8 @@
 // If the house feeds in (grid import <= 0), everything comes from the PV.
 import { ageMs, monoMs } from '../util/clock.js';
 import { haConnection, haTestToken } from './ha-connection.js';
-import { jsonExplained, redirectRefused, REDIRECT_TEXT } from '../util/util.js';
+import { createTariff } from './tariff.js';
+import { jsonExplained, redirectRefused, REDIRECT_TEXT, haNumber, haSaid } from '../util/util.js';
 
 const HA_TIMEOUT_MS = 5000;
 // Reading older than 90 s → no longer current, then everything counts as grid power
@@ -42,14 +43,16 @@ export const niceError = (e) => (e.name === 'TimeoutError' ? 'Home Assistant ant
  */
 
 /**
- * PV share via a grid import sensor in Home Assistant.
- * @param {{ getSettings: () => Record<string, any> }} deps
+ * PV share via a grid import sensor in Home Assistant, and the electricity tariff (lib/power/tariff.js) that prices the share.
+ * @param {{ getSettings: () => Record<string, any>, db?: import('../core/types.js').Db }} deps db holds the stored sensor prices
  * @returns {{ poll: () => Promise<PvReading | null>, gridShare: (ownW: number) => number | null,
- *   cost: (wh: number, gridWh?: number | null) => number, coster: () => (wh: number, gridWh?: number | null) => number,
- *   test: (override?: object) => Promise<object>, status: () => object, enabled: () => boolean }}
+ *   cost: (wh: number, gridWh?: number | null, price?: number | null) => number,
+ *   coster: () => (wh: number, gridWh?: number | null, price?: number | null) => number,
+ *   test: (override?: object) => Promise<object>, status: () => object, enabled: () => boolean, tariff: any }}
  */
-export function createPv({ getSettings }) {
+export function createPv({ getSettings, db }) {
   let last = null; // { w, ts, error, unit, name }
+  const tariff = createTariff({ getSettings, db, explain: niceError });
 
   /** Read settings (anew on every call, so that changes apply immediately). @returns {PvConfig} */
   const readConfig = () => {
@@ -82,8 +85,8 @@ export function createPv({ getSettings }) {
     if (response.status === 404) throw new Error(`Sensor „${config.entity}“ gibt es in Home Assistant nicht`);
     if (!response.ok) throw new Error(`Home Assistant antwortet mit ${response.status}`);
     const state = /** @type {import('../core/types.js').HaEntityState} */ (await jsonExplained('Home Assistant', response));
-    let watts = Number(state.state);
-    if (!Number.isFinite(watts)) throw new Error(`Sensor meldet „${state.state}“ statt einer Zahl`);
+    let watts = haNumber(state.state);
+    if (watts === null) throw new Error(haSaid(state.state));
     const unit = String((state.attributes && state.attributes.unit_of_measurement) || 'W');
     if (/^kw$/i.test(unit)) watts *= W_PER_KW;
     else if (!/^w$/i.test(unit)) throw new Error(`Sensor misst in „${unit}“, nötig ist eine Leistung in W oder kW`);
@@ -95,13 +98,16 @@ export function createPv({ getSettings }) {
    * Measure the grid import anew and remember it (only if switched on and set up).
    * @returns {Promise<PvReading|null>} null if off or not set up
    */
-  async function poll() {
+  async function readPv() {
     const config = readConfig();
     if (!config.on || !config.url || !config.token || !config.entity) { last = null; return null; }
     try { last = { ...(await readSensor(config)), ts: Date.now(), mono: monoMs(), error: null }; }
     catch (e) { last = { w: null, ts: Date.now(), mono: monoMs(), error: niceError(e) }; }
     return last;
   }
+
+  /** Query both at the same time: the grid import for PV and the price sensor. @returns {Promise<PvReading|null>} */
+  const poll = async () => (await Promise.all([readPv(), tariff.poll()]))[0];
 
   /**
    * Share from the grid (0 ... 1) for our own devices with ownW watts together.
@@ -117,23 +123,26 @@ export function createPv({ getSettings }) {
 
   /**
    * Cost calculator with fixed settings: cost for wh watt hours, of which gridWh from the grid (null = all grid).
+   * price = grid price of the time the power flowed (tariff), without it the price of the settings.
    * @param {PvConfig} config
-   * @returns {(wh: number, gridWh?: number|null) => number} cost in euros
+   * @returns {(wh: number, gridWh?: number|null, price?: number|null) => number} cost in euros
    */
-  const costWith = (config) => (wh, gridWh) => {
+  const costWith = (config) => (wh, gridWh, price) => {
+    const gridPrice = price ?? config.price;
     if (!(wh > 0)) return 0;
-    if (!config.on || gridWh === null || gridWh === undefined) return (wh / WH_PER_KWH) * config.price;
+    if (!config.on || gridWh === null || gridWh === undefined) return (wh / WH_PER_KWH) * gridPrice;
     const gridPart = Math.max(0, Math.min(wh, gridWh));
-    return (gridPart / WH_PER_KWH) * config.price + ((wh - gridPart) / WH_PER_KWH) * config.feedIn;
+    return (gridPart / WH_PER_KWH) * gridPrice + ((wh - gridPart) / WH_PER_KWH) * config.feedIn;
   };
   /**
    * Cost for wh watt hours, of which gridWh from the grid (null = all grid).
    * @param {number} wh
    * @param {number|null} [gridWh]
+   * @param {number|null} [price]
    * @returns {number} euros
    */
-  function cost(wh, gridWh) { return costWith(readConfig())(wh, gridWh); }
-  /** For many values at once (power evaluation over years): read the settings only once instead of per value. @returns {(wh: number, gridWh?: number|null) => number} */
+  function cost(wh, gridWh, price) { return costWith(readConfig())(wh, gridWh, price); }
+  /** For many values at once (power evaluation over years): read the settings once. @returns {(wh: number, gridWh?: number|null, price?: number|null) => number} */
   const coster = () => costWith(readConfig());
 
   /**
@@ -159,5 +168,5 @@ export function createPv({ getSettings }) {
       age_s: last ? Math.round((monoMs() - last.mono) / MS_PER_S) : null, share_now: gridShare(1) };
   };
 
-  return { poll, gridShare, cost, coster, test, status, enabled: () => readConfig().on };
+  return { poll, gridShare, cost, coster, test, status, enabled: () => readConfig().on, tariff };
 }

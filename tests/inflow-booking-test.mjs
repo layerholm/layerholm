@@ -4,22 +4,13 @@
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, setFeatures } from './helpers.mjs';
+import { incomingCalls } from './incoming-calls.mjs';
 
 const S = await startServer();
 const call = client(S.H);
-/** Incoming entry by shop, or undefined. @param {string} shop @returns {Promise<any>} */
-const entry = async (shop) => (await call('GET', 'incoming')).body.find((x) => x.shop === shop);
+const { entry, order, book, spool } = incomingCalls(call);
 /** Spools of a material. @param {string} material @returns {Promise<any[]>} */
 const spoolsOfMaterial = async (material) => (await call('GET', 'spools')).body.filter((s) => s.material === material);
-/** New incoming entry. @param {string} shop @param {any[]} items @param {Record<string, any>} [more] @returns {Promise<any>} */
-const order = async (shop, items, more = {}) => {
-  await call('POST', 'incoming', { draft: { shop, items, ...more } });
-  return entry(shop);
-};
-/** Book like the app: the loaded draft with the reference to its entry. @param {any} x @param {Record<string, any>} [change] @returns {Promise<any>} */
-const book = (x, change = {}) => call('POST', 'receipt', { ...x.draft, incoming_id: x.id, ...change });
-/** A spool line. @param {string} material @param {Record<string, any>} [more] @returns {Record<string, any>} */
-const spool = (material, more = {}) => ({ kind: 'spool', manufacturer: 'Test', material, color: 'Rot', weight_g: 1000, price: '20', qty: 1, ...more });
 
 /** B1: expected date and note can be cleared, a missing field stays. */
 async function clearing() {
@@ -41,7 +32,7 @@ async function shortened() {
   const left = await entry('Kurz');
   ok(r.status === 201 && r.body.incoming?.rest === 3, `3 pieces are reported open (${JSON.stringify(r.body.incoming)})`);
   ok((await spoolsOfMaterial('KURZ-A')).length === 3 && left.draft.items.map((i) => i.qty).join() === '2,1', 'stock 3, open 2 + 1');
-  ok(left.draft.items[0].price === '40' && left.total === 60 && left.draft.shipping === '', `open sum without shipping (${left.total})`);
+  ok(left.draft.items[0].price === '40' && left.total === 62.49 && left.draft.shipping === '2,49', `open sum with the open share of the shipping (${left.total})`);
   await book(left);
   ok(!(await entry('Kurz')) && (await spoolsOfMaterial('KURZ-A')).length === 5 && (await spoolsOfMaterial('KURZ-B')).length === 1, 'the rest booked: all there, entry gone');
 }

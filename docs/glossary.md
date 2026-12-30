@@ -18,7 +18,7 @@ Many terms come from the German interface. Where you find a German word in the U
 | **„Deckel“** (lid) | printed QR lid for the spool hub with a running number (`lib/library/lid.js`, QR `/R/<nr>`; from 901 on heat-resistant) |
 | **„Fach“** (compartment) | shelf compartment or storage place with a compartment label (`locations`, `lib/labels/compartment-labels.js`, QR `/F/<code>`); in the AMS the place of a spool is also called „Fach“ (slot) |
 | **„Lagerort“** (storage location) | table `locations` (nested through `parent_id`, `is_dry` = dry box) |
-| **„Zulauf“** (incoming) | ordered but not yet arrived (table `incoming`, draft of the goods receipt) |
+| **„Unterwegs“** (incoming; „Zulauf“ until 29.12.2026) | ordered but not yet arrived (table `incoming`, draft of the goods receipt) |
 | **„Wareneingang“** (goods receipt) | a booked purchase (table `purchases`; spools, hotends and costs hang on it) |
 | **„Platte“** (build plate) | print plate (table `plates`, one "is in the printer" per printer) |
 | **„Hotend / Düse“** (hotend / nozzle) | table `hotends` |

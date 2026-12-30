@@ -8,8 +8,6 @@ const STATUS_COLOR_WARN = '#f08c00';
 const STATUS_COLOR_ERROR = '#e03131';
 /** @type {Intl.DateTimeFormatOptions} */
 const STATUS_TIME_FORMAT = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
-/** How long the row stays highlighted after the jump (animation .jump-target in style.css) */
-const STATUS_JUMP_MS = 2600;
 const STATUS_MS_PER_MIN = 60_000;
 const STATUS_MIN_PER_H = 60;
 const STATUS_MIN_PER_DAY = 1440;
@@ -42,7 +40,7 @@ function statusCounts(report) {
 /** Short text for the header line. @param {StatusCounts} options @returns {string} */
 function statusTopinfoText({ errors, warnings }) {
   if (errors) return `${errors} Fehler`;
-  if (warnings) return `${warnings} Hinweis${warnings > 1 ? 'e' : ''}`;
+  if (warnings) return `${warnings} zum Prüfen`;
   return 'alles in Ordnung';
 }
 
@@ -56,7 +54,7 @@ function statusOverallState({ errors, warnings }) {
 /** Heading of the header card. @param {StatusCounts} options @returns {string} */
 function statusHeadline({ errors, warnings }) {
   if (errors) return `${errors} ${errors === 1 ? 'Dienst hat' : 'Dienste haben'} einen Fehler`;
-  if (warnings) return 'Läuft mit Hinweisen';
+  if (warnings) return `Läuft, ${warnings} ${warnings === 1 ? 'Punkt' : 'Punkte'} zum Prüfen`;
   return 'Alles läuft';
 }
 
@@ -73,7 +71,7 @@ function statusOverviewHtml(report, counts) {
       <span class="st-ic st-${overall}" data-css="flex-basis:40px;height:40px;font-size:1.2rem">${STATUS_ICON[overall]}</span>
       <span class="grow"><b>${statusHeadline(counts)}</b>
         <div class="small muted">Geprüft ${checkedAt} · ${esc(report.platform.label)}${statusNotesText(counts.notes)}</div></span>
-      <span class="st-head-btns">${statusViewerIsAdmin() ? '<a class="btn sm" href="#log">📜 Protokoll</a>' : ''}
+      <span class="st-head-btns">${statusViewerIsAdmin() ? '<a class="btn sm" href="#log">' + iconHtml('file') + ' Protokoll</a>' : ''}
       <button type="button" class="btn sm" id="st-again">↻ Neu prüfen</button></span>
     </div>`;
 }
@@ -210,7 +208,7 @@ function statusLegacyHtml(use) {
 }
 
 /** @typedef {{ text: string, available?: boolean|null, an?: boolean, url?: string, setup_url?: string,
- *   self?: { state: string, command: string }|null }} StatusUpdates State of the update check from the server */
+ *   self?: { state: string, command: string, system?: string }|null }} StatusUpdates State of the update check from the server */
 
 /** What „Updates“ says about installing on a click (admins only; only where the helper can exist). */
 const STATUS_SELF_WORDS = {
@@ -220,12 +218,19 @@ const STATUS_SELF_WORDS = {
   no_helper: 'Für das Einspielen auf Klick fehlt noch der Update-Helfer. Führe einmal diesen Befehl auf dem Rechner aus, auf dem Layerholm läuft. '
     + 'Er spielt dabei auch die neueste Version ein. Sichere vorher, in Proxmox den Container.',
 };
+/** The same on Windows, where the setup sets up the helper. */
+const STATUS_SELF_WINDOWS = {
+  no_key: 'Der Update-Helfer hat keinen Schlüssel und spielt nichts ein. Führe das neueste Setup von Hand aus.',
+  no_helper: 'Für das Einspielen auf Klick fehlt noch der Update-Helfer. Lade das neueste Setup von der Projektseite, starte es und kreuze '
+    + '<i>Update-Helfer einrichten</i> an. Deine Daten und Einstellungen bleiben.',
+};
 /** @param {StatusUpdates['self']} self @returns {string} HTML */
 function statusSelfHtml(self) {
-  if (!self || !isAdmin() || !STATUS_SELF_WORDS[self.state]) return '';
+  const words = (self?.system === 'windows' && STATUS_SELF_WINDOWS[self.state]) || STATUS_SELF_WORDS[self?.state || ''];
+  if (!self || !isAdmin() || !words) return '';
   const command = self.command ? `<pre class="upd-cmd" id="st-update-command">${esc(self.command)}</pre>
     <button type="button" class="btn sm" id="st-update-copy">Befehl kopieren</button>` : '';
-  return `<div id="st-update-self" data-css="margin-top:8px">${STATUS_SELF_WORDS[self.state]}${command}</div>`;
+  return `<div id="st-update-self" data-css="margin-top:8px">${words}${command}</div>`;
 }
 
 /**
@@ -239,7 +244,8 @@ function statusUpdateLinksHtml(updates) {
   /** Only addresses on github.com. @param {string|undefined} u @returns {boolean} */
   const ok = (u) => !!u && /^https:\/\/github\.com\//.test(u);
   const show = isAdmin() ? '<button type="button" class="btn sm primary" id="st-update-show">Update ansehen</button>' : '';
-  const setup = ok(updates.setup_url) ? `<a class="btn sm" href="${esc(updates.setup_url)}" rel="noopener" id="st-update-setup">⬇ Setup herunterladen</a>` : '';
+  const setup = ok(updates.setup_url) ? `<a class="btn sm" href="${esc(updates.setup_url)}" rel="noopener" id="st-update-setup">${
+    iconHtml('download')} Setup herunterladen</a>` : '';
   const pageNo = ok(updates.url) ? `<a class="btn sm" href="${esc(updates.url)}" target="_blank" rel="noopener" id="st-update-page">Neuerungen ansehen</a>` : '';
   return show + setup + pageNo;
 }
@@ -254,10 +260,10 @@ function statusUpdatesHtml(updates) {
   const check = isAdmin() && on ? '<button type="button" class="btn sm" id="st-update-check">Jetzt prüfen</button>' : '';
   const toggle = isAdmin() ? `<button type="button" class="btn sm" id="st-update-toggle">${on ? 'Suche ausschalten' : 'Nach neuen Versionen suchen'}</button>` : '';
   return `<div class="section-title"><span>Updates</span></div>
-    <div class="card card-pad small"><span class="muted">${esc(
-      updates.text)} Die laufende Version steht oben bei
-        „Layerholm“.</span><div class="btn-row" data-css="margin-top:8px">
-        <button type="button" class="btn sm" id="st-news">🎉 Was ist neu?</button>${statusUpdateLinksHtml(updates)}${check}${toggle}</div>${statusSelfHtml(updates.self)}</div>`;
+    <div class="card card-pad small" id="st-updates"><span class="muted">${esc(
+      updates.text)} Die laufende Version steht weiter
+        unten bei „Layerholm“.</span><div class="btn-row" data-css="margin-top:8px">
+        <button type="button" class="btn sm" id="st-news">Was ist neu?</button>${statusUpdateLinksHtml(updates)}${check}${toggle}</div>${statusSelfHtml(updates.self)}</div>`;
 }
 
 /** „Jetzt prüfen“: ask GitHub at once and show the result on the page. @param {MouseEvent} ev @returns {Promise<void>} */
@@ -266,7 +272,7 @@ async function statusUpdateCheckNow(ev) {
   await withBusy(button, async () => {
     const answer = await api('POST', 'update/check');
     if (!answer.checked) toast('GitHub lässt gerade keine Abfrage zu. Versuche es später noch einmal.');
-    await renderStatus();
+    await statusReload();
   }, 'Prüft …', { staysBlocked: true });
 }
 
@@ -284,8 +290,8 @@ async function statusRefreshVirusSignatures(ev) {
   const button = /** @type {HTMLButtonElement} */ (ev.currentTarget);
   await withBusy(button, async () => {
     const result = await api('POST', 'status/virus-scan');
-    formOpenModal({ title: result.ok ? '🛡 Virenscanner' : '⚠ Virenscanner', body: `<p>${esc(result.text)}</p>`, submitLabel: 'OK', cancelLabel: 'Schließen', onSubmit() {} });
-    renderStatus();
+    formOpenModal({ title: result.ok ? 'Virenscanner' : 'Virenscanner: Problem', body: `<p>${esc(result.text)}</p>`, submitLabel: 'OK', cancelLabel: 'Schließen', onSubmit() {} });
+    await statusReload();
   }, 'Lädt … (kann einige Minuten dauern)', { staysBlocked: true });
 }
 
@@ -294,20 +300,20 @@ async function statusResetCamera(ev) {
   const button = /** @type {HTMLButtonElement} */ (ev.currentTarget);
   await withBusy(button, async () => {
     await api('POST', 'status/camera', { id: Number(button.dataset.stCamera) });
-    renderStatus();
+    await statusReload();
   }, 'Setzt zurück …', { staysBlocked: true });
 }
 
 /** Connect the buttons of the status page. @returns {void} */
 function statusWire() {
-  $('#st-again').addEventListener('click', renderStatus);
+  $('#st-again').addEventListener('click', (ev) => withBusy(/** @type {HTMLButtonElement} */ (ev.currentTarget), statusReload, 'Prüft …', { staysBlocked: true }));
   $('#st-news').addEventListener('click', () => statusShowWhatsNew(true));
   $('#st-update-check')?.addEventListener('click', statusUpdateCheckNow);
   $('#st-update-show')?.addEventListener('click', () => updOpen().catch(fail));
   $('#st-update-copy')?.addEventListener('click', () => updCopy($('#st-update-command').textContent));
   $('#st-update-toggle')?.addEventListener('click', lockedClick(async (ev) => {
     const on = /Suche ausschalten/.test(/** @type {HTMLElement} */ (ev.currentTarget).textContent);
-    try { await statusUpdateSwitch(!on); renderStatus(); } catch (e) { fail(e); }
+    try { await statusUpdateSwitch(!on); await statusReload(); } catch (e) { fail(e); }
   }));
   $('[data-st-av]')?.addEventListener('click', statusRefreshVirusSignatures);
   $$('[data-st-camera]').forEach((b) => b.addEventListener('click', statusResetCamera));
@@ -321,10 +327,7 @@ function statusWire() {
 function statusJumpToFirstProblem() {
   const icon = document.querySelector('.st-row .st-ic.st-error') || document.querySelector('.st-row .st-ic.st-warn');
   const row = icon && icon.closest('.st-row');
-  if (!row) return;
-  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  row.classList.add('jump-target');
-  setTimeout(() => row.classList.remove('jump-target'), STATUS_JUMP_MS);
+  if (row) jumpShow(/** @type {HTMLElement} */ (row));
 }
 
 /**
@@ -361,17 +364,18 @@ function statusAgoText(ms, now = Date.now()) {
 
 /**
  * Row “guest gateway” for the “Services” group from the state that the guests page also uses (l12d3-3).
- * @param {StatusGatewayState|null} s null = state not readable (then no row)
+ * @param {(StatusGatewayState & { failed?: boolean })|null} s null = not for this reader (no row); failed = the state could not be loaded
  * @param {number} [now] Comparison time (for tests)
  * @returns {StatusItem|null}
  */
 function statusGatewayItem(s, now = Date.now()) {
   if (!s) return null;
-  const base = { group: 'Dienste', name: 'Gast-Pforte', hash: '#guests' };
-  if (!s.enabled) return { ...base, state: 'off', text: 'aus (Funktion „Gast-Pforte“ ist ausgeschaltet)' };
-  if (!s.configured) return { ...base, state: 'warn', text: 'an, aber noch mit keiner Pforte verbunden. Wie du sie einschaltest, steht auf der Seite Gäste' };
+  const base = { group: 'Dienste', name: 'Gast-Zugang', hash: '#guests' };
+  if (s.failed) return { ...base, state: 'warn', text: 'Der Stand konnte nicht geladen werden.' };
+  if (!s.enabled) return { ...base, state: 'off', text: 'aus (Funktion „Gast-Zugang“ ist ausgeschaltet)' };
+  if (!s.configured) return { ...base, state: 'warn', text: 'an, aber noch mit keinem Gast-Zugang verbunden. Wie du ihn einschaltest, steht auf der Seite Gäste' };
   if (!s.connected) {
-    const reason = s.version_mismatch ? 'App und Pforte haben verschiedene Fassungen' : s.last_error || 'keine Antwort';
+    const reason = s.version_mismatch ? 'App und Gast-Zugang haben verschiedene Fassungen' : s.last_error || 'keine Antwort';
     return { ...base, state: 'warn', text: `an, aber nicht verbunden: ${reason}` };
   }
   const lastSync = s.last_sync ? `letzter Abgleich ${statusAgoText(s.last_sync, now)}` : 'noch kein Abgleich';
@@ -379,31 +383,51 @@ function statusGatewayItem(s, now = Date.now()) {
   return { ...base, state: 'ok', text: `an, verbunden · ${lastSync}${files}` };
 }
 
-/** Load the state of the guest gateway (admin only); null without permission or on error. @returns {Promise<StatusGatewayState|null>} */
+/** Load the state of the guest gateway (admin only); null without permission. @returns {Promise<any>} state, or { failed: true } */
 async function statusGatewayLoad() {
   if (!statusViewerIsAdmin()) return null;
-  try { return await api('GET', 'gateway/status'); } catch { return null; /* no gateway data: the row is simply left out */ }
+  try { return await api('GET', 'gateway/status'); } catch { return { failed: true }; /* a missing row would look like all is well */ }
 }
 
-/** “Status” page: all services and drives. @returns {Promise<void>} */
-async function renderStatus() {
-  routerSetTitle('Status');
+/** “Status” page: all services and drives. @param {URLSearchParams} [qs] t=updates: scroll to the update card @returns {Promise<void>} */
+async function renderStatus(qs) {
+  routerSetTitle('Status & Updates');
   view.innerHTML = '<div class="empty">Prüfe alle Dienste …</div>';
-  let report;
-  try { report = await api('GET', 'status'); } catch (e) {
+  let report, gateway;
+  try { [report, gateway] = [await api('GET', 'status'), await statusGatewayLoad()]; } catch (e) {
     view.innerHTML = `<div class="empty">${esc(e.message)}</div>`;
     return;
   }
-  const gatewayRow = statusGatewayItem(await statusGatewayLoad());
+  statusDraw(report, gateway);
+  // the search leads to „Jetzt prüfen“ (help-targets.js)
+  if (qs?.get('t') === 'updates' && !qs.has('f') && $('#st-updates')) jumpShow($('#st-updates'));
+}
+
+/**
+ * Check again after an action on the page. The page stays as it is until the new state is there, and the place where somebody reads stays too.
+ * @returns {Promise<void>}
+ */
+async function statusReload() {
+  const [report, gateway] = [await api('GET', 'status'), await statusGatewayLoad()];
+  // meanwhile on another page: nothing to redraw
+  if (!$('#st-again')) return;
+  const y = window.scrollY;
+  statusDraw(report, gateway);
+  window.scrollTo(0, y);
+}
+
+/** Draw the page from the answer of the server. @param {any} report @param {StatusGatewayState|null} gateway @returns {void} */
+function statusDraw(report, gateway) {
+  const gatewayRow = statusGatewayItem(gateway);
   if (gatewayRow) { const i = report.items.findLastIndex((x) => x.group === 'Dienste'); report.items.splice(i < 0 ? report.items.length : i + 1, 0, gatewayRow); }
   const counts = statusCounts(report);
   routerSetTopinfo(statusTopinfoText(counts));
   statusTopinfoLink(counts);
   view.innerHTML = `\n    \n    ${statusOverviewHtml(report, counts)}
+    ${statusUpdatesHtml(report.updates)}
     ${statusDrivesHtml(report.drives)}
     ${statusGroupsHtml(report.items)}
     ${statusLegacyHtml(report.legacy_use)}
-    ${statusUpdatesHtml(report.updates)}
     <p class="small muted" data-css="margin:10px 2px 0">✓ läuft · ! prüfen · ✕ Fehler · – nicht eingerichtet oder abgeschaltet (kein Problem)
       · i Hinweis aus dem Betrieb (kein Problem).</p>`;
   statusWire();
@@ -436,7 +460,8 @@ function statusLogRowHtml(entry) {
   const time = new Date(entry.ts);
   const when = `${time.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })} ${time.toLocaleTimeString('de-DE')}`;
   return `<div class="st-row st-log"><span class="st-ic ${cssClass}" title="${label}" data-css="flex-basis:22px;height:22px;font-size:.75rem">${icon}</span>
-      <span class="grow" data-css="min-width:0"><span class="small muted">${when}${entry.area ? ` · <b>${esc(entry.area)}</b>` : ''}${entry.user ? ` · 👤 ${esc(
+      <span class="grow" data-css="min-width:0"><span class="small muted">${when}${entry.area ? ` · <b>${esc(entry.area)}</b>` : ''}${entry.user ? ` · ${iconHtml('customers')} ${
+        esc(
         entry.user)}` : ''}</span>
       <div class="small" data-css="word-break:break-word">${esc(entry.text)}</div></span></div>`;
 }
@@ -462,7 +487,7 @@ function statusLogPageHtml(page, counts) {
   return `
     <div class="chips wrap" data-css="margin-bottom:8px">${statusLogFilterChipsHtml(counts)}</div>
     <div class="row" data-css="gap:8px;margin-bottom:8px"><input type="search" id="lg-q" placeholder="Suchen (Text, Bereich, Benutzer)" value="${esc(
-      statusLogUi.q)}" data-css="flex:1 1 270px"><a class="btn sm" href="/api/log/download">⬇ Als Text</a></div>
+      statusLogUi.q)}" data-css="flex:1 1 270px"><a class="btn sm" href="/api/log/download">${iconHtml('download')} Als Text</a></div>
     <div class="card" id="lg-list">${page.items.length ? page.items.map(statusLogRowHtml).join('') : statusLogEmptyHtml()}</div>
     ${page.items.length >= STATUS_LOG_PAGE_SIZE ? '<div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="lg-more">Ältere laden</button></div>' :
       ''}
@@ -607,7 +632,7 @@ async function statusShowWhatsNew(all = false, only = null) {
   if (!changelog.entries.length) { toast('Kein Changelog vorhanden'); return; }
   const newestTitle = changelog.entries[0].title;
   const entries = all ? changelog.entries : only || changelog.entries.slice(0, 1);
-  formOpenModal({ title: all ? 'Was ist neu: alle Änderungen' : '🎉 Was ist neu?', submitLabel: 'Alles klar', cancelLabel: all ? 'Schließen' : 'Alle Änderungen',
+  formOpenModal({ title: all ? 'Was ist neu: alle Änderungen' : 'Was ist neu?', submitLabel: 'Alles klar', cancelLabel: all ? 'Schließen' : 'Alle Änderungen',
     body: statusWhatsNewBodyHtml(entries),
     onSubmit() { statusMarkChangelogSeen(newestTitle); } });
   statusMarkChangelogSeen(newestTitle);

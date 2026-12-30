@@ -191,18 +191,6 @@ export function wireWordsMove(db, forward) {
 }
 
 /**
- * How many counters still carry the German key (for the status line of the start).
- * @param {import('node:sqlite').DatabaseSync} db
- * @param {boolean} [back] count the English keys instead
- * @returns {number}
- */
-export function hintKeysOld(db, back = false) {
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'quota'").get()) return 0;
-  const keys = HINT_KEYS.map(([german, english]) => (back ? english : german));
-  return Number(db.prepare(`SELECT COUNT(*) AS n FROM quota WHERE kind = 'hint' AND key IN (${keys.map(() => '?').join(',')})`).get(...keys)?.n);
-}
-
-/**
  * Forward at the start: German hint keys to English (idempotent).
  * @param {import('node:sqlite').DatabaseSync} db
  * @param {(line: string) => void} [log]

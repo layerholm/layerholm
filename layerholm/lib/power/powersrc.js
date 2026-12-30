@@ -9,7 +9,7 @@
 import { monoMs } from '../util/clock.js';
 import crypto from 'node:crypto';
 import { haConnection } from './ha-connection.js';
-import { fetchExplained, jsonExplained, readWithLimit } from '../util/util.js';
+import { fetchExplained, jsonExplained, readWithLimit, haNumber } from '../util/util.js';
 import { HA_MEASURE_WORDS, HA_PERIOD_WORDS, HA_PLUG_WORDS, HA_TOTAL_NAME_RE } from './ha-words.js';
 
 // wait time for Home Assistant and FRITZ!Box
@@ -203,9 +203,9 @@ export function suggestHaOutlets(states) {
   const outlets = powers.map((power) => {
     const base = haBaseName(power.entity_id);
     const entities = [power.entity_id, haPartner(energy, base, powerBases), haPartner(switches, base, powerBases)];
-    const watts = Number(power.state);
+    const watts = haNumber(power.state);
     return { name: (power.attributes && power.attributes.friendly_name) || power.entity_id, power: entities[0], energy: entities[1], switch: entities[2],
-      watts: Number.isFinite(watts) ? watts * (haUnit(power) === 'kw' ? W_PER_KW : 1) : null, source: `ha:${entities.filter(Boolean).join('|')}` };
+      watts: watts === null ? null : watts * (haUnit(power) === 'kw' ? W_PER_KW : 1), source: `ha:${entities.filter(Boolean).join('|')}` };
   });
   outlets.sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const plain = haSwitchOnly(list, new Set(outlets.map((outlet) => outlet.switch)));
@@ -362,6 +362,8 @@ function haRequest(token) {
   return { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(HTTP_TIMEOUT_MS), redirect: 'error' };
 }
 
+/** Switch state; null when Home Assistant cannot reach the switch, then the measured power tells. @param {string} state @returns {boolean|null} */
+const switchState = (state) => (state === 'on' || state === 'off' ? state === 'on' : null);
 /** The service call answers 200 even for a switch that is gone: only its state tells. @param {string} entity @param {{ state: string }} now */
 function haStillThere(entity, { state }) {
   if (state === 'unavailable' || state === 'unknown') throw new Error(`Home Assistant: ${entity} ist nicht erreichbar`);
@@ -443,9 +445,9 @@ export function createPowerSources({ getSettings, getMeter }) {
     for (const entityId of source.ents) {
       const state = await haState(entityId);
       const unit = haUnit(state);
-      const value = Number(state.state);
-      if (HA_SWITCHABLE_RE.test(entityId)) { on = state.state === 'on'; continue; }
-      if (!Number.isFinite(value)) continue;
+      const value = haNumber(state.state);
+      if (HA_SWITCHABLE_RE.test(entityId)) { on = switchState(state.state); continue; }
+      if (value === null) continue;
       if (unit === 'w') watts = value; else if (unit === 'kw') watts = value * W_PER_KW;
       else if (unit === 'kwh') wattHours = value * WH_PER_KWH; else if (unit === 'wh') wattHours = value;
       else if (watts === null) watts = value;

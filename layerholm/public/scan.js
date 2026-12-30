@@ -358,9 +358,9 @@ function scanAppJsQrPass(jsQR, img, max, blur) {
   return res && res.data ? res.data : null;
 }
 // page of each kind of link (lib/util/qr-link.js), the value follows
-const SCAN_PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=' };
+const SCAN_PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=', G: 'printer?t=live&p=', J: 'slip?id=' };
 /**
- * Jumps to the page of a scanned Layerholm link (lid, shelf, spool, variety, print, small part).
+ * Jumps to the page of a scanned Layerholm link (lid, shelf, spool, variety, print, small part, printer, job slip).
  * @param {string} text text that was read
  * @returns {void}
  */

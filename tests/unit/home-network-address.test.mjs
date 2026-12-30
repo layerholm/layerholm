@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aiOnHomeNetwork } from '../../layerholm/lib/billing/receipt-redaction.js';
 import { isPrivateIp } from '../../layerholm/lib/inventory/spoolman.js';
-import { isExternalIp } from '../../layerholm/lib/auth/auth.js';
+import { isExternalIp } from '../../layerholm/lib/auth/outside.js';
 
 const NAMES = ['10.example.org', '127.example.org', '192.168.example.org', '172.16.example.org', '169.254.example.org', 'fc-example.org',
   'fd.example.org', 'fe80.example.org'];

@@ -7,6 +7,7 @@ import { routeHandler, sendBuffer } from '../http/routes-helper.js';
 import { createLid } from '../library/lid.js';
 import { createOwnClips } from '../inventory/own-clips.js';
 import { createCompartmentLabels } from './compartment-labels.js';
+import { printerLabelSvg } from './spool-labels.js';
 import { createCompartmentCreate } from '../inventory/compartment-create.js';
 import { mustExist } from '../http/http-error.js';
 
@@ -65,7 +66,7 @@ export function createLabelRoutes(deps) {
     sendSvg: (res, svg) => sendBuffer(res, { 'Content-Type': SVG_TYPE, 'Cache-Control': 'no-store' }, svg),
     send3mf: (res, fileName, file) => sendBuffer(res, { 'Content-Type': MODEL_3MF_TYPE, 'Content-Disposition': `attachment; filename="${fileName}"` }, file),
   };
-  const { HttpError, getRow, assist, qrBase, sendSvg } = ctx;
+  const { getRow, assist, qrBase, sendSvg } = ctx;
   const lid = createLid(ctx);
   const clips = createOwnClips(ctx);
   const compartment = createCompartmentLabels(ctx, clips);
@@ -82,11 +83,18 @@ export function createLabelRoutes(deps) {
     return sendSvg(res, assist.labelSvg(spool, qrBase(req)));
   }
 
+  /** Sticker of a printer as SVG: labels/printer.svg?id=<printer>. @param {Route} route @returns {true} */
+  function printerSticker({ req, res, url }) {
+    const printer = mustExist(getRow('printers', Number(url.searchParams.get('id'))), 'Drucker nicht gefunden');
+    return sendSvg(res, printerLabelSvg(printer, qrBase(req)));
+  }
+
   /** Routes under labels/: action → { method → handler } */
   /** @type {Record<string, Record<string, (route: Route) => any>>} */
   const LABEL_ROUTES = {
     'part.svg': { GET: partLabel },
     'label.svg': { GET: spoolLabelSvg },
+    'printer.svg': { GET: printerSticker },
     'cap.3mf': { GET: lid.capLabels },
     'compartment.3mf': { GET: compartment.compartmentLabels },
     map: { GET: compartment.readLabelMapping, PUT: compartment.saveLabelMapping },

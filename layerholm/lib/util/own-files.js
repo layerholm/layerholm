@@ -4,13 +4,13 @@
 /** Where the three importable exports are */
 const EXPORT_AT = 'unter Einstellungen › Datensicherung & Export bei „Export (Excel / CSV)“ den Knopf';
 /** Raw table → button of the export that the import reads */
-const BUTTON_FOR = { spools: 'Lager', expenses: 'Kosten', prints: 'Drucke', print_items: 'Drucke' };
+const BUTTON_FOR = { spools: 'Lager', expenses: 'Ausgaben', prints: 'Drucke', print_items: 'Drucke' };
 /** Lists of the app, known by their headings: all of these must be there */
 const LISTS = [
-  { name: 'die Liste „Einnahmen & Ausgaben“', has: ['Art', 'Kategorie', 'darin USt €'], button: 'Kosten' },
+  { name: 'die Liste „Einnahmen & Ausgaben“', has: ['Art', 'Kategorie', 'darin USt €'], button: 'Ausgaben' },
   { name: 'das Rechnungsausgangsbuch', has: ['Nummer', 'Kundennr.', 'offen €', 'fällig'] },
   { name: 'die Kundenliste aus dem Belegarchiv', has: ['Kundennr.', 'Ansprechpartner', 'Käuferreferenz'] },
-  { name: 'die Auftragsliste aus dem Belegarchiv', has: ['Projekt-Nr.', 'vereinbarter Preis €'] },
+  { name: 'die Projektliste aus dem Belegarchiv', has: ['Projekt-Nr.', 'vereinbarter Preis €'] },
   { name: 'die Farbpalette', has: ['Hersteller', 'Sorte', 'Farbe', 'Hex'], button: 'Lager' },
 ];
 /** A raw table has at least its record number and two more columns, unless all its columns are there */

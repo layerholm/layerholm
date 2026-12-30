@@ -270,6 +270,30 @@ test('App-Seite: der Verlauf hebt die Änderung hervor, eine gewöhnliche Nachri
   const message = { id: 1, sender: 'workshop', name: 'Werkstatt', text: 'x', created_at: '2026-12-15T10:00:00Z' };
   const changed = ctx.wishMessageHtml({ ...message, kind: 'change' }, { id: 3 });
   assert.match(changed, /class="wish-message aenderung"/);
-  assert.match(changed, /✏ Geändert/);
+  assert.match(changed, />Geändert · /);
   assert.doesNotMatch(ctx.wishMessageHtml(message, { id: 3 }), /aenderung|Geändert/);
+});
+
+/** Accepted wish with one row of two pieces: one printed, one given up ("not reprinted"). @returns {any} */
+function givenUpDatabase() {
+  const db = appDatabase();
+  db.exec('ALTER TABLE projects ADD COLUMN stage TEXT; ALTER TABLE projects ADD COLUMN closed INTEGER; ALTER TABLE projects ADD COLUMN stage_before_finish TEXT');
+  db.exec("UPDATE wishes SET qty = 2; INSERT INTO wish_parts (id, wish_id, qty, material, color, done_qty, given_up) VALUES (5, 1, 2, 'PLA', 'Rot', 1, 1)");
+  return db;
+}
+/** Change the one row and read it back. @param {any} db @param {Record<string, any>} part @returns {{ status: string, given: number }} */
+function changed(db, part) {
+  const wish = /** @type {any} */ (service(db).handle(1, { parts: [{ id: 5, material: 'PETG', color: 'Schwarz', ...part }] }));
+  return { status: wish.status, given: Number(db.prepare('SELECT given_up FROM wish_parts WHERE id = 5').get().given_up) };
+}
+
+test('App: aufgegebene Teile zählen nicht als offen, nach der Änderung gilt der Wunsch als gedruckt', () => {
+  assert.equal(changed(givenUpDatabase(), { qty: 2 }).status, 'printed');
+});
+
+test('App: „nicht nachgedruckt“ bleibt beim Ändern, weniger Teile nehmen es zurück, ein Haken „gedruckt“ hebt es auf', () => {
+  assert.equal(changed(givenUpDatabase(), { qty: 2 }).given, 1, 'Farbe geändert: bleibt');
+  assert.equal(changed(givenUpDatabase(), { qty: 3 }).given, 1, 'mehr Teile: bleibt');
+  assert.equal(changed(givenUpDatabase(), { qty: 1 }).given, 0, 'ein Teil weniger: das war das aufgegebene');
+  assert.equal(changed(givenUpDatabase(), { qty: 2, done: true }).given, 0, 'alles gedruckt');
 });

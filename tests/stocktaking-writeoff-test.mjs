@@ -38,7 +38,7 @@ ok(spool(lost).missing_prev === 'opened|400', `writing off an empty spool change
 await must('POST', 'stocktaking/dismiss', { id: lost });
 ok(count() === 0, `finally gone: still no empty spool (${count()})`);
 await must('PUT', `spools/${lost}`, { status: 'empty', missing_at: today, missing_prev: 'opened|400' });
-ok(spool(lost).missing_at === null && spool(lost).missing_prev === 'done', 'an empty spool does not go missing again');
+ok(spool(lost).missing_at === today && spool(lost).missing_prev === 'done', 'an empty spool does not go missing again; it stays a shortfall');
 
 const found = await add();
 await must('PUT', `spools/${found}`, { status: 'empty' });

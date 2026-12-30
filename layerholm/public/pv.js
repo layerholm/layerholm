@@ -16,7 +16,7 @@
  * @returns {string} HTML
  */
 const pvNumberField = (k, l, v, hint = '') => `<label class="field">${l}${hint ? ` <small class="muted">${hint}</small>` : ''}`
-  + `<input type="text" inputmode="decimal" name="${k}" value="${esc(String(v ?? '').replace('.', ','))}"></label>`;
+  + `<input type="text" inputmode="decimal" name="${k}" value="${esc(String(v ?? '').replace('.', ','))}">${settingsUnreadableHtml(k)}</label>`;
 /**
  * Form for the PV system via Home Assistant.
  * @param {{ pv_enabled?: number, feed_in_price?: number, power_price?: number, ha_url?: string, ha_token_set?: boolean, ha_grid_entity?: string, ha_grid_invert?: number }}
@@ -32,7 +32,7 @@ function pvSettingsHtml(st) {
     <div class="form-grid">
       ${num('feed_in_price', 'Einspeisevergütung (€/kWh)', st.feed_in_price ?? 0.08)}
       <div class="field">Strompreis Netz<span class="muted" data-css="padding:10px 0;font-weight:400">${fmtNum(Number(st.power_price) || 0,
-        2)} €/kWh, oben bei Druckkosten</span></div>
+        2)} €/kWh, oben bei „Preise für die Berechnung“</span></div>
       <label class="field full">Home Assistant: Adresse<input type="text" name="ha_url" value="${esc(st.ha_url ||
         '')}" placeholder="http://192.168.178.50:8123" autocomplete="off" spellcheck="false"></label>
       <label class="field full">Langlebiger Zugangsschlüssel <small class="muted">(HA › Profil › Sicherheit › „Token erstellen“)</small><input type="password" name="ha_token"`
@@ -92,7 +92,7 @@ const pvRefreshStatus = () => api('GET', 'pv/status').then(pvShowStatus).catch((
 /** Saves the PV settings and queries the status again shortly afterwards. @param {HTMLFormElement} form @param {Object<string, any>} seen settings as drawn */
 async function pvSave(form, seen) {
   try {
-    const edit = await formChangesCheck(form, { build: pvFormData, seen, load: () => api('GET', 'settings') });
+    const edit = await formChangesCheck(form, { build: pvFormData, seen, load: () => api('GET', 'settings'), force: state.settings.unreadable_settings });
     if (!edit) return;
     if (!Object.keys(edit.body).length) { toast('Nichts geändert'); return; }
     state.settings = await api('PUT', 'settings', edit.body);

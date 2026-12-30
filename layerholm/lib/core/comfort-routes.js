@@ -5,6 +5,8 @@
 //   startpage    → lib/core/custom-view.js  (start page per user)
 //   tabbar       → lib/core/custom-view.js  (own bottom bar per user, rules in lib/core/toolbar.js)
 //   charttypes   → lib/core/custom-view.js  (chosen chart type per chart and user)
+//   report-way   → lib/core/report-way.js   (how this account reports problems: GitHub or e-mail)
+import { createReportWay } from './report-way.js';
 import { createMonthlyReport } from '../billing/monthly-report.js';
 import { createDataExport } from '../backup/data-export.js';
 import { createLabelPhoto } from '../labels/label-photo.js';
@@ -22,6 +24,8 @@ export function createComfortRoutes({ db, HttpError, send, readBody, notify, fea
   const { handleLabelPhoto } = createLabelPhoto({ HttpError, send, readBody, featOn, kiConfig: aiConfig });
   const { handleStartPage, handleTabBar, handleChartTypes } = createOwnView({ db, HttpError, send, readBody, featOn });
 
+  const { handleReportWay } = createReportWay({ db, HttpError, send, readBody });
+
   /**
    * Routes /api/comfort/<action>.
    * @param {any} req request
@@ -38,6 +42,7 @@ export function createComfortRoutes({ db, HttpError, send, readBody, notify, fea
     if (action === 'startpage' && await handleStartPage(req, res, method, url)) return true;
     if (action === 'tabbar' && await handleTabBar(req, res, method)) return true;
     if (action === 'charttypes' && await handleChartTypes(req, res, method)) return true;
+    if (action === 'report-way' && await handleReportWay(req, res, method)) return true;
     if (action === 'all.zip' && method === 'GET') { sendExportZip(req, res); return true; }
     return false;
   }

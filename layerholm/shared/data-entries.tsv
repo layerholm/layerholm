@@ -77,6 +77,8 @@ program	file	THIRD-PARTY.md
 program	file	CHANGELOG.md
 program	file	VERSION
 program	file	INSTALLATION.md
+program	file	OPERATION.md
+program	file	LEGACY-NAMES.md
 program	file	install.sh
 program	file	Dockerfile
 program	file	docker-compose.yml

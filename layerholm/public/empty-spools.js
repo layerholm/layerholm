@@ -33,7 +33,8 @@ function emptySpoolRefillHintsHtml(e) {
   if (!e.reusable) return '';
   const needed = e.refills_stock + e.refills_shopping;
   const hints = [];
-  if (e.refills_in_use) hints.push(`<div class="small muted">♻ ${e.refills_in_use} Refill${e.refills_in_use === 1 ? '' : 's'} gerade auf einer Spule (nicht mitgezählt)</div>`);
+  if (e.refills_in_use) hints.push(`<div class="small muted">${iconHtml('reuse')} ${e.refills_in_use} Refill${e.refills_in_use === 1 ? '' :
+    's'} gerade auf einer Spule (nicht mitgezählt)</div>`);
   if (e.refills_no_reel) hints.push(`<div class="small warn-txt">⚠ ${e.refills_no_reel} angebrochene${e.refills_no_reel === 1
     ? 'r Refill' : ' Refills'} ohne freie Spule, Bestand prüfen</div>`);
   if (needed > e.count) hints.push(emptySpoolTooFewReelsHtml(e));
@@ -109,12 +110,12 @@ function emptySpoolPageHtml(d) {
     <div class="card card-pad" data-css="margin-bottom:10px"><p class="small muted" data-css="margin:0">Hier zählst du leere Spulen: <b>Mehrweg-Spulen</b> für Refills (z. B.
       Bambu Lab) und Spulen, die du aufheben oder zurückschicken willst. Wird eine Rolle aufgebraucht, zählt die passende Sorte (gleicher Hersteller und Größe,
       „automatisch zählen“ an) selbst eine dazu.
-      <b>Refills</b> (Häkchen „♻ Refill“ an der Rolle): Wird einer angebrochen, ist eine Mehrweg-Spule belegt (−1); ist er aufgebraucht, ist sie wieder frei (+1).
+      <b>Refills</b> (Häkchen „Refill“ an der Rolle): Wird einer angebrochen, ist eine Mehrweg-Spule belegt (−1); ist er aufgebraucht, ist sie wieder frei (+1).
         Liegen mehr Refills im Lager oder auf dem Einkaufszettel als freie Spulen da, gibt es einen Hinweis.</p></div>
     ${list}
     <div class="btn-row" data-css="margin-top:10px;flex-wrap:wrap"><button type="button" class="btn primary" id="em-add">+ Sorte anlegen</button>
-      ${d.total ? '<button type="button" class="btn" data-emout="sold">💶 Verkauft</button>' +
-        '<button type="button" class="btn" data-emout="disposed">🗑 Entsorgt</button>' : ''}</div>
+      ${d.total ? '<button type="button" class="btn" data-emout="sold">' + iconHtml('costs') + ' Verkauft</button>' +
+        '<button type="button" class="btn" data-emout="disposed">' + iconHtml('trash') + ' Entsorgt</button>' : ''}</div>
     ${emptySpoolSoldSummaryHtml(d)}
     ${emptySpoolLogHtml(d.log)}`;
 }

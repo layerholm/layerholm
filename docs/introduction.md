@@ -86,11 +86,11 @@ Du hast einen Proxmox-Container, ein NAS, einen Raspberry Pi oder einen Windows-
 
 <!--{div .list}-->
 
-<div><span class="n">01</span><div><b>Filamentlager</b><p>Jede Rolle mit Rest, Lagerort, Preis. Dazu Kleinteile, Hotends, Druckplatten und Zubehör.</p></div></div>
+<div><span class="n">01</span><div><b>Filamentlager</b><p>Jede Rolle mit Rest, Lagerort, Preis. Dazu Kleinteile, Düsen, Druckplatten und Zubehör.</p></div></div>
 
 <div><span class="n">02</span><div><b>Drucker und AMS live</b><p>Fortschritt, Temperaturen, Belegung. Der Druck wird erkannt und vom Lager abgebucht.</p></div></div>
 
-<div><span class="n">03</span><div><b>Gast-Pforte</b><p>Freunde stellen Druckwünsche über eine abgetrennte Seite, nicht in deiner App.</p></div></div>
+<div><span class="n">03</span><div><b>Gast-Zugang</b><p>Freunde stellen Druckwünsche über eine abgetrennte Seite, nicht in deiner App.</p></div></div>
 
 <div><span class="n">04</span><div><b>Kosten je Druck</b><p>Filament, Strom, Verschleiß und Verbrauchsmaterial. Mit „Was kostet das?“ für Anfragen.</p></div></div>
 
@@ -186,7 +186,7 @@ Drucker und AMS
 - **Druck erkannt, Rolle abgebucht.** Du tippst nichts ab.
 
 <!--{.points}-->
-- **Strom mitzählen.** Mit Shelly Plug oder Shelly-Leiste misst die App den Verbrauch je Druck.
+- **Strom mitzählen.** Mit einer schaltbaren Steckdose (Shelly, Tasmota, FRITZ!DECT oder über Home Assistant) misst die App den Verbrauch je Druck.
 - **Nachricht aufs Handy.** Optional per Telegram, ntfy oder E-Mail, wenn der Druck fertig ist.
 - **Steuern ist ab Werk aus.** Pause, Abbrechen und Datei senden schaltest du selbst ein.
 
@@ -213,11 +213,11 @@ Gäste und Druckwünsche
 ## Freunde wünschen. Du entscheidest.
 
 <!--{.lead}-->
-Die Gast-Pforte ist ein zweites, kleines Programm mit eigener Datenbank. Gäste melden sich dort an. Sie kommen nie an deine App, dein Lager oder deine Drucker.
+Der Gast-Zugang ist ein zweites, kleines Programm mit eigener Datenbank. Gäste melden sich dort an. Sie kommen nie an deine App, dein Lager oder deine Drucker.
 
-<!--{div .shot .crop style="margin-top:5mm; aspect-ratio: 2237 / 1130;"}-->
+<!--{div .shot .crop style="margin-top:5mm; aspect-ratio: 2237 / 1010;"}-->
 
-<img src="../booklets/images/vdesk-wishes.jpg" alt="Druckwünsche mit Rückfrage und Antwort" style="width:128.74%; left:-25.8%; top:-42.12%;">
+<img src="../booklets/images/vdesk-wishes.jpg" alt="Druckwünsche mit Rückfrage und Antwort" style="width:128.74%; left:-25.8%; top:-62.4%;">
 
 <!--{/div}-->
 
@@ -251,13 +251,13 @@ Die Gast-Pforte ist ein zweites, kleines Programm mit eigener Datenbank. Gäste 
 - **Nachrichten je Wunsch.** Du fragst nach, der Gast antwortet an derselben Stelle.
 - **„Was kostet das?“** rechnet Filament, Strom, Verschleiß und Verbrauchsmaterial für den Wunsch.
 - **Annehmen.** Der Wunsch landet in der Warteschlange, oder du machst ein Projekt daraus.
-- **Gäste können ihr Konto selbst löschen.** Dann verschwindet alles von ihnen, auch angenommene Wünsche.
-- **Zugang von außen wählst du.** Aus, mit Zwei-Faktor-Code oder mit sicherem Passwort. Bei einer Datenpanne sperrt ein Knopf die Pforte.
+- **Gäste können ihr Konto selbst löschen.** Dann löscht die App Konto, Wünsche und Dateien, auch angenommene. Was du schon gedruckt hast, bleibt ohne Namen in deiner Übersicht.
+- **Den Zugang von außen wählst du.** Aus, mit Zwei-Faktor-Code oder mit sicherem Passwort. Bei einer Datenpanne sperrt ein Knopf den Gast-Zugang.
 
 <!--{/div}-->
 
 <!--{div .status-box tight}-->
-**Wichtig:** Die Pforte ist ab Werk aus und darf auch nur im Heimnetz laufen. Für Zugriff von außen brauchst du HTTPS, etwa über einen Reverse-Proxy (Zwischenserver). Beim Autor lief sie aus dem Internet mit echten Gästen. Fotos und Dateien haben echte Gäste noch nicht angehängt. Lade zuerst nur Testgäste ein.
+**Wichtig:** Der Gast-Zugang ist ab Werk aus. Du kannst ihn auch nur im Heimnetz betreiben. Für Zugriff von außen brauchst du HTTPS, etwa über einen Reverse-Proxy (Zwischenserver). Beim Autor lief er aus dem Internet mit echten Gästen. Fotos und Dateien haben echte Gäste noch nicht angehängt. Lade zuerst nur Testgäste ein.
 <!--{/div}-->
 
 <div class="fuss"><span>Layerholm vorgestellt</span><span>5</span></div>
@@ -278,7 +278,7 @@ Kosten, Warteschlange, Einkauf
 
 <!--{div .shot .crop style="margin-top:5mm; aspect-ratio: 2237 / 880;"}-->
 
-<img src="../booklets/images/vdesk-analysis.jpg" alt="Übersicht der Ausgaben nach Kategorie" style="width:128.74%; left:-25.8%; top:-43.3%;">
+<img src="../booklets/images/vdesk-analysis.jpg" alt="Ausgaben &amp; Verbrauch nach Kategorie" style="width:128.74%; left:-25.8%; top:-43.3%;">
 
 <!--{/div}-->
 
@@ -291,6 +291,7 @@ Kosten, Warteschlange, Einkauf
 - **Fehldrucke zählen mit.** Ausschuss und Gründe stehen in der Statistik, dazu Monats- und Jahresrückblick.
 - **Warteschlange.** Die App prüft, ob die Farben der Datei im AMS stecken, und empfiehlt einen Drucker.
 - **Einkauf.** Einkaufszettel, Preis je Kilo, Preisprüfung in deinen Shops, Bestellmails einlesen.
+- **Auf Vorrat und auf Bestellung.** Fertige Teile und Auftragszettel, ab Werk aus.
 
 <!--{div .shot .crop style="margin-top:6mm; aspect-ratio: 2237 / 732;"}-->
 
@@ -308,12 +309,12 @@ Die Warteschlange empfiehlt den Drucker, auf dem Filament und Düse passen.
 
 <!--{div .phone}-->
 
-<img src="../booklets/images/vmob-what-costs.jpg" alt="Kostenrechner Was kostet das">
+<img src="../booklets/images/vmob-what-costs.jpg" alt="Schnell rechnen: Was kostet das?">
 
 <!--{/div}-->
 
 <!--{div .cap tight}-->
-Der Rechner für Anfragen: Gewicht, Zeit, Strom, Rundung.
+Für Anfragen: Gewicht, Zeit, Strom, Rundung.
 <!--{/div}-->
 
 <!--{/div}-->
@@ -370,7 +371,7 @@ Installation und Preis
 <!--{/div}-->
 
 <!--{div .status-box style="margin-top:7mm" tight}-->
-**Wie gut erprobt:** Ein Proxmox-Container mit Debian 12 läuft beim Autor seit November täglich. Windows 11 (Setup, Update, Rückweg, Deinstallation) und Docker auf Debian 12 liefen auf Testrechnern, nicht im Dauerbetrieb. Das Home-Assistant-Add-on lief in einer Test-VM. Ungeprüft sind ARM und NAS, das fertige Abbild aus ghcr.io, Ubuntu und der Raspberry Pi. Kommt eine neue Version, zeigt die App sie dir an. Updates behalten deine Daten. Mach vorher eine Sicherung.
+**Wie gut erprobt:** Ein Proxmox-Container mit Debian 12 läuft beim Autor seit November täglich. Windows 11 (Setup, Update, Rückweg, Deinstallation) und Docker auf Debian 12 liefen auf Testrechnern, nicht im Dauerbetrieb. Das Home-Assistant-Add-on lief in einer Test-VM. Ungeprüft sind ARM und NAS, Ubuntu und der Raspberry Pi. Kommt eine neue Version, zeigt die App sie dir an. Updates behalten deine Daten. Mach vorher eine Sicherung.
 <!--{/div}-->
 
 <div class="fuss"><span>Layerholm vorgestellt</span><span>7</span></div>
@@ -579,7 +580,7 @@ Grenzen
 - NFC (Android), USB-Scanner, QR, Scannen mit iPhone, Inventur
 - Telegram-Bot, Meldungen ausblenden
 - Mail über ein Synology-NAS
-- Gast-Pforte aus dem Internet, mit Gästen
+- Gast-Zugang aus dem Internet, mit Gästen
 - Proxmox, Debian 12, Updates
 
 <!--{/div}-->
@@ -592,19 +593,21 @@ Grenzen
 - Klipper, OctoPrint, PrusaLink
 - Creality K1, Raise3D, Snapmaker U1
 - Datei senden, Pause, AMS-Fach vom Handy
+- Zeitleiste, Spülung, Preis-Sensor, HA-Sensoren
 - Etikettendrucker, nachgebaute Waage
 - Bluetooth-Scanner, Scannen mit Android
 - Eigene Trockner, Notfall-Knopf, Leerlauf-Aus
-- App auf dem iPhone (Pforte: Text, Links gehen)
+- App auf dem iPhone (Gast-Zugang: Text, Links gehen)
 - Fotos und Dateien von echten Gästen
 - ARM, Raspberry Pi, App auf NAS, Ubuntu
-- ghcr.io; Add-on und Windows auf Dauer
+- Add-on und Windows auf Dauer, ghcr.io auf ARM und NAS
 
 <!--{/div}-->
 
 <!--{/div}-->
 
-Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks und API-Schlüssel laufen bisher nur in automatischen Tests, noch nicht im echten Betrieb.
+<!--{style="margin-top:4mm"}-->
+Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks, API-Schlüssel und die neuen Funktionen laufen bisher nur in automatischen Tests.
 
 <!--{div .limits}-->
 
@@ -620,7 +623,7 @@ Layerholm entsteht in der Freizeit. Es gibt keine Support-Zusage und keine Gewä
 
 ### Mit KI gebaut
 
-Der gesamte Code entstand mit Claude von Anthropic. Dazu kommen automatische Tests und mehrere Prüfläufe. Es kann trotzdem etwas haken.
+Claude von Anthropic schrieb den Code. Tests und Prüfläufe finden nicht alles.
 
 <!--{/div}-->
 
@@ -628,7 +631,7 @@ Der gesamte Code entstand mit Claude von Anthropic. Dazu kommen automatische Tes
 
 ### Kein Buchhaltungsprogramm
 
-Rechnungen, Steuersätze und Fristen prüfst du selbst oder mit deiner Steuerberatung. Kosten und Restmengen sind Schätzungen.
+Prüfe Rechnungen, Steuern und Fristen selbst. Kosten sind Schätzungen.
 
 <!--{/div}-->
 
@@ -662,7 +665,7 @@ Updates, Sicherungen und der Zugang von außen liegen bei dir. Port 3000 gehört
 
 ### Probier es aus und sag, was hakt.
 
-Installiere es auf einem Testrechner, leg ein paar Rollen an und verbinde einen Drucker. Fehler meldest du in der App unter **Mehr › Problem melden** oder im GitHub-Projekt. Ideen und Kritik sind willkommen, auch zu Dingen, die hier fehlen.
+Installiere es auf einem Testrechner, leg ein paar Rollen an und verbinde einen Drucker. Fehler meldest du in der App unter **Mehr › Problem melden** oder im GitHub-Projekt.
 
 Download und Quelltext: GitHub-Projekt Layerholm, Bereich **Releases**.
 

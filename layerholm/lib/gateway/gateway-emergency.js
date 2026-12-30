@@ -69,9 +69,9 @@ export function createGatewayEmergency({ db, HttpError, featOn, settings: settin
     const an = wanted() === true, pf = inGateway(), waits = isOpen();
     const since = typeof read(db, SINCE) === 'string' ? String(read(db, SINCE)) : null;
     const confirmed = an ? pf === true : !waits && pf !== true;
-    const hint = an && pf !== true ? 'Die Pforte hat die Sperre noch nicht bestätigt. Die App sendet sie bei jedem Abholen erneut.'
-      : !an && waits ? 'Die Pforte hat das Aufheben noch nicht bestätigt. Die App sendet es bei jedem Abholen erneut.'
-      : !an && pf === true ? 'Die Pforte meldet noch die Sperre. Die Anzeige aktualisiert sich beim nächsten Abholen.' : '';
+    const hint = an && pf !== true ? 'Der Gast-Zugang hat die Sperre noch nicht bestätigt. Die App sendet sie bei jedem Abholen erneut.'
+      : !an && waits ? 'Der Gast-Zugang hat das Aufheben noch nicht bestätigt. Die App sendet es bei jedem Abholen erneut.'
+      : !an && pf === true ? 'Der Gast-Zugang meldet noch die Sperre. Die Anzeige aktualisiert sich beim nächsten Abholen.' : '';
     return { locked: an, unlock_pending: waits, gateway: pf, since, confirmed, hint };
   };
   /** End the sessions of the app's guests (shadow accounts) and mark open invitations as expired. */
@@ -83,7 +83,7 @@ export function createGatewayEmergency({ db, HttpError, featOn, settings: settin
   };
   /** With the feature switch off there is nothing to lock. */
   const needFunction = () => {
-    if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
   };
   /** Lock: first record it in the app, then send it to the gateway; if it does not answer, the app sends again on the next poll. */
   const lock = async (/** @type {string} */ who) => {
@@ -95,8 +95,8 @@ export function createGatewayEmergency({ db, HttpError, featOn, settings: settin
     appPage();
     const ok = await send(true);
     try { await settings()?.dispatch(); } catch { /* on the next sync */ }
-    const later = ok ? '' : '; die Pforte hat noch nicht geantwortet, die App sendet die Sperre erneut';
-    log(`Gast-Pforte: Notfall-Sperre gesetzt${who ? ` (durch ${who})` : ''}. Zugang von außen steht auf „aus“${later}`);
+    const later = ok ? '' : '; der Gast-Zugang hat noch nicht geantwortet, die App sendet die Sperre erneut';
+    log(`Gast-Zugang: Notfall-Sperre gesetzt${who ? ` (durch ${who})` : ''}. Zugang von außen steht auf „aus“${later}`);
     return state();
   };
   /** Unlock: only takes the lock back. */
@@ -106,15 +106,15 @@ export function createGatewayEmergency({ db, HttpError, featOn, settings: settin
     settingSet(db, OPEN, 1);
     const ok = await send(false);
     if (ok) settingDelete(db, OPEN);
-    const later = ok ? '' : '; die Pforte hat noch nicht geantwortet, die App sendet es erneut';
-    log(`Gast-Pforte: Notfall-Sperre aufgehoben${who ? ` (durch ${who})` : ''}. Zugang von außen und Einladungen wählst du neu${later}`);
+    const later = ok ? '' : '; der Gast-Zugang hat noch nicht geantwortet, die App sendet es erneut';
+    log(`Gast-Zugang: Notfall-Sperre aufgehoben${who ? ` (durch ${who})` : ''}. Zugang von außen und Einladungen wählst du neu${later}`);
     return state();
   };
   return {
     state, lock, release: undo,
     /** Inviting is not possible while the lock is wanted (the gateway is closed). */
     assertOpen() {
-      if (wanted() === true) throw new HttpError(409, 'Die Pforte ist gesperrt. Hebe die Sperre auf, bevor du jemanden einlädst.');
+      if (wanted() === true) throw new HttpError(409, 'Der Gast-Zugang ist gesperrt. Hebe die Sperre auf, bevor du jemanden einlädst.');
     },
     /** After every poll: send the lock again if the gateway does not report locked; send the unlock again while it is open; adopt a foreign lock. */
     async catchUp() {
@@ -122,7 +122,7 @@ export function createGatewayEmergency({ db, HttpError, featOn, settings: settin
       if (pf === null) return;
       if (wanted() === undefined && pf) { // locked in the gateway, the app knows no lock (new app database): adopt it, never open by itself
         settingSet(db, AN, 1);
-        log('Gast-Pforte: Die Pforte meldet eine Notfall-Sperre, die diese App nicht kennt. Die App übernimmt sie; heben kannst du sie auf der Seite Gäste auf');
+        log('Gast-Zugang: Er meldet eine Notfall-Sperre, die diese App nicht kennt. Die App übernimmt sie; heben kannst du sie auf der Seite Gäste auf');
         return;
       }
       if (wanted() === true && !pf) await send(true);

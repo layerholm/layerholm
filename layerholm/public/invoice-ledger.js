@@ -45,12 +45,13 @@ function ledgerToolbarHtml() {
   return `<div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap">
       ${viewerOnly() || !feat('invoicing') ? `<span class="muted small">${!viewerOnly() && isAdmin()
         ? 'Nur lesen. Offene Rechnungen: Zahlung eintragen und mahnen geht weiter' : 'Nur lesen'}</span>`
-        : '<button type="button" class="btn sm primary" id="ledger-new">🧾 Neue Rechnung</button>'}
+        : '<button type="button" class="btn sm primary" id="ledger-new">' + iconHtml('invoices') + ' Neue Rechnung</button>'}
       <select id="ledger-year" aria-label="Jahr">${years.map((y) => `<option value="${y}"${y === ledgerUi.year ? ' selected' : ''}>${y ||
         'alle Jahre'}</option>`).join('')}</select>
       <select id="ledger-status" aria-label="Stand">${LEDGER_FILTERS.map(([k, l]) => `<option value="${k}"${k === ledgerUi.status ? ' selected' : ''}>${
         l}</option>`).join('')}</select>
-      ${feat('customers') ? '<a class="btn sm" href="#customers">👤 Kunden</a>' : ''}${feat('board') ? '<a class="btn sm" href="#board">📋 Tafel</a>' : ''}</div>
+      ${feat('customers') ? '<a class="btn sm" href="#customers">' + iconHtml('people') + ' Kunden</a>' : ''}${feat('board') ? '<a class="btn sm" href="#board">' +
+        iconHtml('board') + ' Tafel</a>' : ''}</div>
     <input type="search" class="search" id="ledger-q" placeholder="Rechnungsnummer, Kunde, Projekt" value="${esc(ledgerUi.q)}" data-css="margin-bottom:8px">`;
 }
 /** Set the status (selection, key figure or chip), remember it and redraw the book. @param {string} status @returns {void} */
@@ -88,7 +89,7 @@ async function ledgerDraw() {
   box.innerHTML = `${ledgerElsewhereHtml(book.elsewhere)}${ledgerSumsHtml(book.sums)}
     ${ledgerChipsHtml(book.counts || {})}
     <p class="muted small" data-css="margin:6px 2px 8px">Rechnungsausgangsbuch: alle Rechnungen, Stornorechnungen und Gutschriften. Antippen zum Drucken, für die
-      XRechnung, zum Eintragen von Zahlungen, für Mahnung, Storno oder Gutschrift. <a href="/api/invoices/ledger.csv?${ledgerQuery()}">⬇ CSV</a></p>
+      XRechnung, zum Eintragen von Zahlungen, für Mahnung, Storno oder Gutschrift. <a href="/api/invoices/ledger.csv?${ledgerQuery()}">${iconHtml('download')} CSV</a></p>
     <div class="card">${book.list.map(ledgerRowHtml).join('') || ledgerEmptyHtml()}</div>
     ${noHitInYear ? '<button type="button" class="btn sm block" id="ledger-allyears" data-css="margin-top:8px">In allen Jahren suchen</button>' : ''}`;
   $$('[data-ledgerstatus]', box).forEach((b) => b.addEventListener('click', () => ledgerSetStatus(ledgerUi.status === b.dataset.ledgerstatus ? '' : b.dataset.ledgerstatus)));
@@ -179,10 +180,10 @@ function ledgerRowHtml(r) {
  * @returns {void}
  */
 function ledgerNewDialog(customer) {
-  const what = feat('customers') ? 'Kunde oder Auftrag' : 'Auftrag';
+  const what = feat('customers') ? 'Kunde oder Projekt' : 'Projekt';
   formOpenModal({
     title: 'Neue Rechnung', submitLabel: 'Schließen', cancelLabel: '', onSubmit() {},
-    body: `<label class="field full">${what} suchen<input type="search" name="ledger_pick_q" placeholder="${feat('customers') ? 'Kundenname, Kundennummer, ' : ''}Auftragsname"
+    body: `<label class="field full">${what} suchen<input type="search" name="ledger_pick_q" placeholder="${feat('customers') ? 'Kundenname, Kundennummer, ' : ''}Projektname"
         autocomplete="off"></label>
       <div id="ledger-pick" data-css="margin-top:8px;min-height:calc(100dvh - 260px)"><div class="empty small">lädt …</div></div>`,
   });
@@ -201,14 +202,15 @@ async function ledgerPickDraw(query) {
   if (!box) return;
   const params = query.customer ? { customer: String(query.customer) } : { q: query.q || '' };
   const r = await api('GET', `invoices/selection?${new URLSearchParams(params)}`);
-  const customers = r.customers.map((c) => `<button type="button" class="item pick" data-ledgercustomer="${c.id}" data-name="${esc(c.name)}"><span class="grow">👤 <b>${esc(
-    c.name)}</b><div class="line2">${esc([c.customer_no, c.city].filter(Boolean).join(' · '))}</div></span><span class="muted small">Aufträge ›</span></button>`).join('');
-  const head = query.customer ? `<div class="btn-row" data-css="margin-bottom:6px"><button type="button" class="btn sm" id="ledger-pick-back">‹ zurück</button><b>Aufträge von ${
+  const customers = r.customers.map((c) => `<button type="button" class="item pick" data-ledgercustomer="${c.id}" data-name="${esc(c.name)}"><span class="grow">${
+    iconHtml('people')} <b>${esc(
+    c.name)}</b><div class="line2">${esc([c.customer_no, c.city].filter(Boolean).join(' · '))}</div></span><span class="muted small">Projekte ›</span></button>`).join('');
+  const head = query.customer ? `<div class="btn-row" data-css="margin-bottom:6px"><button type="button" class="btn sm" id="ledger-pick-back">‹ zurück</button><b>Projekte von ${
     esc(
     query.customerName || '')}</b></div>` : '';
   box.innerHTML = `${head}${customers ? `<div class="section-title"><span>Kunden</span></div><div class="card">${customers}</div>` : ''}
-    <div class="section-title"><span>Aufträge</span></div>
-    <div class="card">${r.projects.map(ledgerPickRowHtml).join('') || '<div class="empty small">Keine passenden Aufträge.</div>'}</div>
+    <div class="section-title"><span>Projekte</span></div>
+    <div class="card">${r.projects.map(ledgerPickRowHtml).join('') || '<div class="empty small">Keine passenden Projekte.</div>'}</div>
     ${ledgerNewOrderHtml(r.projects)}`;
   ledgerWirePick(box, r.projects, query);
   $('#ledger-new-order', box).addEventListener('click', () => {
@@ -219,8 +221,8 @@ async function ledgerPickDraw(query) {
 /** Below the hits: why there may be nothing to pick, and the way to a new order. @param {LedgerPick[]} projects @returns {string} HTML */
 function ledgerNewOrderHtml(projects) {
   const none = projects.every((p) => p.invoice_no);
-  return `${none ? '<p class="small" data-css="margin:10px 0 0">Eine Rechnung entsteht aus einem Auftrag mit Preis. Hier ist noch keiner frei. Leg ihn jetzt an.</p>' : ''}
-    <button type="button" class="btn${none ? ' primary' : ''}" id="ledger-new-order" data-css="margin-top:8px">➕ Neuen Auftrag anlegen</button>`;
+  return `${none ? '<p class="small" data-css="margin:10px 0 0">Eine Rechnung entsteht aus einem Projekt mit Preis. Hier ist noch keines frei. Leg jetzt eines an.</p>' : ''}
+    <button type="button" class="btn${none ? ' primary' : ''}" id="ledger-new-order" data-css="margin-top:8px">${iconHtml('plus')} Neues Projekt anlegen</button>`;
 }
 /**
  * Row of an order: locked if it has an invoice, with a hint if there is no agreed price (tapping opens the project).
@@ -233,7 +235,7 @@ function ledgerPickRowHtml(p) {
   const noPrice = !p.invoice_no && !(p.price_agreed > 0) ? '<div class="line2 warn-txt">kein Preis: Projekt öffnen</div>' : '';
   let state = noPrice ? '' : fmtEur(p.price_agreed);
   if (p.invoice_no) state = `<span class="pill">Rechnung ${esc(p.invoice_no)}</span>`;
-  return `<button type="button" class="item pick" data-ledgerproject="${p.id}"${p.invoice_no ? ' disabled title="Zu diesem Auftrag gibt es schon eine Rechnung"' : ''}>
+  return `<button type="button" class="item pick" data-ledgerproject="${p.id}"${p.invoice_no ? ' disabled title="Zu diesem Projekt gibt es schon eine Rechnung"' : ''}>
       <span class="grow"><b>${esc(p.name)}</b>${p.closed ? ' <span class="pill">abgeschlossen</span>' : ''}<div class="line2">${esc(who)}</div>${noPrice}</span>
       <span class="price-box">${state}</span></button>`;
 }

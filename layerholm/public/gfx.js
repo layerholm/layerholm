@@ -13,6 +13,7 @@
  * @property {boolean} [printing]
  * @property {boolean} [paused]
  * @property {boolean} [finished]
+ * @property {boolean} [heats]  the chamber is being heated: show the waves (printerType)
  * @property {number} [pct]  progress in %
  * @property {Array<[number, string]>|null} [colorLog]  color gradient [[from %, color], …]
  * @property {string} objCol  color of the printed object
@@ -449,7 +450,7 @@ function printerTypeH2(o) {
     <!-- Innenraum hinter klarer Tür -->
     <rect x="52" y="90" width="196" height="232" rx="4" fill="url(#${uid}-ch)"/>
     <rect x="52" y="90" width="196" height="232" rx="4" fill="url(#${uid}-led)"/>
-    ${ribs}
+    ${ribs}${o.heats ? gfxHeat(58, 296) : ''}
     <rect x="66" y="156" width="30" height="24" rx="3" fill="#2a2e33"/><rect x="70" y="160" width="22" height="5" rx="1" fill="#1d2024"/>
     <line x1="70" y1="112" x2="70" y2="318" stroke="#3b4046" stroke-width="3"/><line x1="230" y1="112" x2="230" y2="318" stroke="#3b4046" stroke-width="3"/>
     <!-- Bett mit Platte (senkt sich mit jeder Schicht) und Druckobjekt -->
@@ -701,12 +702,14 @@ function gfxAmsDrawUnit(draw, u) {
   return gfxAmsDrawPro2(draw, u);
 }
 
-// ---- Large AMS on top of the tool changer: AMS 3H (H3C, 9 trays: 5 at the front, 4 at the back, the last 2 in the
-// dryer compartment) or AMS 3P (P3C, 7 trays: 4 at the front, 3 at the back, dryer only as an accessory). A slightly
-// translucent housing, one shared feed on the right. Other AMS units on the printer are drawn by the other functions.
-// Position of the spools in the large AMS: nF spools at the front, the back ones offset in between
+// ---- Large AMS on top of the tool changer: AMS 3H (H3C, 9 trays: 1-3-5-7-9 at the front, 2-4-6-8 at the back, 6 and 8 in the
+// dryer compartment; the 3H layout is not checked on a device) or AMS 3P (P3C, 7 trays: 1-3-5-7 at the front, 2-4-6 at the back,
+// dryer only as an accessory). A slightly translucent housing, one shared feed on the right.
+// Other AMS units on the printer are drawn by the other functions.
+/** Place of tray i (from 0) in the large AMS: the rows take turns, column k of its row. @param {number} i @returns {{ back: boolean, k: number }} */
+const gfxAmsBigPlace = (i) => ({ back: i % 2 === 1, k: Math.floor(i / 2) });
 /**
- * Position of the spools in the large AMS: nF spools at the front, the back ones offset in between.
+ * Position of the spools in the large AMS: the front row, the back ones offset in between.
  * @param {number} W width
  * @param {number} top top edge
  * @param {number} nF spools in the front row
@@ -727,22 +730,23 @@ function gfxAmsBigLayout(W, top, nF) {
  * @param {GfxAmsUnit} u
  * @param {GfxBigLayout} layout
  * @param {number} top top edge
- * @param {number} nF spools in the front row
  * @returns {void}
  */
-function gfxAmsBigLabels(draw, u, layout, top, nF) {
+function gfxAmsBigLabels(draw, u, layout, top) {
   const { b, ts } = u;
   const { step, xF, xB, cyB, cyF, RB, RF } = layout;
-  const back = ts.filter((d) => d.i >= nF), front = ts.filter((d) => d.i < nF);
-  front.forEach((d) => draw.parts.push(gfxAmsLabel(d, xF(d.i), top + 214)));
+  const back = ts.filter((d) => gfxAmsBigPlace(d.i).back), front = ts.filter((d) => !gfxAmsBigPlace(d.i).back);
+  /** Column of a tray in its row. */
+  const k = (/** @type {GfxTrayData} */ d) => gfxAmsBigPlace(d.i).k;
+  front.forEach((d) => draw.parts.push(gfxAmsLabel(d, xF(k(d)), top + 214)));
   draw.parts.push(`<text x="6" y="${top + 262}" class="lv-muted" data-css="font-size:9px">hinten:</text>`);
-  back.forEach((d) => draw.parts.push(gfxAmsLabel(d, xB(d.i - nF), top + 262)));
+  back.forEach((d) => draw.parts.push(gfxAmsLabel(d, xB(k(d)), top + 262)));
   if (!b.appU) return;
-  front.forEach((d) => draw.parts.push(gfxAmsHit(b, d, xF(d.i) - step / 2, cyB + RB + 14, step, cyF + RF - cyB - RB - 10)));
-  back.forEach((d) => draw.parts.push(gfxAmsHit(b, d, xB(d.i - nF) - step / 2, top, step, cyB + RB + 14 - top)));
+  front.forEach((d) => draw.parts.push(gfxAmsHit(b, d, xF(k(d)) - step / 2, cyB + RB + 14, step, cyF + RF - cyB - RB - 10)));
+  back.forEach((d) => draw.parts.push(gfxAmsHit(b, d, xB(k(d)) - step / 2, top, step, cyB + RB + 14 - top)));
 }
 /**
- * Frame of the dryer compartment at the back right (AMS 3H: trays 8 and 9).
+ * Frame of the dryer compartment at the back right (AMS 3H: trays 6 and 8).
  * @param {function(number): number} xB  x center of rear spool no. i
  * @param {number} top  top edge of the unit
  * @returns {string} SVG
@@ -773,7 +777,7 @@ function gfxAmsBigIntake({ W, top, fx, fy }, ts, title) {
 function gfxAmsDrawBig(draw, u) {
   const { uid, W, parts } = draw;
   const { b, y, ts } = u;
-  const nT = b.trays.length, nF = Math.ceil(nT / 2), is3H = nT >= 9;
+  const nT = b.trays.length, nF = Math.ceil(nT / 2), is3H = b.name === 'AMS 3H'; // named by printer model, else by number of slots
   const top = y + 22 + (b.drying ? GFX_AMS_DRYING_SHIFT : 0);
   parts.push(gfxAmsTitle(u));
   if (b.drying) parts.push(gfxAmsDryingLine(u, 'Trockner-Fach heizt'));
@@ -781,16 +785,18 @@ function gfxAmsDrawBig(draw, u) {
   const { xF, xB, cyB, cyF, RB, RF } = layout;
   parts.push(`<rect x="4" y="${top}" width="${W - 8}" height="190" rx="12" class="ams-lid"/>`);
   if (is3H) parts.push(gfxAmsBigDryerFrame(xB, top));
-  const back = ts.filter((d) => d.i >= nF), front = ts.filter((d) => d.i < nF);
-  back.forEach((d) => parts.push(`<g opacity=".8">${gfxAmsSpool(uid, xB(d.i - nF), cyB, RB, d.t.empty ? null : d.col, d.pct, d.run, `${y}_b${d.i}`)}</g>`));
-  front.forEach((d) => parts.push(gfxAmsSpool(uid, xF(d.i), cyF, RF, d.t.empty ? null : d.col, d.pct, d.run, `${y}_f${d.i}`)));
+  const back = ts.filter((d) => gfxAmsBigPlace(d.i).back), front = ts.filter((d) => !gfxAmsBigPlace(d.i).back);
+  /** Column of a tray in its row. */
+  const k = (/** @type {GfxTrayData} */ d) => gfxAmsBigPlace(d.i).k;
+  back.forEach((d) => parts.push(`<g opacity=".8">${gfxAmsSpool(uid, xB(k(d)), cyB, RB, d.t.empty ? null : d.col, d.pct, d.run, `${y}_b${d.i}`)}</g>`));
+  front.forEach((d) => parts.push(gfxAmsSpool(uid, xF(k(d)), cyF, RF, d.t.empty ? null : d.col, d.pct, d.run, `${y}_f${d.i}`)));
   // shared feeder (selection mechanism) at bottom right
   const fx = W - 30, fy = top + 176;
   parts.push(gfxAmsBigIntake({ W, top, fx, fy }, ts, `${is3H ? 'AMS 3H' : 'AMS 3P'} · ${nT} Fächer`));
-  if (b.drying) parts.push(`<g>${back.filter((d) => (is3H ? d.i >= 7 : true) && !d.t.empty).map((d) => gfxHeat(xB(d.i - nF) - 9, cyB - RB - 6)).join('')}</g>`);
+  if (b.drying) parts.push(`<g>${back.filter((d) => (is3H ? k(d) >= 2 : true) && !d.t.empty).map((d) => gfxHeat(xB(k(d)) - 9, cyB - RB - 6)).join('')}</g>`);
   draw.exits.push({ y: top + 196, x0: fx, x1: fx, ex: u.b.extruder });
   ts.forEach((d) => gfxAmsLoad(draw, d, fx, fy + 10, top + 196));
-  gfxAmsBigLabels(draw, u, layout, top, nF);
+  gfxAmsBigLabels(draw, u, layout, top);
   return top - y + 300;
 }
 

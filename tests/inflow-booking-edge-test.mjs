@@ -42,6 +42,37 @@ async function rest(page, { tag, width }) {
   ok(await page.waitFor('document.querySelector("#toast").textContent.includes("Rest liegt im Papierkorb")'), `${tag}: Knopf meldet den Papierkorb`);
   ok(!(await call('GET', 'incoming')).body.length && (await call('GET', 'trash')).body.some((t) => t.kind === 'incoming'), `${tag}: Rest ist aus dem Zulauf und im Papierkorb`);
 }
+/** An order of three spools and one accessory with 4,90 € shipping, one spool arrived. @param {string} tag @returns {Promise<void>} */
+async function orderWithShipping(tag) {
+  const spools = { kind: 'spool', manufacturer: 'Sunlu', material: 'PLA', color: 'Weiß', weight_g: 1000, qty: 3, price: '50,00', price_mode: 'total' };
+  await call('POST', 'incoming', { draft: { shop: `Versand ${tag}`, shipping: '4,90', distribute_shipping: true,
+    items: [{ ...spools, arrived_qty: 1 }, { kind: 'expense', description: 'Kleber', qty: 2, price: '3,33' }] } });
+}
+/** A part of an order with shipping: its share is shown, the extra field appears and both are booked. @param {any} page @param {any} screen */
+async function partShipping(page, { tag, width }) {
+  for (const old of (await call('GET', 'incoming')).body) await call('DELETE', `incoming/${old.id}`);
+  await orderWithShipping(tag);
+  /** Text of the element, plain spaces. @param {string} selector @returns {Promise<string>} */
+  const text = async (selector) => String(await page.inPage(`document.querySelector('${selector}').textContent`)).replace(/\s/g, ' ');
+  await page.open('#inflow', 'document.querySelector("[data-inflowbook]")');
+  await click(page, 'document.querySelector("[data-inflowbook]")');
+  ok(await page.waitFor('document.querySelector("#extra-shipping") && !document.querySelector("#extra-shipping").hidden'), `${tag}: Feld für zusätzlichen Versand`);
+  ok(await text('#shipping-share') === 'Diese Lieferung bekommt 1,44 € vom Versand. 3,46 € bleiben unterwegs.', `${tag}: Hinweis: ${await text('#shipping-share')}`);
+  ok(await text('#sum-total') === '18,11 €', `${tag}: Summe mit Anteil (${await text('#sum-total')})`);
+  await page.inPage(`(() => { const i = document.querySelector('[data-h="extra_shipping"]'); i.value = '5,90'; i.dispatchEvent(new Event('input'));
+    i.scrollIntoView({ block: 'center' }); return true; })()`);
+  ok(await text('#sum-total') === '24,01 €', `${tag}: Summe mit zusätzlichem Versand (${await text('#sum-total')})`);
+  await page.check(tag, 'Teillieferung mit Versand', width);
+  await page.shot(`part-shipping-${tag.replaceAll(' ', '-')}`);
+  await click(page, 'document.querySelector("#book")');
+  ok(await page.waitFor('document.querySelector("#toast").textContent.includes("bleiben unterwegs")'), `${tag}: gebucht`);
+  const booked = (await call('GET', 'purchases')).body.find((p) => p.shop === `Versand ${tag}`);
+  ok(booked?.shipping === 7.34, `${tag}: gebuchter Versand ${booked?.shipping}`);
+  await arrive(page, tag);
+  ok(await page.inPage('document.querySelector("#extra-shipping").hidden && document.querySelector("#shipping-share").hidden'), `${tag}: ganze Lieferung ohne das Feld`);
+  // the next step starts with an empty goods receipt, otherwise it is asked whether to replace it
+  await page.inPage('(goodsReceiptDraft = inflowEmptyDraft(), goodsReceiptSaveDraft(), true)');
+}
 /** Booked on another device meanwhile: the question leads to the fresh list. @param {any} page @param {any} screen */
 async function gone(page, { tag }) {
   const entry = await arrive(page, tag);
@@ -156,6 +187,7 @@ async function merge(page, { tag, width }) {
 await edgeSession('edge-inflow-booking-', server, call, async (page, edge) => {
   await eachScreen(edge, async (screen) => {
     await rest(page, screen);
+    await partShipping(page, screen);
     await gone(page, screen);
     await badDate(page, screen);
     await costDate(page, screen);

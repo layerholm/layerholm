@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import { errorText, sameConstantTime, quietReport } from '../util/util.js';
 import path from 'node:path';
 import { parse3mf } from '../util/zip3mf.js';
+import { withoutEmpty } from '../printers/empty-record.js';
 import { bambuSend } from '../printers/bambu-send.js';
 import { parseGcode, isBgcode, bgcodeToText, gcodeEnds } from './gcode-meta.js';
 import crypto from 'node:crypto';
@@ -54,7 +55,7 @@ const QUEUE_MAX_BYTES = 800 * 1024 * 1024;
  * @param {string} name file name (the extension determines the format)
  * @returns {{ plates: FilePlate[] }}
  */
-function parseAny(full, name) {
+export function parseAny(full, name) {
   const buf = fs.readFileSync(full);
   if (/\.bgcode$/i.test(name) || isBgcode(buf)) return parseGcode(bgcodeToText(buf), name);
   if (/\.gcode$/i.test(name)) return parseGcode(gcodeEnds(buf).toString('utf8'), name);
@@ -329,7 +330,7 @@ export function createQueueFiles(core) {
 export function createQueueSend(core) {
   const { HttpError, getRow, logEvent, QUEUE_DIR, queueShown } = core;
   // parts that are created later: looked up at call time (the call without arguments returns the values)
-  const { printerConfig, connOf, bambuLive, functionAn, ACTIVE: getActive } = core.late;
+  const { printerConfig, connOf, bambuLive, functionAn, ACTIVE: getActive, nextPrintClaim } = core.late;
 
   // Send straight to the printer (Klipper, OctoPrint, PrusaLink), only if the printer is connected and idle.
   // Only one transfer per printer at a time: two uploads/start commands to the same printer would interfere
@@ -442,8 +443,13 @@ export function createQueueSend(core) {
   async function queueSendLocked(id, body, pid) {
     const target = queueSendTarget(id, pid);
     const ready = queueSendReady(target.cfg, body);
-    if (target.bambuSendOn) return queueSendBambu(target, ready, body);
-    return queueSendNetwork(target, ready.start);
+    // a start is claimed before the transfer: a proposal that no longer holds is refused, and no second device starts the same printer
+    const undo = ready.start ? nextPrintClaim(pid, id, body.suggested_job) : null;
+    try {
+      const r = await (target.bambuSendOn ? queueSendBambu(target, ready, body) : queueSendNetwork(target, ready.start));
+      if (!r.started) undo?.();
+      return r;
+    } catch (e) { undo?.(); throw e; }
   }
 
   Object.assign(core, /** @satisfies {CoreQueueSend} */ ({ queueSend }));
@@ -519,7 +525,13 @@ function createJobMatching(deps) {
     }
     if (it.qty > 1) db.prepare('UPDATE planned_prints SET qty = qty - 1, ticked_qty = ticked_qty + 1 WHERE id = ?').run(it.id);
     else db.prepare('UPDATE planned_prints SET done = 1 WHERE id = ?').run(it.id);
+    noteTick(job.id, it.id);
     return { name: it.name, left: it.qty - 1 };
+  }
+  /** Which entry this job ticked off: missing parts go back to it (lib/printing/reprint.js). @param {number} jobId @param {number} entryId */
+  function noteTick(jobId, entryId) {
+    db.prepare(`INSERT OR REPLACE INTO queue_ticks (job_id, planned_id, planned_created, at)
+      SELECT ?, id, created_at, ? FROM planned_prints WHERE id = ?`).run(jobId, new Date().toISOString(), entryId);
   }
 
   return { matchJob, queueDone };
@@ -545,13 +557,13 @@ function createJobMatching(deps) {
 export function createOrderSync(core) {
   const { db, getRow, ARCHIVE_DIR, slicedCache, designKey, QUEUE_DIR, QUEUE_EXT, queueShown, queueFit, runningEntries, printerFitFor } = core;
   // parts that are created later: looked up at call time (the call without arguments returns the modules)
-  const { prTag, notify, functionAn, repair: getRepair, assist: getAssist } = core.late;
+  const { prTag, notify, functionAn, repair: getRepair, assist: getAssist, nextPrintAfter } = core.late;
 
   /**
    * Print request of an entry (function "wishes"): number and link for "open link" and "link print file" in the queue.
    * @param {Record<string, any>} it entry
    * @param {import('../util/read-scope.js').ReadScope} reads scope of this list
-   * @returns {{ id: number, link: string|null, withdrawn: boolean }|null}
+   * @returns {{ id: number, title: string, link: string|null, withdrawn: boolean }|null}
    */
   function wishFrom(it, reads) {
     if (!it.wish_id || !functionAn('wishes')) return null;
@@ -559,7 +571,7 @@ export function createOrderSync(core) {
     const w = wishes.get(it.wish_id);
     if (!w) return null;
     const link = w.link && /^https?:\/\//i.test(w.link) ? w.link : null;
-    return { id: w.id, link, withdrawn: w.status === 'withdrawn' && w.guest_hint === 'withdrawn' };
+    return { id: w.id, title: w.title, link, withdrawn: w.status === 'withdrawn' && w.guest_hint === 'withdrawn' };
   }
   /**
    * Queue rows with suitability per printer and recommendation (best).
@@ -596,7 +608,7 @@ export function createOrderSync(core) {
     let have = ((l && l.nozzles) || []).map((z) => Number(z.diameter)).filter((d) => d > 0);
     if (!have.length) {
       try {
-        const solo = reads.prepare('SELECT COUNT(*) AS n FROM printers WHERE active = 1').get().n === 1;
+        const solo = withoutEmpty(db, reads.prepare('SELECT id FROM printers WHERE active = 1').all()).length === 1;
         have = reads.prepare(`SELECT size FROM hotends WHERE status = 'installed' AND (printer_id = ?${solo ? ' OR printer_id IS NULL' : ''})`).all(pid).map((h) =>
           Number(h.size)).filter((d) => d > 0);
       } catch { have = []; } // table missing: nozzle unknown, then no check
@@ -634,6 +646,7 @@ export function createOrderSync(core) {
       text: qd.left > 0 ? `Gedruckt und abgezogen. Noch ${qd.left}× geplant.` : 'Gedruckt. Aus der Warteschlange abgehakt.' });
     // the next print may run already (the message waited, or is caught up after a restart)
     if (db.prepare('SELECT 1 FROM printer_jobs WHERE printer_id = ? AND ended_at IS NULL').get(job.printer_id)) return;
+    if (nextPrintAfter(jobId)) return; // feature "next_print": its own message with one proposal replaces the list below
     const fit = queueFit().filter((q) => q.printers.some((p) => p.id === job.printer_id && p.fits));
     if (!fit.length) return;
     notify('print', `queue:${jobId}`, { title: `📋 Nächster Druck passt${prTag(job.printer_id)}`, hash: '#queue',

@@ -83,18 +83,21 @@ storage = Speicherplatz knapp / voll
 backup = Sicherung: fehlgeschlagen, beschädigt, wieder in Ordnung oder Verschlüsselung geändert
 wish = Druckwünsche: neu, geändert, Nachricht oder Abholtermin
 guest_deleted = Gäste: Konto gelöscht oder alte App-Gäste entfernt
-gateway = Gast-Pforte seit über 10 Minuten nicht erreichbar (und wieder erreichbar)
-gateway_security = Gast-Pforte: Sicherheit (Anmeldeversuche, Virenfund, viele Abrufe, Programmdateien geändert; auch in der Ruhezeit)
+gateway = Gast-Zugang seit über 10 Minuten nicht erreichbar (und wieder erreichbar)
+gateway_security = Gast-Zugang: Sicherheit (Anmeldeversuche, Virenfund, viele Abrufe, Programmdateien geändert; auch in der Ruhezeit)
 certificate = Drucker-Zertifikat weicht ab (möglicherweise ein fremdes Gerät im Netz)
+printer_address = Bambu-Drucker unter neuer IP-Adresse (Funktion „Bambu nach neuer IP wiederfinden“)
 humid = Lager zu feucht (Hygrometer über Home Assistant)
 virus = Virensignaturen veraltet (Prüfung der Gast-Uploads)
 update = Neue Version von Layerholm erschienen (Funktion „Update-Prüfung“)
 report = Monatsbericht (am 1. jedes Monats)
+next = Vorschlag für den nächsten Druck (Funktion „Nächsten Druck vorschlagen“)
 lent = Verliehene Rolle: überfällig oder noch im Drucker
-due = Liefertermin eines Auftrags naht / überfällig
+due = Liefertermin eines Projekts naht / überfällig
 power = Steckdosen: neu erkannt, neue IP-Adresse oder Zuordnung offen
 dunning = Rechnung überfällig, nächste Mahnstufe fällig
 receipt_archive = Belegarchiv: Belege/Kundendaten nicht abgelegt oder Datei mit anderem Inhalt
+pickup = Fertiges liegt noch da (Funktion „An Abholung erinnern“)
 `.trim().split('\n').map((line) => line.split(' = ')));
 
 /** One row per message: file | kind | title ("x" = run-time value, "-" = built elsewhere) | ntfy priority | at once in quiet hours | link | event of before. */
@@ -121,8 +124,8 @@ lib/core/maintenance.js | maint | 🔧 Wartung fällig: x | 3 | waits | #mainten
 lib/core/status.js | virus | 🛡 Virensignaturen veraltet | 3 | waits | #status |
 lib/core/update-check.js | update | 🎉 Neue Version von Layerholm | 3 | waits | #status |
 lib/db/storage.js | storage | 💾 Speicherplatz wird knapp | 3 | waits | #settings?g=storage |
-lib/gateway/gateway-outage.js | gateway | ✅ Gast-Pforte erreichbar | 3 | waits | #guests |
-lib/gateway/gateway-security.js | gateway_security | ⚠ Gast-Pforte: Sicherheit | 4 | at once | #guests |
+lib/gateway/gateway-outage.js | gateway | ✅ Gast-Zugang erreichbar | 3 | waits | #guests |
+lib/gateway/gateway-security.js | gateway_security | ⚠ Gast-Zugang: Sicherheit | 4 | at once | #guests |
 lib/guests/wish-files.js | gateway_security | ⚠ Virus in einem Druckwunsch | 3 | at once | #wishes | wish
 lib/inventory/ams-detection.js | detected | 🧩 AMS erkanntx | 3 | waits | #settings?g=printer&f=ams-px&printer=x | low
 lib/inventory/ams-occupancy.js | dry | 💧 Trocknen fertig | 3 | waits | #ams |
@@ -137,6 +140,7 @@ lib/mail/notifications.js | due | 📅 Liefertermin x | 3 | waits | #projects |
 lib/mail/notifications.js | dunning | 🧾 x für Rechnung x? | 3 | waits | #dunnings |
 lib/mail/notifications.js | lent | 📦 x ist noch verliehen | 3 | waits | #stock-tools?t=lent |
 lib/mail/notifications.js | low | 🧵 Rolle fast leer | 3 | waits | #ams |
+lib/mail/notifications.js | pickup | 📦 Noch nicht abgeholt | 3 | waits | #projects |
 lib/mail/notifications.js | price | ✅ Wieder lieferbar | 3 | waits | #purchase |
 lib/mail/notifications.js | price | 💶 Wunschpreis erreicht | 3 | waits | #purchase |
 lib/mail/notifications.js | price | 📉 Günstiger geworden | 3 | waits | #purchase |
@@ -149,15 +153,18 @@ lib/printers/heat-watch.js | heat | 🔥 Aufheizen zieht viel Strom | 3 | waits 
 lib/printers/printer-idle.js | idle | ⚠ Drucker nicht ausgeschaltetx | 3 | waits | #power |
 lib/printers/printer-idle.js | idle | 💤 Drucker im Leerlaufx | 3 | waits | #power |
 lib/printers/printer-idle.js | idle | 🔌 Drucker ausgeschaltetx | 3 | waits | #power |
+lib/printers/printer-relocate.js | printer_address | Drucker unter neuer Adresse | 3 | waits | #printer?t=live |
 lib/printers/printer-messages.js | cool | 🧊 x: Teil kann runterx | 3 | waits | #printer?p=x |
 lib/printers/printer-messages.js | hms | ⏸ Druck pausiert: xx | 3 | at once | #printer?p=x |
 lib/printers/printer-messages.js | hms | ⚠ Drucker meldetx | 3 | at once | #printer?p=x |
 lib/printers/printer-messages.js | start | 🌙 Druck in der Ruhezeitx | 3 | waits | #printer?p=x | low
 lib/printing/order-message.js | print | - | 3 | waits |  |
 lib/printing/order-message.js | print | - | 3 | waits |  |
+lib/printing/print-start-check.js | start | ⚖ x: Rest unbekannt | 3 | waits | #ams |
 lib/printing/print-start-check.js | start | ⚠ x: Filament wird knapp | 3 | at once | #ams |
 lib/printing/print-start-check.js | start | ⚠ x: Material passt nicht | 3 | at once | #printer |
 lib/printing/print-wishes.js | wish | 🙋 Neuer Druckwunsch | 3 | waits | #wishes |
+lib/printing/next-print.js | next | ⏭ Nächster Druck: xx | 3 | waits | #printer?p=x |
 lib/printing/queue.js | print | 📋 Datei nicht übernommen | 3 | waits | #queue |
 lib/printing/queue.js | print | 📋 In der Warteschlange | 3 | waits | #queue |
 lib/printing/queue.js | print | 📋 Nächster Druck passtx | 3 | waits | #queue |

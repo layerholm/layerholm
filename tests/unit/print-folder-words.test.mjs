@@ -70,7 +70,7 @@ test('recording by hand keeps the file with the print', () => {
 test('no text calls the print folder a share', () => {
   const wrong = /[Ii]n die Freigabe“|📂 In die Freigabe|Dateien? (in|aus) der Freigabe|Druckdateien (in der|\(|aus der Netzwerk)Freigabe|Freigabe \(Druckdateien\)/;
   for (const file of fs.readdirSync(PUBLIC).filter((f) => f.endsWith('.js'))) assert.doesNotMatch(read(file), wrong, file);
-  for (const file of ['docs/handbook.md', 'docs/setup.md', 'layerholm/INSTALLATION.md']) {
+  for (const file of ['docs/handbook.md', 'docs/setup.md', 'layerholm/INSTALLATION.md', 'layerholm/OPERATION.md']) {
     assert.doesNotMatch(fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'), wrong, file);
   }
 });

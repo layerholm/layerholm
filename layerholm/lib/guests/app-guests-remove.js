@@ -4,6 +4,7 @@
 // plus an entry in the deletion log and a one-time notice to the admin. Idempotent: without app guests the call does nothing.
 // Entry point: appGuestsRemove({ db, rememberGuest, deleteData, protocol, report, log }) → number of removed accounts.
 import fs from 'node:fs';
+import { tableExists } from '../util/util.js';
 
 /**
  * Text of the notice and of the deletion log (m9p-2: also names the deleted wishes).
@@ -12,15 +13,7 @@ import fs from 'node:fs';
  * @returns {string}
  */
 export const appGuestsText = (n, wishes = 0) => `${n} ${n === 1 ? 'alter App-Gast' : 'alte App-Gäste'} und `
-  + `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} entfernt, auch angenommene. Gäste laufen jetzt über die Pforte.`;
-
-/**
- * Does this table exist?
- * @param {import('../core/types.js').Db} db
- * @param {string} name
- * @returns {boolean}
- */
-const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+  + `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} entfernt, auch angenommene. Gäste laufen jetzt über den Gast-Zugang.`;
 
 /**
  * Accounts with role "gast" that do not belong to the gateway.
@@ -28,7 +21,7 @@ const hasTable = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE t
  * @returns {Array<{ id: number, name: string }>}
  */
 export function appGuests(db) {
-  const withoutGateway = hasTable(db, 'gateway_guests') ? ' AND id NOT IN (SELECT user_id FROM gateway_guests)' : '';
+  const withoutGateway = tableExists(db, 'gateway_guests') ? ' AND id NOT IN (SELECT user_id FROM gateway_guests)' : '';
   return db.prepare(`SELECT id, name FROM users WHERE role = 'guest'${withoutGateway} ORDER BY id`).all().map((u) => ({ id: Number(u.id), name: String(u.name) }));
 }
 
@@ -78,8 +71,8 @@ const OLD_SETTINGS = OLD.settings;
  */
 export function migrationLeftoversRemove(db) {
   db.exec('CREATE TABLE IF NOT EXISTS gateway_wish_ref (wish_id INTEGER PRIMARY KEY, ref TEXT NOT NULL UNIQUE)');
-  if (hasTable(db, OLD.wishMoveTable)) db.exec(`INSERT OR IGNORE INTO gateway_wish_ref (wish_id, ref) SELECT wish_id, ref FROM ${OLD.wishMoveTable}`);
-  const way = OLD_TABLES.filter((/** @type {string} */ t) => hasTable(db, t));
+  if (tableExists(db, OLD.wishMoveTable)) db.exec(`INSERT OR IGNORE INTO gateway_wish_ref (wish_id, ref) SELECT wish_id, ref FROM ${OLD.wishMoveTable}`);
+  const way = OLD_TABLES.filter((/** @type {string} */ t) => tableExists(db, t));
   for (const t of way) db.exec(`DROP TABLE ${t}`);
   const setting = db.prepare(`DELETE FROM settings WHERE key IN (${OLD_SETTINGS.map(() => '?').join(', ')})`);
   setting.run(...OLD_SETTINGS);

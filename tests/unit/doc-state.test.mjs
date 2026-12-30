@@ -88,14 +88,14 @@ function inCode(name, all) {
   return all.includes(name) || (name.startsWith('LAYERHOLM_') && all.includes(`'${name.slice('LAYERHOLM_'.length)}'`));
 }
 
-const DOCS = [...listFiles(ROOT).filter((f) => /^docs\/[^/]+\.md$/.test(f)), 'layerholm/INSTALLATION.md'];
+const DOCS = [...listFiles(ROOT).filter((f) => /^docs\/[^/]+\.md$/.test(f)), 'layerholm/INSTALLATION.md', 'layerholm/OPERATION.md', 'layerholm/LEGACY-NAMES.md'];
 
 test('R11: jede Umgebungsvariable, die der Code liest, steht in der Doku', () => {
   const read_ = variablesRead(read, codeFiles());
   assert.ok(read_.size > 40, `Variablen im Code: ${read_.size}`);
   const documented = variablesDocumented(read, DOCS);
   const missing = [...read_].filter((n) => !SYSTEM.has(n) && !documented.has(n));
-  assert.deepEqual(missing, [], 'fehlt in der Doku (docs/tests-and-checks.md §2 oder layerholm/INSTALLATION.md)');
+  assert.deepEqual(missing, [], 'fehlt in der Doku (docs/tests-and-checks.md §2 oder layerholm/OPERATION.md)');
 });
 
 // source guard: every variable in the documented table must still occur in the code; the table and the code are the subject

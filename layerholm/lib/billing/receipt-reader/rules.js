@@ -355,7 +355,8 @@ function knownVendor(lines) {
   for (const [name, re] of KNOWN_VENDORS) {
     const i = lines.findIndex((l) => /** @type {RegExp} */ (re).test(l));
     if (i < 0) continue;
-    const strong = i < HEADER_LINES || LEGAL_RE.test(lines[i]) || /www\.|\.(de|com|at|ch|eu|cn)\b|@/i.test(lines[i]);
+    const inHead = i < HEADER_LINES && !amountsIn(lines[i]).length; // a line with a price is an item: it names the brand
+    const strong = inHead || LEGAL_RE.test(lines[i]) || /www\.|\.(de|com|at|ch|eu|cn)\b|@/i.test(lines[i]);
     out.push({ value: name, score: strong ? SCORE_STRONG : SCORE_KNOWN_MENTION, order: i });
   }
   return best(out);

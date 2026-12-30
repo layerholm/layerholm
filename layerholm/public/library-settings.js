@@ -81,7 +81,7 @@ function libraryJobStateHtml(job) {
  * @returns {string} HTML
  */
 function librarySourceHtml(q, admin) {
-  return `<div class="item"><span class="grow" data-css="min-width:0"><b data-css="word-break:break-all">🔗 ${esc(q.path)}</b>
+  return `<div class="item"><span class="grow" data-css="min-width:0"><b data-css="word-break:break-all">${iconHtml('link')} ${esc(q.path)}</b>
         <div class="line2">${q.files} ${plural(q.files,
             'Datei', 'Dateien')}${q.folder ? ` · in Ordner „${esc(q.folder)}“` : ''} · eingelesen ${libraryWhen(q.last_scan)}${q.last_error
           ? ` · <span class="bad-txt">${esc(q.last_error)}</span>` : ''}</div></span>

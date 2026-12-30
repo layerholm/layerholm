@@ -7,11 +7,16 @@ import { refuseGuestDate } from '../guests/guest-wish-lock.js';
 import { TABLES } from './tables.js';
 import { spoolForView, onlyView, trashForView } from '../core/view-visibility.js';
 import { trashPhotoRows } from './trash.js';
+import { takeSlipRows } from '../billing/job-slip-tables.js';
+import { takeReservationRows } from '../inventory/product-tables.js';
 import { detachExpenses } from '../inventory/accessory-moves.js';
 import { multicolorText } from '../core/terms.js';
 import { plural } from '../util/util.js';
 import { partStockReturn } from '../inventory/small-part-list.js';
 import { createSpoolWrites } from '../inventory/spool-undo.js';
+import { locationOrderRoute } from '../inventory/location-order.js';
+import { detachOwnKind } from '../inventory/own-kinds.js';
+import { recostAround } from '../inventory/product-costs.js';
 /** Old values of query parameters (lib/http/legacy/query-values.json) */
 const QUERY_VALUES = /** @type {{ fields: Record<string, string> }} */ (JSON.parse(fs.readFileSync(new URL('../http/legacy/query-values.json', import.meta.url), 'utf8')));
 
@@ -19,6 +24,10 @@ const QUERY_VALUES = /** @type {{ fields: Record<string, string> }} */ (JSON.par
 /** @typedef {import('../core/types.js').AppRequest} AppRequest Request with the signed-in user */
 /** @typedef {import('node:http').ServerResponse & { staticPage?: boolean }} AppResponse Response */
 /** @typedef {keyof typeof import('./tables.js').TABLES} TableName One of the tables in TABLES */
+
+// Selection lists need all projects, but only these fields (GET projects?fields=pick); after years with over
+// a thousand projects, calculation, invoice and note fields would otherwise be the largest part of the response
+const PROJECT_PICK_FIELDS = 'id, name, closed, margin_pct';
 
 /**
  * Printer row for the browser: without the access code (only code_set), for non-admins also without the camera address (only kamera_set).
@@ -29,7 +38,7 @@ const QUERY_VALUES = /** @type {{ fields: Record<string, string> }} */ (JSON.par
  */
 function stripPrinter(row, admin, withoutAddress = false) {
   const { code, camera_url: cameraUrl, ...rest } = row;
-  if (withoutAddress) { delete rest.ip; delete rest.serial; }
+  if (withoutAddress) for (const field of ['ip', 'serial', 'ip_before', 'ip_found']) delete rest[field];
   return { ...rest, code_set: !!code, ...(admin ? { camera_url: cameraUrl } : { camera_set: !!cameraUrl }) };
 }
 
@@ -37,16 +46,32 @@ function stripPrinter(row, admin, withoutAddress = false) {
 const spoolsFirstOut = () => 'Zuerst alle Rollen ' + multicolorText('aus dieser Mehrfarb-Einheit') + ' nehmen';
 
 /**
+ * The prints of a deleted project stay and count as without project; the trash remembers them.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id project
+ * @returns {{ table: string, col: string, id: number, value: number }[]} what the trash has to attach again
+ */
+function detachProjectPrints(db, id) {
+  const prints = db.prepare('SELECT id FROM prints WHERE project_id = ?').all(id).map((p) => Number(p.id));
+  const free = db.prepare('UPDATE prints SET project_id = NULL WHERE id = ?');
+  // pieces already taken from the stock count anew, as with a print moved by hand
+  for (const print of prints) recostAround(db, print, () => { free.run(print); });
+  return prints.map((print) => ({ table: 'prints', col: 'project_id', id: print, value: id }));
+}
+
+/**
  * What must be let go of before a record is deleted.
  * @param {{ db: import('../core/types.js').Db, fetchCore: () => any }} deps
  * @param {string} resource table
  * @param {Record<string, any>} row record
- * @returns {{ table: string, col: string, id: number, value: number }[]} what the trash has to attach again
+ * @returns {{ table: string, col: string, id: number, value: number, list?: boolean }[]} what the trash has to attach again
  */
 function detachBeforeDelete({ db, fetchCore }, resource, row) {
   // the spool a sample is wound on goes back first; the trash keeps on_reel = 0, so restoring takes it again
   if (resource === 'spools') fetchCore().reelGiveBack(row);
   if (resource === 'expenses') { detachExpenses(db, [row]); partStockReturn(db, row); }
+  if (resource === 'own_kinds') return detachOwnKind(db, Number(row.id));
+  if (resource === 'projects') return detachProjectPrints(db, Number(row.id));
   if (resource !== 'locations') return [];
   // child storage locations become loose; when restoring, the trash attaches them again
   const relink = db.prepare('SELECT id FROM locations WHERE parent_id = ?').all(row.id).map((c) => ({ table: 'locations', col: 'parent_id', id: c.id, value: row.id }));
@@ -241,7 +266,7 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     };
     if (resource === 'projects') {
       const invoice = (row.invoice_no && { no: row.invoice_no }) || invoiceOf('project_id');
-      if (invoice) throw new HttpError(409, `Zu diesem Projekt gibt es die Rechnung ${invoice.no}. Es kann nicht gelöscht werden (abschließen geht).`);
+      if (invoice) throw new HttpError(409, `Zu diesem Projekt gibt es die Rechnung ${invoice.no}. Löschen kannst du es nicht, abschließen schon.`);
     }
     if (resource === 'customers') {
       const invoice = invoiceOf('customer_id') || db.prepare('SELECT invoice_no AS no FROM projects WHERE customer_id = ? AND invoice_no IS NOT NULL LIMIT 1').get(id);
@@ -263,15 +288,12 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     const keepInTrash = !(resource === 'shopping' && url.searchParams.get('bought') === '1');
     return transaction(() => {
       const relink = detachBeforeDelete({ db, fetchCore }, resource, row);
-      const trashId = keepInTrash ? trash.put(resource, trash.label(resource, row), { [resource]: [row], ...trashPhotoRows(db, resource, [id]) }, { relink }) : null;
+      const attached = { ...trashPhotoRows(db, resource, [id]), ...takeSlipRows(db, resource, id), ...takeReservationRows(db, resource, id) };
+      const trashId = keepInTrash ? trash.put(resource, trash.label(resource, row), { [resource]: [row], ...attached }, { relink }) : null;
       db.prepare(`DELETE FROM ${resource} WHERE id = ?`).run(id);
       return trashId;
     });
   }
-
-  // Selection lists need all projects, but only these fields (GET projects?fields=pick); after years with over
-  // a thousand projects, calculation, invoice and note fields would otherwise be the largest part of the response
-  const PROJECT_PICK_FIELDS = 'id, name, closed, margin_pct';
 
   /**
    * Whole list of a table. Rolls with ?ams=1 only those in the AMS (the workshop tablet asks every 10 s, not the
@@ -349,5 +371,6 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     return false;
   }
 
-  return { handleTrash, handleSpoolBulk, handleSpoolUndo, rejectBlockedDeletes, handleShopGroup, handleTable };
+  return { handleTrash, handleSpoolBulk, handleSpoolUndo, handleLocationOrder: locationOrderRoute({ db, transaction, send, readBody }), rejectBlockedDeletes, handleShopGroup,
+    handleTable };
 }

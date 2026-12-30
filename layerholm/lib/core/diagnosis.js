@@ -63,6 +63,7 @@ const MODEL_KEY = /^(model|model_?name|printer_?model|printer_?type|machine_?typ
  * @property {object[]} appValues
  * @property {any} rawStart
  * @property {any} rawEnd
+ * @property {object|null} [fileSearch] folders of the last search for a print file
  * @property {Blackener} redactor
  * @property {() => void} unsubscribe
  * @property {any} timer
@@ -164,7 +165,7 @@ function fileFrom(s, appVersion) {
       note: 'Nur mitgehört: keine Befehle an den Drucker, keine zusätzlichen Abfragen.' },
     redacted: { note: 'Seriennummern, Zugangscodes, Schlüssel/Passwörter, IP-/MAC-Adressen, WLAN-, Geräte- und Benutzernamen, E-Mail-Adressen und ' +
       'Dateinamen sind durch Platzhalter ersetzt (gleicher Wert = gleicher Platzhalter). Anzahl verschiedener Werte je Art:', replaced: s.redactor.counters() },
-    app_raw_start: s.rawStart, app_raw_end: s.rawEnd, app_values: s.appValues, entries: s.entries,
+    app_raw_start: s.rawStart, app_raw_end: s.rawEnd, app_values: s.appValues, print_file_search: s.fileSearch || null, entries: s.entries,
   };
 }
 
@@ -205,6 +206,7 @@ function createDiagnosisSession(deps) {
     appValuesRemember(s);
     const rt = runtimes.get(s.pid);
     s.rawEnd = rt ? s.redactor.redact(rt.conn.raw()) : null;
+    s.fileSearch = rt?.conn.fileSearch?.() || null; // what the app saw when it last looked for a print file (no extra query)
     s.ende = Date.now();
     s.state = 'done';
     s.file = fileFrom(s, appVersion);

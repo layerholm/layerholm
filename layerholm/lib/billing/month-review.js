@@ -4,6 +4,7 @@ import { round3 } from '../util/util.js';
 import { SECONDS_PER_HOUR } from '../util/time-units.js';
 import { GRAMS_PER_KG, WATT_PER_KW, COST_KINDS_SQL, costKinds } from '../printing/print-costs.js';
 import { openOutcomeSql, succeededSql } from '../db/open-print.js';
+import { spoolFacts } from '../inventory/spool-facts.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
 /**
@@ -54,7 +55,8 @@ export function createMonthReview(core) {
    * @returns {{ colors: object[], materials: object[] }}
    */
   function favourites(from, to) {
-    const base = `FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spools s ON s.id = pi.spool_id WHERE p.date BETWEEN ? AND ?`;
+    const base = `FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id WHERE p.date BETWEEN ? AND ?`;
+    spoolFacts(db);
     const colors = db.prepare(`SELECT s.color, s.color_hex, SUM(pi.grams) AS g ${base} GROUP BY namekey(COALESCE(s.color, '')), namekey(COALESCE(s.color_hex, ''))
       ORDER BY g DESC LIMIT ?`).all(from, to, TOP_COUNT).map((r) => ({ ...r, g: Math.round(r.g) }));
     const materials = db.prepare(`SELECT s.material, SUM(pi.grams) AS g ${base} GROUP BY s.material ORDER BY g DESC LIMIT ?`).all(from, to, TOP_COUNT)
@@ -70,7 +72,8 @@ export function createMonthReview(core) {
     const list = months();
     const month = MONTH_RE.test(String(monthIn || '')) ? String(monthIn) : list[0] || today().slice(0, MONTH_CHARS);
     const { colors, materials } = favourites(`${month}-01`, `${month}-31`);
-    return { month, months: list, complete: month < today().slice(0, MONTH_CHARS), ...totals(`${month}-01`, `${month}-31`), colors, materials };
+    return { month, months: list, complete: month < today().slice(0, MONTH_CHARS), ...totals(`${month}-01`, `${month}-31`), colors, materials,
+      waste: core.wasteOfDays?.(`${month}-01`, `${month}-31`) };
   }
 
   Object.assign(core, /** @satisfies {CoreMonthReview} */ ({ monthReview }));

@@ -20,7 +20,7 @@ import { monoMs } from '../util/clock.js';
 import { HttpError, mustExist } from '../http/http-error.js';
 import { acceptValue } from '../core/legacy-values.js';
 import { usedHotends, hotendShort, changerCompartments, shelfHeads, CHANGER_FIRST_ID, CHANGER_EXTRUDER } from './bambu-nozzles.js';
-import { toolFromPrinterId } from './hotend-slot.js';
+import { toolFromPrinterId, seriesNorm } from './hotend-slot.js';
 import { putAway, occupantsOf, WHEREABOUTS } from './hotend-place.js';
 import { createHotendHolds } from './hotend-hold.js';
 
@@ -34,9 +34,6 @@ import { createHotendHolds } from './hotend-hold.js';
 
 /** also compare again this often without changed nozzle data (a serial number just entered then takes effect) */
 const NEW_CHECK_MS = 60 * 1000;
-
-/** Serial number as in hotends.serial (uppercase, without spaces and hyphens, cf. cleanSerial in lib/db/tables.js). @type {(sn: unknown) => string} */
-export const seriesNorm = (sn) => String(sn || '').toUpperCase().replace(/[\s-]/g, '');
 
 /**
  * Slot of a reported hotend: in the changer compartment or on the extruder.

@@ -41,6 +41,50 @@ const STYLES_MIN_WEIGHT = 6;
 const STYLES_BORDER_GRACE_MS = 1500;
 const STYLES_MS_PER_MINUTE = 60000;
 
+/* ---------- Night mode: emojis in red ---------- */
+/** Signs a font draws in colours of its own, with their joiners */
+const STYLES_SIGN = /(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|[\u{1F300}-\u{1FAFF}])(?:\uFE0F|\p{Emoji_Modifier}|\u200D\p{Extended_Pictographic})*/gu;
+/** Places whose text must stay plain text, and signs that are wrapped already */
+const STYLES_PLAIN_TEXT = 'option, textarea, script, style, svg, night-sign';
+/** One sign in its own element, so that style.css can filter it. @param {string} sign @returns {HTMLElement} */
+function stylesSignEl(sign) {
+  const el = document.createElement('night-sign');
+  el.textContent = sign;
+  return el;
+}
+/** Wrap the signs of one text node. Own element names: no rule for "span" hits them. @param {Text} node @returns {void} */
+function stylesWrapSigns(node) {
+  const parent = node.parentElement;
+  const hits = parent && !parent.closest(STYLES_PLAIN_TEXT) ? [...node.data.matchAll(STYLES_SIGN)] : [];
+  if (!hits.length) return;
+  // one element for one text: flex rows keep one item with its spaces, and a label's first child still reads as its whole name
+  const box = document.createElement('night-text');
+  let at = 0;
+  for (const hit of hits) {
+    box.append(node.data.slice(at, hit.index), stylesSignEl(hit[0]));
+    at = hit.index + hit[0].length;
+  }
+  box.append(node.data.slice(at));
+  node.replaceWith(box);
+}
+/** All text below a node (or the text node itself). @param {Node} root @returns {void} */
+function stylesRedSigns(root) {
+  if (root.nodeType === Node.TEXT_NODE) { stylesWrapSigns(/** @type {Text} */ (root)); return; }
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), texts = [];
+  while (walk.nextNode()) texts.push(/** @type {Text} */ (walk.currentNode));
+  texts.forEach(stylesWrapSigns);
+}
+const stylesSignWatch = new MutationObserver((changes) => changes.forEach((c) => (c.type === 'characterData' ? [c.target] : [...c.addedNodes]).forEach(stylesRedSigns)));
+/** Follow the style: only night mode wraps, what is wrapped stays harmless in the other styles. @returns {void} */
+function stylesNightSigns() {
+  stylesSignWatch.disconnect();
+  if (document.documentElement.dataset.style !== 'night') return;
+  stylesRedSigns(document.body);
+  stylesSignWatch.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+new MutationObserver(stylesNightSigns).observe(document.documentElement, { attributes: true, attributeFilter: ['data-style'] });
+stylesNightSigns();
+
 /* ---------- Light/dark by time of day ---------- */
 let stylesThemeTimer = 0;
 /** Milliseconds until the next boundary (light from / dark from). @param {Date} now @returns {number} */

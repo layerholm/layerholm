@@ -2,12 +2,13 @@
 // and, with the feature "parts_list", count how often each file has already succeeded in the project.
 import { varietyGroupKey } from '../inventory/varieties.js';
 import { spoolHex } from '../inventory/color-names.js';
+import { stockColorNames } from '../inventory/color-rules.js';
 import { strictNumber } from '../core/input-values.js';
 import { MIN_BOOK_GRAMS } from './print-auto-booking.js';
 import { QUEUE_ORDER_SQL, QUEUE_PLAIN_SQL } from './queue-order.js';
 import { isOn } from '../core/features.js';
 import { parseHints } from './print-hints.js';
-import { onShelf } from '../util/util.js';
+import { DEFAULT_SPOOL_G, onShelf } from '../util/util.js';
 import { readScope } from '../util/read-scope.js';
 import { succeededSql } from '../db/open-print.js';
 
@@ -34,15 +35,46 @@ const normalizePlanName = (name) => String(name || '').toLowerCase().replace(/(\
  * New demand entry for a kind: from the suggested spool or, without a spool, from the print file.
  * @param {Record<string, any>|null} best suggested spool
  * @param {Record<string, any>} filament filament from the print file
+ * @param {(hex: string) => string} nameOf name of a colour
  * @returns {Record<string, any>}
  */
-function needEntry(best, filament) {
+function needEntry(best, filament, nameOf) {
   if (best) {
     return { label: [best.manufacturer, best.material, best.color].filter(Boolean).join(' '), manufacturer: best.manufacturer, material: best.material,
       color: best.color || '', color_hex: best.color_hex || filament.color, need_g: 0, known: true };
   }
-  return { label: `${[filament.vendor, filament.type].filter(Boolean).join(' ')} (Farbe ${filament.color})`, manufacturer: filament.vendor || '',
+  return { label: [filament.vendor, filament.type, nameOf(filament.color)].filter(Boolean).join(' ') || 'Filament', manufacturer: filament.vendor || '',
     material: filament.type || '', color: '', color_hex: filament.color, need_g: 0, known: false };
+}
+
+/**
+ * Rolls with an unknown rest per kind (the weighed ones only add up, gramsByKind): their names and what they could hold at most.
+ * @param {Record<string, any>[]} stock
+ * @param {{ effRemaining: (s: any) => number|null, spoolLabel: (s: any) => string }} of
+ * @returns {Map<string, { labels: string[], most: number }>}
+ */
+function unweighedByKind(stock, { effRemaining, spoolLabel }) {
+  /** @type {Map<string, { labels: string[], most: number }>} */
+  const kinds = new Map();
+  for (const spool of stock.filter((s) => effRemaining(s) === null)) {
+    const key = varietyGroupKey(spool), kind = kinds.get(key) ?? { labels: [], most: 0 };
+    kinds.set(key, { labels: [...kind.labels, spoolLabel(spool)], most: kind.most + (spool.weight_g || DEFAULT_SPOOL_G) });
+  }
+  return kinds;
+}
+
+/**
+ * One kind of the demand against the shelf; what an unweighed roll could hold at most is not called missing.
+ * @param {Record<string, any>} need
+ * @param {number} have weighed grams
+ * @param {{ labels: string[], most: number }|undefined} unweighed rolls of this kind with unknown rest
+ * @returns {Record<string, any>} missing_g: what is missing for certain; unknown_rest: the rolls to weigh, if the weighed ones are not enough
+ */
+function against(need, have, unweighed) {
+  const gap = Math.max(0, Math.round(need.need_g - have));
+  const unknown = gap ? unweighed : undefined;
+  return { ...need, need_g: Math.round(need.need_g), have_g: Math.round(have), missing_g: Math.max(0, gap - (unknown?.most ?? 0)),
+    unknown_rest: unknown?.labels ?? [] };
 }
 
 /**
@@ -94,7 +126,7 @@ export function createPlannedPrints(deps) {
       if (grams < MIN_BOOK_GRAMS) continue;
       const best = filament.best ? byId.get(filament.best) : null;
       const key = best ? sortKey(best) : `?|${String(filament.type).toLowerCase()}|${filament.color}`;
-      if (!needs.has(key)) needs.set(key, needEntry(best, filament));
+      if (!needs.has(key)) needs.set(key, needEntry(best, filament, stockColorNames(db)));
       needs.get(key).need_g += grams;
     }
   }
@@ -121,12 +153,11 @@ export function createPlannedPrints(deps) {
       ? reads.prepare("SELECT * FROM spools WHERE status <> 'empty' AND is_sample = 0").all().filter(onShelf(isOn(deps.getSettings(), 'lent'))) : [];
     const needs = new Map(), at = { byId: new Map(stock.map((s) => [s.id, s])), reads };
     for (const item of items.filter((i) => !i.done)) addItemNeeds(needs, item, at);
-    const shelf = gramsByKind(stock);
+    const shelf = gramsByKind(stock), unweighed = unweighedByKind(stock, { effRemaining, spoolLabel });
     return [...needs.entries()].map(([key, need]) => {
-      const have = need.known ? shelf.get(key) ?? 0 : 0;
-      const missing = Math.max(0, Math.round(need.need_g - have));
-      const lacking = missing ? reads.once(`plan nocode ${need.material}`, () => withoutCode(stock, need.material)) : [];
-      return { ...need, need_g: Math.round(need.need_g), have_g: Math.round(have), missing_g: missing, no_code: lacking };
+      const row = against(need, need.known ? shelf.get(key) ?? 0 : 0, need.known ? unweighed.get(key) : undefined);
+      const lacking = row.missing_g ? reads.once(`plan nocode ${need.material}`, () => withoutCode(stock, need.material)) : [];
+      return Object.assign(row, { no_code: lacking });
     }).sort((a, b) => b.missing_g - a.missing_g || a.label.localeCompare(b.label, 'de'));
   }
 

@@ -96,7 +96,7 @@ const TEXTS = /** @type {Record<string, (trace: Trace, s: ErrorStatus|null) => s
   bad_data: () => 'Drucker sendet Kamera-Daten, die die App nicht lesen kann. Starte den Drucker neu und prüfe seine Firmware.',
   code: () => 'Zugangscode falsch: Vergleiche den Code am Druckerdisplay.',
   unsupported_login: () => 'Drucker verlangt eine Anmeldung, die die App nicht beherrscht. Melde Druckermodell und Firmware, damit das ergänzt werden kann.',
-  no_path: (_s, st) => `Drucker kennt den Kamera-Stream nicht (Status ${st?.code}). Prüfe Modell und Firmware: Port 322 bieten nur H2 und X1.`,
+  no_path: (_s, st) => `Drucker kennt den Kamera-Stream nicht (Status ${st?.code}). Prüfe das eingestellte Modell und die Firmware: A1, A1 mini, P1P und P1S nutzen Port 6000.`,
   busy: (_s, st) => `Drucker hat keine freie Kamera-Sitzung (Status ${st?.code}). Schließe andere Programme mit Kamerabild, etwa Bambu Studio oder die Handy-App.`,
   printer_error: (_s, st) => `Drucker meldet einen Fehler bei der Kamera (Status ${st?.code}). Starte den Drucker neu.`,
   status: (_s, st) => `Drucker lehnt die Kamera-Anfrage ab (Status ${st?.code}${st?.method ? ` bei ${st.method}` : ''}). Starte den Drucker neu.`,

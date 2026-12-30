@@ -2,18 +2,24 @@
 // the quotation per project and the cost overview.
 // At the top the pure calculation functions (without a database, easy to test), used by all places that calculate
 // costs: new print (computeCost), changed print duration (durationCosts), rebooked spool and quotation.
-import { DEFAULT_SPOOL_G, germanDecimal, round2, sellingPrice, NORMAL_SPOOL_SQL, plural } from '../util/util.js';
+import { DEFAULT_SPOOL_G, germanDecimal, round2, sellingPrice, NORMAL_SPOOL_SQL, plural, categoryNow } from '../util/util.js';
 import { DEFAULT_SETTINGS } from '../db/schema.js';
 import { SECONDS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { periodCondition, periodContains } from '../util/period.js';
 import { mustExist } from '../http/http-error.js';
 import { vatRate } from '../billing/invoice-basics.js';
 import { strictNumber } from '../core/input-values.js';
+import { handWaste } from './waste-items.js';
+import { projectStock, noStock } from '../inventory/project-stock.js';
+import { keptUntilChange } from '../util/change-cache.js';
+import { activePrinters, emptyRecords } from '../printers/empty-record.js';
 
 /** Grams per kilogram (prices "per kg", evaluations in kg) */
 export const GRAMS_PER_KG = 1000;
 /** Watts per kilowatt or watt hours per kilowatt hour (the power price applies per kWh) */
 export const WATT_PER_KW = 1000;
+/** Power of a printer as long as nobody has entered it (default of the column printers.power_w) */
+const NEW_PRINTER_WATTS = 150;
 
 /**
  * Nominal weight of a spool in g (if not given: DEFAULT_SPOOL_G).
@@ -105,28 +111,58 @@ export function durationCosts(p, durationS, rates) {
 /** @typedef {import('../core/core.js').Core} Core */
 
 /**
+ * Print hours and print-related expenses of the last 365 days, the same for every printer: added up once until a write or a new day.
+ * @param {import('../core/types.js').Db} db
+ * @returns {() => { hours: number, flagged: number }}
+ */
+function lastYearSums(db) {
+  const since = "date >= date('now', local_offset(),'-365 day')";
+  /** One sum. @param {string} sql @returns {any} */
+  const sum = (sql) => db.prepare(sql).get()?.s;
+  return keptUntilChange(db, () => String(db.prepare("SELECT date('now', local_offset()) AS d").get()?.d), () => ({
+    hours: hoursOf(sum(`SELECT COALESCE(SUM(duration_s),0) AS s FROM prints WHERE ${since}`)),
+    flagged: sum(`SELECT COALESCE(SUM(price),0) AS s FROM expenses WHERE counts_for_print = 1 AND ${since}`),
+  }));
+}
+
+/** The empty record of old installations is named only when a print or an expense belongs to it. @param {import('../core/types.js').Db} db @param {Record<string, any>[]} list */
+function withCosts(db, list) {
+  const empty = emptyRecords(db);
+  return list.filter((p) => !empty.has(p.id) || p.prints || p.items.length);
+}
+
+/** Unreadable stored numbers for the preview, only when there are some. @param {Core} core @returns {object} */
+function storedHint(core) {
+  const note = core.settingsNote?.();
+  return note ? { settings_note: note } : {};
+}
+
+/**
  * Print costs of a print: cost rates per hour (costRates), filament items, measured power, small parts
  * and the overall calculation (computeCost).
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
  * @returns {void}
  */
 export function createPrintCosts(core) {
-  const { getRow, db, parseNumber, spoolLabel, getSettings, pv } = core;
+  const { getRow, db, spoolLabel, getSettings, pv } = core;
 
   // ---------- Print costs ----------
+  const lastYear = lastYearSums(db);
   /**
    * Cost rates per print hour (depreciation, power, consumables) and surcharges.
    * @param {number} [printerId] without = first active printer
+   * @param {number|null} [price] EUR per kWh of the time of a print; without = the price of the settings (base price)
    * @returns {{ printer: DbRow|null, depreciation_per_h: number, power_per_h: number, consumables_per_h: number, consumables_source: string, consumables_hours: number,
    *   consumables_sum: number, markup_pct: number, default_margin_pct: number }}
    */
-  function costRates(printerId) {
+  function costRates(printerId, price) {
     const st = getSettings();
-    const printer = (printerId && getRow('printers', printerId)) || db.prepare('SELECT * FROM printers WHERE active = 1 ORDER BY id LIMIT 1').get();
+    const printer = (printerId && getRow('printers', printerId)) || activePrinters(db)[0];
+    // no printer yet: the power of a new entry counts, otherwise a print would look cheaper than it is
+    const watts = printer ? printer.power_w : NEW_PRINTER_WATTS;
     const dep = printer && printer.lifetime_hours > 0 ? printer.price / printer.lifetime_hours : 0;
-    const power = printer ? (printer.power_w / WATT_PER_KW) * Number(st.power_price || 0) : 0;
-    const hours = hoursOf(db.prepare("SELECT COALESCE(SUM(duration_s),0) AS s FROM prints WHERE date >= date('now', local_offset(),'-365 day')").get().s);
-    const flagged = db.prepare("SELECT COALESCE(SUM(price),0) AS s FROM expenses WHERE counts_for_print = 1 AND date >= date('now', local_offset(),'-365 day')").get().s;
+    const power = (watts / WATT_PER_KW) * Number(price ?? (st.power_price || 0));
+    const { hours, flagged } = lastYear();
     const real = hours >= Number(st.consumables_min_hours || DEFAULT_SETTINGS.consumables_min_hours) && hours > 0;
     return {
       // only what the cost calculation needs: the row also contains IP, serial number and access code
@@ -147,12 +183,13 @@ export function createPrintCosts(core) {
    * @returns {Record<string, any>}
    */
   function ratesOverview() {
-    const active = db.prepare('SELECT id, name FROM printers WHERE active = 1 ORDER BY id').all();
+    const note = [core.settingsNote?.(), pv.tariff?.aheadNote()].filter(Boolean).join(' ');
+    const active = activePrinters(db);
     const perPrinter = active.length < 2 ? [] : active.map((p) => {
       const { depreciation_per_h, power_per_h } = costRates(p.id);
       return { id: p.id, name: p.name, depreciation_per_h, power_per_h };
     });
-    return { ...costRates(), per_printer: perPrinter };
+    return { ...costRates(), per_printer: perPrinter, ...(note && { power_note: note }) };
   }
 
   /**
@@ -168,7 +205,7 @@ export function createPrintCosts(core) {
     if (spool) { perG = pricePerGram(spool); label = spoolLabel(spool); }
     // EUR/kg: "1.234" = 1234 EUR; the thousands dot used to count as a comma, so 1.234 EUR (F9c-07)
     if (!it.spool_id) perG = (strictNumber(it.price_per_kg, 'Preis pro kg (€)', { min: 0 }) || 0) / GRAMS_PER_KG;
-    return { spool_id: it.spool_id ? Number(it.spool_id) : null, grams, label, cost: round2(grams * perG) };
+    return { spool_id: it.spool_id ? Number(it.spool_id) : null, grams, label, cost: round2(grams * perG), ...handWaste(it, grams, core.HttpError) };
   }
   /**
    * Measured power of the print: from the input, otherwise from the printer's job.
@@ -190,21 +227,27 @@ export function createPrintCosts(core) {
    */
   function computeCost(body) {
     const job = body.job_id ? getRow('printer_jobs', Number(body.job_id)) : null; // preview and saving take the same printer
-    const r = costRates(Number(body.printer_id) || job?.printer_id);
-    const hours = hoursOf(Math.max(0, Number(body.duration_s || 0)));
+    const duration = Math.max(0, Number(body.duration_s || 0)), price = pv.tariff?.jobPrice(job, duration) ?? null;
+    const r = costRates(Number(body.printer_id) || job?.printer_id, price);
+    const hours = hoursOf(duration);
     const items = (Array.isArray(body.items) ? body.items : []).map(costItem);
     const material = round2(costsSum(items.map((i) => i.cost)));
     const { depreciation, consumables, powerFlat } = hoursCosts(hours, r);
     // Power: measured (Shelly, job from the printer), otherwise flat rate from the printer's watt figure
     // PV: of that from the grid (grid_wh) at the power price, the rest at the feed-in tariff
     const { energyWh, gridWh } = measuredEnergy(body);
-    const power = energyWh !== null ? round2(pv.cost(energyWh, gridWh)) : powerFlat;
+    const power = energyWh !== null ? round2(pv.cost(energyWh, gridWh, price)) : powerFlat;
     // Small parts (magnets, nuts ...) per print: given, otherwise from the queue entry of the same name
     const partItems = partsCostOf(body);
     const parts = round2(costsSum(partItems.map((p) => p.cost)));
     const { markup, total } = withSurcharge(costsSum([material, depreciation, consumables, power, parts]), r.markup_pct);
     return { items, material, depreciation, consumables, power, parts, part_items: partItems, energy_wh: energyWh, grid_wh: gridWh, markup, total,
-      hours: round2(hours), rates: r };
+      hours: round2(hours), rates: r, ...priceUsed(price), ...storedHint(core) };
+  }
+  /** Which price a preview or booking used, only with a tariff. @param {number|null} price null = base price @returns {object} */
+  function priceUsed(price) {
+    if (!pv.tariff || pv.tariff.mode() === 'single') return {};
+    return { power_price: price ?? (Number(getSettings().power_price) || 0), power_price_basis: price === null ? 'base' : 'time' };
   }
   // Small parts from the queue only from entries of the last 60 days (no ancient entry with a coincidentally equal name)
   const PARTS_LOOKBACK_DAYS = 60;
@@ -256,7 +299,7 @@ export function createPrintCosts(core) {
  * @property {(period?: import('../util/period.js').Period|null) => { printers: Record<string,
  *   any>[]; unassigned_expenses: number; }} printerCosts Costs per printer: purchase,
  *   assigned expenses/plates/maintenance/hotends, prints with costs and power.
- * @property {() => Record<string, any>[]} allCosts All costs in one list (expenses, purchases of spools/hotends, undistributed shipping costs), newest first.
+ * @property {() => Record<string, any>[]} allCosts All costs in one list (expenses, bought spools, hotends and build plates, maintenance, undistributed shipping), newest first.
  */
 // Costs per printer: purchase (printer and AMS), assigned accessories/spare parts/hotends, prints with costs and power
 /**
@@ -269,13 +312,13 @@ function printerItems(db, printerId) {
   const exp = db.prepare('SELECT id, date, category, description, price FROM expenses WHERE printer_id = ? ORDER BY date DESC, id DESC').all(printerId);
   const hot = db.prepare(`SELECT id, purchase_date AS date, name, size, nozzle_type, price FROM hotends WHERE printer_id = ?
     ORDER BY purchase_date DESC, id DESC`).all(printerId);
-  return exp.map((e) => ({ kind: 'expense', id: e.id, date: e.date, label: e.description, cat: e.category, price: e.price }))
+  return exp.map((e) => ({ kind: 'expense', id: e.id, date: e.date, label: e.description, cat: categoryNow(e.category), price: e.price }))
     .concat(db.prepare('SELECT id, purchase_date AS date, name, type, price FROM plates WHERE printer_id = ?').all(printerId).map((x) => ({ kind: 'plate', id: x.id,
     date: x.date, label: [x.name, x.type].filter(Boolean).join(' · '), cat: 'Druckplatten', price: x.price })))
     .concat(db.prepare('SELECT id, done_at AS date, title, note, cost FROM maint_log WHERE printer_id = ? AND cost > 0').all(printerId).map((x) => ({ kind: 'maint',
     id: x.id, date: x.date, label: [x.title, x.note].filter(Boolean).join(' · '), cat: 'Wartung', price: x.cost })))
     .concat(hot.map((h) => ({ kind: 'hotend', id: h.id, date: h.date, label: `${h.name} ${germanDecimal(h.size)} mm ${h.nozzle_type || ''}`.replace(/\s+/g, ' ').trim(),
-    cat: 'Hotends & Düsen', price: h.price })))
+    cat: 'Düsen & Hotends', price: h.price })))
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 }
 /**
@@ -297,10 +340,20 @@ function amsPurchasePrice(db, printerId, period) {
  * @returns {boolean}
  */
 const ratesDiffer = (r) => new Set(r.per_printer.map((/** @type {Record<string, number>} */ p) => `${p.depreciation_per_h} ${p.power_per_h}`)).size > 1;
+/** The printer the estimate took (only if they differ) and the note on the price of power. @param {Record<string, any>} r ratesOverview() @returns {object} */
+const ratesExtra = (r) => ({ ...(ratesDiffer(r) && { printer: r.printer.name }), ...(r.power_note && { power_note: r.power_note }) });
+
+/** Build plates with a price as rows of the cost overview. @param {import('../core/types.js').Db} db @returns {Record<string, any>[]} */
+const plateCostRows = (db) => db.prepare('SELECT * FROM plates WHERE price > 0 ORDER BY id').all().map((p) => ({ kind: 'plate', id: p.id, date: p.purchase_date,
+  category: 'Druckplatten', description: [p.name, p.type].filter(Boolean).join(' · '), amount: p.price, shop: p.shop, notes: p.notes, printer_id: p.printer_id }));
+
+/** Maintenance with costs as rows of the cost overview. @param {import('../core/types.js').Db} db @returns {Record<string, any>[]} */
+const maintenanceCostRows = (db) => db.prepare('SELECT * FROM maint_log WHERE cost > 0 ORDER BY id').all().map((m) => ({ kind: 'maint', id: m.id, date: m.done_at,
+  category: 'Wartung', description: m.title, amount: m.cost, notes: m.note, printer_id: m.printer_id }));
 
 /** Purchases listed as costs: table, category, word for one and for several */
 const BOUGHT_KINDS = /** @type {Array<['spools'|'hotends', string, [string, string]]>} */ ([['spools', 'Filament', ['Rolle', 'Rollen']],
-  ['hotends', 'Hotends & Düsen', ['Hotend', 'Hotends']]]);
+  ['hotends', 'Düsen & Hotends', ['Hotend', 'Hotends']]]);
 
 /**
  * Quotation per project (feature "quotation") and cost overview (costs per printer, all expenses in one list).
@@ -308,7 +361,7 @@ const BOUGHT_KINDS = /** @type {Array<['spools'|'hotends', string, [string, stri
  * @returns {void}
  */
 export function createCalculation(core) {
-  const { getRow, db, HttpError, spoolLabel, getSettings, ratesOverview, suggestFor } = core;
+  const { getRow, db, spoolLabel, getSettings, ratesOverview, suggestFor } = core;
 
   // ---------- Quotation / offer per project (feature "quotation") ----------
   // Basis: print costs of the captured prints, or, as long as nothing has been printed, estimated from the planned files
@@ -390,10 +443,10 @@ export function createCalculation(core) {
     return {
       project: { id: pj.id, name: pj.name },
       printed: { count: pr.n, cost: round2(pr.cost), grams: Math.round(pr.g), hours: round2(hoursOf(pr.s)), parts_ok: pr.ok },
-      planned,
+      planned, stock: projectStock(db, st).get(id) || noStock(),
       defaults: { margin_pct: pj.margin_pct ?? Number(st.default_margin_pct || 0), hourly_rate: Number(st.quote_hourly_rate ?? DEFAULT_SETTINGS.quote_hourly_rate),
       vat_pct: vatRate({}, st, customer) },
-      rates: { per_h: roundCostRate(perH), markup_pct: r.markup_pct, avg_per_kg: round2(avgAll * GRAMS_PER_KG), ...(ratesDiffer(r) && { printer: r.printer.name }) },
+      rates: { per_h: roundCostRate(perH), markup_pct: r.markup_pct, avg_per_kg: round2(avgAll * GRAMS_PER_KG), ...ratesExtra(r) },
     };
   }
 
@@ -420,7 +473,7 @@ export function createCalculation(core) {
         extras, total: round2(price + ams + extras + pr.mat + pr.power), items };
     });
     const free = round2(db.prepare(`SELECT COALESCE(SUM(price),0) AS s FROM expenses WHERE printer_id IS NULL AND ${range.sql}`).get(...range.args).s);
-    return { printers: out, unassigned_expenses: free };
+    return { printers: withCosts(db, out), unassigned_expenses: free };
   }
 
   /**
@@ -429,7 +482,7 @@ export function createCalculation(core) {
    */
   function expenseCostRows() {
     return db.prepare('SELECT e.*, p.notes AS purchase_notes FROM expenses e LEFT JOIN purchases p ON p.id = e.purchase_id ORDER BY e.date DESC, e.id DESC').all()
-      .map((e) => ({ kind: 'expense', id: e.id, date: e.date, category: e.category, description: e.description, amount: e.price, shop: e.shop,
+      .map((e) => ({ kind: 'expense', id: e.id, date: e.date, category: categoryNow(e.category), description: e.description, amount: e.price, shop: e.shop,
         notes: e.notes, counts_for_print: e.counts_for_print, warranty_until: e.warranty_until, order_no: e.order_no, purchase_id: e.purchase_id, printer_id: e.printer_id }));
   }
   /**
@@ -483,13 +536,13 @@ export function createCalculation(core) {
     }
     return out;
   }
-  /** All costs in one list (expenses, purchases of spools/hotends, undistributed shipping costs), newest first. @returns {Record<string, any>[]} */
+  /** All costs in one list (expenses, bought spools, hotends and build plates, maintenance, undistributed shipping), newest first. @returns {Record<string, any>[]} */
   function allCosts() {
     const purchases = db.prepare('SELECT * FROM purchases').all();
     const shipping = purchases.filter((p) => !p.shipping_distributed && p.shipping > 0)
       .map((p) => ({ kind: 'shipping', purchase_id: p.id, date: p.date, category: 'Versand', description: `Versand ${p.shop || ''}`.trim(), amount: p.shipping,
       shop: p.shop, notes: p.notes }));
-    const out = [...expenseCostRows(), ...purchaseCostRows(purchases), ...shipping];
+    const out = [...expenseCostRows(), ...purchaseCostRows(purchases), ...plateCostRows(db), ...maintenanceCostRows(db), ...shipping];
     return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
 

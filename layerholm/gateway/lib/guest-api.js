@@ -55,6 +55,7 @@ const PAGES = {
   '/privacy': 'privacy.html', '/privacy.js': 'privacy.js', '/privacy-text.js': 'privacy-text.js',
   '/imprint': 'legal.html', '/privacy-statement': 'legal.html', '/legal.js': 'legal.js',
   '/invitation.js': 'invitation.js', '/gateway.css': 'gateway.css', '/layerholm-favicon.svg': 'layerholm-favicon.svg',
+  '/layerholm-mark.svg': 'layerholm-mark.svg',
 };
 const FILES = [...Object.values(PAGES), 'invitation.html', 'reset.html', 'closed.html', 'not-found.html'];
 const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };

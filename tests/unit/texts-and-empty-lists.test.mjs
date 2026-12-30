@@ -15,8 +15,8 @@ test('monthly report: settings card, guides and refusal name Telegram, ntfy and 
   vm.runInContext(cut(source('settings.js'), 'function settingsExportCardsHtml'), ctx);
   const card = ctx.settingsExportCardsHtml();
   const refusal = /Nicht gesendet: [^']*/.exec(repo('layerholm/lib/billing/monthly-report.js'))[0];
-  const install = /\*\*Monatsbericht\*\*.*/.exec(repo('layerholm/INSTALLATION.md'))[0];
-  for (const text of [card, refusal, install]) assert.match(text, /Telegram, ntfy (oder|und) E-Mail|Telegram, ntfy oder E-Mail/, text);
+  const guide = /### Monatsbericht\r?\n\r?\n.*/.exec(repo('docs/handbook.md'))[0];
+  for (const text of [card, refusal, guide]) assert.match(text, /Telegram, ntfy (oder|und) E-Mail|Telegram, ntfy oder E-Mail/, text);
 });
 
 // source guard: the same sentence in every text about the link

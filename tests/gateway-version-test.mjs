@@ -49,8 +49,8 @@ try {
     return page.guestAdminAreaHtml({ guests: [], status: (await call('GET', 'gateway/status')).body, access: {} });
   };
   const mismatch = await rendered(app.H), silentPage = await rendered(without.H);
-  ok(/Versionen passen nicht, bitte App und Pforte aktualisieren/.test(mismatch), 'die Seite „Gäste“ zeigt die Pille „Versionen passen nicht …“');
-  ok(/Pforte nicht erreichbar/.test(silentPage) && !/Versionen passen nicht/.test(silentPage), 'Gegenprobe: stumme Pforte heißt „nicht erreichbar“');
+  ok(/Versionen passen nicht, bitte App und Gast-Zugang aktualisieren/.test(mismatch), 'die Seite „Gäste“ zeigt die Pille „Versionen passen nicht …“');
+  ok(/Gast-Zugang nicht erreichbar/.test(silentPage) && !/Versionen passen nicht/.test(silentPage), 'Gegenprobe: stumme Pforte heißt „nicht erreichbar“');
 } catch (err) {
   ok(false, `Abbruch: ${err.stack}`);
 } finally {

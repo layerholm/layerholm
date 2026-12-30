@@ -11,6 +11,7 @@ import { round2, round3, median } from '../util/util.js';
 import { pageParams, pageOf, queryMatcher } from '../http/routes-helper.js';
 import { periodOutRequest, periodBarsCondition } from '../util/period.js';
 import { failedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
+import { spoolFacts } from '../inventory/spool-facts.js';
 import { cutText } from '../../shared/cut-text.js';
 
 const HISTORY_PER_MODEL = 10;
@@ -27,7 +28,7 @@ const UTILIZATION_DAYS = 30, HOURS_PER_DAY = 24; // utilization of the last 30 d
 const SORT_FAILS_SQL = `SELECT s.manufacturer, s.material, COALESCE(s.color, '') AS color, COUNT(DISTINCT CASE WHEN ${ratedSql('p')} THEN p.id END) AS n,
     COUNT(DISTINCT CASE WHEN ${openOutcomeSql('p')} THEN p.id END) AS unrated, COUNT(DISTINCT CASE WHEN ${failedSql('p')} THEN p.id END) AS bad,
     COALESCE(SUM(CASE WHEN ${ratedSql('p')} THEN pi.grams * COALESCE(p.waste_pct, 100 * (p.success = 0)) / 100.0 END), 0) AS bad_g
-  FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spools s ON s.id = pi.spool_id GROUP BY 1, 2, 3
+  FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id GROUP BY 1, 2, 3
   HAVING n >= 2 ORDER BY (bad * 1.0 / n) DESC, n DESC LIMIT ${SORT_STATS_LIMIT}`;
 const PROFILE_TEXT_MAX = 200;       // characters per field in the print profile
 const PROFILE_TEMP_MAX = 40;        // ... for temperature values
@@ -76,7 +77,6 @@ function monthRows(db, printerId, period) {
 export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabel }) {
   db.exec(`CREATE TABLE IF NOT EXISTS model_profiles (name TEXT PRIMARY KEY COLLATE NOCASE, sort TEXT, plate TEXT, nozzle_temp TEXT, bed_temp TEXT, notes TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
-
   /**
    * Overview of a period; printerId: only prints of this printer (selection with several printers); without = all together.
    * @param {number|null} printerId
@@ -94,14 +94,14 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
     const stock = db.prepare("SELECT COUNT(*) AS n FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").get().n;
     return { months, total: months.total, period: period, open_projects: openProjects, queue, queue_hours: queueHours, spools: stock };
   }
-
   /**
    * Prints with a photo from the end of the print, newest first (at most GALLERY_LIMIT).
    * @returns {any[]} prints with project and main material
    */
   function gallery() {
+    spoolFacts(db);
     return db.prepare(`SELECT p.id, p.name, p.date, p.success, p.flawed, ${openOutcomeSql('p')} AS unrated, p.grams, pr.name AS project,
-        (SELECT s.material FROM print_items pi JOIN spools s ON s.id = pi.spool_id WHERE pi.print_id = p.id ORDER BY pi.grams DESC LIMIT 1) AS material
+        (SELECT s.material FROM print_items pi JOIN spool_facts s ON s.id = pi.spool_id WHERE pi.print_id = p.id ORDER BY pi.grams DESC LIMIT 1) AS material
       FROM prints p LEFT JOIN projects pr ON pr.id = p.project_id WHERE COALESCE(p.photo, '') <> '' ORDER BY p.date DESC, p.id DESC LIMIT ${GALLERY_LIMIT}`).all();
   }
 
@@ -213,6 +213,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    * @returns {{ label: string, prints: number, unrated: number, failed: number, fail_pct: number, failed_g: number }[]} types
    */
   function sortStats() {
+    spoolFacts(db);
     return db.prepare(SORT_FAILS_SQL).all()
       .map((x) => ({ label: spoolLabel(x), prints: x.n, unrated: x.unrated, failed: x.bad, fail_pct: Math.round((x.bad / x.n) * 100), failed_g: Math.round(x.bad_g) }));
   }

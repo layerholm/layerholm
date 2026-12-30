@@ -14,8 +14,6 @@ const CALENDAR_MAX_CHIPS_PER_DAY = 4; // const CALENDAR_MAX_CHIPS_PER_DAY = 4; /
 const CALENDAR_CONFIRM_MAX_ITEMS = 8;
 const CALENDAR_VIEWS = [['day', 'Tag'], ['week', 'Woche'], ['month', 'Monat']];
 const calendarUi = { view: null, day: null }; // view: day | week | month; day: reference day (YYYY-MM-DD)
-/** Date as YYYY-MM-DD in local time. @param {Date} d @returns {string} */
-const calendarYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /**
  * Noon instead of midnight: this way the daylight-saving switch does not shift the date
  * @param {string} s YYYY-MM-DD
@@ -31,7 +29,7 @@ const calendarDate = (s) => new Date(`${s}T12:00:00`);
 const calendarAdd = (s, n) => {
   const d = calendarDate(s);
   d.setDate(d.getDate() + n);
-  return calendarYmd(d);
+  return localIsoDate(d);
 };
 /**
  * Monday of the week the day falls in.
@@ -41,7 +39,7 @@ const calendarAdd = (s, n) => {
 const calendarMonday = (s) => {
   const d = calendarDate(s);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return calendarYmd(d);
+  return localIsoDate(d);
 };
 
 /**
@@ -82,7 +80,7 @@ async function renderCalendar() {
     view.innerHTML = `<div class="empty">Der Kalender ist ausgeschaltet (braucht die ${esc(featTitle('board'))}).<br>` +
       `${featSwitchHtml('#settings?g=features&amp;f=f_calendar')}</div>`; return; }
   calendarUi.view = calendarUi.view || legacyValue('calendarView', store.get('calendarView', 'month'));
-  calendarUi.day = calendarUi.day || calendarYmd(new Date());
+  calendarUi.day = calendarUi.day || localIsoDate(new Date());
   const { from, to } = calendarRange();
   const data = await api('GET', `sales/calendar?from=${from}&to=${to}`);
   /** @type {Object<string, CalendarItem[]>} entries per day (YYYY-MM-DD) */
@@ -105,7 +103,7 @@ function calendarRange() {
   if (calendarUi.view === 'day') return { from: calendarUi.day, to: calendarUi.day };
   if (calendarUi.view === 'week') { const from = calendarMonday(calendarUi.day); return { from, to: calendarAdd(from, CALENDAR_WEEK_DAYS - 1) }; }
   const d = calendarDate(calendarUi.day);
-  const from = calendarMonday(calendarYmd(new Date(d.getFullYear(), d.getMonth(), 1)));
+  const from = calendarMonday(localIsoDate(new Date(d.getFullYear(), d.getMonth(), 1)));
   return { from, to: calendarAdd(from, CALENDAR_MONTH_CELLS - 1) };
 }
 
@@ -129,7 +127,7 @@ function calendarLoadHtml(data, day) {
   const load = data.days[day];
   if (!load) return '';
   return `<span class="calendar-load${load.full ? ' full' : ''}" title="${load.count} ${plural(load.count,
-      'Auftrag', 'Aufträge')}${load.hours ? `, ${pagesFmtHours(load.hours)} Druck` : ''}${load.full
+      'Projekt', 'Projekte')}${load.hours ? `, ${pagesFmtHours(load.hours)} Druck` : ''}${load.full
     ? '. Viel für einen Tag' : ''}">${load.full ? '⚠ ' : ''}${load.count}${
     load.hours ? ` · ${load.hours < 1 ? pagesFmtHours(load.hours) : `${fmtNum(load.hours, 0)} h`}` : ''}</span>`;
 }
@@ -139,8 +137,20 @@ function calendarLoadHtml(data, day) {
  * @param {string} day YYYY-MM-DD
  * @returns {string}
  */
-const calendarDayClasses = (data, day) => `${day === calendarYmd(new Date()) ? ' today' : ''}${data.days[day] && data.days[day].full ? ' full' : ''}`;
+const calendarDayClasses = (data, day) => `${day === localIsoDate(new Date()) ? ' today' : ''}${data.days[day] && data.days[day].full ? ' full' : ''}`;
 
+/**
+ * On a narrow screen a day of the month has no room for names: a bar with the number of orders, a tap shows the day.
+ * @param {string} day YYYY-MM-DD
+ * @param {number} count orders of the day
+ * @param {boolean} [full] more than the limits of a day
+ * @returns {string} HTML
+ */
+function calendarCountHtml(day, count, full) {
+  if (!count) return '';
+  const label = `${count} ${plural(count, 'Projekt', 'Projekte')} am ${fmtDate(day)}${full ? '. Viel für einen Tag' : ''}`;
+  return `<button type="button" class="calendar-count" data-goday="${day}" aria-label="${label}">${full ? '⚠ ' : ''}${count}</button>`;
+}
 /**
  * Month grid over 6 weeks starting on Monday.
  * @param {CalendarData} data
@@ -158,7 +168,7 @@ function calendarMonthView(data, byDay, from) {
       list.length - CALENDAR_MAX_CHIPS_PER_DAY} weitere</button>` : '';
     return `<div class="calendar-day${calendarDate(d).getMonth() !== month ? ' other' : ''}${calendarDayClasses(data, d)}" data-kd="${d}">
         <div class="calendar-dh"><button type="button" class="calendar-num" data-goday="${d}">${calendarDate(d).getDate()}</button>${calendarLoadHtml(data, d)}</div>
-        ${list.slice(0, CALENDAR_MAX_CHIPS_PER_DAY).map(calendarChipHtml).join('')}${more}</div>`;
+        ${list.slice(0, CALENDAR_MAX_CHIPS_PER_DAY).map(calendarChipHtml).join('')}${more}${calendarCountHtml(d, list.length, data.days[d]?.full)}</div>`;
   };
   return {
     title: calendarDate(calendarUi.day).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }),
@@ -193,8 +203,8 @@ function calendarDayView(data, byDay) {
   const list = byDay[calendarUi.day] || [];
   const load = data.days[calendarUi.day];
   const warning = load && load.full ? `<div class="notice warn">⚠ Viel für einen Tag: ${load.count} ${plural(load.count,
-      'Auftrag', 'Aufträge')}${load.hours ? ` und ca. ${pagesFmtHours(
-    load.hours)} Druck` : ''} (Grenze ${data.limits.max} ${plural(data.limits.max, 'Auftrag', 'Aufträge')} bzw. ${fmtNum(data.limits.hours, 0)} h).</div>` : '';
+      'Projekt', 'Projekte')}${load.hours ? ` und ca. ${pagesFmtHours(
+    load.hours)} Druck` : ''} (Grenze ${data.limits.max} ${plural(data.limits.max, 'Projekt', 'Projekte')} bzw. ${fmtNum(data.limits.hours, 0)} h).</div>` : '';
   /** Entry of one order. */
   const row = (it) => `<button class="item pick" data-kp="${it.id}"><span class="grow"><b>${esc(it.name)}</b><div class="line2">${esc([it.customer, CALENDAR_STAGE[it.stage],
     it.hours
@@ -202,7 +212,7 @@ function calendarDayView(data, byDay) {
   return {
     title: calendarDate(calendarUi.day).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
     body: `${warning}
-      <div class="card">${list.map(row).join('') || '<div class="empty">Keine Aufträge an diesem Tag.</div>'}</div>`,
+      <div class="card">${list.map(row).join('') || '<div class="empty">Keine Projekte an diesem Tag.</div>'}</div>`,
   };
 }
 /**
@@ -226,11 +236,13 @@ function calendarBarHtml(title) {
 function calendarFootHtml(data) {
   const isAdminUser = isAdmin();
   const limits = data.limits;
-  const hint = deviceMode() === 'pc' ? 'Auftrag auf einen anderen Tag ziehen, um den Termin zu verschieben.' : 'Auftrag antippen zum Öffnen.';
+  const chips = deviceMode() === 'pc' ? 'Projekt auf einen anderen Tag ziehen, um den Termin zu verschieben.' : 'Projekt antippen zum Öffnen.';
+  const hint = calendarUi.view === 'month'
+    ? `<span class="calendar-hint-chips">${chips}</span><span class="calendar-hint-count">Tippe auf einen Balken, dann siehst du die Projekte des Tages.</span>` : chips;
   return `<p class="muted small" data-css="margin:8px 2px">Grenze je Tag: ${limits.max} ${plural(limits.max,
-      'Auftrag', 'Aufträge')} oder ${fmtNum(limits.hours, 0)} h Druck (${limits.printers} Drucker × ${fmtNum(
-    limits.per_printer, 0)} h)${isAdminUser ? ' · <button type="button" class="linkbtn" id="calendar-lim">ändern</button>' : ''}.
-      ${hint}</p>`;
+      'Projekt', 'Projekte')} oder ${fmtNum(limits.hours, 0)} h Druck (${limits.printers} Drucker × ${fmtNum(
+    limits.per_printer, 0)} h).
+      ${hint}${isAdminUser ? '<br><button type="button" class="linkbtn" id="calendar-lim">Grenze ändern</button>' : ''}</p>`;
 }
 
 /**
@@ -239,11 +251,11 @@ function calendarFootHtml(data) {
  * @returns {void}
  */
 function calendarStep(n) {
-  if (!n) { calendarUi.day = calendarYmd(new Date()); return; }
+  if (!n) { calendarUi.day = localIsoDate(new Date()); return; }
   if (calendarUi.view === 'day') { calendarUi.day = calendarAdd(calendarUi.day, n); return; }
   if (calendarUi.view === 'week') { calendarUi.day = calendarAdd(calendarUi.day, CALENDAR_WEEK_DAYS * n); return; }
   const d = calendarDate(calendarUi.day);
-  calendarUi.day = calendarYmd(new Date(d.getFullYear(), d.getMonth() + n, 1));
+  calendarUi.day = localIsoDate(new Date(d.getFullYear(), d.getMonth() + n, 1));
 }
 /** Attaches view selection, paging and jump to a day. @returns {void} */
 function calendarWireNav() {
@@ -315,10 +327,10 @@ function calendarLimitsDialog(data) {
   const stored = api('GET', 'settings').catch(() => ({ ...state.settings }));
   formOpenModal({
     title: 'Grenzen für einen vollen Tag', submitLabel: 'Speichern',
-    body: `<div class="form-grid"><label class="field">Aufträge je Tag (höchstens)<input type="number" min="1" max="50" name="cal_max_orders" value="${data.limits.max}"></label>
+    body: `<div class="form-grid"><label class="field">Projekte je Tag (höchstens)<input type="number" min="1" max="50" name="cal_max_orders" value="${data.limits.max}"></label>
       <label class="field">Druckstunden je Drucker und Tag<input type="text" inputmode="numeric" name="cal_hours" value="${String(data.limits.per_printer).replace('.',
         ',')}"></label></div>
-      <p class="small muted">Druckstunden zählen aus der Warteschlange der Aufträge (noch offene Dateien). Die Grenzen sind nur ein Hinweis, du kannst Termine immer setzen.</p>`,
+      <p class="small muted">Druckstunden zählen aus der Warteschlange der Projekte (noch offene Dateien). Die Grenzen sind nur ein Hinweis, du kannst Termine immer setzen.</p>`,
     /**
      * Save the limits for orders and print hours per day.
      * @param {Object<string, any>} _f form values
@@ -346,8 +358,8 @@ function calendarConfirmBodyHtml(check, name) {
   const items = check.items.length ? `<div class="card">${check.items.slice(0, CALENDAR_CONFIRM_MAX_ITEMS).map((i) => `<div class="item"><span class="grow">${esc(
     i.name)}<div class="line2">${esc([i.customer, CALENDAR_STAGE[i.stage]].filter(Boolean).join(' · '))}</div></span></div>`).join('')}</div>` : '';
   return `<p data-css="margin-top:0">Am <b>${fmtDate(check.date)}</b> ${plural(check.count, 'stünde', 'stünden')} mit „${esc(name)}“ <b>${check.count} ${plural(check.count,
-      'Auftrag', 'Aufträge')}</b>${check.hours ? ` mit ca. <b>${pagesFmtHours(
-    check.hours)}</b> Druck` : ''} an, mehr als die Grenze (${check.limits.max} ${plural(check.limits.max, 'Auftrag', 'Aufträge')} bzw. ${fmtNum(check.limits.hours, 0)} h).</p>
+      'Projekt', 'Projekte')}</b>${check.hours ? ` mit ca. <b>${pagesFmtHours(
+    check.hours)}</b> Druck` : ''} an, mehr als die Grenze (${check.limits.max} ${plural(check.limits.max, 'Projekt', 'Projekte')} bzw. ${fmtNum(check.limits.hours, 0)} h).</p>
         ${items}
         ${check.next_free ? `<p class="small">Nächster Tag mit Platz: <b>${fmtDate(check.next_free)}</b></p>` : ''}`;
 }
@@ -381,12 +393,12 @@ function calendarConfirmFull(chk, name) {
 function calendarDueHintHtml(check, day) {
   const others = check.count - 1; // without this order
   if (check.too_much) {
-    return `<div class="notice warn" data-css="margin:0">⚠ Am ${fmtDate(day)} stehen schon <b>${others} ${others === 1 ? 'Auftrag' : 'Aufträge'}</b>${check.hours
+    return `<div class="notice warn" data-css="margin:0">⚠ Am ${fmtDate(day)} stehen schon <b>${others} ${others === 1 ? 'Projekt' : 'Projekte'}</b>${check.hours
       ? ` (mit diesem ca. ${pagesFmtHours(check.hours)} Druck)` : ''} an. Viel für einen Tag.
         ${check.next_free ? `<button type="button" class="btn sm" id="due-next" data-css="margin-left:6px">${fmtDate(
           check.next_free)} nehmen</button>` : ''} <span class="muted">Oder so lassen.</span></div>`;
   }
-  if (others > 0) return `<span class="muted">Am ${fmtDate(day)} ${others === 1 ? 'steht schon 1 Auftrag' : `stehen schon ${others} Aufträge`} an, passt noch.</span>`;
+  if (others > 0) return `<span class="muted">Am ${fmtDate(day)} ${others === 1 ? 'steht schon 1 Projekt' : `stehen schon ${others} Projekte`} an, passt noch.</span>`;
   return '';
 }
 /**

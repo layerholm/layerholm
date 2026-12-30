@@ -26,8 +26,8 @@ Lade die Datei für dein System von **github.com/layerholm/layerholm** unter „
   <tr><td><b>Windows-PC</b></td><td><code>Layerholm-Setup.exe</code> doppelklicken. Bei „Der Computer wurde durch Windows geschützt“: <b>Weitere Informationen</b>, <b>Trotzdem ausführen</b>. Dann <b>Ja</b>, <b>Ich akzeptiere die Vereinbarung</b>, <b>Weiter</b> bis <b>Installieren</b>. Die letzte Seite zeigt den Einrichtungscode: abschreiben.</td></tr>
   <tr><td><b>Proxmox</b><br><span class="small">Software für kleine Server</span></td><td><code>proxmox-install.sh</code> und <code>layerholm.tar.gz</code> in den Ordner <code>/root</code> kopieren. In der Shell (Befehlsfenster) des Knotens <code>bash proxmox-install.sh</code> eingeben, bei jeder Frage Enter drücken.</td></tr>
   <tr><td><b>Linux</b><br><span class="small">Debian, Ubuntu, Raspberry Pi</span></td><td><code>layerholm.tar.gz</code> kopieren, dann <code>tar -xzf layerholm.tar.gz</code> und <code>sudo bash layerholm/install.sh</code>. Auf einem Raspberry Pi noch nicht geprüft.</td></tr>
-  <tr><td><b>Docker</b><br><span class="small">auch auf einem NAS</span></td><td><code>layerholm.tar.gz</code> entpacken, im Ordner <code>layerholm</code> <code>docker compose up -d --build</code> ausführen. Den Code zeigt <code>docker compose logs layerholm</code>. Auf einem NAS noch nicht geprüft.</td></tr>
-  <tr><td><b>Home Assistant</b></td><td><code>layerholm-ha-addon.tar.gz</code> entpacken, den Ordner <code>layerholm</code> in den Ordner <code>addons</code> kopieren (z. B. mit der App (früher Add-on) „Samba share“). <i>Einstellungen › Apps › App installieren</i> (älter: <i>Einstellungen › Add-ons › Add-on-Store</i>), <i>⋮ › Nach Updates suchen</i>, Layerholm installieren und starten. Der Code steht im Reiter <i>Protokoll</i>.</td></tr>
+  <tr><td><b>Docker</b><br><span class="small">auch auf einem NAS</span></td><td><code>layerholm.tar.gz</code> entpacken, im Ordner <code>layerholm</code> zuerst <code>docker compose pull</code>, dann <code>docker compose up -d</code> ausführen. Den Code zeigt <code>docker compose logs layerholm</code>. Auf einem NAS noch nicht geprüft.</td></tr>
+  <tr><td><b>Home Assistant</b></td><td><i>Einstellungen › Apps › App installieren › ⋮ › Repositories</i> (früher Add-ons: <i>Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories</i>), <code>https://github.com/layerholm/layerholm</code> eintragen, Layerholm installieren und starten. Der Code steht im Reiter <i>Protokoll</i>.</td></tr>
 </table>
 
 <!--{div .small}-->
@@ -69,7 +69,7 @@ Nach dem Konto öffnet sich ein **Assistent** mit fünf Schritten:
 4. **Sicherung:** Tippe auf **Später entscheiden**.
 5. **Erste Rolle:** Tippe auf **Los geht’s**.
 
-Danach öffnet sich die Karte deines Druckers.
+Danach öffnet sich die Karte deines Druckers. Dabei bietet dir die App eine Tour an. Du findest sie auch später unter *Hilfe*.
 
 **Beispiel Bambu Lab.** Das brauchst du vom Display des Druckers (*Einstellungen › Netzwerk* bzw. *Gerät*):
 
@@ -102,7 +102,7 @@ An echten Geräten geprüft ist bisher nur der Bambu H2C, der Creality K2 teilwe
 1. Tippe unter der Druckerkarte auf **Erste Rolle anlegen →** und auf der nächsten Seite noch einmal auf **Erste Rolle anlegen**. Später findest du das unten unter **Lager** mit **+ Einzelne Rolle**.
 2. Trage **Hersteller**, **Material** und **Farbe** ein. Das **Rollengewicht** steht auf 1 kg.
 3. Ist die Rolle schon angebrochen, trag bei **Restgewicht (g)** ein, wie viel Filament noch drauf ist. Ist es deutlich mehr, als auf die Rolle passt, fragt die App nach.
-4. Wähle bei **Lagerort** den Eintrag **+ Neuer Lagerort …**, gib ihm einen Namen (z. B. „Regal Keller“) und tippe auf **Anlegen**.
+4. Wähle bei **Lagerort** den Eintrag **+ Neuer Lagerort …**, gib ihm einen Namen (z. B. „Regal Keller“) und tippe auf **Anlegen**. Für die Fächer des AMS brauchst du keinen Lagerort.
 5. Tippe auf **Speichern**.
 
 **Fach zuordnen.** Ein **Fach** ist ein Platz im AMS, der Mehrfarb-Einheit von Bambu Lab. Der Drucker nennt es „Slot“. Die Fächer erscheinen, sobald die App den Drucker erreicht.
@@ -142,11 +142,11 @@ Drucke wie immer, zum Beispiel aus Bambu Studio. Beim Start holt Layerholm die D
 
 **Und dann?**
 
-- **Gäste:** Freunde wünschen sich Drucke. Wähle unter *Einstellungen › Drucken für andere* **Für Freunde und Bekannte**, dann öffne *Mehr › Gäste*. Dazu richtest du die Gast-Pforte ein, ein zweites kleines Programm (Heft „Installation und Einrichtung“, Kapitel 10).
-- **Waage:** Rollen wiegen statt schätzen. *Mehr › Waage selbst bauen*.
+- **Gäste:** Freunde wünschen sich Drucke. Wähle unter *Einstellungen › Drucken für andere* **Für Freunde und Bekannte**, dann öffne *Mehr › Gäste*. Dazu richtest du den Gast-Zugang ein, ein zweites kleines Programm (Heft „Installation und Einrichtung“, Kapitel 10).
+- **Waage:** Rollen wiegen statt schätzen. *Mehr › Selten gebraucht › Waage selbst bauen*.
 - **Meldungen:** aufs Handy, wenn ein Druck fertig ist. *Einstellungen › Benachrichtigungen & E-Mail*.
 - **Sicherung:** eine Kopie auf ein zweites Gerät. *Einstellungen › Datensicherung & Export*.
-- **Hilfe:** Knopf **?** oben rechts. Alle Hefte: *Mehr › Handbuch & PDFs*.
+- **Hilfe:** Knopf **?** oben rechts. Alle Hefte: *Mehr › Selten gebraucht › Handbuch & PDFs*.
 
 <!--{/div}-->
 

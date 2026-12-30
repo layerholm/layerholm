@@ -7,13 +7,13 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { APP, ok } from './helpers.mjs';
-import { source } from './unit/browser-source.mjs';
+import { source, iconHtml } from './unit/browser-source.mjs';
 
 const callLog = [];
 let wishesAn = true;
 /** @type {Record<string, any>} form fields by selector */
 const dom = {};
-const ctx = vm.createContext({
+const ctx = vm.createContext({ iconHtml,
   /** UI stubs: storage, state, feature switches (print wishes can be toggled) */
   store: { get: (k, d) => d, set: () => {} }, state: { printers: [] }, URLSearchParams, esc: (s) => String(s ?? ''), feat: (k) => k !== 'wishes' || wishesAn,
   /** Fakes of the formatters */
@@ -35,14 +35,17 @@ const ctx = vm.createContext({
   /** stands for public/form-changes.js (own tests): everything in the window counts as changed @returns {Promise<any>} */
   formChangesCheck: async (_form, { build }) => ({ body: build(ctx.f) }),
   unpricedSpoolsHtml: () => '', UNPRICED_BOOKED: '',
+  prodaBoxHtml: () => '', prodaRead: () => null,
   /** the parts of the costs come from public/pages.js (own tests) */
   pagesCostParts: () => [],
 });
-for (const file of ['legacy/old-names.js', 'print-form.js', 'prints.js']) vm.runInContext(fs.readFileSync(`${APP}/public/${file}`, 'utf8'), ctx);
+for (const file of ['legacy/old-names.js', 'print-form.js', 'prints.js', 'waste.js']) vm.runInContext(fs.readFileSync(`${APP}/public/${file}`, 'utf8'), ctx);
 /** Run code in the vm environment @param {string} code @returns {any} */
 const d = (code) => vm.runInContext(code, ctx);
 d("printsRender = () => {}"); // redrawing the list is not the subject here
+d('reprintAsk = async () => {}'); // the question about lost parts has its own tests (reprint-edge-test.mjs)
 d(/^const formKeptOption = [\s\S]*?;\r?\n/m.exec(source('forms.js'))[0]); // the real helper for stored values that are no longer offered
+d(/^const printersShown = [\s\S]*?^};/m.exec(source('stock-basics.js'))[0]); // as loaded before these scripts
 /**
  * Set the selection in the history.
  * @param {string} wish selected wish ('' = none)

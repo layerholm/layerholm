@@ -28,7 +28,8 @@ function rememberForDetection(db, row) {
 }
 
 /**
- * Move a nozzle out of the printer: stock (also detached from the printer), defective or discarded.
+ * Move a nozzle out of the printer: stock, defective or discarded. It stays assigned to its printer (only slot, changer and
+ * compartment are cleared); one taken out of the only printer without an assignment gets that printer.
  * @param {Db} db
  * @param {DbRow} row nozzle as it is now
  * @param {string} answer key of WHEREABOUTS
@@ -38,8 +39,9 @@ function rememberForDetection(db, row) {
 export function putAway(db, row, answer, location) {
   rememberForDetection(db, row);
   const status = WHEREABOUTS[answer];
-  db.prepare(`UPDATE hotends SET status = ?, retired_at = ?, tool_slot = NULL, changer = 0, slot_compartment = NULL, missing = NULL,
-    printer_id = CASE WHEN ? = 'stock' THEN NULL ELSE printer_id END WHERE id = ?`).run(status, status === 'stock' ? null : row.retired_at || today(), status, row.id);
+  const printer = row.printer_id ?? (row.status === 'installed' ? printersInUse(db).solo : null);
+  db.prepare('UPDATE hotends SET status = ?, retired_at = ?, tool_slot = NULL, changer = 0, slot_compartment = NULL, missing = NULL, printer_id = ? WHERE id = ?')
+    .run(status, status === 'stock' ? null : row.retired_at || today(), printer, row.id);
   if (status === 'stock' && location !== undefined) db.prepare('UPDATE hotends SET location = ? WHERE id = ?').run(String(location || '').trim() || null, row.id);
 }
 

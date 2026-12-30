@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tempDir } from '../../tools/temp-run.mjs';
 import { printerControl, printerControlLogged } from '../../layerholm/lib/printers/print-control.js';
-import { sendToPrinter } from '../../layerholm/lib/printers/print-send.js';
+import { send, sendToPrinter } from '../../layerholm/lib/printers/print-send.js';
 
 // ---------- printer limits ----------
 // Unit test: limits of the printer connections (lib/printers/adapters/common.js) from test run 4 –
@@ -291,4 +291,12 @@ test('PrusaLink with a user name answers the printer challenge and never sends t
     assert.equal(field('response'), md5(`${ha1}:abc:${field('nc')}:${field('cnonce')}:auth:${ha2}`));
     assert.ok(!JSON.stringify(p.seen).includes('s3cret'));
   } finally { p.server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('sending: a printer that hangs up is named in German, as in the settings', async (t) => {
+  const server = http.createServer((req) => req.socket.destroy());
+  await new Promise((up) => { server.listen(0, '127.0.0.1', () => up(null)); });
+  t.after(() => server.close());
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  await assert.rejects(send(`http://127.0.0.1:${port}/upload`, { method: 'POST', body: 'x' }), /hat die Verbindung beendet/);
 });

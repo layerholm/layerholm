@@ -68,7 +68,8 @@ test('https-setup.sh: neuer Block mit Marken, fremde Seite bleibt, zweiter Lauf 
   assert.match(text, /\treverse_proxy 127\.0\.0\.1:3000\n\}\n# layerholm-https-end\n/);
   assert.ok(fs.existsSync(`${ctx.cf}.before-https`), 'Kopie vor der Änderung liegt daneben');
   assert.ok(fs.existsSync(`${ctx.certs}/layerholm.crt`) && fs.existsSync(`${ctx.certs}/layerholm.key`), 'Zertifikat und Schlüssel sind kopiert');
-  assert.equal(run(ctx).status, 0);
+  const second = run(ctx);
+  assert.equal(second.status, 0, second.stderr + second.stdout);
   const again = fs.readFileSync(ctx.cf, 'utf8');
   assert.equal(count(again, /# layerholm-https-start/g), 1, 'nach dem zweiten Lauf steht genau ein Block da');
   assert.equal(again, text, 'zweiter Lauf mit denselben Angaben ändert nichts');
@@ -122,4 +123,19 @@ test('https-setup.sh: blocks of earlier addresses under the former marker are ke
   assert.equal(count(text, /^earlier\.example\.de \{$/gm), 1);
   assert.match(text, /# layerholm-https-former-start[^\n]*\nearlier\.example\.de \{/);
   assert.equal(text.includes(former), false);
+});
+
+test('https-setup.sh: a renamed address keeps the old one with a copy of its certificate', { skip: !BASH && 'kein bash' }, () => {
+  const ctx = setup('');
+  ctx.certs = 'certs'; // relative: a path with a space would break the line in the Caddyfile
+  const certs = path.join(ctx.dir, 'certs');
+  fs.mkdirSync(certs);
+  fs.writeFileSync(`${certs}/layerholm.crt`, 'old certificate');
+  fs.writeFileSync(`${certs}/layerholm.key`, 'old key');
+  fs.writeFileSync(ctx.cf, oldBlock('layerholm.alt.example.de', `${ctx.certs}/layerholm.crt`, `${ctx.certs}/layerholm.key`));
+  assert.equal(run(ctx).status, 0);
+  const kept = fs.readFileSync(ctx.cf, 'utf8').match(/layerholm\.alt\.example\.de \{\n\ttls (\S+former\S+\.crt) /);
+  assert.equal(kept && fs.readFileSync(path.join(ctx.dir, kept[1]), 'utf8'), 'old certificate');
+  assert.equal(run(ctx).status, 0);
+  assert.equal(fs.readdirSync(certs).filter((f) => f.endsWith('.crt')).length, 2, 'a run without a rename leaves no further copy');
 });

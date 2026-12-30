@@ -3,6 +3,8 @@
 // stay (retention duty). Entry: customerProjectIds(db, id, known) before the change, customerTracesRemove(db, customer, projectIds) inside it.
 
 import { tableExists } from '../util/util.js';
+import { solveSlips } from './job-slip-tables.js';
+import { projectTextsClean } from '../db/project-texts.js';
 
 /** Shortest value that is worth replacing in free text (shorter ones would hit ordinary words). */
 const MIN_VALUE = 3;
@@ -142,7 +144,8 @@ function logsSolve(db, pattern) {
   textReplace(db, ['alert_state', 'key', 'value'], pattern, "key GLOB 'resend:*' OR key GLOB 'hook:*'");
 }
 /**
- * Free texts that hang on the projects: the captions of the quote photos (the photos stay with the project) and names on cost contributions.
+ * Free texts that hang on the projects: the captions of the quote photos (the photos stay with the project), names on cost contributions and
+ * notes on bookings of finished parts.
  * @param {import('../core/types.js').Db} db
  * @param {number[]} ids projects
  * @param {(text: unknown) => boolean} carries does the text name the customer?
@@ -151,11 +154,7 @@ function logsSolve(db, pattern) {
 function projectTextsSolve(db, ids, carries) {
   if (!ids.length) return;
   if (tableExists(db, 'quote_photos')) db.prepare(`UPDATE quote_photos SET caption = '' WHERE project_id IN (${marks(ids)})`).run(...ids);
-  if (!tableExists(db, 'overhead_contributions')) return;
-  for (const row of db.prepare(`SELECT id, person, note FROM overhead_contributions WHERE project_id IN (${marks(ids)})`).all(...ids)) {
-    db.prepare('UPDATE overhead_contributions SET person = ?, note = ? WHERE id = ?')
-      .run(carries(row.person) ? null : row.person, carries(row.note) ? null : row.note, row.id);
-  }
+  projectTextsClean(db, ids, (_column, value) => (carries(value) ? null : value));
 }
 /**
  * Remove the customer's traces outside the customer row and the project texts. Call inside the transaction of the anonymizing.
@@ -172,5 +171,6 @@ export function customerTracesRemove(db, customer, projects, { mentions, replace
   const carries = (text) => mentions(text) || values.some((v) => String(text ?? '').toLowerCase().includes(v.toLowerCase()));
   workSolve(db, projects, { mentions: carries, replaced });
   projectTextsSolve(db, projects, carries);
+  solveSlips(db, projects, replaced);
   trashRemove(db, new Set(projects));
 }

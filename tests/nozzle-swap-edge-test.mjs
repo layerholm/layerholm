@@ -92,7 +92,7 @@ async function changeAndUndo() {
   await click(`#modal input[name="with"][value="${twins[0]}"]`);
   await choose('#modal [name="location"]', 'Regal 2');
   await click('#modal button[type="submit"]');
-  const changed = await until(() => where(twins[0]) === `installed ${p1} 0` && where(old) === 'stock - -' && row(old).location === 'Regal 2');
+  const changed = await until(() => where(twins[0]) === `installed ${p1} 0` && where(old) === `stock ${p1} -` && row(old).location === 'Regal 2');
   ok(changed, `gewechselt (${where(twins[0])}, ${where(old)})`);
   ok(await closed() && await shown('.toast-undo'), 'Fenster zu, Meldung mit „Rückgängig“');
   await click('.toast-undo');
@@ -123,7 +123,7 @@ async function doubleTap() {
   await page.inPage("{ const b = document.querySelector('#modal button[type=submit]'); b.click(); b.click(); }");
   await until(() => where(twins[0]) === `installed ${p1} 0`);
   await page.settled();
-  ok(changes() === before + 1 && where(old) === 'stock - -', `Doppeltipp wechselt einmal (${changes() - before})`);
+  ok(changes() === before + 1 && where(old) === `stock ${p1} -`, `Doppeltipp wechselt einmal (${changes() - before})`);
 }
 
 /** Another device changed something while the window was open. @returns {Promise<void>} */
@@ -172,7 +172,7 @@ async function takenByEdit() {
   await click('#modal button[type="submit"]');
   await asked();
   await click('#nozzle-occupied button[value="stock"]');
-  ok(await until(() => where(sameSize) === 'installed - 0' && where(twins[1]) === 'stock - -'),
+  ok(await until(() => where(sameSize) === 'installed - 0' && where(twins[1]) === `stock ${p1} -`),
     `nach der Antwort gespeichert (${where(sameSize)}, ${where(twins[1])})`);
 }
 
@@ -183,7 +183,7 @@ async function takenByStatus() {
   await choose(select, 'installed');
   ok(await modal() && await shown('#modal [name="tool_slot"]'), '„Verbaut“ ohne Platz fragt nach dem Platz');
   await click('#modal [data-close]');
-  ok(await until(() => where(twins[1]) === 'stock - -') && await page.waitFor(`document.querySelector('${select}').value === 'stock'`),
+  ok(await until(() => where(twins[1]) === `stock ${p1} -`) && await page.waitFor(`document.querySelector('${select}').value === 'stock'`),
     'Abbrechen setzt die Auswahl zurück');
   await choose(select, 'installed');
   await modal();
@@ -208,7 +208,7 @@ async function takenByCreate() {
   await click('#modal button[type="submit"]');
   ok(await asked() && count() === before, 'Neuanlage auf belegtem Platz: erst die Frage, noch nichts angelegt');
   await click('#nozzle-occupied button[value="stock"]');
-  ok(await until(() => count() === before + 1) && where(twins[1]) === 'stock - -', `nach der Antwort angelegt (${where(twins[1])})`);
+  ok(await until(() => count() === before + 1) && where(twins[1]) === `stock ${p1} -`, `nach der Antwort angelegt (${where(twins[1])})`);
   db.prepare("DELETE FROM hotends WHERE name = 'Fresh one'").run();
   db.prepare("UPDATE hotends SET status = 'installed', printer_id = ?, tool_slot = 0 WHERE id = ?").run(p1, twins[1]);
 }
@@ -219,7 +219,7 @@ async function doubledSlot() {
   await open();
   ok(/laut App sind dort mehrere Düsen \(2\)/.test(await textOf('#nozzles-ask')), 'Doppelbelegung steht über der Liste');
   await click(`[data-hfree="${sameSize}"][data-answer="stock"]`);
-  ok(await until(() => where(sameSize) === 'stock - -') && await page.waitFor("!/sind dort mehrere/.test(document.querySelector('#nozzles-ask').innerText)"),
+  ok(await until(() => where(sameSize) === `stock ${p1} -`) && await page.waitFor("!/sind dort mehrere/.test(document.querySelector('#nozzles-ask').innerText)"),
     'gelöst, Hinweis weg');
 }
 
@@ -242,7 +242,7 @@ async function takeOut() {
   db.prepare("UPDATE hotends SET status = 'defective' WHERE status = 'stock'").run();
   await openSwap(twins[1]);
   await click('#modal button[type="submit"]');
-  ok(await until(() => where(twins[1]) === 'stock - -'), 'nur herausnehmen: Platz bleibt leer');
+  ok(await until(() => where(twins[1]) === `stock ${p1} -`), 'nur herausnehmen: Platz bleibt leer');
 }
 
 /** Nozzles for the pictures: two installed, two in stock, one doubled slot. @returns {Promise<{ a: number, b: number }>} */

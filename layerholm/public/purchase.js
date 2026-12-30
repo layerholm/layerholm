@@ -63,7 +63,7 @@ const purchaseShopUi = { open: {} };
 function purchaseShipTxt(ship, known, freeFrom) {
   if (ship == null) return '';
   if (ship === 0) return '<span class="ok-txt">versandfrei</span>';
-  const tip = freeFrom != null ? ` title="versandfrei ab ${fmtEur(freeFrom)}"` : known ? '' : ' title="Versandkosten geschätzt. Trag sie unter 🚚 Versandkosten ein"';
+  const tip = freeFrom != null ? ` title="versandfrei ab ${fmtEur(freeFrom)}"` : known ? '' : ' title="Versandkosten geschätzt. Trag sie unter Versandkosten ein"';
   return `<span class="muted"${tip}>+ ${known ? '' : '~'}${fmtEur(ship)} Versand</span>`;
 }
 /**
@@ -367,11 +367,11 @@ async function purchaseAppDeleteShopGroup(g) {
 function purchaseTabsHtml(active, n = {}) {
   const shopOn = !routeOff('purchase');
   const tabs = [
-    shopOn && ['list', '🛒', 'Einkauf', n.list], shopOn && feat('wishlist') && ['wish', '☆', 'Wunsch', n.wish],
-    ['inflow', '🚚', 'Zulauf', n.inflow], ['goods-receipt', '📦', 'Eingang', null],
+    shopOn && ['list', 'Einkauf', n.list], shopOn && feat('wishlist') && ['wish', 'Wunsch', n.wish],
+    ['inflow', 'Unterwegs', n.inflow], ['goods-receipt', 'Einbuchen', null],
   ].filter(Boolean);
-  return `<div class="seg block-seg purchase-tabs" data-css="margin-bottom:10px">${tabs.map(([k, i, l, c]) => `<button type="button" data-purchasetab="${k}" class="${active === k
-    ? 'on' : ''}"><span>${i}</span> ${l}${c ? ` <small>(${c})</small>` : ''}</button>`).join('')}</div>`;
+  return `<div class="seg block-seg purchase-tabs" data-css="margin-bottom:10px">${tabs.map(([k, l, c]) => `<button type="button" data-purchasetab="${k}" class="${active === k
+    ? 'on' : ''}">${l}${c ? ` <small>(${c})</small>` : ''}</button>`).join('')}</div>`;
 }
 /** Wire up the tabs in the purchase area (switch shopping list/wish list, otherwise change page). @returns {void} */
 function purchaseWireTabs() {

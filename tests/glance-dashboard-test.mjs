@@ -5,7 +5,9 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, setFeatures } from './helpers.mjs';
+import vm from 'node:vm';
 import { localDay } from './local-day.mjs';
+import { loadScripts } from './unit/browser-source.mjs';
 import { allowed } from '../layerholm/lib/auth/auth.js';
 import { GLANCE_TILES } from '../layerholm/lib/core/glance.js';
 
@@ -13,7 +15,7 @@ const S = await startServer();
 const call = client(S.H);
 const PW = crypto.randomBytes(9).toString('hex');
 const ALL_ON = { printing: true, shopping: true, maintenance: true, wishes: true, delivery_date: true, queue: true, humidity: true, scale: true, what_costs: true,
-  overview: true };
+  product_stock: true, overview: true, next_print: true };
 let db;
 try {
   await call('POST', 'auth/setup', { name: 'chef', password: PW });
@@ -55,7 +57,8 @@ try {
   // ---- Permissions per role: same check as the page ----
   const w = (await call('GET', 'glance', undefined, 'w')).body, v = (await call('GET', 'glance', undefined, 'v')).body;
   ok(w.available.includes('what_costs') && !v.available.includes('what_costs'), 'Werkstatt sieht „Was kostet das?“, „Nur ansehen“ nicht (die Seite schreibt)');
-  ok(v.available.length === GLANCE_TILES.length - 1 && v.tiles.low_spools && !('what_costs' in v.tiles), '„Nur ansehen“: alle lesbaren Kacheln, nichts zusätzlich');
+  ok(v.available.length === GLANCE_TILES.length - 2 && v.tiles.low_spools && !('what_costs' in v.tiles) && !('waiting' in v.tiles),
+    '„Nur ansehen“: alle lesbaren Kacheln, nichts zusätzlich');
   for (const tile of GLANCE_TILES) {
     ok(!allowed({ role: 'guest' }, tile.method || 'GET', [tile.area]), `Gast: Kachel ${tile.id} nie (Gäste haben in der App keine Route)`);
     ok(v.available.includes(tile.id) === allowed({ role: 'view' }, tile.method || 'GET', [tile.area]), `„Nur ansehen“: Kachel ${tile.id} folgt der Rechteprüfung der Seite`);
@@ -66,6 +69,7 @@ try {
   const off = (await call('GET', 'glance')).body;
   ok(!off.available.includes('queue') && !('queue' in off.tiles) && !off.available.includes('humidity') && !('humidity' in off.tiles),
     'Funktion aus: Warteschlange und Trockenbox fehlen');
+  ok(!off.available.includes('next_print'), 'Warteschlange aus: auch „Nächster Druck“ fehlt');
   ok(off.available.includes('low_spools') && off.tiles.queue === undefined, 'andere Kacheln bleiben');
   await setFeatures(call, { queue: true, humidity: true });
 
@@ -105,6 +109,17 @@ try {
   ok((await call('PUT', 'comfort/charttypes', { chart: 'usage_material', type: 'pie' }, 'v')).status === 200, '„Nur ansehen“ darf die eigene Diagrammart wählen');
   ok((await call('GET', 'comfort/charttypes')).body.types.usage_material === undefined, 'die Wahl von „Nur ansehen“ landet nicht beim Admin');
   ok((await call('PUT', 'comfort/charttypes', { chart: 'spend_period', type: '' })).body.types.spend_period === undefined, 'leere Art löscht die Wahl');
+
+  // ---- an opened spool without a remainder: named at both stock tiles, from the server to the drawn tile ----
+  await call('POST', 'spools', { manufacturer: 'Sunlu', material: 'PLA', color: 'Grün', weight_g: 1000, status: 'opened' });
+  const tiles = (await call('GET', 'glance', undefined, 'w')).body.tiles; // the admin has hidden the stock tile
+  ok(tiles.stock_total.unknown === 1 && tiles.stock_total.rest_g === 1040 && tiles.low_spools.unknown === 1, `ohne Rest gezählt: ${JSON.stringify(tiles.stock_total)}`);
+  const page = loadScripts(['glance.js'], { ROUTES: {}, esc: (t) => t, plural: (n, one, many) => (n === 1 ? one : many), fmtNum: String, fmtWeight: String, fmtEur: String,
+    dot: () => '' });
+  const drawn = vm.runInContext('GLANCE_BODY', page);
+  ok(drawn.stock_total(tiles.stock_total).includes('1 Rolle ohne eingetragenen Rest, beim Rest nicht mitgerechnet.'), 'Kachel Lager nennt die Rolle ohne Rest');
+  ok(drawn.low_spools(tiles.low_spools).includes('1 Rolle ohne eingetragenen Rest, hier nicht geprüft.'), 'Kachel „fast leer“ nennt sie auch');
+  ok(drawn.low_spools({ count: 0, items: [], limit: 100, unknown: 0 }) === '<div class="small good-txt">✓ Keine Rolle unter 100 g</div>', 'ohne solche Rolle: wie bisher');
 } finally {
   if (db) db.close();
   await S.stop();

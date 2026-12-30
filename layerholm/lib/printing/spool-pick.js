@@ -1,7 +1,9 @@
 // Which spool is the suggestion for a filament of a print file (lib/printing/print-files.js), and are two spools the same sort?
 // Pure functions. Rules: what the printer reports about its slot beats every guess from colour and remainder; different filaments of one
-// plate get different slots as long as there are some; a sample is only picked when no other spool fits.
+// plate get different slots as long as there are some; a sample is only picked when no other spool fits. A spool of another known colour is
+// never picked, unless the printer says it prints from it.
 import { colorDistanceHex, COLOR_SAME_SPOOL_GAP, COLOR_SIMILAR_DISTANCE } from '../inventory/color-rules.js';
+import { spoolHex } from '../inventory/color-names.js';
 import { isSampleSize } from '../util/util.js';
 
 /** Places at the end of the order: a spool in another printer, then an empty one */
@@ -44,6 +46,17 @@ export function colorFits(spool, want) {
   const named = want.word && plain(spool.color) ? plain(spool.color).includes(want.word) || want.word.includes(plain(spool.color)) : false;
   if (distance !== null) return distance < COLOR_SIMILAR_DISTANCE || named;
   return named || !want.word;
+}
+
+/**
+ * Is the colour of the spool known (code or name) and not the one of the file? Then only the printer can make it the spool of this print.
+ * @param {any} spool
+ * @param {{ color?: string|null, word: string }} want
+ * @returns {boolean}
+ */
+export function otherColor(spool, want) {
+  const hex = spoolHex(spool);
+  return colorDistanceHex(hex, want.color) !== null && !colorFits({ ...spool, color_hex: hex }, want);
 }
 
 /** Order by remaining amount, the least first, unknown last. @param {{ remaining: number|null }} a @param {{ remaining: number|null }} b @returns {number} */
@@ -124,7 +137,8 @@ function unsure(ranked, want, minScore) {
 }
 
 /**
- * Pick one spool per filament of a plate. A second filament of the same sort takes another slot as long as there is one.
+ * Pick one spool per filament of a plate. A second filament of the same sort takes another slot as long as there is one. A spool of another
+ * colour is out, except one the printer reports and no filament of the plate explains by its colour.
  * @param {Array<{ ranked: Rated[], want: { color?: string|null, word: string } }>} plate filaments in the order of the file
  * @param {Set<number>} reported
  * @param {number} minScore
@@ -132,7 +146,12 @@ function unsure(ranked, want, minScore) {
  */
 export function pickSpools(plate, reported, minScore) {
   const taken = new Set();
-  return plate.map(({ ranked, want }) => {
+  // with two filaments that nothing fits in colour, nobody knows which of them a named spool is
+  const open = plate.filter((p) => !p.ranked.some((c) => !otherColor(c.spool, p.want))).length;
+  /** The slot the printer names counts, whatever the colour. @param {any} spool */
+  const named = (spool) => open <= 1 && reported.has(spool.id) && plate.every((p) => otherColor(spool, p.want));
+  return plate.map(({ ranked: all, want }) => {
+    const ranked = all.filter((c) => !otherColor(c.spool, want) || named(c.spool));
     const top = ranked[0];
     if (!top || top.score < minScore || top.away || unsure(ranked, want, minScore)) return { best: null, guess: false };
     /** Another roll of the same sort in a slot that no filament of the plate has taken. */
@@ -146,14 +165,15 @@ export function pickSpools(plate, reported, minScore) {
 
 /**
  * What the search for a spool says when no spool is certain. The job card and the start warning both use it.
- * @param {Record<string, any>[]} candidates possible spools, best first (away: it sits in another printer)
- * @returns {{ here: Record<string, any>[], detail: string }} detail is empty when there is no possible spool at all
+ * @param {Record<string, any>[]} candidates spools, best first (away: it sits in another printer; other_color: does not count)
+ * @returns {{ here: Record<string, any>[], away: number, detail: string }} detail is empty when there is no possible spool at all
  */
 export function unsureSpool(candidates) {
-  const here = candidates.filter((c) => !c.away);
-  if (!here.length) return { here, detail: candidates.length ? 'sie steckt in einem anderen Drucker' : '' };
+  const possible = candidates.filter((c) => !c.other_color);
+  const here = possible.filter((c) => !c.away), away = possible.length - here.length;
+  if (!here.length) return { here, away, detail: away ? 'sie steckt in einem anderen Drucker' : '' };
   const top = here[0];
   const count = here.length === 1 ? '1 mögliche Rolle' : `${here.length} mögliche Rollen`;
   const likeliest = `${top.label}${top.location ? ` · ${top.location}` : ''}`;
-  return { here, detail: `${count}, keine passt sicher; am ehesten ${likeliest}` };
+  return { here, away, detail: `${count}, keine passt sicher; am ehesten ${likeliest}` };
 }

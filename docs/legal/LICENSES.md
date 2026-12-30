@@ -26,7 +26,7 @@ neben das Programm. Der Installer wird nicht im Repository gespeichert (`.gitign
 | Programm | Wofür | Lizenz |
 |---|---|---|
 | Node.js (`node.exe`, offizielles Archiv von nodejs.org) | Laufzeit | MIT (der Node-Lizenztext enthält zusätzlich Lizenzen mitgelieferter Bestandteile; die Datei `LICENSE` aus dem Archiv wird mit kopiert) |
-| [WinSW](https://github.com/winsw/winsw) 2.12 (`layerholm-service.exe`, für die Gast-Pforte `layerholm-gateway-service.exe`) | macht aus Node einen Windows-Dienst | MIT |
+| [WinSW](https://github.com/winsw/winsw) 2.12 (`layerholm-service.exe`, für den Gast-Zugang `layerholm-gateway-service.exe`) | macht aus Node einen Windows-Dienst | MIT |
 | Inno Setup | nur zum Bauen des Installers, wird nicht mitgeliefert | eigene Lizenz von Inno Setup, nicht geprüft |
 
 ## 3. Bei der Installation aus Paketquellen nachgeladen
@@ -92,7 +92,7 @@ Auch in THIRD-PARTY.md aufgeführt (Stand 08.12.2026):
 | Quelle | Wofür | Lizenz |
 |---|---|---|
 | TigerTag-Datenbank (`raw.githubusercontent.com/TigerTag-Project/TigerTag-RFID-Guide`, `lib/labels/spooltags.js`) | Material- und Herstellerlisten, um RFID-Spulentags zu lesen; wird in `tigertag-db.json` zwischengespeichert | Datenbank CC0-1.0 (Vermerk im Kopf von `lib/labels/spooltags.js`); die Spezifikation des Tag-Formats steht unter CC-BY-4.0 |
-| DuckDuckGo-HTML-Suche (`lib/inventory/shop-search.js`) und Link `duckduckgo.com` (`lib/printers/printer-messages.js`) | Shop-Suche bei der Preisprüfung, Lösungslink bei Druckerfehlern | Dienst, kein verteilter Inhalt; Nutzungsbedingungen des Anbieters gelten |
+| DuckDuckGo-HTML-Suche (`lib/inventory/shop-search.js`) und Link `duckduckgo.com` (`public/maintenance.js`) | Shop-Suche bei der Preisprüfung, Suche nach einer Wartungsanleitung | Dienst, kein verteilter Inhalt; Nutzungsbedingungen des Anbieters gelten |
 | Shelly Cloud (`lib/power/shelly-cloud.js`), ntfy, Telegram-Bot-API, OpenAI-kompatible Schnittstellen, Anthropic, Ollama (lokal) | alte Stromdaten, Benachrichtigungen und KI (nur wenn der Nutzer sie einrichtet) | Dienste, kein verteilter Inhalt |
 | GitHub (Update-Prüfung, „Fehler melden“) | neue Version prüfen (ab Werk an, abschaltbar), Issue-Seite öffnen | Dienst, kein verteilter Inhalt |
 

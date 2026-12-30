@@ -76,6 +76,10 @@ const beforeText = (lines, line, start) => (/[,(?:]\s*$/.test(lines[line - 2] ??
 /** Is this find harmless (comment, guarded branch or fixed number)? @param {string} line @param {string} before @param {Set<string>} constants */
 const isHarmless = (line, before, constants) => isComment(line) || GUARDED.some((g) => g.test(before)) || isFixed(before, constants);
 
+/** A drawn icon (public/icons.js) as it stands in the source of a page; the lines stay where they are. */
+const DRAWING = /\$\{\s*iconHtml\([^()]*\)\}|(?:' \+\s*)?iconHtml\('[a-z-]+'\) \+\s*'?/g;
+/** A sign in place of the drawing; the line breaks inside it stay. @param {string} found */
+const drawingSign = (found) => `§${'\n'.repeat(found.split('\n').length - 1)}`;
 /**
  * Finds in one text.
  * @param {string} text source text
@@ -83,7 +87,8 @@ const isHarmless = (line, before, constants) => isComment(line) || GUARDED.some(
  * @param {Set<string>} [constants]
  * @returns {{ line: number, noun: string, text: string }[]}
  */
-export function findsIn(text, file, constants = new Set()) {
+export function findsIn(source, file, constants = new Set()) {
+  const text = source.replace(DRAWING, drawingSign); // a drawing in front of a label is no number
   const patterns = /\.(sh|ps1|iss)$/.test(file) ? SHELL_FINDS : JS_FINDS;
   const lines = text.split('\n');
   const out = new Map();

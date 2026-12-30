@@ -77,7 +77,7 @@ export function blockedPath(file) {
 export function writableOrExit(file, { name, undo }) {
   const blocked = blockedPath(file);
   if (!blocked) return;
-  console.error(`FEHLER: ${name} startet nicht, weil „${blocked}“ nicht beschreibbar ist. Gib dem Benutzer, unter dem ${name} läuft, das Schreibrecht `
+  console.error(`FEHLER: ${name} startet nicht, weil „${blocked}“ nicht beschreibbar ist. Gib dem Benutzer, unter dem das Programm läuft, das Schreibrecht `
     + `(Linux: chown -R für den Ordner „${path.dirname(file)}“, Windows: Schreibschutz in den Eigenschaften entfernen) und starte neu.`);
   if (undo) undo();
   process.exit(1);

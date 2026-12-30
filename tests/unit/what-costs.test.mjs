@@ -2,7 +2,7 @@
 // check of the usage types (lib/core/features.js) and the removal of metadata from photos (lib/guests/wish-photo.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { whatCostsCompute, roundFriendly, printerDefaults, euroText, GENERAL_DEFAULT, headAndEnd, slicerValues } from '../../layerholm/lib/core/what-costs.js';
+import { calculatorBasis, whatCostsCompute, roundFriendly, printerDefaults, euroText, GENERAL_DEFAULT, headAndEnd, slicerValues } from '../../layerholm/lib/core/what-costs.js';
 import { OLD_ROUNDINGS } from '../legacy/german-data-slice2.mjs';
 import { FEATURES, usageDefaults, usageKindOf, usageDeviations } from '../../layerholm/lib/core/features.js';
 import { jpegWithoutMetadata, pngWithoutMetadata, photoOutDataUrl } from '../../layerholm/lib/guests/wish-photo.js';
@@ -169,4 +169,21 @@ test('Funktionen: „braucht“ verweist auf vorhandene Funktionen und passt zu 
   const withNeeds = FEATURES.filter((f) => f.needs);
   assert.ok(withNeeds.some((f) => f.key === 'wish_dates' && f.needs.includes('wishes')));
   for (const kind of ['personal', 'friends', 'selling']) needsFits(kind, withNeeds, keys);
+});
+
+/** Calculator stand-in: 20 €/kg, per hour 0.10 € wear, 0.10 € consumables, 0.05 € power, plus 0.30 € small parts; a job measured 1 €. @param {any} b @returns {any} */
+const calculator = (b) => { const h = b.duration_s / 3600; return { items: b.items, material: b.items.reduce((s, i) => s + i.grams, 0) / 50,
+  depreciation: h / 10, consumables: h / 10, power: b.job_id ? 1 : h / 20, parts: 0.3, rates: { printer: { power_w: 125 }, depreciation_per_h: 0.1 } }; };
+
+test('from the cost calculator: its amounts count, not the estimates', () => {
+  const form = { items: [{ grams: 45 }], duration_s: 7200, printer_id: 1, job_id: 9 };
+  const same = calculatorBasis(calculator, { form, printer_id: 1 }, { grams: 45, seconds: 7200 });
+  assert.deepEqual(same.parts, { material: 0.9, power: 1, wear: 0.2, consumables: 0.2, small_parts: 0.3 });
+  const r = whatCostsCompute({ grams: 45, seconds: 7200, euroPerKg: 99, printer: PRINTER, powerPrice: 9, failurePct: 10, withPower: true, withFailed: true,
+    calculator: same.parts });
+  assert.equal(r.sum, 2.86); // 2.60 + 10 %
+  const longer = calculatorBasis(calculator, { form, printer_id: 1 }, { grams: 90, seconds: 14400 });
+  assert.deepEqual([longer.parts.material, longer.parts.power], [1.8, 0.2], 'twice the weight costs twice; the measured power belongs to the old time');
+  assert.equal(calculatorBasis(calculator, { form, material: 'PETG' }, { grams: 45, seconds: 7200 }).parts.material, null, 'another material: price of the stock');
+  assert.equal(calculatorBasis(calculator, {}, { grams: 1, seconds: 1 }), null);
 });

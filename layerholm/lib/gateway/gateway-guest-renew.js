@@ -74,7 +74,7 @@ export function createGuestRenewal({ db, HttpError, log, getSettings, linkDays, 
       const { token } = await command(() => p.connection.commands.invitation({ name: String(g.name), extId: g.user_id, validUntil: t.linkUntil, accountExpiresAt: t.expiry,
         permanent: Boolean(g.permanent), accountDays, replace: true }));
       save(g, token, t);
-      log(`Gast-Pforte: Neuer Einladungslink für Gast ${g.user_id} erzeugt, der alte Link gilt nicht mehr${who ? ` (durch ${who})` : ''}`);
+      log(`Gast-Zugang: Neuer Einladungslink für Gast ${g.user_id} erzeugt, der alte Link gilt nicht mehr${who ? ` (durch ${who})` : ''}`);
       const base = String(getSettings().gateway_guest_address || '');
       return { guest: displayLine(guestLine(g.user_id) || {}, now), token, path: `/e/${token}`, url: base ? `${base}/e/${token}` : null, guest_address: base,
         link_days: linkDaysCount };

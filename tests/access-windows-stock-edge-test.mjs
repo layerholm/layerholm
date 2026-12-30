@@ -2,4 +2,4 @@
 import { windowRun } from './window-walk.mjs';
 
 await windowRun('stock', [
-  'Neu: Rolle', 'Neue Rollen: noch eingeschweißt?', 'QR-Codes drucken', 'Trocknen empfohlen', 'Wo ist noch Platz?', '🎨 Farbmischer']);
+  'Neu: Rolle', 'Neue Rollen: noch eingeschweißt?', 'QR-Codes drucken', 'Trocknen empfohlen', 'Wo ist noch Platz?', 'Farbmischer']);

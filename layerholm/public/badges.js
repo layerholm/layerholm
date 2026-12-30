@@ -4,17 +4,17 @@
 
 /** Words and icon of each badge by id (ids come from lib/billing/badges.js). */
 const BADGES_TEXT = {
-  first_print: ['🖨', 'Erster Druck', 'Dein erster Druck ist erfasst.'],
-  prints_10: ['🔟', '10 Drucke', 'Zehn Drucke sind erfasst.'],
-  prints_100: ['💯', '100 Drucke', 'Hundert Drucke sind erfasst.'],
-  prints_1000: ['🏆', '1000 Drucke', 'Tausend Drucke sind erfasst.'],
-  filament_1kg: ['🧵', '1 kg Filament', 'Du hast ein Kilogramm Filament verdruckt.'],
-  filament_10kg: ['🧶', '10 kg Filament', 'Du hast zehn Kilogramm Filament verdruckt.'],
-  filament_100kg: ['🏔', '100 kg Filament', 'Du hast hundert Kilogramm Filament verdruckt.'],
-  hours_100: ['⏱', '100 Druckstunden', 'Deine Drucker liefen zusammen 100 Stunden.'],
-  first_spool_empty: ['🧺', 'Erste Rolle leer', 'Du hast eine Rolle ganz aufgebraucht.'],
-  scale_used: ['⚖', 'Waage benutzt', 'Die Waage hat eine Rolle gewogen.'],
-  streak_30: ['🍀', '30 Tage ohne Fehldruck', '30 Tage lang ist kein Druck misslungen, bei mindestens 10 Drucken.'],
+  first_print: ['printer', 'Erster Druck', 'Dein erster Druck ist erfasst.'],
+  prints_10: ['printer', '10 Drucke', 'Zehn Drucke sind erfasst.'],
+  prints_100: ['printer', '100 Drucke', 'Hundert Drucke sind erfasst.'],
+  prints_1000: ['trophy', '1000 Drucke', 'Tausend Drucke sind erfasst.'],
+  filament_1kg: ['stock', '1 kg Filament', 'Du hast ein Kilogramm Filament verdruckt.'],
+  filament_10kg: ['stock', '10 kg Filament', 'Du hast zehn Kilogramm Filament verdruckt.'],
+  filament_100kg: ['stock', '100 kg Filament', 'Du hast hundert Kilogramm Filament verdruckt.'],
+  hours_100: ['clock', '100 Druckstunden', 'Deine Drucker liefen zusammen 100 Stunden.'],
+  first_spool_empty: ['empty-spool', 'Erste Rolle leer', 'Du hast eine Rolle ganz aufgebraucht.'],
+  scale_used: ['balance', 'Waage benutzt', 'Die Waage hat eine Rolle gewogen.'],
+  streak_30: ['medal', '30 Tage ohne Fehldruck', '30 Tage lang ist kein Druck misslungen, bei mindestens 10 Drucken.'],
 };
 /** Unit words for the progress line (a space first, or nothing when the title says it). */
 const BADGES_UNITS = { prints: '', kg: ' kg', hours: ' Stunden', spools: '', readings: '', days: ' Tagen' };
@@ -28,12 +28,12 @@ const BADGES_PERCENT = 100;
  * @returns {string} HTML
  */
 function badgesCardHtml(b) {
-  const [icon, title, text] = BADGES_TEXT[b.id] || ['⭐', b.id, ''];
+  const [icon, title, text] = BADGES_TEXT[b.id] || ['medal', b.id, ''];
   const width = Math.round((b.value / b.target) * BADGES_PERCENT);
   const progress = b.earned ? '<div class="small bd-done">Erreicht</div>'
     : `<div class="bar"><i data-css="width:${width}%;background:var(--accent)"></i></div>
     <div class="small muted">${b.unit === 'kg' && b.value < 1 ? fmtKg(b.value) : fmtNum(b.value, 1)} von ${fmtNum(b.target, 0)}${BADGES_UNITS[b.unit] || ''}</div>`;
-  return `<div class="card card-pad bd-card${b.earned ? ' earned' : ''}"><div class="bd-icon" aria-hidden="true">${icon}</div><b>${title}</b>
+  return `<div class="card card-pad bd-card${b.earned ? ' earned' : ''}"><div class="bd-icon" aria-hidden="true">${iconHtml(icon)}</div><b>${title}</b>
     <div class="small">${text}</div>${progress}</div>`;
 }
 

@@ -40,7 +40,7 @@ function interfaceApiKeyRowHtml(key) {
  */
 function interfaceApiKeyMcpHelpHtml() {
   const origin = esc(location.origin);
-  return `<details data-css="margin-top:10px"><summary class="small"><b>🤖 KI-Assistent (MCP) verbinden</b></summary>
+  return `<details data-css="margin-top:10px"><summary class="small"><b>${iconHtml('robot')} KI-Assistent (MCP) verbinden</b></summary>
       <p class="small">Adresse <code>${origin}/mcp</code>, dazu ein API-Schlüssel. Der Assistent kann dann Lager, Drucker, Warteschlange, letzte Drucke und den
         Einkaufszettel abfragen. Mit einem Schreib-Schlüssel setzt er auch etwas auf den Einkaufszettel. Was der Assistent mit den Antworten macht (z. B. an eine Cloud-KI
         schicken), entscheidet er selbst.</p>
@@ -84,8 +84,8 @@ function interfaceWebhookRowHtml(hook, eventNames) {
  */
 function interfaceHtml(keys, hookInfo) {
   return `<div class="card card-pad">
-    <p data-css="margin-top:0"><b>🔑 API-Schlüssel</b></p>
-    <p class="muted small">Für eigene Skripte, Home Assistant (REST), Node-RED …: Anfragen an <code>${esc(
+    <p data-css="margin-top:0"><b>${iconHtml('key')} API-Schlüssel</b></p>
+    <p class="muted small">Ein API-Schlüssel ist ein Passwort für andere Programme. Für eigene Skripte, Home Assistant (REST), Node-RED …: Anfragen an <code>${esc(
       location.origin)}/api/…</code> mit der Kopfzeile <code>Authorization: Bearer lh_…</code>` +
         `. Nur aus dem Heimnetz. „Lesen“ darf so viel wie ein Konto „Nur ansehen“, „Schreiben“ so viel wie „Werkstatt“. An Einstellungen, Konten und Sicherungen kommt ` +
           `kein Schlüssel heran.</p>
@@ -97,8 +97,9 @@ function interfaceHtml(keys, hookInfo) {
     <div id="key-out"></div>
     ${feat('mcp') ? interfaceApiKeyMcpHelpHtml() : ''}
     <hr data-css="margin:14px 0;border:0;border-top:1px solid var(--line)">
-    <p data-css="margin:0"><b>🪝 Webhooks</b></p>
-    <p class="muted small">Bei jeder Meldung (Druck fertig, Druckstart, Filament knapp, Wartung, Druckerfehler …) schickt die App zusätzlich ein <code>POST</code>` +
+    <p data-css="margin:0"><b>Webhooks</b></p>
+    <p class="muted small">Ein Webhook ist eine Nachricht an ein anderes Programm. Bei jeder Meldung (Druck fertig, Druckstart, Filament knapp, Wartung, Druckerfehler …)
+      schickt die App zusätzlich ein <code>POST</code>` +
       ` mit JSON an deine Adresse, auch ohne Telegram/ntfy und in der Ruhezeit. Sicherheitsmeldungen kommen bei jedem Webhook an. ` +
         `Felder: <code>event, title, text, link, key, at</code>; die Signatur <code>` +
         `X-Layerholm-Signature: sha256=…</code> (HMAC mit dem Geheimnis) zeigt, dass es von Layerholm kommt.</p>
@@ -279,7 +280,7 @@ function interfaceSmtpFormHtml(config) {
       `Für Meldungen per E-Mail und Rechnungen/Angebote an Kunden. Trag die Zugangsdaten deines Mailanbieters ein (z. B. GMX, web.de, Gmail mit App-Passwort, eigener Server). ` +
         `Das Passwort bleibt auf dem Server.</p>
     <div class="form-grid">
-      <label class="field">Mailserver (SMTP)<input type="text" name="host" value="${esc(
+      <label class="field">Postausgangsserver (SMTP)<input type="text" name="host" value="${esc(
         config.host)}" placeholder="z. B. mail.gmx.net" autocomplete="off" spellcheck="false"></label>
       <label class="field full">Verbindung<select name="secure">${INTERFACE_SMTP_SECURITY_OPTIONS.map(([key, label]) => `<option value="${key}"${config.secure === key
         ? ' selected' : ''}>${label}</option>`).join('')}</select></label>

@@ -22,18 +22,19 @@ const HELP_FOR_ROUTE = {
   'projects': 'analysis',
     'analysis': 'analysis', 'print-statistics': 'analysis', 'calendar': 'analysis', repairs: 'maintenance', board: 'analysis',
   costs: 'analysis', 'calculator': 'analysis', power: 'power', settings: 'settings', trash: 'backup',
-  invoices: 'sales', customers: 'sales', dunnings: 'sales', 'calculation': 'sales', wishes: 'others', guests: 'others', overhead: 'others', 'glance': 'others',
-  'small-parts': 'stock', 'variety': 'stock', 'stock-tools': 'stock', 'profile': 'stock', 'calibration': 'stock', 'labels': 'stock', 'humidity': 'stock',
-  accessories: 'purchase', 'nozzles': 'maintenance', 'plates': 'printer', wall: 'printer', tablet: 'printer', 'scale-kit': 'spool', scaling: 'library',
+  invoices: 'sales', customers: 'sales', dunnings: 'sales', 'calculation': 'sales', wishes: 'others', guests: 'others', overhead: 'others', 'glance': 'others', waiting: 'others',
+  slip: 'jobslip',
+  'small-parts': 'stock', products: 'products', 'variety': 'stock', 'stock-tools': 'stock', 'profile': 'stock', 'calibration': 'stock', 'labels': 'stock', 'humidity': 'stock',
+  accessories: 'purchase', 'nozzles': 'maintenance', 'plates': 'printer', wall: 'printer', tablet: 'printer', 'companion': 'stock', 'scale-kit': 'spool', scaling: 'library',
   'badges': 'empty-spools', 'monthreview': 'empty-spools', 'print': 'prints', 'print-tools': 'analysis', status: 'backup', log: 'backup',
   help: 'start', report: 'start', more: 'start', pdfs: 'start', switchover: 'start', 'settings-list': 'settings',
 };
 // pages of the app (for "go directly" hits)
 const HELP_PAGES = [
-  ['#stock', '🧵', 'Lager', 'Alle Rollen, suchen, filtern', 'rollen bestand filament'],
-  ['#ams', '🧩', 'AMS/CFS', 'Was in welchem Fach steckt', 'fach slot ams cfs mehrfarb'], // helpName sets the title depending on the printer (AMS, CFS)
-  ['#printer', '🖨', 'Drucker', 'Live, Druck erfassen, Verlauf', 'druck live verlauf erfassen'],
-  ['#purchase', '🛒', 'Einkauf', 'Einkaufs- und Wunschzettel', 'kaufen wunsch preis shop'],
+  ['#stock', 'stock', 'Lager', 'Alle Rollen, suchen, filtern', 'rollen bestand filament'],
+  ['#ams', 'ams', 'AMS/CFS', 'Was in welchem Fach steckt', 'fach slot ams cfs mehrfarb'], // helpName sets the title depending on the printer (AMS, CFS)
+  ['#printer', 'printer', 'Drucker', 'Live, Druck erfassen, Verlauf', 'druck live verlauf erfassen'],
+  ['#purchase', 'purchase', 'Einkauf', 'Einkaufs- und Wunschzettel', 'kaufen wunsch preis shop'],
 ];
 // the search shows at most this many hits per kind
 const HELP_MAX_PAGE_HITS = 6;
@@ -48,8 +49,8 @@ const HELP_SEARCH_DELAY_MS = 150;
 const HELP_MIN_STOCK_QUERY = 2;
 const HELP_WIDE_SCREEN = '(min-width: 900px)';
 
-/** Lowercase without accents (é → e) and with the sharp s folded to ss, so that umlaut words also match their ASCII spelling @param {string|null|undefined} s @returns {string} */
-const helpNorm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+/** Text for comparing with the search words (search-words.js), without the joined hyphen words. @param {string|null|undefined} s @returns {string} */
+const helpNorm = (s) => searchNorm(s);
 /** HTML roughly to text (tags removed, common entities replaced) for the search index. @param {string|null|undefined} h @returns {string} */
 const helpPlain = (h) => String(h || '').replace(/<[^<>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
 let helpIndex = null;
@@ -63,12 +64,12 @@ let helpIndexName = '';
 const helpName = (text) => terms(text).split('AMS/CFS').join(termsTab());
 
 /**
- * App pages for the search: fixed list plus all tiles from the "More" page, each address only once
+ * App pages for the search: fixed list plus all tiles from the "More" page, each address only once. Not the help itself: its tile would lead back to the search.
  * @returns {Array<Array<string|undefined>>} [address, icon, title, subtitle, search words/group, feature switch]
  */
 function helpAllPages() {
   const tilePages = MORE_GROUPS.flatMap(([group, tiles]) => tiles.map((t) => [t[0], t[1], t[2], t[3], group, t[4]]));
-  return [...HELP_PAGES, ...tilePages].filter((p, i, all) => all.findIndex((q) => q[0] === p[0]) === i);
+  return [...HELP_PAGES, ...tilePages].filter((p, i, all) => p[0] !== '#help' && all.findIndex((q) => q[0] === p[0]) === i);
 }
 
 /** Build the search index once: t = title, k = search words/group, s = everything (normalized) @returns {HelpIndex} */
@@ -78,16 +79,17 @@ function helpBuildIndex() {
   helpIndex = {
     pages: helpAllPages().map(([go, icon, title0, sub0, kw, f]) => {
       const title = helpName(title0), sub = helpName(sub0);
-      return { go, icon, title, sub, f, t: helpNorm(title), s: helpNorm(`${title} ${sub} ${kw || ''}`) };
+      const known = SEARCH_WORDS[f || go.slice(1)] || ''; // also the names a page had before
+      return { go, icon, title, sub, f, t: searchHaystack(title), s: searchHaystack(`${title} ${sub} ${kw || ''} ${known}`) };
     }),
     // kw may be missing (older entries) – then empty, otherwise "undefined" would end up in the search index
     faq: HELP_DATA.faq.map(([g0, q0, a0, kw = '', go], i) => {
       const g = helpName(g0), q = helpName(q0), a = helpName(a0);
-      return { i, g, q, a, go, t: helpNorm(q), k: helpNorm(`${g} ${kw}`), s: helpNorm(`${g} ${q} ${helpPlain(a)} ${kw}`) };
+      return { i, g, q, a, go, t: searchHaystack(q), k: searchHaystack(`${g} ${kw}`), s: searchHaystack(`${g} ${q} ${helpPlain(a)} ${kw}`) };
     }),
     topics: HELP_DATA.topics.map((x0) => {
       const x = { ...x0, title: helpName(x0.title), html: helpName(x0.html) };
-      return { ...x, t: helpNorm(x.title), k: helpNorm(x.kw), s: helpNorm(`${x.title} ${x.kw} ${helpPlain(x.html)}`) };
+      return { ...x, t: searchHaystack(x.title), k: searchHaystack(x.kw), s: searchHaystack(`${x.title} ${x.kw} ${helpPlain(x.html)}`) };
     }),
   };
   return helpIndex;
@@ -239,7 +241,8 @@ const helpFaqHtml = (f, open) => `<details class="card help-faq"${open ? ' open'
  * @param {boolean} [open] expanded
  * @returns {string} HTML
  */
-const helpTopicHtml = (t, open) => `<details class="card help-topic" id="help-${t.id}"${open ? ' open' : ''}><summary><span class="si">${t.icon}</span><span class="grow">${esc(
+const helpTopicHtml = (t, open) => `<details class="card help-topic" id="help-${t.id}"${open ? ' open' : ''}><summary><span class="si">${
+  iconHtml(t.icon)}</span><span class="grow">${esc(
   t.title)}</span><span class="chev">›</span></summary>
   <div class="help-body">${t.html}${helpGoHtml(t.go)}</div></details>`;
 
@@ -259,61 +262,61 @@ function helpDeviceName(userAgent) {
   return match ? match[1] : 'unbekannt';
 }
 
-/** Put the details for the bug report on the clipboard. @param {string} info @returns {Promise<void>} */
-async function helpCopyReportInfo(info) {
+/**
+ * Put the report text on the clipboard. Without clipboard access (e.g. http) the old copy command on the selected text field is tried.
+ * @param {string} info
+ * @param {HTMLTextAreaElement|null} [area] text field that holds the text
+ * @returns {Promise<boolean>} copied?
+ */
+async function helpCopyReportInfo(info, area) {
   try {
     await navigator.clipboard.writeText(info);
     toast('Kopiert');
-  } catch { toast('Text markieren und kopieren'); } // without clipboard access (e.g. http): the text is shown selectable in the dialog
+    return true;
+  } catch { /* try the selected field */ }
+  area?.select();
+  const done = !!area && document.execCommand('copy');
+  toast(done ? 'Kopiert' : 'Text markieren und kopieren'); // the text is shown selectable in the window
+  return done;
 }
-
-/**
- * Show the finished issue text: for copying, with a link to the issue page of the project site (if set). The app sends nothing.
- * @param {'bug'|'wish'|'diagnosis'} kind
- * @param {{ text: string, issue_url: string|null }} report response of GET report
- * @returns {void}
- */
-function helpReportModal(kind, report) {
-  const link = report.issue_url ? `<a class="btn block" id="report-issue-link" href="${esc(report.issue_url)}" target="_blank" rel="noopener">Issue-Seite öffnen</a>`
-    : '<p class="muted small">Es ist keine Projektseite eingetragen. Schick den Text an die Person, von der du Layerholm hast.</p>';
-  formOpenModal({
-    title: kind === 'diagnosis' ? '🩺 Problem mit dem Drucker melden' : kind === 'wish' ? '💡 Wunsch äußern' : '🐞 Fehler melden',
-    body: `<p class="muted small" data-css="margin-top:0">Kopiere den Text, füge ihn auf der Projektseite als neue Meldung (Issue) ein und ergänze deine Beschreibung.
-      Layerholm sendet nichts selbst. Adressen, Namen und Schlüssel stehen nicht im Text. Lies ihn vor dem Absenden noch einmal durch.</p>
-      <label class="field">Dein Meldetext<textarea id="report-text" readonly rows="12">${esc(report.text)}</textarea></label>${link}`,
-    submitLabel: 'Text kopieren', cancelLabel: 'Schließen',
-    /** Put text on the clipboard; window stays open. @returns {Promise<boolean>} */
-    async onSubmit() { await helpCopyReportInfo(report.text); return false; },
-  });
-}
-
 
 /**
  * Report a bug / voice a wish / report a problem with a printer: fetches the finished text from the server (version, system, steps,
- * space for the description, without addresses, names and keys) and shows it for copying. The app sends nothing.
+ * space for the description, without addresses, names and keys) and shows it in the report window (report-window.js). The app sends nothing.
  * @param {'bug'|'wish'|'diagnosis'} kind
  * @param {string} [printerType] display name of the printer type (diagnosis only)
+ * @param {string} [page] name of the page the person was on (button in the header)
  * @returns {Promise<void>}
  */
-async function helpReportIssue(kind, printerType = '') {
-  const query = new URLSearchParams({ kind, device: helpDeviceName(navigator.userAgent), printer_type: printerType });
-  try { helpReportModal(kind, await api('GET', `report?${query}`)); } catch (e) { fail(e); }
+async function helpReportIssue(kind, printerType = '', page = '') {
+  const query = new URLSearchParams({ kind, device: helpDeviceName(navigator.userAgent), printer_type: printerType, page });
+  const choice = api('GET', 'comfort/report-way').catch(() => ({ way: 'ask', mail: null })); // without it: GitHub and copying, as before
+  try { reportOpen(kind, await api('GET', `report?${query}`), await choice); } catch (e) { fail(e); }
 }
 
+/** Routes without an entry of their own in the list of pages (detail pages, sub pages, the "Mehr" tab) */
+const HELP_UNLISTED_PAGES = { spool: 'Rolle', lid: 'QR-Deckel', compartment: 'Fach', variety: 'Sorte', more: 'Mehr', help: 'Hilfe', log: 'Protokoll',
+  'stock-tools': 'Lager-Werkzeuge', 'settings-list': 'Einstellungen', products: 'Fertige Teile', slip: 'Auftragszettel' };
+/** Name of the page shown now, from the list of pages: the heading itself can hold the name of a customer or guest. @param {string} hash @returns {string} */
+function helpPageName(hash) {
+  const route = hash.replace(/^#/, '').split(/[?/]/)[0] || 'stock';
+  if (route === 'report') return '';
+  return helpName(helpAllPages().find((p) => p[0] === `#${route}`)?.[2] || HELP_UNLISTED_PAGES[route] || '');
+}
+/** Wire up the bug button in the header: reports a bug with the page already filled in. @returns {void} */
+(function helpBugButton() {
+  const btn = document.getElementById('bug-btn');
+  if (btn) btn.addEventListener('click', lockedClick(() => helpReportIssue('bug', '', helpPageName(location.hash))));
+})();
+
 /* ---------- Help page ---------- */
-const HELP_QUICKSTART_HTML = `<a class="card help-pdf" href="schnellstart.pdf" target="_blank" rel="noopener"><span class="si">🚀</span><span class="grow"><b>` +
-  `Schnellstart als PDF</b><span class="muted small">die erste halbe Stunde auf vier Seiten</span></span><span class="chev">›</span></a>`;
-const HELP_PDF_LINKS_HTML = `<a class="card help-pdf" href="handbuch.pdf" target="_blank" rel="noopener"><span class="si">📘</span><span class="grow"><b>` +
-  `Handbuch als PDF</b><span class="muted small">Bedienung der App, jede Seite mit Bildern</span></span>` +
-    `<span class="chev">›</span></a>
-        <a class="card help-pdf" href="einrichtung.pdf" target="_blank" rel="noopener"><span class="si">🛠</span><span class="grow"><b>Installation und Einrichtung als PDF</b>` +
-          `<span class="muted small">Systemanforderungen, Installation, Drucker, Zugriff von unterwegs, Gäste</span></span><span class="chev">›</span></a>
-        <a class="card help-pdf" href="vorstellung.pdf" target="_blank" rel="noopener"><span class="si">✨</span><span class="grow"><b>Layerholm vorgestellt</b>` +
-          `<span class="muted small">kurz, mit Bildern, zum Weitergeben</span></span><span class="chev">›</span></a>`;
+/** Link to one of the shipped PDFs. @param {string[]} pdf entry of MORE_PDFS @returns {string} */
+const helpPdfHtml = ([file, icon, title, sub]) => `<a class="card help-pdf" href="${file}" target="_blank" rel="noopener"><span class="si">${iconHtml(icon)}</span>` +
+  `<span class="grow"><b>${title} als PDF</b><span class="muted small">${sub}</span></span><span class="chev">›</span></a>`;
 const HELP_REPORT_HTML = `<div class="menu-group-title">Etwas klappt nicht? Idee?</div>
-        <div class="btn-row" data-css="flex-wrap:wrap"><button type="button" class="btn" data-report="bug">🐞 Fehler melden</button>` +
-          `<button type="button" class="btn" data-report="diagnosis">🩺 Drucker-Problem</button>` +
-          `<button type="button" class="btn" data-report="wish">💡 Wunsch äußern</button></div>`;
+        <div class="btn-row" data-css="flex-wrap:wrap" data-jump="report"><button type="button" class="btn" data-report="bug">${iconHtml('bug')} Fehler melden</button>` +
+          `<button type="button" class="btn" data-report="diagnosis">${iconHtml('status')} Drucker-Problem</button>` +
+          `<button type="button" class="btn" data-report="wish">${iconHtml('bulb')} Wunsch äußern</button></div>`;
 
 /**
  * Category chips above the frequent questions.
@@ -345,14 +348,14 @@ function helpFaqGroupsHtml(index, categories) {
 function helpOverviewHtml(page) {
   const index = helpBuildIndex();
   const currentTopic = page.topicId && index.topics.find((x) => x.id === page.topicId);
-  return `${currentTopic ? `<div class="menu-group-title">Zu dieser Seite</div>${helpTopicHtml(currentTopic, true)}` : ''}${HELP_QUICKSTART_HTML}
+  return `${currentTopic ? `<div class="menu-group-title">Zu dieser Seite</div>${helpTopicHtml(currentTopic, true)}` : ''}${helpPdfHtml(MORE_PDFS[0])}
   ${feat('report_issue') ? HELP_REPORT_HTML : ''}
   <div class="menu-group-title">Häufige Fragen</div>
         ${helpCategoryChipsHtml(page.categories)}
         ${helpFaqGroupsHtml(index, page.categories)}
         <div class="menu-group-title">Anleitung</div>
         ${index.topics.map((t) => helpTopicHtml(t)).join('')}
-        ${HELP_PDF_LINKS_HTML}`;
+        ${MORE_PDFS.slice(1).map(helpPdfHtml).join('')}`;
 }
 
 /**
@@ -363,7 +366,8 @@ function helpOverviewHtml(page) {
 function helpPageHitsHtml(pages) {
   if (!pages.length) return '';
   return `<div class="menu-group-title">Direkt zur Seite</div><div class="menu-grid">${pages.map((p) =>
-    `<a class="card menu-tile" href="${p.go}"><span class="mt-i">${p.icon}</span><b>${esc(p.title)}</b><span class="muted small">${esc(p.sub)}</span></a>`).join('')}</div>`;
+    `<a class="card menu-tile" href="${p.go}"><span class="mt-i">${iconHtml(p.icon)}</span>` +
+      `<b>${esc(p.title)}</b><span class="muted small">${esc(p.sub)}</span></a>`).join('')}</div>`;
 }
 
 /**
@@ -373,9 +377,13 @@ function helpPageHitsHtml(pages) {
  * @returns {string} HTML
  */
 function helpResultsHtml(result, query) {
+  const targets = helpTargetHitsHtml(result);
   const total = result.pages.length + result.faq.length + result.topics.length;
-  if (!total) return `<div class="empty">Nichts gefunden zu „${esc(query)}“.<br><span class="small">Probiere andere Wörter, z. B. „Rolle“, „Drucker“, „Preis“.</span></div>`;
-  return `${result.loose ? '<p class="muted small" data-css="margin:0 2px 8px">Nicht alle Wörter gefunden. Das passt am ehesten:</p>' : ''}${helpPageHitsHtml(result.pages)}
+  if (!total && !targets) return `<div class="empty">Nichts gefunden zu „${esc(query)}“.<br><span class="small">Probiere andere Wörter, z. B. „Rolle“, „Drucker“,
+    „Preis“.</span></div>`;
+  // the targets match every word, so the note about the loose search stands below them
+  return `${targets}${result.loose && total ? '<p class="muted small" data-css="margin:0 2px 8px">Nicht alle Wörter gefunden. Das passt am ehesten:</p>' : ''}${
+    helpPageHitsHtml(result.pages)}
         ${result.faq.length ? `<div class="menu-group-title">Fragen &amp; Antworten</div>${result.faq.map((f, i) => helpFaqHtml(f, i === 0)).join('')}` : ''}
         ${result.topics.length ? `<div class="menu-group-title">Anleitung</div>${result.topics.map((t, i) => helpTopicHtml(t, !result.faq.length && i === 0)).join('')}` : ''}`;
 }
@@ -391,9 +399,10 @@ function renderReport() {
   routerSetTitle('Problem melden');
   routerSetTopinfo('');
   view.innerHTML = `${HELP_REPORT_HTML}
-    <div class="card card-pad" data-css="margin-top:12px"><p class="small" data-css="margin:0">Die App zeigt dir einen fertigen Text mit Version, System und Druckermodell.
-      Du kopierst ihn, öffnest über den Link die Projektseite auf GitHub, fügst ihn dort ein und beschreibst, was passiert ist. Dafür brauchst du ein GitHub-Konto.</p>
-      <p class="small" data-css="margin:8px 0 0">Die Meldung ist öffentlich. Layerholm selbst sendet nichts. Adressen, Namen und Schlüssel stehen nicht im Text.</p>
+    <div class="card card-pad" data-guide data-css="margin-top:12px"><p class="small" data-css="margin:0">Die App zeigt dir einen fertigen Text mit Version,
+      System und Druckermodell. Du beschreibst darin, was passiert ist, und kannst Bilder dazunehmen. Das Fenster zeigt dir, wie du beides abschickst.
+      Für GitHub brauchst du ein kostenloses Konto.</p>
+      <p class="small" data-css="margin:8px 0 0">Meldungen auf GitHub sind öffentlich. Layerholm selbst sendet nichts. Adressen, Namen und Schlüssel stehen nicht im Text.</p>
       <p class="small" data-css="margin:8px 0 0">Zeigt ein Drucker falsche Werte, hilft eine Aufzeichnung: <a href="#settings?g=printer">Einstellungen › Drucker</a>,
       dort „Diagnose aufzeichnen“ (nur Admins).</p></div>`;
   helpWireReport(view);
@@ -416,7 +425,8 @@ function helpShowOverview(page) {
 /** Additionally: search the search text directly in the stock @param {HTMLElement} out @param {string} query @returns {void} */
 function helpAddStockSearchLink(out, query) {
   if (query.length < HELP_MIN_STOCK_QUERY) return;
-  out.insertAdjacentHTML('beforeend', `<a class="btn block" data-css="margin-top:12px" href="#stock" id="help-stock">🧵 Im Lager nach „${esc(query)}“ suchen</a>`);
+  out.insertAdjacentHTML('beforeend', `<a class="btn block" data-css="margin-top:12px" href="#stock" id="help-stock">${iconHtml('stock')} Im Lager nach „${
+    esc(query)}“ suchen</a>`);
   const link = $('#help-stock', out);
   if (!link) return;
   link.addEventListener('click', (e) => {
@@ -482,13 +492,16 @@ async function renderHelp(qs) {
   const initialQuery = (qs && qs.get('q')) || '';
   const topicId = legacyValue('helpTopic', (qs && qs.get('t')) || '');
   view.innerHTML = `<div class="help-search card card-pad">
-      <label class="help-q"><span aria-hidden="true">🔎</span><input type="search" id="help-q" aria-label="Hilfe durchsuchen" placeholder="Suchbegriff, z. B. Einheit tauschen"
+      <label class="help-q"><span aria-hidden="true">${
+        iconHtml('search')}</span><input type="search" id="help-q" aria-label="Hilfe durchsuchen" placeholder="Suchbegriff, z. B. Einheit tauschen"
       value="${esc(
         initialQuery)}" autocomplete="off" enterkeyhint="search"></label>
       <div class="muted small" id="help-hint">Sucht in häufigen Fragen, der Anleitung und allen Seiten der App.</div>
     </div>
-    <div id="help-out"></div>`;
-  const page = { input: inputEl('#help-q', view), out: $('#help-out', view), topicId, categories: [...new Set(HELP_DATA.faq.map((f) => helpName(f[0])))] };
+    <button type="button" class="btn block" id="tour-start" data-css="margin-bottom:12px">${iconHtml('compass')} Tour starten</button>
+    <div id="help-out" data-guide></div>`;
+  $('#tour-start', view).addEventListener('click', tourStart);
+  const page ={ input: inputEl('#help-q', view), out: $('#help-out', view), topicId, categories: [...new Set(HELP_DATA.faq.map((f) => helpName(f[0])))] };
   helpWireSearchInput(page);
   helpShow(page);
   helpAppendVersionLine();

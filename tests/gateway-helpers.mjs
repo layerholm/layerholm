@@ -66,7 +66,7 @@ export async function start(data, extra = {}, dir = GATEWAY, pick = freePort) {
     internal = extra.GATEWAY_SYNC_PORT ? Number(extra.GATEWAY_SYNC_PORT) : await pick();
     if (guests === internal) continue; // a freed port may be handed out again at once (Linux chain 24.12.2026)
     proc = gatewayProcess(data, dir, extra, guests, internal);
-    const line = `Gast-Pforte läuft: Gäste-Port ${guests}, interner Port ${internal}`;
+    const line = `läuft: Gäste-Port ${guests}, interner Port ${internal}`;
     ready = await lineOrBusy(proc, line);
     if (ready || !chosen || !/EADDRINUSE/.test(proc.log())) break;
     if (proc.p.exitCode === null) { proc.p.kill(); await new Promise((r) => proc.p.once('exit', r)); }

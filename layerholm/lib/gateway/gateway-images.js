@@ -45,14 +45,14 @@ export function createGatewayImages({ db, gateway, imagesOn, log = () => {} }) {
     try {
       const got = await p.connection.client.image(String(row.gateway_id), Math.min(IMAGE_MAX_BYTES, Number(row.size) + 1));
       const reason = imageCheck(got.buf, { type: String(row.type), size: Number(row.size), sha256: String(row.sha256) }, got.sha256);
-      if (reason) { reject(Number(row.id), reason); log(`Gast-Pforte: Foto ${row.gateway_id} abgelehnt (${reason})`); return; }
+      if (reason) { reject(Number(row.id), reason); log(`Gast-Zugang: Foto ${row.gateway_id} abgelehnt (${reason})`); return; }
       db.prepare("UPDATE wish_images SET bytes = ?, status = 'ok', reason = NULL WHERE id = ?").run(got.buf, row.id);
     } catch (e) {
       const text = e instanceof Error ? e.message : 'unknown';
       const n = Number(row.attempts) + 1;
       if (permanent(e) || n >= ATTEMPTS_MAX) {
-        reject(Number(row.id), permanent(e) ? 'Die Pforte hat das Foto nicht mehr.' : 'Das Foto ließ sich nicht holen.');
-        log(`Gast-Pforte: Foto ${row.gateway_id} aufgegeben (${text})`);
+        reject(Number(row.id), permanent(e) ? 'Der Gast-Zugang hat das Foto nicht mehr.' : 'Das Foto ließ sich nicht holen.');
+        log(`Gast-Zugang: Foto ${row.gateway_id} aufgegeben (${text})`);
         return;
       }
       if (!/nicht erreichbar/.test(text)) db.prepare('UPDATE wish_images SET attempts = ? WHERE id = ?').run(n, row.id);

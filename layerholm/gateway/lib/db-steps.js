@@ -78,7 +78,7 @@ export function stepsBack(file, known, { steps = STEPS, log = () => {} } = {}) {
     if (state <= target) return false;
     const undo = steps.filter((s) => s.version > target && s.version <= state).reverse();
     inTransaction(db, target, () => { for (const step of undo) step.back?.(db); });
-    log(`Datenbank der Pforte zurück auf Schema ${target}; die vorige Pforte kann sie wieder öffnen.`);
+    log(`Datenbank des Gast-Zugangs zurück auf Schema ${target}; der vorige Gast-Zugang kann sie wieder öffnen.`);
     return true;
   } finally { db.close(); }
 }

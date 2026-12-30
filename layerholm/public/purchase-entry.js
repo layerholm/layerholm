@@ -86,8 +86,8 @@ async function entryRunShopSearch(it, search) {
     } catch (e) {
       out.innerHTML = `<p class="warn-txt small" data-css="margin-top:10px">${esc(e.message || 'Suche fehlgeschlagen')}</p>`;
     }
-  }, '🔎 suche …');
-  go.textContent = '🔎 Noch einmal suchen';
+  }, 'suche …');
+  go.innerHTML = `${iconHtml('search')} Noch einmal suchen`;
 }
 /** Search more shops for an entry and adopt selected ones as additional links. @param {AppShopItem} it @returns {void} */
 function entryFindShops(it) {
@@ -98,7 +98,7 @@ function entryFindShops(it) {
     body: `<div class="form-grid">${formFieldHtml({ k: 'src', l: 'Herstellerlink oder ein Shop-Link', hint: 'optional', full: true }, it.url || '')}</div>
       <p class="muted small" data-css="margin:6px 0 8px">Mit Link sucht Layerholm dieses Produkt über die EAN, ohne Link nach Hersteller, Material und Farbe.
         Die Suche dauert 10–30 Sekunden.</p>
-      <button type="button" class="btn block" id="f-go">🔎 Suchen</button>
+      <button type="button" class="btn block" id="f-go">${iconHtml('search')} Suchen</button>
       <div id="f-out"></div>`,
     /**
      * Save selected shop results as links on the entry.
@@ -119,7 +119,7 @@ function entryFindShops(it) {
 /**
  * Fields of the window for a shopping/wish list entry (filament or other).
  * @param {boolean} spool Filament entry (otherwise accessory/other)
- * @returns {{ k: string, l: string, type?: string, list?: string, req?: boolean, full?: boolean, hint?: string, options?: Object<string, string> }[]}
+ * @returns {{ k: string, l: string, type?: string, list?: string, req?: boolean, full?: boolean, hint?: string, below?: boolean, options?: Object<string, string> }[]}
  *   Field specifications for formFieldHtml()
  */
 function entryFormFields(spool) {
@@ -134,22 +134,22 @@ function entryFormFields(spool) {
       { k: 'qty', l: 'Anzahl', type: 'number' },
     ];
   fields.push(
-    { k: 'url', l: 'Link zum Shop', full: true, hint: 'Layerholm holt den Preis (nicht bei Amazon)' },
-    { k: 'url2', l: 'Link 2 (anderer Shop)', full: true, hint: 'optional, Layerholm zeigt den günstigeren' },
+    { k: 'url', l: 'Link zum Shop', full: true, hint: 'Layerholm holt den Preis. Bei Amazon geht das nicht.', below: true },
+    { k: 'url2', l: 'Link 2 (anderer Shop)', full: true, hint: 'Freiwillig. Layerholm zeigt den günstigeren Preis.', below: true },
     ...(spool ? ENTRY_PACK_FIELDS : []),
-    { k: 'price', l: 'Dein Preis pro Stück (€)', type: 'money', hint: 'leer = Shop-Preis' },
-    { k: 'target_price', l: 'Wunschpreis (€)', type: 'money', hint: 'Hinweis, sobald darunter' },
+    { k: 'price', l: 'Dein Preis pro Stück (€)', type: 'money', hint: 'Leer: Es gilt der Preis aus dem Shop.', below: true },
+    { k: 'target_price', l: 'Wunschpreis (€)', type: 'money', hint: 'Du bekommst einen Hinweis, sobald der Preis darunter liegt.', below: true },
     { k: 'group_id', l: 'Projekt', type: 'select', options: { '': 'kein Projekt', ...Object.fromEntries(purchaseShopGroups.map((g) => [String(g.id), `📁 ${g.name}`])) } },
-    { k: 'prio', l: 'Wichtigkeit', type: 'select', options: PURCHASE_PRIO_OPTS, hint: 'im Projekt zählt die des Projekts' },
+    { k: 'prio', l: 'Wichtigkeit', type: 'select', options: PURCHASE_PRIO_OPTS, hint: 'Im Projekt zählt die Wichtigkeit des Projekts.', below: true },
     { k: 'notes', l: 'Notiz', type: 'textarea', full: true },
     { k: 'wish', l: 'Nur Wunschzettel (irgendwann, wenn der Preis stimmt)', type: 'checkbox', full: true },
-    ...(spool ? [{ k: 'refill', l: '♻ Refill (ohne eigene Spule)', type: 'checkbox', full: true }] : []),
+    ...(spool ? [{ k: 'refill', l: 'Refill (ohne eigene Spule)', type: 'checkbox', full: true }] : []),
   );
   return fields;
 }
 /** Fields for sets: spools per pack for link 1 and link 2 */
-const ENTRY_PACK_FIELDS = [{ k: 'pack_qty', l: 'Rollen im Set (Link 1)', type: 'number', hint: '1 = einzelne Rolle' },
-  { k: 'pack_qty2', l: 'Rollen im Set (Link 2)', type: 'number', hint: '1 = einzelne Rolle' }];
+const ENTRY_PACK_FIELDS = [{ k: 'pack_qty', l: 'Rollen im Set (Link 1)', type: 'number', hint: '1 bedeutet: einzelne Rolle.', below: true },
+  { k: 'pack_qty2', l: 'Rollen im Set (Link 2)', type: 'number', hint: '1 bedeutet: einzelne Rolle.', below: true }];
 /** Link field → pack field. A new link counts as one spool: the window shows it, and what it shows is what is saved. */
 const ENTRY_LINK_PACKS = { url: 'pack_qty', url2: 'pack_qty2' };
 /** A typed link puts its pack size back to 1 (the old link: to the old size), unless the user has typed a size. @returns {void} */

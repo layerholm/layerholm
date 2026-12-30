@@ -128,7 +128,8 @@ function storageFormHtml(s, admin) {
       <label class="field">Druckarchiv höchstens (MB, 0 = ohne Grenze)<input type="number" inputmode="numeric" min="0" name="storage_archive_max_mb" value="${esc(
         s.archive_max_mb)}"></label>
       <div class="field" data-css="justify-content:end"><div class="btn-row">${admin
-        ? '<button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" id="stor-clean">🧹 Jetzt aufräumen</button>' : ''}</div></div>
+        ? '<button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" id="stor-clean">' + iconHtml('broom') + ' Jetzt aufräumen</button>' :
+          ''}</div></div>
     </form>
     ${storageMoreSpaceHelp(s.platform)}`;
 }
@@ -196,7 +197,7 @@ function storageViewHtml(type, e) {
  * @returns {string} HTML
  */
 function storageRowHtml(type, e) {
-  const note = e.protected ? `<div class="small muted">🔒 ${esc(e.protected)}</div>`
+  const note = e.protected ? `<div class="small muted">${iconHtml('lock')} ${esc(e.protected)}</div>`
     : e.attached_to.map((t) => `<div class="small warn-txt">⚠ ${esc(t)}</div>`).join('');
   return `<label class="stor-row" data-days="${Math.floor((Date.now() - e.mtime) / STORAGE_DAY_MS)}" data-size="${e.size}">
     <input type="checkbox" value="${esc(e.id)}"${e.protected ? ' disabled' : ''}>
@@ -298,7 +299,8 @@ async function storageListLoad(list, type, label, after) {
       <input type="number" class="stor-age" min="0" inputmode="numeric" placeholder="Tage" data-css="width:6em"> Tage</label>
       <button class="btn small stor-alle" type="button">Angezeigte wählen</button><button class="btn small stor-none" type="button">Keine</button></div>
     <div class="stor-rows">${d.entries.map((e) => storageRowHtml(type, e)).join('')}</div>
-    <div class="stor-fuss"><span class="small stor-total"></span><button class="btn danger stor-delete" type="button" disabled>🗑 Ausgewählte löschen</button></div>`;
+    <div class="stor-fuss"><span class="small stor-total"></span><button class="btn danger stor-delete" type="button" disabled>${
+      iconHtml('trash')} Ausgewählte löschen</button></div>`;
   storageListWire(list, type, label, d.entries, after);
 }
 /**

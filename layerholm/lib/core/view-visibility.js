@@ -21,13 +21,23 @@ export const LENT_OUT = 'verliehen';
 /** Spool without the name of whom it is lent to (only `verliehen`). @param {Record<string, any>} spool @returns {Record<string, any>} */
 export const spoolForView = (spool) => (spool && spool.lent_to ? { ...spool, lent_to: LENT_OUT } : spool);
 
+/** Fields that name the account behind an entry (note slip, printer lock, repair, job slip); lib/util/name-fields.js lists the columns. */
+const ACCOUNT_KEYS = new Set(['notes_by', 'locked_by', 'created_by', 'done_by']);
+/** Note slip and printer lock carry the name as "by". */
+const SIGNED_KEYS = new Set(['memo', 'locked']);
+
 /**
- * JSON.stringify replacer for every answer to `Nur ansehen`: a borrower's name never leaves the server, whatever the route nests the spool in.
+ * JSON.stringify replacer for every answer to `Nur ansehen`: the name of a borrower or an account never leaves the server, whatever the route nests it in.
  * @param {string} key
  * @param {unknown} value
  * @returns {unknown}
  */
-export const hideForView = (key, value) => (key === 'lent_to' && value ? LENT_OUT : value);
+export function hideForView(key, value) {
+  if (!value) return value;
+  if (key === 'lent_to') return LENT_OUT;
+  if (ACCOUNT_KEYS.has(key)) return '';
+  return SIGNED_KEYS.has(key) && typeof value === 'object' ? { ...value, by: '' } : value;
+}
 
 /**
  * Amounts of purchases and expenses that `Nur ansehen` does not get, by the first part of the API path (owner's decision of 24.12.).
@@ -49,7 +59,7 @@ const PURCHASE_AMOUNTS = new Map([
 /** Fields that keep a part, by path and key: the price of a small part stays, what was paid for a purchase goes. @type {Record<string, Record<string, (value: any) => any>>} */
 const PARTLY = {
   parts: { bought: (list) => list.map((/** @type {Record<string, any>} */ { price: _paid, ...line }) => line) },
-  repairs: { note: (text) => (typeof text === 'string' ? text.replace(/ \(-?[\d.,]+\s*€\)(?=, im Zulauf$)/, '') : text) },
+  repairs: { user: () => '', note: (text) => (typeof text === 'string' ? text.replace(/ \(-?[\d.,]+\s*€\)(?=, (?:unterwegs|im Zulauf)$)/, '') : text) },
   review: { maint: ({ cost: _paid, ...rest }) => rest },
 };
 

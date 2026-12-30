@@ -29,7 +29,7 @@ const ASSIGNED_NUMBERS = 'invoice_numbers_issued';
 const COUNTER_SETTINGS = "key LIKE 'invoice_seq_%' OR key = 'customer_seq' OR key = 'installation_id'";
 // Tables the background writes to (printer polling, sensors, notifications, power measurement …): rows that
 // arise there by chance during the import are not sample data and must not be removed along with it
-const BACKGROUND = new Set([...HARDWARE, 'alert_state', 'printer_jobs', 'power_log', 'notify_queue', 'job_events', 'scale_log',
+const BACKGROUND = new Set([...HARDWARE, 'alert_state', 'printer_jobs', 'power_log', 'power_price_log', 'notify_queue', 'job_events', 'scale_log',
   'humidity_log', 'api_keys', 'webhooks', 'trash', 'ai_jobs', 'label_prints', 'printfile_archived', 'power_log_rev',
   // the sample data issues no invoice: one that appears during the import is a person's (lib/db/sample-marks.js)
   'invoices', 'payments', 'dunnings']);
@@ -112,7 +112,7 @@ async function seedSettings(api) {
 async function seedPrinters(api) {
   const printers = [];
   for (const [name, model, price] of DEMO_PRINTERS) {
-    const printer = await api('POST', 'printers', { name, price, purchase_date: day(DEMO_HISTORY_DAYS), notes: 'Beispiel, Attrappe ohne Verbindung' });
+    const printer = await api('POST', 'printers', { name, price, purchase_date: day(DEMO_HISTORY_DAYS) });
     // the table route knows no model: it is part of the connection data
     if (printer && printer.id) await api('PUT', 'printer/config', { id: printer.id, iface: DEMO_IFACES[model], model });
     printers.push(printer);

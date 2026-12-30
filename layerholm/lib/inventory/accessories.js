@@ -302,7 +302,7 @@ export function createAccessories({ db, HttpError, send, readBody, transaction }
   const stock = createAccessoriesStock({ db, HttpError });
   // same field check as the CRUD of the costs page (lib/db/tables.js cleanValue via TABLES.expenses)
   const { cleanValue } = createTablesAccess({ db });
-  const { linesFrom, lineNew } = stock;
+  const { lineNew } = stock;
 
   /**  /** Does expenses have the column part_id (small parts, lib/inventory/stock-workshop-tables.js)? @returns {boolean} */
   const withSmallParts = () => db.prepare('PRAGMA table_info(expenses)').all().some((c) => c.name === 'part_id');

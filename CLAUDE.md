@@ -13,7 +13,6 @@ The interface and its texts are German. Structure, code rules and checklists are
 - `docs/handbook.md`, `docs/setup.md`, `docs/introduction.md`: sources of the booklets. `booklets/` holds images and templates. `node tools/build-booklets.mjs --pdf` builds the PDFs
 - `scale/`: firmware and build guide of the scale
 - `homeassistant/` and `repository.yaml` (root): the Home Assistant add-on and the repository file for the address `https://github.com/layerholm/layerholm`
-- `docs/refactor.md`: the rebuild plan (state of the English names, decisions of the owner)
 
 Clone and release package have the same layout: the gateway lives in `layerholm/gateway/`, the Docker build runs in the folder `layerholm/`. Still check installation paths from **both** sources.
 
@@ -40,7 +39,7 @@ The state in `tools/code-state.json` may not rise.
 - Check installation paths from **both** sources: a fresh `git clone` and the release file. Follow the guide word for word.
 - What did not run on real devices is marked as untested, visibly, in the app, in the help and in the docs.
 - No tests against real printers, outlets or external services. Only stand-ins.
-- Language: what users see (interface, messages, help, handbook, setup, `INSTALLATION.md`, "What is new") is German; an English interface comes later. Everything under the surface is English: folders, files, identifiers, database, stored values, configuration, code comments, test names and developer docs (`docs/`, `CONTRIBUTING.md`, `docs/refactor.md`). The only German allowed is visible text. Write new things in English right away. Old names stay only as data in `legacy/` folders (aliases, migration, way back), see `docs/tests-and-checks.md`, section "German names" (owner 15.12.2026 and 21.12.2026).
+- Language: what users see (interface, messages, help, handbook, setup, `INSTALLATION.md`, "What is new") is German; an English interface comes later. Everything under the surface is English: folders, files, identifiers, database, stored values, configuration, code comments, test names and developer docs (`docs/`, `CONTRIBUTING.md`). The only German allowed is visible text. Write new things in English right away. Old names stay only as data in `legacy/` folders (aliases, migration, way back), see `docs/tests-and-checks.md`, section "German names" (owner 15.12.2026 and 21.12.2026).
 
 ## Git
 - Commits only as `densch-labs <360298322+densch-labs@users.noreply.github.com>`, never with a private address.

@@ -21,7 +21,6 @@ const ORIENTATION_MAX = 8;
 const IFD_ENTRIES_MAX = 64;
 const IFD_ENTRY_BYTES = 12;
 const TIFF_MAGIC = 42;
-const TIFF_BYTES = 26;
 const WEBP_DROP_FLAGS = 0x20 | 0x08 | 0x04 | 0x02;
 const WEBP_ANIMATION_FLAG = 0x02;
 const VP8_START_CODE = [0x9d, 0x01, 0x2a];
@@ -88,7 +87,7 @@ export function detectType(b) {
 function unsupported(b) {
   const heif = b.length >= RIFF_HEAD && b.toString('latin1', FOURCC, FORMAT_AT) === 'ftyp' && HEIF_BRAND.test(b.toString('latin1', FORMAT_AT, RIFF_HEAD));
   if (heif) {
-    return new ImageError('HEIC-Fotos nimmt die Pforte nicht an. Speichere das Foto als JPEG (iPhone: Einstellungen, Kamera, Formate, „Maximale Kompatibilität“) '
+    return new ImageError('HEIC-Fotos nimmt der Gast-Zugang nicht an. Speichere das Foto als JPEG (iPhone: Einstellungen, Kamera, Formate, „Maximale Kompatibilität“) '
       + 'oder wähle ein anderes.', 'heif');
   }
   return new ImageError('Erlaubt sind nur Fotos als JPEG, PNG oder WebP.', 'type');
@@ -261,7 +260,7 @@ function guestError(e) {
     return Object.assign(new ImageError('Das Foto hat zu viele Pixel (höchstens 6000 Pixel Kantenlänge und 24 Megapixel). Verkleinere es oder wähle eine kleinere Auflösung.',
       'dimensions'), { detail: e.message });
   }
-  if (/Animiert/.test(e.message)) return new ImageError('Animierte Bilder nimmt die Pforte nicht an.', 'animated');
+  if (/Animiert/.test(e.message)) return new ImageError('Animierte Bilder nimmt der Gast-Zugang nicht an.', 'animated');
   return Object.assign(new ImageError('Das Foto ist beschädigt oder keine gültige Bilddatei.', 'broken'), { detail: e.message });
 }
 

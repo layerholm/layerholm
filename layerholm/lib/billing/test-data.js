@@ -3,6 +3,7 @@
 // What a test invoice changes on an existing project is remembered (test_project_state) and put back when the test data is deleted.
 // Only database functions here: the app, the reports and lib/db/names-rollback.js (step back to an older version) use them.
 import { settingSet, settingDelete } from '../core/setting-save.js';
+import { tableExists } from '../util/util.js';
 
 /** Setting "test mode is on" (written only here, never by PUT settings). */
 export const TEST_SETTING = 'invoice_test';
@@ -20,13 +21,6 @@ const CUSTOMER_DIGITS = 4;
 /** Invoices of the test (subquery). */
 const TEST_INVOICES = 'SELECT id FROM invoices WHERE is_test = 1';
 
-/**
- * Does the table exist?
- * @param {import('../core/types.js').Db} db
- * @param {string} table
- * @returns {boolean}
- */
-const hasTable = (db, table) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
 /**
  * Does this database know test records at all (older databases do not)?
  * @param {import('../core/types.js').Db} db
@@ -170,7 +164,7 @@ export function realCustomerData(db) {
  * @param {import('../core/types.js').Db} db
  * @returns {number} without sample data
  */
-export const ownTestInvoices = (db) => (hasTable(db, 'invoices')
+export const ownTestInvoices = (db) => (tableExists(db, 'invoices')
   ? Number(db.prepare("SELECT COUNT(*) AS n FROM invoices WHERE is_test = 1 AND rowid NOT IN (SELECT rid FROM demo_rows WHERE tbl = 'invoices')").get()?.n) : 0);
 /**
  * Is this a test invoice (also cancellation, credit note)?
@@ -276,7 +270,7 @@ function testProjectIds(db) {
  */
 export function testCounts(db) {
   /** Rows of a test query; 0 without the table. @param {string} table @param {string} sql @returns {number} */
-  const count = (table, sql) => (hasTable(db, table) ? Number(db.prepare(sql).get()?.n) : 0);
+  const count = (table, sql) => (tableExists(db, table) ? Number(db.prepare(sql).get()?.n) : 0);
   return {
     invoices: count('invoices', "SELECT COUNT(*) AS n FROM invoices WHERE is_test = 1 AND type = 'invoice'"),
     corrections: count('invoices', "SELECT COUNT(*) AS n FROM invoices WHERE is_test = 1 AND type <> 'invoice'"),
@@ -291,7 +285,7 @@ export function testCounts(db) {
  * @returns {boolean}
  */
 export function hasTestData(db) {
-  if (!hasTable(db, 'invoices') || !hasMarker(db, 'invoices') || !hasMarker(db, 'customers')) return false;
+  if (!tableExists(db, 'invoices') || !hasMarker(db, 'invoices') || !hasMarker(db, 'customers')) return false;
   return testActive(db) || Object.values(testCounts(db)).some((n) => n > 0);
 }
 
@@ -301,7 +295,7 @@ export function hasTestData(db) {
  * @returns {void}
  */
 function cleanTrash(db) {
-  if (!hasTable(db, 'trash')) return;
+  if (!tableExists(db, 'trash')) return;
   for (const entry of db.prepare("SELECT id, data FROM trash WHERE kind IN ('customers', 'projects')").all()) {
     const data = JSON.parse(String(entry.data));
     if ((data.rows?.customers || []).some((/** @type {any} */ c) => c.is_test)) { db.prepare('DELETE FROM trash WHERE id = ?').run(entry.id); continue; }
@@ -329,7 +323,7 @@ export function purgeTestData(db) {
 function purgeRecords(db) {
   const deleted = testCounts(db);
   for (const id of testProjectIds(db)) revertProject(db, id);
-  if (hasTable(db, 'dunnings')) db.exec(`DELETE FROM dunnings WHERE invoice_id IN (${TEST_INVOICES})`);
+  if (tableExists(db, 'dunnings')) db.exec(`DELETE FROM dunnings WHERE invoice_id IN (${TEST_INVOICES})`);
   db.exec(`DELETE FROM payments WHERE invoice_id IN (${TEST_INVOICES});
     DELETE FROM invoices WHERE is_test = 1;
     DELETE FROM invoice_numbers_issued WHERE no LIKE '${TEST_PREFIX}%';
@@ -348,7 +342,7 @@ function purgeRecords(db) {
  * @returns {{ goesOn: boolean, history: any[], cleared: boolean }}
  */
 export function testBeforeRestore(db) {
-  if (!hasTable(db, 'invoices') || !hasMarker(db, 'invoices')) return { goesOn: false, history: [], cleared: false };
+  if (!tableExists(db, 'invoices') || !hasMarker(db, 'invoices')) return { goesOn: false, history: [], cleared: false };
   const goesOn = testActive(db) && !hasRealReceipts(db);
   const history = goesOn ? db.prepare('SELECT * FROM test_project_state').all() : [];
   const cleared = !goesOn && hasTestData(db);
@@ -384,7 +378,7 @@ function testContinue(db, history) {
 export function testAfterRestore(db, before) {
   if (!before) return false;
   if (before.goesOn) { testContinue(db, before.history); return false; }
-  const left = hasTestData(db) || (hasTable(db, 'test_project_state') && testProjectIds(db).length > 0);
+  const left = hasTestData(db) || (tableExists(db, 'test_project_state') && testProjectIds(db).length > 0);
   if (left) purgeRecords(db);
   return before.cleared || left;
 }

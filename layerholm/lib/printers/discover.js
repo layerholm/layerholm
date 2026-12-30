@@ -169,7 +169,7 @@ export function discoverBambu(ms = LISTS_DEFAULT_MS) {
  * @param {string} ip IPv4 address
  * @returns {boolean} true for private IPv4 addresses (10.x, 172.16–31.x, 192.168.x)
  */
-const isPrivateIp = (ip) => /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
+export const isPrivateIp = (ip) => /^10\./.test(ip) || /^192\.168\./.test(ip) || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
 
 /**
  * Own private networks (/24), at most two, Docker bridge last.

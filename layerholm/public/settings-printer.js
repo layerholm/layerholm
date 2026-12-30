@@ -2,7 +2,7 @@
 /* Layerholm – Settings › Printer: printer cards collapsed from two printers on (name, type, connection status; state
    remembered as with the groups), in each card the AMS/mounts of this printer with serial number, purchase receipt and
    “Report defect”. AMS units that belong to no displayed printer appear below the cards.
-   Provides: prnSetCardsHtml, prnSetWire, prnSetRememberOpen, prnSetOpenSection,
+   Provides: prnSetSaveLabel, prnSetCardsHtml, prnSetWire, prnSetRememberOpen, prnSetOpenSection,
    prnSetAmsListHtml, prnSetEditAmsUnit, prnSetTestCamera (settings-events.js); per printer also the “installed hotends” section
    Depends on: basics.js (store, esc, $$), purchase-receipt.js (purchaseReceiptSerialHtml, purchaseReceiptSummaryHtml), repair.js (repButtonHtml),
    printer-drawings.js (DRAWING_MODELS, DRAWING_IFACES); at runtime settings.js (settingsPrinterCardHtml, settingsAmsUnitFormHtml),
@@ -63,8 +63,10 @@ function prnSetTypeText(p) {
  */
 function prnSetAmsRowHtml(u) {
   const rep = repButtonHtml('ams', u.id);
+  const printers = printersShown(state.printers), p = printers.find((x) => x.id === u.printer_id) || (u.printer_id == null && printers.length === 1 ? printers[0] : undefined);
   return `<div class="item" data-jump="ams-${u.id}"><span class="grow"><b>${esc(u.name)}</b><div class="line2">${esc(u.type)} · ${u.slots} ${u.slots === 1 ? 'Fach'
-    : 'Fächer'} ${purchaseReceiptSerialHtml(u.serial)}</div>${purchaseReceiptSummaryHtml('ams', u.id, true)}${rep ? `<div data-css="margin-top:4px">${rep}</div>` : ''}</span>
+    : 'Fächer'} ${purchaseReceiptSerialHtml(u.serial)}</div>${prnSetMisfitRowHtml(u, p)}${purchaseReceiptSummaryHtml('ams', u.id, true)}${rep
+    ? `<div data-css="margin-top:4px">${rep}</div>` : ''}</span>
     <button type="button" class="icon-btn" data-uedit="${u.id}" aria-label="Bearbeiten">${ICON.edit}</button></div>`;
 }
 /**
@@ -95,29 +97,56 @@ function prnSetHotendsOf(hotends, p, count) {
   return hotends.filter((h) => h.status === 'installed' && (h.printer_id === p.id || (h.printer_id == null && count === 1)))
     .sort((a, b) => slot(a) - slot(b) || a.id - b.id);
 }
+/** Size, flow and kind of a hotend. @type {(h: AppHotend) => string} */
+const prnSetHotendKind = (h) => [h.size ? `${String(h.size).replace('.', ',')} mm` : '', /high/i.test(h.flow || '') ? 'High Flow' : '', h.nozzle_type || '']
+  .filter(Boolean).join(' · ');
 /**
  * One row “Installed hotends”: slot, name, size/flow/kind, serial number, edit.
  * @param {AppHotend} h
  * @returns {string} HTML
  */
 function prnSetHotendRowHtml(h) {
-  const kind = [h.size ? `${String(h.size).replace('.', ',')} mm` : '', /high/i.test(h.flow || '') ? 'High Flow' : '', h.nozzle_type || ''].filter(Boolean).join(' · ');
+  const kind = prnSetHotendKind(h);
   const slot = nozzlesHotendSlot(h);
   return `<div class="item"><span class="grow">${slot ? `<span class="muted small">${esc(slot)}</span><br>` : ''}<b>${esc(h.name)}</b>
     <div class="line2">${esc(kind)}${h.serial ? ` · SN ${esc(h.serial)}` : ''}</div>${nozzlesSwapButtonHtml(h)}</span>
     <button type="button" class="icon-btn" data-hedit="${h.id}" aria-label="Hotend bearbeiten">${ICON.edit}</button></div>`;
 }
 /**
- * Section “Installed hotends” of a printer card (collapsed like the AMS); stock and usage are under Stock › Hotends.
+ * Nozzles in stock that are assigned to this printer, identical ones counted, by size.
+ * @param {AppHotend[]} hotends all hotends
+ * @param {PrinterConfig} p
+ * @returns {{ h: AppHotend, count: number }[]}
+ */
+function prnSetStockOf(hotends, p) {
+  const groups = new Map();
+  const own = hotends.filter((h) => h.status === 'stock' && h.printer_id === p.id)
+    .sort((a, b) => (a.size ?? 99) - (b.size ?? 99) || String(a.name).localeCompare(String(b.name)) || a.id - b.id);
+  for (const h of own) {
+    const key = [h.name, h.size, h.nozzle_type, h.flow].join('\u0001');
+    if (groups.has(key)) groups.get(key).count++; else groups.set(key, { h, count: 1 });
+  }
+  return [...groups.values()];
+}
+/** The stock of this printer below the installed ones. @param {{ h: AppHotend, count: number }[]} stock @returns {string} HTML */
+function prnSetStockHtml(stock) {
+  if (!stock.length) return '';
+  const rows = stock.map(({ h, count }) => `<div class="item"><span class="grow"><b>${esc(h.name)}</b><div class="line2">${esc(prnSetHotendKind(h))}</div></span>
+    <span class="muted small">${count} Stück</span></div>`);
+  return `<p class="muted small" data-css="margin:8px 2px 4px">Im Lager für diesen Drucker</p><div class="card" data-hstock>${rows.join('')}</div>`;
+}
+/**
+ * Section “Installed hotends” of a printer card (collapsed like the AMS), with its nozzles in stock; usage is under Stock › Hotends.
  * @param {AppHotend[]} own installed hotends of this printer
+ * @param {{ h: AppHotend, count: number }[]} [stock] nozzles in stock for this printer
  * @returns {string} HTML
  */
-function prnSetHotendListHtml(own) {
+function prnSetHotendListHtml(own, stock = []) {
   const content = own.length ? `<div class="card">${own.map(prnSetHotendRowHtml).join('')}</div>`
     : '<p class="muted small" data-css="margin:0 2px 6px">Noch keins als „verbaut“ bei diesem Drucker eingetragen.</p>';
   return `<details class="prn-ams sub-fold"${own.length ? '' : ' open'}><summary class="section-title"><span>Verbaute Hotends</span><span class="sub-count">${
-    own.length}</span><span class="chev">›</span></summary>${content}
-    ${routeOff('nozzles') ? '' : '<p class="small" data-css="margin:0 2px 8px"><a data-tap href="#nozzles">Alle Hotends und Düsen unter Lager › Hotends</a></p>'}</details>`;
+    own.length}</span><span class="chev">›</span></summary>${content}${prnSetStockHtml(stock)}
+    ${routeOff('nozzles') ? '' : '<p class="small" data-css="margin:0 2px 8px"><a data-tap href="#nozzles">Alle unter Lager › Düsen & Hotends</a></p>'}</details>`;
 }
 /**
  * Name of the multicolor unit for the printer's model (AMS for Bambu, CFS for the K2, otherwise neutral).
@@ -152,14 +181,25 @@ function prnSetCardsHtml(printers, units, hotends = []) {
   const fold = shown.length >= PRN_SET_FOLD_FROM;
   const cards = shown.map((p) => {
     const own = units.filter((u) => prnSetUnitPrinter(u, mainId) === p.id);
-    const hot = feat('hotends') ? prnSetHotendListHtml(prnSetHotendsOf(hotends, p, shown.length)) : '';
-    const card = settingsPrinterCardHtml(p, prnSetAmsListHtml(own, p.id, `${prnSetMulticolorName(p)} / Halterungen dieses Druckers`) + hot);
+    const hot = feat('hotends') ? prnSetHotendListHtml(prnSetHotendsOf(hotends, p, shown.length), prnSetStockOf(hotends, p)) : '';
+    const card = settingsPrinterCardHtml(p, psenseButtonHtml(p.id) + prnSetAmsListHtml(own, p.id, `${prnSetMulticolorName(p)} / Halterungen dieses Druckers`) + hot);
     return fold ? `<details class="card prn-fold" data-prnfold="${p.id}"${prnSetOpen[p.id] ? ' open' : ''}>${prnSetFoldHeadHtml(p, own)}${card}</details>` : card;
   }).join('');
   const shownIds = new Set(shown.map((p) => p.id));
   const rest = units.filter((u) => !shownIds.has(prnSetUnitPrinter(u, mainId)));
   return cards + (rest.length || !shown.length ? prnSetAmsListHtml(rest, null, shown.length ? terms('Mehrfarb-Einheiten') + ' / Halterungen ohne Drucker in Betrieb' :
   terms('Mehrfarb-Einheiten') + ' / Halterungen') : '');
+}
+/**
+ * The button below the cards, only while no list above shows its own: a list without units is open with its button, the others are folded away.
+ * @param {PrinterConfig[]} printers
+ * @param {AmsUnit[]} units
+ * @returns {string} HTML
+ */
+function prnSetAddUnitHtml(printers, units) {
+  const shown = prnSetShown(printers), mainId = prnSetMainId(printers);
+  const open = shown.length < PRN_SET_FOLD_FROM && (!shown.length || shown.some((p) => !units.some((u) => prnSetUnitPrinter(u, mainId) === p.id)));
+  return open ? '' : `<button type="button" class="btn" data-uadd="">+ ${terms('Mehrfarb-Einheit')} / Halterung anlegen</button>`;
 }
 /**
  * Remembers that a printer card should be open (e.g. just created).
@@ -179,6 +219,16 @@ function prnSetOpenSection(form) {
   const d = form.closest('details.prn-fold');
   if (d instanceof HTMLDetailsElement) d.open = true;
 }
+/** The save button of a printer card says "connect" only where saving also connects: with an address and "mitlesen". */
+const prnSetSaveLabel = (ip, live) => (String(ip || '').trim() && live ? 'Speichern & verbinden' : 'Speichern');
+/** Keep the save button of every printer card in step with its address and tick. @returns {void} */
+function prnSetWireSaveLabels() {
+  /** @type {HTMLButtonElement[]} */ ($$('[data-psave]', view)).forEach((button) => {
+    const form = button.form;
+    const fields = /** @type {any} */ (form.elements);
+    form.addEventListener('input', () => { button.textContent = prnSetSaveLabel(fields.ip.value, fields.enabled.checked); });
+  });
+}
 /**
  * Wires up expand/collapse (remembered), create/edit AMS and “Report defect”.
  * @param {PrinterConfig[]} printers
@@ -191,10 +241,17 @@ function prnSetWire(printers, units) {
   }));
   const activePrinters = printers.filter((p) => p.active);
   $$('[data-uadd]', view).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(b.dataset.uadd ? { printer_id: Number(b.dataset.uadd) } : {},
-    activePrinters)));
-  $$('[data-uedit]', view).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(units.find((x) => x.id === Number(b.dataset.uedit)), activePrinters)));
+    activePrinters, units)));
+  $$('[data-uedit]', view).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(units.find((x) => x.id === Number(b.dataset.uedit)),
+    activePrinters, units)));
+  $$('[data-udel]', view).forEach((b) => b.addEventListener('click', () => {
+    const unit = units.find((x) => x.id === Number(b.dataset.udel));
+    if (unit) withBusy(/** @type {HTMLButtonElement} */ (b), () => prnSetDeleteUnit(unit));
+  }));
+  prnSetWireSaveLabels();
   repWireButtons(view, renderSettings);
   nozzlesWireSwap(view, renderSettings);
+  psenseWireSettings(); // sensors from Home Assistant (printer-sensors.js)
   $$('[data-hedit]', view).forEach((b) => b.addEventListener('click', async () => {
     const h = (await api('GET', 'hotends')).find((/** @type {AppHotend} */ x) => x.id === Number(b.dataset.hedit));
     if (h) formEditRecord('hotends', h, renderSettings);
@@ -203,6 +260,51 @@ function prnSetWire(printers, units) {
 const PRN_SET_UNIT_TYPES = ['AMS 2 Pro', 'AMS HT', 'AMS', 'AMS + Sunlu Heater', 'AMS Lite', 'AMS Lite + Sunlu Heater', 'AMS 3H', 'AMS 3P', 
   'CFS', 'MMU', 'Toolchanger', 'Extern'];
 const PRN_SET_UNIT_DEFAULT_SLOTS = 4;
+/** The large AMS of a type name, undefined for every other unit. @param {string|undefined} type */
+const prnSetLargeType = (type) => Object.values(TERMS_LARGE_UNITS).find((l) => l.type === type);
+/** Does a unit of this type fit the printer? Only the large AMS depend on the model; an unknown model takes both. */
+function prnSetUnitFits(type, p) {
+  const fits = termsLargeUnitOf(p?.model);
+  return !prnSetLargeType(type) || fits === undefined || fits?.type === type;
+}
+/**
+ * Types to choose for a unit on a printer: a large AMS only where it fits and only one per printer. A stored type stays.
+ * @param {Partial<AmsUnit>} u
+ * @param {PrinterConfig|undefined} p the chosen printer
+ * @param {AmsUnit[]} units all units
+ * @returns {string[]}
+ */
+function prnSetUnitTypes(u, p, units) {
+  const taken = units.some((x) => x.id !== u.id && (x.printer_id ?? p?.id) === p?.id && prnSetLargeType(x.type));
+  return PRN_SET_UNIT_TYPES.filter((t) => t === u.type || !prnSetLargeType(t) || (!taken && prnSetUnitFits(t, p)));
+}
+/** Note for a unit that does not fit the model of its printer. @returns {string} HTML */
+const prnSetMisfitHtml = (type, p) => (prnSetUnitFits(type, p) ? '' : '<span class="warn-txt small" data-misfit>Passt nicht zum Modell dieses Druckers.</span>');
+/** The same note in the list, with the button that removes the unit. @param {AmsUnit} u @param {PrinterConfig|undefined} p @returns {string} HTML */
+const prnSetMisfitRowHtml = (u, p) => (prnSetUnitFits(u.type, p) ? '' : `<div data-css="margin-top:4px">${prnSetMisfitHtml(u.type, p)}
+  <button type="button" class="btn sm danger" data-udel="${u.id}">Löschen …</button></div>`);
+/** Ask, then move a unit to the trash and redraw the settings. @param {Partial<AmsUnit>} u @returns {Promise<boolean>} false = kept */
+async function prnSetDeleteUnit(u) {
+  if (!confirm(`„${u.name}“ löschen? Er liegt 30 Tage im Papierkorb.`)) return false;
+  await api('DELETE', `ams_units/${u.id}`);
+  toast('Gelöscht');
+  await loadSuggest();
+  renderSettings();
+  return true;
+}
+/** The open dialog after a change of type or printer: choice, note and, for a new unit, the slots of a large AMS. */
+function prnSetUnitDialogRefresh(u, printers, units, changed) {
+  const select = /** @type {HTMLSelectElement} */ ($('#modal select[name="type"]'));
+  if (!select) return;
+  const chosen = /** @type {HTMLSelectElement|null} */ ($('#modal select[name="printer_id"]'));
+  const p = printers.find((x) => x.id === Number(chosen?.value)) || printers[0];
+  const types = prnSetUnitTypes(u, p, units), type = types.includes(select.value) ? select.value : types[0];
+  select.innerHTML = types.map((t) => `<option${t === type ? ' selected' : ''}>${t}</option>`).join('');
+  const hint = $('#modal [data-typhinweis]');
+  if (hint) hint.innerHTML = [settingsUnitHintHtml(type), prnSetMisfitHtml(type, p)].filter(Boolean).join(' ');
+  const slots = /** @type {HTMLInputElement|null} */ ($('#modal input[name="slots"]'));
+  if (slots && !u.id && changed === 'type') slots.value = String(prnSetLargeType(type)?.slots ?? PRN_SET_UNIT_DEFAULT_SLOTS);
+}
 /** Store an AMS or holder: a new one as a whole, a saved one with what was changed. @returns {Promise<boolean>} false = stay in the window */
 async function prnSetSendAmsUnit(u, d, form) {
   /** The printer as a number. @param {Object<string, any>} x @returns {Object<string, any>} */
@@ -228,36 +330,31 @@ function prnSetUnitPrinters(u, activePrinters) {
  * @param {PrinterConfig[]} activePrinters printers in operation
  * @returns {void}
  */
-function prnSetEditAmsUnit(u, activePrinters) {
-  const isNew = !u.id;
+function prnSetEditAmsUnit(u, activePrinters, units) {
+  const isNew = !u.id, printers = prnSetUnitPrinters(u, activePrinters);
   formOpenModal({ title: isNew ? terms('Neue Mehrfarb-Einheit') + ' / Halterung' : u.name,
-    body: settingsAmsUnitFormHtml(u, prnSetUnitPrinters(u, activePrinters), PRN_SET_UNIT_TYPES, PRN_SET_UNIT_DEFAULT_SLOTS),
+    body: settingsAmsUnitFormHtml(u, printers, PRN_SET_UNIT_TYPES, PRN_SET_UNIT_DEFAULT_SLOTS),
     /** Create or change an AMS or holder and redraw the settings. @returns {Promise<false|void>} */
     async onSubmit(d, form) {
       if (!(await prnSetSendAmsUnit(u, d, form))) return false;
       toast('Gespeichert'); await loadSuggest(); renderSettings();
     },
-    onDelete: isNew ? null : async () => {
-      if (!confirm(`„${u.name}“ löschen? Er liegt 30 Tage im Papierkorb.`)) return false;
-      await api('DELETE', `ams_units/${u.id}`);
-      toast('Gelöscht');
-      await loadSuggest();
-      renderSettings();
-      return true;
-    },
+    onDelete: isNew ? null : () => prnSetDeleteUnit(u),
   });
-  prnSetWireAmsUnitModal(u);
+  prnSetWireAmsUnitModal(u, printers, units);
 }
 /**
- * Listeners in the open unit dialog: a type change updates the unverified hint, the purchase receipt opens its own dialog.
+ * Listeners in the open unit dialog: type and printer decide choice and hints, the purchase receipt opens its own dialog.
  * @param {Partial<AmsUnit>} u
+ * @param {PrinterConfig[]} printers printers to choose from
+ * @param {AmsUnit[]} units all units
  * @returns {void}
  */
-function prnSetWireAmsUnitModal(u) {
-  $('#modal select[name="type"]')?.addEventListener('change', (ev) => {
-    const hint = $('#modal [data-typhinweis]');
-    if (hint) hint.innerHTML = settingsUnitHintHtml(/** @type {HTMLSelectElement} */ (ev.target).value);
-  });
+function prnSetWireAmsUnitModal(u, printers, units) {
+  for (const name of ['type', 'printer_id']) {
+    $(`#modal select[name="${name}"]`)?.addEventListener('change', () => prnSetUnitDialogRefresh(u, printers, units, name));
+  }
+  prnSetUnitDialogRefresh(u, printers, units);
   // the purchase receipt opens its own dialog – close that one first (otherwise it overwrites the open one)
   $('#modal [data-amskb]')?.addEventListener('click', () => {
     formModal.close();
@@ -296,7 +393,7 @@ async function prnSetCameraResultHtml(id) {
  */
 function prnSetLiveOnlyHtml(info) {
   const link = /^http:\/\/[^\s"'<>]+$/.test(info.live_url || '')
-    ? `<a class="btn" href="${esc(info.live_url)}" target="_blank" rel="noopener noreferrer">📺 Live-Bild öffnen</a>` : '';
+    ? `<a class="btn" href="${esc(info.live_url)}" target="_blank" rel="noopener noreferrer">${iconHtml('wall')} Live-Bild öffnen</a>` : '';
   const row = link ? `<div class="btn-row" data-css="margin-top:6px">${link}</div>` : '';
   return `<div class="notice info stack" data-css="margin-top:8px;cursor:default"><div>${esc(info.error || '')}</div>${row}</div>`;
 }

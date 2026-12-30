@@ -7,7 +7,7 @@
 const CACHE = 'lh-offline-v2';
 // Only these read-only endpoints are cached (allowlist) – never users, log, notification,
 // printer or Home Assistant configuration, backups or exports. Pages/scripts of the app (without /api/) always.
-const ALLOW = new RegExp('^/api/(spools|locations|sorts|suggest|settings|ams_units|spool_tare|printer/list|emptyspools|shopping|prints|projects|parts'
+const ALLOW = new RegExp('^/api/(spools|locations|own_kinds|sorts|suggest|settings|ams_units|spool_tare|printer/list|emptyspools|shopping|prints|projects|parts'
   + '|planned|queue/fit|incoming|purchases|expenses|maintenance|calib|forecast|version|changelog|auth/state|stockplus/|printplus/|sales/board'
   + '|sales/calendar|wishes)(/|\\?|$)');
 /** Never cache large files (videos, models, backups, exports). */

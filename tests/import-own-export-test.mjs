@@ -37,6 +37,18 @@ async function ownExports() {
   ok(fresh.notes.some((n) => /zählt ihr Preis doppelt/.test(n) && /schon in deinem Lager/.test(n)), `Lagerzeile: die Vorschau sagt, was doppelt zählt (${fresh.notes})`);
 }
 
+/** The printer of a cost survives export and import: the export names it, the import finds it by name. */
+async function costPrinter() {
+  db("INSERT INTO printers (name, active) VALUES ('Bench', 1)");
+  db("INSERT INTO expenses (date, category, description, price, printer_id) SELECT '2026-04-04', 'Filament', 'Belt', 7.5, id FROM printers WHERE name = 'Bench'");
+  const out = await csv('costs');
+  ok(/;Drucker;/.test(out.split('\r\n')[0]) && /;Bench;/.test(out), 'the cost export names the printer');
+  db("DELETE FROM expenses WHERE description = 'Belt'");
+  await load('costs', out);
+  const back = db("SELECT p.name FROM expenses e JOIN printers p ON p.id = e.printer_id WHERE e.description = 'Belt'");
+  ok(back.length === 1 && back[0].name === 'Bench', `after the import the cost belongs to its printer again (${JSON.stringify(back)})`);
+}
+
 /** Files of the ZIP that are not refused. @param {Record<string, Buffer>} files @returns {Promise<string[]>} */
 async function acceptedFiles(files) {
   const read = [];
@@ -109,6 +121,7 @@ async function germanTexts() {
 try {
   await call('POST', 'auth/setup', { name: 'chef', password: crypto.randomBytes(9).toString('hex') });
   await ownExports();
+  await costPrinter();
   await undo();
   await germanTexts();
   await zipTables();

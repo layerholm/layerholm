@@ -122,7 +122,7 @@ async function accounts() {
   const known = await guests();
   ok(known.find((g) => g.name === 'Bob')?.state === 'active', 'Bobs Konto gilt als angelegt');
   ok(!known.some((g) => g.name === 'Cara'), 'Caras selbst gelöschtes Konto ist in der App weg');
-  ok(count('ein Gast hat sein Konto in der Pforte gelöscht') === 1, 'Die Löschung steht einmal im Protokoll');
+  ok(count('ein Gast hat sein Konto im Gast-Zugang gelöscht') === 1, 'Die Löschung steht einmal im Protokoll');
   ok(count('Virus in einem Gast-Upload:') === 1, 'Der doppelt zugestellte Virusfund steht einmal im Protokoll');
   return { anna, ref, id: vase.id };
 }
@@ -171,8 +171,8 @@ async function broken(anna, mode, title, reason) {
 
 /** Broken answers and a lost acknowledgement. */
 async function faults({ anna }) {
-  await broken(anna, 'cut', 'Schale', /^Die Antwort der Pforte brach mitten in der Übertragung ab/);
-  await broken(anna, 'page', 'Teller', /^Antwort der Pforte ungültig/);
+  await broken(anna, 'cut', 'Schale', /^Die Antwort des Gast-Zugangs brach mitten in der Übertragung ab/);
+  await broken(anna, 'page', 'Teller', /^Antwort des Gast-Zugangs ungültig/);
   line.mode = 'lose';
   await guest('POST', '/api/wishes', { title: 'Tasse' }, anna.cookie);
   ok(await until(async () => line.lost >= 1 && !!(await appWish('Tasse'))), 'Die Antwort auf die Bestätigung geht verloren');
@@ -185,7 +185,7 @@ async function faults({ anna }) {
 async function lostCommand() {
   line.mode = 'lose-command';
   const r = await call('POST', 'gateway/guests', { name: 'Dora', permanent: true });
-  const lost = /^Die Pforte hat den Befehl nicht angenommen: Pforte .* nicht erreichbar/;
+  const lost = /^Der Gast-Zugang hat den Befehl nicht angenommen: Adresse .* nicht erreichbar/;
   ok(r.status === 502 && lost.test(r.body.error), `Verlorene Antwort auf die Einladung (${r.status} ${r.body.error})`);
   ok(!(await guests()).some((g) => g.name === 'Dora'), 'Kein halber Gast bleibt zurück');
   line.mode = 'pass';

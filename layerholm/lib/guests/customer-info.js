@@ -101,18 +101,37 @@ function projectRows(db, table, ids) {
 /** Only the filled columns of a row (optional columns may not exist). @param {Record<string, any>} row @param {string[]} keys @returns {Record<string, any>} */
 const filled = (row, keys) => Object.fromEntries(keys.filter((k) => row[k] != null && row[k] !== '').map((k) => [k, row[k]]));
 
+/** Filled columns of a row under visible names (column → name). @param {Record<string, any>} row @param {Record<string, string>} names @returns {Record<string, any>} */
+export const visibleFields = (row, names) => Object.fromEntries(Object.entries(names)
+  .filter(([k]) => row[k] != null && row[k] !== '').map(([k, shown]) => [shown, row[k]]));
+/** Visible names of the two lists about project texts */
+const PROJECT_LISTS = { paid: 'Unkostenbeiträge', booked: 'Buchungsnotizen' };
+
 /**
- * Prints, queue entries and quote photos of the customer's projects, without internal calculation.
+ * Cost contributions to the projects and the notes on bookings of finished parts for them.
+ * @param {import('../core/types.js').Db} db
+ * @param {number[]} ids projects
+ * @returns {Record<string, object[]>}
+ */
+export function infoProjectTexts(db, ids) {
+  const paid = projectRows(db, 'overhead_contributions', ids).map((r) => visibleFields(r, { date: 'Datum', amount: 'Betrag', person: 'Name', note: 'Notiz' }));
+  const booked = projectRows(db, 'product_moves', ids).filter((r) => r.note).map((r) => visibleFields(r, { date: 'Datum', qty: 'Menge', note: 'Notiz' }));
+  return { [PROJECT_LISTS.paid]: paid, [PROJECT_LISTS.booked]: booked };
+}
+
+/**
+ * Prints, queue entries, quote photos, cost contributions and booking notes of the customer's projects, without internal calculation.
  * @param {import('../core/types.js').Db} db
  * @param {number[]} ids projects, deleted ones too
- * @returns {{ prints: object[], queue: object[], quote_photos: { count: number, photos: object[] } }}
+ * @returns {Record<string, any>} shipping: of the job slips
  */
 export function infoWork(db, ids) {
   const prints = projectRows(db, 'prints', ids)
     .map((r) => filled(r, ['name', 'date', 'grams', 'duration_s', 'person', 'notes', 'file_name', 'photo', 'timelapse']));
   const queue = projectRows(db, 'planned_prints', ids).map((r) => filled(r, ['name', 'created_at', 'qty', 'done', 'file', 'hints']));
   const photos = projectRows(db, 'quote_photos', ids).map((r) => filled(r, ['caption', 'created_at', 'bytes']));
-  return { prints, queue, quote_photos: { count: photos.length, photos } };
+  const shipping = projectRows(db, 'project_slips', ids).map((r) => filled(r, ['project_id', 'carrier', 'tracking_no', 'shipped_on'])).filter((r) => Object.keys(r).length > 1);
+  return { prints, queue, quote_photos: { count: photos.length, photos }, shipping, ...infoProjectTexts(db, ids) };
 }
 
 /**

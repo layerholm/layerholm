@@ -4,7 +4,9 @@
 // left alone (the app itself may come from an older backup). Deletions go the existing way (deletion queue and log).
 // When: the first pass after the start, a new or restored database of the gateway, after a failed pass (the gateway was away), with every rebuild, and every
 // five minutes (GATEWAY_CHECK_MS for tests). A change the owner makes meanwhile must not be turned back: both take turns (createTurns).
-// Every intervention is a line in the event log with the number of the account, never with a name.
+// Every intervention is a line in the event log with the number of the account, never with a name. When the gateway has clearly been put back (its numbers
+// went down, or it lets in a deleted or blocked account again), all guests are signed out there: sessions that a password change had ended would live on.
+// Old passwords cannot be told apart, so the line asks the owner to reset the access. Where the gateway is stricter than the app, the log says so once.
 // Entry: createTurns() → turn(fn); createStateCheck({ ... }) → { tick, run, due }.
 import { monoMs } from '../util/clock.js';
 import { foreignText } from './gateway-client.js';
@@ -19,14 +21,17 @@ const CHECK_MIN_MS = 100;
 const FAULT_REPEAT_MS = 30 * 60 * 1000;
 const MS_PER_SEC = 1000;
 
-const BLOCKED = 'In der Pforte war es noch freigegeben. Jetzt ist es dort gesperrt';
-const LIMITED = 'In der Pforte war es noch dauerhaft. Jetzt ist es dort befristet';
-const TERM = 'In der Pforte lief es länger als in der App. Jetzt gilt dort die Frist der App';
-const GONE = 'In der Pforte war es noch da, obwohl es gelöscht ist. Die App löscht es dort';
-const INVITATION = 'In der Pforte war ein alter Einladungslink noch offen. Er gilt jetzt nicht mehr';
-const RESET = 'In der Pforte war ein alter Reset-Link noch offen. Er gilt jetzt nicht mehr';
-const REFUSED = 'Die Pforte hat den Stand der App nicht übernommen. Die App versucht es wieder';
-const ACCESS = 'Der Zugang von außen war in der Pforte lockerer als in der App. Jetzt gilt dort die Einstellung der App';
+const BLOCKED = 'Im Gast-Zugang war es noch freigegeben. Jetzt ist es dort gesperrt';
+const LIMITED = 'Im Gast-Zugang war es noch dauerhaft. Jetzt ist es dort befristet';
+const TERM = 'Im Gast-Zugang lief es länger als in der App. Jetzt gilt dort die Frist der App';
+const GONE = 'Im Gast-Zugang war es noch da, obwohl es gelöscht ist. Die App löscht es dort';
+const INVITATION = 'Im Gast-Zugang war ein alter Einladungslink noch offen. Er gilt jetzt nicht mehr';
+const RESET = 'Im Gast-Zugang war ein alter Reset-Link noch offen. Er gilt jetzt nicht mehr';
+const SIGNED_OUT = 'Der Gast-Zugang war auf einem älteren Stand. Alle Gäste sind dort abgemeldet. Alte Passwörter können wieder gelten: '
+  + 'Nutze bei Bedarf auf der Seite Gäste „Zugang zurücksetzen“';
+const STRICTER = 'Die App lockert nichts. Zum Angleichen den Gast auf der Seite Gäste sperren und wieder freigeben oder die Frist neu setzen';
+const REFUSED = 'Der Gast-Zugang hat den Stand der App nicht übernommen. Die App versucht es wieder';
+const ACCESS = 'Der Zugang von außen war im Gast-Zugang lockerer als in der App. Jetzt gilt dort die Einstellung der App';
 
 /**
  * Changes of guests take turns: one runs after the other, in the order they were asked for.
@@ -62,6 +67,7 @@ export function checkEvery(env) {
  * @property {{ reserve: (id: number, opt: { kind: string, appPart: boolean }) => void, catchUp: () => Promise<number> }} remove
  * @property {<T>(fn: () => Promise<T>|T) => Promise<T>} turn
  * @property {(m: string) => void} log
+ * @property {{ stale: boolean, told: Set<string> }} memory what the comparison remembers between passes
  * @property {number} [everyMs]
  * @property {() => number} [nowMs]
  */
@@ -83,7 +89,7 @@ function guestRow(d, id) {
 
 /** Name an intervention in the log (and in the report). @param {CheckDeps} d @param {Round} r @param {number} id @param {string} text @returns {void} */
 function say(d, r, id, text) {
-  d.log(`Gast-Pforte: Konto ${id}: ${text}`);
+  d.log(`Gast-Zugang: Konto ${id}: ${text}`);
   r.report?.deviations.push(`Konto Nr. ${id}: ${text}`);
 }
 
@@ -105,6 +111,7 @@ async function deletions(d, r) {
   const { accounts, invitations, resetLinks } = r.state;
   const ids = [...new Set([...accounts, ...invitations, ...resetLinks].map((z) => z.ext_id))].filter((id) => gone.has(id) && !queued.has(id));
   if (!ids.length) return;
+  d.memory.stale = true;
   for (const id of ids) { d.remove.reserve(id, { kind: 'list', appPart: false }); say(d, r, id, GONE); }
   await d.remove.catchUp();
 }
@@ -129,9 +136,35 @@ async function accounts(d, r) {
     const row = guestRow(d, id);
     if (!row || (row.status !== 'active' && row.status !== 'blocked')) continue;
     const { looser, stricter } = accountDiff(row, account);
+    if (looser.some((step) => step.kind === 'block')) d.memory.stale = true;
     for (const step of looser) await enforce(d, r, stepCommand(r.p.connection.commands, id, step));
-    if (stricter.length) r.report?.deviations.push(`Konto Nr. ${id}: In der Pforte ist es strenger als in der App (${stricter.join(', ')}). Das bleibt so`);
+    if (stricter.length) stricterSay(d, r, id, stricter);
   }
+}
+
+/**
+ * The gateway is stricter than the app: the report names it every time, the log once.
+ * @param {CheckDeps} d
+ * @param {Round} r
+ * @param {number} id
+ * @param {string[]} how
+ * @returns {void}
+ */
+function stricterSay(d, r, id, how) {
+  const text = `Konto Nr. ${id}: Im Gast-Zugang ist es strenger als in der App (${how.join(', ')}). Das bleibt so`;
+  r.report?.deviations.push(text);
+  if (d.memory.told.has(text)) return;
+  d.memory.told.add(text);
+  d.log(`Gast-Zugang: ${text}. ${STRICTER}`);
+}
+
+/** After a put-back gateway: end all sessions of the guests there. @param {CheckDeps} d @param {Round} r @returns {Promise<void>} */
+async function signOut(d, r) {
+  if (!d.memory.stale) return;
+  for (const account of r.state.accounts) if (guestRow(d, account.ext_id)) await r.p.connection.commands.sessionsEnd(account.ext_id);
+  d.memory.stale = false;
+  d.log(`Gast-Zugang: ${SIGNED_OUT}`);
+  r.report?.deviations.push(SIGNED_OUT);
 }
 
 /** Close invitations the app has closed or replaced. @param {CheckDeps} d @param {Round} r @returns {Promise<void>} */
@@ -166,7 +199,7 @@ async function access(d, r) {
   const settings = d.getSettings();
   if (!looserAccess(choiceOut(settings), r.state.access)) return;
   await r.p.connection.client.runCommand('settings_set', accessFields(settings));
-  d.log(`Gast-Pforte: ${ACCESS}`);
+  d.log(`Gast-Zugang: ${ACCESS}`);
   r.report?.deviations.push(ACCESS);
 }
 
@@ -180,15 +213,16 @@ async function compare(d, report = null) {
   const p = d.featOn('guest_gateway') ? d.gateway() : null;
   if (!p) return;
   const r = { p, state: stateOut(await p.connection.client.accountState()), report };
-  for (const step of [deletions, accounts, invitations, resetLinks, access]) await step(d, r);
+  for (const step of [deletions, accounts, invitations, resetLinks, access, signOut]) await step(d, r);
 }
 
 /**
  * The comparison with its beat.
- * @param {CheckDeps} deps
- * @returns {{ tick: () => Promise<void>, run: (report?: { deviations: string[] }|null) => Promise<void>, due: () => void }}
+ * @param {Omit<CheckDeps, 'memory'>} deps
+ * @returns {{ tick: () => Promise<void>, run: (report?: { deviations: string[] }|null) => Promise<void>, due: (info?: { rolledBack?: boolean }) => void }}
  */
 export function createStateCheck(deps) {
+  const d = { ...deps, memory: { stale: false, told: new Set() } };
   const everyMs = deps.everyMs ?? CHECK_EVERY_MS;
   let last = -Infinity, asked = true, seenErrors = 0, faultAt = -Infinity;
   /** Failed passes so far; a rise means the gateway was away meanwhile. */
@@ -196,20 +230,20 @@ export function createStateCheck(deps) {
   /** Compare and remember when. @param {{ deviations: string[] }|null} [report] */
   const run = async (report = null) => {
     const before = errors();
-    await compare(deps, report);
+    await compare(d, report);
     last = monoMs(); asked = false; seenErrors = before;
   };
   return {
     run,
-    /** Compare at the next tick, whatever the beat says. */
-    due() { asked = true; },
+    /** Compare at the next tick, whatever the beat says. rolledBack: the numbers of the gateway went down. @param {{ rolledBack?: boolean }} [info] */
+    due(info) { asked = true; if (info?.rolledBack) d.memory.stale = true; },
     /** After every successful pickup: compare if there is a reason. A fault does not stop the other steps; the next pickup tries again. */
     async tick() {
       if (!asked && errors() === seenErrors && monoMs() - last < everyMs) return;
       try { await deps.turn(() => run()); } catch (e) {
         if (monoMs() - faultAt < FAULT_REPEAT_MS) return;
         faultAt = monoMs();
-        deps.log(`Gast-Pforte: Der Vergleich mit der Liste der App ging nicht durch (${foreignText(e instanceof Error ? e.message : e)}). Die App versucht es wieder`);
+        deps.log(`Gast-Zugang: Der Vergleich mit der Liste der App ging nicht durch (${foreignText(e instanceof Error ? e.message : e)}). Die App versucht es wieder`);
       }
     },
   };

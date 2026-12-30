@@ -11,7 +11,7 @@ const { roundCent } = await import(`${APP_URL}/lib/billing/money-rules.js`);
 const s = await startServer();
 const call = client(s.H, { strictMode: true });
 const YEAR = new Date().getFullYear();
-const NOTE = 'Für bezahlte Aufträge ohne Rechnung gilt der Steuersatz aus der Kalkulation oder vom Kunden, sonst der eingestellte, '
+const NOTE = 'Für bezahlte Projekte ohne Rechnung gilt der Steuersatz aus der Kalkulation oder vom Kunden, sonst der eingestellte, '
   + 'jeweils nach heutigem Stand; stimmt er für damals nicht, prüfe die Zeile.';
 
 const { database, text, customer, project } = serverTools(s, call);

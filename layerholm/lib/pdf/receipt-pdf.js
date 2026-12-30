@@ -10,7 +10,7 @@
 // sender from, recipient to).
 import { createPdf, A4 } from './pdf.js';
 import { decodeLogo } from './images.js';
-import { formatEuroThousands } from '../util/util.js';
+import { formatEuro } from '../util/util.js';
 import { TEST_MARK } from '../billing/test-data.js';
 import { SAMPLE_MARK } from '../db/sample-marks.js';
 
@@ -95,7 +95,7 @@ function documentKind(d) {
   const dunning = d.type === 'dunning';
   const free = d.tax_mode === 'K' || d.tax_mode === 'G';
   const title = dunning ? d.title : d.type === 'quote' ? 'Angebot' : d.type === 'credit_note' ? `Gutschrift (Rechnungskorrektur) ${d.no}` : `${d.title} ${d.no}`;
-  return { credit, dunning, free, title, sign: (value) => (credit ? `−${formatEuroThousands(value)}` : formatEuroThousands(value)) };
+  return { credit, dunning, free, title, sign: (value) => (credit ? `−${formatEuro(value)}` : formatEuro(value)) };
 }
 
 /**
@@ -105,7 +105,7 @@ function documentKind(d) {
  */
 function bankLine(from) {
   const iban = String(from.iban).replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim();
-  return `Bank: ${from.holder || from.name} · IBAN ${iban}${from.bic ? ` · BIC ${from.bic}` : ''}${from.bank ? ` · ${from.bank}` : ''}`;
+  return `Kontoinhaber: ${from.holder || from.name} · IBAN ${iban}${from.bic ? ` · BIC ${from.bic}` : ''}${from.bank ? ` · ${from.bank}` : ''}`;
 }
 /**
  * Rows of a text in the given width. A text that fits stays exactly as it is, a longer one is wrapped (a single long word is split).
@@ -116,10 +116,14 @@ function bankLine(from) {
  * @returns {string[]}
  */
 const fit = (pg, text, width, opt) => (pg.width(String(text), opt) <= width ? [String(text)] : pg.wrap(text, width, opt));
+/** Space the wrapping does not break at. */
+const HARD_SPACE = '\u00a0';
+
 /** Footer: company, address, tax number, bank (on every page); sets the lower limit for the content. @param {ReceiptContext} ctx @returns {void} */
 function drawFooter(ctx) {
   const { pg, from } = ctx;
-  const bank = from.iban ? bankLine(from) : '';
+  // hard spaces inside the IBAN: a line break in the number would be read as its end
+  const bank = from.iban ? bankLine(from).replace(/IBAN [^·]*[^· ]/, (iban) => iban.replaceAll(' ', HARD_SPACE)) : '';
   const taxIds = [from.taxno ? `Steuernummer ${from.taxno}` : '', from.vatid ? `USt-IdNr. ${from.vatid}` : ''].filter(Boolean).join(' · ');
   const text = [from.name, from.street ? `${from.street}, ${from.zip} ${from.city}` : '', taxIds, bank, from.register].filter(Boolean).join(' · ');
   const rows = [...pg.wrap(text, R - L, { size: FOOTER_SIZE }), ...(from.footer ? pg.wrap(from.footer, R - L, { size: FOOTER_SIZE }) : [])];
@@ -127,7 +131,7 @@ function drawFooter(ctx) {
   pg.line(L, rowY + 6, R, rowY + 6, { color: LINE });
   // depending on the details (bank, register, own text) the footer has several lines: keep the separator line + 8 pt spacing free
   ctx.bottom = Math.max(BOTTOM, rowY + 6 + 8);
-  for (const row of rows) { pg.text(L, rowY - 2, row, { size: FOOTER_SIZE, color: GREY }); rowY -= FOOTER_LINE_HEIGHT; }
+  for (const row of rows) { pg.text(L, rowY - 2, row.replaceAll(HARD_SPACE, ' '), { size: FOOTER_SIZE, color: GREY }); rowY -= FOOTER_LINE_HEIGHT; }
 }
 /** Start a new page with a footer; write position at the top. @param {ReceiptContext} ctx @returns {void} */
 function newPage(ctx) {
@@ -332,7 +336,7 @@ function drawTotals(ctx) {
   const { d, sign } = ctx;
   const rows = [];
   if (!d.small && !ctx.free && !ctx.dunning) rows.push(['Summe netto', sign(d.net)], [`zzgl. ${String(d.vat).replace('.', ',')} % Umsatzsteuer`, sign(d.tax)]);
-  if (ctx.free) rows.push(['Umsatzsteuer', formatEuroThousands(0)]);
+  if (ctx.free) rows.push(['Umsatzsteuer', formatEuro(0)]);
   const kindWord = d.type === 'invoice' ? 'Rechnungsbetrag' : d.type === 'quote' ? 'Gesamt' : 'Betrag';
   const totalLabel = ctx.dunning ? 'Offener Betrag' : `${kindWord}${d.small ? '' : ctx.free ? ' netto' : ' brutto'}`;
   need(ctx, rows.length * 13 + 30);
@@ -346,8 +350,9 @@ function drawTotals(ctx) {
 /** What an invoice says about the money: received already, or how and until when to pay. @param {any} d @param {any} from @returns {string} */
 function paymentRequest(d, from) {
   if (d.paid_on) return `Betrag erhalten am ${dateDe(d.paid_on)}. Bitte nicht mehr überweisen.`;
-  if (!from.iban) return `Zahlbar bis zum ${dateDe(d.due_date)} ohne Abzug.`;
-  return `Bitte überweisen Sie den Betrag bis zum ${dateDe(d.due_date)} unter Angabe der Rechnungsnummer ${d.no}.`;
+  const got = d.prepaid ? `Davon haben wir ${formatEuro(d.prepaid)} schon erhalten. ` : '', rest = d.prepaid ? `noch ${formatEuro(d.total - d.prepaid)}` : 'den Betrag';
+  if (!from.iban) return `${got}${d.prepaid ? `Zahlbar sind ${rest}` : 'Zahlbar'} bis zum ${dateDe(d.due_date)} ohne Abzug.`;
+  return `${got}Bitte überweisen Sie ${rest} bis zum ${dateDe(d.due_date)} unter Angabe der Rechnungsnummer ${d.no}.`;
 }
 /**
  * Notes below the totals (payment, tax exemption, note, ZUGFeRD).

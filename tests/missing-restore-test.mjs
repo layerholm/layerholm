@@ -32,6 +32,13 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'Test-Passwort-1' })
     ok(!(await call('GET', 'stocktaking/missing')).some((s) => s.id === id), 'no longer listed as missing');
     ok(await refused(() => call('POST', 'stocktaking/restore', { id })) === 409, 'a spool that is not booked out: 409');
 
+    await call('PUT', `spools/${id}`, { airtight_since: '2026-12-01' });
+    const packed = await spool(id);
+    await bookOut(packed);
+    const again = await call('POST', 'stocktaking/restore', { id });
+    ok(packed.airtight_since === '2026-12-01' && again.airtight_since === '2026-12-01' && Number(again.airtight_days || 0) === Number(packed.airtight_days || 0),
+      `packed airtight again since the same day (${again.airtight_since}, ${again.airtight_days} days added up)`);
+
     await bookOut(await spool(id));
     await call('POST', 'stocktaking/dismiss', { id });
     ok((await spool(id)).status === 'empty' && !(await call('GET', 'stocktaking/missing')).some((s) => s.id === id), '"done": stays booked out, leaves the list');

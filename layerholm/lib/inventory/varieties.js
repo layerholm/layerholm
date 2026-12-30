@@ -3,6 +3,7 @@
 import { nameKey } from '../util/name-key.js';
 import { nowIso } from '../core/input-values.js';
 import { mustExist } from '../http/http-error.js';
+import { spoolLabel } from '../util/util.js';
 
 /** @typedef {{ manufacturer?: string|null, material?: string|null, color?: string|null }} VarietyFields */
 
@@ -42,8 +43,8 @@ export const varietyWhere = (alias = '') => {
   return `namekey(${p}manufacturer) = namekey(?) AND namekey(${p}material) = namekey(?) AND namekey(COALESCE(${p}color, '')) = namekey(?)`;
 };
 
-/** Display name of a variety "manufacturer material color" (empty parts omitted). @param {VarietyFields} variety @returns {string} */
-export const varietyLabel = (variety) => [variety.manufacturer, variety.material, variety.color].filter(Boolean).join(' ');
+/** Display name of a variety: the same as of a spool. */
+export const varietyLabel = spoolLabel;
 
 /**
  * Variety numbers and the routes /api/sort-card/…

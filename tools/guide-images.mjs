@@ -57,7 +57,7 @@ const GATEWAY_CALLS = [];
 // Maximum width of the image file in pixels (setup/manual booklets; the sharp v* images stay untouched)
 const MAX_WIDTH = { desk: 1550, tab: 1400, mob: 780 };
 // JPEG quality of the setup/manual images; the manual must stay below 16,000,000 bytes
-const QUALITY = 77;
+const QUALITY = 68;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // All images sharp: deviceScaleFactor 2, embedded unchanged in the PDF (Chrome takes over the JPEG data without recompressing)
 // Narrow PC window: the text stays readable at the image width of the manual
@@ -256,7 +256,7 @@ async function startApp() {
 }
 
 const FEATURES_ON = ['nfc', 'humidity', 'library', 'timelapse', 'extra_camera', 'what_costs', 'expense_share', 'progress', 'wishes',
-  'customers', 'invoicing', 'yearly_list', 'per_person', 'tablet', 'shipments', 'guest_link', 'guest_gateway'];
+  'customers', 'invoicing', 'yearly_list', 'per_person', 'tablet', 'shipments', 'guest_link', 'guest_gateway', 'product_stock', 'job_slip'];
 const day = (back) => new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
 /**
  * Create sample data: base data, accounts, printers on the dummy, wishes, hotends, accessories, repair.
@@ -414,6 +414,7 @@ async function seedLater(I) {
   await seedMaintenance(I);
   await seedProjects();
   await seedPrintFile();
+  I.project = await seedProducts();
   const spools = await api('GET', 'spools');
   const spool = (spools || []).find((s) => /Schwarz/.test(s.color) && /PLA Basic/.test(s.material)) || (spools || [])[0];
   I.spool = spool ? spool.id : 1;
@@ -513,6 +514,29 @@ async function seedProjects() {
     if (inv && inv.id && nr === 0) await api('POST', `invoices/${inv.id}/payment`, { amount: 48, date: day(3), method: 'Überweisung' });
     nr++;
   }
+}
+/** Finished products: [name, [[color name, color, minimum stock, pieces counted, cost per piece]]] */
+const SAMPLE_PRODUCTS = [['Kabelclips 10er', [['Schwarz', '#000000', 5, 24, 0.42], ['Weiß', '#FFFFFF', 5, 3, 0.45]]], ['Vogelhaus', [['Natur', '#D4A373', 1, 2, 6.8]]]];
+/** Pieces reserved for the project; how many days ago the stock was counted and the order came in */
+const SAMPLE_RESERVED = 4, SAMPLE_COUNTED = 20, SAMPLE_ORDERED = 2;
+/**
+ * Finished products with opening stock and cost per piece, one reservation for a project (job slip of the same project).
+ * @returns {Promise<number>} id of that project
+ */
+async function seedProducts() {
+  const project = ((await api('GET', 'projects')) || []).find((pj) => pj.customer_id);
+  for (const [name, variants] of SAMPLE_PRODUCTS) {
+    const made = await api('POST', 'products', { name, variants: variants.map(([color, hex, min]) => ({ name: color, color_hex: hex, min_stock: min })) });
+    const product = ((await api('GET', 'products')).products || []).find((p) => p.id === made?.id || p.name === name);
+    for (const [i, [, , , qty, cost]] of variants.entries()) {
+      await api('POST', `products/${product.id}/moves`, { variant_id: product.variants[i].id, kind: 'opening', qty, unit_cost: cost, date: day(SAMPLE_COUNTED) });
+    }
+    if (project && name === 'Kabelclips 10er') {
+      await api('POST', `products/${product.id}/moves`, { variant_id: product.variants[0].id, kind: 'reserved', qty: SAMPLE_RESERVED,
+        project_id: project.id, date: day(SAMPLE_ORDERED) });
+    }
+  }
+  return project?.id || 0;
 }
 /**
  * Tab "Capture" (From the printer): the dummy delivers no print file (no FTPS). So that the image shows an understandable reason,
@@ -742,9 +766,9 @@ const SHOTS = [
   { n: 'sample-reel', url: (I) => `/#spool?id=${I.sample}`, js: click('Auf Leerspule?'), keepModal: true, mh: 900, clipD: '#modal' },
   { n: 'more', url: '/#more', mh: 1300 },
   { n: 'printer-h2c', url: (I) => `/#printer?p=${I.h2c.id}`, h: 1000, mh: 1300, wait: 4000, ...PC_VIEW },
-  { n: 'print-motif', url: (I) => `/#printer?p=${I.h2c.id}`, dev: ['desk'], wait: 4000, clip: '#view svg', bare: true },
+  { n: 'print-motif', url: (I) => `/#printer?p=${I.h2c.id}`, dev: ['desk'], wait: 4000, clip: '#view svg.pr-svg', bare: true },
   // Drawings of the app (printer-drawings.js, ams-graphic.js): AMS graphic of the H2C and the CFS printers of Creality with four spools on top
-  { n: 'drawing-ams', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk'], wait: MS_DRAWING, clip: '#view svg', bare: true },
+  { n: 'drawing-ams', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk'], wait: MS_DRAWING, clip: '#view svg.lv-svg', bare: true },
   { n: 'drawing-cfs', url: '/#settings?g=printer', dev: ['desk'], wait: MS_DRAWING, clip: '#zeichnungen', bare: true, js: DRAWING_CFS_JS },
   { n: 'printer-p1s', url: (I) => `/#printer?p=${I.p1s.id}`, dev: ['mob'], mh: 1300, wait: 4000 },
   { n: 'ams-h2c', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk', 'mob'], h: 900, mh: 1300, wait: 4000, ...PC_VIEW },
@@ -767,6 +791,9 @@ const SHOTS = [
     dev: ['mob'], mh: 820 },
   { n: 'guest-new', url: '/', gateway: true, who: 'anna', js: click('Neu'), dev: ['mob'], mh: 1100 },
   { n: 'projects', url: '/#projects', dev: ['desk'], ...PC_VIEW },
+  { n: 'products', url: '/#products', ...PC_VIEW },
+  { n: 'slip', url: (I) => `/#slip?id=${I.project}`, ...PC_VIEW },
+  { n: 'tour', url: '/#stock', js: 'tourStart();' + pause(SCROLL_WAIT), dev: ['desk'], keepModal: true },
   { n: 'what-costs', url: '/#glance', js: WHAT_COSTS_JS, keepModal: true, clipD: '#modal', mh: 1200 },
   { n: 'analysis', url: '/#analysis', dev: ['desk'], ...PC_VIEW },
   { n: 'costs', url: '/#costs', dev: ['desk'], ...PC_VIEW },
@@ -778,8 +805,8 @@ const SHOTS = [
   { n: 'calendar', url: '/#calendar', dev: ['desk'], ...PC_VIEW },
   { n: 'maintenance', url: '/#maintenance', ...PC_VIEW },
   { n: 'repairs', url: '/#repairs', ...PC_VIEW },
-  { n: 'qr-codes', url: '/#stock', js: click('QR-Codes'), keepModal: true, clipD: '#modal', dev: ['desk'] },
-  { n: 'qr-shelf', url: '/#stock', js: click('QR-Codes') + pause(1500) + click('Fächer') + pause(1200) + click('Filament-Regal')
+  { n: 'qr-codes', url: '/#stock', js: click('Werkzeuge') + pause(SCROLL_WAIT) + click('QR-Codes'), keepModal: true, clipD: '#modal', dev: ['desk'] },
+  { n: 'qr-shelf', url: '/#stock', js: click('Werkzeuge') + pause(SCROLL_WAIT) + click('QR-Codes') + pause(1500) + click('Fächer') + pause(1200) + click('Filament-Regal')
     + pause(SCROLL_WAIT) + scrollAt('#modal label', 'Klemme', ABOVE_CLIP), keepModal: true, dev: ['mob'], mh: 940 },
   { n: 'set-other', url: '/#settings?g=others', mh: 1300, clipD: 'details[data-grp="others"]', h: 1400 },
   { n: 'set-features', url: '/#settings?g=features', dev: ['desk'], clipD: 'details[data-grp="features"]', h: 1400 },
@@ -876,8 +903,11 @@ async function scriptsRun(page, shot, dk) {
   }
   for (const what of await evaluate(page.s, 'return window.__missing || [];') || []) problem(`${dk}-${shot.n}: not found: ${what}`);
   const clip = dk.endsWith('desk') ? (shot.clipD || shot.clip) : (shot.clipM || shot.clip);
-  if (clip && !await until(() => evaluate(page.s, `return !!document.querySelector(${JSON.stringify(clip)});`))) problem(`${dk}-${shot.n}: nothing matches ${clip}`);
+  const wide = `return (document.querySelector(${JSON.stringify(clip)})?.getBoundingClientRect().width || 0) >= ${CLIP_MIN_PX};`;
+  if (clip && !await until(() => evaluate(page.s, wide))) problem(`${dk}-${shot.n}: nothing, or only an icon, matches ${clip}`);
 }
+/** Narrowest excerpt (CSS px): below it the selector caught an icon instead of the drawing */
+const CLIP_MIN_PX = 150;
 /** Pause instead of the drawing times in --check (ms) */
 const CHECK_PAUSE_MS = 300;
 /**

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { shareCopyNote } from '../layerholm/lib/guests/share-copy.js';
 import { ok, skip, startServer, client, setFeatures } from './helpers.mjs';
 
 const app = await startServer({ keepData: true });
@@ -36,6 +37,7 @@ function printedWish(db, model) {
   fs.mkdirSync(queue, { recursive: true });
   fs.writeFileSync(path.join(queue, 'abc123-f.gcode.3mf'), 'G1 X1 guest');
   fs.writeFileSync(path.join(share, 'f (1).gcode.3mf'), 'G1 X1 guest');
+  shareCopyNote(db, share, { file: 'f (1).gcode.3mf', present: false }); // as the app notes it when it fetches the file
   db.prepare("INSERT INTO planned_prints (name, file, wish_id, done, created_at) VALUES ('f', 'abc123-f.gcode.3mf', ?, 1, 'x')").run(wish);
   db.prepare("INSERT INTO prints (name, date, file_name, project_id) VALUES ('f', '2026-12-01', 'f (1).gcode.3mf', ?)").run(project);
 }
@@ -52,6 +54,9 @@ try {
   const call = client(app.H);
   await call('POST', 'auth/setup', { name: 'chef', password: 'Test-Passwort-1' });
   await setFeatures(call, { library: true, wishes: true });
+  const early = new DatabaseSync(path.join(app.data, 'layerholm.db'));
+  ok(!!early.prepare("SELECT 1 FROM settings WHERE key = 'share_copies'").get(), 'the notes about copies start with the app, before the first copy');
+  early.close();
   const same = await shared(call, 'a.stl'), changed = await shared(call, 'b.stl');
   const twin = await shared(call, 'c.stl'), own = await call('POST', 'library/upload?name=c.stl', content('c.stl'), 'a', 'application/octet-stream');
   const printed = await shared(call, 'd.stl'), linked = await shared(call, 'e.stl'), fetched = await shared(call, 'f.stl', content('other'));
@@ -64,6 +69,8 @@ try {
   db.prepare("INSERT INTO prints (name, date, file_name) VALUES ('own print', '2026-12-01', 'd.stl')").run();
   const links = linkInShare('e.stl');
   printedWish(db, fetched);
+  fs.writeFileSync(path.join(share, 'own.gcode.3mf'), 'G1 X1 guest'); // the owner's own copy of the same file, put there by hand
+  db.prepare("INSERT INTO prints (name, date, file_name, project_id) VALUES ('x', '2026-12-01', 'own.gcode.3mf', (SELECT id FROM projects WHERE name = 'Wish 6'))").run();
   db.close();
 
   restarted = await app.restartServer();
@@ -77,6 +84,7 @@ try {
     'a link is not followed or removed');
   else skip('links cannot be created here');
   ok(!there('f (1).gcode.3mf'), 'the fetched copy of the printed guest file is gone');
+  ok(there('own.gcode.3mf'), 'a file the owner put there by hand stays');
 } catch (e) {
   ok(false, `stopped: ${e.stack}`);
 } finally {

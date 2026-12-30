@@ -1,7 +1,8 @@
 'use strict';
 /* Layerholm – guest gateway pickup on the request card (feature "guest_gateway_pickup", server: lib/gateway/gateway-pickup-routes.js):
    "ready for pickup" with a note, propose a pickup date, delete it or confirm the guest's proposal, upload or remove a photo of the finished print.
-   Only for requests that come from the gateway and are printed or picked up. The changes go to the gateway at the next beat (20 seconds at most). */
+   Only for requests that come from the gateway and are printed or picked up;
+   while pieces are printed again, only the agreed appointment. The changes go to the gateway at the next beat (20 seconds at most). */
 // Prefix: pickup – global names in this file are called pickup… or PICKUP_… (tools/global-names.mjs checks this)
 
 /** Appointment in words: who proposed it and, if the other side agreed, who confirms. @param {any} w @returns {string} */
@@ -13,11 +14,14 @@ function pickupAppointmentState(w) {
 /** Does this request have a pickup section? @param {any} w @returns {boolean} */
 const pickupVisible = (w) => feat('guest_gateway_pickup') && Boolean(w.gateway_ref) && ['printed', 'collected'].includes(w.status) && isAdmin();
 
+/** Is an appointment left while the pieces are printed again? @param {any} w @returns {boolean} */
+const pickupLeft = (w) => feat('guest_gateway_pickup') && Boolean(w.gateway_ref) && w.status === 'accepted' && Boolean(w.appointment_day) && isAdmin();
+
 /** Row for the appointment with the matching buttons. @param {any} w @returns {string} HTML */
 function pickupAppointmentHtml(w) {
   if (!w.appointment_day) return '<div class="small muted">Noch kein Termin.</div>';
   const time = w.appointment_time ? `, ${esc(w.appointment_time)} Uhr` : '';
-  const confirm = w.appointment_by === 'guest' && w.appointment_state === 'proposed'
+  const confirm = !pickupLeft(w) && w.appointment_by === 'guest' && w.appointment_state === 'proposed'
     ? `<button type="button" class="btn sm primary" data-pickup-confirm="${w.id}">Termin bestätigen</button>` : '';
   return `<div class="small"><b>Termin:</b> ${esc(fmtDate(w.appointment_day))}${time} (${pickupAppointmentState(w)})</div>
     <div class="row wrap">${confirm}<button type="button" class="btn sm" data-pickup-appointment-remove="${w.id}">Termin löschen</button></div>`;
@@ -29,7 +33,7 @@ function pickupPhotoHtml(w) {
   const picture = w.finished_photo ? `<img src="/api/gateway/wish/${w.id}/photo?v=${v}" alt="Foto vom fertigen Druck" class="pickup-photo">` : '';
   const remove = w.finished_photo ? `<button type="button" class="btn sm" data-pickup-photo-remove="${w.id}">Foto entfernen</button>` : '';
   const rejected = String(w.finished_photo_sent || '').startsWith('rejected:')
-    ? `<div class="warn-txt small">Die Gast-Pforte hat dieses Foto abgelehnt. Der Gast sieht weiter das alte Foto oder keins.
+    ? `<div class="warn-txt small">Der Gast-Zugang hat dieses Foto abgelehnt. Der Gast sieht weiter das alte Foto oder keins.
       Lade ein anderes Foto (JPEG oder PNG) hoch.</div>` : '';
   return `${picture}${rejected}<div class="row wrap"><label class="btn sm">${w.finished_photo ? 'Anderes Foto' : 'Foto vom fertigen Druck'}
     <input type="file" accept="image/jpeg,image/png"
@@ -55,10 +59,15 @@ function pickupPlanHtml(w) {
  * @returns {string} HTML
  */
 function pickupHtml(w) {
-  if (!pickupVisible(w)) return '';
+  if (!pickupVisible(w) && !pickupLeft(w)) return '';
   // the appointment this card shows: a decision on it is refused when it is another by now
   const shown = `data-day="${esc(w.appointment_day || '')}" data-time="${esc(w.appointment_time || '')}" data-state="${esc(w.appointment_state || '')}"`;
-  return `<div class="pickup-box notice small" ${shown}><b class="pickup-title">Abholung (Gast-Pforte)</b>
+  if (pickupLeft(w)) {
+    return `<div class="pickup-box notice small" ${shown}><b class="pickup-title">Abholung (Gast-Zugang)</b>
+      <p class="small">Der Wunsch ist noch nicht fertig gedruckt, der Gast sieht den Termin aber weiter. Passt er nicht mehr, lösche ihn.</p>
+      ${pickupAppointmentHtml(w)}</div>`;
+  }
+  return `<div class="pickup-box notice small" ${shown}><b class="pickup-title">Abholung (Gast-Zugang)</b>
     <p class="muted small">Der Gast sieht „Fertig“, sobald der Wunsch gedruckt ist, und „Abholbereit“ erst, wenn du es hier meldest.</p>
     ${w.status === 'collected' ? '' : pickupReadyHtml(w)}
     <div class="row wrap"><input type="text" maxlength="200" placeholder="Hinweis, z. B. Klingeln" aria-label="Hinweis für den Gast"
@@ -71,7 +80,7 @@ function pickupHtml(w) {
 /** Suffix after every confirmation: this is how long it takes at most until the guest sees the change */
 const PICKUP_INTERVAL_HINT = ' Der Gast sieht es nach dem nächsten Abgleich (höchstens 20 Sekunden).';
 /** Suffix while the gateway does not answer: then no time can be promised */
-const PICKUP_OFFLINE_HINT = ' Der Gast sieht es, sobald die Pforte wieder erreichbar ist.';
+const PICKUP_OFFLINE_HINT = ' Der Gast sieht es, sobald der Gast-Zugang wieder erreichbar ist.';
 /** The suffix that fits the answer of the app. @param {{ gateway_connected?: boolean }} view @returns {string} */
 const pickupHint = (view) => (view.gateway_connected === false ? PICKUP_OFFLINE_HINT : PICKUP_INTERVAL_HINT);
 /** Message when the photo cannot be read (the browser reports this only in English) */

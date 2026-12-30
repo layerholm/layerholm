@@ -9,8 +9,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { summarize, messageLimit } from '../printer-state.js';
 import { createSlimmer, isBgcode, bgcodeToText } from '../../printing/gcode-meta.js';
+import { createWasteScanner, wasteCommentLine } from '../../printing/waste-gcode.js';
 import { httpBelongs } from '../printer-listener.js'; // diagnosis listens along (read only)
-import { MAX_CAMERA_IMAGE_BYTES } from '../../util/image-signature.js';
 import { readWithLimit, numberOrNull } from '../../util/util.js';
 import { missingFields, PRINTER_UNREACHABLE_HINT } from '../printer-types.js';
 import { cutText } from '../../../shared/cut-text.js';
@@ -278,13 +278,18 @@ export async function cameraImageFromPrinter(http, url, base) {
   return img;
 }
 
+// codes of node and of its fetch (undici)
+const NO_ANSWER = new Set(['ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT']);
+const NO_WAY = new Set(['EHOSTUNREACH', 'ENETUNREACH', 'EHOSTDOWN', 'ENOTFOUND', 'EAI_AGAIN']);
+export const CUT_OFF = new Set(['ECONNRESET', 'EPIPE', 'UND_ERR_SOCKET']);
 /** Translate a network error into an understandable message (without credentials). @param {any} e @param {string} base @returns {Error} */
-function netError(e, base) {
+export function netError(e, base) {
   const host = (() => { try { return new URL(base).host; } catch { return base; } })();
   const c = (e && e.cause && e.cause.code) || e.code || '';
-  if (e.name === 'TimeoutError' || c === 'ETIMEDOUT' || c === 'UND_ERR_CONNECT_TIMEOUT') return new Error(`${host} antwortet nicht`);
+  if (e.name === 'TimeoutError' || NO_ANSWER.has(c)) return new Error(`${host} antwortet nicht`);
   if (c === 'ECONNREFUSED') return new Error(`${host} lehnt die Verbindung ab (Drucker aus oder falscher Port?)`);
-  if (c === 'EHOSTUNREACH' || c === 'ENOTFOUND' || c === 'EAI_AGAIN') return new Error(`${host} nicht erreichbar. ${PRINTER_UNREACHABLE_HINT}`);
+  if (NO_WAY.has(c)) return new Error(`${host} nicht erreichbar. ${PRINTER_UNREACHABLE_HINT}`);
+  if (CUT_OFF.has(c)) return new Error(`${host} hat die Verbindung beendet (Drucker startet gerade oder falscher Port?)`);
   return new Error(`${host}: ${(e.cause && e.cause.message) || e.message}`);
 }
 
@@ -546,8 +551,9 @@ function freeGcodePath(dir, displayName) {
  * add() reports: 'more' (start not yet recognized), 'check' (check size), 'stop' (enough read).
  * @returns {{ add: (chunk: Buffer) => 'more'|'check'|'stop', finish: () => string, readonly size: number }}
  */
-function createDownloadSink() {
-  const slim = createSlimmer();
+function createDownloadSink(waste = false) {
+  const scanner = waste ? createWasteScanner() : null; // the moves are only here, the slim file keeps none
+  const slim = createSlimmer(undefined, scanner?.line);
   const head = [];
   let size = 0, binary = null, bin = [];
   /** Collect the start until the first bytes show whether binary. @param {Buffer} chunk @returns {void} */
@@ -569,7 +575,9 @@ function createDownloadSink() {
   /** Return what was collected as slim G-code text. @returns {string} */
   function finish() {
     if (binary === null && head.length) slim.push(Buffer.concat(head));
-    return binary ? bgcodeToText(Buffer.concat(bin)) : slim.end();
+    if (binary) return bgcodeToText(Buffer.concat(bin));
+    const text = slim.end(), shares = wasteCommentLine(scanner?.shares() ?? null);
+    return shares ? `${text}${shares}\n` : text;
   }
   return { add, finish, get size() { return size; } };
 }
@@ -579,12 +587,12 @@ function createDownloadSink() {
  * @param {Response} resp
  * @param {string} displayName
  * @param {string} dir
- * @param {{ maxBytes?: number }} [options]
+ * @param {{ maxBytes?: number, waste?: boolean }} [options] waste: also count flush and prime tower from the moves
  * @returns {Promise<string>} file name
  */
-export async function downloadSlim(resp, displayName, dir, { maxBytes = DEFAULT_MAX_DOWNLOAD_BYTES } = {}) {
+export async function downloadSlim(resp, displayName, dir, { maxBytes = DEFAULT_MAX_DOWNLOAD_BYTES, waste = false } = {}) {
   if (!resp.ok) { await resp.body?.cancel().catch(() => {}); throw new Error(`Datei holen: HTTP ${resp.status}`); } // abort errors don't matter
-  const sink = createDownloadSink();
+  const sink = createDownloadSink(waste);
   for await (const chunk of resp.body) {
     const step = sink.add(Buffer.from(chunk));
     if (step === 'stop') break;

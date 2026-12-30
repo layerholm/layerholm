@@ -4,7 +4,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import os from 'node:os';
-import { isExternalIp } from '../../layerholm/lib/auth/auth.js';
+import { isExternalIp } from '../../layerholm/lib/auth/outside.js';
 import { fetchShopPrice } from '../../layerholm/lib/inventory/prices.js';
 import { createPowerSources } from '../../layerholm/lib/power/powersrc.js';
 

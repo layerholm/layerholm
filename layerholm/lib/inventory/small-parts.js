@@ -159,7 +159,7 @@ export function createSmallPartStock(ctx) {
    * @throws {HttpError} 409 if the expense is in stock already
    */
   function partFromExpense(body) {
-    const expense = mustExist(db.prepare('SELECT * FROM expenses WHERE id = ?').get(readNumber(body.expense_id, 1)), 'Kostenposten nicht gefunden');
+    const expense = mustExist(db.prepare('SELECT * FROM expenses WHERE id = ?').get(readNumber(body.expense_id, 1)), 'Ausgabe nicht gefunden');
     refuseBookedExpense(expense);
     const qty = partNumber(body.qty, 'Anzahl') ?? 0;
     let partId = readNumber(body.part_id, 1);
@@ -224,8 +224,13 @@ function createSmallPartBoms(ctx, stock) {
     return transaction(() => {
       const n = strictNumber(times, 'Anzahl', { min: 1, max: 999, whole: true }) ?? 1;
       const model = db.prepare('SELECT name FROM models WHERE id = ?').get(modelId);
-      for (const item of bomOf(modelId)) partMove(item.part_id, -item.qty * n, `${n}× ${model ? model.name : 'Modell'}`);
-      return bomOf(modelId);
+      const missing = new Map();
+      for (const item of bomOf(modelId)) {
+        const short = Math.round((item.qty * n - item.stock) * SPLIT_ROUND_FACTOR) / SPLIT_ROUND_FACTOR; // the stock stops at 0: say what was not there
+        if (short > 0) missing.set(item.part_id, short);
+        partMove(item.part_id, -item.qty * n, `${n}× ${model ? model.name : 'Modell'}`);
+      }
+      return bomOf(modelId).map((x) => (missing.has(x.part_id) ? { ...x, missing: missing.get(x.part_id) } : x));
     });
   }
 

@@ -33,10 +33,10 @@ function analysisSpendingByYear(byYear) {
   const years = new Map();
   for (const r of byYear) {
     const y = r.year || '–';
-    if (!years.has(y)) years.set(y, { total: 0, Filament: 0, 'Hotends & Düsen': 0, other: 0 });
+    if (!years.has(y)) years.set(y, { total: 0, Filament: 0, 'Düsen & Hotends': 0, other: 0 });
     const o = years.get(y);
     o.total += r.amount;
-    if (r.cat === 'Filament' || r.cat === 'Hotends & Düsen') o[r.cat] += r.amount; else o.other += r.amount;
+    if (r.cat === 'Filament' || r.cat === 'Düsen & Hotends') o[r.cat] += r.amount; else o.other += r.amount;
   }
   return years;
 }
@@ -45,7 +45,7 @@ function analysisSpendingByYear(byYear) {
  * @param {string} c category
  * @returns {string} address (#…)
  */
-const analysisCategoryLink = (c) => (c === 'Filament' ? '#stock' : c === 'Hotends & Düsen' ? '#nozzles' : '#costs?cat=' + encodeURIComponent(c));
+const analysisCategoryLink = (c) => (c === 'Filament' ? '#stock' : c === 'Düsen & Hotends' ? '#nozzles' : '#costs?cat=' + encodeURIComponent(c));
 /**
  * Bars of spending per category.
  * @param {AppStats} st
@@ -115,11 +115,12 @@ function analysisPrintStatsHtml(ins) {
 function analysisRatesHtml(rates) {
   const source = legacyValue('consumablesSource', rates.consumables_source) === 'real' ? 'aus echten Kosten' : 'Pauschale';
   const material = `Verbrauchsmaterial ${fmtEur(rates.consumables_per_h)} (${source})`;
-  if (!rates.per_printer?.length) return `Kosten pro Stunde: Abschreibung ${fmtEur(rates.depreciation_per_h)} · ${material} · Strom ${fmtEur(rates.power_per_h)}`;
-  return `Kosten pro Stunde, für alle Drucker: ${material}<br>${analysisPrinterRatesHtml(rates.per_printer)}`;
+  const note = rates.power_note ? `<br>${esc(rates.power_note)}` : '';
+  if (!rates.per_printer?.length) return `Kosten pro Stunde: Anteil Druckerpreis ${fmtEur(rates.depreciation_per_h)} · ${material} · Strom ${fmtEur(rates.power_per_h)}${note}`;
+  return `Kosten pro Stunde, für alle Drucker: ${material}<br>${analysisPrinterRatesHtml(rates.per_printer)}${note}`;
 }
 /** One line per printer. @param {{ name: string, depreciation_per_h: number, power_per_h: number }[]} list @returns {string} HTML */
-const analysisPrinterRatesHtml = (list) => list.map((p) => `${esc(p.name)}: Abschreibung ${fmtEur(p.depreciation_per_h)} · Strom ${fmtEur(p.power_per_h)}`).join('<br>');
+const analysisPrinterRatesHtml = (list) => list.map((p) => `${esc(p.name)}: Anteil Druckerpreis ${fmtEur(p.depreciation_per_h)} · Strom ${fmtEur(p.power_per_h)}`).join('<br>');
 /**
  * "Prints" section; without recorded prints a note on recording the first one.
  * @param {AppInsights} ins
@@ -152,7 +153,7 @@ function analysisPurchaseRowsHtml(pr, all) {
 function analysisPrinterCostCardHtml(pr, all) {
   return `
     <div class="card card-pad" data-css="margin-bottom:10px">
-      <div data-css="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>🖨 ${esc(pr.name)}${pr.active
+      <div data-css="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${iconHtml('printer')} ${esc(pr.name)}${pr.active
         ? '' : ' <span class="pill">inaktiv</span>'}</b>${pr.total === undefined ? '' :
            `<span><span class="muted small">${all ? 'bisher zusammen' : 'im Zeitraum'} </span><b>${fmtEur(pr.total)}</b></span>`}</div>
       <div class="tbl-wrap" data-css="margin-top:6px"><table class="tbl">
@@ -168,7 +169,7 @@ function analysisPrinterCostCardHtml(pr, all) {
       ${pr.items.length ? `<details data-css="margin-top:6px"><summary class="small">Zugeordnete Posten</summary><div class="small">${pr.items.map((x) =>
         `<div class="item" data-css="padding:4px 0"><span class="grow">${esc(x.label)}<div class="line2">${esc([fmtDate(x.date), x.cat].filter(Boolean).join(
           ' · '))}</div></span><span>${fmtPaid(x.price)}</span></div>`).join(
-            '')}</div></details>` : '<div class="muted small" data-css="margin-top:4px">Noch nichts zugeordnet: bei Kosten oder Hotends „Gehört zu Drucker“ wählen.</div>'}
+            '')}</div></details>` : '<div class="muted small" data-css="margin-top:4px">Noch nichts zugeordnet: bei Ausgaben oder Hotends „Gehört zu Drucker“ wählen.</div>'}
     </div>`;
 }
 /**
@@ -216,6 +217,19 @@ function analysisUseByMaterialHtml(ins) {
       ins.use_by_material.map((u) => u.kg),
       format: (v) => fmtKg(v, 2), share: true, horizontal: true, unit: 'kg' })}
       <div class="muted small" data-css="margin-top:6px">Materialwert verbraucht: ${fmtEur(ins.use_by_material.reduce((s, u) => s + (u.cost || 0), 0))}</div></div>`;
+}
+/**
+ * What the stocktakings could not find, apart from the consumption; only if there is any.
+ * @param {AppInsights} ins
+ * @returns {string} HTML, empty without a shortfall
+ */
+function analysisShortfallHtml(ins) {
+  const lost = ins.shortfall;
+  if (!lost) return '';
+  return `
+    <div class="card" data-css="margin-top:10px"><div class="item"><span class="grow"><b>Fehlbestand</b>
+      <div class="line2">${counted(lost.spools, 'Rolle', 'Rollen')} bei der Inventur nicht gefunden (${esc(ins.period ? periodText(ins.period) : '12 Monate')})</div></span>
+      <span class="small"><b>${fmtWeight(lost.g)}</b> · ${fmtEur(lost.cost)}</span></div></div>`;
 }
 /**
  * Most-used colors and projects by cost; missing parts are dropped.
@@ -271,7 +285,7 @@ function analysisSpendingHtml(st, zr) {
     <div class="section-title"><span>Nach Jahr</span></div>
     <div class="card card-pad tbl-wrap"><table class="tbl">
       <tr><th>Jahr</th><th>Filament</th><th>Hotends</th><th>Sonstiges</th><th>Gesamt</th></tr>
-      ${[...years.entries()].map(([y, o]) => `<tr><td>${esc(y)}</td><td>${fmtEur(o.Filament)}</td><td>${fmtEur(o['Hotends & Düsen'])}</td><td>${fmtEur(
+      ${[...years.entries()].map(([y, o]) => `<tr><td>${esc(y)}</td><td>${fmtEur(o.Filament)}</td><td>${fmtEur(o['Düsen & Hotends'])}</td><td>${fmtEur(
         o.other)}</td><td><b>${fmtEur(o.total)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Noch keine Daten</td></tr>'}
     </table></div>`;
 }
@@ -321,7 +335,7 @@ function analysisWarrantiesHtml(ins) {
 }
 /** Overview page: spending, prints, costs per printer, consumption, range, warranty. @returns {Promise<void>} */
 async function renderAnalysis() {
-  routerSetTitle('Übersicht');
+  routerSetTitle('Ausgaben & Verbrauch');
   routerSetTopinfo('');
   chartsBind(view);
   await periodLoad('all', analysisDraw);
@@ -348,16 +362,21 @@ async function analysisDraw(key) {
       <div class="muted small">${analysisStockText(st)}</div>
     </div>
     ${st.total === undefined ? '' : analysisCategoriesHtml(st)}
-    ${analysisPrintsHtml(ins)}
+    ${analysisPrintsHtml(ins)}${wasteCardHtml(ins.waste, { scan: true })}
     ${analysisPrinterCostsHtml(ins)}
     ${analysisUsageHtml(ins, zr)}
-    ${analysisUseByMaterialHtml(ins)}
+    ${analysisUseByMaterialHtml(ins)}${analysisShortfallHtml(ins)}
     ${analysisColorsProjectsHtml(ins)}
     ${analysisReachHtml(ins)}
     ${st.total === undefined ? '' : analysisSpendingHtml(st, zr)}
     ${analysisFilamentTablesHtml(st)}
     ${analysisWarrantiesHtml(ins)}
-    <p data-css="margin-top:18px"><a class="btn block" href="#settings">⚙ Einstellungen${byRole(', Lagerorte, Backup & Export', '')}</a></p>
-    <p><a class="btn block" href="#trash">🗑 Papierkorb</a></p>`;
+    <p data-css="margin-top:18px"><a class="btn block" href="#settings">${iconHtml('gear')} Einstellungen${byRole(', Lagerorte, Backup & Export', '')}</a></p>
+    <p><a class="btn block" href="#trash">${iconHtml('trash')} Papierkorb</a></p>`;
+  analysisWire();
+}
+/** Period selection and the look-up of older prints draw the page again. @returns {void} */
+function analysisWire() {
   periodBind(view, () => { void renderAnalysis(); });
+  wasteWireScan(() => { void renderAnalysis(); });
 }

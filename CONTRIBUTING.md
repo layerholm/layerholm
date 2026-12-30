@@ -3,14 +3,14 @@
 What is here: the entry point for people who want to change the code, and a map of the developer docs.
 What is elsewhere: the details in `docs/`, setup and use for end users in [layerholm/INSTALLATION.md](layerholm/INSTALLATION.md) and in the booklets `docs/quickstart.md`, `docs/handbook.md`, `docs/setup.md` and `docs/introduction.md`.
 
-Everything users see (screens, messages, help, booklets) is German and stays German. Everything under the surface is English: code, comments, file names, identifiers, database, stored values, configuration and these developer docs. Old German names exist only as data in `legacy/` folders (see [docs/tests-and-checks.md](docs/tests-and-checks.md), section "German names"). The rebuild plan is in [docs/refactor.md](docs/refactor.md).
+Everything users see (screens, messages, help, booklets) is German and stays German. Everything under the surface is English: code, comments, file names, identifiers, database, stored values, configuration and these developer docs. Old German names exist only as data in `legacy/` folders (see [docs/tests-and-checks.md](docs/tests-and-checks.md), section "German names").
 
 File and function names in the docs match the code. When something no longer matches, fix the doc in the same commit. `tests/unit/doc-links.test.mjs` checks links and file names (`tools/doc-links.mjs`), `tests/unit/doc-names.test.mjs` the names, routes and command options in backticks (`tools/doc-names.mjs`).
 
 ## Start
 
 1. Install Node.js 24. The app has no npm dependencies and no build step.
-2. Run `node server.js` in `layerholm/` to start the app on port 3000. Run `node tools/check.mjs` in the repository root for the whole check chain. Run `node tools/check.mjs --no-tests` for the quick checks (about 10 seconds).
+2. Run `node server.js` in `layerholm/` to start the app on port 3000. For work on the code, set `HOST`, `DATA_DIR` and `NO_BOT` first ([docs/tests-and-checks.md §2](docs/tests-and-checks.md#2-run-locally)): then it listens on this computer only, keeps its own data and starts no bot. Run `node tools/check.mjs` in the repository root for the whole check chain. Run `node tools/check.mjs --no-tests` for the quick checks (about 40 seconds).
 3. Read [CLAUDE.md](CLAUDE.md) for the rules every change follows (check chain, duties, Git, texts).
 
 ## The docs
@@ -27,7 +27,6 @@ File and function names in the docs match the code. When something no longer mat
 | [docs/quickstart.md](docs/quickstart.md), [docs/handbook.md](docs/handbook.md), [docs/setup.md](docs/setup.md), [docs/introduction.md](docs/introduction.md) | | The four user booklets as Markdown; `tools/build-booklets.mjs` builds HTML and PDF from them |
 | [docs/legal/](docs/legal/) | | Disclaimer, licences, third-party notices, record of processing |
 | [docs/CHECK-CHANGELOG.md](docs/CHECK-CHANGELOG.md) | | What the review runs found and changed |
-| [docs/refactor.md](docs/refactor.md) | | The rebuild plan: decisions of the owner, status, findings of the outside review |
 
 Refer to a section like this: `docs/architecture.md §5.6`. The numbers stay unique across all files.
 
@@ -45,7 +44,7 @@ Refer to a section like this: `docs/architecture.md §5.6`. The numbers stay uni
 | build or ship a package | [docs/operations-and-packages.md](docs/operations-and-packages.md) §10 |
 | know why something is the way it is | [docs/decisions.md](docs/decisions.md) |
 | change a user booklet | the matching Markdown file in `docs/`, then `node tools/build-booklets.mjs --pdf` |
-| see the rebuild plan | [docs/refactor.md](docs/refactor.md) |
+| change a device drawing in the appendix of the manual | `tools/device-images.mjs` draws `booklets/images/devices/*.svg`: `node tools/device-images.mjs` |
 
 ## Where things live
 

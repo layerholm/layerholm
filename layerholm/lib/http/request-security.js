@@ -4,7 +4,8 @@
 // Created in server.js (after auth); the order of the checks is set in handleRequest (lib/http/request-chain.js) and is security-relevant.
 import { monoMs } from '../util/clock.js';
 import os from 'node:os';
-import { clientIp, isExternalIp, brakeAddressOf } from '../auth/auth.js';
+import { brakeAddressOf } from '../auth/auth.js';
+import { comesFromOutside, viaUnknownProxy } from '../auth/outside.js';
 import { sameConstantTime } from '../util/util.js';
 import { environment } from '../core/environment.js';
 import { send, sendSimplePage } from './http-answer.js';
@@ -223,6 +224,19 @@ function createBasicCheck(password) {
   };
 }
 
+// ---------- Proxy on another device that nobody entered ----------
+const UNKNOWN_PROXY_TEXT = 'Du kommst über einen Reverse-Proxy auf einem anderen Gerät, den Layerholm noch nicht kennt. Öffne Layerholm im Heimnetz und trage '
+  + 'seine Adresse ein: Einstellungen › Konto & Benutzer › Zugriff von außen. Dort schaltest du auch den Zugriff von außen frei.';
+const unknownProxyLine = createLineThrottle();
+/** Turn the request away, with the way out for the owner; one log line per minute names the proxy. @param {AppRequest} req @param {AppResponse} res @returns {true} */
+function rejectUnknownProxy(req, res) {
+  if (unknownProxyLine('proxy') !== null) {
+    console.warn(`Zugriff von außen über den nicht eingetragenen Reverse-Proxy ${String(req.socket.remoteAddress).replace(/^::ffff:/, '')} abgewiesen`);
+  }
+  sendSimplePage(res, 403, UNKNOWN_PROXY_TEXT);
+  return true;
+}
+
 // ---------- Assembly ----------
 /**
  * Create the security checks at the entry.
@@ -253,8 +267,9 @@ export function createRequestSecurity({ auth, db, password }) {
    * @returns {boolean} true if the request was rejected
    */
   function rejectExternal(req, res) {
-    req.isExternal = isExternalIp(clientIp(req));
+    req.isExternal = comesFromOutside(req);
     if (!req.isExternal) return false;
+    if (viaUnknownProxy(req)) return rejectUnknownProxy(req, res);
     if (!auth.external().enabled) {
       sendSimplePage(res, 403, 'Der Zugriff von außen ist ausgeschaltet. Im Heimnetz (oder per VPN) geht es wie gewohnt. '
         + 'Freigeben kannst du ihn unter Einstellungen › Konto & Benutzer › Zugriff von außen.');

@@ -4,19 +4,13 @@
 // users who may see wishes, with the stored type, nosniff, a fixed file name and a sandbox policy; never with a type taken from the request.
 // Entry: ensureImageTable, imageCheck, imagesOfWish, imageSend, imagesDelete, imagesForInfo.
 import crypto from 'node:crypto';
+import { imageKind } from '../util/image-signature.js';
 
 /** Allowed types: what the gateway lets through (JPEG, PNG, WebP) */
 export const IMAGE_TYPES = /** @type {Record<string, string>} */ ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' });
 /** Largest photo the app takes from the gateway (the gateway allows at most 25 MB; a little room) */
 export const IMAGE_MAX_BYTES = 26 * 1024 * 1024;
-const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const REASON_MAX = 200;
-const MARKER = 0xff;
-const SOI_CODE = 0xd8;
-const RIFF_BYTES = 12;
-const FOURCC = 4;
-const JPEG_MAGIC_BYTES = 3;
-const FORMAT_AT = 8;
 
 /**
  * Create the table (BLOB per photo) and the link column of the messages.
@@ -31,18 +25,6 @@ export function ensureImageTable(db) {
 }
 
 /**
- * Type of an image from its first bytes (magic bytes); never from a name or a header of the request.
- * @param {Buffer} b
- * @returns {string|null} 'image/jpeg', 'image/png', 'image/webp' or null
- */
-export function typeOf(b) {
-  if (b.length >= JPEG_MAGIC_BYTES && b[0] === MARKER && b[1] === SOI_CODE && b[2] === MARKER) return 'image/jpeg';
-  if (b.length >= PNG_SIGNATURE.length && b.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) return 'image/png';
-  if (b.length >= RIFF_BYTES && b.toString('latin1', 0, FOURCC) === 'RIFF' && b.toString('latin1', FORMAT_AT, RIFF_BYTES) === 'WEBP') return 'image/webp';
-  return null;
-}
-
-/**
  * Check the bytes of a photo against what the gateway announced: size, SHA-256 (from the signed list and from the header of the answer) and type from the magic bytes.
  * @param {Buffer} buf
  * @param {{ type: string, size: number, sha256: string }} info announced by the gateway
@@ -50,11 +32,11 @@ export function typeOf(b) {
  * @returns {string|null} reason for a rejection, null when everything fits
  */
 export function imageCheck(buf, info, headerSha) {
-  if (buf.length !== info.size) return 'Die Größe stimmt nicht mit der Angabe der Pforte überein.';
+  if (buf.length !== info.size) return 'Die Größe stimmt nicht mit der Angabe des Gast-Zugangs überein.';
   const sum = crypto.createHash('sha256').update(buf).digest('hex');
   if (sum !== info.sha256 || sum !== headerSha) return 'Die Prüfsumme stimmt nicht.';
-  const real = typeOf(buf);
-  if (!real || real !== info.type) return 'Das Foto ist kein JPEG, PNG oder WebP.';
+  const real = imageKind(buf); // magic bytes, never a name or a header; GIF is no wish photo
+  if (!real || !Object.hasOwn(IMAGE_TYPES, real) || real !== info.type) return 'Das Foto ist kein JPEG, PNG oder WebP.';
   return null;
 }
 

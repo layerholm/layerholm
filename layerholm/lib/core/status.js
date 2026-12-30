@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { environment } from './environment.js';
-import { isOn } from './features.js';
+import { isOn, uiWithFeature } from './features.js';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY, MS_PER_SECOND } from '../util/time-units.js';
@@ -16,10 +16,11 @@ import { ago, stateSince } from '../util/ago.js';
 import { cameraGate } from '../camera/camera-gate.js';
 import { updateStart, repoAddress } from './update-check.js';
 import { createUpdatePrompt, linuxByHand } from './update-prompt.js';
-import { createUpdateHelper, helperWay, helperHint, UPDATE_REQUEST } from './update-helper.js';
+import { createUpdateHelper, helperWay, helperHint, followSetup, SETUP_CHOICE, UPDATE_REQUEST } from './update-helper.js';
 import { settingSet } from './setting-save.js';
 import { statusOperatingHints } from './operating-hints.js';
 import { statusNamesHints } from '../db/names-hints.js';
+import { httpsStatusRow } from '../http/https-state.js';
 import { legacyUseReport } from './legacy-use.js';
 import { printShare } from './print-share.js';
 
@@ -43,6 +44,8 @@ import { printShare } from './print-share.js';
 /** @typedef {import('./core.js').Core} Core */
 /** @typedef {import('./core.js').StatusAddFn} StatusAddFn */
 
+/** Status line of a part that cannot be read: it must not just be missing, the page would say that all is well. */
+const NOT_LOADED = 'Der Stand konnte nicht geladen werden.';
 /** @param {number} n */
 const modelsText = (n) => counted(n, 'Modell', 'Modelle');
 /** @param {number} age in days */
@@ -227,7 +230,7 @@ export function createStatus(core) {
   }
   /** Status: per printer connected or not. @param {StatusAddFn} add @returns {void} */
   function statusPrinters(add) {
-    const printers = printersOverview();
+    const printers = printersOverview().filter((p) => !p.empty);
     if (!printers.length) add('Drucker', 'Drucker', 'off', 'noch keiner eingerichtet', '#settings?g=printer&f=prn-add');
     for (const p of printers) {
       if (!p.configured) add('Drucker', p.name, 'off', 'keine Adresse eingetragen', '#printer');
@@ -265,7 +268,7 @@ export function createStatus(core) {
     // Caddy is optional (install.sh WITH_PROXY=1) – without it this is no error, only a hint
     addServiceState(add, 'Proxy (Caddy, optional)', serviceState('caddy'), 'Aufruf ohne Portnummer', platform.kind === 'linux' ?
       'nicht eingerichtet (Aufruf mit :3000 oder eigener Reverse-Proxy)' : 'nicht nötig');
-    if (platform.kind === 'windows') statusWindowsNetwork(add);
+    if (platform.kind === 'windows') statusWindowsNetwork(add); statusHttps(add);
     const nc = notifyConfig();
     if (nc.channel === 'off') add('Dienste', 'Benachrichtigungen', 'off', 'aus', '#settings?g=notify&f=nf-form');
     else if (notifications.lastError()) add('Dienste', 'Benachrichtigungen', 'error', mailPrefix(nc) + notifications.lastError(), '#settings?g=notify&f=nf-form');
@@ -329,6 +332,18 @@ export function createStatus(core) {
   Object.assign(core, /** @satisfies {CoreStatus} */ ({ platformInfo, functionAn, systemStatus }));
 }
 
+/** Status: stored numbers that are unreadable, only when there are some. @param {Core} core @param {StatusAddFn} add @returns {void} */
+function statusStoredNumbers(core, add) {
+  const note = core.settingsNote?.();
+  if (note) add('Daten', 'Gespeicherte Werte', 'warn', note, '#settings');
+}
+
+/** Status: the own HTTPS, only when it is set up. @param {StatusAddFn} add @returns {void} */
+function statusHttps(add) {
+  const row = httpsStatusRow();
+  if (row) add('Dienste', 'HTTPS (eigenes Zertifikat)', ...row);
+}
+
 /** Status: smoke detectors (only with the feature on); a detector that is out watches nothing. @param {Core} core @param {StatusAddFn} add @returns {void} */
 function statusSmokeDetectors(core, add) {
   if (!core.functionAn('smoke_alarm')) return;
@@ -353,12 +368,23 @@ function statusUpdates(core) {
   /** Is any printer printing right now? @returns {boolean} */
   const printing = () => [...core.late.runtimes().values()].some((rt) => core.late.isBusy(rt.conn.live()));
   const repo = repoAddress(environment('REPO'), packageText);
-  const updateHelper = createUpdateHelper({ dataDir: core.DATA_DIR, on: () => functionAn('self_update'), printing, platform: platformInfo,
-    backup: () => core.backupBefore(), logEvent: core.logEvent, load: () => settingRead(db, UPDATE_REQUEST),
+  const updateHelper = createUpdateHelper({ dataDir: core.DATA_DIR, appDir, on: () => functionAn('self_update'), printing,
+    platform: platformInfo, backup: () => core.backupBefore(), logEvent: core.logEvent, load: () => settingRead(db, UPDATE_REQUEST),
     save: (value) => settingSet(db, UPDATE_REQUEST, value) });
+  followSetupChoice(core, updateHelper);
   const updatePrompt = createUpdatePrompt({ db, check: updates, version, appDir, platform: platformInfo, printing, repo,
     helper: helperWay(updateHelper, repo), runs: updateHelper.run });
   return { updates, updatePrompt, updateHelper, repo, byHand: () => linuxByHand(platformInfo(), appDir) };
+}
+
+/** Chosen in the Windows setup: switch the feature on and say so in the log. @param {Core} core @param {ReturnType<typeof createUpdateHelper>} helper */
+function followSetupChoice({ db, logEvent }, helper) {
+  /** The feature as if switched on in the settings. @returns {void} */
+  const switchOn = () => { settingSet(db, 'ui', uiWithFeature(settingRead(db, 'ui'), 'self_update')); };
+  /** Remember the mark. @param {string} mark @returns {void} */
+  const take = (mark) => { settingSet(db, SETUP_CHOICE, mark); };
+  const switched = followSetup(helper, { taken: () => String(settingRead(db, SETUP_CHOICE) || ''), take, switchOn });
+  if (switched) logEvent('info', 'Update', '„Updates auf Klick einspielen“ ist eingeschaltet: Im Setup war „Update-Helfer einrichten“ angekreuzt');
 }
 
 /** A stored JSON setting. @param {Core['db']} db @param {string} key @returns {Record<string, any>|null} */
@@ -429,7 +455,7 @@ export function createStatusSecurity(core) {
       const ageDays = virusSigAge(av);
       const needed = functionAn('wishes');
       add('Sicherheit', 'Virenscanner', virusScannerState(av, ageDays, needed), virusScannerText(av, needed), '', av.engine ? 'virus_scan' : '');
-    } catch { /* scanner cannot be queried: leave out the line, the rest of the overview counts */ }
+    } catch { add('Sicherheit', 'Virenscanner', 'warn', NOT_LOADED); /* the rest of the overview counts */ }
   }
   // External data: filament database, model library
   /** Status lines for data and storage. @param {StatusAddFn} add @returns {void} */
@@ -457,7 +483,7 @@ export function createStatusSecurity(core) {
       add('Sicherheit', 'Zwei-Faktor-Anmeldung (Admins)', without2fa ? (external ? 'error' : 'off') : 'ok',
         without2fa ? `${without2fa} Admin-Konto/-Konten ohne Zwei-Faktor${external ? ' (kommen von außen nicht hinein)' : ''}` : 'alle Admins geschützt',
           '#settings?g=account&f=acc-2fa');
-    } catch { /* older database: columns still missing */ }
+    } catch { add('Sicherheit', 'Zugriff von außen', 'warn', NOT_LOADED); }
   }
   /**
    * Hint if different accounts have all signed in via the same address since the start (Docker port proxy,
@@ -485,11 +511,11 @@ export function createStatusSecurity(core) {
         ` · ${germanDecimal(h.temp)} °C` : ''}`, '#humidity');
       if (functionAn('small_parts') && wb.parts_low) add('Lager', 'Kleinteile', 'info', `${wb.parts_low} unter Mindestmenge`, '#small-parts');
       if (functionAn('wishes') && wb.wishes) add('Lager', 'Druckwünsche', 'info', `${wb.wishes} neu`, '#wishes');
-    } catch { /* workbench cannot be queried: leave out the lines */ }
+    } catch { add('Lager', 'Lager und Wünsche', 'warn', NOT_LOADED); }
   }
   /** Status lines of this part in a fixed order: virus scanner, data, access, workbench. @param {StatusAddFn} add @returns {void} */
   function statusSecurityAndStock(add) {
-    statusSmokeDetectors(core, add); statusVirusScanner(add);
+    statusStoredNumbers(core, add); statusSmokeDetectors(core, add); statusVirusScanner(add);
     statusData(add);
     statusAccess(add);
     statusSharedAddress(add);
@@ -508,7 +534,7 @@ export function createStatusSecurity(core) {
     if (!av.ready || age == null || age <= VIRUS_SIG_WARN_DAYS) return;
     // only a hint – if the notification fails, it comes again on the next run
     quietReport(notify, 'virus', `virus:${Math.floor(Date.now() / (3 * MS_PER_DAY))}`, { title: '🛡 Virensignaturen veraltet', hash: '#status',
-      text: `${av.engine}: Signaturen ${ageDays(age)} alt. Gast-Uploads prüft der Scan mit altem Stand. Unter Mehr › Status „Signaturen aktualisieren“.` });
+      text: `${av.engine}: Signaturen ${ageDays(age)} alt. Gast-Uploads prüft der Scan mit altem Stand. Unter Mehr › Status & Updates „Signaturen aktualisieren“.` });
   }
   setTimeout(checkVirusAge, 10 * MS_PER_MINUTE).unref();
   setInterval(checkVirusAge, 6 * MS_PER_HOUR).unref();

@@ -16,10 +16,12 @@ const INVOICE_BIZ_HELP_HTML = `<details class="small" data-css="margin-top:8px">
       <ul data-css="margin:6px 0 0 18px;padding:0">
         <li><b>Pflichtangaben</b> (§ 14 UStG): Name und Anschrift von dir und vom Kunden, Steuernummer oder USt-IdNr., Rechnungsdatum, fortlaufende Rechnungsnummer,
           Menge und Art der Leistung, Leistungsdatum, Netto, Steuersatz und Steuer (oder Hinweis auf § 19 UStG). Die App prüft das vor dem Stellen.</li>
-        <li><b>Kleinbetragsrechnung</b> bis 250 € brutto: Kunde und Steuernummer dürfen fehlen.</li>
+        <li><b>Kleinbetragsrechnung</b> bis 250 € brutto (§ 33 UStDV): Kunde und Steuernummer dürfen fehlen, auch wenn du Kleinunternehmer bist. Steuerfreie
+          Lieferungen ins Ausland brauchen immer alle Angaben, eine E-Rechnung auch deine Steuernummer oder USt-IdNr.</li>
         <li><b>E-Rechnung (XRechnung)</b>: Seit 2025 muss jedes Unternehmen E-Rechnungen <i>empfangen</i> können. <i>Ausstellen</i> müssen sie bei Rechnungen an
           Firmen im Inland ab 2027 Unternehmen mit mehr als 800.000 € Vorjahresumsatz, ab 2028 alle. Ausgenommen sind Kleinunternehmer, Kleinbeträge bis 250 € und
-          Rechnungen an Privatleute. Ein PDF ist keine E-Rechnung. Dafür gibt es bei jeder Rechnung „XRechnung“ und „ZUGFeRD“. Als Kleinunternehmer eine E-Rechnung zu
+          Rechnungen an Privatleute. Ein PDF ist keine E-Rechnung. Dafür gibt es bei jeder Rechnung „XRechnung“ (Datendatei) und „ZUGFeRD“ (PDF mit Daten).
+            Als Kleinunternehmer eine E-Rechnung zu
           schicken, setzt laut Finanzverwaltung die Zustimmung des Empfängers voraus (umstritten). Frag im Zweifel vorher nach.</li>
         <li>Als <b>Einzelunternehmer</b> ohne Handelsregister gehört neben einem Firmennamen auch dein Vor- und Nachname auf die Rechnung. Fülle dafür das Feld „Inhaber“
           aus.</li>
@@ -50,7 +52,8 @@ function invoiceBizSettingsHtml(st) {
   // older installations still have the address as free text – show it for transferring
   const hasLegacyAddress = !st.biz_street && !st.biz_city && st.biz_address;
   return `<form id="biz-form" class="card card-pad" data-css="margin-top:10px">
-    <div class="section-title" data-css="margin-top:0"><span>🧾 Rechnungsangaben</span></div><p class="muted small" data-beta="billing">${TERMS_BILLING_BETA}</p>
+    <div class="section-title" data-css="margin-top:0"><span>${iconHtml('invoices')} Rechnungsangaben</span></div><p class="muted small" data-beta="billing">${
+      TERMS_BILLING_BETA}</p>
     <div id="biz-check" class="small" data-css="margin-bottom:8px"></div>
     <div class="form-grid">
       <div class="full small muted"><b>Absender</b>: steht oben auf Angebot und Rechnung</div>
@@ -184,6 +187,7 @@ function invoiceWireBizSettings() {
       if (!(await formChangesSettings(/** @type {HTMLFormElement} */ (ev.target), build, seen))) return;
       toast('Rechnungsangaben gespeichert');
       invoiceBizCheckDraw();
+      invoiceBizReturnShow(form);
     } catch (e) { fail(e); }
   }));
   $('#biz-logo')?.addEventListener('change', (ev) => invoiceSaveLogo(/** @type {HTMLInputElement} */ (ev.target).files[0]));
@@ -219,7 +223,8 @@ function invoiceTplFill(text, d) {
  */
 function invoiceTplSettingsHtml(st) {
   if (!feat('email')) return '';
-  return `<div class="card card-pad" data-css="margin-top:10px" id="tpl-set"><div class="section-title" data-css="margin-top:0"><span>✉ Textbausteine für den Versand</span></div>
+  return `<div class="card card-pad" data-css="margin-top:10px" id="tpl-set"><div class="section-title" data-css="margin-top:0"><span>${
+    iconHtml('mail')} Textbausteine für den Versand</span></div>
     <p class="small muted" data-css="margin-top:0">` +
       `Beim Verschicken von Rechnung, Storno, Gutschrift oder Angebot wählst du einen Baustein oder schreibst frei. Platzhalter: ${INVOICE_TPL_VARS.map(([k, l]) => `<code title="${
         esc(

@@ -1,7 +1,8 @@
 // Models of the library: entry in the table models, file under <storage location>/<id>/ (linked models: the file stays
 // in the linked folder, ext_path), preview image preview.png, thinned 3D mesh netz.bin as cache.
 import { brokenModelFile } from './model-check.js';
-import { copyWhole, copyIntoShare, writeWhole } from '../core/write-failure.js';
+import { copyWhole, writeWhole } from '../core/write-failure.js';
+import { copyIntoShareNoted } from '../guests/share-copy.js';
 import fs from 'node:fs';
 import { errorText } from '../util/util.js';
 import path from 'node:path';
@@ -344,11 +345,11 @@ export function createLibraryModels(ctx, { folders }) {
     return { ok: true, n };
   }
 
-  /** Put in the share (print files), open it there in Bambu Studio / Orca and slice. @param {number} id @returns {ReturnType<typeof copyIntoShare>} */
+  /** Put in the share (print files), open it there in Bambu Studio / Orca and slice. @param {number} id @returns {ReturnType<typeof copyIntoShareNoted>} */
   function share(id) {
     const m = existingModel(id);
     fs.mkdirSync(PRINTFILES_DIR, { recursive: true });
-    return copyIntoShare(fullOf(m), PRINTFILES_DIR, safeName(m.file));
+    return copyIntoShareNoted(db, fullOf(m), PRINTFILES_DIR, safeName(m.file));
   }
 
   /**

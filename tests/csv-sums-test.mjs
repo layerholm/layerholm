@@ -15,8 +15,9 @@ async function csv(route) {
 /** The print list: every row adds up. */
 async function prints() {
   const [head, ...rows] = await csv('export/prints.csv');
-  const columns = ['Material €', 'Abschreibung €', 'Verbrauchsmaterial €', 'Strom €', 'Kleinteile €', 'Aufschlag €'];
+  const columns = ['Material €', 'Anteil Druckerpreis €', 'Verbrauchsmaterial €', 'Strom €', 'Kleinteile €', 'Aufschlag €'];
   ok(columns.every((c) => head.includes(c)) && head.indexOf('Kleinteile €') === head.indexOf('Aufschlag €') - 1, `columns (${head.join(' | ')})`);
+  ok(head.includes('Drucker'), 'the printer has its column, so the list can be read back with it');
   ok(rows.length === 3, `three prints (${rows.length})`);
   for (const row of rows) {
     const sum = columns.reduce((total, c) => total + cents(row[head.indexOf(c)]), 0);

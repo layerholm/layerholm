@@ -108,7 +108,7 @@ function guestEditKept(fresh) {
 function guestDraftSave() {
   try {
     if (guestE.ref) { guestEditSave(); return; }
-    sessionStorage.setItem(GUEST_DRAFT, JSON.stringify(guestE));
+    sessionStorage.setItem(GUEST_DRAFT, JSON.stringify({ ...guestE, owner: guestOwner })); // the tab may see another account next
     if (typeof guestOldDraftRemove === 'function') guestOldDraftRemove();
     // the text only: uploaded files and photos stay with this tab
     if (guestOwner) localStorage.setItem(`${GUEST_DRAFT}:${guestOwner}`, JSON.stringify({ saved: Date.now(), draft: { ...guestE, file: null, images: [] } }));
@@ -137,7 +137,9 @@ function guestDraftKept() {
 /** Read the stored draft; unusable content is discarded. @returns {any} */
 function guestDraftRead() {
   try {
-    const e = JSON.parse(sessionStorage.getItem(GUEST_DRAFT) || 'null') || (typeof guestOldDraftRead === 'function' ? guestOldDraftRead() : null)
+    const tab = JSON.parse(sessionStorage.getItem(GUEST_DRAFT) || 'null');
+    // another account may have left its draft in the tab (session ran out, then someone else signed in): that one is not taken
+    const e = (tab?.owner && tab.owner !== guestOwner ? null : tab) || (typeof guestOldDraftRead === 'function' ? guestOldDraftRead() : null)
       || (typeof guestDraftKept === 'function' ? guestDraftKept() : null);
     if (!e || typeof e !== 'object' || e.ref || !Array.isArray(e.colors)) return guestEmptyDraft();
     const empty = guestEmptyDraft();

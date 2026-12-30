@@ -20,6 +20,7 @@ function warning(units, filaments = CERTAIN) {
   add.run(1, 10, 'Bracket', 20);
   add.run(2, 20, 'P1S AMS', 900); // in the unit of printer 2
   add.run(3, null, 'Regal', 900);
+  add.run(4, null, 'Regal', null); // never weighed
   const sent = [];
   /** Row of a table by id. */
   const getRow = (table, id) => db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
@@ -61,4 +62,12 @@ test('every possible spool too small, or none at all: scarce as before', () => {
   const none = unsure([]);
   assert.equal(none.title, '⚠ Bracket: Filament wird knapp');
   assert.match(none.text, /keine passende Rolle im Lager gefunden/);
+});
+
+test('a spool whose rest nobody knows: one sentence, not urgent, not "scarce"', () => {
+  const msg = warning([], [{ best: 4, used_g: 200 }]);
+  assert.equal(msg?.title, '⚖ Bracket: Rest unbekannt');
+  assert.match(msg.text, /Rolle 4: Den Rest kennt die App nicht\. Ob er reicht, ist offen\./);
+  assert.match(msg.text, /Wiege die Rolle/);
+  assert.equal(msg.urgent, false);
 });

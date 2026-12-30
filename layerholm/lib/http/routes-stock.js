@@ -7,6 +7,7 @@ import { remainingSave } from '../inventory/spool-booking.js';
 import { HttpError, mustExist } from './http-error.js';
 import { multicolorText } from '../core/terms.js';
 import { openOutcomeSql } from '../db/open-print.js';
+import { shownPlace } from '../db/slot-place.js';
 
 /** Traceback: show this many maintenance entries before the print */
 const TRACE_MAINT_LIMIT = 8;
@@ -143,7 +144,7 @@ export function createTracebackRoutes(core) {
    */
   function partialSpoolGroup(spools) {
     const list = spools.sort((x, y) => (y.remaining_g || 0) - (x.remaining_g || 0)).map((s) => ({ id: s.id, label: spoolLabel(s), color_hex: s.color_hex,
-      location: s.location, remaining_g: Math.round(s.remaining_g || 0), weight_g: s.weight_g || DEFAULT_SPOOL_G }));
+      location: shownPlace(db, s), remaining_g: Math.round(s.remaining_g || 0), weight_g: s.weight_g || DEFAULT_SPOOL_G }));
     return { label: list[0].label, color_hex: list[0].color_hex, total_g: list.reduce((sum, s) => sum + s.remaining_g, 0), spools: list };
   }
   /**

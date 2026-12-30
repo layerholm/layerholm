@@ -64,17 +64,19 @@ test('L13-6: ein Farbkreis steht nur bei bekannter Farbe', () => {
 
 test('Gast-Passwort: bei jeder Regel steht, ob sie Pflicht ist', async () => {
   for (const all of [false, true]) {
-    const list = mk('ul'), pw = Object.assign(mk('input'), { value: '' });
+    const pw = Object.assign(mk('input'), { value: '' });
     const rules = [{ text: 'mindestens 12 Zeichen', ok: false, required: true }, { text: 'eine Zahl', ok: false, required: all }];
-    const ctx = vm.createContext({ invitationEl: mk,
+    const ctx = vm.createContext({ guestEl: mk,
       INVITATION_RULE_WAIT_MS: 0, clearTimeout, setTimeout,
       invitationSend: stub(Promise.resolve({ status: 200, data: { rules, needs_all: all } })) });
-    vm.runInContext(functionText('gateway/public/invitation.js', 'invitationRulesLive'), ctx);
-    ctx.invitationRulesLive(list, pw, 'Anna');
+    const parts = ['invitationRulesShort', 'invitationRuleLine', 'invitationRulesBlock', 'invitationRulesLive'];
+    vm.runInContext(parts.map((n) => functionText('gateway/public/invitation.js', n)).join(''), ctx);
+    const out = ctx.invitationRulesBlock(), [, note, fold] = out.block.kids, list = fold.kids[1];
+    ctx.invitationRulesLive(out, pw, 'Anna');
     await new Promise((done) => setTimeout(done, 5));
     assert.equal(list.kids[0].textContent, 'mindestens 12 Zeichen (Pflicht)');
     assert.equal(list.kids[1].textContent, `eine Zahl (${all ? 'Pflicht' : 'empfohlen'})`);
-    assert.equal(list.kids.some((k) => /Von unterwegs musst du alle Punkte/.test(k.textContent)), all);
+    assert.equal(!note.hidden && /Von unterwegs musst du alle Punkte/.test(note.textContent), all);
   }
 });
 
@@ -106,8 +108,8 @@ test('L13-17: abgeschaltete Funktionen stehen nicht mehr in den Kacheltexten', (
   assert.doesNotMatch(off.text('#invoices'), /Mahn/);
   assert.doesNotMatch(off.text('#analysis'), /Kosten/);
   assert.doesNotMatch(off.text('#labels'), /QR/);
-  const none = tiles(['leftovers', 'color_search', 'sort_compare', 'tidy_hints', 'price_history', 'lent', 'material_guide']);
-  assert.equal(none.routes('#stock-tools').length, 0, 'ohne ein Werkzeug keine Kachel');
+  const none = tiles(['leftovers', 'color_search', 'sort_compare', 'tidy_hints', 'price_history', 'lent', 'material_guide', 'color_mixer']);
+  assert.equal(none.text('#stock-tools'), 'Lager-Werkzeuge Platz', 'the space overview of the roll list has no switch, the tile keeps it');
   assert.match(tiles([]).text('#board'), /Tafel & Kalender/, 'alles an: Text wie bisher');
 });
 
@@ -126,12 +128,14 @@ test('L13-16: ohne Pforte steht in einfachen Worten der eine Schritt zur eigenen
   const ctx = vm.createContext({ ROUTES: {}, esc: String });
   const source = read('public/gateway-guests.js');
   vm.runInContext(source.slice(source.indexOf('/** The one step'), source.indexOf('/**\n * Show the instructions and wire up')), ctx);
-  for (const [platform, own, other] of [['Windows', /Setup noch einmal/, /docker-compose/], ['Docker', /docker-compose/, /Setup noch einmal/]]) {
+  // everyday words in the open part, commands and file names only folded away
+  for (const [platform, own, technical] of [['Windows', /Setup noch einmal/, /Setup noch einmal/], ['Docker', /Docker-Einrichtung/, /docker-compose/],
+    ['Linux', /auf dem Layerholm läuft/, /systemctl/], ['Home Assistant', /in den Optionen/, /guest_proxy/]]) {
     const html = ctx.guestAdminWithoutGatewayHtml({ enabled: true }, platform);
     const [open, folded] = html.split('<details');
     assert.match(open, /** @type {RegExp} */ (own));
-    assert.doesNotMatch(open, /** @type {RegExp} */ (other));
-    assert.doesNotMatch(open, /GATEWAY_URL|WITH_GATEWAY/);
+    assert.doesNotMatch(open, /GATEWAY_|<code>|systemctl|docker-compose|HTTPS|Proxy|Port/);
+    if (platform !== 'Windows') assert.match(folded, /** @type {RegExp} */ (technical));
     assert.match(folded, /GATEWAY_URL/);
   }
 });

@@ -13,8 +13,6 @@ import { stateHint, stateNullText, stateCompare, FACTORY_NEW } from '../../tools
 import { pdfBody, tempDir } from '../helpers.mjs';
 import { NO_TS_ENV, ONLY_OPTION } from '../legacy/german-data.mjs';
 import { segments, codeOf } from '../../tools/js-segments.mjs';
-import { renameInSource, renamePlan } from '../../tools/rename-field.mjs';
-import { tempDir as tempDirRenameField } from '../../tools/temp-run.mjs';
 
 // ---------- check tools ----------
 // Unit test: gaps in the check tools from audit run 9 (J9-09). check-features detects keys in "…" and `…` as well as
@@ -44,7 +42,7 @@ test('J9-09: doppelte function heißt FEHLER und nennt die Folge', (t) => {
 });
 
 // ---------- checkable ----------
-// Unit tests "checkable on every machine" (R5, R7, R20 from docs/refactor.md): missing system fonts report "skipped" instead of red,
+// Unit tests "checkable on every machine" (R5, R7, R20): missing system fonts report "skipped" instead of red,
 // TypeScript is also found without HOME, the state files explain their gaps.
 
 const HIER = path.dirname(fileURLToPath(import.meta.url));
@@ -232,85 +230,3 @@ test('codeOf keeps positions and line breaks', () => {
   assert.equal(code.split('\n').length, src.split('\n').length);
 });
 
-// ---------- rename field ----------
-// P0b: tools/rename-field.mjs replaces an identifier word for word in code only and reports the rest (trap and counter-test).
-
-const TRAP = [
-  'const row = db.prepare("SELECT old_state FROM printers WHERE id = ?").get(id);',
-  "const label = 'old_state';",
-  'db.exec(`UPDATE printers SET old_state = ? WHERE id = ${row.old_state}`);',
-  'const html = `<b>old_state</b> ${row.old_state}`;',
-  '// old_state stays in the comment',
-  'const re = /old_state/;',
-  'const o = { old_state: 1, old_statesListe: 2, meinold_state: 3, $old_state: 4 };',
-  'row.old_state = o.old_state;',
-  '',
-].join('\n');
-
-/**
- * The old behaviour: replace every whole word, wherever it stands.
- * @param {string} src source text
- * @param {string} from old name
- * @param {string} to new name
- * @returns {string}
- */
-const blindRename = (src, from, to) => src.replace(new RegExp(`\\b${from}\\b`, 'g'), to);
-
-/**
- * Everything the trap must keep: strings, SQL, template text, comment, regex.
- * @param {string} text source text after the rename
- * @returns {boolean}
- */
-const keepsTrap = (text) => ['"SELECT old_state FROM printers', "'old_state'", 'SET old_state = ?', '<b>old_state</b>', '// old_state stays', '/old_state/']
-  .every((s) => text.includes(s));
-
-test('trap: code is renamed, strings, SQL, template text, comments and regex are reported and stay', () => {
-  const r = renameInSource(TRAP, 'old_state', 'state');
-  assert.ok(keepsTrap(r.text), r.text);
-  assert.match(r.text, /\{ state: 1, old_statesListe: 2, meinold_state: 3, \$old_state: 4 \}/, 'word boundaries, also `$`');
-  assert.match(r.text, /row\.state = o\.state;/);
-  assert.match(r.text, /\$\{row\.state\}/, 'code inside ${} is renamed');
-  assert.equal(r.replaced, 5);
-  assert.deepEqual(r.reports.map((x) => x.kind).sort(), ['Kommentar', 'Regex', 'SQL', 'SQL', 'Template-Text', 'Zeichenkette']);
-});
-
-test('counter-test: a blind replacer breaks the trap (so the trap test above can go red)', () => {
-  assert.equal(keepsTrap(blindRename(TRAP, 'old_state', 'state')), false);
-  assert.equal(keepsTrap(renameInSource(TRAP, 'old_state', 'state').text), true);
-});
-
-test('a plan names files outside the list and a clash with an existing name; nothing is written by a plan', () => {
-  const dir = tempDirRenameField('rename-field-');
-  const listed = path.join(dir, 'a.js'), other = path.join(dir, 'b.html');
-  fs.writeFileSync(listed, 'const o = { old_state: 1 };\n');
-  fs.writeFileSync(other, '<p data-x="old_state">old_state</p>\n');
-  const plan = renamePlan('old_state', 'state', [listed], { root: dir });
-  assert.deepEqual(plan.outside, [{ file: 'b.html', count: 2 }]);
-  assert.equal(fs.readFileSync(listed, 'utf8'), 'const o = { old_state: 1 };\n');
-  fs.writeFileSync(listed, 'const state = 0; const o = { old_state: 1 };\n');
-  assert.deepEqual(renamePlan('old_state', 'state', [listed], { root: dir }).clashes, [listed]);
-});
-
-const TOOL = path.join(import.meta.dirname, '..', '..', 'tools', 'rename-field.mjs');
-
-/**
- * Run the command line tool.
- * @param {string[]} args arguments after the tool name
- * @returns {import('node:child_process').SpawnSyncReturns<string>}
- */
-function runTool(args) {
-  return spawnSync(process.execPath, [TOOL, ...args], { timeout: 300000, encoding: 'utf8' });
-}
-
-test('command line: --dry-run writes nothing, a real run writes code only, --strict says something was only reported', () => {
-  const dir = tempDirRenameField('rename-field-');
-  const file = path.join(dir, 'a.js');
-  const base = ['old_state', 'state', '--files', file, '--root', dir];
-  fs.writeFileSync(file, TRAP);
-  assert.equal(runTool([...base, '--dry-run']).status, 0);
-  assert.equal(fs.readFileSync(file, 'utf8'), TRAP);
-  assert.equal(runTool([...base, '--strict']).status, 3);
-  const after = fs.readFileSync(file, 'utf8');
-  assert.ok(keepsTrap(after) && after.includes('row.state'));
-  assert.equal(runTool(['x']).status, 2);
-});

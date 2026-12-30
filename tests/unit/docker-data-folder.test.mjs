@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startServer, client } from '../helpers.mjs';
 import { tempDir } from '../../tools/temp-run.mjs';
-import { loadScripts } from './browser-source.mjs';
+import { loadScripts, iconHtml } from './browser-source.mjs';
 import { dataFolderState, hookPoints, emptyMountHint, EMPTY_MOUNT_TEXT } from '../../layerholm/lib/backup/docker-data.js';
 import { DatabaseSync } from 'node:sqlite';
 import { createAuth } from '../../layerholm/lib/auth/auth.js';
@@ -106,7 +106,7 @@ test('Docker: the running app warns in the start log, in GET storage and on the 
     const status = (await call('GET', 'storage', undefined, 'chef')).body;
     assert.match(String(status.data_folder_warning), /namenlosen Docker-Volume/);
     assert.match(s.log(), /WARNUNG: Der Datenordner/);
-    const globals = { ROUTES: {}, esc: String, fmtNum: String, fmtBytes: String, fmtSize: String,
+    const globals = { iconHtml, ROUTES: {}, esc: String, fmtNum: String, fmtBytes: String, fmtSize: String,
       cssCol: () => '', icon: () => '', store: { get: () => null }, terms: String, legacyValue: (_, v) => v, storageBarHtml: () => '', isAdmin: () => true };
     const page = loadScripts(['storage.js'], globals);
     assert.match(page.storageUsageHtml({ ...status, parts: {} }), /Daten nicht sicher\.<\/b> Der Datenordner/);

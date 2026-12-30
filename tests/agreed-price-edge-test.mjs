@@ -16,7 +16,7 @@ const fill = (page, name, text) => page.inPage(`(() => { const el = document.que
 /** The list, the calculation and the copied text of one project. @param {any} page @param {number} id @param {number} width */
 async function projectChecks(page, id, width) {
   ok(await page.open('#projects', "document.body.innerText.includes('Vase')"), 'project list open');
-  ok(await page.waitFor("/Preis\\s+119,00/.test(document.body.innerText)"), 'list row names the agreed price');
+  ok(await page.waitFor("/119,00[^\\n]*\\n?\\s*Kosten/.test(document.body.innerText)"), 'list row names the agreed price');
   await page.check('projects', 'list', width);
   await page.inPage(`projectOpen(${id})`);
   ok(await page.waitFor(`${OUT} && ${OUT}.innerText.includes('Vereinbart')`), 'calculation says that a price is agreed');

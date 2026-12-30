@@ -29,7 +29,7 @@ function suggestionSettingsHtml(st, num) {
  */
 function suggestionNothingDialog(leadDays) {
   formOpenModal({ title: 'Bestellvorschlag',
-    body: `<p data-css="margin-top:0">✅ <b>Nichts zu bestellen.</b></p><p class="muted small">Lager, Zulauf und Einkaufszettel decken alle Sorten mit Mindestbestand, `
+    body: `${illustrationsEmptyHtml('<b>Nichts zu bestellen.</b>')}<p class="muted small">Lager, Unterwegs und Einkaufszettel decken alle Sorten mit Mindestbestand, `
       + `und keine Sorte geht ${plural(leadDays, 'am nächsten Tag', `in den nächsten ${leadDays} Tagen`)} aus.</p>`,
     submitLabel: 'OK', cancelLabel: 'Schließen', onSubmit() {} });
 }
@@ -44,10 +44,10 @@ async function suggestionDialog() {
   const quantities = data.items.map((it) => it.need); // index as in data.items (data-osel, data-oq)
   formOpenModal({
     title: 'Bestellvorschlag',
-    body: `<p class="muted small" data-css="margin-top:0">Das fehlt, abzüglich Lager, Zulauf und Einkaufszettel. Jede Sorte steht beim Shop mit dem besten letzten Preis.</p>
+    body: `<p class="muted small" data-css="margin-top:0">Das fehlt, abzüglich Lager, Unterwegs und Einkaufszettel. Jede Sorte steht beim Shop mit dem besten letzten Preis.</p>
       ${[...suggestionGroups(data.items)].map(([shop, items]) => `<div class="section-title"><span>${esc(shop)}</span><span>${items.length}</span></div>
         <div class="card">${items.map((it) => suggestionItemHtml(it, data.items.indexOf(it), quantities)).join('')}</div>`).join('')}`,
-    submitLabel: '🛒 Auf den Einkaufszettel', cancelLabel: 'Abbrechen',
+    submitLabel: 'Auf den Einkaufszettel', cancelLabel: 'Abbrechen',
     onSubmit: () => suggestionSubmit(data.items, quantities),
   });
   $$('#modal [data-oq]').forEach((b) => b.addEventListener('click', () => {

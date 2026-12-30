@@ -226,3 +226,23 @@ test('start-windows.ps1: -Data and -Library on a folder with foreign content use
   assert.equal(run(d('docs'), d('mine'), ''), `${d('docs\\Layerholm')}|${d('mine\\Layerholm-Library')}`);
   assert.equal(run('', d('old'), d('old')), `${d('default')}|${d('old')}`);
 });
+
+// Folders with numbers only may belong to the user (photos by year): the setup of the start script does not take them for the model library.
+test('start-windows.ps1: a folder with numbered folders only is the library only when it is stored or the data folder has a database', opts, () => {
+  const source = fs.readFileSync(path.join(APP, 'start-windows.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  const resolve = source.slice(source.indexOf('function Resolve-Target'), source.indexOf('# ---------- setup window'));
+  const root = tempDir('lh-years-');
+  plant(root, ['Fotos/2023/a.jpg', 'Fotos/2024/b.jpg', 'used/layerholm.db']);
+  fs.mkdirSync(path.join(root, 'fresh'));
+  /** A path in the practice folder. @param {string} f @returns {string} */
+  const d = (f) => path.join(root, f);
+  /** @param {string} data @param {string} stored @returns {string} */
+  const run = (data, stored) => {
+    fs.writeFileSync(d('r.ps1'), `\uFEFFfunction Get-OldName { '' }\n$cfg = @{ data = '${d(data)}'; library = '${stored}' }\n${resolve}\n`
+      + `Resolve-Target '${d('Fotos')}' $LibraryFolder $isLibrary\n`);
+    return spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', d('r.ps1')], { encoding: 'utf8', timeout: 300000 }).stdout.trim();
+  };
+  assert.equal(run('fresh', ''), d('Fotos\\Layerholm-Library'));
+  assert.equal(run('fresh', d('Fotos')), d('Fotos'), 'the stored library stays');
+  assert.equal(run('used', ''), d('Fotos'), 'set up again over existing data');
+});

@@ -22,12 +22,12 @@ async function inflowFromDraft() {
     if (goodsReceiptDraft.incoming_id && Array.isArray(goodsReceiptDraft.incoming_part)) await inflowAppReturnPartToIncoming();
     else if (!await inflowAppSaveDraftAsIncoming()) return;
     goodsReceiptDraft = inflowEmptyDraft(); goodsReceiptSaveDraft();
-    toast('Liegt im Zulauf. Buche, wenn die Ware da ist');
+    toast('Liegt unter „Unterwegs“. Buche, wenn die Ware da ist');
     location.hash = '#inflow';
   } catch (e) { fail(e); }
 }
-/** Draft without incoming references (incoming_id/incoming_part), as it is stored in the incoming list. @param {AppReceiptDraft} d @returns {AppReceiptDraft} */
-const inflowAppStripIncomingRefs = (d) => ({ ...d, incoming_id: undefined, incoming_part: undefined, ...{ incoming_seen: undefined } });
+/** Draft as the incoming list stores it: without the references to an entry and the extra shipping of one booking. @param {AppReceiptDraft} d */
+const inflowAppStripIncomingRefs = (d) => ({ ...d, incoming_id: undefined, incoming_part: undefined, extra_shipping: undefined, ...{ incoming_seen: undefined } });
 /** Only part had been fetched from the incoming list: leave the rest there and append the (possibly edited) part again – stays ticked off. @returns {Promise<void>} */
 async function inflowAppReturnPartToIncoming() {
   const inc = await inflowEntry(goodsReceiptDraft.incoming_id);
@@ -53,7 +53,7 @@ async function inflowAppSaveDraftAsIncoming() {
   if (!id) { await api('POST', 'incoming', body); return true; }
   const seen = /** @type {any} */ (goodsReceiptDraft).incoming_seen, now = await inflowEntry(id);
   // compared with sorted keys: saving a tick in the list only changes their order
-  if (seen && now && formChangesText(now.draft) !== formChangesText(JSON.parse(seen)) && !formChangesConfirm(['• Die Bestellung im Zulauf'])) return false;
+  if (seen && now && formChangesText(now.draft) !== formChangesText(JSON.parse(seen)) && !formChangesConfirm(['• Die Bestellung unter „Unterwegs“'])) return false;
   if (now) Object.assign(body.draft, { former_ids: /** @type {any} */ (now.draft)?.former_ids });
   await api('PUT', `incoming/${now ? now.id : id}`, body);
   return true;
@@ -91,6 +91,42 @@ function inflowSplit(it, k) {
  * @returns {AppReceiptLine[]}
  */
 const inflowRemaining = (items, counts) => items.map((it, i) => inflowSplit(it, counts[i] || 0)[1]).filter(Boolean);
+/** Cents of a euro */
+const INFLOW_CENTS = 100;
+/** Price of each piece of a line in cents, as the server books it (pieceCents). @param {AppReceiptLine} it @returns {number[]} */
+function inflowPieceCents(it) {
+  const cents = Math.round(goodsReceiptLineTotal(it) * INFLOW_CENTS);
+  if (it.kind === 'expense') return [cents];
+  const qty = inflowQty(it), base = Math.floor(cents / qty), extra = cents - base * qty;
+  return Array.from({ length: qty }, (_, i) => base + (i >= qty - extra ? 1 : 0));
+}
+/** Split cents by weights, largest remainder first, all weights 0 = evenly (shippingShares of the server). @param {number[]} weights @param {number} cents */
+function inflowShippingShares(weights, cents) {
+  const counted = weights.map((w) => Math.max(0, w)), all = counted.reduce((a, b) => a + b, 0);
+  const parts = counted.map((w, at) => {
+    const exact = all > 0 ? (cents * w) / all : cents / counted.length;
+    return { at, whole: Math.floor(exact), over: exact - Math.floor(exact) };
+  });
+  const missing = parts.reduce((open, p) => open - p.whole, cents);
+  for (const p of [...parts].sort((a, b) => b.over - a.over || a.at - b.at).slice(0, Math.max(0, missing))) p.whole += 1;
+  return parts.map((p) => p.whole);
+}
+/**
+ * Shipping of a goods receipt that comes from the incoming list, computed like the server does when booking.
+ * @param {AppReceiptDraft} d
+ * @returns {{ part: boolean, paid: number, left: number }|null} part: a part is booked now or was before; null = not from the list
+ */
+function inflowDeliveryShipping(d) {
+  const seen = /** @type {any} */ (d).incoming_seen;
+  if (!d.incoming_id || !seen) return null;
+  const taken = new Map();
+  for (const it of d.items) if (it.line_id) taken.set(it.line_id, (taken.get(it.line_id) || 0) + inflowQty(it));
+  const rest = /** @type {AppReceiptLine[]} */ (JSON.parse(seen).items).map((it) => inflowSplit(it, taken.get(it.line_id) || 0)[1]).filter(Boolean);
+  const booked = d.items.flatMap(inflowPieceCents), open = Math.round(parseMoney(d.shipping) * INFLOW_CENTS);
+  const split = taken.size > 0 && rest.length > 0;
+  const paid = split ? inflowShippingShares([...booked, ...rest.flatMap(inflowPieceCents)], open).slice(0, booked.length).reduce((s, c) => s + c, 0) : open;
+  return { part: split || !!d.incoming_part || !!d.shipping_done, paid: paid / INFLOW_CENTS, left: (open - paid) / INFLOW_CENTS };
+}
 /**
  * Date plus months; without that day in the target month its last day (31.08. + 6 = end of February), as addMonths on the server.
  * @param {string} date YYYY-MM-DD
@@ -109,7 +145,7 @@ function inflowMonthsFrom(date, months) {
  * @returns {void}
  */
 function inflowIncomingToGoodsReceipt(inc, onlyArrived = false) {
-  if (inflowDraftHasInput() && goodsReceiptDraft.incoming_id !== inc.id && !confirm('Im Wareneingang steht schon etwas. Ersetzen?')) return;
+  if (inflowDraftHasInput() && goodsReceiptDraft.incoming_id !== inc.id && !confirm('Unter „Ware einbuchen“ steht schon etwas. Ersetzen?')) return;
   if (!inc.draft) { toast('Eintrag ist beschädigt'); return; }
   const all = inc.draft.items;
   const counts = all.map((it) => (onlyArrived ? inflowArr(it) : inflowQty(it)));
@@ -120,18 +156,17 @@ function inflowIncomingToGoodsReceipt(inc, onlyArrived = false) {
     .map(({ warranty_months, ...it }) => (warranty_months ? { ...it, warranty_until: inflowMonthsFrom(today(), warranty_months) } : it));
   goodsReceiptDraft = { ...inflowEmptyDraft(), ...inc.draft, items, incoming_id: inc.id, incoming_part: partial ? counts : undefined };
   Object.assign(goodsReceiptDraft, { incoming_seen: JSON.stringify(inc.draft) }); // to notice changes made in the list meanwhile
-  // partial delivery: the mail's total does not fit the part; shipping only with the first part
+  // partial delivery: the mail's total does not fit the part
   if (partial && goodsReceiptDraft.ki) {
     const foreign = goodsReceiptForeign(goodsReceiptDraft);
     goodsReceiptDraft.ki = { ...goodsReceiptDraft.ki, total: null, warnings: foreign ? goodsReceiptDraft.ki.warnings : [] };
   }
-  if (partial && inc.draft.shipping_done) goodsReceiptDraft.shipping = '';
   if (!goodsReceiptDraft.items.length) goodsReceiptDraft.items = [goodsReceiptNewSpoolLine()];
   goodsReceiptSaveDraft();
   toast('Prüfe die Angaben (z. B. Lagerort) und buche');
   if (location.hash === '#goods-receipt') renderGoodsReceipt(); else location.hash = '#goods-receipt';
 }
-const INFLOW_ICON = { spool: '🧵', hotend: '🔩', expense: '📦' };
+const INFLOW_ICON = { spool: 'stock', hotend: 'nozzle', expense: 'goods-receipt' };
 /**
  * Short text of an item with symbol and quantity ("🧵 2× Bambu PLA Red").
  * @param {AppReceiptLine} it
@@ -141,7 +176,7 @@ function inflowItemText(it) {
   const q = goodsReceiptLineQty(it);
   const t = it.kind === 'spool' ? [it.manufacturer, it.material, it.color].filter(Boolean).join(' ')
     : it.kind === 'hotend' ? [it.name, it.size ? `${fmtNum(parseNum(it.size), 2)} mm` : '', it.nozzle_type].filter(Boolean).join(' ') : it.description;
-  return `${INFLOW_ICON[it.kind] || '📦'} ${q > 1 ? `${q}× ` : ''}${esc(t || '?')}`;
+  return `${iconHtml(INFLOW_ICON[it.kind] || 'goods-receipt')} ${q > 1 ? `${q}× ` : ''}${esc(t || '?')}`;
 }
 /**
  * Parts of a booked receipt: combine identical spools/hotends; used ones do not count
@@ -158,12 +193,12 @@ function inflowPurchaseGroups(d) {
     if (!g) groups.push(g = { kind, key, label, free: [], used: [] });
     (row.in_use ? g.used : g.free).push(row);
   };
-  for (const s of d.spools) add('spool', [s.manufacturer, s.material, s.color, s.weight_g, s.price].join('|'), `🧵 ${[s.manufacturer, s.material, s.color].filter(Boolean).join(
+  for (const s of d.spools) add('spool', [s.manufacturer, s.material, s.color, s.weight_g, s.price].join('|'), `${[s.manufacturer, s.material, s.color].filter(Boolean).join(
     ' ')}${s.weight_g && s.weight_g !== DEFAULT_SPOOL_G ? ` · ${fmtWeight(s.weight_g, 2)}` : ''}`, s);
   for (const h of d.hotends) add('hotend', [h.name, h.size, h.nozzle_type, h.flow, h.price].join('|'),
-    `🔩 ${[h.name, h.size ? `${fmtNum(h.size, 2)} mm` : '', h.nozzle_type].filter(
+    `${[h.name, h.size ? `${fmtNum(h.size, 2)} mm` : '', h.nozzle_type].filter(
     Boolean).join(' ')}`, h);
-  for (const e of d.expenses) groups.push({ kind: 'expense', key: e.id, label: `📦 ${e.name}`, exp: e, total: e.qty, usedPieces: e.used || 0 });
+  for (const e of d.expenses) groups.push({ kind: 'expense', key: e.id, label: e.name, exp: e, total: e.qty, usedPieces: e.used || 0 });
   return groups;
 }
 /** this many parts of the group can go back into the incoming list (used spools cannot) @param {AppIncomingGroup} g @returns {number} */
@@ -222,7 +257,7 @@ function inflowWirePurchaseCounters(groups, qty) {
       if (el) el.textContent = String(qty[i]);
     });
     const n = qty.reduce((a, b) => a + b, 0);
-    $('#inflow-pick-sum').textContent = n ? `${n} ${n === 1 ? 'Teil wandert' : 'Teile wandern'} in den Zulauf.` : 'Mit + wählen, wie viele noch nicht da sind.';
+    $('#inflow-pick-sum').textContent = n ? `${n} ${n === 1 ? 'Teil wandert' : 'Teile wandern'} nach „Unterwegs“.` : 'Mit + wählen, wie viele noch nicht da sind.';
   };
   $$('#modal [data-inflowpick]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.inflowpick);
@@ -249,20 +284,20 @@ async function inflowPurchaseDialog(p) {
   try { d = await api('GET', `purchases/${p.id}/items`); } catch (e) { fail(e); return; }
   const groups = inflowPurchaseGroups(d);
   const qty = groups.map(() => 0);
-  formOpenModal({ title: 'Zurück in den Zulauf',
+  formOpenModal({ title: 'Zurück nach Unterwegs',
     body: `<p class="muted small" data-css="margin-top:0">Eingang vom ${fmtDate(p.date)}${p.shop ? ` · ${esc(p.shop)}` : ''}${p.order_no ? ` · Nr. ${esc(
-      p.order_no)}` : ''}. Wähle, was <b>noch nicht da</b> ist. Das kommt aus dem Lager raus und wartet im Zulauf. Der Rest bleibt gebucht.</p>
+      p.order_no)}` : ''}. Wähle, was <b>noch nicht da</b> ist. Das kommt aus dem Lager raus und wartet unter „Unterwegs“. Der Rest bleibt gebucht.</p>
       <div class="card">${groups.map(inflowPurchaseGroupHtml).join('')}</div>
       <div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="inflow-pick-all">Alles Freie auswählen</button>` +
         `<button type="button" class="btn sm" id="inflow-pick-none">Nichts</button></div>
       <p class="small muted" id="inflow-pick-sum" data-css="margin-bottom:0"></p>`,
-    submitLabel: '🚚 In den Zulauf', cancelLabel: 'Abbrechen',
+    submitLabel: 'Nach Unterwegs', cancelLabel: 'Abbrechen',
     /** Put the chosen quantities of the purchase into the incoming list. */
     async onSubmit() {
       const sel = inflowPurchaseSelection(groups, qty);
       if (!sel.spools.length && !sel.hotends.length && !Object.keys(sel.expenses).length) throw new Error('Nichts ausgewählt. Wähle mit + die Anzahl, die noch nicht da ist');
       await api('POST', `purchases/${p.id}/inflow`, { sel });
-      toast('Liegt jetzt im Zulauf');
+      toast('Liegt jetzt unter „Unterwegs“');
       try { state.spools = await api('GET', 'spools'); } catch { /* the stock page reloads at the next opening anyway */ }
       location.hash = '#inflow';
     },
@@ -272,7 +307,7 @@ async function inflowPurchaseDialog(p) {
 /** Label of the book button depending on the arrived quantity. @param {AppReceiptLine[]} items @returns {string} */
 function inflowBookLabel(items) {
   const n = items.reduce((t, it) => t + inflowArr(it), 0), all = items.reduce((t, it) => t + inflowQty(it), 0);
-  return n && n < all ? `📦 ${n} von ${all} Stück angekommen: buchen` : '📦 Ist da: Eingang buchen';
+  return n && n < all ? `${n} von ${all} Stück angekommen: buchen` : 'Ist da: Ware einbuchen';
 }
 
 /* ---------- Page „Im Zulauf“ ---------- */
@@ -332,11 +367,11 @@ function inflowCardHtml(x) {
         ${inflowOpenPriceHtml(d)}${trackingHtml(d, x.shop)}
         <div class="small inflow-items" data-css="margin:6px 0">${d.items.map((it, i) => inflowItemHtml(x, it, i)).join('')}</div>
         ${d.items.length > 1 || d.items.some((it) => inflowQty(it) > 1)
-          ? '<div class="small muted" data-css="margin:-2px 0 6px">Wähle mit Haken bzw. Zähler, was angekommen ist. Die App bucht nur das, der Rest bleibt im Zulauf.</div>' : ''}
+          ? '<div class="small muted" data-css="margin:-2px 0 6px">Wähle mit Haken bzw. Zähler, was angekommen ist. Die App bucht nur das, der Rest bleibt unterwegs.</div>' : ''}
         <div class="btn-row" data-css="flex-wrap:wrap">
           <button class="btn primary sm" data-inflowbook="${x.id}" data-route="goods-receipt">${inflowBookLabel(d.items)}</button>
-          <button class="btn sm" data-inflowexpected="${x.id}">📅 Erwartet am${feat('shipments') ? ' / Sendung' : ''}</button>
-          <button class="icon-btn" data-inflowdel="${x.id}" aria-label="Aus dem Zulauf löschen" title="Aus dem Zulauf löschen (z. B. storniert)">${ICON.trash}</button>
+          <button class="btn sm" data-inflowexpected="${x.id}">${iconHtml('calendar')} Erwartet am${feat('shipments') ? ' / Sendung' : ''}</button>
+          <button class="icon-btn" data-inflowdel="${x.id}" aria-label="Aus „Unterwegs“ löschen" title="Aus „Unterwegs“ löschen (z. B. storniert)">${ICON.trash}</button>
         </div></div>`;
 }
 /**
@@ -349,19 +384,20 @@ function inflowPageHtml(list, counts) {
   return `
     ${purchaseTabsHtml('inflow', counts)}
     <p class="muted small" data-css="margin:0 2px 10px">Bestellt, aber noch nicht da. Tippe erst auf
-      <b>„Ist da: Eingang buchen“</b>, wenn die Ware angekommen ist. Dann kommt sie ins Lager. In den Zulauf kommt eine Bestellung aus der
-      ${featPageLink('#order-mail', 'Bestellmail')}, aus dem ${featPageLink('#goods-receipt', 'Wareneingang')} (🚚 Zulauf) oder aus „Letzte Eingänge“
-      (🚚 bei einem schon gebuchten
+      <b>„Ist da: Ware einbuchen“</b>, wenn die Ware angekommen ist. Dann kommt sie ins Lager. Nach „Unterwegs“ kommt eine Bestellung aus der
+      ${featPageLink('#order-mail', 'Bestellmail')}, aus ${featPageLink('#goods-receipt', 'Ware einbuchen')} (Unterwegs) oder aus „Zuletzt eingebucht“
+      (${iconHtml('truck')} bei einem schon gebuchten
       Eingang).</p>
     ${list.length && feat('unpack_scan')
-      ? '<button type="button" class="btn primary block" id="inflow-scan" data-css="margin-bottom:10px">📷 Auspacken: Karton scannen <small>(hakt die passende Rolle als ' +
-        'angekommen ab)</small></button>' + `
+      ? '<button type="button" class="btn primary block" id="inflow-scan" data-css="margin-bottom:10px">' + iconHtml('camera') +
+        ' Auspacken: Karton scannen</button>' + `
+      <p class="small muted" data-css="margin:-4px 2px 10px">Hakt die passende Rolle als angekommen ab.</p>
       <form id="inflow-codeform" data-css="display:flex;gap:6px;margin-bottom:10px">
-        <input type="text" id="inflow-code" data-usbscan placeholder="oder Nummer eintippen / Handscanner (z. B. C33/023)" autocomplete="off"
-          autocapitalize="characters" spellcheck="false" data-css="flex:1;min-width:0">
+        <input type="text" id="inflow-code" data-usbscan placeholder="Nummer eintippen, z. B. C33/023" aria-label="Nummer eintippen oder mit dem Handscanner lesen"
+          autocomplete="off" autocapitalize="characters" spellcheck="false" data-css="flex:1;min-width:0">
         <button class="btn" type="submit">OK</button>
       </form>` : ''}
-    ${list.length ? list.map(inflowCardHtml).join('') : '<div class="empty">Nichts im Zulauf, alles da. 🎉</div>'}`;
+    ${list.length ? list.map(inflowCardHtml).join('') : illustrationsEmptyHtml('Nichts unterwegs, alles da.')}`;
 }
 /**
  * first matching spool in the incoming list that has not fully arrived, count up by 1; false = nothing matches
@@ -403,7 +439,7 @@ async function inflowHandleCode(list, code) {
   const s = await scanSortForCode(code);
   if (!s) return;
   if (await inflowMarkArrived(list, s)) { renderInflow(); return; }
-  toast(`${scanSortName(s)} steht nicht (mehr) im Zulauf`);
+  toast(`${scanSortName(s)} steht nicht (mehr) unter „Unterwegs“`);
 }
 /** Typed number or handheld scanner (writes like a keyboard, Enter): tick off the code. @param {AppIncoming[]} list @param {Event} ev submit @returns {Promise<void>} */
 async function inflowSubmitTypedCode(list, ev) {
@@ -509,11 +545,11 @@ function inflowExpectedDialog(x) {
 /** Delete an order from the incoming list after confirmation (with "undo"). @param {AppIncoming} x @returns {Promise<void>} */
 async function inflowDeleteIncoming(x) {
   if (!confirm(`Bestellung bei ${x.shop
-    || 'ohne Shop'} aus dem Zulauf löschen?\n\nNur wenn sie storniert wurde oder nie kommt. Angekommene Ware buchst du besser mit „Eingang buchen“. ${
+    || 'ohne Shop'} aus „Unterwegs“ löschen?\n\nNur wenn sie storniert wurde oder nie kommt. Angekommene Ware buchst du besser mit „Ware einbuchen“. ${
     ''}Die Bestellung liegt 30 Tage im Papierkorb.`)) return;
   try {
     const r = await api('DELETE', `incoming/${x.id}`);
-    undoToast('Aus dem Zulauf gelöscht', r, renderInflow);
+    undoToast('Aus „Unterwegs“ gelöscht', r, renderInflow);
     renderInflow();
   } catch (e) { fail(e); }
 }
@@ -530,7 +566,7 @@ function inflowWire(list) {
 }
 /** "Incoming" page: ordered goods not yet delivered. @returns {Promise<void>} */
 async function renderInflow() {
-  routerSetTitle('Im Zulauf');
+  routerSetTitle('Unterwegs');
   routerSetTopinfo('');
   let list;
   try { list = await api('GET', 'incoming'); } catch (e) {

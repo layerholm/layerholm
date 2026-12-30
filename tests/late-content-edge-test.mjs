@@ -89,7 +89,7 @@ async function cardStandsStill(width, ms) {
   await page.settled();
   const first = await page.inPage('window.__first'), last = await page.inPage(SPOTS('#modal [data-card]'));
   ok(first === last, `${tag}: kein Knopf der Rollenkarte springt (${first} → ${last})`);
-  const above = await page.inPage(`Boolean(document.querySelector('#modal #card-usage').compareDocumentPosition(document.querySelector('#modal [data-card]')) & 4)`);
+  const above = await page.inPage(`Boolean(document.querySelector('#modal #card-usage').compareDocumentPosition(document.querySelector('#modal [data-card=edit]')) & 4)`);
   ok(above === ms < 400, `${tag}: ${ms < 400 ? 'Zusätze stehen wie gewohnt über den Knöpfen' : 'späte Zusätze stehen unter den Knöpfen'}`);
   ok(await page.inPage("!!document.querySelector('#modal #card-photo [data-sphoto=del]')"), `${tag}: Fotoknöpfe da`);
 }

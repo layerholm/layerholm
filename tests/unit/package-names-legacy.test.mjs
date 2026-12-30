@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { passwordOutHead } from '../../layerholm/lib/backup/migration-ha-copy.js';
-import { BEFORE_PLAIN_RE, ROLLBACK_RE, UPDATE_RE, INFO_NAMES, beforeNew, beforeOld, isBeforeName } from '../../layerholm/lib/core/package-names.js';
+import { BEFORE_PLAIN_RE, ROLLBACK_RE, UPDATE_RE, INFO_NAMES, beforeOld } from '../../layerholm/lib/core/package-names.js';
 import { HA_COPY, HA_COPY_WAITS } from '../../layerholm/lib/backup/ha-backup.js';
 import { dataFoldersMigrate, dataFoldersBack, filesUnknownTo, KEY_COPY } from '../../layerholm/lib/core/data-names.js';
 import { tempDir } from '../../tools/temp-run.mjs';
@@ -27,9 +27,7 @@ scenario('password header: new and old name are read, the new one first; Gegenpr
 scenario('state copies: both prefixes are recognised and translated, other names are not', () => {
   for (const [old, now] of [['vorher-2026-01-01-010101.db', 'before-2026-01-01-010101.db'], ['vorher-update-1.2.3.db', 'before-update-1.2.3.db'],
     ['vorher-rueckweg-2026-01-01-010101.db', 'before-rollback-2026-01-01-010101.db']]) {
-    assert.equal(beforeNew(old), now);
     assert.equal(beforeOld(now), old);
-    assert.ok(isBeforeName(old) && isBeforeName(now), old);
   }
   assert.ok(BEFORE_PLAIN_RE.test('vorher-2026-01-01-010101.db') && BEFORE_PLAIN_RE.test('before-2026-01-01-010101.db'));
   assert.ok(ROLLBACK_RE.test('vorher-rueckweg-2026-01-01-010101.db') && ROLLBACK_RE.test('before-rollback-2026-01-01-010101.db'));

@@ -28,16 +28,21 @@ const wmRowText = (r) => `${r.qty}× ${[r.material, r.color].filter(Boolean).joi
 
 /**
  * State of a row in words.
- * @param {{ qty: number, done_qty: number }} r
+ * @param {{ qty: number, done_qty: number, given_up?: number }} r
  * @returns {string}
  */
 function wmRowState(r) {
+  if (r.given_up) return `${r.done_qty} von ${r.qty} gedruckt, ${r.given_up} nicht nachgedruckt`;
   if (r.done_qty >= r.qty) return 'gedruckt';
   return r.done_qty > 0 ? `${r.done_qty} von ${r.qty} gedruckt` : 'offen';
 }
 
+/** Accepted, but nothing is printed: every piece was given up. @param {WbWish} w @returns {boolean} */
+const wmNothingPrinted = (w) => w.status === 'accepted' && (w.parts || []).some((r) => r.given_up) && (w.parts || []).every((r) => r.done_qty <= 0);
+
 /**
- * Parts list on the card (from two rows): per row quantity, material, color, status; the workshop ticks off open rows with "printed" (only when accepted).
+ * Parts list on the card (from two rows, or one with pieces nobody prints again): per row quantity, material, color, status;
+ * the workshop ticks off open rows with "printed" (only when accepted).
  * Above it the workshop reads that the guest cannot read anything right now.
  * @param {WbWish} w
  * @param {boolean} admin
@@ -46,7 +51,8 @@ function wmRowState(r) {
 function wmListHtml(w, admin) {
   const parts = w.parts || [];
   const blocked = admin && w.guest_access && !wishGuestRemove(w) ? `<div class="notice warn small">${WM_ACCESS_TEXT[w.guest_access]}</div>` : '';
-  if (parts.length < 2 || !['accepted', 'printed', 'collected'].includes(w.status)) return blocked;
+  const nothingToList = parts.length < 2 && !parts.some((r) => r.given_up);
+  if (nothingToList || !['accepted', 'printed', 'collected'].includes(w.status)) return blocked;
   const lines = parts.map((r) => {
     const mark = admin && w.status === 'accepted' && r.done_qty < r.qty && r.id !== null
       ? ` <button type="button" class="btn sm" data-wmark="${w.id}" data-wmrow="${r.id}" data-parts="${esc(w.parts_mark)}">Gedruckt</button>` : '';
@@ -54,7 +60,8 @@ function wmListHtml(w, admin) {
     const later = r.reprint ? ' <span class="small muted">(Nachdruck)</span>' : '';
     return `<li class="${r.done_qty >= r.qty ? 'wm-done' : ''}">${swatch}${esc(wmRowText(r))} · <b>${esc(wmRowState(r))}</b>${later}${mark}</li>`;
   }).join('');
-  return blocked + `<div class="line2 wm-parts"><b>Teile</b><ul>${lines}</ul></div>`;
+  const empty = wmNothingPrinted(w) ? `<div class="notice warn small">Nichts ist gedruckt.${admin ? ' Plane den Wunsch neu ein oder lehne ihn ab.' : ''}</div>` : '';
+  return blocked + empty + `<div class="line2 wm-parts"><b>Teile</b><ul>${lines}</ul></div>`;
 }
 
 /**
@@ -267,7 +274,7 @@ const WM_ACCESS_TEXT = {
 
 /** Toast after sending a message; a gateway that does not answer gets it later. @param {{ gateway_connected?: boolean }} view @returns {string} */
 const wmSentText = (view) => (view.gateway_connected === false
-  ? 'Nachricht gespeichert. Die Pforte ist gerade nicht erreichbar. Der Gast bekommt sie, sobald sie wieder verbunden ist.' : 'Nachricht gesendet');
+  ? 'Nachricht gespeichert. Der Gast-Zugang ist gerade nicht erreichbar. Der Gast bekommt sie, sobald er wieder verbunden ist.' : 'Nachricht gesendet');
 
 /** Load the list anew after a refused question and put the typed text back.
  * @param {() => any} again
@@ -302,4 +309,20 @@ async function wmMark(id, row, seen, again) {
 function wmWire(root, list, again) {
   $$('[data-wmat]', root).forEach((b) => b.addEventListener('click', () => { const w = calibFindById(list, b.dataset.wmat); if (w) wmDialog(w, again); }));
   $$('[data-wmark]', root).forEach((b) => b.addEventListener('click', lockedClick(() => wmMark(Number(b.dataset.wmark), Number(b.dataset.wmrow), b.dataset.parts, again))));
+}
+
+/** Names without repeats (upper and lower case count as one), comma separated. @param {(string|null|undefined)[]} names @returns {string} */
+const wishNames = (names) => [...new Map(names.filter(Boolean).map((n) => [String(n).toLowerCase(), n])).values()].join(', ');
+/**
+ * Material and color in the card head. With a split parts list every material and color of the rows, not only those of the first row.
+ * @param {WbWish} w
+ * @returns {string} HTML
+ */
+function wishMaterialHtml(w) {
+  if ((w.parts || []).length > 1) {
+    const colors = wishNames([...w.parts.map((p) => p.color), ...(w.more_colors || []).map((m) => m.color || m.hex)]);
+    return ` · ${esc(wishNames(w.parts.map((p) => p.material)) || 'Material: bitte beraten')}${colors ? ` · ${esc(colors)}` : ''}`;
+  }
+  return ` · ${w.material ? esc(w.material) : 'Material: bitte beraten'}${w.color ? ` · ${esc(w.color)}` : ''}${
+    w.color_hex ? ` ${dot('', 'sm', w.color_hex)} <span class="muted small">${esc(w.color_hex)}</span>` : ''}${wishMoreColorsHtml(w)}`;
 }

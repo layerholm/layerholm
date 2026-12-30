@@ -24,17 +24,18 @@ const NTFY_HIGH = 4;
  * @type {Record<string, { text: (n: number) => string, protocol: boolean }>}
  */
 const COUNTER = {
-  throttle: { protocol: false, text: (n) => `Die Anmeldebremse der Gast-Pforte hat ${timesText(n)} gegriffen. `
-    + 'Jemand probiert Passwörter oder Links. Prüfe das Protokoll der Pforte.' },
-  throttle_account: { protocol: false, text: (n) => `Ein Gast-Konto der Pforte wurde ${timesText(n)} durch Fehlversuche gesperrt. Prüfe das Protokoll der Pforte.` },
-  virus: { protocol: true, text: (n) => `Die Pforte hat ${timesText(n)} Schadsoftware in einer Datei gefunden und sie nicht gespeichert. Prüfe das Protokoll der Pforte.` },
-  scan_error: { protocol: false, text: (n) => `Der Virenscan der Pforte ist ${timesText(n)} ausgefallen. Prüfe clamd; die App scannt Dateien beim Abholen noch einmal.` },
+  throttle: { protocol: false, text: (n) => `Die Anmeldebremse beim Gast-Zugang hat ${timesText(n)} gegriffen. `
+    + 'Jemand probiert Passwörter oder Links. Prüfe das Protokoll des Gast-Zugangs.' },
+  throttle_account: { protocol: false, text: (n) => `Ein Gast-Konto des Gast-Zugangs wurde ${timesText(n)} durch Fehlversuche gesperrt. Prüfe das Protokoll des Gast-Zugangs.` },
+  virus: { protocol: true, text: (n) => `Der Gast-Zugang hat ${timesText(n)} Schadsoftware in einer Datei gefunden und sie nicht gespeichert. ` +
+    `Prüfe das Protokoll des Gast-Zugangs.` },
+  scan_error: { protocol: false, text: (n) => `Der Virenscan des Gast-Zugangs ist ${timesText(n)} ausgefallen. Prüfe clamd; die App scannt Dateien beim Abholen noch einmal.` },
   heavy_fetch: { protocol: true, text: (n) => `Ein Gast-Konto hat in einer Stunde ungewöhnlich viel abgerufen (${timesText(n)} gemeldet). Das kann ein gestohlener Zugang sein. `
-    + 'Prüfe das Protokoll der Pforte und sperre das Konto, wenn du es dir nicht erklären kannst.' },
+    + 'Prüfe das Protokoll des Gast-Zugangs und sperre das Konto, wenn du es dir nicht erklären kannst.' },
 };
-const TEXT_READABLE = 'Die Gast-Pforte kann Daten der App lesen: Die Trennung von Pforte und App ist gebrochen. Prüfe die Ordnerrechte (Anleitung, Kapitel Gast-Pforte).';
-const TEXT_INTEGRITY = 'Die Programmdateien der Gast-Pforte haben sich geändert, ohne dass die Version der Pforte wechselte. Das kann ein Eingriff sein. '
-  + 'Spielst du die Pforte nicht gerade selbst neu ein, sperre sie auf der Seite Gäste und prüfe die Dateien (Anleitung, Kapitel Notfall: Datenpanne).';
+const TEXT_READABLE = 'Der Gast-Zugang kann Daten der App lesen: Die Trennung von Gast-Zugang und App ist gebrochen. Prüfe die Ordnerrechte (Anleitung, Kapitel Gast-Zugang).';
+const TEXT_INTEGRITY = 'Die Programmdateien des Gast-Zugangs haben sich geändert, ohne dass die Version des Gast-Zugangs wechselte. Das kann ein Eingriff sein. '
+  + 'Spielst du den Gast-Zugang nicht gerade selbst neu ein, sperre ihn auf der Seite Gäste und prüfe die Dateien (Anleitung, Kapitel Notfall: Datenpanne).';
 
 /**
   * Storage for the check value in the app table alert_state.
@@ -82,9 +83,9 @@ export function createSecurityReporter({ notify, event = () => {}, storage: stor
     const t = now();
     if (kind in last && t - last[kind] < HOUR_MS) return false;
     last[kind] = t;
-    if (log) { try { event('warn', `Gast-Pforte: ${text}`); } catch { /* log itself broken */ } }
+    if (log) { try { event('warn', `Gast-Zugang: ${text}`); } catch { /* log itself broken */ } }
     try {
-      Promise.resolve(notify(SECURITY_KIND, null, { title: '⚠ Gast-Pforte: Sicherheit', hash: '#guests', text, urgent: true, priority: NTFY_HIGH }))
+      Promise.resolve(notify(SECURITY_KIND, null, { title: '⚠ Gast-Zugang: Sicherheit', hash: '#guests', text, urgent: true, priority: NTFY_HIGH }))
         .catch(() => { /* notification channel broken: the entry in the event log or the Guests page remains */ });
     } catch { /* notification channel broken */ }
     return true;

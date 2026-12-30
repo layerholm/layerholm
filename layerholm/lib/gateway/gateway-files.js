@@ -97,7 +97,7 @@ export function dayLimitViolated(db, userId, size) {
   const guest = Number(db.prepare(`SELECT COALESCE(SUM(d.size_bytes), 0) AS n FROM gateway_files d JOIN wishes w ON w.gateway_ref = d.ref
     WHERE w.user_id = ? AND d.created_at > ?`).get(userId, since)?.n);
   if (guest + size > GUEST_BYTES_PER_DAY) return 'Tageslimit für Dateien dieses Gasts erreicht';
-  return total + size > TOTAL_BYTES_PER_DAY ? 'Tageslimit für Dateien aus der Pforte erreicht' : null;
+  return total + size > TOTAL_BYTES_PER_DAY ? 'Tageslimit für Dateien aus dem Gast-Zugang erreicht' : null;
 }
 
 /**
@@ -129,7 +129,8 @@ async function fileInfo(c, z) {
   const gut = typeof d.sha256 === 'string' && SHA_FORM.test(d.sha256) && Number.isSafeInteger(d.size_bytes) && d.size_bytes >= 1 && d.size_bytes <= FILE_MAX_BYTES
     && typeof d.name === 'string';
   if (!gut) {
-    throw new PermanentError(Number.isSafeInteger(d.size_bytes) && d.size_bytes > FILE_MAX_BYTES ? 'Datei ist für die Werkstatt zu groß' : 'Angaben der Pforte zur Datei ungültig');
+    throw new PermanentError(Number.isSafeInteger(d.size_bytes) && d.size_bytes > FILE_MAX_BYTES ? 'Datei ist für die Werkstatt zu groß' :
+      'Angaben des Gast-Zugangs zur Datei ungültig');
   }
   return { sha256: d.sha256, size_bytes: d.size_bytes, name: foreignText(d.name), app_status: String(d.app_status) };
 }
@@ -170,7 +171,7 @@ function eventEvaluate(e, log) {
   if (e.kind === 'file_virus') return { virus: cutText(foreignText(n.signature), REASON_MAX) };
   if (e.kind !== 'file_ready') return null;
   if (typeof n.ref === 'string' && REF_FORM.test(n.ref) && typeof n.file_id === 'string' && FILE_ID_FORM.test(n.file_id)) return { ref: n.ref, file_id: n.file_id };
-  log('Gast-Pforte: Ereignis datei_bereit ohne gültige Nummern übersprungen');
+  log('Gast-Zugang: Ereignis datei_bereit ohne gültige Nummern übersprungen');
   return null;
 }
 
@@ -235,7 +236,7 @@ export function createGatewayFiles({ log = () => {}, filesOn: filesAn = () => tr
   /** Create the table (once). */
   const schema = () => { if (!ready) { schemaCreate(db); ready = true; } };
   /** Client of the gateway (throws if none is running). */
-  const client = () => (gateway() || (() => { throw new Error('Gast-Pforte nicht eingerichtet'); })()).connection.client;
+  const client = () => (gateway() || (() => { throw new Error('Gast-Zugang nicht eingerichtet'); })()).connection.client;
 
   /**
    * Event of the gateway: datei_bereit queues the file, datei_virus reports the finding. Never throws because of the network (processing happens later).
@@ -257,7 +258,7 @@ export function createGatewayFiles({ log = () => {}, filesOn: filesAn = () => tr
     schema();
     const z = db.prepare('UPDATE gateway_files SET attempts = attempts + 1 WHERE file_id = ? RETURNING attempts').get(id);
     if (z && Number(z.attempts) >= ATTEMPTS_MAX) record(id, 'rejected', reason);
-    else log(`Gast-Pforte: Datei ${id} noch nicht verarbeitet (${reason})`);
+    else log(`Gast-Zugang: Datei ${id} noch nicht verarbeitet (${reason})`);
   };
 
   /**
@@ -300,7 +301,7 @@ export function createGatewayFiles({ log = () => {}, filesOn: filesAn = () => tr
     const text = cutText(foreignText(err instanceof Error ? err.message : 'Fehler'), REASON_MAX);
     const kind = errorKind(err, text);
     if (kind === 'reject') record(z.file_id, 'rejected', text);
-    else if (kind === 'wait') log(`Gast-Pforte: Datei ${z.file_id} wartet (${text})`);
+    else if (kind === 'wait') log(`Gast-Zugang: Datei ${z.file_id} wartet (${text})`);
     else failedAttempt(z.file_id, text);
     return kind !== 'wait';
   }
@@ -324,7 +325,7 @@ export function createGatewayFiles({ log = () => {}, filesOn: filesAn = () => tr
   async function reportSafe(z) {
     let on = true;
     try { await reportAnGateway(client(), z); db.prepare('UPDATE gateway_files SET reported = 1 WHERE file_id = ?').run(z.file_id); } catch (err) {
-      log(`Gast-Pforte: Ergebnis von ${z.file_id} noch nicht gemeldet (${foreignText(String(err?.message))})`);
+      log(`Gast-Zugang: Ergebnis von ${z.file_id} noch nicht gemeldet (${foreignText(String(err?.message))})`);
       on = false;
     }
     return on;

@@ -105,7 +105,7 @@ function readable(text) {
 }
 
 /** Result fields of a release in the state */
-const RELEASE_FIELDS = ['tag', 'url', 'setup', 'package', 'signed', 'sha256', 'published', 'notes'];
+const RELEASE_FIELDS = ['tag', 'url', 'setup', 'setup_signed', 'package', 'signed', 'sha256', 'published', 'notes'];
 
 /**
  * Is an automatic query due? A state of an earlier version has no `next_ms`.
@@ -260,7 +260,7 @@ export function updateStart({ db, notify, functionAn, version }) {
     },
     save: (state) => settingSet(db, UPDATE_STATE, state),
     report: (tag, url) => quietReport(notify, 'update', `update:${tag}`, { title: '🎉 Neue Version von Layerholm', hash: '#status',
-      text: `Version ${tag} ist erschienen. Unter Mehr › Status › Updates steht, wie du sie bekommst. ${url}` }),
+      text: `Version ${tag} ist erschienen. Unter Mehr › Status & Updates steht, wie du sie bekommst. ${url}` }),
   });
   if (!process.env.NO_BOT) updateTimers(db, check.tick);
   return check;

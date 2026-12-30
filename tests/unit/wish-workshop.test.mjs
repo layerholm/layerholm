@@ -171,7 +171,7 @@ test('Gegenprobe: gesperrt, ohne Konto, abgelaufen, unbekannt, ohne Titel, falsc
 test('Ältere Pforte: klare Meldung statt halber Arbeit', async () => {
   for (const message of ['Pforte antwortet mit 400: Unbekannter Befehl', 'Pforte antwortet mit 404: nicht gefunden']) {
     const b = build({ send: failing(message, message.includes('404') ? 404 : 400) });
-    await assert.rejects(b.wishes.create(3, { title: 'X' }, 'chef'), { status: 409, message: 'Die Gast-Pforte ist zu alt für diese Funktion, bitte aktualisieren.' });
+    await assert.rejects(b.wishes.create(3, { title: 'X' }, 'chef'), { status: 409, message: 'Der Gast-Zugang ist zu alt für diese Funktion, bitte aktualisieren.' });
     assert.equal(b.fetched.length, 0);
   }
   const other = build({ send: failing('Pforte antwortet mit 500: kaputt', 500) });

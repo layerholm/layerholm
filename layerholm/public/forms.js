@@ -90,9 +90,10 @@ function formNozzleSelectHtml(f, v, name) {
 }
 // input field per field type (see FIELDS); (field, value, name attribute) → HTML. Without type: text field.
 const FORM_INPUT_RENDERERS = {
-  location: (f, v, name) => `<select name="${name}">${locationOptions(v, !!f.accessories)}</select>`,
+  location: (f, v, name) => locPickWrap(`<select name="${name}">${locationOptions(v, !!f.accessories)}</select>`),
   printer: (f, v, name) => `<select name="${name}"${f.req ? ' required' : ''}><option value="">${f.req ? 'Drucker wählen' : 'Keinem Drucker (allgemein)'}</option>${(
-    state.printers || []).map((p) => `<option value="${p.id}"${String(p.id) === String(v) ? ' selected' : ''}>${esc(p.name)}${p.locked ? ' 🔒 gesperrt' : ''}</option>`)
+    printersShown(state.printers, Number(v))).map((p) => `<option value="${p.id}"${String(p.id) === String(v) ? ' selected' : ''}>${esc(p.name)}${
+    p.locked ? ' 🔒 gesperrt' : ''}</option>`)
     .join('')}${formPrinterKept(v)}</select>`,
   colorhex: (f, v, name) => `<span class="hexrow"><input type="color" data-hexpick value="${esc(pickerValue(v, f.colorName))}" aria-label="Farbe wählen">` +
     `<input type="text" name="${name}" data-hextext value="${esc(v)}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" spellcheck="false"></span>` +
@@ -129,14 +130,16 @@ function formInputHtml(f, value, name = f.k) {
  */
 const formFieldHtml = (f, value) => {
   // offer the printer assignment only if there is more than one printer
-  if (f.type === 'printer' && (state.printers || []).length < 2 && !value) return '';
+  if (f.type === 'printer' && printersShown(state.printers).length < 2 && !value) return '';
   if (f.type === 'checkbox') {
     return `<label class="check${f.full ? ' full' : ''}"><input type="checkbox" name="${f.k}"${value ? ' checked' : ''}> ${esc(f.l)}</label>`;
   }
   const tag = f.type === 'colorhex' ? 'div' : 'label'; // div: tapping the text does not open the color picker
-  // label, required star and hint in one line (l12-7)
-  const name = `${esc(f.l)}${f.req ? FORM_REQUIRED_MARK : ''}${f.hint ? ` <small class="muted">(${esc(f.hint)})</small>` : ''}`;
-  return `<${tag} class="field${f.full || f.weights ? ' full' : ''}"><span class="field-name">${name}</span>${formInputHtml(f, value)}</${tag}>`;
+  // label, required star and hint in one line (l12-7); „below“ puts a longer explanation under the field
+  const hint = f.hint && !f.below ? ` <small class="muted">(${esc(f.hint)})</small>` : '';
+  const under = f.hint && f.below ? `<small class="muted">${esc(f.hint)}</small>` : '';
+  const name = `${esc(f.l)}${f.req ? FORM_REQUIRED_MARK : ''}${hint}`;
+  return `<${tag} class="field${f.full || f.weights ? ' full' : ''}"><span class="field-name">${name}</span>${formInputHtml(f, value)}${under}</${tag}>`;
 };
 
 // synchronize color picker and hex field with each other
@@ -173,6 +176,18 @@ function formWireHexInputs(root) {
  */
 const formData = (form) => Object.fromEntries(new FormData(form).entries());
 
+/* ---------- Prefilled quantities ---------- */
+// Tapping into a prefilled quantity marks it, so typing replaces it: „5“ into a field with „1“ means 5, not 15. A second tap places the cursor.
+const FORM_QTY_FIELDS = 'input[type=number], input[inputmode=numeric], input[data-ppq], input.bom-q, input[name=part_qty]';
+/** Fields already tapped since they got the focus. */
+const formQtyTapped = new WeakSet();
+document.addEventListener('click', (ev) => {
+  const el = ev.target;
+  if (!(el instanceof HTMLInputElement) || !el.matches(FORM_QTY_FIELDS) || formQtyTapped.has(el)) return;
+  formQtyTapped.add(el);
+  el.select();
+}, true);
+document.addEventListener('focusout', (ev) => { if (ev.target instanceof HTMLInputElement) formQtyTapped.delete(ev.target); });
 /* ---------- Modal ---------- */
 const formModal = /** @type {HTMLDialogElement} */ ($('#modal'));
 /**
@@ -246,8 +261,10 @@ function formShareText(r) {
 /* ---------- Back key, mouse button, swipe back ---------- */
 // The page behind an open window must not change under it (f13n-5): going back closes the windows first.
 const FORM_DISCARD_QUESTION = 'Fenster schließen? Was du eingegeben hast, geht dann verloren.';
+/** A search field holds nothing to lose, and the fields of GATE_WRITE are stored as soon as they change. */
+const formBackCounts = (/** @type {Element} */ el) => !el.matches(`[type=search], ${GATE_WRITE}`);
 /** Current value of every field of a window. @param {Element} dlg @returns {string} */
-const formBackValues = (dlg) => JSON.stringify([...dlg.querySelectorAll('input, textarea, select')].map((el) => {
+const formBackValues = (dlg) => JSON.stringify([...dlg.querySelectorAll('input, textarea, select')].filter(formBackCounts).map((el) => {
   const f = /** @type {HTMLInputElement} */ (el);
   if (f.type === 'file') return f.files.length;
   return f.type === 'checkbox' || f.type === 'radio' ? f.checked : f.value;
@@ -281,6 +298,34 @@ function formBackClose(ev) {
   }
   for (const d of open.reverse()) d.close();
 }
+/** Does closing this window throw input away without a rule of its own? @param {any} dlg @returns {boolean} */
+const formAsksToClose = (dlg) => !!dlg && !dlg.dataset.keep && !dlg.querySelector('form[data-own-close], form[data-busy]') && formBackUnsaved(dlg);
+/** The X at the top is hit by mistake as easily as Escape: it asks too. „Abbrechen“ says what it does and closes at once. @param {Event} ev @returns {void} */
+function formCrossAsk(ev) {
+  const cross = ev.target instanceof Element ? ev.target.closest('.m-head [data-close]') : null;
+  if (!cross || !formAsksToClose(cross.closest('dialog')) || confirm(FORM_DISCARD_QUESTION)) return;
+  ev.preventDefault();
+  ev.stopImmediatePropagation();
+}
+document.addEventListener('click', formCrossAsk, true);
+/**
+ * Escape and the back gesture of the phone ask before they throw input away. A window with a rule of its own keeps it: data-keep (code shown once)
+ * and data-own-close on the form (setup wizard, report).
+ * @param {any} dlg the window on top
+ * @param {Event} ev Escape key or cancel event
+ * @returns {void}
+ */
+function formEscapeAsk(dlg, ev) {
+  if (ev.defaultPrevented || !formAsksToClose(dlg)) return;
+  ev.preventDefault();
+  if (confirm(FORM_DISCARD_QUESTION)) dlg.close();
+}
+/** The window opened last, the one Escape is meant for. @returns {any} */
+const formTopWindow = () => [...document.querySelectorAll('dialog[open]')].sort((a, b) => /** @type {any} */ (b).formOpened - /** @type {any} */ (a).formOpened)[0];
+// preventing the key stops the close request; a second Escape would otherwise close the window without asking again
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !ev.repeat) formEscapeAsk(formTopWindow(), ev); });
+// cancel does not bubble; file inputs fire a cancel of their own, which is not meant here
+document.addEventListener('cancel', (ev) => { if (ev.target instanceof HTMLDialogElement) formEscapeAsk(ev.target, ev); }, true);
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, formBackRemember, true);
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, (ev) => toastUserActed(ev), true); // basics.js loads first
 let formOpenedCount = 0;
@@ -458,6 +503,7 @@ function formInvalidText(el) {
  */
 function formRequiredMessage(ev) {
   const fieldEl = /** @type {HTMLElement} */ (ev.target);
+  fieldEl.closest('details')?.setAttribute('open', ''); // a refused field must be seen
   fieldEl.classList.add('field-missing');
   fieldEl.addEventListener('input', () => fieldEl.classList.remove('field-missing'), { once: true });
   if (formRequiredReported) return;
@@ -499,7 +545,7 @@ function formRequiredHint(fieldEl, text) {
 function formAppModalHtml(title, body, withDelete, submitLabel, cancelLabel) {
   return `
     <form method="dialog">
-      <div class="m-head"><h2>${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
+      <div class="m-head"><h2 title="${esc(title)}">${esc(title)}</h2><button type="button" class="icon-btn" data-close aria-label="Schließen">${ICON.close}</button></div>
       <div class="m-body">${body}</div>
       <div class="m-foot">
         ${withDelete ? '<button type="button" class="btn danger" data-delete>Löschen</button>' : ''}
@@ -512,10 +558,10 @@ function formAppModalHtml(title, body, withDelete, submitLabel, cancelLabel) {
 
 /** Words that only close a window */
 const FORM_CLOSING_WORDS = ['Fertig', 'Schließen', 'OK', 'Abbrechen'];
-/** Two buttons that do the same are one too many (the X stays). @param {string} submit @param {string} cancel @returns {boolean} */
-const formBothClose = (submit, cancel) => FORM_CLOSING_WORDS.includes(submit) && FORM_CLOSING_WORDS.includes(cancel);
+/** Two buttons that do the same are one too many (the X stays). The second button only closes, "Zurück" too. @param {string} submit @param {string} cancel @returns {boolean} */
+const formBothClose = (submit, cancel) => FORM_CLOSING_WORDS.includes(submit) && [...FORM_CLOSING_WORDS, 'Zurück'].includes(cancel);
 
-const FORM_RECORD_TITLES = { spools: 'Rolle', hotends: 'Hotend / Düse', expenses: 'Kosten' };
+const FORM_RECORD_TITLES = { spools: 'Rolle', hotends: 'Hotend / Düse', expenses: 'Ausgabe' };
 /** Marker of a required field after the name (audit run 5, Lb-6: lay users did not see what is required) */
 const FORM_REQUIRED_MARK = ' <b class="bad-txt" title="Pflichtfeld" aria-hidden="true">*</b>';
 /**
@@ -528,6 +574,7 @@ function formEditRecordFieldHtml(f, rec) {
   if (f.type === 'colorhex') f = { ...f, colorName: rec.color };
   // tool slot of a hotend: selection per printer model (nozzles.js)
   if (f.type === 'toolslot') return formFieldHtml({ ...f, type: 'select', options: nozzlesSlotOptions(rec) }, rec.tool_slot == null ? '' : String(rec.tool_slot));
+  if (f.type === 'ownkind') return ownKindsFieldHtml(f, rec); // without any own kind there is no field
   if (f.k === 'tare_g') {
     const t = tareOf({ manufacturer: rec.manufacturer, weight_g: rec.weight_g });
     f = { ...f, placeholder: t ? `${t.g}` : '', hint: t ? `leer = ${fmtNum(t.g)} g wie ${t.src}` : f.hint };
@@ -544,20 +591,42 @@ function formEditRecordFieldHtml(f, rec) {
 function formEditRecordBodyHtml(table, rec, isNew) {
   const isSpool = table === 'spools';
   const photoBtn = isSpool && isNew && feat('label_photo')
-    ? '<button type="button" class="btn block" id="lbl-photo" data-css="margin-bottom:8px">📷 Etikett fotografieren, KI füllt aus</button>' : '';
-  const fdbSearch = isSpool ? `<details class="fdb"${isNew ? ' open' : ''}><summary class="small">🔎 Aus Filament-Datenbank übernehmen</summary>
+    ? '<button type="button" class="btn block" id="lbl-photo" data-css="margin-bottom:8px">' + iconHtml('camera') + ' Etikett fotografieren, KI füllt aus</button>' : '';
+  const fdbSearch = isSpool ? `<details class="fdb"${isNew ? ' open' : ''}><summary class="small">${iconHtml('search')} Aus Filament-Datenbank übernehmen</summary>
         <input type="search" id="fdb-q" placeholder="z. B. Polymaker ASA schwarz" data-css="width:100%;margin:6px 0">
         <div id="fdb-list" class="card pick-list" data-css="max-height:34vh;overflow:auto"></div>
         <p class="muted small" data-css="margin:4px 0 8px">Füllt Hersteller, Material, Farbe, Farbcode, Gewicht und Leerspule aus. Quelle: SpoolmanDB
           (Gemeinschaftsprojekt). Prüfe die Werte.</p></details>` : '';
-  const fields = FIELDS[table].filter((f) => !f.feat || feat(f.feat)).map((f) => formEditRecordFieldHtml(f, rec)).join('');
   const applyToGroup = isSpool && !isNew
     ? `<label class="check full"><input type="checkbox" name="apply_to_group" checked> Farbcode für alle Rollen dieser Sorte übernehmen</label>` : '';
   const extraFields = isSpool ? xfFormHtml('spool', rec.extra) : '';
   // lid needs a saved spool (the number is assigned to the spool id): when new, only after saving
   const capRow = isSpool && !isNew ? spoolCapRowHtml(rec) : '';
-  return photoBtn + fdbSearch + `<div class="form-grid">${fields}` + capRow + applyToGroup + extraFields + `</div>`;
+  return photoBtn + fdbSearch + formEditRecordGridHtml(table, rec, isNew, capRow + applyToGroup + extraFields);
 }
+/** A new spool asks for these first; everything else waits under „Mehr Angaben“. */
+const FORM_SPOOL_FIRST = ['manufacturer', 'material', 'color', 'weight_g', 'location', 'remaining_g'];
+/**
+ * The fields of the window. A new spool starts short, a saved record shows everything.
+ * @param {'spools'|'hotends'|'expenses'} table
+ * @param {object} rec record
+ * @param {boolean} isNew new record
+ * @param {string} tail HTML behind the fields (lid, group tick, own fields)
+ * @returns {string} HTML
+ */
+function formEditRecordGridHtml(table, rec, isNew, tail) {
+  const fields = FIELDS[table].filter((f) => !f.feat || feat(f.feat));
+  /** These fields as HTML. */
+  const html = (/** @type {AppField[]} */ list) => list.map((f) => formEditRecordFieldHtml(f, rec)).join('');
+  if (table !== 'spools' || !isNew) return `<div class="form-grid">${html(fields)}${tail}</div>`;
+  /** Does the short form ask for it? */
+  const first = (/** @type {AppField} */ f) => FORM_SPOOL_FIRST.includes(f.k);
+  return `<div class="form-grid">${html(fields.filter(first))}</div>
+    <details class="form-more" id="form-more"><summary>Mehr Angaben</summary>
+    <div class="form-grid">${html(fields.filter((f) => !first(f)))}${tail}</div></details>`;
+}
+/** Open „Mehr Angaben“: something in it may be what the window refused. @returns {void} */
+function formShowMore() { $('#form-more')?.setAttribute('open', ''); }
 /**
  * Values from the filament database into the variant's profile (empty fields only)
  * @param {Spool} saved saved spool
@@ -618,9 +687,10 @@ const formSendRequest = (table, method, url, body) => (table === 'hotends' ? noz
  * @returns {Promise<false|void>}
  */
 async function formSaveEditRecord(table, rec, isNew, data, after, form) {
-  if (table === 'spools' && !(formColorOk(data) && remainingFitsForm(rec, isNew, data))) return false;
+  if (table === 'spools' && !(formColorOk(data) && remainingFitsForm(rec, isNew, data))) { formShowMore(); return false; }
   const fdbCheckbox = /** @type {HTMLInputElement} */ (table === 'spools' ? $('#modal #fdb-sort-chk') : null);
-  const saved = isNew ? await formSendRequest(table, 'POST', table, formRecordBody(table, data)) : await formSendRecord(table, rec, form);
+  const saved = isNew ? await formSendRequest(table, 'POST', table, formRecordBody(table, data)).catch((e) => { formShowMore(); throw e; })
+    : await formSendRecord(table, rec, form);
   if (saved === false) return false;
   if (saved === null) return; // nothing changed: nothing is sent
   if (fdbCheckbox && fdbCheckbox.checked && saved) await formFillSortFromFdb(saved, fdbCheckbox);
@@ -634,6 +704,21 @@ function formColorOk(data) {
   if (!data.color_hex || HEX_RE.test(data.color_hex.trim())) return true;
   toast('Farbcode als #RRGGBB eingeben (durchsichtig: #RRGGBBAA)');
   return false;
+}
+/**
+ * Ask, then move a spool, hotend or cost entry to the trash (undo in the notice).
+ * @param {'spools'|'hotends'|'expenses'} table
+ * @param {Record<string, any>} rec
+ * @param {Function} [after] redraws the page
+ * @returns {Promise<boolean>} false = the answer was no
+ */
+async function formDeleteRecord(table, rec, after) {
+  const name = table === 'spools' ? `Rolle ${rec.id} (${stockSpoolTitle(/** @type {Spool} */ (rec))})` : `„${rec.name || rec.description}“`;
+  if (!confirm(`${name} löschen? Der Eintrag liegt 30 Tage im Papierkorb.`)) return false;
+  const r = await api('DELETE', `${table}/${rec.id}`);
+  undoToast('Gelöscht', r, after);
+  after && after();
+  return true;
 }
 /**
  * Window "new"/"edit" for spool, hotend or costs.
@@ -650,13 +735,7 @@ function formEditRecord(table, rec, after, ready) {
     body: formEditRecordBodyHtml(table, rec, isNew),
     onSubmit: ready ? async (data, form) => (await ready(data) ? formSaveEditRecord(table, rec, isNew, data, after, form) : false)
       : (data, form) => formSaveEditRecord(table, rec, isNew, data, after, form),
-    onDelete: isNew ? null : async () => {
-      if (!confirm('Löschen? Der Eintrag liegt 30 Tage im Papierkorb.')) return false;
-      const r = await api('DELETE', `${table}/${rec.id}`);
-      undoToast('Gelöscht', r, after);
-      after && after();
-      return true;
-    },
+    onDelete: isNew ? null : () => formDeleteRecord(table, rec, after),
   });
   if (table === 'spools') fdbWire();
   if (table === 'spools' && !isNew) { spoolCapRowWire(rec); stockEditWireWarning(rec); }

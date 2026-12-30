@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { app, PRINTER } from './reported-job.helpers.mjs';
-import { source } from './browser-source.mjs';
+import { source, iconHtml } from './browser-source.mjs';
 
 test('a job first seen as failed with 100 % has no progress', async () => {
   const world = app(), arrive = world.start();
@@ -14,7 +14,7 @@ test('a job first seen as failed with 100 % has no progress', async () => {
 });
 
 test('the form proposes no filament for a failed job without a progress', () => {
-  const ctx = vm.createContext({ today: () => '2026-12-24', localIsoDate: () => '2026-12-24', printerPlatesForPrinter: () => [], pfEmptyItem: () => ({}) });
+  const ctx = vm.createContext({ iconHtml, today: () => '2026-12-24', localIsoDate: () => '2026-12-24', printerPlatesForPrinter: () => [], pfEmptyItem: () => ({}) });
   vm.runInContext(source('print-form.js'), ctx);
   const src = { job: { state: 'FAILED', percent: null, name: 'part', started_at: '2026-12-24T10:00:00Z' }, plate: { duration_s: 1800, filaments: [{ used_g: 5.34 }],
     hotend_ids: [] } };
@@ -30,7 +30,7 @@ test('the button in the message books nothing for a failed job without a progres
 });
 
 test('the form names no progress the app does not know', () => {
-  const ctx = vm.createContext({ localIsoDate: () => '2026-12-24', fmtDate: () => '24.12.2026', pagesTimeHhmm: () => '10:00', esc: String });
+  const ctx = vm.createContext({ iconHtml, localIsoDate: () => '2026-12-24', fmtDate: () => '24.12.2026', pagesTimeHhmm: () => '10:00', esc: String });
   vm.runInContext(source('print-form.js'), ctx);
   const html = vm.runInContext('pfJobInfoHtml', ctx)({ job: { state: 'FAILED', percent: null, started_at: '2026-12-24T10:00:00Z' }, p: {}, failedAt: 0 });
   assert.ok(!html.includes('0 %') && !html.includes('anteilig'), html);

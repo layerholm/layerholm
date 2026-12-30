@@ -19,9 +19,9 @@ Datenerhebung. Wer Layerholm gewerblich nutzt, etwa für Verkäufe, tut das auf 
 verkauften Teile ist allein der Betreiber verantwortlich. Das ist eine Erklärung der Autoren, keine Rechtsberatung und keine Zusage, dass
 damit jede Haftung ausgeschlossen ist; was für dich gilt, prüfst du selbst.
 
-## Gast-Pforte: Wer sie betreibt, ist verantwortlich
+## Gast-Zugang: Wer ihn betreibt, ist verantwortlich
 
-Wer die Gast-Pforte aus diesem Paket betreibt, ist selbst dafür verantwortlich, nicht der Autor. Der Autor betreibt keine Pforte, hat keinen Zugriff auf deine und
+Wer den Gast-Zugang aus diesem Paket betreibt (ein eigenes Programm), ist selbst dafür verantwortlich, nicht der Autor. Der Autor betreibt keinen Gast-Zugang, hat keinen Zugriff auf deinen und
 sieht keine Daten deiner Gäste. Du bist verantwortlich für:
 
 - die Daten deiner Gäste (Namen, Wünsche, Nachrichten, Dateien, Fotos, Internetadressen) und ihre Löschung,
@@ -31,7 +31,7 @@ sieht keine Daten deiner Gäste. Du bist verantwortlich für:
   Internetadressen. Du entscheidest, was sie protokollieren,
 - die Aufbewahrung in Sicherungen und die Hinweise an deine Gäste.
 
-Der Datenschutzhinweis der Pforte ist eine Vorlage. Stimmt er für deinen Betrieb nicht, passt du ihn an.
+Der Datenschutzhinweis des Gast-Zugangs ist eine Vorlage. Stimmt er für deinen Betrieb nicht, passt du ihn an.
 
 ## 3D-Drucker und Steckdosen
 
@@ -43,7 +43,7 @@ den Drucker beschädigen.
   (Bambu und Klipper/OctoPrint/PrusaLink), AMS-Fach einstellen, Notfall-Knopf und Rauchmelder-Anbindung. Du schaltest sie
   unter *Einstellungen › Funktionen* ein. Die App fragt dabei nach und zeigt eine Warnung.
 - Jeder Befehl an einen Drucker braucht deine ausdrückliche Bestätigung (auch der Server prüft sie) und steht im Protokoll
-  (*Mehr › Status › Protokoll*), auch abgelehnte. Die App schickt keine Druckerbefehle von sich aus. Steckdosen schaltet sie,
+  (*Mehr › Status & Updates › Protokoll*), auch abgelehnte. Die App schickt keine Druckerbefehle von sich aus. Steckdosen schaltet sie,
   wenn du selbst schaltest (in der App oder mit dem Knopf in Telegram) und im Rahmen der Funktionen, die du eingeschaltet hast (Trockner,
   Leerlauf-Abschaltung, Notfall-Knopf, Rauchmelder-Anbindung). Die Leerlauf-Abschaltung ist ab Werk aus.
 - Die App hält Grenzen ein (Düse höchstens 320 °C, Bett höchstens 120 °C). Das sind Obergrenzen der App und **kein Ersatz für die
@@ -70,9 +70,9 @@ den Drucker beschädigen.
   Alles andere entsteht erst, wenn du eine Funktion nutzt: Druckermeldungen von Bambu (sobald du einen Bambu-Drucker angelegt hast), Filament-Datenbank
   (sobald du Rollen anlegst oder darin suchst), Preisprüfung bei Shops (von selbst, sobald ein Eintrag einen Shop-Link hat, abschaltbar; weitere Shops sucht sie auf Klick über DuckDuckGo), Spulen-Tag-Datenbank (TigerTag), Virensignaturen von ClamAV,
   Benachrichtigungen (ntfy, Telegram, E-Mail, Webhooks), Shelly Cloud, optional eine KI-Schnittstelle. „Fehler melden“ sendet nichts: Die App zeigt dir einen Text mit
-  Version, System und Druckermodellen, den du selbst in ein Issue einfügst. Issues sind öffentlich.
-- Wenn du Gäste, Freunde oder Kunden Konten anlegen lässt, bist du für deren Daten selbst verantwortlich. Das gilt auch für die optionale
-  Gast-Pforte (siehe [README](../../README.md)); sie ist ab Werk aus. Eine Vorlage für das Verzeichnis der Verarbeitungstätigkeiten (keine
+  Version, System und Druckermodellen, den du selbst in ein Issue auf GitHub einfügst oder per E-Mail sendest. Issues sind öffentlich.
+- Wenn du Gäste, Freunde oder Kunden Konten anlegen lässt, bist du für deren Daten selbst verantwortlich. Das gilt auch für den optionalen
+  Gast-Zugang (siehe [README](../../README.md)); er ist ab Werk aus. Eine Vorlage für das Verzeichnis der Verarbeitungstätigkeiten (keine
   Rechtsberatung) liegt in [PROCESSING-RECORD.md](PROCESSING-RECORD.md). Alte Sicherungen enthalten gelöschte Gäste bis zum
   Ablauf ihrer Aufbewahrung.
 - Gespeicherte Zugangsdaten (Drucker-Zugangscodes, Tokens, Passwörter) gehen nicht an den Browser. Ausnahmen für Admins: Den Schlüssel der Waage

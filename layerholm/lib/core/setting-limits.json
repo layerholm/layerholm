@@ -2,7 +2,7 @@
   "integers": {
     "biz_pay_days": { "label": "Zahlungsziel (Tage)", "lo": 0, "hi": 120, "defaults": 0 },
     "dun_pay_days": { "label": "Neue Zahlungsfrist (Tage)", "lo": 1, "hi": 60, "defaults": 10 },
-    "cal_max_orders": { "label": "Aufträge je Tag", "lo": 1, "hi": 50, "defaults": 3 },
+    "cal_max_orders": { "label": "Projekte je Tag", "lo": 1, "hi": 50, "defaults": 3 },
     "cal_hours": { "label": "Druckstunden je Drucker und Tag", "lo": 1, "hi": 24, "defaults": 16 },
     "drying_weeks": { "label": "Hinweis zum Trocknen (Wochen)", "lo": 1, "hi": 52, "defaults": 4 },
     "heat_warn_count": { "label": "Warnen ab so vielen Druckern", "lo": 2, "hi": 50, "defaults": 3 },

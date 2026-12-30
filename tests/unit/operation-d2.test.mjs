@@ -30,7 +30,7 @@ function stub() {
  */
 function environment(replacement, extra) {
   return vm.createContext({ document: { getElementById: o(() => stub()), addEventListener: o(() => {}), querySelector: o(() => null) },
-    window: { addEventListener: o(() => {}) }, location: {}, console, fetch: o(() => new Promise(() => {})), ROUTES: {}, ...replacement, ...extra });
+    window: { addEventListener: o(() => {}) }, location: {}, console, fetch: o(() => new Promise(() => {})), ROUTES: {}, iconHtml: String, ...replacement, ...extra });
 }
 /**
  * Load files into an environment.
@@ -142,7 +142,7 @@ test('l2d2-12: bei eigenem Wunsch keine „Nachricht an“ sich selbst', () => {
 });
 
 test('l2d2-14: Assistent Schritt 4 – Knöpfe sagen, was sie tun', () => {
-  const ctx = load(['setup.js'], { feat: () => true }); // the update card reads the switch
+  const ctx = load(['folds.js', 'setup.js'], { feat: () => true }); // the update card reads the switch
   const step = read(ctx, 'authWizardStepsFinish()')[4];
   assert.equal(step.next, 'Später entscheiden');
   assert.match(text(step.body), /Später entscheiden.*Assistent beenden/);
@@ -222,6 +222,11 @@ test('l2d2-18: Reiterzeile meldet, dass rechts noch mehr ist', () => {
   const ctx = load(['router.js']), classes = new Set();
   const classList = { toggle: o((/** @type {string} */ k, /** @type {boolean} */ an) => { if (an) classes.add(k); else classes.delete(k); }) };
   ctx.setTimeout = o((/** @type {Function} */ f) => f());
+  /** No layout here: nothing to observe. */
+  ctx.ResizeObserver = class {
+    /** Nothing changes its size. @returns {void} */
+    observe() {}
+  };
   read(ctx, 'routerSubnavEdgeHint')({ scrollLeft: 0, clientWidth: 100, scrollWidth: 300, addEventListener: o(() => {}), classList });
   assert.deepEqual([...classes], ['more-right']);
 });

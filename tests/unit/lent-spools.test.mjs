@@ -35,7 +35,8 @@ test('done message: a lent spool is not "noch neu im Lager"', () => {
   nameKeyRegister(db);
   db.exec('CREATE TABLE spools (id INTEGER, manufacturer TEXT, material TEXT, color TEXT, status TEXT, is_sample INTEGER, lent_to TEXT);'
     + "INSERT INTO spools VALUES (2, 'Polymaker', 'PLA', 'Blau', 'new', 0, 'Kim'); CREATE TABLE ams_units (id INTEGER, name TEXT);"
-    + 'CREATE TABLE print_items (spool_id INTEGER, grams REAL, print_id INTEGER); CREATE TABLE prints (id INTEGER, job_id INTEGER)');
+    + 'CREATE TABLE print_items (spool_id INTEGER, grams REAL, print_id INTEGER); CREATE TABLE prints (id INTEGER, job_id INTEGER);'
+    + 'CREATE TABLE spoolman_job_use (spool_id INTEGER, grams REAL, jobs TEXT)');
   const dir = tempDir('lh-lent-');
   fs.writeFileSync(path.join(dir, 'a.gcode'), '');
   const job = { id: 1, printer_id: 1, name: 'Teil', file_name: 'a.gcode', plate: 1, state: 'FINISH', progress: 100,
@@ -59,6 +60,9 @@ test('chipless spool in an AMS slot: a lent spool is not offered', () => {
     + ' ams_slot INTEGER, location TEXT, lent_to TEXT);'
     + "INSERT INTO spools VALUES (1, 'A', 'PLA', 'Blau', '#2244AA', 'new', NULL, NULL, NULL, 'Kim'), (2, 'A', 'PLA', 'Blau', '#2244AA', 'new', NULL, NULL, NULL, NULL)");
   process.env.AMS_OUT_MS = '0';
+  // the question names the printer where two units share a name
+  db.exec('CREATE TABLE printers (id INTEGER, name TEXT, ip TEXT, active INTEGER); CREATE TABLE ams_units (id INTEGER, name TEXT, printer_id INTEGER);'
+    + "INSERT INTO printers VALUES (1, 'P1S', '', 1); INSERT INTO ams_units VALUES (7, 'AMS', 1)");
   const unit = { id: 7, name: 'AMS', slots: 4, type: 'AMS', printer_id: 1, ams_id: 0 };
   /** Spool ids offered for the slot. */
   const offered = (lentOn) => {

@@ -172,7 +172,7 @@ try {
   const sR = await call('POST', `invoices/${rR.id}/cancel`, { reason: 'Rundung' });
   ok(Math.abs(sR.tax - Math.round(sR.net * 19) / 100) <= 0.01 && Math.abs(sR.net + sR.tax - sR.total) < 0.001, `Cancellation after credit notes: net ${sR.net}, VAT ${sR.tax}, gross ${sR.total}`);
   dump('12-storno-rundung', await (await fetch(`${B}invoices/${sR.id}/xml`, { headers: { cookie: call.jar.a } })).text());
-  // paid → cancellation → new invoice: no longer marked as paid
+  // paid → cancellation → new invoice: the money stays with the customer and moves over
   const pB = await call('POST', 'projects', { name: 'Bezahlt' });
   await call('PUT', `projects/${pB.id}`, { name: 'Bezahlt', customer_id: c.id, price_agreed: 30 });
   const rB = await call('POST', `invoices/project/${pB.id}`, {});
@@ -184,7 +184,7 @@ try {
   await call('POST', `invoices/${rB.id}/payment`, { amount: 30 });
   await call('POST', `invoices/${rB.id}/cancel`, { reason: 'redo' });
   await call('POST', `invoices/project/${pB.id}`, {});
-  ok((await call('GET', 'projects')).find((x) => x.id === pB.id).paid === 0, 'after cancellation and new invoice no longer marked as paid');
+  ok((await call('GET', 'projects')).find((x) => x.id === pB.id).paid === 1, 'after cancellation and new invoice the kept money counts: still paid');
   // Ledger shows the name from the document, even after renaming the customer card
   await call('PUT', `customers/${c.id}`, { name: 'Umbenannt GmbH' });
   const bk2 = await call('GET', 'invoices/ledger');

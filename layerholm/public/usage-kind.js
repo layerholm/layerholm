@@ -44,7 +44,7 @@ function usageSettingsHtml() {
       einzeln unter <a href="${jumpTarget('features')}">Funktionen</a>. Deine Daten bleiben erhalten.</p>
     ${feat('wishes') ? '' : `<p class="small notice info" id="usage-wishes-off" data-css="display:block">Druckwünsche und Gäste sind ab Werk <b>aus</b>.
       Mit „Für Freunde und Bekannte“ gehen sie an, sonst schaltest du sie einzeln unter
-      <a href="${jumpTarget('features')}">Funktionen</a> ein („Druckwünsche“, „Gast-Pforte“).</p>`}
+      <a href="${jumpTarget('features')}">Funktionen</a> ein („Druckwünsche“, „Gast-Zugang“).</p>`}
     <div class="card" id="usage-choice">${usageSelectionHtml('usage_type')}</div>
     ${abw.length ? `<div class="small muted" id="usage-adjusted"><b>${abw.length === 1 ? 'Eine Funktion ist' : `${abw.length} Funktionen sind`} anders ein- oder ausgeschaltet,
       als „${esc(usageTitle(kind))}“ es vorsieht:</b>
@@ -78,11 +78,11 @@ function usageGuestHtml() {
   return `<div class="section-title" data-css="margin-top:12px"><span>Texte für Gäste</span></div>
     <div class="form-grid">
       <label class="field full" data-jump="biz_name">Name deiner Werkstatt<input id="usage-workshop" maxlength="120" placeholder="z. B. Druckecke Muster"
-        value="${esc(s.biz_name || '')}"><small class="muted">steht groß in der Gäste-Pforte, in Einladungen und bei deinen Nachrichten an Gäste (bei
+        value="${esc(s.biz_name || '')}"><small class="muted">steht groß im Gast-Zugang, in Einladungen und bei deinen Nachrichten an Gäste (bei
         „Ich verkaufe“ auch als Absender auf Rechnungen)</small></label>
       <label class="field full">Kontakt für Datenschutzfragen${feat('guest_gateway') ? '' : ' (freiwillig)'}<input id="usage-contact" maxlength="300"
         placeholder="z. B. Name, E-Mail oder Anschrift" value="${esc(s.guest_privacy_contact || '')}"><small class="muted">steht im Datenschutzhinweis
-        der Einladung und in der Gäste-Pforte; leer: „frag die Person, die dich eingeladen hat“</small></label>
+        der Einladung und im Gast-Zugang; leer: „frag die Person, die dich eingeladen hat“</small></label>
       <label class="field full">Material-Hilfe für Wünsche <small class="muted">(eine Zeile je Material: „PLA: Deko, drinnen“; leerer Text = keine Hilfe;
         weitere Materialarten ergänzen)</small><textarea id="usage-help" rows="6">${esc(rows)}</textarea></label></div>
     <p class="small muted" data-css="margin:4px 0 0">Die Fristen der Gast-Konten legst du beim Einladen fest (Seite Gäste, Reiter „Fristen und Löschungen“).</p>
@@ -225,7 +225,7 @@ const USAGE_VAT_HTML = `<p data-css="margin-top:0">Angebote und Rechnungen rechn
     .map(([value, title]) => `<label class="feat-row"><input type="radio" name="vat" value="${value}" required><span class="grow"><b>${title}</b></span></label>`).join('')}</div>
   <label class="field" data-css="margin-top:8px">Eigener Satz in %<input type="text" inputmode="decimal" name="vat_own" maxlength="6" disabled></label>
   <p class="small bad-txt" id="vat-error" role="alert" hidden>Trag einen Satz von 1 bis 100 ein.</p>
-  <p class="small muted">Du änderst das später: den Satz unter Einstellungen › Druckkosten (MwSt. in der Kalkulation), den Haken für Kleinunternehmer unter
+  <p class="small muted">Du änderst das später: den Satz unter Einstellungen › Preise für die Berechnung (MwSt. in der Kalkulation), den Haken für Kleinunternehmer unter
     Einstellungen › Rechnungen &amp; Angebote. Bist du unsicher, frag deine Steuerberatung.</p>`;
 /**
  * Settings that store the answer where the invoice reads it.
@@ -326,7 +326,7 @@ function usageUpdate() {
 async function usageCustomersSwitch(on) {
   try {
     state.settings = await api('PUT', 'settings', { guest_customers: on ? 1 : 0 });
-    toast(on ? 'Gäste sind auch Kunden: Texte unten anpassen und speichern' : 'Impressum und Datenschutzerklärung sind in der Pforte nicht mehr sichtbar');
+    toast(on ? 'Gäste sind auch Kunden: Texte unten anpassen und speichern' : 'Impressum und Datenschutzerklärung sind im Gast-Zugang nicht mehr sichtbar');
   } catch (e) { fail(e); }
   usageUpdate();
 }

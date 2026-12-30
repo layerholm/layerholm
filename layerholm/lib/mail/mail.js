@@ -9,7 +9,7 @@ import tls from 'node:tls';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { domainToASCII } from 'node:url';
-import { mailErrorInfo, isCertificateError } from './mail-errors.js';
+import { mailErrorInfo } from './mail-errors.js';
 import { serverCertificateCheck, certificateInfo, fingerprintShort, fingerprintNormal } from './mail-certificate.js';
 import { cutText } from '../../shared/cut-text.js';
 

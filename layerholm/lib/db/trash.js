@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SPOOL_G, plural, germanDecimal, formatEuro } from '../util/util.js';
-import { spoolCharge, handSince, handEntryLift } from '../inventory/spool-booking.js';
+import { spoolCharge, handSince, handEntryLift, unknownRestFit } from '../inventory/spool-booking.js';
 import { fitIn } from './trash-conflicts.js';
-import { withSpool } from './trashed-spool.js';
+import { withSpool, spoolIdsInTrash } from './trashed-spool.js';
+import { stampLost } from '../inventory/spool-facts.js';
 import { varietiesWrite } from '../inventory/varieties-merge.js';
 import { settingRawSet, SECRET_KEY, settingDelete } from '../core/setting-save.js';
 import { mustExist, mustChange } from '../http/http-error.js';
@@ -16,10 +17,16 @@ import { oldTableName, oldColumnName, newTableName, newColumnName, settingsRenam
 import { newValue, valuesRename, defaultsRename } from './values-migration.js';
 import { migrateRestored } from './schema.js';
 import { smallPartsBack } from '../inventory/small-part-list.js';
+import { relinkKindList } from '../inventory/own-kinds.js';
 import { testBeforeRestore, testAfterRestore, TEST_CLEARED } from '../billing/test-data.js';
 import { sampleRowsOf, markBack, marksBefore, marksAfterRestore } from './sample-marks.js';
 import { noticesRead, noticesKeep } from './restore-notices.js';
 import { emptyMissing, emptiedText } from './restore-missing.js';
+import { reservationNotes } from '../inventory/product-tables.js';
+import { recostAround } from '../inventory/product-costs.js';
+import { givenAround } from '../guests/wish-given.js';
+import { wishCountAgain } from '../guests/wish-counted.js';
+import { reprintBack } from '../printing/reprint-withdraw.js';
 
 const KEEP_DAYS = 30;
 /**
@@ -44,11 +51,16 @@ const rowKey = (table) => (photoDef(table) || { key: 'id' }).key;
  * @returns {boolean}
  */
 const orphanPhoto = (table, record) => { const photo = photoDef(table); return !!photo && record[photo.parent] === null; };
+
+/** A reservation of a finished product that is gone by now would be booked on nothing. @param {any} db @param {string} table @param {any} record */
+const orphanReservation = (db, table, record) => table === 'product_moves' && record.kind === 'reserved'
+  && !db.prepare('SELECT 1 FROM product_variants WHERE id = ?').get(record.variant_id);
 const KIND_LABEL = {
   spools: 'Rolle', hotends: 'Hotend / Düse', expenses: 'Ausgabe', shopping: 'Einkaufszettel', locations: 'Lagerort',
   plates: 'Druckplatte', projects: 'Projekt', /** Name using the current name of the multi-color unit. @returns {string} */
-  get ams_units() { return multicolorNameNow(); }, printers: 'Drucker', purchase: 'Wareneingang', print: 'Druck', incoming: 'Im Zulauf',
-  shop_groups: 'Einkaufs-Projekt',
+  get ams_units() { return multicolorNameNow(); }, printers: 'Drucker', purchase: 'Eingebuchte Ware', print: 'Druck', incoming: 'Unterwegs',
+  shop_groups: 'Einkaufs-Projekt', products: 'Produkt', product_variants: 'Produkt-Variante', own_kinds: 'Eigene Art',
+  customers: 'Kunde', overhead_contributions: 'Unkostenbeitrag',
 };
 
 // Access data stays at the current state when restoring (owner decision 30.11., audit run 6 A1-01): otherwise
@@ -408,6 +420,39 @@ function restoreState(db, id, prev) {
   db.prepare('UPDATE spools SET location = prev_location, ams_unit_id = NULL, ams_slot = NULL WHERE id = ? AND ams_unit_id IS NOT NULL').run(id);
 }
 
+/** Put one cleared reference back: into a list (own kinds of a place), else only where the column is still empty. */
+function relinkRow(db, link) {
+  if (link.list) { relinkKindList(db, link); return; }
+  /** The column, only where nobody else set it since. */
+  const attach = () => { db.prepare(`UPDATE ${link.table} SET ${link.col} = ? WHERE id = ? AND ${link.col} IS NULL`).run(link.value, link.id); };
+  // a print back in its project: pieces already taken from the stock count anew
+  if (link.table === 'prints' && link.col === 'project_id') recostAround(db, link.id, attach);
+  else attach();
+}
+
+/**
+ * Insert the rows of an entry; a print that comes back counts again for the stock costs and for a wish that gave pieces up for it.
+ * @param {import('../core/types.js').Db} db
+ * @param {{ rows?: Record<string, any[]> }} data trash entry
+ * @param {() => number} insert
+ * @returns {number} rows inserted
+ */
+function printBack(db, data, insert) {
+  const printId = data.rows?.prints?.[0]?.id;
+  if (!printId) return insert();
+  let inserted = 0;
+  givenAround(db, printId, () => recostAround(db, printId, () => { inserted = insert(); }));
+  reprintBack(db, /** @type {any} */ (data).reprint);
+  wishCountAgain(db, printId);
+  return inserted;
+}
+
+/** Delete trash entries for good; a shortfall of their spools stays one. @param {any} db @param {string} where @param {any[]} args */
+function purge(db, where, args) {
+  stampLost(db, spoolIdsInTrash(db, where, args));
+  return db.prepare(`DELETE FROM trash WHERE ${where}`).run(...args);
+}
+
 /**
  * Trash and restoring whole backups.
  * @param {{ db: import('../core/types.js').Db, HttpError: import('../core/types.js').HttpErrorClass,
@@ -504,7 +549,7 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
       if (value !== null && value !== undefined
         && !db.prepare(`SELECT 1 FROM ${foreignKey.table} WHERE ${foreignKey.to || 'id'} = ?`).get(value)) record[foreignKey.from] = null;
     }
-    if (orphanPhoto(table, record)) return false;
+    if (orphanPhoto(table, record) || orphanReservation(db, table, record)) return false;
     notes.push(...fitIn(db, table, record));
     const keys = Object.keys(record);
     db.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => record[k]));
@@ -547,14 +592,14 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
   }
 
   /**
-   * Storage location: re-attach sub-locations (only if they are not attached anywhere else in the meantime).
-   * @param {{ table: string, col: string, value: any, id: number }[]} links References that were cleared on deletion
+   * Storage location: re-attach sub-locations (only if not attached elsewhere in the meantime); an own kind also goes back into lists (link.list).
+   * @param {{ table: string, col: string, value: any, id: number, list?: boolean }[]} links References that were cleared on deletion
    * @returns {void}
    */
   function relink(links) {
     for (const link of links) {
       const { table, col } = linkNew(link); if (!realTable(table) || !columnsOf(table).includes(col)) continue;
-      db.prepare(`UPDATE ${table} SET ${col} = ? WHERE id = ? AND ${col} IS NULL`).run(link.value, link.id);
+      relinkRow(db, { ...link, table, col });
     }
   }
 
@@ -583,7 +628,7 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
     for (const jobId of data.jobs || []) {
       const now = db.prepare('SELECT p.id FROM printer_jobs j JOIN prints p ON p.id = j.print_id WHERE j.id = ?').get(jobId);
       if (now && now.id !== printId) {
-        throw new HttpError(409, `Der Druckauftrag ist inzwischen als Druck #${now.id} neu erfasst. Wiederherstellen würde die Rolle doppelt belasten`);
+        throw new HttpError(409, `Der Druck vom Drucker ist inzwischen als Druck #${now.id} neu erfasst. Wiederherstellen würde die Rolle doppelt belasten`);
       }
     }
   }
@@ -598,12 +643,13 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
     checkJobNotRecaptured(data);
     let restored = 0, spools = (data.debits || []).map((d) => d.spool_id), notes = /** @type {string[]} */ ([]);
     transaction(() => {
-      restored = insertSnapshotRows(data.rows || {}, notes, data.sample);
+      restored = printBack(db, data, () => insertSnapshotRows(data.rows || {}, notes, data.sample));
       checkAlreadyBack(data.rows, restored, HttpError);
-      relink(data.relink || []); smallPartsBack(db, data.rows?.expenses);
+      relink(data.relink || []); smallPartsBack(db, data.rows?.expenses); notes.push(...reservationNotes(db, data.rows?.product_moves || []));
       if (data.debits) {
         for (const debit of debitsOf(db, data, notes)) withSpool(db, debit.spool_id, () => debitSpool(debit));
         db.prepare("DELETE FROM usage_log WHERE print_id = ? AND source = 'print-undo'").run(data.debits_print_id);
+        for (const debit of data.debits) withSpool(db, debit.spool_id, () => unknownRestFit(db, debit.spool_id)); // the print counts again
       }
       db.prepare("UPDATE trash SET restored_at = datetime('now') WHERE id = ?").run(id); // stays hidden (F9b-05)
     });
@@ -616,14 +662,14 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
    * @returns {{ ok: true }}
    */
   function remove(id) {
-    if (id === 'all') db.prepare('DELETE FROM trash').run();
-    else mustChange(db.prepare('DELETE FROM trash WHERE id = ?').run(id), 'Nicht mehr im Papierkorb');
+    if (id === 'all') purge(db, '1', []);
+    else mustChange(purge(db, 'id = ?', [id]), 'Nicht mehr im Papierkorb');
     return { ok: true };
   }
   /** Delete entries older than KEEP_DAYS days. @returns {void} */
   function purgeOld() {
     const cutoff = new Date(Date.now() - KEEP_DAYS * DAY_MS).toISOString();
-    db.prepare('DELETE FROM trash WHERE created_at < ?').run(cutoff);
+    purge(db, 'created_at < ?', [cutoff]);
   }
 
   const back = createRestore({ db, HttpError, transaction, columnsOf, deviceId: device });

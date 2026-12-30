@@ -1,7 +1,7 @@
 // Payments and status of documents (lib/billing/invoice.js): money received for invoices, refunds for cancellation and
 // credit note, counter-entries instead of deletion (GoBD) and the resulting status (open, paid, overdue, refund).
-import { round2, parseAmount, isPlausibleDate, dateProblem, germanDay } from '../util/util.js';
-import { HALF_CENT, METHODS, euroText, DUPLICATE_SECONDS } from './invoice-basics.js';
+import { round2, parseAmount, isPlausibleDate, dateProblem, germanDay, formatEuro } from '../util/util.js';
+import { HALF_CENT, METHODS, DUPLICATE_SECONDS } from './invoice-basics.js';
 import { mustExist } from '../http/http-error.js';
 import { trackProject } from './test-data.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -26,7 +26,7 @@ const CANCELLED_NOTHING_DUE = 'Die Rechnung ist storniert, es ist nichts mehr zu
 const PAID_NOTHING_DUE = 'Die Rechnung ist schon bezahlt, es ist nichts mehr offen. Zu viel gezahltes Geld zahlst du zurück oder vermerkst es außerhalb der App';
 
 /** More than is open: what to do instead. @param {number} claim @param {string} feeHint @returns {string} */
-const overClaimText = (claim, feeHint) => `Offen sind nur noch ${euroText(claim)} €${feeHint}. Buch diesen Betrag. `
+const overClaimText = (claim, feeHint) => `Offen sind nur noch ${formatEuro(claim)}${feeHint}. Buch diesen Betrag. `
   + 'Den Rest zahlst du zurück oder vermerkst ihn außerhalb der App';
 
 const MAX_PAYMENT = 1e6;
@@ -59,7 +59,7 @@ export function closeProject(db, projectId) {
  * @param {boolean} paid
  * @returns {void}
  */
-function setProjectPaid(db, main, paid) {
+export function setProjectPaid(db, main, paid) {
   db.prepare('UPDATE projects SET paid = ? WHERE id = ? AND invoice_no = ?').run(paid ? 1 : 0, main.project_id, main.no);
   closeProject(db, main.project_id);
 }
@@ -125,7 +125,7 @@ export function createPayments({ db, HttpError, today, transaction, getInv }) {
    * @returns {{ st: string, label: string }}
    */
   function statusLabel(open, paid, cancelledBy, dueDate) {
-    if (open < -HALF_CENT) return { st: 'refund_due', label: `Erstattung offen (${euroText(-open)} €)` };
+    if (open < -HALF_CENT) return { st: 'refund_due', label: `Erstattung offen (${formatEuro(-open)})` };
     if (open <= HALF_CENT) return cancelledBy ? { st: 'cancelled', label: 'storniert' } : { st: 'paid', label: 'bezahlt' };
     // overdue takes precedence over 'partially paid' – otherwise a partially paid, overdue invoice would drop out of the dunning list
     if (dueDate && dueDate < today()) return { st: 'overdue', label: paid > HALF_CENT ? 'teilweise bezahlt, überfällig' : 'überfällig' };
@@ -195,7 +195,7 @@ export function createPayments({ db, HttpError, today, transaction, getInv }) {
     if (inv.type === 'invoice') {
       const state = status(inv);
       const claim = round2(state.open + state.fees_open); // invoice plus still-open dunning fees
-      const feeHint = state.fees_open > 0 ? ` (davon ${euroText(state.fees_open)} € Mahngebühr)` : '';
+      const feeHint = state.fees_open > 0 ? ` (davon ${formatEuro(state.fees_open)} Mahngebühr)` : '';
       if (amount > claim + HALF_CENT && claim <= HALF_CENT) {
         throw new HttpError(400, inv.cancelled_by ? CANCELLED_NOTHING_DUE : PAID_NOTHING_DUE);
       }
@@ -218,12 +218,12 @@ export function createPayments({ db, HttpError, today, transaction, getInv }) {
     const main = getInv(inv.ref_id);
     const state = status(main);
     if (amount > state.refund_due + HALF_CENT) {
-      throw new HttpError(400, state.refund_due > 0 ? `Zu erstatten sind ${euroText(state.refund_due)} €`
+      throw new HttpError(400, state.refund_due > 0 ? `Zu erstatten sind ${formatEuro(state.refund_due)}`
         : 'Es ist nichts zu erstatten (der Kunde hat nicht mehr gezahlt, als er schuldet)');
     }
     if (inv.type === 'cancellation' && Number(main.cancelled_by) === Number(id)) return;
     const docRest = round2(inv.total - paidOn(id));
-    if (amount > docRest + HALF_CENT) throw new HttpError(400, `Zu diesem Beleg lassen sich höchstens ${euroText(docRest)} € erstatten`);
+    if (amount > docRest + HALF_CENT) throw new HttpError(400, `Zu diesem Beleg lassen sich höchstens ${formatEuro(docRest)} erstatten`);
   }
   /**
    * Record a payment.

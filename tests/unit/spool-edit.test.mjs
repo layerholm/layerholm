@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { spoolCharge, remainingSave, restRound } from '../../layerholm/lib/inventory/spool-booking.js';
 import vm from 'node:vm';
-import { source, cut, loadScripts } from './browser-source.mjs';
+import { source, cut, loadScripts, iconHtml } from './browser-source.mjs';
 import { parseQrLink } from '../../layerholm/lib/util/qr-link.js';
 import { lastWeighing } from '../../layerholm/lib/http/routes-stock.js';
 
@@ -27,7 +27,7 @@ const LIB = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 
  */
 function withSpool(status, rest) {
   const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE spools (id INTEGER PRIMARY KEY, status TEXT, remaining_g REAL, opened_at TEXT)');
+  db.exec('CREATE TABLE spools (id INTEGER PRIMARY KEY, status TEXT, remaining_g REAL, opened_at TEXT); CREATE TABLE usage_log (spool_id INTEGER, source TEXT)');
   db.prepare('INSERT INTO spools (id, status, remaining_g, opened_at) VALUES (1, ?, ?, NULL)').run(status, rest);
   return { db, role: () => db.prepare('SELECT * FROM spools WHERE id = 1').get() };
 }
@@ -78,11 +78,11 @@ const CARD = source('spool-card.js');
 test('Lagerliste: der Knopf rechts öffnet die Rollenkarte (data-act="card", ⋯, sprechender Name), nicht mehr das Formular', () => {
   /** Fake building block without output. @returns {string} */
   const empty = () => '';
-  const ctx = vm.createContext({
+  const ctx = vm.createContext({ iconHtml,
     SPOOL_NEXT_ACTION: { new: ['opened', 'Anbrechen'] }, fmtDate: String, DEFAULT_SPOOL_G: 1000, fmtNum: String, xfText: empty, stockSel: new Set(),
-    stockSelMode: false, pill: empty, SPOOL_STATUS: {}, fmtEur: String, fmtItemPrice: String, spoolRowPackHtml: empty, spoolRowHintsHtml: empty, spoolRowRemainingHtml: empty,
+    stockSelMode: false, spoolPill: empty, fmtEur: String, fmtItemPrice: String, spoolRowPackHtml: empty, spoolRowHintsHtml: empty, spoolRowRemainingHtml: empty,
     stockRemainingInfo: empty, esc: String, iconCaption: (/** @type {string} */ i) => i,
-    ICON: { scale: '', edit: 'STIFT', more: 'PUNKTE' },
+    ICON: { scale: '', edit: 'STIFT', more: 'PUNKTE' }, stockPlaceName: empty,
   });
   vm.runInContext(cut(ACTIONS, 'function spoolRowHtml('), ctx);
   const html = ctx.spoolRowHtml({ id: 7, status: 'new', price: 1 });
@@ -104,7 +104,7 @@ test('lastWeighing: bucht die Waage, schreibt das Protokoll Sekunden später „
 });
 
 test('Kachel „Zuletzt gewogen“: Datum mit Uhrzeit und Art; ohne Wägung bleibt sie leer', () => {
-  const ctx = vm.createContext({
+  const ctx = vm.createContext({ iconHtml,
     cardCardKv: (/** @type {string} */ k, /** @type {string} */ v) => (v ? `<kv>${k}|${v}</kv>` : ''), fmtDateTime: (/** @type {string} */ i) => `ZEIT(${i})`,
       legacyValue: (/** @type {string} */ _k, /** @type {string} */ v) => v,
   });
@@ -120,15 +120,15 @@ test('Rollenkarte hat einen Platz für die Kachel und füllt ihn aus dem Verbrau
   let body = '';
   /** Fake building block without output. @returns {string} */
   const empty = () => '';
-  const ctx = loadScripts(['legacy/old-names.js', 'spool-card.js'], {
+  const ctx = loadScripts(['legacy/old-names.js', 'spool-card.js'], { viewerOnly: () => false,
     SPOOL_NEXT_ACTION: { new: ['opened', 'Anbrechen'] }, SPOOL_STATUS: {}, iconCaption: (/** @type {string} */ i) => i,
     ICON: { scale: '', edit: '' }, state: { spools: [], amsUnits: [] },
     $: () => null, $$: () => [],
     /** Stand-in of the page: formOpenModal. */
-    formOpenModal: (/** @type {any} */ o) => { body = o.body; }, feat: () => false, terms: String, esc: String, stockRemainingInfo: empty, dot: empty, pill: empty,
+    formOpenModal: (/** @type {any} */ o) => { body = o.body; }, feat: () => false, terms: String, esc: String, stockRemainingInfo: empty, dot: empty, spoolPill: empty,
     locPath: String, fmtDate: String, fmtDateTime: (/** @type {string} */ i) => `ZEIT(${i})`, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
     stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false,
-    location: { hash: '' }, formModal: {}, waitShort: (/** @type {Promise<any>[]} */ a) => Promise.allSettled(a),
+    stockPlaceName: empty, location: { hash: '' }, formModal: {}, waitShort: (/** @type {Promise<any>[]} */ a) => Promise.allSettled(a),
     sphotoAsk: async () => '',
     /** Stand-in of the page: api. */
     api: async (/** @type {string} */ m, /** @type {string} */ p) => { calls.push(`${m} ${p}`); return { rows: [], last_weighed: { at: 'X', via: 'scale' } }; },
@@ -202,7 +202,7 @@ function environment(opt = {}) {
   els['#cr-set'].click = () => els['#cr-set'].trigger('click'); // Enter in the number field presses this button
   /** @type {any[]} */
   const log = [];
-  const ctx = vm.createContext(fakePage(log, els, opt.assign));
+  const ctx = vm.createContext(Object.assign({ iconHtml }, fakePage(log, els, opt.assign)));
   vm.runInContext([cut(FORMS, 'function formOwnWindow'), ...CAP_FEATURES.map((n) => cut(ACTIONS_LID, n))].join(';'), ctx);
   return { ctx, els, log };
 }
@@ -215,7 +215,7 @@ test('Zeile zeigt die Deckelnummer oder „keiner“; Abnehmen nur, wenn ein Dec
   assert.match(without, /id="cr-cur"[^>]*>keiner</);
   assert.doesNotMatch(withValue, /id="cr-off"[^>]*hidden/);
   assert.match(without, /id="cr-off"[^>]*hidden/);
-  for (const h of [withValue, without]) assert.match(h, /📷 Scannen/);
+  for (const h of [withValue, without]) assert.match(h, /data-icon="camera"><\/svg> Scannen/);
 });
 
 test('eingetippte Nummer wird über spoolAssignCapTo zugeordnet; Anzeige und Abnehmen-Knopf ziehen nach', async () => {
@@ -282,9 +282,9 @@ test('Scannen ohne Rückruf (Dialog „Deckel aufstecken?“) schließt das Fens
 });
 
 test('Bearbeiten-Fenster: Zeile nur bei bestehender Rolle, nicht bei einer neuen', () => {
-  const ctx = vm.createContext({
+  const ctx = vm.createContext({ iconHtml,
     feat: () => false, FIELDS: { spools: [], hotends: [] }, xfFormHtml: () => '', formEditRecordFieldHtml: () => '',
-    spoolCapRowHtml: () => '<div id="cr-row"></div>', Boolean,
+    spoolCapRowHtml: () => '<div id="cr-row"></div>', formEditRecordGridHtml: (_t, _r, _n, tail) => tail, Boolean,
   });
   vm.runInContext(cut(FORMS, 'function formEditRecordBodyHtml'), ctx);
   assert.match(ctx.formEditRecordBodyHtml('spools', { id: 5 }, false), /id="cr-row"/);
@@ -293,8 +293,9 @@ test('Bearbeiten-Fenster: Zeile nur bei bestehender Rolle, nicht bei einer neuen
 });
 
 test('Rollenkarte: ohne Deckel „Deckel zuordnen“, mit Deckel „Deckel abnehmen“', () => {
-  const ctx = vm.createContext({
+  const ctx = vm.createContext({ iconHtml,
     SPOOL_NEXT_ACTION: { new: ['opened', 'Anbrechen'], opened: ['empty', 'Leer'], empty: ['new', 'Zurück'] },
+    viewerOnly: () => false,
     cardPackButtonsHtml: () => '', spoolReelPossible: () => false, terms: (/** @type {string} */ t) => t, feat: () => false, iconCaption: (/** @type {string} */ i) => i,
     ICON: { scale: '', edit: '' }, fmtDate: String,
   });
@@ -319,12 +320,12 @@ async function cardClick(spool, act) {
     const button = { dataset: { card: m[1] }, addEventListener: (/** @type {string} */ _t, /** @type {Function} */ fn) => { buttons.push({ act: m[1], fn }); } };
     return button;
   });
-  const ctx = loadScripts(['spool-card.js'], {
+  const ctx = loadScripts(['spool-card.js'], { viewerOnly: () => false, stockPlaceName: () => '', // may write
     SPOOL_NEXT_ACTION: { new: ['opened', 'Anbrechen'] }, SPOOL_STATUS: {}, iconCaption: (/** @type {string} */ i) => i,
     ICON: { scale: '', edit: '' }, state: { spools: [], amsUnits: [] }, $: () => null, lockedClick: (/** @type {Function} */ action) => action,
     /** Stand-in of the page: formOpenModal. */
     $$: rendered, formOpenModal: (/** @type {any} */ o) => { body = o.body; }, formModal: { close: () => log.push(['close']) }, feat: () => false, terms: String,
-    esc: String, stockRemainingInfo: empty, dot: empty, pill: empty, locPath: String, fmtDate: String, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
+    esc: String, stockRemainingInfo: empty, dot: empty, spoolPill: empty, locPath: String, fmtDate: String, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
     stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false,
     location: { hash: '' }, waitShort: (/** @type {Promise<any>[]} */ a) => Promise.allSettled(a), sphotoAsk: async () => '', api: async () => ({ rows: [] }),
     spoolOfferCap: (/** @type {any} */ s) => log.push(['offer', s.id]), spoolUncap: (/** @type {any} */ s) => log.push(['uncap', s.id]),
@@ -346,7 +347,7 @@ test('Rollenkarte: „cap“ öffnet denselben Dialog wie das Anbrechen (spoolOf
 const src = source('forms.js');
 const start = src.indexOf('const FORM_WEIGHT_CHOICES');
 const end = src.indexOf('document.addEventListener', start);
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ iconHtml });
 vm.runInContext(src.slice(start, end).replace(/^const /gm, 'var '), ctx);
 /** @type {(cur: number|null) => string} */
 const chips = (cur) => vm.runInContext(`formWeightChips(${JSON.stringify(cur)})`, ctx);
@@ -365,12 +366,12 @@ test('das aktuelle Gewicht 750 g ist markiert', () => {
 function remainderPage(yes) {
   const asked = [], sent = [];
   /** Stubs of the page. */
-  const box = vm.createContext({ confirm: (t) => { asked.push(t); return yes; }, parseNum: (v) => Number(String(v ?? '').replace(',', '.')) || 0,
+  const box = vm.createContext({ iconHtml, confirm: (t) => { asked.push(t); return yes; }, parseNum: (v) => Number(String(v ?? '').replace(',', '.')) || 0,
     fmtNum: (n) => Number(n).toLocaleString('de-DE'), DEFAULT_SPOOL_G: 1000, REMAINING_OVERFULL_FACTOR: 1.1, FIELDS: { spools: [] }, $: () => null,
     /** Stubs of the page. */
     api: async (m, p, b) => { sent.push(b); return null; },
     /** A new record goes through the same stub as api. */
-    formSendRequest: async (_table, m, p, b) => { sent.push(b); return null; }, toast: () => {}, spoolAskReel: () => {}, formColorOk: () => true,
+    formSendRequest: async (_table, m, p, b) => { sent.push(b); return null; }, toast: () => {}, spoolAskReel: () => {}, formColorOk: () => true, formShowMore: () => {},
     /** Stubs of the page. */
     formRecordBody: (_table, d) => d,
     /** Notes that the edit was sent. */
@@ -416,7 +417,7 @@ test('Restgewicht-Fenster und Zurückholen: derselbe Vergleich beim eingetippten
 });
 
 test('abgelehntes Feld: leer, keine Zahl und sonst falsch bekommen verschiedene Sätze', () => {
-  const box = vm.createContext({});
+  const box = vm.createContext({ iconHtml });
   vm.runInContext(cut(FORMS, 'function formInvalidText'), box);
   /** A field below its label. */
   const field = (type, validity, inputMode = '') => ({ type, inputMode, validity, closest: () => ({ firstChild: { textContent: 'Rollengewicht (g) ' } }) });

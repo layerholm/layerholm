@@ -41,6 +41,14 @@ async function inventedPrinter() {
   return { printer, gcode, srv };
 }
 
+/** Wait for a message with buttons: a roll with an unknown rest is announced before, without any. @param {(part: string) => any[]} sent */
+const questionIn = (sent) => async (/** @type {string} */ part) => {
+  /** The first with buttons. */
+  const found = () => sent(part).find((f) => f.reply_markup);
+  await waitUntil(() => !!found(), 40000);
+  return found() || { text: '' };
+};
+
 /** Start both stand-ins and the app. @param {Record<string, string>} [env] for the app */
 export async function printWorld(env = {}) {
   const LOG = path.join(tempDir('tg-'), 'telegram.jsonl');
@@ -64,6 +72,5 @@ export async function printWorld(env = {}) {
   /** A red PLA spool of Acme. @param {object} more @returns {Promise<number>} id */
   const spool = async (more) => (await call('POST', 'spools', { manufacturer: 'Acme', material: 'PLA', color: 'Rot', color_hex: '#FF0000', weight_g: 1000,
     price: 20, status: 'opened', ...more })).body.id;
-  const connect = connector(call, srv);
-  return { calls, message, printer, gcode, srv, s, call, inDb, spool, connect, LOG };
+  return { calls, message, question: questionIn(sent), printer, gcode, srv, s, call, inDb, spool, connect: connector(call, srv), LOG };
 }

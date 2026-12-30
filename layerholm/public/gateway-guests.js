@@ -44,7 +44,7 @@ const GUEST_ADMIN_ACCESS = [
 /** The higher, the stricter (like the server) */
 const GUEST_ADMIN_ACCESS_STRICTNESS = { off: 3, two_factor: 2, strong_password: 1 };
 /** The "off" choice when the gateway cannot tell the home network (Docker, add-on): it then lets nobody in */
-const GUEST_ADMIN_ACCESS_NO_HOME = ['off', 'Aus', 'So kommt kein Gast herein: Deine Pforte erkennt das Heimnetz nicht.'];
+const GUEST_ADMIN_ACCESS_NO_HOME = ['off', 'Aus', 'So kommt kein Gast herein: Dein Gast-Zugang erkennt das Heimnetz nicht.'];
 /** Display of what the gateway has set */
 const GUEST_ADMIN_ACCESS_GATEWAY = { off: 'nur Heimnetz', two_factor: 'von außen mit Zwei-Faktor', strong_password: 'von außen mit sicherem Passwort',
   none: 'von außen ohne Zwei-Faktor und ohne Passwortregel (alte Einstellung, wähle oben eine der drei Möglichkeiten)' };
@@ -58,19 +58,20 @@ const GUEST_ADMIN_REFRESH_MS = 10000;
 /** Gateway not yet connected: how often the page checks */
 const GUEST_ADMIN_WAITING_MS = 4000;
 /** Explanation for "deletion pending" */
-const GUEST_ADMIN_DELETION_TEXT = 'Die App holt das Löschen nach, sobald die Pforte erreichbar ist. Bis die Pforte es bestätigt, kann sich der Gast dort noch anmelden. '
+const GUEST_ADMIN_DELETION_TEXT = 'Die App holt das Löschen nach, sobald der Gast-Zugang erreichbar ist. Bis der Gast-Zugang es bestätigt, kann sich der Gast dort noch anmelden. '
   + 'Die Liste aktualisiert sich von selbst.';
 /** When the separation was checked, but no result is there: who runs the check depends on the installation (platform as GET version reports it) */
 const GUEST_ADMIN_UNCHECKED = {
-  Windows: 'Unter Windows prüft Layerholm nicht selbst, ob die Pforte Daten der App lesen kann. Das Setup sperrt dem Dienst der Pforte den Datenordner',
-  Linux: 'Layerholm prüft bei jeder Installation und jedem Update, ob die Pforte Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor, es kommt mit dem nächsten Update',
-  Docker: 'Layerholm prüft beim Start des Containers, ob die Pforte Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor. Läuft die Pforte in einem eigenen '
+  Windows: 'Unter Windows prüft Layerholm nicht selbst, ob der Gast-Zugang Daten der App lesen kann. Das Setup sperrt dem Dienst des Gast-Zugangs den Datenordner',
+  Linux: 'Layerholm prüft bei jeder Installation und jedem Update, ob der Gast-Zugang Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor, ' +
+    'es kommt mit dem nächsten Update',
+  Docker: 'Layerholm prüft beim Start des Containers, ob der Gast-Zugang Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor. Läuft der Gast-Zugang in einem eigenen '
     + 'Container, gibt es diese Prüfung nicht',
 };
-GUEST_ADMIN_UNCHECKED['Home Assistant'] = 'Layerholm prüft beim Start des Add-ons, ob die Pforte Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor. '
+GUEST_ADMIN_UNCHECKED['Home Assistant'] = 'Layerholm prüft beim Start des Add-ons, ob der Gast-Zugang Daten der App lesen kann. Ein Ergebnis liegt noch nicht vor. '
   + 'Starte das Add-on neu';
 /** Explanation for a queued block */
-const GUEST_ADMIN_BLOCK_WAITING_TEXT = 'Sperre vorgemerkt: Die App holt sie nach, sobald die Pforte erreichbar ist. Bis dahin kann sich der Gast dort noch anmelden.';
+const GUEST_ADMIN_BLOCK_WAITING_TEXT = 'Sperre vorgemerkt: Die App holt sie nach, sobald der Gast-Zugang erreichbar ist. Bis dahin kann sich der Gast dort noch anmelden.';
 /** Timer of the refresh (at most one runs) */
 let guestAdminTimer = 0;
 /** Actions per button: name in the data attribute → action and extra details for the server */
@@ -83,17 +84,18 @@ const GUEST_ADMIN_ACTIONS = {
 const GUEST_ADMIN_MS_PER_SEC = 1000;
 /** Confirmation before deleting */
 const GUEST_ADMIN_REMOVE_QUESTION = ['Gast löschen?',
-  'Die App löscht das Konto in der Pforte und in der App, seine Sitzungen und Einladungen sowie alle seine Wünsche, '
-  + 'auch die angenommenen (mit Nachricht, Link, Verlauf, Foto, Datei, der Kopie in der Bibliothek und noch nicht gedruckten Aufträgen).',
+  'Die App löscht das Konto im Gast-Zugang und in der App, seine Sitzungen und Einladungen sowie alle seine Wünsche, '
+  + 'auch die angenommenen (mit Nachricht, Link, Verlauf, Foto, Datei, der Kopie in der Bibliothek und noch nicht gedruckten Einträgen in der Warteschlange).',
   'Projekte und gedruckte Teile im Druckarchiv bleiben als Einträge deiner Werkstatt bestehen, aber ohne den Namen des Gasts, ohne seinen Wunsch und ohne seine Dateien. '
-  + 'Ein Satz in deinen eigenen Notizen, der den Namen nennt, bleibt, wie er ist. '
+  + 'Was du selbst mit dem Namen eingetippt hast, bleibt stehen, zum Beispiel in Notizen oder bei einer verliehenen Rolle. '
+  + 'Such danach unter Einstellungen › Drucken für andere bei „Datenschutz: Namen in Freitexten“. '
   + 'Auch Projekte und Drucke, die du selbst von Hand mit dem Namen angelegt hast, bleiben: Die App verknüpft nichts nach Namen. Ändere sie bei Bedarf selbst.',
   'Das lässt sich nicht rückgängig machen.'].join('\n\n');
 /** Confirmation before deleting while no gateway runs */
 const GUEST_ADMIN_REMOVE_HERE_QUESTION = ['Gast löschen?',
   'Die App löscht sofort sein Konto in der App und alle seine Wünsche, auch die angenommenen (mit Nachricht, Link, Verlauf, Foto, Datei, '
-  + 'der Kopie in der Bibliothek und noch nicht gedruckten Aufträgen).',
-  'In der Pforte löscht sie das Konto, sobald die wieder verbunden ist. Läuft die Pforte noch, kann sich der Gast dort bis dahin anmelden.',
+  + 'der Kopie in der Bibliothek und noch nicht gedruckten Einträgen in der Warteschlange).',
+  'Im Gast-Zugang löscht sie das Konto, sobald er wieder verbunden ist. Läuft der Gast-Zugang noch, kann sich der Gast dort bis dahin anmelden.',
   'Das lässt sich nicht rückgängig machen.'].join('\n\n');
 
 /** Question before inviting while no guest can get in */
@@ -105,10 +107,10 @@ const guestAdminNoHome = (s) => s.home_network_unknown === true;
 /** Access from outside as it holds now: what the gateway has set, else the choice of the app. @param {GuestAdminAccess} z @returns {string} */
 const guestAdminAccessNow = (z) => legacyValue('protection', z.gateway) || legacyValue('protection', z.choice) || 'off';
 /** Why nobody gets in and what to do, per installation: the add-on takes the proxy in an option, Docker in the compose file */
-const GUEST_ADMIN_CLOSED_ADDON = 'Die Pforte im Home-Assistant-Add-on erkennt das Heimnetz nicht und behandelt jeden Gast wie einen von außen. Richte zuerst einen '
+const GUEST_ADMIN_CLOSED_ADDON = 'Der Gast-Zugang im Home-Assistant-Add-on erkennt das Heimnetz nicht und behandelt jeden Gast wie einen von außen. Richte zuerst einen '
   + 'HTTPS-Proxy ein und trag seine Adresse beim Add-on unter Konfiguration bei <code>guest_proxy</code> ein. Schalte dann unten bei <b>Zugang von außen</b> '
   + 'eine der beiden Möglichkeiten ein.';
-const GUEST_ADMIN_CLOSED_DOCKER = 'Deine Pforte läuft unter Docker und erkennt das Heimnetz nicht. Sie behandelt jeden Gast wie einen von außen. Richte zuerst HTTPS ein '
+const GUEST_ADMIN_CLOSED_DOCKER = 'Dein Gast-Zugang läuft unter Docker und erkennt das Heimnetz nicht. Er behandelt jeden Gast wie einen von außen. Richte zuerst HTTPS ein '
   + '(Anleitung <code>gateway/HTTPS-GUIDE.md</code> im Paket). Schalte dann unten bei <b>Zugang von außen</b> eine der beiden Möglichkeiten ein.';
 /**
  * Notice when the gateway cannot tell the home network: nobody gets in while access is off (in the add-on: never), and everyone needs HTTPS.
@@ -120,9 +122,9 @@ const GUEST_ADMIN_CLOSED_DOCKER = 'Deine Pforte läuft unter Docker und erkennt 
 function guestAdminNoHomeHtml(s, z, platform) {
   if (!guestAdminNoHome(s)) return '';
   const addon = platform === 'Home Assistant';
-  const plain = /^http:/i.test(s.guest_address || '') ? guestAdminWarning('Die Adresse der Pforte für Gäste beginnt mit http. Gäste brauchen eine mit https.') : '';
+  const plain = /^http:/i.test(s.guest_address || '') ? guestAdminWarning('Die Adresse des Gast-Zugangs für Gäste beginnt mit http. Gäste brauchen eine mit https.') : '';
   if (guestAdminAccessNow(z) !== 'off') {
-    return `<p class="small muted" id="guest-admin-no-home" data-css="margin:0 0 6px">Deine Pforte läuft
+    return `<p class="small muted" id="guest-admin-no-home" data-css="margin:0 0 6px">Dein Gast-Zugang läuft
       ${addon ? 'im Home-Assistant-Add-on' : 'unter Docker'} und erkennt das Heimnetz nicht. Jeder Gast braucht HTTPS, auch im eigenen WLAN.</p>${plain}`;
   }
   return `<div class="notice small" id="guest-admin-closed" role="status" data-css="margin:8px 0"><b>So kommt gerade kein Gast herein.</b>
@@ -204,7 +206,7 @@ function guestAdminRowHtml(g, s) {
  */
 function guestAdminStoredRowHtml(g) {
   const [text, cssClass] = GUEST_ADMIN_STATE[g.state] || [g.state, 'empty'];
-  const line = g.state === 'deletion_pending' ? 'Die Löschung in der Pforte steht noch aus. „Löschen“ entfernt die Daten in der App sofort.' : guestAdminRow2(g);
+  const line = g.state === 'deletion_pending' ? 'Die Löschung im Gast-Zugang steht noch aus. „Löschen“ entfernt die Daten in der App sofort.' : guestAdminRow2(g);
   return `<div class="item"><span class="grow"><b>${esc(g.name)}</b> <span class="pill ${cssClass}">${text}</span><div class="line2">${esc(line)}</div>
     <div class="guest-admin-buttons"><button type="button" class="btn sm" data-guest-admin-remove="${g.user_id}">${ICON.trash} Löschen</button>${
       guestAdminInfoLink(g.user_id)}</div></span></div>`;
@@ -250,10 +252,10 @@ function guestAdminAddressHtml(s) {
       <p class="small muted" data-css="margin:0 0 6px">Hier melden sich deine Gäste später an. Gib ihnen diese Adresse mit. Sie können sie als Lesezeichen speichern.</p>
       <div class="row wrap" data-css="gap:8px;align-items:center">
         <code id="guest-admin-adr-text" data-css="overflow-wrap:anywhere">${esc(inviteLoginUrl(s.guest_address, s.guest_page))}</code>
-        <button type="button" class="btn sm" id="guest-admin-adr-copy">🔗 Kopieren</button>
+        <button type="button" class="btn sm" id="guest-admin-adr-copy">${iconHtml('link')} Kopieren</button>
         <button type="button" class="btn sm" id="guest-admin-adr-change">Ändern</button></div>
       <div id="guest-admin-adr-form" hidden data-css="margin-top:8px">
-        <label class="field full">Adresse der Pforte für Gäste
+        <label class="field full">Adresse des Gast-Zugangs für Gäste
           <input type="url" id="guest-admin-adr-new" maxlength="200" value="${esc(s.guest_address)}" placeholder="https://gast.example.de">
           <small class="muted">Nur Protokoll, Rechner und Port, ohne Pfad. Die Anmeldeseite hängt die App selbst an (${esc(s.guest_page)}).</small></label>
         <div class="row wrap" data-css="gap:8px;margin-top:6px"><button type="button" class="btn primary" id="guest-admin-adr-save">Speichern</button>
@@ -287,7 +289,7 @@ const guestAdminAddressNow = async () => (await api('GET', 'settings')).gateway_
 async function guestAdminAddressSave(box) {
   const input = /** @type {HTMLInputElement} */ ($('#guest-admin-adr-new', box)), fresh = input.value.trim();
   if (!fresh) { toast('Trag eine Adresse ein'); return; }
-  if (!await formChangesOne('Adresse der Pforte für Gäste', { typed: fresh, seen: input.defaultValue, load: guestAdminAddressNow })) return;
+  if (!await formChangesOne('Adresse des Gast-Zugangs für Gäste', { typed: fresh, seen: input.defaultValue, load: guestAdminAddressNow })) return;
   await api('PUT', 'settings', { gateway_guest_address: fresh });
   await guestAdminArea(box);
   toast('Adresse gespeichert');
@@ -298,21 +300,21 @@ async function guestAdminAddressSave(box) {
  * @returns {string} HTML
  */
 function guestAdminFormHtml(s) {
-  const address = s.guest_address ? '' : `<div class="notice small full" id="guest-admin-address-hint"><b>Erst die Adresse der Pforte für Gäste eintragen.</b>
+  const address = s.guest_address ? '' : `<div class="notice small full" id="guest-admin-address-hint"><b>Erst die Adresse des Gast-Zugangs für Gäste eintragen.</b>
       Ohne sie gäbe es nur den hinteren Teil des Links, den niemand öffnen kann.
-      <label class="field full">Adresse der Pforte für Gäste
-      <input type="url" id="guest-admin-address" maxlength="200" placeholder="https://gast.example.de"><small class="muted">So erreichen deine Gäste die Pforte, ohne Pfad.
-      ${guestAdminNoHome(s) ? 'Deine Pforte braucht eine Adresse mit HTTPS, zum Beispiel <code>https://gast.example.de</code>.'
-    : `Von außen ist das deine Adresse mit HTTPS. Nur im Heimnetz die Adresse dieses Rechners mit dem Port der Pforte, zum Beispiel
+      <label class="field full">Adresse des Gast-Zugangs für Gäste
+      <input type="url" id="guest-admin-address" maxlength="200" placeholder="https://gast.example.de"><small class="muted">So erreichen deine Gäste den Gast-Zugang, ohne Pfad.
+      ${guestAdminNoHome(s) ? 'Dein Gast-Zugang braucht eine Adresse mit HTTPS, zum Beispiel <code>https://gast.example.de</code>.'
+    : `Von außen ist das deine Adresse mit HTTPS. Nur im Heimnetz die Adresse dieses Rechners mit dem Port des Gast-Zugangs, zum Beispiel
       <code>http://192.168.1.20:3100</code>.`} Die App merkt sie sich; du änderst sie später hier.</small></label></div>`;
   return `<div class="section-title"><span>Gast einladen</span></div>
-    <p class="small muted" data-css="margin:0 0 6px">Gäste legen ihr Konto in der Pforte an. Einen anderen Weg zum Einladen gibt es nicht.</p>
+    <p class="small muted" data-css="margin:0 0 6px">Gäste legen ihr Konto im Gast-Zugang an. Einen anderen Weg zum Einladen gibt es nicht.</p>
     <div class="form-grid">${address}
       <label class="field">Für wen?<input type="text" id="guest-admin-name" maxlength="32" placeholder="z. B. Anna"></label>
       <label class="field">Link gültig<select id="guest-admin-link-days">${guestAdminDaysOptions(GUEST_ADMIN_LINK_DAYS, GUEST_ADMIN_LINK_DAYS_DEFAULT)}</select></label>
       <label class="field">Konto läuft ab nach<select id="guest-admin-account-days">${guestAdminDaysOptions(GUEST_ADMIN_ACCOUNT_DAYS, GUEST_ADMIN_ACCOUNT_DAYS_DEFAULT)}
         <option value="0">nie (dauerhaft)</option></select></label></div>
-    <p class="small muted" data-css="margin:6px 0 0">Der Link dient nur dazu, das Konto anzulegen, und lässt sich einmal benutzen. Läuft das Konto ab, löscht die Pforte es,
+    <p class="small muted" data-css="margin:6px 0 0">Der Link dient nur dazu, das Konto anzulegen, und lässt sich einmal benutzen. Läuft das Konto ab, löscht der Gast-Zugang es,
       und der Gast braucht eine neue Einladung.</p>
     <button type="button" class="btn primary" id="guest-admin-new" data-css="margin-top:8px">＋ Gast einladen</button><div id="guest-admin-link" aria-live="polite"></div>`;
 }
@@ -327,9 +329,9 @@ const guestAdminWarning = (text) => `<p class="small" data-css="margin:0 0 6px">
 function guestAdminSeparationHtml(s, platform = 'Linux') {
   const t = s.self_test;
   if (!s.connected || !t) return '';
-  if (t.separation === 'readable') return guestAdminWarning('Die Pforte kann Daten der App lesen. Ordnerrechte prüfen (Anleitung, Kapitel Gast-Pforte).');
-  if (t.permission_system === false) return guestAdminWarning('Das Rechtesystem von Node ist in der Pforte aus (Start ohne <code>--permission</code>).');
-  const checked = t.separation === 'ok' ? 'Sicherheitsprüfung bestanden: Die Pforte kann deine Daten in der App nicht lesen'
+  if (t.separation === 'readable') return guestAdminWarning('Der Gast-Zugang kann Daten der App lesen. Ordnerrechte prüfen (Anleitung, Kapitel Gast-Zugang).');
+  if (t.permission_system === false) return guestAdminWarning('Das Rechtesystem von Node ist im Gast-Zugang aus (Start ohne <code>--permission</code>).');
+  const checked = t.separation === 'ok' ? 'Sicherheitsprüfung bestanden: Der Gast-Zugang kann deine Daten in der App nicht lesen'
     : GUEST_ADMIN_UNCHECKED[platform] || GUEST_ADMIN_UNCHECKED.Linux;
   return `<p class="small muted" data-css="margin:0 0 6px">${checked}.</p>`;
 }
@@ -341,13 +343,13 @@ function guestAdminSeparationHtml(s, platform = 'Linux') {
 function guestAdminRejectedHtml(s) {
   const n = Number(s.state_rejected || 0);
   if (!n) return '';
-  return guestAdminWarning(`Die Pforte hat den Stand von ${n} ${n === 1 ? 'Wunsch' : 'Wünschen'} abgelehnt. Die Gäste sehen dort weiter den alten Stand. `
-    + 'Ändere den Stand in der App noch einmal oder schau ins Ereignisprotokoll (Bereich Gast-Pforte).');
+  return guestAdminWarning(`Der Gast-Zugang hat den Stand von ${n} ${n === 1 ? 'Wunsch' : 'Wünschen'} abgelehnt. Die Gäste sehen dort weiter den alten Stand. `
+    + 'Ändere den Stand in der App noch einmal oder schau ins Ereignisprotokoll (Bereich Gast-Zugang).');
 }
 /** Note when the contact is missing in the gateway's privacy notice. @returns {string} HTML */
 function guestAdminContactHtml() {
   if (String((state.settings || {}).guest_privacy_contact || '').trim()) return '';
-  return guestAdminWarning(`Im Datenschutzhinweis der Pforte fehlt dein Kontakt für Datenschutzfragen. Trag ihn unter
+  return guestAdminWarning(`Im Datenschutzhinweis des Gast-Zugangs fehlt dein Kontakt für Datenschutzfragen. Trag ihn unter
     <a href="${jumpTarget('others', 'usage-contact')}">Einstellungen › Drucken für andere › Texte für Gäste</a> ein (Feld „Kontakt für Datenschutzfragen“).`);
 }
 /** The radio buttons of the access section. @param {string} choice @param {boolean} noHome @returns {string} HTML */
@@ -374,7 +376,7 @@ function guestAdminAccessHtml(z, noHome = false) {
     <div class="card card-pad" id="guest-admin-access" data-guest-admin-before="${choice}">${options}
     <button type="button" class="btn primary" id="guest-admin-access-save" data-css="margin-top:6px">Speichern</button>
     <div id="guest-admin-access-question" aria-live="polite"></div>${situation}${hint}
-    <p class="small muted" data-css="margin:8px 0 0">Von außen erreichen Gäste die Pforte nur über einen HTTPS-Proxy (Anleitung: <code>gateway/HTTPS-GUIDE.md</code> im Paket).
+    <p class="small muted" data-css="margin:8px 0 0">Von außen erreichen Gäste den Gast-Zugang nur über einen HTTPS-Proxy (Anleitung: <code>gateway/HTTPS-GUIDE.md</code> im Paket).
       Zwei-Faktor heißt: ein 6-stelliger Code aus einer Authenticator-App. Passkeys und die Anmeldung per Fingerabdruck gibt es noch nicht.</p></div>`;
 }
 /**
@@ -386,11 +388,11 @@ function guestAdminAccessHtml(z, noHome = false) {
  */
 function guestAdminFilesNoteHtml(s) {
   if (!feat('guest_gateway_files')) return '';
-  if (s.gateway_files === true) return '<p class="small muted" id="guest-admin-files-hint" data-css="margin:8px 0">Die Pforte nimmt Dateien von Gästen an.</p>';
+  if (s.gateway_files === true) return '<p class="small muted" id="guest-admin-files-hint" data-css="margin:8px 0">Der Gast-Zugang nimmt Dateien von Gästen an.</p>';
   const from = s.gateway_files === false;
-  const head = from ? 'Dateien sind in der Pforte noch aus' : 'Gast sieht keinen Knopf zum Hochladen?';
-  const record = from ? 'Die Funktion in der App ist an, aber die Pforte nimmt noch keine Dateien an. Darum sehen Gäste keinen Dateiknopf. So schaltest du es ein:'
-    : 'Die Funktion in der App reicht nicht. Auch die Pforte muss Dateien annehmen. Die App weiß es gerade nicht. Ist es dort aus, bekommen Gäste keinen Dateiknopf.';
+  const head = from ? 'Dateien sind im Gast-Zugang noch aus' : 'Gast sieht keinen Knopf zum Hochladen?';
+  const record = from ? 'Die Funktion in der App ist an, aber der Gast-Zugang nimmt noch keine Dateien an. Darum sehen Gäste keinen Dateiknopf. So schaltest du es ein:'
+    : 'Die Funktion in der App reicht nicht. Auch der Gast-Zugang muss Dateien annehmen. Die App weiß es gerade nicht. Ist es dort aus, bekommen Gäste keinen Dateiknopf.';
   return `<details class="card card-pad" id="guest-admin-files-hint" data-css="margin:8px 0">
     <summary><b>${head}</b></summary>
     <p class="small" data-css="margin:6px 0">${record}</p>
@@ -417,9 +419,9 @@ function guestAdminWishesOffHtml() {
 }
 /** State of the connection next to the first line. @param {GuestAdminStatus} s @returns {string} HTML */
 function guestAdminSituationHtml(s) {
-  if (s.connected) return '<span class="pill new">Pforte verbunden</span>';
-  if (s.version_mismatch) return '<span class="pill empty">Versionen passen nicht, bitte App und Pforte aktualisieren</span>';
-  return `<span class="pill empty">Pforte nicht erreichbar</span>
+  if (s.connected) return '<span class="pill new">Gast-Zugang verbunden</span>';
+  if (s.version_mismatch) return '<span class="pill empty">Versionen passen nicht, bitte App und Gast-Zugang aktualisieren</span>';
+  return `<span class="pill empty">Gast-Zugang nicht erreichbar</span>
       <span class="small muted">${esc(s.last_error || '')}</span>`;
 }
 /**
@@ -430,9 +432,9 @@ function guestAdminSituationHtml(s) {
 function guestAdminAreaHtml(data) {
   const { guests, status: s, access, platform } = data;
   const offline = s.connected ? '' : `<p class="small" id="guest-admin-offline" data-css="margin:0 0 6px">Du kannst Gäste jetzt sperren${s.delete_queued
-    ? ' und löschen' : ''}. Die App holt das nach, sobald die Pforte erreichbar ist. Alles andere geht erst, wenn sie antwortet.</p>`;
+    ? ' und löschen' : ''}. Die App holt das nach, sobald der Gast-Zugang erreichbar ist. Alles andere geht erst, wenn er antwortet.</p>`;
   const form = s.connected ? guestAdminFormHtml(s) : '';
-  return `<p class="small muted" data-css="margin:0 0 6px">Gäste kommen über die Pforte herein.
+  return `<p class="small muted" data-css="margin:0 0 6px">Gäste kommen über den Gast-Zugang herein.
       <span id="guest-admin-situation">${guestAdminSituationHtml(s)}</span></p>${offline}${guestAdminSeparationHtml(s, platform)}
     ${guestAdminNoHomeHtml(s, access, platform)}${guestAdminRejectedHtml(s)}${guestAdminContactHtml()}${guestAdminWishesOffHtml()}
     ${form}
@@ -457,8 +459,9 @@ function guestAdminLinkShow(box, e) {
   slot.innerHTML = `<div class="notice small invite-link" role="status" data-css="margin-top:8px">Einladung für <b>${esc(e.name)}</b>: <code>${esc(
     link)}</code><br>
     Du siehst den Link nur jetzt. Er gilt ${e.link_days} ${plural(e.link_days,
-        'Tag', 'Tage')}, einmalig.${e.url ? '' : ' Die Adresse der Pforte für Gäste fehlt noch: Trag sie vorher ein.'}
-    ${share || '<div class="row wrap" data-css="gap:6px;margin-top:6px"><button type="button" class="btn sm" id="invite-copy">🔗 Kopieren</button></div>'}</div>`;
+        'Tag', 'Tage')}, einmalig.${e.url ? '' : ' Die Adresse des Gast-Zugangs für Gäste fehlt noch: Trag sie vorher ein.'}
+    ${share || '<div class="row wrap" data-css="gap:6px;margin-top:6px"><button type="button" class="btn sm" id="invite-copy">' + iconHtml('link') +
+      ' Kopieren</button></div>'}</div>`;
   $('#invite-copy', box).addEventListener('click', () => inviteCopy(link));
   const text = inviteText({ name: e.name, url: link, days: e.link_days, login: inviteLoginUrl(e.guest_address, e.guest_page) });
   $('#invite-share', box)?.addEventListener('click', () => navigator.share({ title: 'Einladung zu Layerholm', text })
@@ -484,12 +487,12 @@ async function guestAdminAddressReady(box) {
   const address = /** @type {HTMLInputElement|null} */ ($('#guest-admin-address', box));
   if (!address) return true;
   if (!address.value.trim()) {
-    toast('Trag zuerst die Adresse der Pforte für Gäste ein');
+    toast('Trag zuerst die Adresse des Gast-Zugangs für Gäste ein');
     address.focus();
     return false;
   }
   const typed = address.value.trim();
-  if (!await formChangesOne('Adresse der Pforte für Gäste', { typed, seen: '', load: guestAdminAddressNow })) return false;
+  if (!await formChangesOne('Adresse des Gast-Zugangs für Gäste', { typed, seen: '', load: guestAdminAddressNow })) return false;
   await api('PUT', 'settings', { gateway_guest_address: typed });
   return true;
 }
@@ -588,7 +591,7 @@ async function guestAdminAccessSave(box) {
   if (!await guestAdminAccessFree(choice, alt)) return;
   if (GUEST_ADMIN_ACCESS_STRICTNESS[choice] >= GUEST_ADMIN_ACCESS_STRICTNESS[alt]) { await send(false); return; }
   const sequence = choice === 'off' ? 'Gäste kommen danach nur noch aus deinem WLAN herein.'
-    : alt === 'off' ? 'Gäste kommen danach auch aus dem Internet herein. Die Pforte muss dafür sicher erreichbar sein (HTTPS-Proxy).'
+    : alt === 'off' ? 'Gäste kommen danach auch aus dem Internet herein. Der Gast-Zugang muss dafür sicher erreichbar sein (HTTPS-Proxy).'
     : 'Gäste kommen danach ohne Code aus der Authenticator-App herein. Ein erratenes Passwort reicht dann aus.';
   question.innerHTML = `<div class="notice small" role="alert" data-css="margin-top:8px"><b>Das lockert den Zugang.</b> ${sequence} Willst du das?
     <div class="row wrap" data-css="gap:8px;margin-top:6px"><button type="button" class="btn danger" id="guest-admin-access-yes">Ja, lockern</button>
@@ -671,21 +674,26 @@ function guestAdminChanged(f) {
   return f.selectedIndex !== Math.max(0, [...f.options].findIndex((o) => o.defaultSelected));
 }
 
-/** The one step that switches the gateway on, per installation type (keys as GET version reports them; more in the manual, chapter "guest gateway") */
+/** The one step that switches the gateway on, per installation type (keys as GET version reports them; more in the manual, chapter "guest gateway"):
+ * [name, technical step, the same in everyday words]. Without the third the step is plain already and stands open.
+ */
 const GUEST_ADMIN_TURN_ON = {
   Linux: ['Linux und Proxmox', 'Trag in der Datei <code>gateway.env</code> (Ordner <code>/var/lib/layerholm-gateway</code>) die Zeile <code>GATEWAY_ENABLED=1</code> ein '
     + 'und gib danach <code>systemctl enable --now layerholm-gateway</code> ein. Dann verbindet sich die App innerhalb weniger Sekunden. '
-    + 'Bei einer neuen Installation reicht <code>WITH_GATEWAY=1 bash install.sh</code>.'],
-  Windows: ['Windows', 'Starte das Setup noch einmal und wähle die Aufgabe „Gast-Pforte einrichten“.'],
-  Docker: ['Docker', 'Setze in der <code>docker-compose.yml</code> <code>GATEWAY_ENABLED: "1"</code>, gib den Port 3100 frei und starte den Container neu.'],
+    + 'Bei einer neuen Installation reicht <code>WITH_GATEWAY=1 bash install.sh</code>.',
+  'Schalte den Gast-Zugang auf dem Rechner ein, auf dem Layerholm läuft. Die Befehle stehen unten bei den technischen Schritten.'],
+  Windows: ['Windows', 'Starte das Setup noch einmal und wähle die Aufgabe „Gast-Zugang einrichten“.'],
+  Docker: ['Docker', 'Setze in der <code>docker-compose.yml</code> <code>GATEWAY_ENABLED: "1"</code>, gib den Port 3100 frei und starte den Container neu.',
+    'Schalte den Gast-Zugang in deiner Docker-Einrichtung ein und starte Layerholm neu. Die Zeilen dafür stehen unten bei den technischen Schritten.'],
   'Home Assistant': ['Home-Assistant-Add-on', 'Schalte beim Add-on die Option „guest_gateway“ ein und starte das Add-on neu. '
     + 'Gäste brauchen einen HTTPS-Proxy, dessen Adresse du bei „guest_proxy“ einträgst. '
-    + 'Port 3100 gibst du nur frei, wenn der Proxy auf einem anderen Gerät läuft.'],
+    + 'Port 3100 gibst du nur frei, wenn der Proxy auf einem anderen Gerät läuft.',
+  'Schalte beim Add-on in den Optionen den Gast-Zugang ein und starte das Add-on neu. Was Gäste dafür noch brauchen, steht unten bei den technischen Schritten.'],
 };
 /** Two ways guests reach the gateway: only in the home network or also from outside */
-const GUEST_ADMIN_RANGE_TEXT = `<p class="small" data-css="margin:8px 0 0"><b>Heimnetz oder von außen:</b> Die Pforte darf auch nur intern laufen.
+const GUEST_ADMIN_RANGE_TEXT = `<p class="small" data-css="margin:8px 0 0"><b>Heimnetz oder von außen:</b> Du kannst den Gast-Zugang auch nur intern betreiben.
   Dann erreichen sie nur Gäste in deinem WLAN. Von außen erreichen Gäste sie nur über einen HTTPS-Proxy (Anleitung: <code>gateway/HTTPS-GUIDE.md</code> im Paket).
-  Unter Docker und im Home-Assistant-Add-on erkennt die Pforte das Heimnetz nicht: Dort braucht jeder Gast HTTPS, und du schaltest den Zugang von außen ein.
+  Unter Docker und im Home-Assistant-Add-on erkennt der Gast-Zugang das Heimnetz nicht: Dort braucht jeder Gast HTTPS, und du schaltest den Zugang von außen ein.
   Am Router gibst du nur Port 443 frei, nie 3100 oder 3101.</p>`;
 /**
  * Instructions when the gateway is not running: in plain words what is missing and the one step for this installation; the rest folded away.
@@ -695,21 +703,23 @@ const GUEST_ADMIN_RANGE_TEXT = `<p class="small" data-css="margin:8px 0 0"><b>He
  */
 function guestAdminWithoutGatewayHtml(s, platform) {
   const off = !s || !s.enabled;
-  const [kind, step] = GUEST_ADMIN_TURN_ON[/** @type {keyof typeof GUEST_ADMIN_TURN_ON} */ (platform)] || GUEST_ADMIN_TURN_ON.Linux;
-  const missing = off ? 'Zuerst schaltest du die Funktion „Gast-Pforte“ in der App ein.' : 'Die Funktion ist an, aber das zweite Programm läuft noch nicht.';
-  const buttonEl = off ? '<button type="button" class="btn primary" id="guest-admin-on" data-css="margin-top:8px">Funktion „Gast-Pforte“ einschalten</button>' : '';
-  return `<div class="card card-pad" id="guest-admin-without"><b>Gäste kommen über die Gast-Pforte</b>
-    <p class="small" data-css="margin:6px 0">Die Pforte ist ein zweites, kleines Programm. Gäste öffnen es im Browser und schicken dir darüber Druckwünsche. An deine App
-      kommen sie nicht. Ohne Pforte kannst du niemanden einladen.</p>
+  const [kind, technical, plain] = GUEST_ADMIN_TURN_ON[/** @type {keyof typeof GUEST_ADMIN_TURN_ON} */ (platform)] || GUEST_ADMIN_TURN_ON.Linux;
+  const missing = off ? 'Zuerst schaltest du die Funktion „Gast-Zugang“ in der App ein.' : 'Die Funktion ist an, aber das zweite Programm läuft noch nicht.';
+  const buttonEl = off ? '<button type="button" class="btn primary" id="guest-admin-on" data-css="margin-top:8px">Funktion „Gast-Zugang“ einschalten</button>' : '';
+  return `<div class="card card-pad" id="guest-admin-without"><b>Gäste kommen über den Gast-Zugang</b>
+    <p class="small" data-css="margin:6px 0">Damit Gäste dir Druckwünsche schicken können, brauchst du ein zweites, kleines Programm für den Gast-Zugang.
+      Gäste öffnen ihn im Browser. An deine App selbst kommen sie nicht. Ohne dieses Programm kannst du niemanden einladen.</p>
     <p class="small" data-css="margin:6px 0">${missing}</p>${buttonEl}
-    <p class="small" id="guest-admin-step" data-css="margin:10px 0 0"><b>${off ? 'Danach' : 'Dein nächster Schritt'} (${kind}):</b> ${step}</p>
+    <p class="small" id="guest-admin-step" data-css="margin:10px 0 0"><b>${off ? 'Danach' : 'Dein nächster Schritt'} (${kind}):</b> ${plain || technical}</p>
     ${guestAdminTechnicalHtml(kind, off)}</div>`;
 }
-/** Folded away: the other installation types, the settings the app misses and the way from outside. @param {string} own @param {boolean} off @returns {string} HTML */
+/** Folded away: technical steps of all installation types, settings the app misses, the way from outside. @param {string} own @param {boolean} off @returns {string} HTML */
 function guestAdminTechnicalHtml(own, off) {
-  const others = Object.values(GUEST_ADMIN_TURN_ON).filter(([kind]) => kind !== own).map(([kind, text]) => `<li><b>${kind}:</b> ${text}</li>`).join('');
-  const lost = off ? '' : '<p class="small">Die App findet die Pforte nicht. Es fehlen <code>GATEWAY_URL</code> und <code>GATEWAY_KEY_FILE</code>.</p>';
-  return `<details class="small" data-css="margin-top:12px"><summary>Andere Installationsarten und Technik</summary>${lost}
+  // the own installation first, if the open text above only says it in everyday words
+  const all = Object.values(GUEST_ADMIN_TURN_ON), first = all.filter(([kind, , plain]) => kind === own && plain);
+  const others = [...first, ...all.filter(([kind]) => kind !== own)].map(([kind, text]) => `<li><b>${kind}:</b> ${text}</li>`).join('');
+  const lost = off ? '' : '<p class="small">Die App findet den Gast-Zugang nicht. Es fehlen <code>GATEWAY_URL</code> und <code>GATEWAY_KEY_FILE</code>.</p>';
+  return `<details class="small" data-css="margin-top:12px"><summary>Technische Schritte und andere Installationsarten</summary>${lost}
     <ul data-css="padding-left:18px;margin:6px 0">${others}</ul>${GUEST_ADMIN_RANGE_TEXT}</details>`;
 }
 /**
@@ -722,7 +732,7 @@ async function guestAdminWithoutGatewayShow(s) {
   const { guests } = await api('GET', 'gateway/guests').catch((e) => { fail(e); return { guests: [] }; });
   view.innerHTML = guestAdminWithoutGatewayHtml(s, version?.platform || 'Linux') + guestAdminStoredHtml(guests);
   guestAdminStoredWire();
-  $('#guest-admin-on')?.addEventListener('click', lockedClick(() => guestAdminFeaturesOn(['guest_gateway', 'wishes'], 'Gast-Pforte und Druckwünsche eingeschaltet').catch(fail)));
+  $('#guest-admin-on')?.addEventListener('click', lockedClick(() => guestAdminFeaturesOn(['guest_gateway', 'wishes'], 'Gast-Zugang und Druckwünsche eingeschaltet').catch(fail)));
 }
 /**
  * Switch on features with their prerequisites, save and redraw the page. The guest gateway brings the print requests with it: without it
@@ -740,7 +750,7 @@ async function guestAdminFeaturesOn(keys, text) {
   await guestAdminPage(null);
 }
 /** Tabs of the "guests" page: key and label (material advice only with the catalog editor) */
-const GUEST_ADMIN_TAB = [['guests', 'Gäste'], ['deadlines', 'Fristen und Löschungen'], ['material', 'Materialberatung']];
+const GUEST_ADMIN_TAB = [['guests', 'Gäste'], ['deadlines', 'Fristen und Löschungen'], ['material', 'Material\u00ADberatung']];
 /**
  * "Guests" page (tab chosen via query parameter): tabs at the top, the section below. Admins only. Without a running gateway the instructions for switching it on appear here.
  * @param {URLSearchParams|null} qs t = tab

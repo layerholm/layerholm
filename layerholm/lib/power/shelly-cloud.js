@@ -4,6 +4,7 @@
 import { sleep, TZ, fetchExplained, isPlausibleDate, readWithLimit, germanDecimal } from '../util/util.js';
 import { DAY_MS } from '../bot/assist-shared.js';
 import { settingDelete } from '../core/setting-save.js';
+import { zoneInstant } from '../util/local-time.js';
 
 const CLOUD_TIMEOUT_MS = 30000;
 /** Largest answer of the Shelly Cloud: a whole history of power readings is well below */
@@ -105,7 +106,7 @@ const kwhText = (wh) => germanDecimal((wh / WH_PER_KWH).toFixed(1));
  * @returns {{ saveCloud: Function, publicCloud: Function, cloudTest: Function, cloudImport: Function }}
  */
 export function createShellyCloud(deps, shared) {
-  const { db, getSettings, HttpError, keyOf, outlets, powerConfig, shellyGet } = deps;
+  const { db, getSettings, HttpError, outlets, powerConfig, shellyGet } = deps;
   const { setSetting } = shared;
   // State of the running import - the UI queries it via publicCloud()
   const cloud = { running: false, log: [], done: null, error: null };
@@ -151,10 +152,7 @@ export function createShellyCloud(deps, shared) {
   function localToUtcHour(text) {
     const match = String(text).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2})/);
     if (!match) return null;
-    const guess = Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4]);
-    const asLocal = new Date(guess).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T');
-    const offset = Date.parse(`${asLocal}Z`) - guess;
-    return new Date(guess - offset).toISOString().slice(0, 13);
+    return zoneInstant(TZ, +match[1], +match[2], +match[3], +match[4], 0).toISOString().slice(0, 13);
   }
 
   /** Point in time as local time "YYYY-MM-DD HH:MM:SS" (the way the cloud expects it). @param {Date} date @returns {string} */

@@ -398,7 +398,7 @@ export function createMoonraker({ getConfig, onReport, getSpool, feat, log = con
       const file = (poller.raw().print || {}).gcode_file || await findFile(job.name);
       if (!file) throw new Error(`Keine Druckdatei für „${job.name}“ in Moonraker gefunden`);
       const r = await http.request(`/server/files/gcodes/${encPath(file)}`, { raw: true, timeout: DOWNLOAD_TIMEOUT_MS, accept: '*/*' });
-      return downloadSlim(r, file, dir);
+      return downloadSlim(r, file, dir, { waste: feat?.('waste') });
     },
     /**
      * Fetches a camera image – address from the camera list, otherwise the default address, only at the printer itself.

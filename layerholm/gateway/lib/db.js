@@ -90,7 +90,7 @@ function prepare(db, file, steps) {
   const line = db.prepare('PRAGMA user_version').get();
   const state = line ? Number(line.user_version) : 0;
   const newest = steps.at(-1)?.version ?? SCHEMA_VERSION;
-  if (state > newest) throw new SchemaTooNew(`gateway.db hat Schema ${state}, diese Pforte kennt nur ${newest}. Bitte die Pforte aktualisieren.`);
+  if (state > newest) throw new SchemaTooNew(`gateway.db hat Schema ${state}, dieser Gast-Zugang kennt nur ${newest}. Bitte den Gast-Zugang aktualisieren.`);
   namesForward(db, file, { log: (/** @type {string} */ line) => console.log(line) });
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'").get()) db.exec(`BEGIN; ${SCHEMA} PRAGMA user_version=${BASE_SCHEMA}; COMMIT;`);
   stepsForward(db, steps);

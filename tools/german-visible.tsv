@@ -642,3 +642,12 @@ fremd	tools/windows/folder-rights.ps1	Suffix of a folder put aside (.fremd-<date
 ja	layerholm/public/form-changes.js	Shown value of a ticked box in the question before an edit overwrites a change made elsewhere
 leer	layerholm/public/form-changes.js	Shown value of an empty field in the question before an edit overwrites a change made elsewhere
 anders	layerholm/public/form-changes.js	Shown instead of a value too long to print in the question before an edit overwrites a change made elsewhere
+eine	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+neue	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+von	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+der	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+auf	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+starten	tools/windows/update-helper/update-task.ps1	Description of the scheduled task; users read it in the Windows task scheduler
+ja	tests/unit/stock-csv-sample.test.mjs	The word users see in the sample column of the stock CSV
+angebrochen	tests/helpers-workshop.mjs	Cell word of the CSV import; users type it in their files
+neu	tests/helpers-workshop.mjs	Cell word of the CSV import; users type it in their files

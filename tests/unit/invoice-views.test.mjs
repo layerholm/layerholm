@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import { HttpError } from './http-fakes.mjs';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { createSales } from '../../layerholm/lib/billing/sales.js';
@@ -121,7 +121,7 @@ test('receipt archive: the walk-in invoice is stored as PDF only, without a last
 });
 
 test('invoice window and mail dialog offer no e-invoice for the walk-in invoice', () => {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ iconHtml });
   const rule = /const invoiceHasNoEInvoice = .*;/.exec(source('invoice.js'))[0];
   vm.runInContext(`${rule}\n${cut(source('invoice.js'), 'function invoiceReceiptEHtml')}
     ${cut(source('invoice-mail.js'), 'function invoiceMailFormats')}`, ctx);
@@ -147,7 +147,7 @@ test('in January the book of the new year points at the invoices of last year th
 });
 
 test('the hint names count and amount and offers all years', () => {
-  const ctx = vm.createContext({ plural: (n, one, many) => (n === 1 ? one : many), fmtEur: (n) => `${n} €` });
+  const ctx = vm.createContext({ iconHtml, plural: (n, one, many) => (n === 1 ? one : many), fmtEur: (n) => `${n} €` });
   vm.runInContext(cut(source('invoice-ledger.js'), 'function ledgerElsewhereHtml'), ctx);
   assert.equal(ctx.ledgerElsewhereHtml({ count: 0, open: 0, overdue: 0 }), '');
   assert.match(ctx.ledgerElsewhereHtml({ count: 1, open: 30, overdue: 0 }), /ist noch 1 Rechnung offen: 30 €\./);

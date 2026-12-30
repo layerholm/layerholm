@@ -2,7 +2,7 @@
 // named. Found: with the invoice paid and only the fee left, the window offered no payment, although the server takes it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadScripts } from './browser-source.mjs';
+import { loadScripts, iconHtml } from './browser-source.mjs';
 import { roundCent } from '../../layerholm/lib/billing/money-rules.js';
 
 /** Open the window for a document and return what it shows. @param {Record<string, any>} doc @param {boolean} [invoicing] function "invoicing" on */

@@ -14,12 +14,12 @@ const POWER_IDLE_HINT_SHARE = 0.3; // note „Leerlauf ausschalten“ from 30 % 
 async function renderPower() {
   routerSetTitle('Strom');
   const s = await api('GET', `power/stats?days=${powerDays}`);
-  routerSetTopinfo(s.price ? `${fmtNum(s.price, 2)} €/kWh` : '');
+  const priceNow = s.tariff ? s.tariff.price_now : s.price;
+  routerSetTopinfo(priceNow ? `${fmtNum(priceNow, 2)} €/kWh` : '');
   if (!s.meters.length) {
     view.innerHTML = `<div class="empty">Noch keine Steckdose zugeordnet.<br>
-      <a href="#settings?g=power&amp;f=pw-outlets">Einstellungen › Strom &amp; Steckdosen</a>: ${byRole('Trag', 'Dort trägt ein Admin')} ${
-        byRole('deine Leisten ein und ordne', 'die Leisten ein und ordnet')} Drucker/${terms('Mehrfarb-Einheiten')}
-      den Dosen zu.</div>`;
+      ${byRole('Trag deine Leisten ein und ordne', 'Ein Admin trägt die Leisten ein und ordnet')} Drucker/${terms('Mehrfarb-Einheiten')}
+      den Dosen zu.<br><a href="#settings?g=power&amp;f=pw-outlets">Einstellungen › Strom &amp; Steckdosen</a></div>`;
     return;
   }
   view.innerHTML = powerPageHtml(s);
@@ -55,8 +55,8 @@ function powerTotalHtml(s, fmt) {
   return `<div class="card card-pad">
       <div class="muted small">Seit Anschluss der Steckdosen (Zählerstand)</div>
       <div class="big" data-css="font-size:1.6rem">${fmt.kwh(metersWh)} kWh · ${fmt.eur(metersWh)}</div>
-      <div class="muted small">gerechnet mit dem heutigen Strompreis (${fmtNum(s.price, 2)} €/kWh, unter
-        <a href="#settings?g=costs&amp;f=power_price">Einstellungen › Druckkosten</a>)${some ? '. Steckdosen, die nicht messen, fehlen in dieser Summe' : ''}</div>
+      <div class="muted small">gerechnet mit ${s.tariff ? 'dem Grundpreis, weil der Zählerstand keine Uhrzeit hat' : 'dem heutigen Strompreis'} (${fmtNum(s.price, 2)} €/kWh, unter
+        <a href="#settings?g=power&amp;f=power_price">Einstellungen › Strom & Steckdosen</a>)${some ? '. Steckdosen, die nicht messen, fehlen in dieser Summe' : ''}</div>
     </div>`;
 }
 /** Explanation when no socket measures power. @returns {string} HTML */
@@ -85,6 +85,9 @@ function powerHistoryCardHtml(s, fmt) {
  * @returns {number}
  */
 const powerSum = (arr, k) => arr.reduce((a, x) => a + x[k], 0);
+/** Note below the history when the price depends on the time. @param {{ mode: string, source: string }} t @returns {string} HTML */
+const powerTariffNote = (t) => `<div class="muted small">Im Verlauf rechnet die App jede Stunde mit dem Preis, der dann galt.${t.mode === 'ha' && t.source !== 'sensor'
+  ? ' Der Sensor liefert gerade keinen aktuellen Preis.' : ''}</div>`;
 /** Total consumption (Wh) of a day or month. @param {PowerDay} x @returns {number} */
 const powerTotal = (x) => x.print + x.idle + x.ams;
 /** kWh display (no decimals from 100 kWh) and costs at today's price @param {PowerStats} s @returns {PowerFormatters} */
@@ -123,7 +126,7 @@ function powerBarsHtml(s, fmt) {
   return s.daily.map((d) => {
     const total = powerTotal(d);
     const seg = (k) => (d[k] > 0 ? `<i data-css="height:${(d[k] / max) * 100}%;background:${cssCol(POWER_COLORS[k])}"></i>` : '');
-    return `<div class="pw-bar" title="${esc(fmtDate(d.date))}: ${fmt.kwh(total)} kWh · ${fmtEur(d.eur ?? (total / 1000) * s.price)}">${seg('ams')}${seg('idle')}${seg(
+    return `<div class="pw-bar" title="${esc(fmtDate(d.date))}: ${fmt.kwh(total)} kWh · ${fmtEur(d.eur)}">${seg('ams')}${seg('idle')}${seg(
       'print')}</div>`;
   }).join('');
 }
@@ -144,8 +147,8 @@ function powerHistoryHtml(s, fmt) {
   const pvWh = Math.max(0, perT - gridT);
   return `<div class="pw-chart">${powerBarsHtml(s, fmt)}</div>
         <div class="pw-axis muted small"><span>${esc(fmtDate(s.daily[0].date))}</span><span>heute</span></div>
-        <div class="pw-legend small">${legend}</div>
-        <div data-css="margin-top:8px">Zusammen <b>${fmt.kwh(perT)} kWh · ${fmtEur(eurT)}</b>${s.pv && perT ? `<div class="small">☀️ davon von der PV ${fmt.kwh(
+        <div class="pw-legend small">${legend}</div>${s.tariff ? powerTariffNote(s.tariff) : ''}
+        <div data-css="margin-top:8px">Zusammen <b>${fmt.kwh(perT)} kWh · ${fmtEur(eurT)}</b>${s.pv && perT ? `<div class="small">${iconHtml('sun')} davon von der PV ${fmt.kwh(
           pvWh)} kWh (${Math.round((pvWh / perT) * 100)} %), gerechnet mit ${fmtNum(s.pv.feed_in, 3)} €/kWh Einspeisevergütung</div>` : ''}${perT
             && per.idle / perT > POWER_IDLE_HINT_SHARE ? `<div class="muted small">Davon ${Math.round((
               per.idle / perT) * 100)} % Leerlauf des Druckers. Schalte ihn aus, wenn er länger nicht druckt, das spart Strom.</div>` : ''}</div>`;
@@ -158,7 +161,7 @@ function powerHistoryHtml(s, fmt) {
  */
 function powerFooterHtml(s, fmt) {
   const months = s.monthly.map((m) => `<tr><td>${esc(new Date(`${m.month}-15`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }))}</td>
-    <td>${fmt.kwh(m.print)}</td><td>${fmt.kwh(m.idle)}</td><td>${fmt.kwh(m.ams)}</td><td><b>${fmtEur(m.eur ?? (powerTotal(m) / 1000) * s.price)}</b></td></tr>`).join('');
+    <td>${fmt.kwh(m.print)}</td><td>${fmt.kwh(m.idle)}</td><td>${fmt.kwh(m.ams)}</td><td><b>${fmtEur(m.eur)}</b></td></tr>`).join('');
   return `
     ${months ? `<div class="section-title"><span>Je Monat</span><span class="muted small">kWh</span></div>
     <div class="card card-pad" data-css="overflow-x:auto"><table class="tbl"><tr><th>Monat</th><th>Drucken</th><th>Leerlauf</th>

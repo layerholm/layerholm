@@ -33,7 +33,7 @@ const TOOLBAR_CHOICE = [
   ['customers', 'Kunden', '<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>'],
   ['invoices', 'Rechnungen', '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>'],
   ['analysis', 'Auswertung', '<path d="M4 20h16M7 20v-6M12 20V8M17 20v-9"/>'],
-  ['costs', 'Kosten', '<circle cx="12" cy="12" r="8.5"/><path d="M15 8.6a4 4 0 1 0 0 6.8M7.5 11h5M7.5 13.5h5"/>'],
+  ['costs', 'Ausgaben', '<circle cx="12" cy="12" r="8.5"/><path d="M15 8.6a4 4 0 1 0 0 6.8M7.5 11h5M7.5 13.5h5"/>'],
   ['maintenance', 'Wartung', '<path d="M14.5 4a4.5 4.5 0 0 0-4.2 6.1L4 16.4 7.6 20l6.3-6.3A4.5 4.5 0 0 0 20 9.5l-2.8 2.8-2.6-.4-.4-2.6L17 6.5A4.5 4.5 0 0 0 14.5 4z"/>'],
   ['stocktaking', 'Inventur', '<rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 12.5l2.5 2.5 4.5-5"/>'],
   ['colors', 'Farben',
@@ -42,17 +42,18 @@ const TOOLBAR_CHOICE = [
   ['small-parts', 'Kleinteile', '<path d="M12 3.5 19.4 7.75v8.5L12 20.5l-7.4-4.25v-8.5z"/><circle cx="12" cy="12" r="3"/>'],
   ['archive', 'Archiv', '<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V8.5M10 12h4"/>'],
   ['wishes', 'Wünsche', '<path d="m12 3.8 2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>', 'wish-badge'],
+  ['waiting', 'Wartet', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', 'wait-badge'],
   ['tablet', 'Tablet', '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M10.5 17.5h3"/>'],
   ['help', 'Hilfe', '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1.1.9-1.1 1.6v.4"/><path d="M12 16.9v.1"/>'],
 ];
 // Tiles for "More" when a standard tab is not in the bar: [icon, title, subtitle]
 /** @type {Record<string, [string, string, string]>} */
 const TOOLBAR_MORE_TILE = {
-  'stock': ['🧵', 'Lager', 'Rollen, Kleinteile, Hotends, Druckplatten, Leerspulen'],
-  ams: ['🎛', 'AMS/CFS', 'Fächer, Rollen in der Mehrfarb-Einheit, Live-Ansicht'],
-  printer: ['🖨', 'Drucker', 'Stand der Drucker, Erfassen, Verlauf, Warteschlange'],
-  purchase: ['🛒', 'Einkauf', 'Einkaufsliste, Zulauf, Wareneingang, Bestellmail'],
-  'library': ['🧊', 'Modelle', 'Modell-Bibliothek, Druckwünsche, Druckarchiv'],
+  'stock': ['stock', 'Lager', 'Rollen, Kleinteile, Düsen, Druckplatten, Leerspulen'],
+  ams: ['ams', 'AMS/CFS', 'Fächer, Rollen in der Mehrfarb-Einheit, Live-Ansicht'],
+  printer: ['printer', 'Drucker', 'Stand der Drucker, Erfassen, Verlauf, Warteschlange'],
+  purchase: ['purchase', 'Einkauf', 'Einkaufsliste, Unterwegs, Ware einbuchen, Bestellmail'],
+  'library': ['library', 'Modelle', 'Modell-Bibliothek, Druckwünsche, Druckarchiv'],
 };
 /** @type {string[]|null} own choice of the account (null = default) */
 let toolbarOwn = null;
@@ -198,7 +199,8 @@ function toolbarVisible() {
 function toolbarMoreNumber() {
   const mb = $('#more-badge');
   if (!mb) return;
-  const parts = $$('.tabbar a[data-bar-off] .badge').filter((b) => !b.hidden && Number(b.textContent) > 0);
+  // „Wartet auf dich“ counts what the other numbers already count: it stays out of the sum
+  const parts = $$('.tabbar a[data-bar-off] .badge').filter((b) => b.id !== 'wait-badge' && !b.hidden && Number(b.textContent) > 0);
   const sum = parts.reduce((s, b) => s + Number(b.textContent), 0);
   const text = sum ? String(sum) : '';
   if (mb.textContent !== text) mb.textContent = text; // write only on change (the observer would otherwise trigger again)
@@ -280,7 +282,7 @@ function toolbarSettingHtml() {
       (${chosen.length} von ${TOOLBAR_MAX}). „Mehr“ steht immer zuletzt und enthält alles Übrige.
       Tablet: Leiste links. PC: oben im Menü, darunter weiter alle Bereiche.${me && Object.hasOwn(TOOLBAR_PER_SPOOL, me.role)
     ? ` „Standard“ heißt für dein Konto (${esc(me.role_label || me.role)}): ${toolbarDefault(me.role, toolbarAvailable).map(toolbarName).join(', ')}.` : ''}</p>
-    <div class="card" id="bar-set">${rows.map((e) => toolbarRowHtml(e, chosen)).join('')}
+    <div class="card" id="bar-set" data-jump="tab-bar">${rows.map((e) => toolbarRowHtml(e, chosen)).join('')}
       <div class="item bar-row muted"><span class="grow bar-choice"><input type="checkbox" checked disabled
         aria-label="Mehr (immer zuletzt)"><span>Mehr (immer zuletzt)</span></span></div></div>
     <button type="button" class="btn sm" id="bar-std" data-css="margin:8px 0 12px">Standard wiederherstellen</button>`;

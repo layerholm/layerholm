@@ -7,7 +7,8 @@ import { emptiedHint } from '../../layerholm/lib/printing/print-auto-booking.js'
 /** The button answers with a printer called "<K1 & Co>". @param {(on: boolean) => Promise<void>} switchPrinter @param {() => void} [alarmGuard] throws during a smoke alarm */
 function buttons(switchPrinter, alarmGuard = () => {}) {
   const core = /** @type {any} */ ({ db: { prepare: () => ({ get: () => ({ n: 1 }) }) }, prTag: () => ' · <K1 & Co>', assist: { switchPrinter }, HttpError: Error,
-    security: { alarmGuard }, late: { functionAn: () => true } });
+    security: { alarmGuard }, late: { functionAn: () => true },
+    printerConfig: () => ({ name: 'K1' }), mainPrinterId: () => 1, logEvent: Boolean });
   createTelegramButtons(core);
   return core.onBotButton;
 }

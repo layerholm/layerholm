@@ -208,10 +208,10 @@ function checkCommentFiles({ file, text, paths }) {
   return problems;
 }
 
-/** Plan and histories: they describe earlier states, old names and references may stand there */
-const HISTORY = /^(docs\/refactor\.md|docs\/CHECK-CHANGELOG\.md|CHECK-CHANGELOG\.md|layerholm\/CHANGELOG\.md)$/;
+/** Histories: they describe earlier states, old names and references may stand there */
+const HISTORY = /^(docs\/CHECK-CHANGELOG\.md|CHECK-CHANGELOG\.md|layerholm\/CHANGELOG\.md)$/;
 /** Files whose backtick names are checked (docs, not reports about other times) */
-const NAME_CHECKED = /^(CONTRIBUTING\.md|README\.md|CLAUDE\.md|SECURITY\.md|docs\/[^/]+\.md|layerholm\/INSTALLATION\.md|homeassistant\/layerholm\/DOCS\.md)$/;
+const NAME_CHECKED = /^(CONTRIBUTING|README|CLAUDE|SECURITY|docs\/[^/]+|layerholm\/(INSTALLATION|OPERATION|LEGACY-NAMES)|homeassistant\/layerholm\/DOCS)\.md$/;
 /** Files where "§N" without a file name points to the developer docs */
 const DEV_DOCS = /^docs\/(architecture|tests-and-checks|checklists|code-rules|glossary|operations-and-packages)\.md$/;
 

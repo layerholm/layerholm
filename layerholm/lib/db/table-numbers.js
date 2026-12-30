@@ -12,7 +12,9 @@ const SIZE_RANGE = { min: 0.05, max: 10 };
 /** Importance of a shopping entry */
 const PRIO_RANGE = { min: 1, max: 5 };
 /** Places a location takes in the one it lies in, and places of a multicolor unit */
-const PARENT_SLOTS_MAX = 1000, UNIT_SLOTS_MAX = 12;
+const PARENT_SLOTS_MAX = 1000;
+/** at most this many slots a unit has (AMS 3H: 9) */
+export const UNIT_SLOTS_MAX = 12;
 /** A discount may take the whole price, not more */
 const MARGIN_MIN_PCT = -100;
 
@@ -20,7 +22,8 @@ const MARGIN_MIN_PCT = -100;
  * @type {Record<string, { min?: number, max?: number }>} */
 const RANGES = {
   'spools.weight_g': { min: 1, max: MAX_QUANTITY }, 'hotends.size': SIZE_RANGE, 'shopping.qty': { min: 1, max: MAX_PIECES },
-  prio: PRIO_RANGE, 'locations.parent_slots': { min: 0, max: PARENT_SLOTS_MAX }, 'locations.capacity': { min: 0 }, 'ams_units.slots': { min: 1, max: UNIT_SLOTS_MAX },
+  prio: PRIO_RANGE, 'locations.parent_slots': { min: 0, max: PARENT_SLOTS_MAX }, 'locations.capacity': { min: 0 }, 'locations.product_store': { min: 0, max: 2 },
+  'ams_units.slots': { min: 1, max: UNIT_SLOTS_MAX },
   'projects.margin_pct': { min: MARGIN_MIN_PCT, max: MAX_PIECES }, quote_qty: { min: 1, max: MAX_PIECES }, quote_labor_h: { min: 0, max: MAX_PIECES },
   quote_rate: { min: 0 }, quote_round: { min: 0 }, quote_packaging: { min: 0 }, tool_slot: { min: 0 }, slot_compartment: { min: 0 },
   printer_id: { min: 0 }, parent_id: { min: 0 }, group_id: { min: 0 }, customer_id: { min: 0 }, project_id: { min: 0 }, reel_id: { min: 0 },

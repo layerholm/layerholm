@@ -27,7 +27,8 @@ export const lastChecks = () => [...checks];
 export function failureNamed() { named = true; }
 
 /** Why it ended, as far as this process knows. @param {number} code @returns {string} */
-const why = (code) => reason || (code === UNSETTLED_EXIT ? 'it waited for something that can never happen (unsettled await)' : 'no error was thrown');
+const why = (code) => reason
+  || (code === UNSETTLED_EXIT ? 'it waited for something that can never happen (unsettled await)' : 'no error was thrown outside a test (a failed node:test stands above)');
 
 process.on('uncaughtExceptionMonitor', (err, origin) => { reason = `${origin}: ${inspect(err)}`; });
 process.on('exit', (code) => {

@@ -8,9 +8,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { MULTICOLOR_NEUTRAL, UNTESTED_TEXT, UNTESTED_OUTLETS, UNTESTED_IDLE_OFF, UNTESTED_SCALE_CHIP, BILLING_BETA_TEXT, CHECKED,
-multicolorNameDetermine, multicolorNameFromModel, multicolorBend, multicolorSource,
+multicolorNameDetermine, multicolorNameFromModel, multicolorBend, multicolorSource, largeUnitOf,
   multicolorText,
-  multicolorNameNow, isStandardUnit, SLOT_KIND_TYPES, UNTESTED_BLUETOOTH_SCANNER, UNTESTED_OWN_DRYER, UNTESTED_EMERGENCY,
+  multicolorNameNow, isStandardUnit, SLOT_KIND_TYPES, UNTESTED_BLUETOOTH_SCANNER, UNTESTED_OWN_DRYER, UNTESTED_EMERGENCY, UNTESTED_POWER_BUTTON,
 } from '../../layerholm/lib/core/terms.js';
 import { FEATURES } from '../../layerholm/lib/core/features.js';
 import { PRINTER_TYPES, PRINTER_MODELS } from '../../layerholm/lib/printers/printer-types.js';
@@ -32,6 +32,7 @@ test('Browser und Server haben dieselben Begriffe', () => {
   assert.equal(browser('TERMS_UNCHECKED_BLUETOOTH_SCANNER'), UNTESTED_BLUETOOTH_SCANNER);
   assert.equal(browser('TERMS_UNCHECKED_OWN_DRYER'), UNTESTED_OWN_DRYER);
   assert.equal(browser('TERMS_UNCHECKED_EMERGENCY'), UNTESTED_EMERGENCY);
+  assert.equal(browser('TERMS_UNCHECKED_POWER_BUTTON'), UNTESTED_POWER_BUTTON);
   /** Equal by JSON form. @param {any} a @param {any} b */
   const same = (a, b) => assert.equal(JSON.stringify(a), JSON.stringify(b));
   same(browser('TERMS_CHECKED_PRINTER'), CHECKED.printers);
@@ -165,6 +166,15 @@ test('Modell → Name: Server und Browser stimmen für jedes Druckermodell über
   assert.equal(multicolorNameFromModel('no-such'), MULTICOLOR_NEUTRAL);
 });
 
+test('Großes AMS je Modell: Server und Browser stimmen für jedes Druckermodell überein', () => {
+  for (const m of [...PRINTER_MODELS, '', 'no-such', 'h3c']) {
+    assert.deepEqual(JSON.parse(browser(`JSON.stringify(termsLargeUnitOf(${JSON.stringify(m)}) ?? String(termsLargeUnitOf(${JSON.stringify(m)})))`)),
+      JSON.parse(JSON.stringify(largeUnitOf(m) ?? String(largeUnitOf(m)))), m);
+  }
+  assert.deepEqual([largeUnitOf('H3C'), largeUnitOf('P3C'), largeUnitOf('H2D'), largeUnitOf('')],
+    [{ type: 'AMS 3H', slots: 9 }, { type: 'AMS 3P', slots: 7 }, null, undefined]);
+});
+
 // Sentence with the neutral word → sentence with AMS or CFS, with correct German inflection (AMS and CFS are neuter)
 const INFLECTIONS = /** @type {Array<[string, string]>} */ ([
   ['In die Mehrfarb-Einheit legen', 'Ins AMS legen'],
@@ -232,6 +242,7 @@ const DELIBERATE_NEUTRAL = [
   ['public/stock-tools.js', 'in der Mehrfarb-Einheit oft nur harte Sorten'], // advisor: terms(tip)
   ['public/tabbar.js', 'Rollen in der Mehrfarb-Einheit, Live-Ansicht'], // tile: toolbarTile
   ['public/settings.js', 'Name der Mehrfarb-Einheit<select'], ['public/settings.js', 'gemischt → Mehrfarb-Einheit'], // the selection itself
+  ['lib/util/field-labels.js', "multicolor_name: 'Name der Mehrfarb-Einheit'"], // label of that selection in a message
   ['public/settings-printer.js', "' · keine Mehrfarb-Einheit'"], // per printer: model without a multicolor unit
 ];
 

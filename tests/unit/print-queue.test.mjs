@@ -90,6 +90,17 @@ test('Farbe geladen: RGB-Abstand unter 70 passt (Rot ↔ #e4002b), darüber fehl
   assert.deepEqual(fits('#a00000').missing, [{ type: 'PLA', color: '#a00000' }]);
 });
 
+test('a check of the rest that fails is marked: no roll is called enough', (t) => {
+  t.mock.method(console, 'error', () => {});
+  const k = coreBuild({ an: ['spool_enough'] });
+  /** The check breaks. @returns {never} */
+  const broken = () => { throw new Error('nicht lesbar'); };
+  k.late.assist = () => ({ shortages: broken, unweighed: broken });
+  const qc = { items: [], lives: new Map([[1, k.late.bambuLive(1)]]), runningId: new Map(), defectSet: new Set() };
+  const fit = k.printerFitFor(entry(1, ROT, 1), { id: 1, name: 'Eins' }, qc);
+  assert.deepEqual([fit.short, fit.unweighed, fit.rest_unchecked], [[], [], true]);
+});
+
 test('Reihenfolge: jeder Eintrag auf den Drucker mit seiner Farbe, Kopien nacheinander mit 5 min zum Abräumen', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: NOON });
   const k = coreBuild({ items: [entry(1, ROT, 1, 2), entry(2, BLUE, 2), entry(3, ROT, 0.5)] });
@@ -175,6 +186,15 @@ test('PV-Fenster: unter 50 % in den Sonnenstunden → besserer Start vorgeschlag
   assert.equal(three.plan[0].pv_pct, 33, '08–11 Uhr: 1 von 3 Stunden in der Sonne');
   assert.equal(three.plan[0].pv_start, '2026-07-10T08:00:00.000Z', 'Vorschlag 10:00 Ortszeit');
   assert.equal(one.plan[0].pv_pct, undefined, 'kurze Drucke (< 2 h) werden nicht bewertet');
+});
+
+test('PV-Fenster: Hinweis nur auf einen Start mit mehr Sonne, nie auf den geplanten selbst', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOON });
+  /** Suggested start of a print of h hours. @param {number} h */
+  const hintOf = (h) => coreBuild({ an: ['solar_printing'], settings: { pv_window: '10:00-16:00' }, items: [entry(1, ROT, h)] })
+    .queueFit()[0].plan[0].pv_start;
+  assert.equal(hintOf(9), '2026-07-11T08:00:00.000Z', '12:00 bringt 4 h Sonne, morgen 10:00 sind es 6 h');
+  assert.equal(hintOf(24), undefined, '24 h haben immer 6 h Sonne: kein Start bringt mehr');
 });
 
 // ---------- queue cleanup and job delete ----------
@@ -391,10 +411,10 @@ test('no file of the app sets a print folder to 777 on its own', () => {
 
 // source guard: texts in two operator documents
 test('the texts for the operator no longer say that without the gateway only the queue is locked', () => {
-  for (const file of ['homeassistant/layerholm/DOCS.md', 'layerholm/INSTALLATION.md']) {
+  for (const file of ['homeassistant/layerholm/DOCS.md', 'layerholm/OPERATION.md']) {
     const text = fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
     assert.doesNotMatch(text, /sperrt die (Option|Einstellung) nur/, file);
-    assert.match(text, /auch wenn die Pforte aus ist/, file);
+    assert.match(text, /auch wenn der Gast-Zugang aus ist/, file);
   }
 });
 
@@ -470,4 +490,35 @@ test('pausierter Drucker: geplant wird auf den anderen, auf den pausierten nur o
   const state = (print) => ({ status: 'connected', print, ams: [{ name: 'AMS 1', trays: [{ slot: 1, type: 'PLA', color: ROT, empty: false }] }] });
   const both = coreBuild({ live: { 1: state({ state: 'PAUSE' }), 2: state({ state: 'IDLE' }) }, items: [entry(1, ROT, 1)] });
   assert.deepEqual(both.queueFit()[0].plan.map((e) => e.printer_id), [2]);
+});
+
+test('Zwei Drucker drucken denselben Eintrag: jeder zählt, geplant wird nur der Rest (auch in der Zeitleiste)', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOON });
+  /** A printer that prints the entry E1. */
+  const printing = { status: 'connected', ams: [{ name: 'AMS 1', trays: [{ slot: 1, type: 'PLA', color: ROT, empty: false }] }],
+    print: { state: 'RUNNING', file: 'E1', remaining_min: 40, percent: 50 } };
+  for (const [qty, planned] of [[2, 0], [3, 1]]) {
+    const k = coreBuild({ live: { 1: printing, 2: printing }, items: [entry(1, ROT, 1, qty)] });
+    const [a] = k.queueFit();
+    assert.deepEqual(a.printers.map((p) => p.running), [true, true], `${qty}: both count as running`);
+    assert.equal(a.plan.length, planned, `${qty}: only the rest is planned`);
+  }
+});
+
+test('a long queue with quiet hours copies the settings not once: every copy carries all settings, the logo included', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOON });
+  const k = coreBuild({ items: Array.from({ length: 30 }, (_, i) => entry(i + 1, ROT, 1)), an: ['quiet_hours'] });
+  let copies = 0;
+  const quiet = { quiet_hours: { all: '22:00-07:00' } };
+  /** A copy of all settings, counted. */
+  const getSettings = () => {
+    copies++;
+    return quiet;
+  };
+  /** The settings without a copy. */
+  const settingsView = () => quiet;
+  const core = { ...k, settingsView, getSettings };
+  createSchedule(core);
+  assert.ok(core.queueFit().every((q) => q.plan.length === 1), 'every entry is planned');
+  assert.equal(copies, 0);
 });

@@ -27,7 +27,7 @@ async function scaleRemainingInfo() {
  * @param {object|null} info response of scaleRemainingInfo
  * @returns {string} HTML
  */
-const scaleRemainingButtonHtml = (info) => (info ? '<button type="button" class="btn block" data-m="weigh">⚖ Mit Waage wiegen</button>' : '');
+const scaleRemainingButtonHtml = (info) => (info ? '<button type="button" class="btn block" data-m="weigh">' + iconHtml('balance') + ' Mit Waage wiegen</button>' : '');
 
 /**
  * Content of the weigh-with-scale window.

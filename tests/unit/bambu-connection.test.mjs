@@ -240,3 +240,12 @@ test('two commands in the same millisecond: each has its own sequence_id and get
   const ids = p.requests.filter((r) => r.print).map((r) => r.print.sequence_id);
   assert.equal(new Set(ids).size, ids.length, ids.join());
 });
+
+test('P3C/H3C: a print from an external slot numbered 247 to 253 counts as external, AMS ids stay as they are', () => {
+  /** What is loaded according to the active nozzle. @param {number} ams */
+  const loaded = (ams) => summarize({ print: { device: { extruder: { state: 0, info: [{ id: 0, snow: ams << 8 }] } } } }).nozzles[0].loaded;
+  assert.deepEqual(loaded(247), { ams: 247, slot: 1, ext: true });
+  assert.deepEqual(loaded(253), { ams: 253, slot: 1, ext: true });
+  assert.equal(loaded(128).ext, false);
+  assert.equal(loaded(1).ext, false);
+});

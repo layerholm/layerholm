@@ -53,8 +53,8 @@ test('docker-entrypoint.sh: Pforten-Ordner wird nach ENTRYPOINT_FOLDERS umbenann
 });
 
 // source guard: the documented table is a hand copy of data-names.js
-test('INSTALLATION.md: die Tabelle „Früher / Jetzt“ ist die Tabelle aus data-names.js', () => {
-  const md = source('layerholm/INSTALLATION.md');
+test('LEGACY-NAMES.md: die Tabelle „Früher / Jetzt“ ist die Tabelle aus data-names.js', () => {
+  const md = source('layerholm/LEGACY-NAMES.md');
   const block = md.slice(md.indexOf('## Neue Namen der Ordner im Datenordner'), md.indexOf('## Neue Namen in der Datenbank'));
   const pairs = [...block.matchAll(/^\| `([^`]+)`[^|]*\| `([^`]+)` \|$/gm)].map((m) => /** @type {[string, string]} */ ([m[1], m[2]]));
   assert.deepEqual(lines(pairs), lines(Object.entries(TABLE)));

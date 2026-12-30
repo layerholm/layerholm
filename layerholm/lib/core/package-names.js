@@ -48,27 +48,6 @@ export function beforeOld(name) {
 }
 
 /**
- * Used only by tests.
- * Name of a copy (or of its marker file) with the new prefix and the new marker suffix.
- * @param {string} name file name (new or old)
- * @returns {string}
- */
-export function beforeNew(name) {
-  let result = name;
-  for (const [old, now] of PREFIXES) if (name.startsWith(old)) { result = now + name.slice(old.length); break; }
-  for (const m of Object.values(MARK_SUFFIX)) if (result.endsWith(`.db${m.old}`)) return result.slice(0, -m.old.length) + m.new;
-  return result;
-}
-
-/**
- * Used only by tests.
- * Is this the name of a state copy (new or old prefix)?
- * @param {string} name file name
- * @returns {boolean}
- */
-export const isBeforeName = (name) => PREFIXES.some(([old, now]) => name.startsWith(now) || name.startsWith(old));
-
-/**
  * Regular expression source for the start of a copy name of one kind (new and old prefix).
  * @param {'plain'|'update'|'rollback'} kind plain state, state before an update, state set aside by the way back
  * @returns {string}
@@ -101,17 +80,16 @@ const WITHOUT_PHOTOS = ['database', 'night'];
 /** Never taken over from a package: a restore keeps the trash and the change log of this installation (lib/db/trash.js) */
 export const NOT_TAKEN = 'Papierkorb und Änderungsprotokoll übernimmt Layerholm aus dem Paket nicht.';
 /**
- * Note about a restored package: old kind words count like the new ones; an old move package without any file held the database only
- * (the mark `only` came later).
- * @param {Record<string, any>|null} info marker file of the package
+ * Note about a restored package: old kind words count like the new ones; a move package without any file held the database only
+ * (the mark `only` came later), so every missing file counts.
  * @param {string} kind `only` or kind of the marker file
  * @param {number} files number of files in the package
  * @param {string} [photos] see packageNote
  * @returns {string}
  */
-export function packNote(info, kind, files, photos) {
+export function packNote(kind, files, photos) {
   const now = OLD_KINDS[kind] || kind;
-  return packageNote(now === 'migration' && !files && info?.[OLD_KIND_FIELD.old] !== undefined ? 'database' : now, photos);
+  return packageNote(now === 'migration' && !files ? 'database' : now, photos);
 }
 /**
  * Sentences about what a restored package did not contain; '' for unknown kinds.
@@ -123,3 +101,7 @@ export function packageNote(kind, photos = PHOTOS_UNKNOWN) {
   if (!Object.hasOwn(LEFT_OUT, kind)) return '';
   return [LEFT_OUT[kind], WITHOUT_PHOTOS.includes(kind) ? photos : '', NOT_TAKEN].filter(Boolean).join(' ');
 }
+
+/** A media package from before the first release carries a marker file the app does not know: say what it is instead of "database missing". */
+export const ONLY_FILES = 'Das Paket enthält nur Dateien, keine Datenbank (layerholm.db). Layerholm kann es nicht einspielen. '
+  + 'Öffne es mit einem Packprogramm und übernimm die Dateien selbst.';

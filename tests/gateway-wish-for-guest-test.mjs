@@ -77,7 +77,7 @@ try {
     const r = await command('wish_for_guest', { ext_id: 3, request_id: rid(), created_by: 'chef', image_ids: [], ...WISH, ...fields });
     ok(r.status >= 400 && re.test(r.data.error || '') && db('SELECT COUNT(*) AS n FROM wishes').n === before, `${label} (${r.status} ${r.data.error})`);
   };
-  await bad({ ext_id: 99 }, /gibt es in der Pforte nicht/, 'Unbekanntes Konto wird abgelehnt, nichts angelegt');
+  await bad({ ext_id: 99 }, /gibt es im Gast-Zugang nicht/, 'Unbekanntes Konto wird abgelehnt, nichts angelegt');
   await bad({ ext_id: 'x' }, /./, 'Ungültige Kontonummer wird abgelehnt');
   await bad({ title: '' }, /./, 'Ohne Titel wird abgelehnt');
   await bad({ request_id: 'zu kurz!' }, /./, 'Ungültige Kennung wird abgelehnt');
@@ -149,10 +149,10 @@ try {
   ok(locked.status === 409 || locked.status >= 400, `Mit Notfall-Sperre kein Wunsch (${locked.status} ${locked.data.error})`);
   await command('emergency_lock', { on: false });
 
-  // ---- Log: who for whom, without content ----
+  // ---- Log: for whom, without names and content ----
   const logText = s.log();
-  ok(/wish_for_guest ext_id=2 ref=\w+ created_by=chef/.test(logText) && !logText.includes('Bitte blau') && !logText.includes('Vase'),
-    'Protokoll nennt Konto und Werkstatt, keine Inhalte');
+  ok(/wish_for_guest ext_id=2 ref=\w+/.test(logText) && !/created_by|chef/.test(logText) && !logText.includes('Bitte blau') && !logText.includes('Vase'),
+    'Protokoll nennt das Konto als Nummer, keinen Kontonamen und keine Inhalte');
 
   // ---- Counter-check: without a signature it does not work ----
   const unsigned = await fetch(`${s.I}/sync/command`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(toWire({ commandId: 'x',

@@ -18,7 +18,9 @@ h1 { font-size: 1.4rem; margin: 0.5rem 0 1rem; overflow-wrap: anywhere; }
 /* Header: workshop name large, small wordmark above it (as in the app) */
 /* Head in the petrol of the app style a new installation starts with (layerholm: --lh-side, light and dark), orange band below (l12 G1) */
 .head { background: var(--head); color: var(--head-text); border-bottom: 8px solid var(--stripe); }
-.head-inner { max-width: 32rem; margin: 0 auto; padding: 0.75rem 1rem; }
+.head-inner { max-width: 32rem; margin: 0 auto; padding: 0.75rem 1rem; display: flex; align-items: center; gap: 0.75rem; }
+.head-picture { flex: none; width: 2.5rem; height: 2.5rem; }
+.head-words { min-width: 0; }
 .head-mark { display: block; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; color: var(--head-quiet); text-transform: lowercase; }
 .head-name { display: block; font-size: 1.5rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
@@ -37,6 +39,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 .rules li::before { content: "○"; flex: none; }
 .rules li.ok { color: var(--good); }
 .rules li.ok::before { content: "✓"; }
+.rules-short { margin: 0.4rem 0 0; }
+.rules-short.ok { color: var(--good); }
 .secret { font-family: ui-monospace, monospace; word-break: break-all; background: var(--bg); padding: 0.5rem; border-radius: 8px; }
 .codes { columns: 2; font-family: ui-monospace, monospace; }
 a { color: var(--accent); }
@@ -57,9 +61,9 @@ details[open] > summary::before { content: "▾"; }
 .card summary { font-weight: 600; color: var(--accent); }
 .card button { margin-right: 0.5rem; }
 button + button { margin-left: 0; }
-.footer { margin: 0 0 1.5rem; font-size: 0.95rem; }
-.footer a { display: inline-flex; align-items: center; min-height: 44px; }
-.privacy-text h2 { margin-top: 1.5rem; }
+.privacy-text h2 { margin-top: 1.5rem; scroll-margin-top: 1rem; }
+.privacy-jump ul { list-style: none; margin: 0 0 1rem; padding: 0; }
+.privacy-jump a { display: flex; align-items: center; min-height: 44px; }
 .privacy-text p, .privacy-text li { overflow-wrap: anywhere; }
 /* Wishes (M3) */
 textarea { width: 100%; padding: 0.5rem 0.75rem; font: inherit; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); resize: vertical; }
@@ -68,6 +72,8 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0.75rem 0;
 label.inline span:not(.swatch) { min-width: 0; overflow-wrap: anywhere; }
 label.inline .swatch, label.inline input { flex: none; }
 legend { font-weight: 600; padding: 0 0.25rem; }
+.card button.main-action { display: block; margin-right: 0; }
+@media (max-width: 599px) { .card button.main-action { width: 100%; } }
 button.wish { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; width: 100%; min-height: 56px; margin: 0 0 0.5rem; text-align: left; background: var(--card); color: var(--text); border: 1px solid var(--border); }
 button.wish strong { flex: 1 1 10rem; overflow-wrap: anywhere; font-weight: 700; } /* l12d3: "bolder" than the button (600) would give 900 */
 .privacy-full { display: inline-flex; align-items: center; min-height: 44px; } /* l12d3: text link with a 44 px tap area */

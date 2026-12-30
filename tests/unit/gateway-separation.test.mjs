@@ -178,7 +178,7 @@ test('npm start der Pforte (j10-2): Rechtesystem mit Lese- und Schreibfreigabe, 
   const env = { ...process.env, NODE_OPTIONS: '', GATEWAY_ENABLED: '', GATEWAY_DATA_DIR: path.join(copy, 'data') };
   const r = spawnSync(process.execPath, args, { cwd: copy, env, encoding: 'utf8', timeout: 300000 });
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-  assert.match(r.stdout, /Gast-Pforte ist aus/);
+  assert.match(r.stdout, /Gast-Zugang ist aus/);
   // Counter-check: the old call without permissions crashes
   const old = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '--permission', 'server.js'], { cwd: copy, env, encoding: 'utf8', timeout: 300000 });
   assert.notEqual(old.status, 0);

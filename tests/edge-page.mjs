@@ -33,6 +33,20 @@ export async function shotOf(edge, name) {
 }
 
 /**
+ * A picture of what is on the screen only (shotOf takes the whole page), when EDGE_SHOTS is set.
+ * @param {EdgeConnection} edge connection
+ * @param {string} name file name without extension
+ * @returns {Promise<void>}
+ */
+export async function screenShot(edge, name) {
+  const dir = process.env.EDGE_SHOTS || '';
+  if (!dir) return;
+  fs.mkdirSync(dir, { recursive: true });
+  const png = await edge.dispatch('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(dir, `${name}.png`), png.data, 'base64');
+}
+
+/**
  * No browser errors, no horizontal overflow, no "undefined" or "NaN" in the text.
  * @param {EdgeConnection} edge connection
  * @param {string} tag screen label
@@ -63,12 +77,14 @@ export const APP_STARTED = "typeof state === 'object' && Object.keys(state.setti
  *   settled: () => Promise<boolean> }} helpers
  */
 export function pageHelpers(edge, base) {
-  /** Open a route (or a full address) and wait for the expression. */
+  /** Open a route (or a full address) and wait for the expression; one that never holds is a failed check, or the test waits a minute without a word. */
   const open = async (route, ready) => {
     await edgeLeave(edge);
     await edge.dispatch('Page.navigate', { url: /^https?:/.test(route) ? route : `${base}/${route}` });
     // the page's scripts run one after another: "ready" may already hold while the file a test calls next is not loaded yet (slow machine)
-    return await waitInPage(edge, "performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd > 0") && waitInPage(edge, ready);
+    const there = await waitInPage(edge, "performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd > 0") && await waitInPage(edge, ready);
+    if (!there) ok(false, `${route} wird nicht bereit: ${ready}`);
+    return there;
   };
   return { inPage: (code) => edge.evalInPage(code), open, shot: (name) => shotOf(edge, name), check: (tag, what, width) => checkPage(edge, tag, what, width),
     waitFor: (ready) => waitInPage(edge, ready), settled: () => settled(edge) };
@@ -112,9 +128,9 @@ export async function edgeSession(prefix, server, call, body) {
   }
 }
 
-/** A started server with its owner signed up, as the window tests need it. */
-export async function ownerServer() {
-  const S = await startServer(), call = client(S.H, { strictMode: true });
+/** A started server with its owner signed up, as the window tests need it. @param {Parameters<typeof startServer>[0]} [opts] */
+export async function ownerServer(opts) {
+  const S = await startServer(opts), call = client(S.H, { strictMode: true });
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });
   return { S, call };
 }

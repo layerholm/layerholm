@@ -38,11 +38,11 @@ const REBUILD_ROWS = 20;
 /** Defaults of the periods (as in lib/gateway/gateway-settings.js), in case the settings do not supply them yet */
 const REBUILD_DELETE_DAYS = 30, REBUILD_IP_DAYS = 7;
 /** Every case in which the app rebuilds the gateway by itself (lib/gateway/gateway-rebuild.js: restore of the app, new or older gateway database) */
-const REBUILD_WHEN = 'nach dem Zurückspielen einer Sicherung (auch beim Umzug) und wenn die Pforte neu aufgesetzt wurde oder ihre Daten auf einem älteren Stand sind';
+const REBUILD_WHEN = 'nach dem Zurückspielen einer Sicherung (auch beim Umzug) und wenn der Gast-Zugang neu aufgesetzt wurde oder seine Daten auf einem älteren Stand sind';
 /** Confirmation before the rebuild */
-const REBUILD_QUESTION = 'Pforte neu aufbauen?\n\nDie App stellt Konten, offene Einladungen und Wünsche in der Pforte wieder her '
+const REBUILD_QUESTION = 'Gast-Zugang neu aufbauen?\n\nDie App stellt Konten, offene Einladungen und Wünsche im Gast-Zugang wieder her '
   + 'und sendet danach Funktionen, Katalog und Löschfristen. '
-  + 'Gelöschte Gäste kommen nicht zurück. Die App ergänzt die Pforte nur und überschreibt nichts Neueres.';
+  + 'Gelöschte Gäste kommen nicht zurück. Die App ergänzt den Gast-Zugang nur und überschreibt nichts Neueres.';
 /** Names of the counters in the deletion log: [singular, plural]; unknown keys appear as a readable word, never raw */
 const REBUILD_COUNTER = { accounts: ['Konto', 'Konten'], invitations: ['Einladung', 'Einladungen'], sessions: ['Sitzung', 'Sitzungen'], wishes: ['Wunsch', 'Wünsche'],
   messages: ['Nachricht', 'Nachrichten'], files: ['Datei', 'Dateien'], photos: ['Foto', 'Fotos'], guest_images: ['Foto der Gäste', 'Fotos der Gäste'], links: ['Link', 'Links'],
@@ -79,7 +79,8 @@ function rebuildOpenHtml(s) {
     esc(z.attempts)} ${plural(z.attempts, 'Versuch', 'Versuche')}${z.last_error ? ` (${esc(z.last_error)})` : ''}</div>`).join('');
   return `<div class="notice small" role="alert"
     data-css="margin-top:8px;border-color:var(--danger);color:var(--danger);background:var(--danger-soft)"><b>Gesperrt, Löschung ausstehend (${o.length})</b>
-    <div class="muted">Die Pforte hat die Löschung noch nicht bestätigt. Die App versucht es bei jedem Abholen erneut; das Konto bleibt bis dahin gesperrt.</div>${rows}</div>`;
+    <div class="muted">Der Gast-Zugang hat die Löschung noch nicht bestätigt. Die App versucht es bei jedem Abholen erneut;
+      das Konto bleibt bis dahin gesperrt.</div>${rows}</div>`;
 }
 /** Kind of a log entry in words. @param {string} kind @returns {string} */
 const rebuildKind = (kind) => REBUILD_KINDS[/** @type {keyof typeof REBUILD_KINDS} */ (kind)] || kind.replaceAll('_', ' ');
@@ -88,7 +89,7 @@ const rebuildCells = (z) => [
   fmtDateTime(z.time), rebuildKind(z.kind), `Nr. ${z.account_no}`, rebuildCounterText(z.gateway), rebuildCounterText(z.app), z.listed ? 'eingetragen' : 'nicht eingetragen',
 ];
 /** Column headers of the log */
-const REBUILD_HEADS = ['Zeit', 'Art', 'Konto', 'Pforte', 'App', 'Löschliste'];
+const REBUILD_HEADS = ['Zeit', 'Art', 'Konto', 'Gast-Zugang', 'App', 'Löschliste'];
 /**
  * Deletion log: on a PC as a table, on a phone as cards (the table would cut off columns there); never with names.
  * @param {RebuildLog[]} e
@@ -112,7 +113,7 @@ function rebuildLogHtml(e) {
  */
 function rebuildListsRow(z) {
   const [time, kind, account, gateway, app, list] = rebuildCells(z);
-  return `<div class="item"><span class="grow"><b>${esc(time)}</b> · ${esc(kind)} · ${esc(account)}<div class="line2">Pforte: ${esc(gateway)}</div>
+  return `<div class="item"><span class="grow"><b>${esc(time)}</b> · ${esc(kind)} · ${esc(account)}<div class="line2">Gast-Zugang: ${esc(gateway)}</div>
     <div class="line2">App: ${esc(app)}</div><div class="line2">Löschliste: ${esc(list)}</div></span></div>`;
 }
 /**
@@ -125,8 +126,8 @@ function rebuildListsText(z) {
 }
 /** The whole deletion log as a list page (settings list page, source: deletion log): sortable and searchable, way back to the periods tab. @type {ElistSource} */
 const REBUILD_LIST = {
-  title: 'Löschprotokoll der Gast-Pforte', group: 'guests',
-  back: '#guests?t=deadlines', empty: 'Hier steht, was die App in der Gast-Pforte gelöscht hat.',
+  title: 'Löschprotokoll des Gast-Zugangs', group: 'guests',
+  back: '#guests?t=deadlines', empty: 'Hier steht, was die App im Gast-Zugang gelöscht hat.',
   /** All entries (the display in the tab shows only the newest). @returns {Promise<RebuildLog[]>} */
   load: async () => ((await api('GET', 'gateway/deletion-log?all=1')).entries || []),
   row: rebuildListsRow,
@@ -141,6 +142,17 @@ Object.assign(SETTINGS_LIST_SOURCES, { 'deletion-log': REBUILD_LIST });
 /** Why a rebuild runs, in words: the app stores two reasons as codes. @param {string} reason @returns {string} */
 const rebuildReason = (reason) => ({ restored: 'Sicherung zurückgespielt', reserved: 'von selbst' })[reason] || reason;
 /**
+ * Lines about accounts the rebuild deleted in the gateway (only what happened).
+ * @param {Record<string, any>} k counters of the accounts
+ * @returns {string} HTML
+ */
+function rebuildDeletedHtml(k) {
+  /** One line about deleted accounts, nothing for none. */
+  const line = (/** @type {number} */ n, /** @type {string} */ text) => (n > 0 ? `<div class="line2">${esc(n)} ${plural(n, 'Konto', 'Konten')} ${text}</div>` : '');
+  return line(Number(k.deleted_in_gateway), 'im Gast-Zugang gelöscht, weil die App den Gast schon gelöscht hatte')
+    + line(Number(k.orphans_deleted), 'im Gast-Zugang gelöscht, weil es in der App keinen Gast dazu gibt');
+}
+/**
  * Report of the last rebuild.
  * @param {Record<string, any>|null} b
  * @returns {string} HTML
@@ -154,7 +166,7 @@ function rebuildReportHtml(b) {
         'Konto', 'Konten')} angelegt, ${esc(k.existing)} schon vorhanden, ${esc(k.skipped_deleted)} wegen der Löschliste übersprungen</div>
     <div class="line2">${esc(e.restored)} ${plural(e.restored, 'Einladung', 'Einladungen')} zurück, ${esc(e.without_link)} ohne Link (neu einladen)</div>
     <div class="line2">${esc(w.sent_back)} ${plural(w.sent_back, 'Wunsch', 'Wünsche')} samt ${esc(w.messages)} ${plural(w.messages,
-        'Nachricht', 'Nachrichten')} zurückgeschickt${w.too_old ? `, ${esc(w.too_old)} zu alt` : ''}</div>${abw}</div>`;
+        'Nachricht', 'Nachrichten')} zurückgeschickt${w.too_old ? `, ${esc(w.too_old)} zu alt` : ''}</div>${rebuildDeletedHtml(k)}${abw}</div>`;
 }
 /**
  * The two switches of the area: remember deletion and rebuild by itself.
@@ -163,10 +175,10 @@ function rebuildReportHtml(b) {
  */
 function rebuildSwitchHtml(st) {
   return `<label class="field" data-jump="gateway_delete_queue"><span><input type="checkbox" id="rebuild-queue"${rebuildOn(st.gateway_delete_queue) ? ' checked' : ''}>
-    Löschung merken, wenn die Pforte nicht antwortet</span><small class="muted">Aus: Ist die Pforte nicht erreichbar,
+    Löschung merken, wenn der Gast-Zugang nicht antwortet</span><small class="muted">Aus: Ist der Gast-Zugang nicht erreichbar,
       bleibt alles unverändert und du siehst den Fehler</small></label>
   <label class="field" data-jump="gateway_rebuild_auto"><span><input type="checkbox" id="rebuild-auto"${rebuildOn(st.gateway_rebuild_auto) ? ' checked' : ''}>
-    Pforte von selbst neu aufbauen</span><small class="muted">An: ${REBUILD_WHEN}. Aus: Der Neuaufbau läuft nur auf Knopfdruck</small></label>`;
+    Gast-Zugang von selbst neu aufbauen</span><small class="muted">An: ${REBUILD_WHEN}. Aus: Der Neuaufbau läuft nur auf Knopfdruck</small></label>`;
 }
 /**
  * Area: deletion periods, pending deletions, log, rebuild.
@@ -178,26 +190,26 @@ function rebuildSwitchHtml(st) {
 function rebuildAreaHtml(s, prot, n) {
   const st = state.settings || {};
   const reserved = n.reserved ? `<span class="pill new">vorgemerkt${n.reserved.reason ? `: ${esc(rebuildReason(n.reserved.reason))}` : ''}</span>` : '';
-  return `<div class="section-title" data-css="margin-top:12px"><span>Gast-Pforte: Löschfristen und Neuaufbau</span></div>
+  return `<div class="section-title" data-css="margin-top:12px"><span>Gast-Zugang: Löschfristen und Neuaufbau</span></div>
     <div class="form-grid">
-      <label class="field" data-jump="gateway_delete_days">Pforte löscht abgeschlossene Wünsche und abgelaufene Konten nach … Tagen
+      <label class="field" data-jump="gateway_delete_days">Gast-Zugang löscht abgeschlossene Wünsche und abgelaufene Konten nach … Tagen
         <input id="rebuild-delete-days" inputmode="numeric" value="${esc(st.gateway_delete_days ?? REBUILD_DELETE_DAYS)}">
-        <small class="muted">gezählt ab der letzten Änderung am Wunsch und ab dem Ablauf des Kontos; offene Wünsche und dauerhafte Konten löscht die Pforte nie</small></label>
-      <label class="field" data-jump="gateway_ip_days">Pforte hält Internetadressen … Tage<input id="rebuild-ip-days" inputmode="numeric"
+        <small class="muted">gezählt ab der letzten Änderung am Wunsch und ab dem Ablauf des Kontos; offene Wünsche und dauerhafte Konten löscht der Gast-Zugang nie</small></label>
+      <label class="field" data-jump="gateway_ip_days">Gast-Zugang hält Internetadressen … Tage<input id="rebuild-ip-days" inputmode="numeric"
         value="${esc(st.gateway_ip_days ?? REBUILD_IP_DAYS)}">
-        <small class="muted">Anmeldeprotokoll der Pforte; danach löscht die Pforte die Adressen</small></label></div>
+        <small class="muted">Anmeldeprotokoll des Gast-Zugangs; danach löscht der Gast-Zugang die Adressen</small></label></div>
     ${rebuildSwitchHtml(st)}
     <button type="button" class="btn sm" id="rebuild-save">Fristen speichern</button>
-    <p class="small muted" data-css="margin:6px 0 0">Die App meldet die Fristen der Pforte beim nächsten Abholen (Werkstattname,
+    <p class="small muted" data-css="margin:6px 0 0">Die App meldet die Fristen des Gast-Zugangs beim nächsten Abholen (Werkstattname,
       Datenschutz-Kontakt und „Gast löscht selbst“ gehen mit).</p>
     ${rebuildOpenHtml(s)}
     <div class="section-title" data-css="margin-top:12px"><span>Löschprotokoll</span></div>
-    <p class="small muted" data-css="margin:0">Zeit und Anzahlen je Teil (Pforte, App, Löschliste), nie Namen. Ein Jahr lang.</p>${rebuildLogHtml(prot)}
-    <div class="section-title" data-css="margin-top:12px"><span>Pforte neu aufbauen</span> ${reserved}</div>
-    <p class="small" data-css="margin:0 0 8px">Beim Neuaufbau stellt die App Konten, offene Einladungen und Wünsche in der Pforte wieder her
+    <p class="small muted" data-css="margin:0">Zeit und Anzahlen je Teil (Gast-Zugang, App, Löschliste), nie Namen. Ein Jahr lang.</p>${rebuildLogHtml(prot)}
+    <div class="section-title" data-css="margin-top:12px"><span>Gast-Zugang neu aufbauen</span> ${reserved}</div>
+    <p class="small" data-css="margin:0 0 8px">Beim Neuaufbau stellt die App Konten, offene Einladungen und Wünsche im Gast-Zugang wieder her
       (alle Gäste, deren Konto die App kennt). Modell-Dateien, Fotos und die Antworten der Materialberatung kommen dabei
       nicht zurück. In der App bleiben die Dateien und Fotos. ${n.auto ? `Er läuft von selbst ${REBUILD_WHEN}.` : 'Er läuft jetzt nur auf Knopfdruck.'}</p>
-    <button type="button" class="btn primary" id="rebuild-rebuild"${n.running ? ' disabled' : ''}>Pforte neu aufbauen</button>${rebuildReportHtml(n.report)}`;
+    <button type="button" class="btn primary" id="rebuild-rebuild"${n.running ? ' disabled' : ''}>Gast-Zugang neu aufbauen</button>${rebuildReportHtml(n.report)}`;
 }
 /**
  * Connect the buttons.

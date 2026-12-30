@@ -89,7 +89,7 @@ try {
   ok(ak.body.kind === 'Auskunft nach Art. 15 DSGVO' && ak.body.customer.customer_no === 'K0001' && ak.body.orders[0].progress,
     `Auskunft: Schlüssel englisch (${Object.keys(ak.body)})`);
   ok(JSON.stringify(Object.keys(ak.body)) === JSON.stringify(['kind', 'created', 'controller', 'customer', 'orders', 'receipts', 'payments', 'dunnings', 'mails',
-    'prints', 'queue', 'quote_photos', 'trash', 'log', 'notice']),
+    'prints', 'queue', 'quote_photos', 'shipping', 'Unkostenbeiträge', 'Buchungsnotizen', 'trash', 'log', 'notice']),
     `Auskunft: genau diese Schlüssel (${Object.keys(ak.body)})`);
   ok((await call('GET', `sales/gdpr/${cu.id}`, undefined, 'w')).status === 403, 'Auskunft nur Admin');
   ok((await call('POST', `sales/gdpr/${cu.id}`, { confirm: 'nein' })).status === 400, 'Anonymisieren ohne Bestätigung abgelehnt');

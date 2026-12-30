@@ -76,7 +76,7 @@ export function createBackupTest({ db, BACKUP_DIR, listBackups, reader, runBacku
   /** Result of the last check (or null if there was none yet or the entry is broken). @returns {BackupCheckResult|null} */
   const lastResult = () => {
     const row = db.prepare(`SELECT value FROM settings WHERE key = '${CHECK_SETTING}'`).get();
-    try { return row ? withNewNames(JSON.parse(row.value)) : null; } catch { return null; }
+    try { return row ? withNewNames(JSON.parse(row.value)) : null; } catch { return null; /* broken entry: as if never checked */ }
   };
 
   /**

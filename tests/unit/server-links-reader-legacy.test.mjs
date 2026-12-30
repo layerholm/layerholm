@@ -12,6 +12,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { loadScripts, source } from './browser-source.mjs';
+import { FEATURES } from '../../layerholm/lib/core/features.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
 
@@ -43,6 +44,8 @@ const ELEMENT_IDS = new Set();
 for (const name of fs.readdirSync(path.join(ROOT, 'public')).filter((f) => f.endsWith('.js'))) {
   for (const m of source(name).matchAll(/\b(?:id|name|data-jump)="([\w-]+)"/g)) ELEMENT_IDS.add(m[1]);
 }
+// the switches of the settings get their ids from the feature list (grpSwitchHtml, `f_<key>`)
+for (const f of FEATURES) ELEMENT_IDS.add(`f_${f.key}`);
 /** Groups of the settings page: every `grpOpen('<key>', …)` of the interface. */
 const GROUP_KEYS = new Set(fs.readdirSync(path.join(ROOT, 'public')).filter((f) => f.endsWith('.js'))
   .flatMap((name) => [...source(name).matchAll(/grpOpen\('([\w-]+)'/g)].map((m) => m[1])));

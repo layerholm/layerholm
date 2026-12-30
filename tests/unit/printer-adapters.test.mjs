@@ -39,6 +39,8 @@ const build = (create, more = {}) => create({ getConfig: () => CONFIG, log: sile
 
 const FAILURES = [
   ['not reachable', () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'EHOSTUNREACH' } })), 'error', /nicht erreichbar/],
+  ['cut off', () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_SOCKET', message: 'other side closed' } })), 'error',
+    /hat die Verbindung beendet/],
   ['refused', () => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })), 'error', /lehnt die Verbindung ab/],
   ['too slow', () => Promise.reject(new DOMException('aborted', 'TimeoutError')), 'error', /antwortet nicht/],
   ['wrong key', () => new Response('Unauthorized', { status: 401 }), 'rejected', /Zugriff verweigert|Anmeldung abgelehnt/],

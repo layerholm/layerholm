@@ -21,7 +21,7 @@ import { wishesTransfer } from '../../layerholm/lib/gateway/gateway-rebuild-wish
 import { extractCommit } from '../legacy/old-commit.mjs';
 import { wishDatabase } from './wishes-db.helpers.mjs';
 import { account } from './gateway-account.helpers.mjs';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, guestHeadSource } from './browser-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PUBLIC = path.join(ROOT, 'layerholm', 'gateway', 'public');
@@ -201,7 +201,7 @@ async function page(address, data) {
   };
   const document = { getElementById: () => app, createElement: el, createTextNode: (t) => el('#text', t) };
   const prefix = "const GUEST_DIALECT_HEADERS = {}; const privacyWithFooter = () => document.createElement('div');\n";
-  vm.runInNewContext(`${prefix}${fs.readFileSync(path.join(PUBLIC, 'invitation.js'), 'utf8')}`,
+  vm.runInNewContext(`${prefix}${guestHeadSource()}${fs.readFileSync(path.join(PUBLIC, 'invitation.js'), 'utf8')}`,
     { document, fetch, location: { pathname: address, href: '' }, setTimeout, clearTimeout, JSON, console });
   await new Promise((r) => setTimeout(r, 30));
   return { app, sent };
@@ -210,9 +210,12 @@ const DATA = { name: 'Anna', secret: 'GEHEIM', uri: 'otpauth://totp/x' };
 /** Element with this tag and text. @param {any} app @param {string} tag @param {RegExp} text @returns {any} */
 const find = (app, tag, text) => every(app).find((e) => e.tag === tag && text.test(e.textContent));
 
+/** The folded block of the second factor (the password rules are folded as well). @param {any} app @returns {any} */
+const secondFactor = (app) => every(app).find((e) => e.tag === 'details' && every(e).some((k) => k.id === 'code'));
+
 test('invitation at home with two-factor demanded from outside: the block is open, says why, and stays optional', async () => {
   const { app, sent } = await page('/e/abc', { ...DATA, second_factor_required: false, second_factor_outside: true });
-  assert.equal(every(app).find((e) => e.tag === 'details').open, true);
+  assert.equal(secondFactor(app).open, true);
   assert.ok(find(app, 'summary', /für unterwegs nötig/));
   assert.ok(find(app, 'p', /Ohne sie kannst du dich von unterwegs nicht anmelden/));
   find(app, 'button', /Konto anlegen/).on.click();
@@ -223,7 +226,7 @@ test('invitation at home with two-factor demanded from outside: the block is ope
 test('a code typed into a block that was closed again: the page asks, nothing is sent before the answer', async () => {
   for (const [answer, code] of [[/^Mit Zwei/, '123456'], [/^Ohne Zwei/, undefined]]) {
     const { app, sent } = await page('/e/abc', DATA);
-    const block = every(app).find((e) => e.tag === 'details');
+    const block = secondFactor(app);
     every(app).find((e) => e.id === 'code').value = '123456';
     block.open = false;
     find(app, 'button', /Konto anlegen/).on.click();
@@ -323,7 +326,7 @@ test('no reset link and no new invitation link while the address of the gateway 
   for (const [file, fn] of [['gateway-reset.js', 'guestResetAsk'], ['gateway-guests.js', 'guestAdminLinkAsk']]) {
     const { calls, toasts } = await linkWithoutAddress(file, fn);
     assert.deepEqual(calls, [], fn);
-    assert.match(toasts[0] || '', /Adresse der Pforte/, fn);
+    assert.match(toasts[0] || '', /Adresse des Gast-Zugangs/, fn);
   }
 });
 

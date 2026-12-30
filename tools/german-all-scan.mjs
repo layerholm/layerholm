@@ -22,7 +22,7 @@ const LEGACY_MARK = /^\/\/ german-all: allow legacy names\b/m;
 /** Source files that are legacy data in code form (the table of old German stored values); they count only with the marker line. */
 const LEGACY_SOURCE = new Set(['layerholm/lib/db/values-migration.js']);
 /** Markdown files for users: they stay German. */
-const USER_DOC = new RegExp(String.raw`(?:^|\/)(?:handbook|setup|introduction|quickstart|INSTALLATION|CHANGELOG|DOCS|BUILD|README`
+const USER_DOC = new RegExp(String.raw`(?:^|\/)(?:handbook|setup|introduction|quickstart|INSTALLATION|OPERATION|LEGACY-NAMES|CHANGELOG|DOCS|BUILD|README`
   + String.raw`|SECURITY|THIRD-PARTY|HTTPS-GUIDE|LICENSE)\.md$|^docs\/legal\/|^booklets\/`);
 
 /**
@@ -630,7 +630,7 @@ const withoutComments = (src) => segments(src).map((g) => {
 export function scanFile(rel, text) {
   const none = { hits: [], comments: { german: [], total: 0 } };
   const kind = kindOf(rel);
-  if (!kind || rel === 'tools/name-owner-map.json') return none;
+  if (!kind) return none;
   if (kind === 'markdown' && (USER_DOC.test(rel) || !/^(?:docs|CONTRIBUTING|CLAUDE)/.test(rel))) return none;
   const c = collector(text);
   if (kind === 'script') scanScript(c, text);

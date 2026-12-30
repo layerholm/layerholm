@@ -164,6 +164,7 @@ const ALLOWED = [
   [/prev\.success \?|rf\.success/, 'capture and rebooking write a result, they count none'],
   [/SET waste_pct = 100 WHERE success = 0/, 'database step: fills the column when it is new, no print is open then'],
   [/const printsPrintResult|p\.review === 1\)/, 'result preset of the form; a print to be rated shows the pill "bewerten" first'],
+  [/Number\(row\.success\)|p\.review, p\.success/, 'finished stock: review is checked first, so an open print waits and counts nowhere'],
   [/const ratedWhileRunning|const label = print\.success/, 'reads a rating a person saved, to keep it or to name it; counts nothing'],
 ];
 /** Source files of server and pages. @returns {string[]} */

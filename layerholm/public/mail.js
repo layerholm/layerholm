@@ -155,7 +155,7 @@ function mailUploadHtml() {
         `var(--line);background:var(--surface);color:var(--text)"></textarea>
       <button class="btn primary block" id="m-go" data-css="margin-top:8px">Auswerten</button>
       <label class="dropzone" id="m-drop">
-        <span class="dz-i">📥</span>
+        <span class="dz-i">${iconHtml('download')}</span>
         <b>Mails hierher ziehen</b>
         <span class="muted small">direkt aus Outlook, auch mehrere auf einmal. Oder tippen zum Auswählen (.msg, .eml, .txt)</span>
         <span class="small" id="m-drop-status"></span>
@@ -314,9 +314,10 @@ function mailJobInfo(j) {
 function mailJobRowHtml(j) {
   return `
       <div class="item">
-        <a class="grow" href="#order-mail?id=${j.id}" data-css="color:inherit;text-decoration:none">
-          <div class="line1">${mailJobStatusPill(j)}<b>${esc(j.name || 'Mail')}</b></div>
-          <div class="line2">${esc(mailJobInfo(j) || '')}${j.purchase_id ? ' · <span class="ok-txt">✓ übernommen</span>' : ''}</div>
+        <a class="grow tap-row" href="#order-mail?id=${j.id}">
+          <span class="grow"><div class="line1">${mailJobStatusPill(j)}<b>${esc(j.name || 'Mail')}</b></div>
+          <div class="line2">${esc(mailJobInfo(j) || '')}${j.purchase_id ? ' · <span class="ok-txt">✓ übernommen</span>' : ''}</div></span>
+          <span class="chev-r" aria-hidden="true">›</span>
         </a>
         <button class="icon-btn" data-jdel="${j.id}" aria-label="Löschen" title="Aus der Liste löschen">${ICON.trash}</button>
       </div>`;
@@ -335,9 +336,9 @@ function mailWireJobDelete(box, jobs) {
 
 /** Icon and short text of an item. @param {AppReceiptLine} it @returns {{ icon: string, text: string }} */
 function mailItemSummary(it) {
-  if (it.kind === 'spool') return { icon: '🧵', text: [it.manufacturer, it.material, it.color].filter(Boolean).join(' ') || 'Filament' };
-  if (it.kind === 'hotend') return { icon: '🔩', text: [it.name, it.size ? `${fmtNum(parseNum(it.size), 2)} mm` : '', it.nozzle_type, it.flow].filter(Boolean).join(' · ') };
-  return { icon: '📦', text: `${it.description}${it.category ? ` · ${it.category}` : ''}` };
+  if (it.kind === 'spool') return { icon: 'stock', text: [it.manufacturer, it.material, it.color].filter(Boolean).join(' ') || 'Filament' };
+  if (it.kind === 'hotend') return { icon: 'nozzle', text: [it.name, it.size ? `${fmtNum(parseNum(it.size), 2)} mm` : '', it.nozzle_type, it.flow].filter(Boolean).join(' · ') };
+  return { icon: 'goods-receipt', text: `${it.description}${it.category ? ` · ${it.category}` : ''}` };
 }
 
 /**
@@ -350,7 +351,7 @@ async function mailRenderJob(id) {
   routerSetTitle('Bestellmail');
   let job;
   try { job = await api('GET', `ai/jobs/${id}`); } catch (e) {
-    view.innerHTML = `<div class="empty">${esc(e.message)}<br><a href="#order-mail">Zurück</a></div>`;
+    if (mailOnPage()) view.innerHTML = `<div class="empty">${esc(e.message)}<br><a href="#order-mail">Zurück</a></div>`;
     return;
   }
   if (!mailOnPage()) return;
@@ -398,7 +399,7 @@ function mailRenderJobWaiting(job, id) {
   };
   view.innerHTML = `
       <div class="card card-pad" data-css="text-align:center">
-        <div data-css="font-size:2rem">🤖</div>
+        <div data-css="font-size:2rem">${iconHtml('robot')}</div>
         <b>${job.status === 'running' ? 'Die KI liest die Mail …' : 'Wartet auf die KI …'}</b>
         <div class="muted small" id="m-elapsed" data-css="margin-top:4px"></div>
         <p class="muted small">Das dauert meist 1 bis 3 Minuten. Du kannst die Seite verlassen. Das Ergebnis erscheint unter <a href="#order-mail">Bestellmail</a>.</p>
@@ -480,9 +481,9 @@ async function mailRenderJobOrders(job, id, head) {
   const takeable = job.orders.map((o, i) => ({ o, i })).filter(({ o }) => mailIsOrder(o) && !o.booked && !findIncoming(o));
   const takeAll = takeable.length > 1
     ? `<div class="btn-row" data-css="margin-bottom:10px"><button class="btn primary grow" id="m-takeall">Alle ${takeable.length} übernehmen</button>` +
-      `<button class="btn grow" id="m-inflow-all">🚚 Alle in den Zulauf</button></div>
+      `<button class="btn grow" id="m-inflow-all">${iconHtml('truck')} Alle nach Unterwegs</button></div>
     <p class="muted small" data-css="margin:-4px 2px 10px">` +
-      `Übernehmen: die erste kommt in den Wareneingang, nach dem Buchen lädt die App die nächste. Zulauf: alle warten, bis die Ware da ist.</p>` : '';
+      `Übernehmen: Die erste kommt zu „Ware einbuchen“, nach dem Buchen lädt die App die nächste. Unterwegs: Alle warten, bis die Ware da ist.</p>` : '';
   const retryButton = job.source !== 'llm' ? '<button class="btn" id="m-retry">Mit KI neu lesen</button>' : '<button class="btn" id="m-retry">Noch einmal auswerten</button>';
   view.innerHTML = `${head}${takeAll}${job.orders.map((o, idx) => mailOrderCardHtml(job, o, idx, findIncoming(o))).join('')}
     ${job.purchase_id ? '<div class="ok-txt small" data-css="margin:10px 2px">✓ Zu dieser Mail gibt es schon einen gebuchten Eingang.</div>' : ''}
@@ -508,11 +509,12 @@ function mailOrderStatusHtml(o, incomingHit) {
     status = `<div class="notice warn stack" data-css="cursor:default">Schon gebucht!<span>Eingang vom ${fmtDate(o.booked.date)}${o.booked.shop ? ` · ${esc(
       o.booked.shop)}` : ''} (über ${esc(o.booked.how)})</span></div>`;
   } else if (incomingHit) {
-    status = `<a class="notice info stack" href="#inflow">🚚 Liegt im Zulauf<span>seit ${fmtDate(String(incomingHit.created_at).slice(0,
+    status = `<a class="notice info stack" href="#inflow">${iconHtml('truck')} Ist unterwegs<span>seit ${fmtDate(String(incomingHit.created_at).slice(0,
       10))}. Dort buchst du, sobald die Ware da ist</span></a>`;
   }
   if (mailTypeOf(o.mail_type) === 'shipping_confirmation'
-    && incomingHit) status += `<a class="notice info stack" href="#inflow">🚚 Die Bestellung liegt im Zulauf<span>Ist sie angekommen? Dort „Eingang buchen“.</span></a>`;
+    && incomingHit) status += `<a class="notice info stack" href="#inflow">${
+      iconHtml('truck')} Die Bestellung ist unterwegs<span>Ist sie angekommen? Dort „Ware einbuchen“.</span></a>`;
   return status;
 }
 /**
@@ -523,7 +525,7 @@ function mailOrderStatusHtml(o, incomingHit) {
 function mailOrderItemHtml(it) {
   const summary = mailItemSummary(it);
   const hints = (it.ki && it.ki.hints) || [];
-  return `<div class="item"><span>${summary.icon}</span><span class="grow"><div class="line1">${Number(it.qty) > 1 ? `${it.qty}× ` : ''}${esc(summary.text)}</div>
+  return `<div class="item"><span>${iconHtml(summary.icon)}</span><span class="grow"><div class="line1">${Number(it.qty) > 1 ? `${it.qty}× ` : ''}${esc(summary.text)}</div>
         ${it.ki && it.ki.mail && it.ki.mail !== summary.text ? `<div class="line2 small muted">Mail: ${esc(it.ki.mail)}</div>` : ''}
         ${hints.length ? `<div class="line2 small warn-txt">${hints.map(esc).join(' · ')}</div>` : ''}</span>
         <span class="price">${it.price !== '' ? fmtEur(parseMoney(it.price)) : '–'}</span></div>`;
@@ -536,7 +538,7 @@ function mailOrderItemHtml(it) {
 function mailOrderDiffHtml(o) {
   if (!mailIsOrder(o) || o.diff == null) return '';
   return `<div class="muted small" data-css="margin:6px 2px">Positionen ${fmtEur(o.sum_items)} · laut Mail ohne Versand ${fmtEur(o.sum_items + o.diff)} → Differenz ${fmtEur(
-    o.diff)}${o.diff < 0 ? ' (Rabatt/Guthaben)' : ''}. Im Wareneingang verteilst du sie auf die Positionen.</div>`;
+    o.diff)}${o.diff < 0 ? ' (Rabatt/Guthaben)' : ''}. Unter „Ware einbuchen“ verteilst du sie auf die Positionen.</div>`;
 }
 /**
  * "Book receipt" and "to the inflow" buttons (only for orders).
@@ -549,8 +551,8 @@ function mailOrderButtonsHtml(o, idx, incomingHit) {
   if (!mailIsOrder(o)) return '';
   const handled = o.booked || incomingHit;
   return `<div class="btn-row" data-css="margin-top:8px">
-        <button class="btn ${handled ? '' : 'primary'} grow" data-take="${idx}">${o.booked ? 'Trotzdem in den Wareneingang' : '📦 Ist da: Eingang buchen'}</button>
-        ${handled ? '' : `<button class="btn grow" data-incoming="${idx}">🚚 Noch unterwegs: in den Zulauf</button>`}</div>`;
+        <button class="btn ${handled ? '' : 'primary'} grow" data-take="${idx}">${o.booked ? 'Trotzdem einbuchen' : iconHtml('goods-receipt') + ' Ist da: Ware einbuchen'}</button>
+        ${handled ? '' : `<button class="btn grow" data-incoming="${idx}">${iconHtml('truck')} Noch unterwegs</button>`}</div>`;
 }
 /**
  * Card of an order: header data, hints, lines, buttons.
@@ -630,7 +632,7 @@ async function mailOrderToInflow(job, orders) {
     } catch (e) { fail(e); }
   }
   if (!savedCount) return;
-  toast(`${savedCount === 1 ? 'Bestellung liegt' : `${savedCount} Bestellungen liegen`} im Zulauf`);
+  toast(`${savedCount === 1 ? 'Bestellung liegt' : `${savedCount} Bestellungen liegen`} unter „Unterwegs“`);
   location.hash = '#inflow';
 }
 /**
@@ -643,7 +645,7 @@ async function mailOrderToInflow(job, orders) {
  */
 function mailTakeOverOrder(job, o, rest = [], silent = false) {
   const hasInput = goodsReceiptDraft.items.some((i) => i.material || i.manufacturer && i.kind !== 'hotend' || i.description || i.name || i.price);
-  if (!silent && hasInput && !confirm('Im Wareneingang steht schon etwas. Ersetzen?')) return;
+  if (!silent && hasInput && !confirm('Unter „Ware einbuchen“ steht schon etwas. Ersetzen?')) return;
   goodsReceiptDraft = mailOrderDraft(job, o, rest);
   if (!goodsReceiptDraft.items.length) goodsReceiptDraft.items = [goodsReceiptNewSpoolLine()];
   goodsReceiptSaveDraft();

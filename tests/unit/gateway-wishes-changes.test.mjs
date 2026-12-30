@@ -176,7 +176,7 @@ test('a11b-2: Dateien aus der Pforte haben ein Tageslimit je Gast und insgesamt 
   assert.equal(dayLimitViolated(db, 7, 10 * MB), null);
   assert.equal(dayLimitViolated(db, 8, 60 * MB), null, 'ein anderer Gast hat sein eigenes Limit');
   db.prepare('INSERT INTO gateway_files VALUES (?, ?, ?, ?)').run('d2', 'zzzzzzzzzzzz', 4900 * MB, new Date().toISOString());
-  assert.match(String(dayLimitViolated(db, 8, 60 * MB)), /aus der Pforte/);
+  assert.match(String(dayLimitViolated(db, 8, 60 * MB)), /aus dem Gast-Zugang/);
 });
 
 // ---------- gateway l11r wishes ----------

@@ -10,7 +10,7 @@ import https from 'node:https';
 import zlib from 'node:zlib';
 import { pipeline } from 'node:stream';
 import os from 'node:os';
-import { round2, jsonOr } from '../util/util.js';
+import { round2, jsonOr, isPublicOwnV6 } from '../util/util.js';
 import { tagsFrom, attrFrom, blocksFrom, withoutBlocks, withoutTags } from '../util/html-reader.js';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
@@ -33,8 +33,6 @@ BLOCK6.addSubnet('64:ff9b:1::', 48, 'ipv6'); // local NAT64
 // Devices in the home network often have public addresses with IPv6 (GUA): block the own prefix (/56, that is how much providers usually
 // hand out) as well – otherwise the home network could be scanned via IPv6
 const OWN_V6_PREFIX = 56;
-/** Own public IPv6 address (not link-local, not ULA)? @param {import('node:os').NetworkInterfaceInfo} a @returns {boolean} */
-const isPublicOwnV6 = (a) => a.family === 'IPv6' && !a.internal && !/^(fe80|fc|fd)/i.test(a.address);
 
 /** Block list with the own IPv6 prefixes (/56) – new on every call, because prefixes can change. @returns {import('node:net').BlockList} */
 function ownV6Block() {

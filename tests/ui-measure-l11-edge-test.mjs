@@ -296,18 +296,19 @@ async function textRules() {
   await fontAtLeast('live view labels', '#lab .lv-muted, #lab .lv-hot, #lab .lv-hottxt');
 }
 
-/** Chip and tab rows wrap on the phone; the header line and the tables stay narrow. @returns {Promise<void>} */
+/** Chip rows wrap on the phone, the tab row below the title is swiped; the header line and the tables stay narrow. @returns {Promise<void>} */
 async function wrapping() {
   await screen(375);
   await appPage().open('#settings', "!!document.querySelector('.set-grp')");
   await show(`'<div class="chips" id="w1">' + '<button class="chip">Ein langer Name</button>'.repeat(8) + '</div><div class="subnav"><div class="seg" id="w2">'
     + '<button>Reiter mit Namen</button>'.repeat(6) + '</div></div><div class="card card-pad"><table class="tbl"><tr><td id="td">x</td></tr></table></div>'
     + '<div class="subnav"><div class="seg more-right" id="w3"><button>a</button></div></div>'`);
-  for (const id of ['w1', 'w2']) {
-    const r = await js(`(() => { const e = document.querySelector('#${id}'), tops = new Set([...e.children].map((c) => c.offsetTop));
-      return [e.scrollWidth <= e.clientWidth + 1, tops.size]; })()`);
-    ok(r[0] && r[1] > 1, `375: ${id === 'w1' ? 'chips' : 'tabs'} wrap instead of scrolling sideways (${r})`);
-  }
+  /** Fits without scrolling, and how many lines. @param {string} id */
+  const rows = (id) => js(`(() => { const e = document.querySelector('#${id}'), tops = new Set([...e.children].map((c) => c.offsetTop));
+    return [e.scrollWidth <= e.clientWidth + 1, tops.size]; })()`);
+  const chips = await rows('w1'), tabs = await rows('w2');
+  ok(chips[0] && chips[1] > 1, `375: chips wrap instead of scrolling sideways (${chips})`);
+  ok(!tabs[0] && tabs[1] === 1, `375: the tabs stay in one row that is swiped (${tabs})`);
   ok(await js("getComputedStyle(document.querySelector('#td')).paddingLeft") === '3px', '375: tables in cards are set tighter');
   ok(await js("getComputedStyle(document.querySelector('#w3')).maskImage.startsWith('linear-gradient')"), '375: a tab row with more to the right fades out at the edge');
   await js("(() => { routerSetTitle('Ein sehr langer Titel der Seite mit vielen Wörtern'); routerSetTopinfo('1 neu'); })()");
@@ -324,9 +325,9 @@ async function compartments() {
   ok(await appPage().open('#ams', "document.querySelector('#view').children.length > 0"), 'compartments page open');
   await js("(() => { state.printers = [{ id: 1, model: 'H2C' }, { id: 2, model: 'K2' }]; state.settings.multicolor_name = 'auto'; renderAms(); })()");
   ok(await until("document.querySelector('#title').textContent === 'AMS/CFS'"), 'title "AMS/CFS" without blanks, as in the bar');
-  await appPage().open('#tablet', "!!document.querySelector('#view .seg, #view button')");
+  await appPage().open('#tablet', "typeof renderTablet === 'function' && document.querySelector('#view').children.length > 0");
   await js("(() => { state.printers = [{ id: 1, model: 'K2', name: 'K' }]; state.settings.multicolor_name = 'auto'; renderTablet(new URLSearchParams()); })()");
-  ok(await until("[...document.querySelectorAll('button, a')].some((e) => e.textContent.includes('🧩 CFS'))"), 'tablet tab is named after the printer (CFS)');
+  ok(await until("[...document.querySelectorAll('button, a')].some((e) => e.textContent.includes('CFS'))"), 'tablet tab is named after the printer (CFS)');
 }
 
 /** "More": the guest tile and the wishes tile name the page Guests as the way to invite. @returns {Promise<void>} */

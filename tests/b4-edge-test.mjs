@@ -69,7 +69,7 @@ try {
     return new Response(JSON.stringify(j), { status: r.status, headers: { 'content-type': 'application/json' } }); }; })();` });
   const SELF = { ok: { permission_system: true, separation: 'ok', checked_at: 1797000000 }, readable: { permission_system: true, separation: 'readable', checked_at: 1797000000 },
     nopermission: { permission_system: false, separation: 'unknown', checked_at: 1797000000 } };
-  const SELF_TEXT = { ok: /Sicherheitsprüfung bestanden/, readable: /Die Pforte kann Daten der App lesen/, nopermission: /Rechtesystem von Node ist in der Pforte aus/ };
+  const SELF_TEXT = { ok: /Sicherheitsprüfung bestanden/, readable: /Der Gast-Zugang kann Daten der App lesen/, nopermission: /Rechtesystem von Node ist im Gast-Zugang aus/ };
   const SCHEMES = [false, true];
   const WIDTHS = [375, 1280];
   for (const dark of SCHEMES) {

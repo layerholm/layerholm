@@ -1,6 +1,7 @@
 // Unit tests: update check (lib/core/update-check.js, update-release.js) – when switched off it queries nothing, twice a day, reports a newer
 // version once, takes only links from the project page and sends nothing except the request itself. Queries go only to a
 // fake server on 127.0.0.1, never to the internet. Run: node --test tests/unit/
+import { iconHtml } from './browser-source.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -70,7 +71,7 @@ test('Release-Namen: nur ein Datum mit Nummer, Vorabnamen und Unsinn nie', () =>
 });
 
 test('Antwort lesen: nur Links von der Projektseite, keine Entwürfe und Vorabversionen', () => {
-  assert.deepEqual(releaseRead(RELEASE, REPO), { tag: 'v2026.12.20', url: RELEASE.html_url, setup: RELEASE.assets[0].browser_download_url,
+  assert.deepEqual(releaseRead(RELEASE, REPO), { tag: 'v2026.12.20', url: RELEASE.html_url, setup: RELEASE.assets[0].browser_download_url, setup_signed: false,
     package: false, signed: false, sha256: '', published: '', notes: [] });
   const pack = { name: 'layerholm.tar.gz', browser_download_url: `${REPO}/releases/download/v2026.12.20/layerholm.tar.gz`, digest: `sha256:${'a1'.repeat(32)}` };
   const full = releaseRead({ ...RELEASE, assets: [pack], published_at: '2026-12-21T10:00:00Z', body: '- Eins' }, REPO);
@@ -325,7 +326,7 @@ test('Statusseite: Links nur bei neuer Version und nur von github.com', async ()
   /** Mask HTML characters (like esc of the UI). @param {string} t @returns {string} */
   function esc(t) { return String(t).replace(/"/g, '&quot;'); }
   const who = { admin: true };
-  const ctx = vm.createContext({ esc, isAdmin: () => who.admin });
+  const ctx = vm.createContext({ iconHtml, esc, isAdmin: () => who.admin });
   vm.runInContext(q.slice(from, until), ctx);
   /** @type {(u: object) => string} */
   const html = vm.runInContext('statusUpdateLinksHtml', ctx);

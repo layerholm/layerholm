@@ -63,8 +63,8 @@ const invoiceAddressHtml = (a) => [a.street, [a.zip, a.city].filter(Boolean).joi
  */
 function invoiceBankLine(from) {
   if (!from.iban) return '';
-  return `Bank: ${esc(from.holder || from.name)} · IBAN ${esc(from.iban.replace(/(.{4})/g, '$1 ').trim())}${from.bic ? ` · BIC ${esc(from.bic)}` : ''}${from.bank ? ` · ${esc(
-    from.bank)}` : ''}`;
+  const more = [from.bic && `BIC ${esc(from.bic)}`, from.bank && esc(from.bank)].filter(Boolean).map((x) => ` · ${x}`).join('');
+  return `Kontoinhaber: ${esc(from.holder || from.name)} · IBAN ${esc(from.iban.replace(/(.{4})/g, '$1 ').trim())}${more}`;
 }
 /**
  * Sender top left (with logo), header data right, below it the sender line and recipient
@@ -128,7 +128,9 @@ function invoicePhotoRowsHtml(d) {
 function invoicePaymentRequest(d, hasBank) {
   if (d.paid_on) return `Betrag erhalten am <b>${fmtDate(d.paid_on)}</b>. Bitte nicht mehr überweisen.`;
   const due = `<b>${fmtDate(d.due_date)}</b>`;
-  return hasBank ? `Bitte überweisen Sie den Betrag bis zum ${due} unter Angabe der Rechnungsnummer ${esc(d.no)}.` : `Zahlbar bis zum ${due} ohne Abzug.`;
+  const got = d.prepaid ? `Davon haben wir <b>${fmtEur(d.prepaid)}</b> schon erhalten. ` : '', rest = d.prepaid ? `noch ${fmtEur(d.total - d.prepaid)}` : 'den Betrag';
+  if (hasBank) return `${got}Bitte überweisen Sie ${rest} bis zum ${due} unter Angabe der Rechnungsnummer ${esc(d.no)}.`;
+  return `${got}${d.prepaid ? `Zahlbar sind ${rest}` : 'Zahlbar'} bis zum ${due} ohne Abzug.`;
 }
 /**
  * Mandatory notes (tax), payment request, closing sentence and own note – one line each, empty ones stay empty
@@ -189,7 +191,7 @@ function invoiceReceiptHtml(d, mail = null) {
 /**
  * Fetch the file from the server and save it (GET, or POST with body for the quote)
  * @param {string} path path below /api/
- * @param {string} name file name
+ * @param {string} name file name if the server names none (its name carries TEST_ or BEISPIEL_)
  * @param {object} body data for the quote (POST)
  * @returns {Promise<void>}
  */
@@ -201,5 +203,5 @@ async function invoiceReceiptDownload(path, name, body) {
     toast(err.error || `Fehler ${r.status}`);
     return;
   }
-  saveBlob(name, await r.blob());
+  saveBlob(headerFileName(r, name), await r.blob());
 }

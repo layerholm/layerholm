@@ -25,7 +25,7 @@ const rid = () => crypto.randomBytes(8).toString('hex');
 /** Photo as a data URL. @returns {string} */
 const photo = () => `data:image/png;base64,${png(4, 3).toString('base64')}`;
 /** Log of the app (guest gateway area) as one text. */
-const appLog = () => lineRead(h.app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Pforte')?.t || '';
+const appLog = () => lineRead(h.app.data, "SELECT group_concat(text, ' | ') AS t FROM app_log WHERE area = ?", 'Gast-Zugang')?.t || '';
 /** Number of wishes with this title in the app. @param {string} title @returns {number} */
 const rows = (title) => lineRead(h.app.data, 'SELECT COUNT(*) AS n FROM wishes WHERE title = ?', title).n;
 /** Guest row of the list. */

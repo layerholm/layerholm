@@ -253,7 +253,7 @@ test('n12d3-1: Rückrollen nach nicht gesunder Pforte (update_shared_back) endet
   const s = await setupGateway();
   const r = gatewayBash(s, 'FAILED_DIR="$APP_DIR.failed"; gateway_healthy() { return 0; }; healthy_target_read() { :; }; HEALTH_PORT=3000; update_shared_back');
   assert.equal(r.status, 1, r.out);
-  assert.match(r.out, /Die vorige Pforte läuft wieder/, r.out);
+  assert.match(r.out, /Der vorige Gast-Zugang läuft wieder/, r.out);
   assert.match(fs.readFileSync(path.join(s.tmp, 'systemctl.log'), 'utf8'), /^restart layerholm-pforte$/m);
 });
 

@@ -182,6 +182,30 @@ function write() {
 }
 
 /**
+ * Fingerprint remembered for an address (lib/printers/printer-relocate.js compares it with the device at a new address).
+ * @param {string} host
+ * @returns {string|null} null = none learned or the list is damaged
+ */
+export function certificatePinned(host) {
+  const known = remembered().get(String(host).toLowerCase());
+  return broken ? null : known?.fp ?? null;
+}
+
+/**
+ * The same printer has a new address (proven by its certificate): the remembered fingerprint moves along, nothing is learned anew.
+ * @param {string} from old address
+ * @param {string} to new address
+ * @returns {void}
+ */
+export function certificateMoved(from, to) {
+  const m = remembered(), known = m.get(String(from).toLowerCase());
+  if (!known || broken) return;
+  m.delete(String(from).toLowerCase());
+  m.set(String(to).toLowerCase(), known);
+  try { write(); } catch (e) { console.error('Drucker-Zertifikat mitnehmen:', /** @type {Error} */ (e).message); }
+}
+
+/**
  * Check the certificate of a freshly built TLS connection: compare it with the remembered fingerprint of the address; if none is
  * remembered yet, remember it only when learning (MQTT); FTPS and camera never learn on their own.
  * @param {import('node:tls').TLSSocket} sock after "secureConnect"

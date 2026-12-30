@@ -46,7 +46,7 @@ test('goods receipt: asked for the same shop and number, not for another shop, n
 
 test('purchase receipt: a second one with the number is asked about; editing the first one is not', () => {
   const db = database();
-  for (const id of [2, 3, 4, 5]) db.prepare("INSERT INTO printers (id, name) VALUES (?, ?)").run(id, `P${id}`);
+  for (const id of [1, 2, 3, 4, 5]) db.prepare("INSERT INTO printers (id, name) VALUES (?, ?)").run(id, `P${id}`);
   const data = createPurchaseReceiptData({ db, HttpError, today: () => '2026-12-01' });
   /** A receipt for one printer. @param {number} id @param {object} [extra] */
   const body = (id, extra = {}) => ({ shop: 'Alpha', receipt_no: 'R-1', purchase_date: '2026-01-05', devices: [{ kind: 'printer', id, amount: '10' }], ...extra });

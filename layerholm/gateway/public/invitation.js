@@ -8,18 +8,10 @@ const invitationKey = location.pathname.split('/').pop();
 /** The same page also redeems the reset link (path /reset/<token>, workshop switch) */
 const INVITATION_RESET = location.pathname.startsWith('/reset/');
 const INVITATION_API = `/api/public/${INVITATION_RESET ? 'reset' : 'invitation'}/${encodeURIComponent(invitationKey)}`;
-const INVITATION_NETWORK_ERROR = 'Keine Verbindung zur Pforte. Prüfe dein Netz und versuche es noch einmal.';
+const INVITATION_NETWORK_ERROR = 'Keine Verbindung zum Gast-Zugang. Prüfe dein Netz und versuche es noch einmal.';
 const INVITATION_RULE_WAIT_MS = 300;
 /** Sentence below the button for the authenticator app: the phone can store the code in the password manager (on setup and on reset) */
 const INVITATION_SAVE_NOTE = 'Dein Handy speichert den Code in der App, die den Link öffnet. Das kann auch dein Passwort-Manager sein. Such später dort nach „Layerholm“.';
-
-/** Build an element with text. @param {string} day @param {string} [text] @param {string} [cssClass] @returns {HTMLElement} */
-function invitationEl(day, text, cssClass) {
-  const e = document.createElement(day);
-  if (text) e.textContent = text;
-  if (cssClass) e.className = cssClass;
-  return e;
-}
 
 /**
  * Field with label into a container.
@@ -31,9 +23,9 @@ function invitationEl(day, text, cssClass) {
  * @returns {HTMLInputElement}
  */
 function invitationField(target, id, text, typ, auto) {
-  const l = invitationEl('label', text);
+  const l = guestEl('label', text);
   l.setAttribute('for', id);
-  const i = /** @type {HTMLInputElement} */ (invitationEl('input'));
+  const i = /** @type {HTMLInputElement} */ (guestEl('input'));
   Object.assign(i, { id, type: typ, autocomplete: auto || 'off' });
   target.append(l, i);
   return i;
@@ -62,39 +54,88 @@ async function invitationSend(path, body) {
 
 /** Message that the link is no longer valid, or network error (then with a retry button). @param {string} text @param {boolean} [retryable] @returns {void} */
 function invitationShowMessage(text, retryable) {
-  const card = invitationEl('div', '', 'card');
-  card.append(invitationEl('p', text, 'error'));
+  const card = guestEl('div', '', 'card');
+  card.append(guestEl('p', text, 'error'));
   if (!retryable) card.append(...invitationToLogin());
   if (retryable) {
-    const k = invitationEl('button', 'Noch einmal versuchen');
+    const k = guestEl('button', 'Noch einmal versuchen');
     k.addEventListener('click', () => { invitationLoad(); });
     card.append(k);
   }
-  invitationApp.replaceChildren(invitationEl('h1', INVITATION_RESET ? 'Zugang zurücksetzen' : 'Einladung'), card);
+  invitationApp.replaceChildren(guestEl('h1', INVITATION_RESET ? 'Zugang zurücksetzen' : 'Einladung'), card);
 }
 
 /** The way on from a link that no longer works: whoever used it already signs in. Says nothing about whether an account exists. @returns {HTMLElement[]} */
 function invitationToLogin() {
-  const login = invitationEl('button', 'Zur Anmeldung');
+  const login = guestEl('button', 'Zur Anmeldung');
   login.addEventListener('click', () => { location.href = '/guest'; });
-  return [invitationEl('p', INVITATION_RESET ? 'Hast du dein neues Passwort schon gespeichert?' : 'Hast du dein Konto schon angelegt?'), login];
+  return [guestEl('p', INVITATION_RESET ? 'Hast du dein neues Passwort schon gespeichert?' : 'Hast du dein Konto schon angelegt?'), login];
 }
 
 /** Show backup codes after setting up the second factor. @param {string[]} codes @returns {void} */
 function invitationCodes(codes) {
-  const card = invitationEl('div', '', 'card');
+  const card = guestEl('div', '', 'card');
   const intro = INVITATION_RESET ? 'Schreib dir diese neuen Ersatzcodes auf. Jeder gilt einmal, falls dein Handy weg ist. Die alten Codes gelten nicht mehr.'
     : 'Schreib dir diese Ersatzcodes auf. Jeder gilt einmal, falls dein Handy weg ist.';
-  card.append(invitationEl('h1', INVITATION_RESET ? 'Dein Zugang ist neu' : 'Dein Konto ist da'), invitationEl('p', intro));
-  card.append(invitationEl('p', codes.join('  '), 'codes'));
-  const next = invitationEl('button', 'Weiter');
+  card.append(guestEl('h1', INVITATION_RESET ? 'Dein Zugang ist neu' : 'Dein Konto ist da'), guestEl('p', intro));
+  card.append(guestEl('p', codes.join('  '), 'codes'));
+  const next = guestEl('button', 'Weiter');
   next.addEventListener('click', () => { location.href = '/guest'; });
   card.append(next);
   invitationApp.replaceChildren(card);
 }
 
-/** Live display of the password rules (the server checks, the page only shows). @param {HTMLElement} list @param {HTMLInputElement} pw @param {string} name @returns {void} */
-function invitationRulesLive(list, pw, name) {
+/**
+ * One short line about the password: before typing what is needed, then what is still missing.
+ * @param {{ text: string, ok: boolean, required: boolean }[]} rules
+ * @param {boolean} all every rule is needed (from outside without a second factor)
+ * @param {boolean} typed something is in the field
+ * @returns {string}
+ */
+function invitationRulesShort(rules, all, typed) {
+  if (!typed && rules[0]) return `${rules[0].text.replace(/^m/, 'M')}${all ? ', Groß- und Kleinbuchstaben, Ziffer und Sonderzeichen' : ''}.`;
+  const open = rules.filter((g) => g.required && !g.ok).map((g) => g.text);
+  return open.length ? `Noch offen: ${open.join(', ')}.` : '✓ Das Passwort passt.';
+}
+
+/** One rule of the full list. @param {{ text: string, ok: boolean, required: boolean }} g @param {boolean} typed @returns {HTMLElement} */
+function invitationRuleLine(g, typed) {
+  const satisfied = g.ok && typed; // without input nothing is satisfied, even if the server sees the rule as not violated then
+  const kind = g.required ? 'Pflicht' : 'empfohlen';
+  const li = guestEl('li', `${g.text} (${kind})`, satisfied ? 'ok' : '');
+  li.setAttribute('aria-label', `${g.text}, ${kind}: ${satisfied ? 'erfüllt' : 'noch nicht erfüllt'}`);
+  return li;
+}
+
+/**
+ * The short line stays in sight, every rule stands folded below it.
+ * @returns {{ block: HTMLElement, show: (rules: { text: string, ok: boolean, required: boolean }[], all: boolean, typed: boolean) => void }}
+ */
+function invitationRulesBlock() {
+  const block = guestEl('div'), line = guestEl('p', '', 'hint rules-short'), note = guestEl('p', '', 'hint');
+  line.setAttribute('aria-live', 'polite');
+  const fold = guestEl('details'), list = guestEl('ul', '', 'rules');
+  fold.append(guestEl('summary', 'Alle Regeln'), list);
+  block.append(line, note, fold);
+  /** Show the answer of the server. @param {{ text: string, ok: boolean, required: boolean }[]} rules @param {boolean} all @param {boolean} typed @returns {void} */
+  const show = (rules, all, typed) => {
+    line.textContent = invitationRulesShort(rules, all, typed);
+    line.className = `hint rules-short${line.textContent.startsWith('✓') ? ' ok' : ''}`;
+    note.textContent = all ? 'Von unterwegs musst du alle Punkte erfüllen, außer du richtest unten die Zwei-Faktor-Anmeldung ein.' : '';
+    note.hidden = !all;
+    list.replaceChildren(...rules.map((g) => invitationRuleLine(g, typed)));
+  };
+  return { block, show };
+}
+
+/**
+ * Live display of the password rules (the server checks, the page only shows).
+ * @param {ReturnType<typeof invitationRulesBlock>} out
+ * @param {HTMLInputElement} pw
+ * @param {string} name
+ * @returns {void}
+ */
+function invitationRulesLive(out, pw, name) {
   /** @type {ReturnType<typeof setTimeout>|undefined} */
   let timer;
   let counter = 0;
@@ -103,13 +144,7 @@ function invitationRulesLive(list, pw, name) {
     const myTurn = ++counter;
     const r = await invitationSend('/api/public/password-rules', { password: pw.value, name });
     if (myTurn !== counter || r.status !== 200) return;
-    const note = r.data.needs_all ? [invitationEl('li', 'Von unterwegs musst du alle Punkte erfüllen, außer du richtest unten die Zwei-Faktor-Anmeldung ein.', 'hint')] : [];
-    list.replaceChildren(...r.data.rules.map((/** @type {{ text: string, ok: boolean, required: boolean }} */ g) => {
-      const satisfied = g.ok && pw.value !== ''; // without input nothing is satisfied, even if the server sees the rule as not violated then
-      const li = invitationEl('li', `${g.text} (${g.required ? 'Pflicht' : 'empfohlen'})`, satisfied ? 'ok' : '');
-      li.setAttribute('aria-label', `${g.text}, ${g.required ? 'Pflicht' : 'empfohlen'}: ${satisfied ? 'erfüllt' : 'noch nicht erfüllt'}`);
-      return li;
-    }), ...note);
+    out.show(r.data.rules, Boolean(r.data.needs_all), pw.value !== '');
   };
   pw.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, INVITATION_RULE_WAIT_MS); });
   refresh();
@@ -122,21 +157,21 @@ function invitationRulesLive(list, pw, name) {
  * @returns {{ block: HTMLElement, code: HTMLInputElement }}
  */
 function invitationTwoFactor(e) {
-  const block = /** @type {HTMLDetailsElement} */ (invitationEl('details'));
+  const block = /** @type {HTMLDetailsElement} */ (guestEl('details'));
   block.open = Boolean(e.second_factor_required || e.second_factor_outside);
   const later = e.second_factor_outside ? 'für unterwegs nötig' : 'empfohlen';
   const must = e.second_factor_required ? 'nötig' : later;
-  block.append(invitationEl('summary', `Zwei-Faktor-Anmeldung ${INVITATION_RESET ? 'neu ' : ''}einrichten (${must})`),
-    invitationEl('p', 'Eine Authenticator-App auf dem Handy macht dein Konto sicherer. '
+  block.append(guestEl('summary', `Zwei-Faktor-Anmeldung ${INVITATION_RESET ? 'neu ' : ''}einrichten (${must})`),
+    guestEl('p', 'Eine Authenticator-App auf dem Handy macht dein Konto sicherer. '
       + (INVITATION_RESET ? 'Dein bisheriger Eintrag in der App gilt danach nicht mehr: lösche ihn dort und lege den neuen an. ' : '')
       + 'Tippe auf den Knopf, um die App zu öffnen.', 'hint'));
   if (e.second_factor_outside && !e.second_factor_required) {
-    block.append(invitationEl('p', 'Ohne sie kannst du dich von unterwegs nicht anmelden. Im Heimnetz geht es auch ohne.', 'hint outside-note'));
+    block.append(guestEl('p', 'Ohne sie kannst du dich von unterwegs nicht anmelden. Im Heimnetz geht es auch ohne.', 'hint outside-note'));
   }
-  const link = /** @type {HTMLAnchorElement} */ (invitationEl('a', 'In der Authenticator-App öffnen', 'button-link'));
+  const link = /** @type {HTMLAnchorElement} */ (guestEl('a', 'In der Authenticator-App öffnen', 'button-link'));
   link.href = e.uri;
-  block.append(link, invitationEl('p', INVITATION_SAVE_NOTE, 'hint'), invitationEl('p', 'Klappt das nicht, trage diesen Schlüssel in der App ein:', 'hint'),
-    invitationEl('p', e.secret, 'secret'), invitationEl('p', 'Danach den Code aus der App hier eintragen:', 'hint'));
+  block.append(link, guestEl('p', INVITATION_SAVE_NOTE, 'hint'), guestEl('p', 'Klappt das nicht, trage diesen Schlüssel in der App ein:', 'hint'),
+    guestEl('p', e.secret, 'secret'), guestEl('p', 'Danach den Code aus der App hier eintragen:', 'hint'));
   const code = invitationField(block, 'code', 'Code aus der App', 'text', 'one-time-code');
   code.inputMode = 'numeric';
   return { block, code };
@@ -144,33 +179,32 @@ function invitationTwoFactor(e) {
 
 /** Introductory paragraph of the form (on reset with what changes and what stays). @returns {HTMLElement} */
 function invitationIntro() {
-  if (!INVITATION_RESET) return invitationEl('p', 'Lege dein Passwort fest. Damit meldest du dich später an.');
-  return invitationEl('p', 'Lege ein neues Passwort fest. Dein altes Passwort und deine alten Ersatzcodes gelten danach nicht mehr, und du wirst überall abgemeldet. '
+  if (!INVITATION_RESET) return guestEl('p', 'Lege dein Passwort fest. Damit meldest du dich später an.');
+  return guestEl('p', 'Lege ein neues Passwort fest. Dein altes Passwort und deine alten Ersatzcodes gelten danach nicht mehr, und du wirst überall abgemeldet. '
     + 'Deine Wünsche und Nachrichten bleiben.');
 }
 
 /** Form for creating an account. @param {Parameters<typeof invitationTwoFactor>[0] & { name: string }} e @returns {void} */
 function invitationForm(e) {
-  const card = invitationEl('div', '', 'card');
+  const card = guestEl('div', '', 'card');
   if (typeof guestClearErrorsOnInput === 'function') guestClearErrorsOnInput(card); // guest-head.js
-  invitationApp.replaceChildren(invitationEl('h1', `Hallo ${e.name}`), card);
+  invitationApp.replaceChildren(guestEl('h1', `Hallo ${e.name}`), card);
   card.append(invitationIntro());
   const pw = invitationField(card, 'pw', 'Passwort', 'password', 'new-password');
-  const rules = invitationEl('ul', '', 'rules');
-  rules.setAttribute('aria-live', 'polite');
-  card.append(rules);
+  const rules = invitationRulesBlock();
+  card.append(rules.block);
   const repeatInput = invitationField(card, 'pw2', 'Passwort wiederholen', 'password', 'new-password');
-  const show = invitationEl('label', '', 'inline');
-  const check = /** @type {HTMLInputElement} */ (invitationEl('input')); check.type = 'checkbox';
+  const show = guestEl('label', '', 'inline');
+  const check = /** @type {HTMLInputElement} */ (guestEl('input')); check.type = 'checkbox';
   show.append(check, document.createTextNode(' Passwort anzeigen'));
   check.addEventListener('change', () => { pw.type = check.checked ? 'text' : 'password'; repeatInput.type = pw.type; });
   card.append(show);
   invitationRulesLive(rules, pw, e.name);
   const two = invitationTwoFactor(e);
-  const error = invitationEl('p', '', 'error');
+  const error = guestEl('p', '', 'error');
   error.setAttribute('role', 'alert');
-  const buttonEl = invitationEl('button', INVITATION_RESET ? 'Neues Passwort speichern' : 'Konto anlegen');
-  const ask = invitationEl('div'); // the question about a code in a closed block
+  const buttonEl = guestEl('button', INVITATION_RESET ? 'Neues Passwort speichern' : 'Konto anlegen');
+  const ask = guestEl('div'); // the question about a code in a closed block
   buttonEl.addEventListener('click', () => invitationCodeGo(/** @type {any} */ (two), ask, (code) => invitationSubmit(e, pw.value, repeatInput.value, code, error, buttonEl)));
   card.append(two.block, buttonEl, ask, error);
   invitationPrivacy().then((d) => invitationApp.append(d));
@@ -186,13 +220,13 @@ function invitationForm(e) {
 function invitationCodeGo(two, ask, send) {
   ask.replaceChildren();
   if (two.block.open || !two.code.value) { send(two.block.open ? two.code.value : ''); return; }
-  const yes = invitationEl('button', 'Mit Zwei-Faktor-Anmeldung');
-  const no = invitationEl('button', 'Ohne Zwei-Faktor-Anmeldung', 'secondary');
+  const yes = guestEl('button', 'Mit Zwei-Faktor-Anmeldung');
+  const no = guestEl('button', 'Ohne Zwei-Faktor-Anmeldung', 'secondary');
   yes.addEventListener('click', () => { two.block.open = true; ask.replaceChildren(); send(two.code.value); });
   no.addEventListener('click', () => { two.code.value = ''; ask.replaceChildren(); send(''); });
-  const actions = invitationEl('div', '', 'actions');
+  const actions = guestEl('div', '', 'actions');
   actions.append(yes, no);
-  const question = invitationEl('p', 'Du hast einen Code eingetragen und den Abschnitt wieder zugeklappt. Wie soll es weitergehen?', 'error');
+  const question = guestEl('p', 'Du hast einen Code eingetragen und den Abschnitt wieder zugeklappt. Wie soll es weitergehen?', 'error');
   question.setAttribute('role', 'alert');
   ask.append(question, actions);
   ask.scrollIntoView?.({ block: 'center' });

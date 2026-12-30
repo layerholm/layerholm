@@ -99,7 +99,7 @@ function accCountsHtml(it) {
 function accRowHtml(it) {
   const locations = accLocationsOf(it);
   const perPiece = it.pack_total > 1 && it.unit_price !== undefined;
-  const info = [esc(it.category), locations.length ? `📍 ${esc(locations.join(', '))}` : '', perPiece ? `${fmtEur(it.unit_price)}/Stk` : fmtPaid(it.price_total)]
+  const info = [esc(it.category), locations.length ? `${iconHtml('pin')} ${esc(locations.join(', '))}` : '', perPiece ? `${fmtEur(it.unit_price)}/Stk` : fmtPaid(it.price_total)]
     .filter(Boolean).join(' · ');
   const counts = accCountsHtml(it);
   return `<div class="item" data-zubid="${it.id}" ${PRESSABLE} data-css="cursor:pointer"><span class="grow" data-css="min-width:0"><b>${esc(it.description)}</b>
@@ -121,7 +121,7 @@ function accDuplicatesHtml(items) {
   }
   if (!dup.size || !accMayEdit()) return '';
   return `<div class="notice info stack" data-css="cursor:default">⇄ Mehrfach gekauft: ${[...dup].map(esc).join(', ')}<span>Posten antippen › „Zusammenlegen …“:
-    Dann stehen Bestand und Stückpreis in einer Zeile. Die Kosten bleiben getrennte Ausgaben.</span></div>`;
+    Dann stehen Bestand und Stückpreis in einer Zeile. In der Liste bleiben es getrennte Ausgaben.</span></div>`;
 }
 
 /**
@@ -146,17 +146,19 @@ function accFilterHtml() {
  */
 function accPageHtml() {
   const add = accMayEdit() ? '<button type="button" class="btn primary block" id="accessories-add" data-css="margin-bottom:12px">＋ Zubehör</button>' : '';
-  return `${add}${accFilterHtml()}${accDuplicatesHtml(accItems)}<div class="card" id="accessories-list"></div>
-    <p class="small muted" data-css="margin:10px 2px 0">Hier steht alles aus ${featPageLink('#costs', 'Kosten')} und Wareneingang der Kategorien ${esc(accCategories.join(', '))}
+  return `${add}${accFilterHtml()}${accDuplicatesHtml(accItems)}<div class="card" id="accessories-list"></div>`
+    + foldHowtoHtml(`Hier steht alles aus ${featPageLink('#costs', 'Ausgaben')}
+      und „Ware einbuchen“ der Kategorien
+      ${esc(accCategories.join(', '))}
       mit Bestand. Packungen mit mehreren Stück: Stückpreis = Packungspreis ÷ Stück; „Entnehmen“ bucht einzelne Stück in Benutzung (an einem Drucker) oder als
-      aufgebraucht. Schrauben, Magnete & Co. mit Mindestmenge gehören zu den ${featPageLink('#small-parts', 'Kleinteilen')}.</p>`;
+      aufgebraucht. Schrauben, Magnete & Co. mit Mindestmenge gehören zu den ${featPageLink('#small-parts', 'Kleinteilen')}.`);
 }
 
 /** Draw the list according to the filters. @returns {void} */
 function accDrawList() {
   const q = accUi.q.trim().toLowerCase();
   const list = accItems.filter((it) => accMatches(it, q));
-  const empty = accItems.length ? 'Nichts gefunden.' : 'Noch kein Zubehör. Lege es oben mit „＋ Zubehör“ oder über den Wareneingang an.';
+  const empty = accItems.length ? 'Nichts gefunden.' : 'Noch kein Zubehör. Lege es oben mit „＋ Zubehör“ oder über „Ware einbuchen“ an.';
   $('#accessories-list').innerHTML = list.length ? list.map(accRowHtml).join('') : `<div class="empty">${empty}</div>`;
   $$('[data-zubid]', view).forEach((row) => row.addEventListener('click', () => accDetailDialog(calibFindById(accItems, row.dataset.zubid))));
 }
@@ -205,8 +207,8 @@ function accSwitchDialog(next) {
  */
 function accPurchaseHtml(it) {
   const p = it.purchase;
-  const receipt = p ? `<div>🧾 Wareneingang vom ${fmtDate(p.date)}${p.order_no ? ` · Bestellnr. ${esc(p.order_no)}` : ''} · ${
-    featPageLink('#goods-receipt', 'Wareneingang')}</div>` : '';
+  const receipt = p ? `<div>${iconHtml('invoices')} Eingebucht am ${fmtDate(p.date)}${p.order_no ? ` · Bestellnr. ${esc(p.order_no)}` : ''} · ${
+    featPageLink('#goods-receipt', 'Ware einbuchen')}</div>` : '';
   const purchases = it.purchases.length > 1 ? `<div class="line2">${it.purchases.length} Käufe zusammengelegt: ${it.purchases.map((k) => `${fmtDate(k.date)} ${k.pack_qty} Stk
     ${fmtPaid(k.price)}`).map(esc).join(' · ')}</div>` : '';
   const paid = it.price_total === undefined ? '' : `${fmtEur(it.price_total)} für `;
@@ -214,7 +216,7 @@ function accPurchaseHtml(it) {
       <div>Gekauft ${fmtDate(it.date)}${it.shop ? ` bei ${esc(it.shop)}` : ''} · ${paid}${it.pack_total} Stück${it.pack_total > 1 && it.unit_price !== undefined
         ? ` · <b>${fmtEur(it.unit_price)}</b> je Stück` : ''}</div>${purchases}${receipt}
       ${it.warranty_until ? `<div>Garantie bis ${fmtDate(it.warranty_until)}</div>` : ''}${it.notes ? `<div class="muted">${esc(it.notes)}</div>` : ''}
-      <div><button type="button" class="linkbtn" id="accessories-costs" data-route="costs" data-leave="ask">in Kosten ansehen</button></div></div>`;
+      <div><button type="button" class="linkbtn" id="accessories-costs" data-route="costs" data-leave="ask">in Ausgaben ansehen</button></div></div>`;
 }
 
 /**
@@ -227,7 +229,8 @@ function accRowsHtml(it) {
   const value = it.counts.stock_value === undefined ? '' : ` · Wert ${fmtEur(it.counts.stock_value)}`;
   return `<div class="section-title"><span>Bestand</span><span>${it.counts.stock} im Lager${value}</span></div>
     <div class="card">${it.rows.map((r) => `<div class="item"><span class="grow"><b>${r.qty} Stk</b> ${esc(ACC_STATE_LABEL[r.state] || r.state)}${r.location
-      ? ` · 📍 ${esc(r.location)}` : ''}${r.printer_name ? ` · 🖨 ${esc(r.printer_name)}` : ''}${r.note ? `<div class="line2">${esc(r.note)}</div>` : ''}</span>
+      ? ` · ${iconHtml('pin')} ${esc(r.location)}` : ''}${r.printer_name ? ` · ${iconHtml('printer')} ${esc(r.printer_name)}` : ''}${r.note ? `<div class="line2">${
+        esc(r.note)}</div>` : ''}</span>
       ${edit ? `<button type="button" class="btn sm" data-zubrow="${r.id}" data-leave="ask"
         title="Zeile korrigieren" aria-label="Zeile korrigieren">✎</button>` : ''}</div>`).join('')}</div>`;
 }
@@ -242,7 +245,7 @@ function accTargetFieldsHtml(v) {
   const states = Object.entries(ACC_STATE_LABEL).map(([k, l]) => opt(k, l, k === (v.state || 'in_use'))).join('');
   const names = [...(state.accessoryLocations || []), ...(state.locations || [])].map((l) => l.name);
   const locations = (!v.location || names.includes(v.location) ? names : [...names, v.location]).map((n) => opt(n, n, n === v.location)).join('');
-  const prs = (state.printers || []).map((p) => opt(String(p.id), p.name, p.id === v.printer_id)).join('') + formPrinterKept(v.printer_id);
+  const prs = printersShown(state.printers, v.printer_id).map((p) => opt(String(p.id), p.name, p.id === v.printer_id)).join('') + formPrinterKept(v.printer_id);
   return `<label class="field">Zustand<select name="state">${states}</select></label>
     <label class="field">Lagerort (im Lager)<select name="location"><option value="">–</option>${locations}</select></label>
     <label class="field">Drucker (in Benutzung)<select name="printer_id"><option value="">–</option>${prs}</select></label>
@@ -348,7 +351,7 @@ const accCurrent = async (id) => (await api('GET', 'accessories')).items.find((/
 /** Change the description of the item; it also applies in costs and analysis (one item). @param {AccessoryItem} it @returns {void} */
 function accRenameDialog(it) {
   formOpenModal({ title: 'Bezeichnung ändern', submitLabel: 'Speichern',
-    body: `<p class="small muted" data-css="margin-top:0">Der Name ist die Bezeichnung des Kostenpostens. Die neue Bezeichnung steht auch unter Kosten und in der Auswertung.</p>
+    body: `<p class="small muted" data-css="margin-top:0">Der Name ist die Bezeichnung der Ausgabe. Die neue Bezeichnung steht auch unter Ausgaben und in der Auswertung.</p>
       <label class="field full">Bezeichnung<input name="description" required maxlength="2000" value="${esc(it.description)}"></label>`,
     /**
      * Save the new description.
@@ -370,7 +373,7 @@ function accRenameDialog(it) {
 function accPackDialog(it) {
   formOpenModal({ title: 'Stück je Packung', submitLabel: 'Speichern',
     body: `<p class="small muted" data-css="margin-top:0">${esc(it.description)} · ${fmtEur(it.price_total)}. Trage ein, wie viele Stück in der Packung waren. Daraus
-      berechnet die App den Stückpreis; die Ausgabe in den Kosten bleibt gleich.</p>
+      berechnet die App den Stückpreis; die Ausgabe in der Liste bleibt gleich.</p>
       <label class="field">Stück<input name="pack_qty" inputmode="numeric" value="${it.pack_qty || 1}"></label>
       <p class="small" id="accessories-pack-info"></p>`,
     /**
@@ -397,10 +400,10 @@ function accMergeDialog(it) {
   const same = (x) => accNormName(x.description) === accNormName(it.description);
   const others = accItems.filter((x) => x.id !== it.id).sort((a, b) => Number(same(b)) - Number(same(a)) || a.description.localeCompare(b.description, 'de'));
   if (!others.length) { toast('Kein anderer Posten vorhanden'); return; }
-  const options = others.map((x) => `<option value="${x.id}">${esc(x.description)} · ${x.counts.stock}/${x.pack_total} Stk${same(x) ? ' (gleicher Name)' : ''}</option>`).join('');
+  const options = others.map((x) => `<option value="${x.id}">${x.counts.stock}/${x.pack_total} Stk · ${esc(x.description)}${same(x) ? ' (gleicher Name)' : ''}</option>`).join('');
   formOpenModal({ title: `⇄ „${it.description}“ zusammenlegen`, submitLabel: 'Zusammenlegen',
     body: `<p class="small muted" data-css="margin-top:0">Für mehrfach gekauftes Zubehör. Die App addiert den Bestand und mittelt den Stückpreis aus allen Käufen
-      (Summe der Preise ÷ Summe der Stück). In den Kosten bleiben es getrennte Ausgaben, nichts zählt doppelt.</p>
+      (Summe der Preise ÷ Summe der Stück). Unter Ausgaben bleiben es getrennte Einträge, nichts zählt doppelt.</p>
       <label class="field full">In diesen Posten<select name="into">${options}</select></label>`,
     /**
      * Merge accessories into the chosen item.
@@ -446,7 +449,7 @@ function accNewDialog() {
      */
     async onSubmit(d) {
       accTakeOver(await api('POST', 'accessories', d));
-      toast('Angelegt, steht auch unter Kosten');
+      toast('Angelegt, steht auch unter Ausgaben');
     } });
   const price = inputEl('#modal [name="price"]'), qty = inputEl('#modal [name="pack_qty"]');
   /** Unit-price preview. */

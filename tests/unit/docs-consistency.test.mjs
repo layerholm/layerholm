@@ -30,7 +30,7 @@ test('E2: moving a package into an installation with an account names what stays
 test('E4: switching the gateway on under Linux is described in full, without a wait of a minute (einrichtung B)', () => {
   const steps = /GATEWAY_ENABLED=1[^\n]*systemctl enable --now layerholm-gateway/;
   assert.match(read('docs/setup.md'), /\/var\/lib\/layerholm-gateway\/gateway\.env/);
-  for (const rel of ['docs/setup.md', 'docs/handbook.md', 'layerholm/INSTALLATION.md']) {
+  for (const rel of ['docs/setup.md', 'docs/handbook.md', 'layerholm/OPERATION.md']) {
     assert.match(read(rel), steps, rel);
     assert.doesNotMatch(read(rel), /etwa eine Minute lang „Pforte nicht erreichbar“/, rel);
     assert.match(read(rel), /innerhalb weniger Sekunden/, rel);
@@ -54,7 +54,7 @@ test('E1, F3: the encryption texts say that old packages and the receipt archive
 
 // source guard: commands the operator types, printed in the guide
 test('removal: the leftovers and their commands stand in the guide', () => {
-  const guide = read('layerholm/INSTALLATION.md');
+  const guide = read('layerholm/OPERATION.md');
   assert.match(guide, /clamav-freshclam avahi-daemon\.socket avahi-daemon/);
   assert.match(guide, /\/etc\/apt\/sources\.list\.d\/nodesource\.\*/);
   assert.match(guide, /preferences\.d\/nodejs \/etc\/apt\/preferences\.d\/nsolid/, 'the pin file is called nodejs on a real Debian 12');
@@ -87,13 +87,15 @@ test('stale test statements are gone, what is still untested stays named', () =>
   assert.doesNotMatch(read('README.md'), /Docker mit Compose v1/);
   assert.match(guide, /Auf Windows 11 geprüft/);
   assert.match(guide, /Auf Debian 12 mit Docker geprüft/);
-  assert.match(read('README.md'), /\*\*Ungeprüft:\*\* ARM und NAS[^\n]*ghcr\.io, Ubuntu und der Raspberry Pi/);
+  assert.match(read('README.md'), /\*\*Ungeprüft:\*\* ARM und NAS[^\n]*Ubuntu und der Raspberry Pi/);
+  // the finished image ran on a test machine (26.12.2026)
+  assert.doesNotMatch(read('README.md'), /hat noch niemand geladen|\*\*Ungeprüft:\*\*[^\n]*ghcr\.io/);
   assert.match(guide, /\*\*Raspberry Pi:\*\* Nicht an echtem Gerät geprüft/);
 });
 
 // source guard: sentences of the two guides about the time zone
 test('time zone: the guides name the setting in the app, the order of precedence and the way back', () => {
-  const guide = read('layerholm/INSTALLATION.md');
+  const guide = read('layerholm/OPERATION.md');
   assert.match(guide, /Einstellungen › Zeitzone/);
   assert.match(guide, /Einstellung in der App, dann `TZ_DISPLAY` aus der Umgebung, dann `Europe\/Berlin`/);
   assert.match(guide, /geht beim Update verloren, weil das Setup die Datei neu schreibt\. Nimm die Einstellung in der App/);
@@ -121,7 +123,7 @@ const filesIn = (folder, ending) => readdirSync(new URL(`${folder}/`, ROOT)).fil
 
 /** Titles of the settings groups and of the headings above them, and of the tiles and groups of „Mehr“. */
 function menuNames() {
-  const settings = publicFile('settings.js'), more = publicFile('more.js');
+  const settings = publicFile('settings.js'), more = publicFile('more.js').split('const MORE_GROUPS')[0]; // after it: the list of the search, not the menu
   const inSettings = [...settings.matchAll(/grpOpen\('[a-z]+', '[^']*', (?:'([^']+)'|"([^"]+)")/g)].map((m) => m[1] || m[2]);
   inSettings.push(...[...settings.matchAll(/settingsHead\('([^']+)'\)/g)].map((m) => m[1]), 'Kosten', 'Drucker & Mehrfarb-Einheiten');
   const tiles = [...more.matchAll(/\['#[^']*', '[^']*', '([^']+)'/g)].map((m) => m[1]);
@@ -137,7 +139,7 @@ const OTHER_PROGRAMS = {
 };
 /** Short names used in running text; each is the start of a real group or tile name. */
 const SHORT = ['Datensicherung', 'Benachrichtigungen', 'Drucker', 'Strom', 'Einkauf', 'Rechnungen', 'Sorten', 'Etiketten', 'Projekte', 'Tafel', 'Inventur',
-  'Hilfe', 'Handbuch', 'Wartung', 'Funktionen', 'Konto', 'Mein'];
+  'Hilfe', 'Handbuch', 'Wartung', 'Funktionen', 'Konto', 'Mein', 'Status']; // the last one: messages of the app still use it
 
 /** Every "Einstellungen › x" / "Mehr › x" of a text: { menu, rest }. Markup is removed first. */
 function pathsOf(text) {
@@ -145,14 +147,15 @@ function pathsOf(text) {
   return [...plain.matchAll(/(?<![\p{L}-])(Einstellungen|Mehr) ?[›→] ?([^\n"'`)\]]*)/gu)].map((m) => ({ menu: m[1], rest: m[2].replace(/^[„]/, '').trim() }));
 }
 
-const DOCS = ['layerholm/INSTALLATION.md', 'docs/setup.md', 'docs/handbook.md', 'docs/introduction.md', 'docs/quickstart.md', 'README.md', 'homeassistant/layerholm/DOCS.md',
+const DOCS = ['layerholm/INSTALLATION.md', 'layerholm/OPERATION.md', 'layerholm/LEGACY-NAMES.md',
+  'docs/setup.md', 'docs/handbook.md', 'docs/introduction.md', 'docs/quickstart.md', 'README.md', 'homeassistant/layerholm/DOCS.md',
   'scale/README.md', 'scale/BUILD.md', ...filesIn('layerholm/public', /\.js$/), ...filesIn('layerholm/lib/core', /\.js$/)];
 
 // source guard: checks that the name extraction from settings.js and more.js still finds the real menu names the two tests below compare with
 test('the menu names are read from the code', () => {
   const names = menuNames();
   for (const name of ['Konto & Benutzer', 'Funktionen', 'Datensicherung & Export', 'Drucken für andere']) assert.ok(names['Einstellungen'].includes(name), name);
-  for (const name of ['Gäste', 'Status', 'Auswertung', 'Drucken', 'Papierkorb']) assert.ok(names['Mehr'].includes(name), name);
+  for (const name of ['Gäste', 'Status & Updates', 'Auswertung', 'Drucken', 'Papierkorb']) assert.ok(names['Mehr'].includes(name), name);
 });
 
 /** The paths of a text whose first step is no name of the app. */
@@ -183,12 +186,12 @@ const SCRIPT_PATHS = [
   ['Einstellungen › Datensicherung & Export (Verschlüsselung', [['settings.js', "'Datensicherung & Export'"]]],
   ['Einstellungen › Datensicherung & Export › Stand vorher', [['settings.js', "'Datensicherung & Export'"], ['settings-events.js', 'Stand vorher']]],
   ['Einstellungen › Datensicherung & Export › Umziehen › Umzugspaket herunterladen', [['settings.js', "'Datensicherung & Export'"], ['settings.js', '<span>Umziehen ('],
-    ['settings.js', '📦 Umzugspaket herunterladen</a>']]],
+    ['settings.js', 'Umzugspaket herunterladen</a>']]],
   ['Einstellungen › Konto & Benutzer › Erreichbar', [['settings.js', "'Konto & Benutzer'"], ['auth-ui.js', '<span>Erreichbar</span>']]],
   ['Einstellungen › Funktionen', [['settings.js', "'Funktionen'"]]],
-  ['Mehr › Status', [['more.js', "'#status', '🩺', 'Status'"]]],
-  ['Mehr › Gäste › Fristen und Löschungen › Pforte neu aufbauen', [['more.js', "'#guests', '🚪', 'Gäste'"], ['gateway-guests.js', "'Fristen und Löschungen'"],
-    ['gateway-guests.js', 'deadlines: rebuildArea'], ['gateway-rebuild.js', 'Pforte neu aufbauen']]],
+  ['Mehr › Status', [['more.js', "'#status', 'status', 'Status & Updates'"]]],
+  ['Mehr › Gäste › Fristen und Löschungen › Gast-Zugang neu aufbauen', [['more.js', "'#guests', 'guests', 'Gäste'"], ['gateway-guests.js', "'Fristen und Löschungen'"],
+    ['gateway-guests.js', 'deadlines: rebuildArea'], ['gateway-rebuild.js', 'Gast-Zugang neu aufbauen']]],
 ];
 const SCRIPTS = [...filesIn('layerholm', /\.(sh|ps1|cmd)$/), ...filesIn('layerholm/gateway', /\.sh$/), ...filesIn('tools/windows', /\.(iss|ps1|cmd)$/),
   ...filesIn('tools/proxmox', /\.sh$/)];
@@ -279,4 +282,18 @@ test('k12d2-4: LICENSES.md matches the image workflow (the image is distributed)
   assert.match(licenses, /### Vor der ersten Veröffentlichung des Abbilds zu erledigen/);
   for (const needle of ['Quellcode-Angebot', 'Lizenzliste', 'org.opencontainers.image.licenses']) assert.ok(licenses.includes(needle), needle);
   for (const pkg of ['samba-client', 'ffmpeg', 'clamav']) assert.ok(readRetentionText('layerholm/Dockerfile').includes(pkg) && licenses.includes(pkg), pkg);
+});
+
+// A relative link in a guide becomes an address on the computer that built the PDF
+test('PDF guides: no link leads to a folder of the computer they were built on', () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const pdfs = ['booklets', 'layerholm/public'].flatMap((dir) => readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.pdf')).map((f) => `${dir}/${f}`));
+  assert.ok(pdfs.length >= 4, 'control: the guides are there'); // a fresh clone only has the four the app serves
+  for (const pdf of pdfs) assert.doesNotMatch(readFileSync(path.join(root, pdf), 'latin1'), /\/URI \(file:/, pdf);
+});
+
+// source guard: the built PDF is the product; the two pictures of step 2 once slipped alone onto a page of their own
+test('PDF quick start: four pages, one per step', () => {
+  const pdf = readFileSync(new URL('../../layerholm/public/schnellstart.pdf', import.meta.url), 'latin1');
+  assert.equal((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length, 4);
 });

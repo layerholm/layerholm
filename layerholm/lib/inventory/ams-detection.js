@@ -1,17 +1,16 @@
 // Create AMS automatically (feature "ams_auto") and take over serial numbers.
 // The printer reports its AMS (type and slots). If the app lacks units of that type, the app creates them.
-// Things are only added, never deleted or renamed – own names and assignments stay.
+// Things are only added (units, slots), never deleted or renamed – own names and assignments stay.
 import { monoMs } from '../util/clock.js';
-import { amsLetter, isStandardUnit, SLOT_KIND_TYPES } from '../core/terms.js';
-import { carriesLargeAms } from '../printers/hotend-slot.js';
+import { amsLetter, isStandardUnit, largeUnitOf, SLOT_KIND_TYPES } from '../core/terms.js';
+import { growUnit } from '../db/slot-place.js';
+import { UNIT_SLOTS_MAX } from '../db/table-numbers.js';
 import { MINUTE_MS } from '../bot/assist-shared.js';
 
 // sync at most once per minute – the printer reports far more often
 const AMS_SYNC_GAP_MS = MINUTE_MS;
 // spacing of the sort values of new units (room for later manual reordering)
 const SORT_STEP = 10;
-// Large AMS: 3H has 9 or more slots, otherwise 3P
-const AMS_3H_MIN_TRAYS = 9;
 
 /**
  * Kind of a reported AMS: HT, large (3H/3P) or normal.
@@ -35,12 +34,12 @@ const unitKind = (unit) => (/extern/i.test(unit.type || '') || /extern|spule am 
 const stdType = (ams) => SLOT_KIND_TYPES[/** @type {keyof typeof SLOT_KIND_TYPES} */ (ams.slot_kind)] ||
   (ams.dry_min !== null && ams.dry_min !== undefined ? 'AMS 2 Pro' : ams.humidity === null && ams.humidity_level === null ? 'AMS Lite' : 'AMS');
 /**
- * Type name for a unit to be created.
+ * Type name for a unit to be created. A large AMS is named by the summary (printer model, else number of slots).
  * @param {Record<string, any>} ams AMS according to the printer
  * @param {'ht'|'big'|'std'} kind kind
  * @returns {string}
  */
-const newAmsType = (ams, kind) => (kind === 'ht' ? 'AMS HT' : kind === 'big' ? (ams.trays.length >= AMS_3H_MIN_TRAYS ? 'AMS 3H' : 'AMS 3P') : stdType(ams));
+const newAmsType = (ams, kind) => (kind === 'ht' ? 'AMS HT' : kind === 'big' ? ams.name : stdType(ams));
 
 /**
  * How many units of each kind does the printer already have in the app?
@@ -55,8 +54,6 @@ function countUnitKinds(units) {
 
 /** at most this many AMS units the detection creates per printer (H2: up to 4 AMS + several AMS HT) */
 const AMS_PER_PRINTER_MAX = 16;
-/** at most this many slots a unit has */
-const AMS_COMPARTMENTS_MAX = 8;
 /**
  * Match printer AMS in order to the app units of the same type (as in the live view).
  * @param {Record<string, any>} summary processed report
@@ -137,12 +134,29 @@ export function createAmsDetection(deps, shared) {
       if (seen[kind] <= have[kind]) continue; // a unit already exists for it (matched in order, as in the live view)
       const type = newAmsType(ams, kind);
       const wanted = kind !== 'std' ? ams.name : `${type} ${ams.slot_kind ? seen.std : amsLetter(ams.id + 1)}`;
-      added.push(insert(uniqueName(wanted), type, kind === 'ht' ? 1 : Math.min(AMS_COMPARTMENTS_MAX, Math.max(1, ams.trays.length))));
+      added.push(insert(uniqueName(wanted), type, kind === 'ht' ? 1 : Math.min(UNIT_SLOTS_MAX, Math.max(1, ams.trays.length))));
     }
     // external spool(s): H2 models have one per nozzle
     const externalCount = (summary.ext || []).length;
-    if (externalCount && !have.ext) added.push(insert(uniqueName('Externe Spule'), 'Extern', externalCount));
+    if (externalCount && !have.ext) added.push(insert(uniqueName('Externe Spule'), 'Extern', Math.min(UNIT_SLOTS_MAX, externalCount)));
     return added;
+  }
+
+  /**
+   * The printer has more slots than the unit: the unit gets them (never fewer). Concerns the external spool (H2: one per nozzle, an old or
+   * hand-made unit has one) and the large AMS (3H has 9, units created up to 27.12.2026 got 8).
+   * @param {Record<string, any>} summary processed report, only units the model can carry
+   * @param {Record<string, any>[]} units the printer's units
+   * @returns {void}
+   */
+  function growUnits(summary, units) {
+    for (const { ams, unit } of amsUnitPairs(summary, units)) {
+      const wanted = Math.min(UNIT_SLOTS_MAX, ams.trays.length);
+      if (ams.big && wanted > unit.slots) growUnit(db, unit, wanted);
+    }
+    const external = units.filter((u) => unitKind(u) === 'ext');
+    const missing = Math.min(UNIT_SLOTS_MAX, (summary.ext || []).length) - external.reduce((sum, u) => sum + u.slots, 0);
+    if (external.length && missing > 0) growUnit(db, external[0], Math.min(UNIT_SLOTS_MAX, external[0].slots + missing));
   }
 
   /**
@@ -156,14 +170,15 @@ export function createAmsDetection(deps, shared) {
     const state = printerState(pid);
     if (monoMs() - (state.lastAmsSync ?? -Infinity) < AMS_SYNC_GAP_MS) return;
     state.lastAmsSync = monoMs();
-    const have = countUnitKinds(unitsOf(pid));
+    const units = unitsOf(pid), have = countUnitKinds(units);
     const uniqueName = createUniqueUnitName(pid);
     let sort = db.prepare('SELECT COALESCE(MAX(sort),0) AS m FROM ams_units').get().m;
     const insertUnit = db.prepare('INSERT INTO ams_units (name, type, slots, sort, printer_id) VALUES (?, ?, ?, ?, ?)');
     const insert = (name, type, slots) => { insertUnit.run(name, type, slots, (sort += SORT_STEP), pid); return name; };
     // a large AMS on a model that cannot carry one belongs to another printer: never create it
-    const large = carriesLargeAms((getRow('printers', pid) || {}).model);
+    const large = largeUnitOf((getRow('printers', pid) || {}).model) !== null;
     const fitting = { ...summary, ams: (summary.ams || []).filter((a) => large || !a.big) };
+    growUnits(fitting, units);
     const added = addMissingAms(fitting, have, insert, uniqueName);
     if (added.length) reportNewAmsUnits(pid, added);
   }

@@ -7,10 +7,14 @@ import { loadScripts, lockSource } from './unit/browser-source.mjs';
 /** Last step of the setup wizard: submit with the box ticked or not. */
 async function wizardFinish(api, checked) {
   let submit;
-  const page = loadScripts(['setup.js', 'status.js'], {
+  const page = loadScripts(['folds.js', 'setup.js', 'status.js'], {
     /** Stand-in of the page: setItem. */
     ROUTES: {}, api, state: {}, location: { origin: 'http://x', hash: '' }, sessionStorage: { setItem() {}, removeItem() {} }, jumpTarget: () => '', demoSeed() {},
     usageQuestionHtml: () => '', featSettingsHtml: () => '', TERMS_UNCHECKED: '', esc: String, feat: () => true, $: () => null,
+    /** Stand-in of the page: the form of the dialog. */
+    formEl: () => ({ dataset: {} }),
+    /** The guided tour (tour.js): the wizard tells it that it is over. */
+    tourOffer() {}, tourAsk() {},
     /** Stand-in of the page: the dialog of the wizard and its close buttons. */
     $$: () => [], formModal: { oncancel: null, querySelector: () => null }, formAfterClose() {}, localStorage: { getItem: () => null, removeItem() {} },
     /** Stand-in of the page: formOpenModal. */
@@ -29,7 +33,7 @@ async function statusToggle(api, updates) {
     /** Stand-in of the page: addEventListener. */
     $: (sel) => (sel === '#st-update-toggle' ? { addEventListener: (_t, fn) => { click = fn; } } : { addEventListener() {} }), $$: () => [],
     /** Stand-in of the page: fail. */
-    fail: (e) => { throw e; }, renderStatus: () => done(),
+    fail: (e) => { throw e; }, statusReload: () => done(),
   });
   vm.runInContext(lockSource(), page);
   page.statusWire();

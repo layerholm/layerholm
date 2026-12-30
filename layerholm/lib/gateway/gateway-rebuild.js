@@ -72,21 +72,21 @@ export function createGatewayRebuild({ log = () => {}, db, dataDir, featOn, getS
   };
   /** Is the gateway ready for operation (feature on, set up)? @returns {NonNullable<ReturnType<typeof gateway>>} */
   function prepareGateway() {
-    if (!featOn('guest_gateway')) throw new RebuildError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('guest_gateway')) throw new RebuildError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
     const p = gateway();
-    if (!p) throw new RebuildError(409, 'Die Gast-Pforte ist nicht eingerichtet (GATEWAY_URL und GATEWAY_KEY_FILE)');
+    if (!p) throw new RebuildError(409, 'Der Gast-Zugang ist nicht eingerichtet (GATEWAY_URL und GATEWAY_KEY_FILE)');
     return p;
   }
   /** Does the gateway respond, and do both speak the same protocol version? Throws otherwise. */
   async function connectionCheck(/** @type {NonNullable<ReturnType<typeof gateway>>} */ p) {
     try { await p.connection.client.events(END_TIME_PAGE); } catch (e) {
-      throw new RebuildError(409, `Die Pforte ist nicht erreichbar oder spricht eine andere Version: ${foreignText(e instanceof Error ? e.message : e)}`);
+      throw new RebuildError(409, `Der Gast-Zugang ist nicht erreichbar oder spricht eine andere Version: ${foreignText(e instanceof Error ? e.message : e)}`);
     }
   }
   /** Process the gateway events first (a pending self-deletion must not be overrun). Throws as 409 if that is not possible. */
   async function eventsBefore(/** @type {NonNullable<ReturnType<typeof gateway>>} */ p) {
     try { await p.collector.once({ wait: true }); } catch (e) {
-      throw new RebuildError(409, `Die Ereignisse der Pforte ließen sich nicht abholen: ${foreignText(e instanceof Error ? e.message : e)}`);
+      throw new RebuildError(409, `Die Ereignisse des Gast-Zugangs ließen sich nicht abholen: ${foreignText(e instanceof Error ? e.message : e)}`);
     }
   }
   /** Gateway deletion period for completed wishes in days (setting, otherwise default). @returns {number} */
@@ -122,7 +122,7 @@ export function createGatewayRebuild({ log = () => {}, db, dataDir, featOn, getS
   /** Reserve: the rebuild runs at the next pickup (only if the switch is on). */
   function reserve(/** @type {string} */ reason) {
     try { fs.writeFileSync(markerFile, JSON.stringify({ reason,
-      am: new Date(nowMs()).toISOString() })); } catch (e) { log(`Gast-Pforte: Neuaufbau nicht vorgemerkt (${/** @type {Error} */ (e).message})`); }
+      am: new Date(nowMs()).toISOString() })); } catch (e) { log(`Gast-Zugang: Neuaufbau nicht vorgemerkt (${/** @type {Error} */ (e).message})`); }
   }
   /**
     * Run the rebuild (by hand or reserved).
@@ -136,7 +136,7 @@ export function createGatewayRebuild({ log = () => {}, db, dataDir, featOn, getS
       const b = await turn(() => run(opt.reason || 'von Hand'));
       settingRawSet(db, REPORT_KEY, JSON.stringify(b));
       fs.rmSync(markerFile, { force: true });
-      log(`Gast-Pforte: neu aufgebaut (${b.accounts.created} ${plural(b.accounts.created, 'Konto', 'Konten')}, ${b.invitations.restored} ${plural(b.invitations.restored,
+      log(`Gast-Zugang: neu aufgebaut (${b.accounts.created} ${plural(b.accounts.created, 'Konto', 'Konten')}, ${b.invitations.restored} ${plural(b.invitations.restored,
           'Einladung', 'Einladungen')}, `
         + `${b.wishes.sent_back} ${plural(b.wishes.sent_back, 'Wunsch', 'Wünsche')} zurück, ${b.deviations.length} ${plural(b.deviations.length, 'Abweichung', 'Abweichungen')})`);
       return b;
@@ -148,13 +148,13 @@ export function createGatewayRebuild({ log = () => {}, db, dataDir, featOn, getS
     if (nowMs() - lastAttempt < REPETITION_MS) return;
     lastAttempt = nowMs();
     try { await runRebuild({ reason: String(reserved()?.reason || 'reserved') }); lastAttempt = 0; } catch (e) {
-      log(`Gast-Pforte: Neuaufbau nicht abgeschlossen (${foreignText(e instanceof Error ? e.message : e)}). Nächster Versuch in fünf Minuten`);
+      log(`Gast-Zugang: Neuaufbau nicht abgeschlossen (${foreignText(e instanceof Error ? e.message : e)}). Nächster Versuch in fünf Minuten`);
     }
   }
   /** The gateway reports a different or restored database: reserve a rebuild (the first report after a fresh install of the app only stores the ID). */
   function newDatabase(/** @type {{ dbId: string|null, rolledBack: boolean }} */ info) {
     const old = read(DB_ID_KEY);
-    if (info.rolledBack || (old && info.dbId && old !== info.dbId)) reserve(info.rolledBack ? 'Pforte zurückgespielt' : 'Pforte neu aufgebaut');
+    if (info.rolledBack || (old && info.dbId && old !== info.dbId)) reserve(info.rolledBack ? 'Gast-Zugang zurückgespielt' : 'Gast-Zugang neu aufgebaut');
     if (info.dbId && info.dbId !== old) { try { settingRawSet(db, DB_ID_KEY, JSON.stringify(info.dbId)); } catch { /* disk full: next time */ } }
   }
   /** State for the UI: running, reserved, last report. @returns {Record<string, any>} */
@@ -169,7 +169,7 @@ export function createGatewayRebuild({ log = () => {}, db, dataDir, featOn, getS
     /** Routes gateway/rebuild (admin only; function "guest_gateway"). */
     async handle(req, res, parts) {
       if (parts[1] !== 'rebuild' || parts.length !== 2 || !HttpError || !send || !readBody) return false;
-      if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+      if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
       if (req.method === 'GET') { send(res, 200, statusOut()); return true; }
       if (req.method !== 'POST') return false;
       if ((await readBody(req))?.confirmed !== true) throw new HttpError(400, 'Neuaufbau bestätigen');

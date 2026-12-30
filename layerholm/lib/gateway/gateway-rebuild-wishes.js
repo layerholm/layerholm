@@ -41,7 +41,7 @@ function connectionRemember(c, r, w) {
  * @returns {string|null} reason or null
  */
 export function answerError(c, r) {
-  if (typeof r.ref !== 'string' || !REF_FORM.test(r.ref)) return 'Nummer der Pforte ungültig';
+  if (typeof r.ref !== 'string' || !REF_FORM.test(r.ref)) return 'Nummer des Gast-Zugangs ungültig';
   for (const k of ['rev', 'guest_messages_until']) if (!Number.isSafeInteger(r[k]) || r[k] < 0 || r[k] > (k === 'rev' ? NUMBER_MAX : MESSAGE_MAX)) return `Feld ${k} ungültig`;
   return c.db.prepare('SELECT 1 FROM wishes WHERE gateway_ref = ? AND id <> ?').get(r.ref, r.app_id) ? 'Nummer gehört schon zu einem anderen Wunsch' : null;
 }
@@ -85,7 +85,7 @@ async function packageSend(c, pkg, b) {
   for (const x of a.rejected) b.deviations.push(`Wunsch Nr. ${String(x.app_id)} nicht übertragen: ${String(x.reason)}`);
   return a.result.flatMap((/** @type {Record<string, any>} */ r) => {
     const w = toId.get(r.app_id), reason = w ? answerError(c, r) : 'Wunsch war nicht im Paket';
-    if (!w || reason) { b.deviations.push(`Antwort der Pforte zu Wunsch Nr. ${String(r.app_id)} nicht übernommen: ${String(reason)}`); return []; }
+    if (!w || reason) { b.deviations.push(`Antwort des Gast-Zugangs zu Wunsch Nr. ${String(r.app_id)} nicht übernommen: ${String(reason)}`); return []; }
     connectionRemember(c, /** @type {any} */ (r), w);
     return [{ app_id: r.app_id, ref: r.ref, state: w.payload.state, workshopUntil: w.msgUntil }];
   });

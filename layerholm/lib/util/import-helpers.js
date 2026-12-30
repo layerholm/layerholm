@@ -3,6 +3,7 @@ import { hostPrivate } from '../power/power-scan.js';
 import { varietyWhere } from '../inventory/varieties.js';
 import { isSlotPlaceName } from '../db/slot-place.js';
 import { plainText } from './importer.js';
+import { ensureKind } from '../inventory/own-kinds.js';
 import { round2, DEFAULT_SPOOL_G } from './util.js';
 import { SECONDS_PER_HOUR } from './time-units.js';
 import { TEXT_SHORT_MAX, TEXT_LONG_MAX } from '../http/text-limits.js';
@@ -12,7 +13,7 @@ import { cutText } from '../../shared/cut-text.js';
 const CENTS = 100;
 
 /**
- * A text as the import stores it (no formula start, cut to the limit). The export writes what is stored, so both sides of a comparison go through this.
+ * A text as the import stores it (no guard quote, cut to the limit). The export writes what is stored, so both sides of a comparison go through this.
  * @param {unknown} v
  * @param {number} [max]
  * @returns {string}
@@ -92,15 +93,17 @@ export function createSortEnsurer(db) {
  * Create spools (storage locations that do not exist yet, and varieties from the temperatures along with them) – all or nothing.
  * @param {import('../core/types.js').Db} db
  * @param {<T>(fn: () => T) => T} transaction
- * @returns {(spools: Record<string, any>[], newSorts?: number[], newLocations?: { id: number, name: string }[]) => number[]} creates the spools; newSorts and
- *   newLocations receive what had to be created; returns the IDs of the spools
+ * @returns {(spools: Record<string, any>[], newSorts?: number[], newLocations?: { id: number, name: string }[],
+ *   newKinds?: { id: number, name: string }[]) => number[]} creates the spools; newSorts, newLocations and newKinds receive what had to be created;
+ *   returns the IDs of the spools
  */
 export function createSpoolInserter(db, transaction) {
   const ensureSort = createSortEnsurer(db);
   const insertLocation = db.prepare('INSERT INTO locations (name, sort) SELECT ?1, 999 WHERE NOT EXISTS (SELECT 1 FROM locations WHERE namekey(name) = namekey(?1))');
   const insert = db.prepare(`INSERT INTO spools (manufacturer, material, color, color_hex, weight_g, remaining_g, price, list_price, purchase_date, shop, location, status,
-    notes, opened_at, emptied_at, dried_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  return (spools, newSorts = [], newLocations = []) => {
+    notes, opened_at, emptied_at, dried_at, custom_kind, is_sample)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  return (spools, newSorts = [], newLocations = [], newKinds = []) => {
     const ids = [];
     transaction(() => {
       for (const s of spools) {
@@ -108,7 +111,7 @@ export function createSpoolInserter(db, transaction) {
         if (made?.changes) newLocations.push({ id: Number(made.lastInsertRowid), name: s.location });
         ensureSort(s, newSorts);
         ids.push(Number(insert.run(s.manufacturer, s.material, s.color, s.color_hex, s.weight_g, s.remaining_g, s.price, s.list_price, s.purchase_date, s.shop,
-          s.location, s.status, s.notes, s.opened_at, s.emptied_at, s.dried_at).lastInsertRowid));
+          s.location, s.status, s.notes, s.opened_at, s.emptied_at, s.dried_at, ensureKind(db, s.own_kind, newKinds), s.is_sample ? 1 : 0).lastInsertRowid));
       }
     });
     return ids;

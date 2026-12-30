@@ -41,8 +41,8 @@ test('texts name the tab and the button as they are labelled', () => {
 });
 
 test('the help page offers the quick start above the frequent questions, once', () => {
-  const page = loadScripts(['help.js'], {
-    HELP_DATA: { topics: [], faq: [] }, MORE_GROUPS: [], ROUTES: {}, document: { getElementById: () => null },
+  const page = loadScripts(['search-words.js', 'help.js'], {
+    HELP_DATA: { topics: [], faq: [] }, MORE_GROUPS: [], MORE_PDFS: [['schnellstart.pdf', '', 'Schnellstart', '']], ROUTES: {}, document: { getElementById: () => null },
     terms: (t) => t, termsTab: () => 'AMS', termsName: () => 'AMS', feat: () => false, esc: (t) => t,
   });
   const html = page.helpOverviewHtml({ topicId: '', categories: [] });
@@ -239,7 +239,7 @@ test('Hinweis: steht im Anmelde- und im Einrichtungsformular, nennt Folgen und d
 // source guard: the link target stands in the data of the help page; M3: other brands lead to the printer settings, not to the API keys
 test('the question about printers of other brands opens the printer settings', () => {
   const entry = read('public/help-faq-1.js').split("'Geht das auch mit Druckern anderer Hersteller?'")[1].split("\n    ['")[0];
-  assert.match(entry, /'#settings\?g=printer'\],/);
+  assert.match(entry, /'#settings\?g=printer&f=prn-add'\],/);
 });
 
 // source guard: help texts quote a window title; both sides are texts
@@ -251,10 +251,20 @@ test('the answer about the setup wizard names step 4 by its window title', () =>
 
 // source guard: the hint on the calibration page points to buttons; both sides are texts
 test('the hint on the calibration page names buttons that exist', () => {
-  const hint = /Eintragen [\s\S]*?<\/p>/.exec(read('public/calibration.js'))[0];
-  const buttons = read('public/stock-list.js') + read('public/spool-card.js');
+  /** Source without the drawn icons in front of a label: the words are what has to match. */
+  const words = (file) => read(file).replace(/(\$\{\s*iconHtml\('[a-z-]+'\)\}|' \+ iconHtml\('[a-z-]+'\) \+ ')\s*/g, '');
+  const hint = /Eintragen [\s\S]*?<\/p>/.exec(words('public/calibration.js'))[0];
+  const buttons = words('public/stock-list.js') + words('public/spool-card.js');
   const names = [...hint.matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
   assert.equal(names.length, 2);
   for (const name of names) assert.ok(buttons.includes(`>${name}</button>`), name);
   assert.doesNotMatch(hint, /✎/);
+});
+
+test('"Zur Seite" and the page tiles of the search never lead back to the help itself', () => {
+  const help = loadHelp(FILES);
+  const goes = [...help.faq.map((f) => [f[1], f[4]]), ...help.topics.map((t) => [t.title, t.go])];
+  assert.deepEqual(goes.filter(([, go]) => /^#(help|more)(\?|$)/.test(go || '')).map(([title]) => title), []);
+  // source guard: the page list of the search needs the whole browser to run; help-links-edge-test.mjs clicks its results
+  assert.match(read('public/help.js'), /p\[0\] !== '#help'/);
 });

@@ -48,3 +48,8 @@ test('j13 counter-proof: stale names, old routes and unknown options are found',
     '5: tools/check.mjs knows no option --bericht',
   ]);
 });
+
+test('j13: a name that only a comment behind code still mentions does not count', () => {
+  const root = fake({ 'layerholm/lib/core.js': 'export const keys = 1; /* was goneName */\n', 'docs/checklists.md': '`keys` `goneName`\n' });
+  assert.deepEqual(checkDocNames(root), ['docs/checklists.md:1: "goneName" in `goneName` is no name in the code']);
+});

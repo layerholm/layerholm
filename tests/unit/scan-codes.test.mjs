@@ -8,7 +8,7 @@ import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { source, loadScripts, cut } from './browser-source.mjs';
-import { labelSvg, createPartLabels } from '../../layerholm/lib/labels/spool-labels.js';
+import { labelSvg, createPartLabels, printerLabelSvg } from '../../layerholm/lib/labels/spool-labels.js';
 import { createLabelSheet } from '../../layerholm/lib/labels/label-sheet.js';
 import { createCompartmentLabels } from '../../layerholm/lib/labels/compartment-labels.js';
 import { capParts } from '../../layerholm/lib/library/lid-geometry.js';
@@ -16,6 +16,7 @@ import { previewSvg } from '../../layerholm/lib/labels/preview-svg.js';
 import { parseQrLink, qrLink, qrLinkScript } from '../../layerholm/lib/util/qr-link.js';
 import { redirectQrCode } from '../../layerholm/lib/http/public-pages.js';
 import { createNfc } from '../../layerholm/lib/labels/nfc.js';
+import { slipPrintHtml } from '../../layerholm/lib/billing/job-slip-print.js';
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
 const BASE = 'HTTP://LAGER.LOCAL:3000';
@@ -140,9 +141,17 @@ function printedLabels() {
     ['Fachschild', 'F:1-03', shelfPreview(db, '1-03')],
     ['Fachschild mit Buchstaben', 'F:E-12', shelfPreview(db, 'E-12')],
     ['QR-Deckel', 'R:1', lidPreview(db, 1)],
+    ['Drucker-Aufkleber', 'G:2', printerLabelSvg({ id: 2, name: 'Werkstatt', model: 'P1S' }, BASE)],
     ['QR-Deckel dreistellig', 'R:901', previewSvg(capParts({ url: qrLink(BASE, 'R', 901), text: '901' }), { round: true })],
   ];
+  made.push(['Auftragszettel', 'J:7', slipCode(7)]);
   return made.map(([name, means, svg]) => [name, means, readLabel(svg)]);
+}
+
+/** The code on the printed job slip of a project. @param {number} id @returns {string} its SVG */
+function slipCode(id) {
+  const view = { project: { id, name: 'Auftrag', due_date: null }, parts: [], stock: [], steps: [], shipping: { carrier: null, shipped_on: null } };
+  return slipPrintHtml([view], BASE).match(/<svg[\s\S]*?<\/svg>/)[0];
 }
 
 const LABELS = printedLabels();
@@ -153,7 +162,7 @@ const OLD = [['alt Deckel', 'R:1', 'HTTP://LAGER.LOCAL:3000/R/1'], ['alt Fach', 
   // small-part labels printed up to 21.12.2026 carry the old page name, on the label sheet in capital letters
   ['alt Kleinteil', 'P:5', 'HTTP://LAGER.LOCAL:3000/#KLEINTEILE?ID=5'], ['alt Kleinteil auf Chip', 'P:5', 'http://lager.local:3000/#kleinteile?id=5']];
 const ALL = [...LABELS, ...OLD];
-const PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=' };
+const PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=', G: 'printer?t=live&p=', J: 'slip?id=' };
 /** "R:1" → parts. @param {string} means @returns {{ kind: string, value: string }} */
 const expected = (means) => ({ kind: means.split(':')[0], value: means.split(':')[1] });
 
@@ -296,6 +305,7 @@ test('Server: Kamera-Aufruf wird weitergeleitet, die Pforte für Chips findet da
       assert.deepEqual([chip.kind, chip.label, chip.hash], ['part', 'Kleinteil Schrauben M3', '#small-parts?id=5'], name);
       continue;
     }
+    if (kind === 'J') { assert.equal(url.pathname + url.hash, '/#slip?id=7', name); continue; } // the app itself answers, the page reads the address
     assert.ok(redirectQrCode(/** @type {any} */ (res), url), name);
     assert.ok(res.location.startsWith(`/#${PAGES[kind]}`), `${name}: ${res.location}`);
     if (kind === 'F') assert.equal(nfc.resolve({ url: text }).kind, 'loc', name);
@@ -318,11 +328,12 @@ test('jeder Ort, der einen Code erzeugt, ist hier erfasst', () => {
   const files = fs.readdirSync(path.join(APP, 'lib'), { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.js'));
   /** Files of lib that match. @param {RegExp} pattern */
   const using = (pattern) => files.filter((f) => pattern.test(fs.readFileSync(path.join(APP, 'lib', f), 'utf8'))).sort();
-  assert.deepEqual(using(/\bqr(Matrix|Link)\(/), ['auth/auth.js', 'core/ui-texts.js', 'inventory/own-clip.js', 'inventory/own-clips.js', 'inventory/slot-holder.js',
-    'labels/compartment-labels.js', 'labels/label-sheet.js', 'labels/spool-labels.js', 'library/lid-geometry.js', 'library/lid.js', 'util/qr-link.js', 'util/qr.js']);
+  assert.deepEqual(using(/\bqr(Matrix|Link)\(/), ['auth/auth.js', 'billing/job-slip-print.js', 'core/ui-texts.js', 'inventory/own-clip.js', 'inventory/own-clips.js',
+    'inventory/slot-holder.js', 'labels/compartment-labels.js',
+    'labels/label-sheet.js','labels/spool-labels.js', 'library/lid-geometry.js', 'library/lid.js', 'util/qr-link.js', 'util/qr.js']);
   const letters = files.flatMap((f) => [...fs.readFileSync(path.join(APP, 'lib', f), 'utf8').matchAll(/(?:qrLink\([\w.]+, '|base\}\/|qrBase\(req\)\}\/)([A-Z#][\w-]*)/g)])
     .map((m) => m[1]);
-  assert.deepEqual([...new Set(letters)].sort(), ['#small-parts', 'D', 'F', 'R', 'S', 'T']);
+  assert.deepEqual([...new Set(letters)].sort(), ['#slip', '#small-parts', 'D', 'F', 'G', 'R', 'S', 'T']);
   const scan = browser(['scan.js'], { window: {} });
   assert.deepEqual(Object.keys(vm.runInContext('SCAN_PAGES', scan)).sort(), Object.keys(PAGES).sort());
 });

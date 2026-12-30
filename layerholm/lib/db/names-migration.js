@@ -288,7 +288,7 @@ export function tableBoth(db, old, now, aside) {
   aside.push({ table: old, rows, to, at });
   console.log(`WARNUNG: Alte Tabelle „${old}“ hat ${rows} ${plural(rows, 'Zeile, die', 'Zeilen, die')} in „${now}“ ${plural(rows,
       'fehlt. Sie liegt', 'fehlen. Sie liegt')} jetzt als „${to}“ beiseite und geht nicht verloren. `
-    + 'Prüfe den Inhalt (Mehr › Status zeigt den Hinweis), übernimm, was du brauchst, und lösche die Tabelle danach: node lib/db/names-rollback.js --drop-aside. '
+    + 'Prüfe den Inhalt (Mehr › Status & Updates zeigt den Hinweis), übernimm, was du brauchst, und lösche die Tabelle danach: node lib/db/names-rollback.js --drop-aside. '
     + `Sonst löscht die App sie nach ${BEFORE_DAYS} Tagen von selbst.`);
 }
 /** Length of YYYY-MM-DD */

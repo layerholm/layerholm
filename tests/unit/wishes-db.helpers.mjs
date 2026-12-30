@@ -20,7 +20,7 @@ export function wishDatabase() {
     CREATE TABLE wish_messages (id INTEGER PRIMARY KEY, wish_id INTEGER, sender TEXT, text TEXT, created_at TEXT);
     CREATE TABLE planned_prints (id INTEGER PRIMARY KEY, wish_id INTEGER, qty INTEGER DEFAULT 1, done INTEGER DEFAULT 0, wish_part_id INTEGER);
     CREATE TABLE wish_parts (id INTEGER PRIMARY KEY AUTOINCREMENT, wish_id INTEGER NOT NULL, qty INTEGER NOT NULL DEFAULT 1, material TEXT, color TEXT, color_hex TEXT,
-      done_qty INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, reprint INTEGER NOT NULL DEFAULT 0);
+      done_qty INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0, reprint INTEGER NOT NULL DEFAULT 0, given_up INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE spools (id INTEGER PRIMARY KEY, material TEXT, color TEXT, color_hex TEXT, status TEXT, is_sample INTEGER DEFAULT 0);
     INSERT INTO users VALUES (7, 'Anna', 'guest');`);
   createGatewayWishes({ db, gateway: noGateway, notify: nothing, log: nothing }).onDeleted('zzzzzzzzzzzz');

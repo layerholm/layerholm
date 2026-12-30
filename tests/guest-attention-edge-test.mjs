@@ -76,7 +76,8 @@ async function appPages(page, edge, tag, width) {
   await edgeCookie(edge, call.jar.a, app.H);
   for (const [route, ready, says, name] of [
     ['#wishes', "document.querySelector('.wish-card')", /Anna hat zurückgezogen[\s\S]*|schlägt einen Termin vor/, 'wishes'],
-    ['#glance', "document.body.innerText.includes('Neu für dich')", /Neu für dich: 2/, 'glance'],
+    ['#glance', "document.body.innerText.includes('„Lampenschirm“')",
+      /„Lampenschirm“[^\n]*neue Nachricht[\s\S]*„Klammer“[^\n]*Abholtermin/, 'glance'],
     ['#projects', "document.querySelector('[data-pj]')", /Gast hat zurückgezogen/, 'projects']]) {
     ok(await page.open(route, ready), `${tag}: ${name} opens`);
     ok(says.test(await text(page)), `${tag}: ${name} says ${says}`);

@@ -148,6 +148,17 @@ try {
   const of = await call('POST', 'mail/receipt', { project_id: pj.id, to: 'neu@example.org', subject: 'Angebot', text: 'Hallo', html: '<p>A</p>', label: 'Angebot', format: 'pdf' });
   ok(of.status === 200 && /^Angebot_.*\.pdf$/.test(of.body.attachments[0]), `Angebot mit PDF (${of.body.attachments})`);
   }
+  // the workshop cannot send an invoice to the address of another customer by naming that customer's project (sec21b 3)
+  const second = (await call('POST', 'customers', { name: 'Zweite GmbH', email: 'zweite@example.org' })).body;
+  const otherProject = (await call('POST', 'projects', { name: 'Fremd' })).body;
+  await call('PUT', `projects/${otherProject.id}`, { name: 'Fremd', customer_id: second.id });
+  const mails0 = mails.length;
+  const wrong = { invoice_id: Number(invId), project_id: otherProject.id, to: 'zweite@example.org', subject: 'R', text: 'x', format: 'none' };
+  const foreign = await call('POST', 'mail/receipt', wrong, 'w');
+  ok(foreign.status === 403 && mails.length === mails0, `Werkstatt: Rechnung an die Adresse eines anderen Kunden abgelehnt (${foreign.status})`);
+  const admin = await call('POST', 'mail/receipt', { invoice_id: Number(invId), to: 'neu@example.org', subject: 'R', text: 'x', format: 'none' });
+  ok(admin.status === 200 && JSON.stringify((await call('GET', 'log?limit=20')).body).includes('an neu@example.org (nicht die gespeicherte Adresse des Kunden)'),
+    'Admin: fremde Adresse geht, das Protokoll nennt die Abweichung');
   ok((await call('POST', 'mail/receipt', { to: 'nix', text: 'x' })).status === 400, 'ungültige Adresse abgelehnt');
   const prot = (await call('GET', 'log?limit=50')).body;
   ok(/an kunde@example\.org \(Anhang: [^"]+\.xml\)/.test(JSON.stringify(prot)), 'Versand steht mit Empfänger und XRechnung-Anhang im Protokoll');

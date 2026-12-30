@@ -7,11 +7,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { tempDir } from '../../tools/temp-run.mjs';
-import { createUpdateHelper, runState, helperWay, helperHint, HELPER_REASONS, REACTION_MS, RUN_MS } from '../../layerholm/lib/core/update-helper.js';
+import { createUpdateHelper, runState, helperWay, helperHint, followSetup, HELPER_REASONS, REACTION_MS, RUN_MS } from '../../layerholm/lib/core/update-helper.js';
 import { createUpdatePrompt, linuxCommand } from '../../layerholm/lib/core/update-prompt.js';
 import { releaseRead } from '../../layerholm/lib/core/update-release.js';
 import { allowed } from '../../layerholm/lib/auth/auth.js';
-import { isOn } from '../../layerholm/lib/core/features.js';
+import { isOn, uiWithFeature } from '../../layerholm/lib/core/features.js';
 
 const REPO = 'https://github.com/layerholm/layerholm';
 const RELEASE = { tag: 'v2026.12.24', signed: true, package: true, sha256: 'ab'.repeat(32) };
@@ -107,6 +107,10 @@ test('Stand des Laufs: ein früherer Lauf gilt nicht als Antwort, Unterbrechung 
   const of = (status, o = {}) => runState({ status, request: req, pending: false, now: at + 1000, ...o });
   assert.equal(of(s('running'))?.state, 'running');
   assert.equal(of(s('running'), { now: at + RUN_MS + 1000 })?.code, 'interrupted');
+  // the computer started again in the middle of the run
+  assert.equal(of(s('running'), { booted: at + 500 })?.code, 'interrupted');
+  assert.equal(of(s('running'), { booted: at - 500 })?.state, 'running');
+  assert.equal(of(s('ok'), { booted: at + 500 })?.state, 'ok', 'a finished run stays what it was');
   assert.equal(of(s('ok'))?.state, 'ok');
   assert.equal(of(s('failed', { code: 'signature' }))?.reason, HELPER_REASONS.signature);
   assert.equal(of(s('failed', { code: 'unknown-code' }))?.reason, HELPER_REASONS.internal);
@@ -217,6 +221,73 @@ test('Ergebnis eines Laufs zeigt das Fenster je Konto einmal', () => {
   assert.equal(prompt.view(1).run_show, true, 'ein neuer Lauf wieder');
 });
 
+/**
+ * A Windows installation as the setup leaves it, with a stand-in for the scheduled task.
+ * @param {{ helper?: boolean, on?: boolean, refuse?: boolean, uptime?: () => number }} [opt]
+ */
+function windows({ helper = true, on = true, refuse = false, uptime = () => 1e6 } = {}) {
+  const root = tempDir('lh-uw-');
+  const [data, state, appDir] = ['data', 'update-state', 'app'].map((n) => path.join(root, n));
+  for (const d of [data, state, appDir]) fs.mkdirSync(d);
+  fs.writeFileSync(path.join(root, 'layerholm-service.exe'), '');
+  if (helper) fs.writeFileSync(path.join(state, 'helper.json'), '{"protocol":1,"key":true}\n');
+  const box = { saved: null, logged: [], now: NOW, on, printing: false, tasks: 0 };
+  /** A backup that works. */
+  const backup = async () => {};
+  /** The scheduled task: the request must be there already. */
+  const startTask = async () => { box.tasks += 1; assert.ok(fs.existsSync(path.join(data, 'update-request'))); if (refuse) throw new Error('Zugriff verweigert'); };
+  const app = createUpdateHelper({ dataDir: data, appDir, backup, startTask, uptime, ...fakes(box, 'windows') });
+  return { app, data, state, box };
+}
+const WINDOWS_RELEASE = { ...RELEASE, signed: false, setup: `${REPO}/releases/download/v2026.12.24/Layerholm-Setup.exe`, setup_signed: true };
+
+test('Windows: der Auftrag startet die Aufgabe; ohne signiertes Setup oder ohne Aufgabe bleibt nichts liegen', async () => {
+  const w = windows();
+  assert.equal(w.app.setup(), 'ready');
+  assert.equal((await start(w, { release: WINDOWS_RELEASE })).system, 'windows');
+  assert.deepEqual([w.box.tasks, fs.readFileSync(request(w), 'utf8')], [1, 'v2026.12.24\n']);
+  const unsigned = windows();
+  await assert.rejects(() => start(unsigned), /fehlt die Signatur/, 'signiertes Linux-Paket reicht nicht');
+  const refusing = windows({ refuse: true });
+  await assert.rejects(() => start(refusing, { release: WINDOWS_RELEASE }), (e) => e.status === 409 && /Setup noch einmal/.test(e.message));
+  assert.deepEqual([unsigned.box.tasks, fs.readdirSync(unsigned.data), fs.readdirSync(refusing.data), refusing.box.saved], [0, [], [], null]);
+  await assert.rejects(() => start(make({ kind: 'linux' }), { release: WINDOWS_RELEASE }), /fehlt die Signatur/, 'signiertes Setup reicht unter Linux nicht');
+});
+
+test('Windows: Neustart mitten im Update zählt sofort als unterbrochen', () => {
+  for (const [seconds, state] of /** @type {const} */ ([[60, 'failed'], [600, 'running']])) {
+    const w = windows({ uptime: () => seconds });
+    fs.writeFileSync(path.join(w.state, 'status.json'), JSON.stringify({ state: 'running', step: 'install', tag: RELEASE.tag, started: NOW / 1000 - 300 }));
+    assert.equal(w.app.run()?.state, state, `Rechner läuft seit ${seconds} s, Update begann vor 300 s`);
+  }
+});
+
+test('Windows: Stand, Frage des Helfers, Fenster und Hinweis', () => {
+  const w = windows();
+  fs.writeFileSync(path.join(w.state, 'status.json'), JSON.stringify({ state: 'failed', code: 'blocked', tag: RELEASE.tag, started: NOW / 1000, finished: NOW / 1000 }));
+  assert.deepEqual([w.app.run()?.code, w.app.run()?.system, w.app.run()?.reason], ['blocked', 'windows', HELPER_REASONS.blocked]);
+  fs.writeFileSync(path.join(w.state, 'ask-nonce'), 'ab'.repeat(16));
+  assert.deepEqual(w.app.ready('ab'.repeat(16)), { printing: false });
+  /** What the window gets. */
+  const way = (x, release = WINDOWS_RELEASE) => helperWay(x.app, REPO)({ ...INFO, kind: 'windows', command: '' }, release);
+  assert.equal(way(w).mode, 'helper');
+  assert.equal(way(w, RELEASE).mode, 'manual', 'Setup nicht signiert');
+  assert.deepEqual([way(windows({ helper: false })).helper, way(windows({ helper: false })).helper_command], ['no_helper', '']);
+  assert.equal(way(windows({ on: false })).helper, 'off');
+  assert.deepEqual(helperHint(windows({ helper: false }).app, REPO, WINDOWS_RELEASE, undefined, true), { state: 'no_helper', command: '', system: 'windows' });
+});
+
+test('Release: das Setup gilt nur mit seinen beiden eigenen Dateien als signiert', () => {
+  /** One file of a release. */
+  const file = (name) => ({ name, browser_download_url: `${REPO}/releases/download/v2026.12.24/${name}` });
+  /** Does the setup count as signed? */
+  const read = (...names) => releaseRead({ tag_name: 'v2026.12.24', assets: names.map(file) }, REPO)?.setup_signed;
+  assert.equal(read('Layerholm-Setup.exe', 'layerholm-setup.txt', 'layerholm-setup.txt.sig'), true);
+  assert.equal(read('Layerholm-Setup.exe', 'layerholm-setup.txt'), false);
+  assert.equal(read('Layerholm-Setup.exe', 'layerholm-release.txt', 'layerholm-release.txt.sig'), false);
+  assert.equal(read('Other-Setup.exe', 'layerholm-setup.txt', 'layerholm-setup.txt.sig'), false);
+});
+
 // source guard: contract between producer and reader. Every code and step is collected from the shell script of the helper and has to have a text in app and page
 test('jeder Fehlercode des Helfers hat einen deutschen Satz, und jeder Schritt hat Worte im Fenster', () => {
   const script = fs.readFileSync(new URL('../../layerholm/helper/update-helper.sh', import.meta.url), 'utf8');
@@ -230,4 +301,38 @@ test('jeder Fehlercode des Helfers hat einen deutschen Satz, und jeder Schritt h
   const steps = new Set([...script.matchAll(/^\s*step ([a-z]+)$/gm)].map((m) => m[1]));
   assert.ok(steps.size >= 5);
   for (const step of steps) assert.match(browser.slice(browser.indexOf('const UPD_STEP_WORDS')), new RegExp(`\\b${step}:`), step);
+});
+
+/** An app installed with the Windows setup: `begin(mark)` starts it after a setup that wrote this mark, `app.on` is the feature. */
+function windowsApp() {
+  const root = tempDir('lh-uc-'), data = path.join(root, 'data'), state = path.join(root, 'update-state');
+  for (const dir of [data, state, path.join(root, 'app')]) fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(root, 'layerholm-service.exe'), '');
+  const app = { taken: '', on: false };
+  const clock = { now: NOW };
+  const helper = createUpdateHelper({ dataDir: data, appDir: path.join(root, 'app'), ...fakes(clock, 'windows'),
+    /** Not used here. */
+    backup: async () => {} });
+  /** Start of the app after a setup that wrote this mark. @param {unknown} chosen @returns {boolean} */
+  function begin(chosen) {
+    fs.writeFileSync(path.join(state, 'helper.json'), JSON.stringify({ protocol: 1, key: true, chosen }));
+    return followSetup(helper, { taken: () => app.taken,
+      /** Remember the mark. @param {string} mark */
+      take: (mark) => { app.taken = mark; },
+      /** The feature is on. */
+      switchOn: () => { app.on = true; } });
+  }
+  return { app, begin };
+}
+
+test('Windows setup: the tick switches the feature on once; switched off later it stays off until the helper is chosen anew', () => {
+  const { app, begin } = windowsApp();
+  assert.equal(begin(undefined) || begin('nonsense'), false, 'no or a damaged mark switches nothing');
+  assert.equal(begin('a'.repeat(32)) && app.on, true);
+  app.on = false;
+  assert.equal(begin('a'.repeat(32)) || app.on, false, 'the same choice after an update: stays off');
+  assert.equal(begin('b'.repeat(32)) && app.on, true, 'chosen anew');
+  assert.deepEqual(uiWithFeature({ theme: 'dark', features: { nfc: false } }, 'self_update'), { theme: 'dark', features: { nfc: false, self_update: true } }, 'the rest stays');
+  assert.ok(isOn({ ui: uiWithFeature(null, 'self_update') }, 'self_update'), 'also on a new installation');
+  assert.equal(make({ on: false }).app.choice(), '', 'Linux: nothing to follow');
 });

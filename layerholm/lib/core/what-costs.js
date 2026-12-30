@@ -3,14 +3,17 @@
 // from the slicer file (existing readers lib/util/zip3mf.js and lib/printing/gcode-meta.js), from the prints of the project or from the
 // input. Power and wear are taken by the app from the printer; if nothing is entered there, presets per model apply.
 //   GET  what-costs/options   printers, materials in stock, presets (electricity price, failed print surcharge, hourly rate)
-//   POST what-costs           { grams, seconds, printer_id?, spool_id?, material?, project_id?, power, failed_prints, work_min?, rounding }
+//   POST what-costs           { grams, seconds, printer_id?, spool_id?, material?, project_id?, power, failed_prints, work_min?, rounding,
+//                              form? = the filled-in cost calculator: its prices, rates and small parts count, so both show the same sum }
 //   POST what-costs/file?name slicer file (3MF, G-code, binary G-code) as raw data → { grams, seconds, material }
 // At the top the pure calculation functions (without database, unit test tests/unit/what-costs.test.mjs).
+import { activePrinters, withoutEmpty } from '../printers/empty-record.js';
 import fs from 'node:fs';
-import { round2, NORMAL_SPOOL_SQL } from '../util/util.js';
+import { round2, NORMAL_SPOOL_SQL, groupThousands } from '../util/util.js';
 import { strictNumber } from './input-values.js';
 import { parse3mf } from '../util/zip3mf.js';
 import { parseGcode, isBgcode, bgcodeToText, GCODE_HEAD_BYTES, GCODE_END_BYTES } from '../printing/gcode-meta.js';
+import { createTariff } from '../power/tariff.js';
 import { readRawLimited, MB } from '../http/routes-helper.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -98,7 +101,29 @@ export function roundFriendly(sum, rounding) {
 }
 
 /** Amount as text with a comma: 4 → „4 €“, 3,5 → „3,50 €“. @param {number} amount @returns {string} */
-export const euroText = (amount) => `${Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace('.', ',')} €`;
+export const euroText = (amount) => `${groupThousands(Number.isInteger(amount) ? String(amount) : amount.toFixed(2).replace('.', ','))} €`;
+
+/** @typedef {{ material: number|null, power: number, wear: number, consumables: number, small_parts: number }} CalculatorParts */
+/**
+ * Amounts of the cost calculator for the values in the dialog. A measured power counts only for the unchanged print.
+ * @param {(body: Record<string, any>) => Record<string, any>} computeCost calculation of the cost calculator (lib/printing/print-costs.js)
+ * @param {Record<string, any>} body request with form
+ * @param {{ grams: number, seconds: number }} typed weight and time of the dialog
+ * @returns {{ parts: CalculatorParts, defaults: { watt: number, euro_h: number, source: string } }|null} null = not opened from the calculator
+ */
+export function calculatorBasis(computeCost, body, typed) {
+  const form = body.form;
+  if (!form || typeof form !== 'object') return null;
+  const printerId = Number(body.printer_id) || form.printer_id;
+  const same = typed.seconds === Number(form.duration_s) && (!form.printer_id || Number(printerId) === Number(form.printer_id));
+  const c = computeCost({ ...form, duration_s: typed.seconds, printer_id: printerId, ...(same ? {} : { job_id: null, energy_wh: null }) });
+  const grams = round2(c.items.reduce((/** @type {number} */ s, /** @type {{ grams: number }} */ it) => s + it.grams, 0));
+  // another material or no weight in the form: then the price of the stock counts
+  const own = grams > 0 && !body.material;
+  const material = own ? (grams === round2(typed.grams) ? c.material : round2((typed.grams * c.material) / grams)) : null;
+  return { parts: { material, power: c.power, wear: c.depreciation, consumables: c.consumables, small_parts: c.parts },
+    defaults: { watt: c.rates.printer?.power_w || 0, euro_h: c.rates.depreciation_per_h, source: 'calculator' } };
+}
 
 /**
  * Costs of a print for 'Was kostet das?'.
@@ -114,21 +139,26 @@ export const euroText = (amount) => `${Number.isInteger(amount) ? String(amount)
  * @param {number} [e.workMin] own working time in minutes (0 = off)
  * @param {number} [e.hourlyRate] euros per hour for the working time
  * @param {string} [e.rounding] key from ROUNDINGS
- * @returns {{ parts: { material: number, power: number, wear: number, failed_prints: number, work: number }, sum: number, rounded: number, text: string }}
+ * @param {CalculatorParts|null} [e.calculator] amounts of the cost calculator instead of price, power and wear
+ * @returns {{ parts: { material: number, power: number, wear: number, failed_prints: number, work: number,
+ *   consumables?: number, small_parts?: number }, sum: number, rounded: number, text: string }}
  */
 export function whatCostsCompute(e) {
   const hours = Math.max(0, e.seconds) / SECONDS_PER_HOUR;
-  const material = round2((Math.max(0, e.grams) * e.euroPerKg) / GRAMS_PER_KG);
-  const power = e.withPower ? round2(hours * (e.printer.watt / WATT_PER_KW) * e.powerPrice) : 0;
-  const wear = round2(hours * e.printer.euro_h);
-  const failedPrints = e.withFailed ? round2((material + power + wear) * (e.failurePct / 100)) : 0;
+  const own = e.calculator || null;
+  const material = own?.material ?? round2((Math.max(0, e.grams) * e.euroPerKg) / GRAMS_PER_KG);
+  const power = e.withPower ? own?.power ?? round2(hours * (e.printer.watt / WATT_PER_KW) * e.powerPrice) : 0;
+  const wear = own?.wear ?? round2(hours * e.printer.euro_h);
+  const extra = own ? { consumables: own.consumables, small_parts: own.small_parts } : {};
+  const subtotal = [material, wear, own?.consumables || 0, power, own?.small_parts || 0].reduce((s, x) => s + x, 0);
+  const failedPrints = e.withFailed ? round2(subtotal * (e.failurePct / 100)) : 0;
   const work = e.workMin > 0 ? round2((e.workMin / 60) * (e.hourlyRate || 0)) : 0;
-  const sum = round2(material + power + wear + failedPrints + work);
+  const sum = round2(subtotal + failedPrints + work);
   const rounding = roundingKey(e.rounding || 'up_1');
   // Friendship price = material only, rounded down (concept 4.1); „genau“ without „ca.“
   const rounded = roundFriendly(rounding === FRIEND_PRICE ? material : sum, rounding);
   const text = rounding === 'exact' ? euroText(rounded) : `ca. ${euroText(rounded)}`;
-  return { parts: { material, power, wear, failed_prints: failedPrints, work }, sum, rounded, text };
+  return { parts: { material, power, wear, failed_prints: failedPrints, work, ...extra }, sum, rounded, text };
 }
 
 /**
@@ -217,9 +247,10 @@ function secondsIn(v, HttpError) {
  * @param {Function} deps.readBody
  * @param {() => Record<string, any>} deps.getSettings
  * @param {(k: string) => boolean} deps.featOn
+ * @param {(body: Record<string, any>) => Record<string, any>} deps.computeCost calculation of the cost calculator
  * @returns {{ handle: (req: any, res: any, parts: string[], url: URL) => Promise<boolean>, compute: (body: Record<string, any>) => Record<string, any> }}
  */
-export function createWhatCosts({ db, HttpError, send, readBody, getSettings, featOn }) {
+export function createWhatCosts({ db, HttpError, send, readBody, getSettings, featOn, computeCost }) {
   /**
    * Filament price per kg: chosen spool, otherwise the mean of the spools of this material, otherwise of all spools with a price.
    * @param {Record<string, any>} body
@@ -242,9 +273,10 @@ export function createWhatCosts({ db, HttpError, send, readBody, getSettings, fe
     const r = db.prepare('SELECT COALESCE(SUM(grams), 0) AS g, COALESCE(SUM(duration_s), 0) AS s FROM prints WHERE project_id = ?').get(id);
     return { grams: round2(r.g), seconds: r.s };
   };
+  /** One printer, only what the calculation needs. @param {number} id @returns {Record<string, any>|undefined} */
+  const printerRow = (id) => db.prepare('SELECT id, name, model, power_w, price, lifetime_hours FROM printers WHERE id = ?').get(id);
   /** Printer of the calculation (chosen or the first active one). @param {unknown} id @returns {Record<string, any>|null} */
-  const printer = (id) => (Number(id) > 0 && db.prepare('SELECT id, name, model, power_w, price, lifetime_hours FROM printers WHERE id = ?').get(Number(id)))
-    || db.prepare('SELECT id, name, model, power_w, price, lifetime_hours FROM printers WHERE active = 1 ORDER BY id LIMIT 1').get() || null;
+  const printer = (id) => (Number(id) > 0 && printerRow(Number(id))) || printerRow(Number(activePrinters(db)[0]?.id) || 0) || null;
   /**
    * Calculate „Was kostet das?“; without grams/seconds from the project.
    * @param {Record<string, any>} body inputs
@@ -256,17 +288,20 @@ export function createWhatCosts({ db, HttpError, send, readBody, getSettings, fe
     const typed = { grams: number(body.grams, 'Gewicht (g)', MAX_GRAMS), seconds: secondsIn(body.seconds, HttpError),
       workMin: number(body.work_min, 'Arbeitszeit (Minuten)', MAX_WORK_MIN) };
     const { grams, seconds } = Number(body.project_id) > 0 && !(typed.grams > 0) ? projectValues(Number(body.project_id)) : typed;
-    const d = printer(body.printer_id), defaults = printerDefaults(d);
-    const price = euroPerKg(body);
+    const d = printer(body.printer_id), basis = calculatorBasis(computeCost, body, { grams, seconds }), defaults = basis?.defaults || printerDefaults(d);
+    const ownMaterial = basis?.parts.material ?? null;
+    const price = ownMaterial === null || !(grams > 0) ? euroPerKg(body) : round2((ownMaterial * GRAMS_PER_KG) / grams);
     const result = whatCostsCompute({ grams, seconds, euroPerKg: price, printer: defaults, powerPrice: Number(st.power_price) || 0,
       failurePct: Number(st.failure_markup_pct) || 0, withPower: body.power !== false, withFailed: body.failed_prints !== false,
-      workMin: typed.workMin, hourlyRate: Number(st.quote_hourly_rate) || 0, rounding: roundingKey(body.rounding || 'up_1') });
-    return { ...result, grams, seconds, euro_per_kg: price, printer: d ? { id: d.id, name: d.name } : null, defaults };
+      workMin: typed.workMin, hourlyRate: Number(st.quote_hourly_rate) || 0, rounding: roundingKey(body.rounding || 'up_1'),
+      calculator: basis?.parts });
+    const note = body.power === false ? null : createTariff({ getSettings, explain: String }).aheadNote();
+    return { ...result, grams, seconds, euro_per_kg: price, printer: d ? { id: d.id, name: d.name } : null, defaults, ...(note && { power_note: note }) };
   }
   /** Choice and presets for the dialog. @returns {Record<string, any>} */
   function options() {
     const st = getSettings();
-    return { printers: db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all(),
+    return { printers: withoutEmpty(db, db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all()),
       materials: db.prepare("SELECT DISTINCT material FROM spools WHERE status <> 'empty' AND material <> '' ORDER BY sortkey(material)").all().map((r) => r.material),
       roundings: Object.entries(ROUNDINGS).map(([key, [, , title]]) => ({ key, title })),
       power_price: Number(st.power_price) || 0, failure_markup_pct: Number(st.failure_markup_pct) || 0, hourly_rate: Number(st.quote_hourly_rate) || 0 };

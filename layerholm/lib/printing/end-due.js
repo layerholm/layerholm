@@ -30,6 +30,19 @@ export function bookOnFile(assist, jobId, fileInTime) {
   try { assist.autoBook(jobId, { fileInTime }); return true; } catch (e) { console.error('Automatisch buchen:', errorText(e)); return false; }
 }
 
+/** Reasons that a spool named by the printer can settle */
+const SPOOL_REASONS = ['no_spool', 'uncertain'];
+/**
+ * The printer names a slot: a booking that only lacked a certain spool is tried again. From then on that slot counts, whatever its colour.
+ * @param {() => any} getAssist lib/bot/assist.js
+ * @param {Record<string, any>} job running job
+ */
+export function bookOnSlot(getAssist, job) {
+  const waiting = jsonOr(job.book_reason, []) || []; // an empty column parses to null
+  if (job.print_id || job.dismissed || !waiting.length || !waiting.every((/** @type {any} */ g) => SPOOL_REASONS.includes(g.code))) return;
+  try { getAssist().autoBook(job.id); } catch (e) { console.error('Automatisch buchen:', errorText(e)); }
+}
+
 /** Jobs that carry a mark. @param {import('../core/types.js').Db} db @param {string} prefix @returns {number[]} */
 const idsOf = (db, prefix) => db.prepare('SELECT key FROM alert_state WHERE key GLOB ?').all(`${prefix}*`)
   .map((r) => Number(String(r.key).slice(prefix.length)));

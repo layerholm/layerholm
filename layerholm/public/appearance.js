@@ -221,7 +221,8 @@ const displayMayEditBackground = () => typeof isAdmin !== 'function' || isAdmin(
  */
 function displayBgButtonsHtml(u) {
   if (!displayMayEditBackground()) return '<p class="small muted">Bild wählen und einstellen darf nur ein Admin.</p>';
-  return `<div class="btn-row"><label class="btn sm" data-css="cursor:pointer">📂 Bild wählen<input type="file" id="bg-img" accept="image/jpeg,image/png,image/webp" hidden></label>
+  return `<div class="btn-row"><label class="btn sm" data-css="cursor:pointer">${
+    iconHtml('upload')} Bild wählen<input type="file" id="bg-img" accept="image/jpeg,image/png,image/webp" hidden></label>
         ${u.bg ? '<button type="button" class="btn sm danger" id="bg-del">Entfernen</button>' : ''}</div>`;
 }
 /**
@@ -274,12 +275,13 @@ function displayCustomImageCardHtml(u) {
   const imageButtons = u.emoji_img ? `<button type="button" class="btn sm${u.use_img ? ' primary' : ''}" id="emo-imguse">${u.use_img ? '✓ Grafik aktiv' :
     'Grafik verwenden'}</button><button type="button" class="btn sm danger" id="emo-imgdel">Entfernen</button>` : '';
   return (`<div class="card card-pad" data-css="margin:8px 0;background:var(--surface-2)">
-      <b class="small">🖼 Eigene Grafik drucken lassen</b>
+      <b class="small">${iconHtml('image')} Eigene Grafik drucken lassen</b>
       <p class="muted small" data-css="margin:4px 0 8px">Am besten ein <b>PNG mit transparentem Hintergrund</b>: ein Motiv mit klarem Umriss, quadratisch oder hochkant, `
         + `mindestens 300 × 300 Pixel (bis 15 MB, Layerholm verkleinert es). JPG, WebP, GIF und SVG gehen auch, ohne Transparenz druckt Layerholm aber `
         + `den ganzen rechteckigen Hintergrund `
           + `mit. In Filamentfarbe schattiert Layerholm helle Stellen hell und dunkle dunkel.</p>
-      <div class="btn-row"><label class="btn sm" data-css="cursor:pointer">📂 Grafik hochladen<input type="file" id="emo-img" accept="image/png,image/jpeg,image/webp,image/gi`
+      <div class="btn-row"><label class="btn sm" data-css="cursor:pointer">${
+        iconHtml('upload')} Grafik hochladen<input type="file" id="emo-img" accept="image/png,image/jpeg,image/webp,image/gi`
         + `f,image/svg+xml" hidden></label>
         ${imageButtons}</div>
     </div>`);
@@ -399,7 +401,7 @@ function displayWireChoice(box, attr, onPick) {
 }
 /** Group "Darstellung" of an account without admin right: only what stays on this device. @returns {string} HTML */
 function displayOwnGroupHtml() {
-  return `${grpOpen('display', '🎨', 'Darstellung', 'Ansicht für dieses Gerät')}<div id="set-display">${displayDeviceHtml()}</div>${grpClose}`;
+  return `${grpOpen('display', 'colors', 'Darstellung', 'Ansicht für dieses Gerät')}<div id="set-display">${displayDeviceHtml()}</div>${grpClose}`;
 }
 /** Device view buttons (phone, tablet, PC): the choice lives in this browser only, so every role may use it. @param {HTMLElement} box @returns {void} */
 function displayWireDevice(box) {

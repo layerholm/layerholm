@@ -7,9 +7,9 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { guestPluralSource, source, cut, pluralSource } from './browser-source.mjs';
+import { guestHeadSource, source, cut, pluralSource, iconHtml } from './browser-source.mjs';
 import { USE_PURPOSES } from '../../layerholm/lib/inventory/material-help.js';
-import { GUEST_NAMES, guestBody, isNewDialect, setGuestDialect } from '../../layerholm/gateway/lib/guest-names.js';
+import { GUEST_NAMES, guestBody, setGuestDialect } from '../../layerholm/gateway/lib/guest-names.js';
 import { codeOf } from '../../tools/js-segments.mjs';
 import { legacyRows } from '../../layerholm/gateway/lib/route-aliases.js';
 import { OLD_GUEST_PATH } from '../legacy/german-data.mjs';
@@ -65,7 +65,7 @@ async function load(source, reset, privacyText = fs.readFileSync(path.join(PUBLI
   const fetch = async (url) => ({ status: 200, text: async () => JSON.stringify(answer(url)) });
   const document = { getElementById: () => app, createElement: element };
   const prefix = "const GUEST_DIALECT_HEADERS = { 'X-Guest-Dialect': 'en2' };\n";
-  vm.runInNewContext(`${prefix}${guestPluralSource()}${privacyText}\n${source}`, { document, fetch, JSON, console });
+  vm.runInNewContext(`${prefix}${guestHeadSource()}${privacyText}\n${source}`, { document, fetch, JSON, console });
   await new Promise((r) => setTimeout(r, 30));
   return app;
 }
@@ -124,7 +124,7 @@ async function loadInvitation(address) {
   const document = { getElementById: () => app, createElement: element, createTextNode: (/** @type {string} */ t) => ({ ...element('#text'), textContent: t }) };
   const prefix = "const GUEST_DIALECT_HEADERS = { 'X-Guest-Dialect': 'en2' };\n";
   const scripts = ['privacy-text.js', 'invitation.js'].map((f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8')).join('\n');
-  vm.runInNewContext(`${prefix}${guestPluralSource()}${scripts}`, { document, fetch, location: { pathname: address }, setTimeout, clearTimeout, JSON, console });
+  vm.runInNewContext(`${prefix}${guestHeadSource()}${scripts}`, { document, fetch, location: { pathname: address }, setTimeout, clearTimeout, JSON, console });
   await new Promise((r) => setTimeout(r, 30)); // the page asks the gateway before it draws
   return app;
 }
@@ -205,12 +205,6 @@ test('hostile input: __proto__ stays an ordinary key, depth is limited, non-obje
   assert.equal(guestBody('text'), 'text');
 });
 
-test('the header decides the dialect', () => {
-  assert.equal(isNewDialect({ headers: { 'x-guest-dialect': 'en' } }), true);
-  assert.equal(isNewDialect({ headers: {} }), false);
-  assert.equal(isNewDialect({ headers: { 'x-guest-dialect': 'de' } }), false);
-});
-
 // ---------- guest wire names ----------
 // The services of the gateway use none of the German names of the guest interface: the guest interface translates them at its edge (guest-names.js).
 // The list of German names is the alias table (gateway/legacy/aliases-p2.tsv, kind field); a name that is also an English word is not listed.
@@ -254,7 +248,7 @@ test('counter-check: the scan finds a German name in code but not in a string or
 
 const q = source('invitations.js');
 /** Context with navigator.share as an empty stub so that the share button appears. */
-const ctx = vm.createContext({ encodeURIComponent, navigator: { share: () => {} } });
+const ctx = vm.createContext({ iconHtml, encodeURIComponent, navigator: { share: () => {} } });
 vm.runInContext(`${pluralSource()}${cut(q, 'function inviteLoginUrl')}\n${cut(q, 'function inviteText')}\n${cut(q, 'function inviteShareHtml')}`, ctx);
 const { inviteLoginUrl, inviteText, inviteShareHtml } = /** @type {any} */ (vm.runInContext('({ inviteLoginUrl, inviteText, inviteShareHtml })', ctx));
 const link = { name: 'Anna', url: 'https://gaeste.example.de/e/abc', days: 7 };
@@ -291,7 +285,7 @@ test('Seite Gäste zeigt die Adresse maskiert mit Kopieren und Ändern', () => {
   const fn = cut(s, 'function guestAdminAddressHtml');
   /** Replace HTML characters like esc() of the app. @param {unknown} x @returns {string} */
   const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-  const sandbox = vm.createContext({ esc, inviteLoginUrl: inviteLoginUrl });
+  const sandbox = vm.createContext({ iconHtml, esc, inviteLoginUrl: inviteLoginUrl });
   vm.runInContext(fn, sandbox);
   const html = vm.runInContext('guestAdminAddressHtml', sandbox);
   assert.equal(html({ guest_address: '' }), '');

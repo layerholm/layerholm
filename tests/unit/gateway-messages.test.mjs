@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { logCount } from '../../layerholm/lib/gateway/gateway-guests.js';
 import { createReportThrottle, addendumText, virusText } from '../../layerholm/lib/gateway/gateway-report-throttle.js';
 import fs from 'node:fs';
-import { DELETE_TEXT, infoFrame } from '../../layerholm/lib/guests/guest-data.js';
+import { infoFrame } from '../../layerholm/lib/guests/guest-data.js';
 import { DatabaseSync } from 'node:sqlite';
 import { guestEntry } from '../../layerholm/lib/gateway/gateway-rebuild-data.js';
 import path from 'node:path';
@@ -42,7 +42,7 @@ test('a11b-1: nach zehn Meldungen je Stunde wird verworfen, die erste verworfene
 });
 
 test('a11b-1: der Text der Virus-Meldung ist fest, ein Nachtrag nennt nur die Zahl', () => {
-  assert.equal(virusText(0), 'Die Gast-Pforte hat eine Datei mit Schadsoftware abgewiesen. Sie wurde nicht gespeichert.');
+  assert.equal(virusText(0), 'Der Gast-Zugang hat eine Datei mit Schadsoftware abgewiesen. Sie wurde nicht gespeichert.');
   assert.match(virusText(7), /7 weitere Meldungen/);
   assert.equal(addendumText(0), '');
 });
@@ -54,17 +54,16 @@ test('a11b-1: der Text der Virus-Meldung ist fest, ein Nachtrag nennt nur die Za
 /** Read a file from the project as text. */
 const read = (/** @type {string} */ p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 
-// source guard: privacy notice, deletion text of the app and processing record are texts and must say the same
+// source guard: privacy notice, processing record are texts and must say the same
 test('bk2-c6/c7/c8: die Texte sagen, was stimmt', () => {
   const ds = read('layerholm/gateway/public/privacy-text.js');
-  assert.match(ds, /Journal der Pforte/, 'c6');
+  assert.match(ds, /Journal des Gast-Zugangs/, 'c6');
   assert.match(ds, /Zähler[^']*Ende des Tages[\s\S]*Ereignisse ohne Namen[^']*30 Tage/, 'c7');
   assert.match(ds, /trägt deinen Namen, bis die App sie ausführt/, 'c8');
   assert.doesNotMatch(ds, /nie deinen Namen\. Spielt/, 'der zu enge Satz ist weg');
-  assert.match(DELETE_TEXT, /kurz warten muss, trägt ihn bis zur Ausführung/, 'c8 im Text der App');
   const vz = read('docs/legal/PROCESSING-RECORD.md');
-  assert.match(vz, /Gast-Pforte: Journal \|[^\n]*gekürzte IP/, 'c6');
-  assert.match(vz, /Gast-Pforte: Zähler und Ereignisse[^\n]*kontingent/, 'c7');
+  assert.match(vz, /Gast-Zugang: Journal \|[^\n]*gekürzte IP/, 'c6');
+  assert.match(vz, /Gast-Zugang: Zähler und Ereignisse[^\n]*kontingent/, 'c7');
 });
 
 // ---------- gateway d3 guidance ----------

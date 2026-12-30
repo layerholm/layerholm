@@ -4,7 +4,7 @@ import http from 'node:http';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAmount, readNumber } from '../../layerholm/lib/core/input-values.js';
-import { parseAmount, germanDecimal, formatEuro, formatEuroThousands } from '../../layerholm/lib/util/util.js';
+import { parseAmount, germanDecimal, formatEuro } from '../../layerholm/lib/util/util.js';
 import vm from 'node:vm';
 import { moneyRulesScript } from '../../layerholm/lib/billing/money-rules.js';
 import { source, cut } from './browser-source.mjs';
@@ -238,7 +238,7 @@ test('interface: fmtEur writes a negative amount with the minus sign', () => {
 
 test('server texts (mail, PDF): the same sign', () => {
   assert.equal(formatEuro(-50), '−50,00 €');
-  assert.equal(formatEuroThousands(-1234.5), '−1.234,50 €');
+  assert.equal(formatEuro(-1234.5), '−1.234,50 €');
   assert.equal(formatEuro(0), '0,00 €');
 });
 

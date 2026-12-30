@@ -12,7 +12,7 @@ function store() {
   const db = new DatabaseSync(':memory:');
   db.function('namekey', (v) => nameKey(v));
   db.function('sortkey', (v) => String(v ?? ''));
-  db.exec(`CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT, parent_id INTEGER, is_dry INTEGER, sort INTEGER);
+  db.exec(`CREATE TABLE locations (id INTEGER PRIMARY KEY, name TEXT, parent_id INTEGER, is_dry INTEGER, sort INTEGER, position INTEGER);
     CREATE TABLE loc_sensors (location TEXT PRIMARY KEY, entity TEXT, max_rh REAL);
     CREATE TABLE humidity_log (location TEXT NOT NULL, ts TEXT NOT NULL, rh REAL, temp REAL);
     INSERT INTO locations (id, name) VALUES (1, 'Box Alt')`);

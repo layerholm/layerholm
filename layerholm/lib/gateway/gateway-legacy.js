@@ -2,26 +2,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { legacyAliases } from '../../shared/legacy-files.js';
+import { legacyNamesOf } from '../library/library-legacy.js';
 import { PROTOCOL_LATEST } from '../../shared/protocol.js';
 
 /** Sign-in page of the gateway for guests. */
 export const GUEST_PAGE = '/guest';
 
 const LEGACY_DIR = fileURLToPath(new URL('../../legacy/', import.meta.url));
-/** @type {ReturnType<typeof legacyAliases>|null} */
-let table = null;
-
-/**
- * Old names that still stand for a current name (the alias table of the app, kinds as in legacy-files.js).
- * @param {string} kind e.g. "file" or "field"
- * @param {string} name current name
- * @returns {string[]}
- */
-export function oldNamesOf(kind, name) {
-  table ??= legacyAliases(LEGACY_DIR);
-  return table.filter((a) => a.kind === kind && a.name === name).map((a) => a.old);
-}
+/** Old names that still stand for a current name, alias kinds as in legacy-files.js (e.g. "file", "field"). */
+export const oldNamesOf = legacyNamesOf;
 
 /** @type {string|null} */
 let olderPage = null;

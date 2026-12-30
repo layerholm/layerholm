@@ -70,7 +70,8 @@ test('low 6, 9 and the help: no fixed container number, one spelling of „gesli
 });
 
 test('low 5: a project without prints says nothing about private prints', () => {
-  const row = run(`${cut(source('projects.js'), 'function projectCostsRow')}projectCostsRow`, { featSlim: () => false, fmtEur: (n) => `${n} €`, fmtNum: String });
+  const text = source('projects.js').split('\n').find((l) => l.startsWith('const projectCostText'));
+  const row = run(`${text}\n${cut(source('projects.js'), 'function projectCostsRow')}projectCostsRow`, { featSlim: () => false, fmtEur: (n) => `${n} €`, fmtNum: String });
   assert.equal(row({ cost: 0 }, false), 'Kosten: <b>0 €</b>');
   assert.match(row({ cost: 3 }, true), /Alle Drucke sind privat.*Drucker › Verlauf › Druck öffnen › Zweck/);
 });
@@ -82,13 +83,13 @@ test('low 3: the hint of an order without a price stands under its name', () => 
   assert.match(row({ id: 1, name: 'x', price_agreed: 5 }), /<span class="price-box">5 €<\/span>/);
 });
 
-test('a goods receipt line without a price shows no „1 × = 0,00 €“', () => {
+test('a goods receipt line without a price shows no sum of 0,00 €', () => {
   let total = 0;
   const text = run(`${cut(source('goods-receipt.js'), 'function goodsReceiptLineSumText')}goodsReceiptLineSumText`,
     { goodsReceiptLineQty: () => 1, goodsReceiptLineTotal: () => total, fmtEur: (n) => `${n} €` });
   assert.equal(text({}), '');
   total = 4;
-  assert.equal(text({}), '1 × = 4 €');
+  assert.equal(text({}), '1 Stück = 4 €');
 });
 
 test('a task without a help page of the maker offers „Im Web suchen“', () => {

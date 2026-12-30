@@ -78,7 +78,7 @@ const spoolLine = (s) => ({
  * @returns {Record<string, any>} printer with running print and temperatures
  */
 function printerLine(p, live) {
-  const print = live && live.print;
+  const print = p.connected && live && live.print; // not connected: the last report is old
   const nozzleTemp = live && Array.isArray(live.nozzles) && live.nozzles[0] ? currentTemp(live.nozzles[0].temp) : null;
   const isPrinting = print && ACTIVE_PRINT_STATES.includes(print.state);
   return {

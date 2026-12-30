@@ -24,7 +24,7 @@ const DONE = 200;
 /** Retry the switch at an old gateway only every 10 minutes */
 const OLD_RETRY_SEC = 600;
 const FLAG_KEY = 'gateway_reset_flag';
-const OLD_GATEWAY = 'Die Gast-Pforte ist zu alt für diese Funktion, bitte aktualisieren.';
+const OLD_GATEWAY = 'Der Gast-Zugang ist zu alt für diese Funktion, bitte aktualisieren.';
 
 /**
  * Table of the reset links of the app (one row per guest). No token is stored, only its hash.
@@ -187,7 +187,7 @@ function createGuestResetApi({ db, HttpError, log, featOn, getSettings, nowSec, 
       if (!featOn('guest_gateway_reset')) throw new HttpError(404, 'Das Zurücksetzen ist unter Einstellungen › Funktionen ausgeschaltet');
       ensureFree();
       const p = needGateway();
-      const g = checked(id);
+      checked(id);
       have();
       await sync(true);
       const now = nowSec();
@@ -196,7 +196,7 @@ function createGuestResetApi({ db, HttpError, log, featOn, getSettings, nowSec, 
       await run(() => command(() => commandsOf(p).accessResetCreate({ extId: id, tokenHash: hash, validUntil: now + LINK_SEC, createdBy: who })));
       db.prepare("INSERT OR REPLACE INTO gateway_reset_links (user_id, token_hash, created_at, created_by, valid_until, state) VALUES (?, ?, ?, ?, ?, 'open')")
         .run(id, hash, now, who, now + LINK_SEC);
-      log(`Gast-Pforte: Reset-Link für Gast ${id} erzeugt${who ? ` durch ${who}` : ''}, gültig 24 Stunden; der alte Zugang gilt, bis der Link eingelöst ist`);
+      log(`Gast-Zugang: Reset-Link für Gast ${id} erzeugt${who ? ` durch ${who}` : ''}, gültig 24 Stunden; der alte Zugang gilt, bis der Link eingelöst ist`);
       const { gateway_guest_address: address = '' } = getSettings();
       const base = String(address);
       return { guest: displayLine(lineOf(id) || {}, now), token, path: `/reset/${token}`, url: base ? `${base}/reset/${token}` : null, guest_address: base,
@@ -210,7 +210,7 @@ function createGuestResetApi({ db, HttpError, log, featOn, getSettings, nowSec, 
       const p = needGateway();
       await run(() => command(() => commandsOf(p).accessResetRevoke(id)));
       close(id, 'withdrawn');
-      log(`Gast-Pforte: Reset-Link von Gast ${id} zurückgezogen${who ? ` (durch ${who})` : ''}`);
+      log(`Gast-Zugang: Reset-Link von Gast ${id} zurückgezogen${who ? ` (durch ${who})` : ''}`);
       return { ok: true };
     },
     /** Open links that are still valid: user id → { until, by }. */
@@ -232,11 +232,11 @@ function createGuestResetApi({ db, HttpError, log, featOn, getSettings, nowSec, 
       if (row?.state === 'used') return; // the same event again (acknowledgement lost): already noted
       db.prepare("UPDATE gateway_reset_links SET state = 'used', closed_at = ? WHERE user_id = ?").run(nowSec(), extId);
       const from = row ? `Link erzeugt von ${row.created_by || 'unknown'} am ${timeText(Number(row.created_at))}, ` : '';
-      log(`Gast-Pforte: Zugang von Gast ${extId} zurückgesetzt (${from}eingelöst am ${timeText(nowSec())})`);
+      log(`Gast-Zugang: Zugang von Gast ${extId} zurückgesetzt (${from}eingelöst am ${timeText(nowSec())})`);
     },
     /** Keep the switch in the gateway in line after every poll; a failure is logged, never thrown (the poll must go on). */
     catchUp: () => sync(false).catch((e) => {
-      if (!(e instanceof HttpError)) log(`Gast-Pforte: Schalter fürs Zurücksetzen nicht gesendet: ${e instanceof Error ? e.message : String(e)}`);
+      if (!(e instanceof HttpError)) log(`Gast-Zugang: Schalter fürs Zurücksetzen nicht gesendet: ${e instanceof Error ? e.message : String(e)}`);
     }),
     /** Is the method one of the two routes of the reset link (POST creates, DELETE withdraws)? */
     routes: (m) => m === 'POST' || m === 'DELETE',

@@ -19,7 +19,7 @@ function environment(question) {
   const ctx = vm.createContext({ esc: (/** @type {any} */ s) => String(s), fmtDate: (/** @type {string} */ d) => d, fmtNum: (/** @type {number} */ n) => String(n),
     pagesTimeHhmm: () => '03:00', confirm: question, SETTINGS_EV_NEW_LOGIN_MS: 1, api: () => Promise.resolve(null) });
   const basics = source('basics.js');
-  const busy = basics.slice(basics.indexOf('async function withBusy'), basics.indexOf('/**\n * Click handler for a button that creates'));
+  const busy = basics.slice(basics.indexOf('function focusReturn('), basics.indexOf('/**\n * Click handler for a button that creates'));
   const date = setting.split('\n').find((z) => z.startsWith('const settingsBackupDateOf')); // arrow function with regex: cannot be cut by brackets
   /** The constants of basics.js that the size of a row needs. */
   const sizes = ['BYTES_PER_GB', 'BYTES_MB_COMMA_UNDER'].map((n) => basics.split('\n').find((z) => z.startsWith(`const ${n} `)));

@@ -20,13 +20,17 @@
   <header class="topbar">
     <h1 id="title">Lager</h1>
     <span id="topinfo" class="topinfo"></span>
+    <span class="top-actions">
+    <button type="button" class="scan-btn" id="bug-btn" aria-label="Fehler melden" title="Fehler auf dieser Seite melden" hidden><svg viewBox="0 0 24 24"><path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 10v9M9.5 6.5 8 4.5M14.5 6.5 16 4.5M8 10.5 4.5 8.5M16 10.5l3.5-2M8 13.5H4M16 13.5h4M8.3 16.5 5 19M15.7 16.5 19 19"/></svg></button>
     <button type="button" class="scan-btn help-btn" id="help-btn" aria-label="Hilfe" title="Hilfe zu dieser Seite">?</button>
     <button type="button" class="scan-btn" id="nfc-btn" aria-label="NFC/RFID lesen" title="NFC-/RFID-Chip lesen" hidden><svg viewBox="0 0 24 24"><path d="M6 8.5a5 5 0 0 1 0 7M9.5 6a9 9 0 0 1 0 12M13 3.5a13 13 0 0 1 0 17"/><circle cx="3.5" cy="12" r="1"/></svg></button>
     <button type="button" class="scan-btn" id="scan-btn" aria-label="QR-Code scannen" title="QR-Code scannen"><svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></button>
+    </span>
     <input type="file" id="scan-input" accept="image/*" capture="environment" hidden>
   </header>
   <div id="subnav" class="subnav" hidden></div>
   <div id="setup-banner" class="test-banner" hidden></div>
+  <div id="tour-ask" class="test-banner" hidden></div>
   <div id="test-banner" class="test-banner" hidden></div>
   <main id="view" class="view"></main>
 
@@ -68,15 +72,19 @@
   <script src="types.js"></script>
   <script src="legacy/old-names.js"></script>
   <script src="basics.js"></script>
+  <script src="folds.js"></script>
   <script src="stock-basics.js"></script>
   <script src="terms.js"></script>
+  <script src="icons.js"></script>
   <script src="gen/features.js"></script>
   <script src="gen/rules.js"></script>
+  <script src="search-words.js"></script>
   <script src="feature-switches.js"></script>
   <script src="view-gate.js"></script>
   <script src="appearance.js"></script>
   <script src="settings-groups.js"></script>
   <script src="pv.js"></script>
+  <script src="power-tariff.js"></script>
   <script src="nfc.js"></script>
   <script src="scale.js"></script>
   <script src="scale-remaining.js"></script>
@@ -84,6 +92,7 @@
        ROUTES/SUBNAV and starts the app -->
   <script src="form-changes.js"></script>
   <script src="forms.js"></script>
+  <script src="leave-guard.js"></script>
   <script src="filament-database.js"></script>
   <script src="stock.js"></script>
   <script src="stock-list.js"></script>
@@ -110,26 +119,37 @@
        it registers the pages of this group in ROUTES at load time and needs their render… functions for that -->
   <script src="profile.js"></script>
   <script src="pages.js"></script>
+  <script src="printer-help.js"></script>
+  <script src="printer-ams-mini.js"></script>
   <script src="printer.js"></script>
   <script src="printer-camera.js"></script>
   <script src="ams-graphic.js"></script>
   <script src="ams.js"></script>
+  <script src="spool-picker.js"></script>
+  <script src="location-picker.js"></script>
   <script src="print-form.js"></script>
   <script src="prints.js"></script>
+  <script src="waste.js"></script>
   <script src="projects.js"></script>
   <script src="plates.js"></script>
   <script src="user-file-names.js"></script>
   <script src="colors.js"></script>
   <script src="stocktaking.js"></script>
   <script src="settings.js"></script>
+  <script src="settings-power.js"></script>
   <script src="status-light.js"></script>
   <script src="color-mixer.js"></script>
   <script src="settings-hapick.js"></script>
   <script src="settings-events.js"></script>
   <script src="settings-printer.js"></script>
   <script src="settings-jump.js"></script>
+  <script src="jump-page.js"></script>
+  <script src="tour.js"></script>
   <script src="settings-list.js"></script>
   <script src="locations.js"></script>
+  <script src="locations-list.js"></script>
+<script src="own-kinds.js"></script>
+<script src="locations-unit.js"></script>
   <script src="power.js"></script>
   <script src="more.js"></script>
   <!-- 4. Further areas; they register their pages in ROUTES themselves. device.js must load after feature-switches.js (wraps
@@ -147,6 +167,12 @@
   <script src="maintenance.js"></script>
   <script src="print-archive.js"></script>
   <script src="queue.js"></script>
+  <script src="next-print.js"></script>
+  <script src="reprint.js"></script>
+  <script src="uncollected.js"></script>
+  <script src="license-hint.js"></script>
+  <script src="timeline.js"></script>
+  <script src="start-notes.js"></script>
   <script src="order-suggestion.js"></script>
   <script src="storage.js"></script>
   <script src="offsite.js"></script>
@@ -168,6 +194,7 @@
   <script src="stock-tools.js"></script>
   <script src="scaling.js"></script>
   <script src="wall-display.js"></script>
+  <script src="companion.js"></script>
   <script src="heat-warning.js"></script>
   <script src="print-statistics.js"></script>
   <script src="tax-rates.js"></script>
@@ -176,7 +203,10 @@
   <script src="calendar.js"></script>
   <script src="repair.js"></script>
   <script src="printer-lock.js"></script>
+  <script src="printer-notices.js"></script>
+  <script src="printer-sticker.js"></script>
   <script src="printer-power.js"></script>
+  <script src="printer-sensors.js"></script>
   <script src="tab-progress.js"></script>
   <script src="print-hints.js"></script>
   <script src="purchase-receipt.js"></script>
@@ -204,6 +234,14 @@
   <script src="calibration.js"></script>
   <script src="small-parts.js"></script>
   <script src="accessories.js"></script>
+  <script src="product-places.js"></script>
+  <script src="product-stock.js"></script>
+  <script src="product-dialogs.js"></script>
+  <script src="product-assign.js"></script>
+  <script src="product-project.js"></script>
+  <script src="product-invoice.js"></script>
+  <script src="job-slip.js"></script>
+  <script src="job-slip-settings.js"></script>
   <script src="humidity.js"></script>
   <script src="label-image.js"></script>
   <script src="labels.js"></script>
@@ -223,12 +261,17 @@
   <script src="gateway-pickup.js"></script>
   <script src="gateway-catalog.js"></script>
   <script src="gateway-rebuild.js"></script>
+  <script src="waiting.js"></script>
   <script src="glance.js"></script>
   <script src="sort-page.js"></script>
   <script src="help-data.js"></script>
   <script src="help-faq-1.js"></script>
   <script src="help-faq-2.js"></script>
   <script src="help.js"></script>
+  <script src="help-targets.js"></script>
+  <script src="report-images.js"></script>
+  <script src="report-window.js"></script>
+  <script src="https-settings.js"></script>
   <script src="auth-ui.js"></script>
   <script src="setup.js"></script>
 </body>

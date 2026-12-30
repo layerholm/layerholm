@@ -20,6 +20,7 @@ const PAGE_STUBS = {
   formChangesTap: async (seen) => seen,
   /** Stand-ins for what the page offers. */
   viewerOnly: () => false, locTree: () => [], locPath: String, loadSuggest: async () => { },
+  /** Nothing to take back here. */
   undoChange: () => { }, DEFAULT_SPOOL_G: 1000,
 };
 /**
@@ -35,7 +36,7 @@ function page(server) {
   const takes = [{ ...element('take'), dataset: { take: '2' } }];
   const ctx = loadScripts(['stocktaking.js'], {
     PAGES_NO_BREAK_SPACE: ' ', window: {}, feat: () => true, state: { locations: server.locations }, view: element('view'),
-    $: element, $$: (sel) => (sel === '#ix-list [data-take]' ? takes : []), inputValue: () => '', amsMatchesSearch: () => true,
+    $: element, $$: (sel) => (sel === '#ix-list [data-take]' ? takes : []), inputValue: () => '', spoolPickHit: () => true,
     /** Stand-in for the server API. */
     api: async (method, p, body) => {
       log.push([method, p, body]);
@@ -119,6 +120,22 @@ test('Eine zusätzlich hier liegende Rolle zählt als „hier“, per Karton und
   assert.equal(log.filter((l) => l[0] === 'PUT').length, 0);
 });
 
+test('a typed plain number is the number of the spool, unless it is remembered for a carton', async () => {
+  const spools = [spool(105, 'Keller'), spool(106, 'Keller')];
+  const { ctx } = page({ spools, locations: [{ id: 7, name: 'Keller' }] });
+  const inv = { loc: 'Keller', loc_id: 7, expected: [105, 106], found: [] };
+  const w = work(inv, spools), plain = ctx.api;
+  /** Only 106 is remembered as a carton. */
+  ctx.api = async (method, p, body) => (p.startsWith('codes/') ? { sort: p === 'codes/106' ? SORT : null } : plain(method, p, body));
+  assert.ok(await ctx.invTypedNumber(w, '105'));
+  assert.deepEqual(inv.found, [105]);
+  assert.equal(await ctx.invTypedNumber(w, '106'), false, 'the carton goes first');
+  assert.ok(await ctx.invTypedNumber(w, '#106'), 'with # it is the spool');
+  assert.deepEqual(inv.found, [105, 106]);
+  assert.equal(await ctx.invTypedNumber(w, '999'), false);
+  assert.equal(await ctx.invTypedNumber(w, 'C33/023'), false);
+});
+
 // ---- every write of the stocktaking looks at the location first
 /** A running stocktaking of „Keller“ whose location is then renamed or deleted on another device. */
 function running(spools, loc = 'Keller', more = []) {
@@ -177,4 +194,24 @@ test('„Doch da“: umbenannter Ort unter dem neuen Namen, gelöschter wird nic
   t.server.locations.length = 0;
   await t.ctx.invBringBack(4, 'Keller', new Map([['Keller', 7]]));
   assert.deepEqual(t.writes().map((l) => [l[2].id, l[2].location]), [[3, 'Kellerraum']]);
+});
+
+test('a spool whose location was deleted belongs to „ohne Lagerort“', () => {
+  const { ctx } = page({ spools: [], locations: [{ id: 7, name: 'Keller' }] });
+  const none = vm.runInContext('INV_NO_LOCATION', ctx);
+  const at = vm.runInContext('invAtLoc', ctx);
+  assert.deepEqual([at(spool(1, 'Weg'), none), at(spool(2, ''), none), at(spool(3, 'Keller'), none)], [true, true, false]);
+});
+
+test('location deleted while finishing: the page says so and offers to take the written changes back', async () => {
+  const spools = [spool(1, 'Keller')];
+  const t = running(spools, 'Keller', [{ id: 8, name: 'Regal A' }]);
+  t.ctx.$$ = (sel) => (sel === '[data-miss]' ? [{ dataset: { miss: '1' }, value: 'loc:Regal A' }] : []);
+  t.w.places = new Map([['Regal A', 8]]);
+  const api = t.ctx.api;
+  /** The location goes away while the first change is written. @param {string} method @param {any[]} rest */
+  t.ctx.api = async (method, ...rest) => { const r = await api(method, ...rest); if (method === 'PUT') t.server.locations.splice(0, 1); return r; };
+  await t.ctx.invFinish(t.w, spools, [], spools);
+  assert.match(t.log.filter((l) => l[0] === 'said').pop()?.[1] ?? '', /Die Inventur ist nicht gespeichert, 1/);
+  assert.equal(t.writes().filter((l) => l[1] === 'stocktaking').length, 0);
 });

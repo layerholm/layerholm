@@ -133,7 +133,7 @@ test('Zweiter Prozess: App und Pforte laufen nebeneinander, die Pforte läuft un
   const invoke = `app_with_gateway node -e "${APP_STUB(port)}"`;
   const r = run(u, invoke, { GATEWAY_ENABLED: '1', GATEWAY_PORT: String(port), GATEWAY_SYNC_PORT: String(syncPort), GATEWAY_HOST: '127.0.0.1' });
   assert.equal(r.status, 7, `Rückgabewert der App wird durchgereicht\n${r.stderr}${r.stdout}`);
-  assert.match(r.stdout, new RegExp(`Gast-Pforte läuft: Gäste-Port ${port}`), r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp(`Gast-Zugang läuft: Gäste-Port ${port}`), r.stdout + r.stderr);
   assert.ok(fs.existsSync(path.join(u.data, 'gateway-key.json')), 'die App bekommt ihre Schlüsselkopie');
   assert.ok(fs.existsSync(path.join(u.data, 'gateway', 'separation.json')), 'der Selbsttest der Trennung lief');
 });
@@ -179,12 +179,12 @@ test('Schlüssel nicht anlegbar: gateway_prepare meldet 1 statt die App zu stopp
   fs.writeFileSync(path.join(u.bin, 'su-exec'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
   const r = run(u, 'gateway_prepare || echo ABGEBROCHEN=nur-pforte\necho WEITER', { GATEWAY_ENABLED: '1' });
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.match(r.stdout, /Schlüssel der Pforte nicht anlegbar/);
+  assert.match(r.stdout, /Schlüssel des Gast-Zugangs nicht anlegbar/);
   assert.match(r.stdout, /ABGEBROCHEN=nur-pforte[\s\S]*WEITER/);
   fs.writeFileSync(path.join(u.bin, 'su-exec'), '#!/bin/sh\n[ "$1" = gateway ] && exit 1\nshift\nexec "$@"\n', { mode: 0o755 });
   const whole = run(u, "app_with_gateway sh -c 'echo APP-STARTED'", { GATEWAY_ENABLED: '1' });
   assert.equal(whole.status, 0, whole.stderr + whole.stdout);
-  assert.match(whole.stdout, /Die Pforte startet nicht; die App läuft ohne sie\.[\s\S]*APP-STARTED/);
+  assert.match(whole.stdout, /Der Gast-Zugang startet nicht; die App läuft ohne ihn\.[\s\S]*APP-STARTED/);
 });
 
 test('PRINTFILES_PRIVATE=1 locks every print folder, with and without gateway; without it they stay open', SKIP, () => {

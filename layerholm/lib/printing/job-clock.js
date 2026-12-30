@@ -37,7 +37,7 @@ export function createJobClock(db) {
     const from = new Date(before + startUp - EDGE_MS).toISOString(), to = new Date(before + os.uptime() * MS_PER_S + EDGE_MS).toISOString();
     const printerStart = reportedStart(report.print) !== null && !report.raw._iface;
     moveJobTimes(db, { pid, jump, from, to, own, keep: (job) => printerStart && startsAt(job, report) });
-    console.log(`Drucker: Die Uhr wurde um ${Math.round(jump / MS_PER_S)} s verstellt, die Zeiten der Aufträge ziehen mit`);
+    console.log(`Drucker: Die Uhr wurde um ${Math.round(jump / MS_PER_S)} s verstellt, die Zeiten der Drucke ziehen mit`);
   };
   /** Remember a job whose start this process wrote. @param {number} jobId @returns {void} */
   const born = (jobId) => { own.add(jobId); };

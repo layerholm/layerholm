@@ -121,6 +121,8 @@
  * @property {WsQueueFilament[]} missing
  * @property {{ok: boolean, need: number, have: number[]}|null} [nozzle] nozzle check
  * @property {Array<{label: string, need_g: number, rem_g: number, spare?: WsQueueSpare|null}>} [short] spool is not enough
+ * @property {string[]} [unweighed] rolls the print would take whose rest is unknown
+ * @property {boolean} [rest_unchecked] the check whether the rolls are enough failed
  * @property {WsQueueSwap[]} [swap]
  * @property {{reason: string, by: string, at: string}|null} [locked] locked by a person (function „printer_lock“)
  */
@@ -161,7 +163,7 @@
 /**
  * Filament demand from GET planned
  * @typedef {object} WsFilamentNeeds
- * @property {Array<{label: string, color_hex?: string, need_g: number, have_g: number, missing_g: number, no_code?: string[]}>} [needs]
+ * @property {Array<{label: string, color_hex?: string, need_g: number, have_g: number, missing_g: number, unknown_rest?: string[], no_code?: string[]}>} [needs]
  */
 /**
  * State of the dialog „Material“ of a queue entry
@@ -272,7 +274,7 @@ const maintenanceTextClass = (t) => (t.due ? 'bad-txt' : t.soon ? 'warn-txt' : '
 
 let maintenancePartsCache = null;
 /** "Maintenance" page: tasks and log of the chosen printer. @returns {Promise<void>} */
-async function renderMaintenance() {
+async function renderMaintenance(qs) {
   routerSetTitle('Wartung');
   maintenancePartsCache = null;
   let all;
@@ -282,7 +284,10 @@ async function renderMaintenance() {
   }
   if (!all.length) { view.innerHTML = `<div class="empty">Kein Drucker angelegt. ${byRole('Lege', 'Ein Admin legt')} unter
     <a href="#settings?g=printer&amp;f=prn-add">${terms('Einstellungen › Drucker & Mehrfarb-Einheiten')}</a> einen an.</div>`; return; }
-  if (!all.some((x) => x.printer.id === maintenanceUi.printer)) maintenanceUi.printer = all[0].printer.id;
+  // link to one task (#maintenance?task=…): show its printer
+  const task = Number(qs?.get('task')), linked = task ? all.find((x) => x.tasks.some((t) => t.id === task)) : null;
+  if (linked) maintenanceUi.printer = linked.printer.id;
+  if (!all.some((x) => x.printer.id === maintenanceUi.printer)) maintenanceUi.printer = all[0].printer.id; // the server leaves the empty record out
   const cur = all.find((x) => x.printer.id === maintenanceUi.printer);
   const dueAll = all.reduce((n, x) => n + x.due, 0);
   routerSetTopinfo(dueAll ? `${dueAll} fällig` : 'alles erledigt');
@@ -310,7 +315,7 @@ function maintenancePageHtml(all, cur) {
       || 'Drucker')} (Richtwerte: prüfe sie im Handbuch und passe sie an) oder lege eigene an.</p></div>`}
     <div class="btn-row" data-css="margin-top:10px;flex-wrap:wrap">
       <button type="button" class="btn" id="m-add">+ Aufgabe</button>
-      <button type="button" class="btn" id="m-sugg">💡 Vorschläge für ${esc(cur.printer.model || 'diesen Drucker')}</button>
+      <button type="button" class="btn" id="m-sugg">${iconHtml('bulb')} Vorschläge für ${esc(cur.printer.model || 'diesen Drucker')}</button>
     </div>
     ${cur.log.length ? maintenanceLogHtml(cur.log) : ''}
     <p class="small muted" data-css="margin:10px 2px 0">Druckstunden, kg und Drucke zählen aus den erfassten Drucken dieses Druckers. Meldet ein Bambu-Drucker etwas
@@ -325,7 +330,8 @@ function maintenancePageHtml(all, cur) {
  * @returns {string} HTML
  */
 function maintenancePrinterChipsHtml(all, cur) {
-  return `<div class="chips" data-css="margin-bottom:10px">${all.map((x) => `<button type="button" class="chip${x.printer.id === cur.printer.id
+  const grid = all.length >= AMS_PR_GRID_FROM ? ' pr-grid' : '';
+  return `<div class="chips${grid}" data-css="margin-bottom:10px">${all.map((x) => `<button type="button" class="chip${x.printer.id === cur.printer.id
     ? ' on' : ''}" data-mp="${x.printer.id}">${esc(x.printer.name)}${x.due ? `<small class="bad-txt">${x.due} fällig</small>` : ''}</button>`).join('')}</div>`;
 }
 /**
@@ -362,8 +368,8 @@ const maintenanceBarHtml = (t) => `<div class="mt-bar"><i class="${maintenanceLe
  */
 function maintenanceLinkHtml(t, model) {
   const link = t.link
-    ? `<a data-tap href="${esc(t.link)}" target="_blank" rel="noopener">📘 Anleitung</a>`
-    : `<a data-tap href="${esc(maintenanceHelpUrl(model, t.title))}" target="_blank" rel="noopener">🔎 ${esc(maintenanceSearchLabel(model))}</a>`;
+    ? `<a data-tap href="${esc(t.link)}" target="_blank" rel="noopener">${iconHtml('guide')} Anleitung</a>`
+    : `<a data-tap href="${esc(maintenanceHelpUrl(model, t.title))}" target="_blank" rel="noopener">${iconHtml('search')} ${esc(maintenanceSearchLabel(model))}</a>`;
   return `<div class="line2 small">${link}</div>`;
 }
 /**
@@ -375,7 +381,7 @@ function maintenancePartHtml(t) {
   const part = t.part;
   const missing = part.stock < (t.part_qty || 1);
   const textClass = missing ? 'bad-txt' : part.min != null && part.stock <= part.min ? 'warn-txt' : 'muted';
-  return `<div class="line2 small ${textClass}">🔩 ${esc(part.name)}: ${fmtNum(part.stock, 0)} ${esc(part.unit)} auf Lager${missing
+  return `<div class="line2 small ${textClass}">${iconHtml('nozzle')} ${esc(part.name)}: ${fmtNum(part.stock, 0)} ${esc(part.unit)} auf Lager${missing
     ? `, fehlt! <button type="button" class="linkbtn" data-mshop="${part.id}">auf den Einkaufszettel</button>` : ''}</div>`;
 }
 /**
@@ -526,7 +532,7 @@ function maintenanceEditDialog(t, printerId) {
 function maintenancePartFieldsHtml(t) {
   return `<label class="field">Ersatzteil <small class="muted">aus Lager › Kleinteile</small><select name="part_id"><option value="">keins</option>${(maintenancePartsCache || [
     ]).map((
-    p) => `<option value="${p.id}"${p.id === t.part_id ? ' selected' : ''}>${esc(p.name)} (${fmtNum(p.stock, 0)} ${esc(p.unit)})</option>`).join('')}${formKeptOption(
+    p) => `<option value="${p.id}"${p.id === t.part_id ? ' selected' : ''}>${fmtNum(p.stock, 0)} ${esc(p.unit)} · ${esc(p.name)}</option>`).join('')}${formKeptOption(
     t.part_id, (maintenancePartsCache || []).map((p) => p.id), 'gelöschtes Kleinteil')}</select></label>
         <label class="field">Menge je Wartung<input type="text" inputmode="decimal" name="part_qty" value="${numberText(t.part_qty)}" placeholder="1"></label>`;
 }

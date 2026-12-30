@@ -4,7 +4,6 @@
 
 /* ================= Year review ================= */
 let yearReviewYear = null;
-const YEAR_REVIEW_MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 // Rough conversion weight → length for 1.75 mm filament (PLA)
 const YEAR_REVIEW_METERS_PER_KG = 330;
 
@@ -46,7 +45,7 @@ function yearReviewTilesHtml(r) {
     yearReviewTile(fmtNum(r.prints, 0), plural(r.prints, 'Druck', 'Drucke'), yearReviewShare(r.ok, r.prints, r.unrated)),
     yearReviewTile(fmtKg(r.kg), 'Filament verdruckt', `${fmtNum(r.kg * YEAR_REVIEW_METERS_PER_KG, 0)} m (ca.)`),
     yearReviewTile(pagesFmtHours(r.hours), 'Druckzeit', `${countText(r.hours / 24, 1, 'Tag', 'Tage')} am Stück`),
-    yearReviewTile(fmtEur(r.cost), 'Druckkosten', pagesCostParts(r).map(([name, eur]) => `${name} ${fmtEur(eur)}`).join(' · ')),
+    yearReviewTile(fmtEur(r.cost), 'Druckkosten', pagesCostParts(r).map(([name, eur]) => `${name} ${fmtEur(eur)}`).join('<br>')),
     yearReviewTile(fmtNum(r.bought.n, 0), plural(r.bought.n, 'Rolle gekauft', 'Rollen gekauft'),
       r.bought.eur === undefined ? fmtKg(r.bought.kg) : `${fmtKg(r.bought.kg)} · ${fmtEur(r.bought.eur)}`),
     yearReviewTile(fmtNum(r.emptied, 0), plural(r.emptied, 'Rolle leer gedruckt', 'Rollen leer gedruckt')),
@@ -67,9 +66,9 @@ function yearReviewTilesHtml(r) {
 function yearReviewMonthsHtml(r) {
   const maxGrams = Math.max(1, ...r.months.map((x) => x.g));
   /** Column of one month. */
-  const bar = (x) => `<div title="${YEAR_REVIEW_MONTHS[x.m - 1]}: ${fmtNum(x.g, 1)} g, ${x.n} ${plural(x.n,
+  const bar = (x) => `<div title="${PERIOD_MONTHS_SHORT[x.m - 1]}: ${fmtNum(x.g, 1)} g, ${x.n} ${plural(x.n,
       'Druck', 'Drucke')}"><i data-css="height:${Math.round((x.g / maxGrams) * 100)}%"></i>${
-    YEAR_REVIEW_MONTHS[
+    PERIOD_MONTHS_SHORT[
     x.m - 1]}</div>`;
   return `<div class="card card-pad" data-css="margin-bottom:10px"><b>Filament je Monat</b>
       <div class="ledger-bars">${r.months.map(bar).join('')}</div></div>`;
@@ -135,10 +134,10 @@ function yearReviewPrintersHtml(r) {
  * @returns {string} HTML
  */
 function yearReviewRecordsHtml(r) {
-  const longest = r.longest ? `⏱ Längster Druck: <b>${esc(r.longest.name)}</b>, ${pagesFmtDur(r.longest.duration_s)} (${fmtDate(r.longest.date)})<br>` : '';
-  const heaviest = r.heaviest ? `⚖ Schwerster Druck: <b>${esc(r.heaviest.name)}</b>, ${fmtNum(r.heaviest.grams, 1)} g<br>` : '';
-  const busiest = r.busiest && r.busiest.n > 1 ? `🔥 Fleißigster Tag: <b>${fmtDate(r.busiest.date)}</b> mit ${r.busiest.n} Drucken<br>` : '';
-  const power = r.kwh ? `⚡ Strom: ${fmtNum(r.kwh, 1)} kWh<br>` : '';
+  const longest = r.longest ? `${iconHtml('clock')} Längster Druck: <b>${esc(r.longest.name)}</b>, ${pagesFmtDur(r.longest.duration_s)} (${fmtDate(r.longest.date)})<br>` : '';
+  const heaviest = r.heaviest ? `${iconHtml('balance')} Schwerster Druck: <b>${esc(r.heaviest.name)}</b>, ${fmtNum(r.heaviest.grams, 1)} g<br>` : '';
+  const busiest = r.busiest && r.busiest.n > 1 ? `${iconHtml('flame')} Fleißigster Tag: <b>${fmtDate(r.busiest.date)}</b> mit ${r.busiest.n} Drucken<br>` : '';
+  const power = r.kwh ? `${iconHtml('bolt')} Strom: ${fmtNum(r.kwh, 1)} kWh<br>` : '';
   const fails = r.fails.length ? `✗ Häufigste Fehlergründe: ${r.fails.map((f) => `${esc(f.r)} (${f.n})`).join(', ')}` : '';
   return `<div class="card card-pad small" data-css="margin-bottom:10px">
       ${longest}
@@ -156,9 +155,8 @@ function yearReviewRecordsHtml(r) {
  */
 function yearReviewHtml(r) {
   if (!r.prints) return `<div class="card card-pad"><b>Für ${r.year} sind noch keine Drucke erfasst.</b></div>`;
-  return [yearReviewTilesHtml(r), yearReviewMonthsHtml(r), yearReviewColorsHtml(r), yearReviewMaterialsHtml(r), yearReviewDesignsHtml(r), yearReviewPrintersHtml(r),
-    yearReviewRecordsHtml(
-    r)].join('\n    ');
+  return [yearReviewTilesHtml(r), yearReviewMonthsHtml(r), r.waste ? wasteCardHtml(r.waste) : '', yearReviewColorsHtml(r), yearReviewMaterialsHtml(r),
+    yearReviewDesignsHtml(r), yearReviewPrintersHtml(r), yearReviewRecordsHtml(r)].join('\n    ');
 }
 
 /** "Year review" page (year review route) for the chosen year. @returns {Promise<void>} */

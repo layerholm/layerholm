@@ -62,7 +62,7 @@ Set-Content "$Stage\LICENSES-WINDOWS.txt" $lic -Encoding UTF8
 Copy-Item (Join-Path $PSScriptRoot 'layerholm.ico') "$Stage\layerholm.ico" -Force
 
 # 5. Build the setup
-& $Iscc /Q "/DStage=$Stage" "/DAppVersion=$num" "/DOutDir=$Out" (Join-Path $PSScriptRoot 'layerholm.iss')
+& $Iscc /Q "/DStage=$Stage" "/DAppVersion=$num" "/DVersionText=$ver" "/DOutDir=$Out" (Join-Path $PSScriptRoot 'layerholm.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup stopped with error $LASTEXITCODE" }
 $f = Get-Item (Join-Path $Out 'Layerholm-Setup.exe')
 "Layerholm-Setup.exe: Version $ver ($num), {0:N1} MB" -f ($f.Length / 1MB)

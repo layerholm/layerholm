@@ -51,10 +51,10 @@ function prepareFolder(config) {
   folderCheck(config.dataFolder); // a file in its place must not read as "key file missing"
   if (config.enabled && !isFlag('--create-key') && !isFlag('--check-separation')) {
     mkdirSync(config.dataFolder, { recursive: true });
-    lockOrExit(config.dataFolder, { name: 'Die Gast-Pforte' }); // before anything is renamed or cleared away
+    lockOrExit(config.dataFolder, { name: 'Der Gast-Zugang' }); // before anything is renamed or cleared away
   }
   gatewayDataNamesMigrate(config.dataFolder, (line) => console.log(line)); // R32 E1b: 'pforte.db', 'sync-schluessel.json', 'trennung.json', 'dateien/' -> new names
-  if (config.enabled) writableOrExit(config.dbFile, { name: 'Die Gast-Pforte' });
+  if (config.enabled) writableOrExit(config.dbFile, { name: 'Der Gast-Zugang' });
 }
 
 /**
@@ -78,11 +78,11 @@ async function main() {
   }
   if (isFlag('--check-separation')) return separationCheck(config);
   if (!config.enabled) {
-    console.log('Gast-Pforte ist aus (GATEWAY_ENABLED=1 zum Einschalten). Es wurde nichts gestartet.');
+    console.log('Der Gast-Zugang ist aus (GATEWAY_ENABLED=1 zum Einschalten). Es wurde nichts gestartet.');
     return;
   }
   const gateway = await startGateway(config);
-  console.log(`Gast-Pforte läuft: Gäste-Port ${gateway.ports.guests}, interner Port ${gateway.ports.internal} (nur für die App)`);
+  console.log(`Gast-Zugang läuft: Gäste-Port ${gateway.ports.guests}, interner Port ${gateway.ports.internal} (nur für die App)`);
   for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => { gateway.stop().then(() => process.exit(0)); });
 }
 

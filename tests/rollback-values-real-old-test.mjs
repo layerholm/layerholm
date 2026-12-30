@@ -15,7 +15,9 @@ import { extractCommit, put } from './legacy/old-commit.mjs';
 import { NAMES_VERSION } from '../layerholm/lib/db/names-migration.js';
 
 /** Tables added after the previous version (additive): the way back keeps them with their data, so they are left out of the comparison. */
-const ADDITIVE_TABLES = new Set(['spool_photos', 'quote_photos', 'spoolman_job_use']);
+const ADDITIVE_TABLES = new Set(['spool_photos', 'quote_photos', 'spoolman_job_use',
+  'own_kinds', 'power_price_log', 'products', 'product_variants', 'product_parts', 'print_products', 'product_moves', 'product_transfers',
+  'queue_ticks', 'print_reprints', 'project_slips', 'slip_steps']);
 const PREVIOUS = '07d2fcbf';
 const BASE = '0740aa12';
 const ROOT = path.resolve(TESTS, '..');

@@ -79,22 +79,23 @@ export function makeReadable(value, zone, key = '') {
 function deadlinesText(deleteDays, ipDays) {
   return {
     delete_days: deleteDays, ip_days: ipDays,
-    account: 'Dein Konto gilt so lange, wie bei der Einladung festgelegt (gerechnet ab dem Einlösen der Einladung). Läuft es ab, löscht die Pforte es '
+    account: 'Dein Konto gilt so lange, wie bei der Einladung festgelegt (gerechnet ab dem Einlösen der Einladung). Läuft es ab, löscht der Gast-Zugang es '
       + `${deleteDays} ${plural(deleteDays, 'Tag', 'Tage')} danach samt Wünschen, Nachrichten und Dateien. Ein dauerhaftes Konto läuft nicht ab.`,
-    wishes: `Abgeschlossene Wünsche (abgeholt, abgelehnt, zurückgezogen) löscht die Pforte ${deleteDays} ${plural(deleteDays, 'Tag', 'Tage')} nach dem Abschluss.`,
-    ip_addresses: `Deine Internetadresse steht zum Schutz der Anmeldung ${ipDays} ${plural(ipDays, 'Tag', 'Tage')} im Anmeldeprotokoll der Pforte, dann löscht die Pforte sie.`,
+    wishes: `Abgeschlossene Wünsche (abgeholt, abgelehnt, zurückgezogen) löscht der Gast-Zugang ${deleteDays} ${plural(deleteDays, 'Tag', 'Tage')} nach dem Abschluss.`,
+    ip_addresses: `Deine Internetadresse steht zum Schutz der Anmeldung ${ipDays} ${plural(ipDays, 'Tag', 'Tage')} im Anmeldeprotokoll des Gast-Zugangs, ` +
+      `dann löscht der Gast-Zugang sie.`,
     sessions: 'Eine Anmeldung von außerhalb des Heimnetzes gilt höchstens 12 Stunden (nach 2 Stunden ohne Nutzung endet sie früher), im Heimnetz 7 Tage.',
-    files: 'Dateien ohne Wunsch löscht die Pforte nach 24 Stunden, nicht abgeholte nach 7 Tagen.',
-    events: 'Meldungen der Pforte an die App (nur Nummern, kein Name) bleiben bis zu 30 Tage nach der Übernahme durch die App.',
+    files: 'Dateien ohne Wunsch löscht der Gast-Zugang nach 24 Stunden, nicht abgeholte nach 7 Tagen.',
+    events: 'Meldungen des Gast-Zugangs an die App (nur Nummern, kein Name) bleiben bis zu 30 Tage nach der Übernahme durch die App.',
   };
 }
 
 /** Who gets the data, in words (the guest reads it) */
-const RECIPIENTS = 'Die Werkstatt, die diese Pforte betreibt (ihre App holt deine Wünsche, Nachrichten, Fotos und Dateien ab). Keine Werbung, kein Verkauf. '
+const RECIPIENTS = 'Die Werkstatt, die diesen Gast-Zugang betreibt (ihre App holt deine Wünsche, Nachrichten, Fotos und Dateien ab). Keine Werbung, kein Verkauf. '
   + 'Hat die Werkstatt Meldungen über Telegram, ntfy, E-Mail oder Webhooks eingeschaltet, sehen diese Dienste den Text der Meldung. Darin kann der Titel eines '
   + 'Wunschs vorkommen, deinen Namen setzt die App nicht ein. '
-  + 'Bei Zugang von außen sehen Dienste dazwischen Daten: der Vermittler vor der Pforte beim Betreiber (Reverse-Proxy), der Anbieter, der den Namen der Adresse '
-  + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine) und die Stelle, die das Zertifikat für die '
+  + 'Bei Zugang von außen sehen Dienste dazwischen Daten: der Vermittler vor dem Gast-Zugang beim Betreiber (Reverse-Proxy), der Anbieter, der den Namen der Adresse '
+  + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine), und die Stelle, die das Zertifikat für die '
   + 'verschlüsselte Verbindung ausstellt (Zertifizierungsstelle, z. B. Let\'s Encrypt; sie sieht den Namen der Adresse, Zertifikate sind öffentlich protokolliert).';
 
 /**
@@ -104,20 +105,20 @@ const RECIPIENTS = 'Die Werkstatt, die diese Pforte betreibt (ihre App holt dein
  */
 export function guestInfo({ raw, workshop, contact, deleteDays, ipDays, zone, nowSec }) {
   return {
-    kind: 'Auskunft nach Art. 15 DSGVO (Gast-Pforte)',
+    kind: 'Auskunft nach Art. 15 DSGVO (Gast-Zugang)',
     created: new Date(nowSec * MS_PER_SEC).toISOString(),
     created_readable: readable(nowSec, zone),
     responsible: { workshop: workshop || 'Nicht eingetragen',
       contact: contact || 'Kein Kontakt für Datenschutzfragen eingetragen. Frag die Person, die dich eingeladen hat.' },
     purposes: ['Deine Druckwünsche bearbeiten und dir den Stand zeigen', 'Dein Konto verwalten (Anmeldung, Ablauf, Sperre)',
-      'Die Pforte vor Missbrauch schützen (Internetadresse, Fehlversuche)'],
+      'Den Gast-Zugang vor Missbrauch schützen (Internetadresse, Fehlversuche)'],
     recipients: RECIPIENTS,
     retention: deadlinesText(deleteDays, ipDays),
     rights: 'Du kannst Auskunft verlangen (das ist diese Datei), falsche Angaben berichtigen lassen, die Löschung oder Einschränkung verlangen, widersprechen '
       + 'und deine Daten in einem gängigen Format erhalten. Dein Konto kannst du jederzeit selbst löschen („Mein Konto“).',
     complaint: 'Du kannst dich bei der Datenschutz-Aufsichtsbehörde deines Bundeslands beschweren.',
     gateway: makeReadable(raw, zone),
-    note: 'Die Auskunft zeigt nur den Teil in der Pforte. Was die Werkstatt in ihrer App zu dir gespeichert hat (angenommene Wünsche, Projekte), '
+    note: 'Die Auskunft zeigt nur den Teil im Gast-Zugang. Was die Werkstatt in ihrer App zu dir gespeichert hat (angenommene Wünsche, Projekte), '
       + 'bekommst du auf Anfrage direkt von der Werkstatt.',
   };
 }
@@ -149,7 +150,7 @@ export function infoText(a) {
     'Wofür deine Daten gebraucht werden:', ...a.purposes.map((/** @type {string} */ z) => `- ${z}`), '',
     `Wer sie bekommt: ${a.recipients}`, '', 'Wie lange sie gespeichert bleiben:',
     ...Object.entries(a.retention).filter(([k]) => !['delete_days', 'ip_days'].includes(k)).map(([k, v]) => `- ${caption(k)}: ${v}`), '',
-    `Deine Rechte: ${a.rights}`, a.complaint, '', 'Deine Daten in der Pforte:'];
+    `Deine Rechte: ${a.rights}`, a.complaint, '', 'Deine Daten im Gast-Zugang:'];
   const data = Object.entries(a.gateway).flatMap(([k, v]) => lines(k, v, '  ', a.gateway));
   return `${[...head, ...data, '', a.note].join('\n')}\n`;
 }

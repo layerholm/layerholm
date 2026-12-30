@@ -42,8 +42,14 @@ async function keyboard(tag, width) {
     `${tag}: ein Fach der Grafik lässt sich ansteuern`);
   await press('Enter');
   ok(await waitFor(dialogOpen), `${tag}: Enter öffnet das Fenster zum Fach`);
+  await inPage("typeof calendarUi === 'object' && (calendarUi.view = 'month'); true");
   await go('#calendar', "document.querySelector('.calendar-it')");
-  await inPage("document.querySelector('.calendar-it').focus()");
+  if (width < 700) { // a narrow month shows a bar with the number: Enter opens the day, the orders are there
+    await inPage("document.querySelector('.calendar-count').focus()");
+    await press('Enter');
+    ok(await waitFor("!!document.querySelector('.view button.item.pick[data-kp]')"), `${tag}: Enter auf dem Balken zeigt den Tag`);
+  }
+  await inPage("document.querySelector('[data-kp]').focus()");
   await shot(`key-calendar-${tag.replace(/ /g, '-')}`);
   await press(' ');
   ok(await waitFor(dialogOpen), `${tag}: Leertaste öffnet den Auftrag aus dem Kalender`);

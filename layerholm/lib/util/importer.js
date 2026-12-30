@@ -1,9 +1,10 @@
 // Spool import: CSV (Excel "CSV UTF-8" or Layerholm export), Excel file (.xlsx) or directly from a Spoolman server.
 // Flow: file/address → preview with detected columns → accept. The last import can be undone
 // as long as nothing has happened to the spools yet.
+import { sortTemps } from './sort-temps.js';
 import { isUtf8 } from 'node:buffer';
 import { readZipEntries } from './zip3mf.js';
-import { DEFAULT_SPOOL_G, parseAmount, germanDecimal, isPlausibleDate, isRealDate, countsAsOpened } from './util.js';
+import { DEFAULT_SPOOL_G, parseAmount, germanDecimal, isPlausibleDate, isRealDate, countsAsOpened, categoryNow } from './util.js';
 import { MS_PER_DAY, MS_PER_SECOND } from './time-units.js';
 import { TEXT_SHORT_MAX, TEXT_LONG_MAX } from '../http/text-limits.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -51,11 +52,13 @@ const COLS = {
   qty: ['anzahl', 'menge', 'stück', 'stueck', 'qty', 'quantity', 'count'],
   nozzle_temp: ['düse', 'duese', 'düsec', 'duesec', 'düsentemperatur', 'düsentemperatur', 'nozzletemp', 'filamentsettingsextrudertemp', 'settingsextrudertemp'],
   bed_temp: ['bett', 'bettc', 'betttemperatur', 'bedtemp', 'filamentsettingsbedtemp', 'settingsbedtemp'],
+  own_kind: ['eigeneart', 'ownkind'],
+  is_sample: ['probe', 'sample'],
 };
 const COL_LABELS = { manufacturer: 'Hersteller', material: 'Material', color: 'Farbe', color_hex: 'Farbcode', weight_g: 'Rollengewicht g', remaining_g: 'Restgewicht g',
   price: 'Preis €', list_price: 'Listenpreis €', purchase_date: 'Kaufdatum', opened_at: 'Angebrochen', emptied_at: 'Verbraucht',
   dried_at: 'Getrocknet', shop: 'Shop', location: 'Lagerort', status: 'Status', notes: 'Notiz', qty: 'Anzahl',
-  nozzle_temp: 'Düse °C', bed_temp: 'Bett °C' };
+  nozzle_temp: 'Düse °C', bed_temp: 'Bett °C', own_kind: 'Eigene Art', is_sample: 'Probe' };
 /** Header for comparison: lowercase, without spaces and special characters. @param {unknown} s @returns {string} */
 const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß€]/g, '');
 
@@ -284,7 +287,7 @@ const colorHex = (v) => { const m = /^#?([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(Stri
 export const KINDS = {
   spools: { label: 'Rollen', cols: COLS, labels: COL_LABELS, required: ['manufacturer', 'material'] },
   costs: {
-    label: 'Kosten / Ausgaben', required: ['description'],
+    label: 'Ausgaben', required: ['description'],
     cols: {
       date: ['datum', 'date', 'kaufdatum', 'rechnungsdatum'], category: ['kategorie', 'category', 'art', 'typ'],
       description: ['beschreibung', 'artikel', 'bezeichnung', 'description', 'name', 'posten', 'produkt'],
@@ -312,7 +315,7 @@ export const KINDS = {
       date: ['datum', 'date', 'gedrucktam'], name: ['name', 'modell', 'datei', 'druck', 'bezeichnung', 'model', 'file'],
       duration: ['dauer', 'dauerh', 'druckzeit', 'zeit', 'duration', 'stunden'],
       // found by their labels (the headings of the export); before grams, whose "verbrauch" begins like the consumables
-      cost_depreciation: [], cost_consumables: [], cost_power: [], cost_parts: [], cost_markup: [], cost_total: [], plate: [],
+      cost_depreciation: ['abschreibung€'], cost_consumables: [], cost_power: [], cost_parts: [], cost_markup: [], cost_total: [], plate: [],
       grams: ['gramm', 'gewicht', 'filament g', 'filamentg', 'verbrauch', 'grams', 'g'],
       success: ['gelungen', 'erfolg', 'ok', 'status', 'success'], printer: ['drucker', 'printer'], project: ['projekt', 'project', 'auftrag', 'kunde'],
       // check costs before filament: a material-price header must not be detected as a filament column
@@ -321,7 +324,7 @@ export const KINDS = {
     },
     labels: {
       date: 'Datum', name: 'Name', duration: 'Dauer h', grams: 'Gramm', success: 'Gelungen', printer: 'Drucker', project: 'Projekt', plate: 'Platte',
-      filament: 'Filament', cost_material: 'Material €', cost_depreciation: 'Abschreibung €', cost_consumables: 'Verbrauchsmaterial €', cost_power: 'Strom €',
+      filament: 'Filament', cost_material: 'Material €', cost_depreciation: 'Anteil Druckerpreis €', cost_consumables: 'Verbrauchsmaterial €', cost_power: 'Strom €',
       cost_parts: 'Kleinteile €', cost_markup: 'Aufschlag €', cost_total: 'Gesamt €', notes: 'Notiz',
     },
   },
@@ -365,13 +368,13 @@ function badNumber(kind, cell) {
 const isYes = (v) => { const s = String(v ?? '').trim().toLowerCase(); return s === '' || /^(ja|j|yes|y|1|true|ok|gelungen|erfolg|x)$/.test(s); };
 
 /**
- * Text without a formula start: a cell content beginning with = + - @ or tab would run as a formula in Excel. A leading ' (this is how
- * other programs protect on export) and these characters at the start are dropped.
+ * Text of a cell as written. A content beginning with = + - @ or tab would run as a formula in Excel, so an export (ours and others) puts a '
+ * in front; only that ' is taken off. The signs stay ("-20 °C"), our export guards them again.
  * @param {unknown} v
  * @returns {string}
  */
-export const plainText = (v) => String(v ?? '').trim().replace(/^'(?=[=+\-@\t\r])/, '').replace(/^[=+\-@\t\r\s]+/, '').trim();
-/** Text shortened to n characters, without formula start, empty → null. @param {unknown} v @param {number} n @returns {string|null} */
+export const plainText = (v) => String(v ?? '').trim().replace(/^'(?=[=+\-@\t\r])/, '').trim();
+/** Text shortened to n characters, without the guard ', empty → null. @param {unknown} v @param {number} n @returns {string|null} */
 const limitText = (v, n) => cutText(plainText(v), n) || null;
 
 /** @typedef {(column: string) => string|undefined} CellGetter cell of a row by the app column name */
@@ -398,7 +401,7 @@ function costRecord(cell, line, today) {
   const qty = Math.max(1, Math.min(MAX_QTY_COST, Math.round(parseNumber(cell('qty')) || 1)));
   const description = limitText(cell('description'), TEXT_MAX.notes);
   return {
-    line, ...dateOrToday(cell('date'), today), category: limitText(cell('category'), TEXT_MAX.short) || 'Sonstiges',
+    line, ...dateOrToday(cell('date'), today), category: categoryNow(limitText(cell('category'), TEXT_MAX.short) || 'Sonstiges'),
     description: qty > 1 ? `${description} ×${qty}` : description,
     price: parseNumber(cell('price')) || 0, shop: limitText(cell('shop'), TEXT_MAX.short), order_no: limitText(cell('order_no'), TEXT_MAX.short),
     warranty_until: parseDate(cell('warranty_until')), printer: limitText(cell('printer'), TEXT_MAX.short), notes: limitText(cell('notes'), TEXT_MAX.notes),
@@ -569,7 +572,8 @@ function spoolFromRow(cell, { today, own, statusText }) {
     purchase_date: cellDate(cell('purchase_date'), own ? null : today(), null), date_given: !!parseDate(cell('purchase_date')),
     opened_at: parseDate(cell('opened_at')), emptied_at: parseDate(cell('emptied_at')), dried_at: parseDate(cell('dried_at')),
     shop: limitText(cell('shop'), TEXT_MAX.short), location: limitText(cell('location'), TEXT_MAX.short), notes: limitText(cell('notes'), TEXT_MAX.notes),
-    nozzle_temp: temperature(cell('nozzle_temp')), bed_temp: temperature(cell('bed_temp')),
+    ...sortTemps(temperature(cell('nozzle_temp')), temperature(cell('bed_temp'))), own_kind: limitText(cell('own_kind'), TEXT_MAX.short),
+    is_sample: /^ja$/i.test(String(cell('is_sample') ?? '').trim()) ? 1 : 0,
   };
 }
 

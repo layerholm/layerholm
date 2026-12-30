@@ -29,9 +29,9 @@ Erst klären, was du brauchst. Dann installieren und einrichten: Systemanforderu
 
 <!--{div .artwork}-->
 
-<img class="d" src="../booklets/images/desk-set-printer.jpg" alt="">
+<img class="d" src="../booklets/images/desk-set-printer.jpg" alt="Layerholm am PC: Einstellungen für Drucker">
 
-<img class="m" src="../booklets/images/mob-set-other.jpg" alt="">
+<img class="m" src="../booklets/images/mob-set-other.jpg" alt="Layerholm am Handy: Einstellungen Drucken für andere">
 
 <!--{/div}-->
 
@@ -57,7 +57,7 @@ Erst klären, was du brauchst. Dann installieren und einrichten: Systemanforderu
 - [11. Zugriff: Handy, Adresse, unterwegs, HTTPS](#11-zugriff-handy-adresse-unterwegs-https)
 - [12. HTTPS Schritt für Schritt](#12-https-schritt-für-schritt-für-fortgeschrittene)
 - [13. Filamentprofile aus dem Slicer einspielen](#13-filamentprofile-aus-dem-slicer-einspielen-für-fortgeschrittene)
-- [14. Netzlaufwerk für Druckdateien](#14-netzlaufwerk-für-druckdateien)
+- [14. Druckordner und Netzlaufwerk](#14-druckordner-und-netzlaufwerk)
 - [15. KI einrichten (optional)](#15-ki-einrichten-optional-für-fortgeschrittene)
 - [16. Strom: Steckdosen, Leerlauf, PV](#16-strom-steckdosen-leerlauf-pv)
 - [17. Anbindungen und Schnittstellen](#17-anbindungen-und-schnittstellen)
@@ -99,7 +99,7 @@ Layerholm ist sparsam: ein kleiner Linux-Container reicht. Es braucht kein Cloud
     <tr><th style="width:40mm">Bereich</th><th>Mindestens</th><th style="width:58mm">Hinweis</th></tr>
     <tr><td><b>Server</b></td><td>Debian 12/13, Ubuntu 22.04/24.04 oder Raspberry Pi OS (64 Bit), als <b>Proxmox-Container (LXC)</b>, VM, Raspberry Pi oder kleiner PC; alternativ <b>Docker</b> (NAS), <b>Home Assistant</b> mit Apps (früher Add-ons) oder <b>Windows</b></td><td>Erprobt: Proxmox-LXC mit Debian 12, Windows 11 und Docker auf Debian 12. Das Add-on lief in einer Home-Assistant-Test-VM. Raspberry Pi (4 oder 5; Pi 3 geht, ist aber knapp), Ubuntu, ARM und NAS sind vorbereitet, aber noch nicht an echter Hardware geprüft (Kapitel 5).</td></tr>
     <tr><td>Prozessor</td><td>1 Kern</td><td></td></tr>
-    <tr><td>Arbeitsspeicher</td><td>512 MB (die App selbst braucht ca. 100 MB, die Gast-Pforte zusätzlich ca. 60 MB; mit Pforte plane 200 MB für Layerholm ein). Der Virenscanner ClamAV, den das Linux-Skript mitbringt, braucht beim Prüfen rund 1 GB, beim Nachladen seiner Signaturen kurz bis 2 GB. Plane diesen Speicher ein oder lass ihn mit <code>NO_CLAMAV=1</code> weg.</td><td>Gemessen mit Node.js 24 unter Windows, im Leerlauf und unter kleiner Last (600 Anfragen): App 90–95 MB, Pforte 55–61 MB, aufgerundet. Unter Linux liegen die Werte in ähnlicher Höhe, dort nicht gemessen. Eine eigene KI (mit dem Programm Ollama auf deinem Rechner) läuft getrennt und braucht deutlich mehr.</td></tr>
+    <tr><td>Arbeitsspeicher</td><td>512 MB (die App selbst braucht ca. 100 MB, der Gast-Zugang, ein eigenes Programm, zusätzlich ca. 60 MB; mit Gast-Zugang plane 200 MB für Layerholm ein). Der Virenscanner ClamAV, den das Linux-Skript mitbringt, braucht beim Prüfen rund 1 GB, beim Nachladen seiner Signaturen kurz bis 2 GB. Plane diesen Speicher ein oder lass ihn mit <code>NO_CLAMAV=1</code> weg.</td><td>Gemessen mit Node.js 24 unter Windows, im Leerlauf und unter kleiner Last (600 Anfragen): App 90–95 MB, Gast-Zugang 55–61 MB, aufgerundet. Unter Linux liegen die Werte in ähnlicher Höhe, dort nicht gemessen. Eine eigene KI (mit dem Programm Ollama auf deinem Rechner) läuft getrennt und braucht deutlich mehr.</td></tr>
     <tr><td>Festplattenspeicher</td><td>4 GB, besser 8 GB, <b>mit Modell-Bibliothek 20–50 GB</b></td><td>Druckdateien, Archiv und Fotos wachsen mit jedem Druck (meist 1–20 MB je Datei). Nutzt du die <b>Modell-Bibliothek</b> (eigene STL/3MF), plane den Platz für deine Sammlung ein, STL-Dateien haben oft 10–100 MB, 3MF-Projekte mehr. Ein Speicherwächter schützt vor voller Platte; vergrößern geht jederzeit (Kapitel 19).</td></tr>
     <tr><td>Software</td><td>Linux: Node.js 24, Python 3, Samba; der Webserver Caddy nur auf Wunsch. Windows-Setup: bringt alles mit, nur Python fürs Auslesen von Bestell-Mails installierst du selbst. <code>start-windows.cmd</code>: Node.js ab 24</td><td>Installiert das Skript selbst (Caddy nur mit <code>WITH_PROXY=1</code>, Kapitel 4). Optional <code>ffmpeg</code> für den Zeitraffer und für Kamerabilder aller Bambu-Modelle außer A1, A1 mini, P1P und P1S: unter Linux <code>apt install -y ffmpeg</code>; im Docker-Abbild und im Home-Assistant-Add-on schon enthalten.</td></tr>
     <tr><td><b>Netz</b></td><td>Server und Drucker im selben Heimnetz, feste IP-Adressen empfohlen</td><td>Ins Internet gehen Installation und Updates, die Update-Prüfung (ab Werk an), die Filament-Datenbank, bei Bambu die Fehlertexte, die TigerTag-Liste, Virensignaturen, die Preisprüfung, Benachrichtigungen, Shelly Cloud und Cloud-KI. Wann was passiert, steht im Handbuch unter „Sendet Layerholm Daten an die Entwickler?“.</td></tr>
@@ -258,7 +258,7 @@ Wörter, die in diesem Heft vorkommen, in einem Satz erklärt.
 Am einfachsten ist Kapitel 2 (Windows-Setup, Proxmox-Skript oder ein Befehl auf dem Raspberry Pi). Hier der Weg Schritt für Schritt von Hand, für alle, die den Container selbst anlegen oder einen eigenen Linux-Rechner nehmen wollen.
 
 <!--{div .tip tight}-->
-**Proxmox in einem Befehl:** `bash proxmox-install.sh` in der Shell des Knotens legt den Container an und installiert alles (Kapitel 2, Weg B). Ohne Rückfragen, z. B. mit fester Nummer: `YES=1 CTID=110 bash proxmox-install.sh`; weitere Vorgaben: `CT_NAME`, `RAM`, `DISK`, `CORES`, `STORAGE`, `BRIDGE` und `WITH_PROXY=1` (Caddy dazu), `WITH_CLAMD=1` (Sofortscan für die Gast-Pforte, mehr Arbeitsspeicher).
+**Proxmox in einem Befehl:** `bash proxmox-install.sh` in der Shell des Knotens legt den Container an und installiert alles (Kapitel 2, Weg B). Ohne Rückfragen, z. B. mit fester Nummer: `YES=1 CTID=110 bash proxmox-install.sh`; weitere Vorgaben: `CT_NAME`, `RAM`, `DISK`, `CORES`, `STORAGE`, `BRIDGE` und `WITH_PROXY=1` (Caddy dazu), `WITH_CLAMD=1` (Sofortscan für den Gast-Zugang, mehr Arbeitsspeicher).
 <!--{/div}-->
 
 ### Container in Proxmox anlegen
@@ -353,14 +353,14 @@ Proxmox ist der bequemste Weg. Layerholm braucht einen Rechner, der im Heimnetz 
 - Ein 32-Bit-System bricht das Skript mit Hinweis ab, Node.js 24 gibt es nur für 64 Bit. Nimm deshalb Raspberry Pi OS (64-bit).
 - Die App ist unter `http://<Name>.local:3000` bzw. `http://<IP>:3000` erreichbar. Mit `sudo WITH_PROXY=1 bash layerholm/install.sh` kommt Caddy dazu (Adresse ohne `:3000`), aber nur, wenn Port 80 frei ist; läuft dort schon etwas (z. B. Pi-hole), bleibt es bei Port 3000.
 - Ohne Netzwerkfreigabe: `sudo NO_SAMBA=1 bash layerholm/install.sh` · ohne Virenscanner: `NO_CLAMAV=1` · vorhandenen Caddy nicht weiter nutzen: `NO_PROXY=1`.
-- Das Skript installiert **ClamAV**. Gebraucht wird es nur für hochgeladene Dateien von Gästen (Druckwünsche). Die Virensignaturen (rund 300 MB) lädt ClamAV erst, wenn die Gast-Pforte an ist, und hält sie dann aktuell. Nutzt du Druckwünsche ohne Pforte, schaltest du den Download selbst ein: `sudo systemctl enable --now clamav-freshclam`. Das Alter der Signaturen steht unter *Mehr › Status*.
+- Das Skript installiert **ClamAV**. Gebraucht wird es nur für hochgeladene Dateien von Gästen (Druckwünsche). Die Virensignaturen (rund 300 MB) lädt ClamAV erst, wenn der Gast-Zugang an ist, und hält sie dann aktuell. Nutzt du Druckwünsche ohne Gast-Zugang, schaltest du den Download selbst ein: `sudo systemctl enable --now clamav-freshclam`. Das Alter der Signaturen steht unter *Mehr › Status & Updates*.
 
 ### Docker und NAS (Synology, QNAP, Unraid, TrueNAS, Raspberry Pi, Docker Desktop)
 
 Die fertige `docker-compose.yml` liegt im Ordner `layerholm` des Pakets und im Repository unter `layerholm/docker-compose.yml`. Sie geht aus beiden Quellen. Englische Kommentare darin erklären jede Zeile. Es gibt zwei Wege zum Abbild (Grundlage `node:24-alpine`, für Intel/AMD und ARM 64 Bit). **Weg 1, fertiges Abbild:** `docker compose pull` holt `ghcr.io/layerholm/layerholm` aus GitHub, `docker compose up -d` startet es. Meldet Docker, dass du keinen Zugriff hast, ist das Paket noch privat. Dann melde dich einmal mit `docker login ghcr.io` an (Benutzer: dein GitHub-Name, Passwort: ein Token mit dem Recht `read:packages`). Das Laden des fertigen Abbilds ist noch nicht geprüft. **Weg 2, selbst bauen:** `docker compose up -d --build` baut es aus dem Ordner `layerholm`, das dauert beim ersten Mal einige Minuten. Selbst gebaute Abbilder sind auf Debian 12 geprüft. **Podman** statt Docker geht genauso.
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. Hol dir den Ordner. Entweder entpackst du `layerholm.tar.gz` am PC und kopierst den Ordner `layerholm` auf das Gerät, auf einem NAS z. B. in die Freigabe `docker` (Synology: `/volume1/docker/layerholm`). Oder du klonst das Repository mit `git clone <Adresse>` und gehst mit `cd <Repository-Ordner>/layerholm` hinein. Im Klon und im Paket baust du im Ordner `layerholm`; dort liegt auch die Gast-Pforte.
+1. Hol dir den Ordner. Entweder entpackst du `layerholm.tar.gz` am PC und kopierst den Ordner `layerholm` auf das Gerät, auf einem NAS z. B. in die Freigabe `docker` (Synology: `/volume1/docker/layerholm`). Oder du klonst das Repository mit `git clone <Adresse>` und gehst mit `cd <Repository-Ordner>/layerholm` hinein. Im Klon und im Paket baust du im Ordner `layerholm`; dort liegt auch der Gast-Zugang.
 1. **Datenordner:** In der Zeile `./data:/data` steht rechts der Pfad im Container. Er heißt immer `/data`. Links steht der Ordner auf dem Gerät, den du frei wählst (Unraid: `/mnt/user/appdata/layerholm`). Schreibst du rechts etwas anderes, etwa `/daten`, liegen deine Daten im Container und gehen beim Neuanlegen verloren. Layerholm warnt dann im Startprotokoll und unter *Einstellungen › Speicherplatz*. Die Warnung schaltest du mit `DATA_FOLDER_WARNING=0` ab.
 1. **Benutzer festlegen:** In der `docker-compose.yml` bei `PUID`/`PGID` die Nummern des Benutzers eintragen, dem der Ordner gehört (Synology meist `1026`/`100`, sonst oft `1000`/`1000`; anzeigen mit `id` in der Konsole).
 1. **Port:** Ist 3000 auf dem Gerät schon belegt, bei `ports` die linke Zahl ändern, z. B. `"3080:3000"`.
@@ -372,24 +372,24 @@ Die fertige `docker-compose.yml` liegt im Ordner `layerholm` des Pakets und im R
 - **Bambu-Drucker automatisch finden:** Die Drucker melden sich per Rundruf, der im normalen Docker-Netz nicht ankommt. Drucker-IP und Seriennummer von Hand eintragen geht immer. Für die automatische Suche in der `docker-compose.yml` `network_mode: host` einschalten und den Block `ports` entfernen; einen anderen Port als 3000 dann über `PORT` bei `environment` setzen.
 - **Läuft er?** `docker compose ps` zeigt bei Layerholm `healthy`. Das Abbild fragt dafür alle 60 Sekunden die Adresse `/health` ab. Zeigt es `unhealthy`, steht der Grund in `docker compose logs layerholm`. Mit `docker compose up -d --wait` wartet Compose beim Start, bis es `healthy` ist.
 - **HTTPS mit Caddy (Beispiel):** Im Paket liegen `docker-compose.https.yml` und `Caddyfile.example`. `Caddyfile.example` als `Caddyfile` kopieren, den Namen darin anpassen und mit `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d` starten. Caddy bekommt im Docker-Netz die feste Adresse `172.28.0.2`; trage sie in Layerholm als Reverse-Proxy ein (Kapitel 11). Das Beispiel ist fürs Heimnetz und fürs VPN. Caddy macht dafür sein eigenes Zertifikat, der Browser warnt einmal. Öffne am Router keinen Port. Nicht an einem echten NAS geprüft.
-- **Reverse-Proxy des NAS** (z. B. Synology *Anmeldeportal › Erweitert › Reverse Proxy*, Nginx Proxy Manager, Traefik) davor ist kein Problem. Seine Adresse muss aber in Layerholm stehen, sonst erkennt die App Zugriffe von außen nicht (Kapitel 11, „Reverse-Proxy auf einem anderen Gerät“). Bei einem Proxy auf dem NAS selbst ist das meist eine Adresse aus dem Docker-Netz (z. B. `172.18.0.1`); die Einstellungsseite zeigt sie an.
+- **Reverse-Proxy des NAS** (z. B. Synology *Anmeldeportal › Erweitert › Reverse Proxy*, Nginx Proxy Manager, Traefik) davor ist kein Problem. Seine Adresse muss aber in Layerholm stehen, sonst weist die App Zugriffe von außen ab (Kapitel 11, „Reverse-Proxy auf einem anderen Gerät“). Bei einem Proxy auf dem NAS selbst ist das meist eine Adresse aus dem Docker-Netz (z. B. `172.18.0.1`); die Einstellungsseite zeigt sie an.
 - Update: mit fertigem Abbild `docker compose pull && docker compose up -d`. Beim Selbstbauen das neue Paket neben den alten Ordner kopieren, `tar -xzf layerholm.tar.gz && cd layerholm && docker compose up -d --build`. Der Datenordner bleibt in beiden Fällen. Hast du schon einen Ordner `daten`, behalte ihn: Trage in der neuen `docker-compose.yml` die Zeile `./daten:/data` ein (statt `./data:/data`). Du musst nichts umbenennen. Siehe Kapitel 19.
 - **Zeitzone:** Stell sie in der App ein, unter *Einstellungen › Zeitzone*. Sie gilt sofort und bleibt bei Updates erhalten. Wählst du nichts, gilt `TZ_DISPLAY` aus der Compose-Datei, sonst `Europe/Berlin`. Die Zeitzone des Hosts ist dafür egal.
 - Virenscanner: Das Abbild enthält ClamAV. Sind die Druckwünsche eingeschaltet, lädt Layerholm die Signaturen selbst nach `data/clamav` (rund 300 MB, alle 12 Stunden aktualisiert).
 
 <!--{div .tip .warn tight}-->
-**Von außen nur per VPN. Gib Port 3000 nie ins Internet frei.** Bei Docker leitet oft ein Portproxy die Verbindungen in den Container weiter (Docker Desktop, teils auch das NAS). Dann kommt **jeder** Zugriff scheinbar von der Docker-Gateway-Adresse (z. B. `172.17.0.1`), Layerholm hält ihn für „zu Hause“ und kann Zugriffe von außen nicht erkennen und nicht gesondert schützen (Zwei-Faktor-Pflicht, Sperre von außen). Von unterwegs kommst du deshalb nur per **VPN** ins Heimnetz an die App (Kapitel 11). Auch ein Reverse-Proxy davor ändert das nicht. Gäste kommen über die Gast-Pforte (Kapitel 10).
+**Von außen nur per VPN. Gib Port 3000 nie ins Internet frei.** Bei Docker leitet oft ein Portproxy die Verbindungen in den Container weiter (Docker Desktop, teils auch das NAS). Dann kommt **jeder** Zugriff scheinbar von der Docker-Gateway-Adresse (z. B. `172.17.0.1`), Layerholm hält ihn für „zu Hause“ und kann Zugriffe von außen nicht erkennen und nicht gesondert schützen (Zwei-Faktor-Pflicht, Sperre von außen). Von unterwegs kommst du deshalb nur per **VPN** ins Heimnetz an die App (Kapitel 11). Nur ein Reverse-Proxy, der die Adresse des Besuchers mitschickt, verrät ihr den Zugriff von außen. Gäste kommen über den Gast-Zugang (Kapitel 10).
 <!--{/div}-->
 
 ### Home Assistant (Add-on)
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. **Weg 1, über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), die Adresse `https://github.com/layerholm/layerholm` eintragen. **Layerholm** erscheint im Store. Installieren, starten. Home Assistant holt dabei das fertige Abbild und baut nichts. Das Laden des Abbilds ist noch nicht geprüft.
+1. **Weg 1, über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), die Adresse `https://github.com/layerholm/layerholm` eintragen. **Layerholm** erscheint im Store. Installieren, starten. Home Assistant holt dabei das fertige Abbild und baut nichts. Dieser Weg lief in einer Test-VM (Intel/AMD), auf ARM ist er ungeprüft.
 1. **Weg 2, aus dem Paket:** `layerholm-ha-addon.tar.gz` herunterladen (Kapitel 2), entpacken, den Ordner `layerholm` in den Home-Assistant-Ordner `addons` (auf Home Assistant OS ist das `/addons/local`) kopieren (z. B. mit dem Samba-Add-on: `\\<HA-IP>\addons`). Dann *Einstellungen › Apps › App installieren › ⋮ › Nach Updates suchen* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store*), unter „Lokale Add-ons“ erscheint **Layerholm**. Installieren (baut einige Minuten), starten.
 1. Den **Einrichtungscode** liest du auf der Add-on-Seite im Reiter *Protokoll* (Zeile „Einrichtungscode für das erste Konto“).
 1. *Web-Oberfläche öffnen* bzw. `http://<HA-IP>:3000`.
 
-Deine Daten liegen im Add-on und sind in jeder Home-Assistant-Sicherung. Nicht dabei sind die eigenen Sicherungen der App, die Virensignaturen und die Daten der Gast-Pforte. Druckdateien liegen unter `share/layerholm` (mit dem Samba-Add-on als Netzlaufwerk). Die Seitenleiste von Home Assistant wird nicht genutzt, Layerholm läuft unter eigenem Port. **Kein Token nötig:** Für Steckdosen, PV-Anlage, Hygrometer und Sensoren nutzt das Add-on den Zugang zu Home Assistant von selbst; Adresse und Token in Layerholm bleiben leer (Kapitel 16 und 17).
+Deine Daten liegen im Add-on und sind in jeder Home-Assistant-Sicherung. Nicht dabei sind die eigenen Sicherungen der App, die Virensignaturen und die Daten des Gast-Zugangs. Druckdateien liegen unter `share/layerholm` (mit dem Samba-Add-on als Netzlaufwerk). Layerholm nutzt die Seitenleiste von Home Assistant nicht, es läuft unter eigenem Port. **Kein Token nötig:** Für Steckdosen, PV-Anlage, Hygrometer und Sensoren nutzt das Add-on den Zugang zu Home Assistant von selbst; Adresse und Token in Layerholm bleiben leer (Kapitel 16 und 17).
 
 **Zeitzone im Add-on:** Stell sie in der App ein, unter *Einstellungen › Zeitzone*. Ohne Wahl in der App und ohne `TZ_DISPLAY` gilt die Zone des Supervisors (`TZ` im Container). Tagesdatum, Nachtsicherung und alle Datumsangaben in der Datenbank folgen der Zone, die die Einstellungsseite bei *Automatisch* nennt.
 
@@ -401,12 +401,13 @@ Deine Daten liegen im Add-on und sind in jeder Home-Assistant-Sicherung. Nicht d
 - Layerholm läuft als **Windows-Dienst „Layerholm“** (startet mit dem PC, auch ohne Anmeldung; bei einem Absturz startet Windows es neu). Ansehen: Windows-Taste › „Dienste“.
 - Daten standardmäßig unter `C:\ProgramData\Layerholm` (beim Setup änderbar; nur lokale Laufwerke, ein Netzlaufwerk `Z:\` sieht der Dienst nicht).
 - Das Setup prüft die Ordner. Ein ganzes Laufwerk oder einen Ordner mit anderen Dateien nimmt es nicht als Datenordner. Liegen im gewählten Programmordner fremde Dateien, die andere Benutzer ändern dürfen, installiert es nicht dorthin. Findet es vor der ersten Installation einen Datenordner, den kein Administrator angelegt hat, benennt es ihn um (Endung `.fremd-` mit Datum) und sagt dir, wo er liegt.
+- Auf der Seite **„HTTPS“** (ab Werk aus) richtest du HTTPS mit eigenem Zertifikat ein. Du kannst das auch später in der App unter *Einstellungen › Konto & Benutzer › HTTPS* tun. Still geht das mit `/HTTPS=on` oder `/HTTPS=off`, `/HTTPSPORT=8443`, `/TLSCERT="C:\Pfad\fullchain.pem"` und `/TLSKEY="C:\Pfad\privkey.pem"`.
 - Für stille Installationen gibt es `/DATA="D:\Ordner"` für den Datenordner und `/ACCESS=` für den Zugriff darauf: `library` (nur Administratoren, Bibliothek und Druckordner für alle), `locked` (auch diese beiden nur Administratoren) oder `open` (alle Benutzer dürfen lesen).
 - Auf der Setup-Seite **„Erreichbar“** wählst du: *Auf diesem PC und im Heimnetz* (wie bisher) oder *Nur auf diesem PC*. Bei „Nur auf diesem PC“ kommt nur der Browser an diesem Rechner an Layerholm heran. Handy und Tablet bleiben draußen, und das Setup öffnet keine Firewall-Regel. Ein Update behält deine Wahl. Für stille Installationen gibt es `/LISTEN=local` und `/LISTEN=network`. Änderst du die Wahl im Setup oder gibst `/LISTEN=…` an, ersetzt das die Einstellung aus der App. Ein Update ohne Änderung lässt sie stehen.
-- Später stellst du es in der App um: *Einstellungen › Konto & Benutzer › Erreichbar* (nur Administratoren). Danach startest du den Dienst neu (*Dienste › Layerholm › Neu starten*). Der Weg zurück ins Heimnetz geht unter Windows nur über das Setup, denn nur das Setup darf die Firewall öffnen. Starte es noch einmal und wähle „Auf diesem PC und im Heimnetz“. Die Gast-Pforte (Port 3100) hat eine eigene Firewall-Regel und bleibt in beiden Fällen im Heimnetz erreichbar.
+- Später stellst du es in der App um: *Einstellungen › Konto & Benutzer › Erreichbar* (nur Administratoren). Danach startest du den Dienst neu (*Dienste › Layerholm › Neu starten*). Der Weg zurück ins Heimnetz geht unter Windows nur über das Setup, denn nur das Setup darf die Firewall öffnen. Starte es noch einmal und wähle „Auf diesem PC und im Heimnetz“. Der Gast-Zugang (Port 3100) hat eine eigene Firewall-Regel und bleibt in beiden Fällen im Heimnetz erreichbar.
 - Bei „Auf diesem PC und im Heimnetz“ wird die Windows-Firewall nur für das **private Heimnetz** geöffnet (Port der App und die Druckersuche). Steht dein Netzwerk auf **„Öffentlich“**, erreicht das Handy die App trotzdem nicht: Das Setup weist am Ende darauf hin; stelle unter *Einstellungen › Netzwerk und Internet* bei deiner Verbindung das Netzwerkprofil auf *Privates Netzwerk*.
 - **Update:** neues `Layerholm-Setup.exe` erneut ausführen, Daten und Einstellungen bleiben erhalten.
-- **Wieder entfernen:** *Einstellungen › Apps › Installierte Apps › Layerholm › Deinstallieren* (oder Systemsteuerung › Programme und Features). Der Dienst wird gestoppt und entfernt, die Firewall-Regeln „Layerholm (Heimnetz)“ und „Layerholm (Druckersuche)“ (mit Gast-Pforte auch deren Regel) gelöscht, `C:\Program Files\Layerholm` samt Logs und Startmenü-Einträgen entfernt. Der **Datenordner bleibt** absichtlich liegen und wird bei einer neuen Installation wieder benutzt. Restlos: danach den Datenordner (Standard `C:\ProgramData\Layerholm`) von Hand löschen. Mit eingerichteter Gast-Pforte bleibt auch `C:\ProgramData\Layerholm-Gateway` liegen (Gästedaten). Löschen: PowerShell als Administrator, `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'`. Willst du die Daten woanders weiter nutzen, lade vorher das Umzugspaket herunter (Kapitel 19).
+- **Wieder entfernen:** *Einstellungen › Apps › Installierte Apps › Layerholm › Deinstallieren* (oder Systemsteuerung › Programme und Features). Das stoppt und entfernt den Dienst, löscht die Firewall-Regeln „Layerholm (Heimnetz)“ und „Layerholm (Druckersuche)“ (mit Gast-Zugang auch dessen Regel) und entfernt `C:\Program Files\Layerholm` samt Logs und Startmenü-Einträgen. Der **Datenordner bleibt** absichtlich liegen und wird bei einer neuen Installation wieder benutzt. Restlos: danach den Datenordner (Standard `C:\ProgramData\Layerholm`) von Hand löschen. Mit eingerichtetem Gast-Zugang bleibt auch `C:\ProgramData\Layerholm-Gateway` liegen (Gästedaten). Löschen: PowerShell als Administrator, `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'`. Willst du die Daten woanders weiter nutzen, lade vorher das Umzugspaket herunter (Kapitel 19).
 - Protokoll des Dienstes: `C:\Program Files\Layerholm\logs`.
 - **Zeitzone:** Stell sie in der App ein, unter *Einstellungen › Zeitzone*. Sie gilt sofort und bleibt bei einem Update erhalten. Die App richtet sich nicht nach der Zeitzone von Windows. Wählst du nichts, gilt `Europe/Berlin`. Ein Eintrag `TZ_DISPLAY` in `layerholm-service.xml` geht bei einem Update verloren, weil das Setup die Datei neu schreibt. Nimm darum die Einstellung in der App.
 
@@ -431,23 +432,23 @@ Ohne Änderung liegen die Daten unter `%LOCALAPPDATA%\Layerholm`. Die Auswahl st
 
 <!--{div .pair}-->
 
-<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="" style="object-view-box: inset(20% 22% 20% 22%)"><figcaption><span class="chip">PC</span>Anmeldung</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="Bildschirmfoto (PC): Anmeldung" style="object-view-box: inset(20% 22% 20% 22%)"><figcaption><span class="chip">PC</span>Anmeldung</figcaption></figure>
 
-<figure class="mob"><img src="../booklets/images/mob-login.jpg" alt=""><figcaption><span class="chip m">Handy</span>Anmeldung</figcaption></figure>
+<figure class="mob"><img src="../booklets/images/mob-login.jpg" alt="Bildschirmfoto (Handy): Anmeldung"><figcaption><span class="chip m">Handy</span>Anmeldung</figcaption></figure>
 
 <!--{/div}-->
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. Adresse im Browser öffnen. Beim ersten Aufruf fragt Layerholm als Erstes den **Einrichtungscode** (Windows: letzte Seite des Setups; Linux und Proxmox: Ende der Installation, später `cat /var/lib/layerholm/setup-code.txt`; Docker: `docker logs`; Home Assistant: Reiter *Protokoll*). Danach legst du das **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen). Der Code gilt auch für *Daten einspielen* und die Sicherungen vom NAS. Nach dem ersten Konto löscht Layerholm ihn. Fehlt dir der Code, setzt du `LAYERHOLM_SETUP_CODE=0`, etwa für eine automatische Einrichtung. **Schon Daten aus einer anderen Installation** (z. B. vom Ausprobieren)? Dann wähle stattdessen *📦 Daten einspielen*, siehe Kapitel 19 „Umziehen“.
-1. Der **Einrichtungsassistent** fragt zuerst: **„Druckst du auch für andere?“**, *Nur für mich* (vorausgewählt), *Für Freunde und Bekannte* oder *Ich verkaufe*. Die Antwort schaltet die passenden Funktionen auf einmal (Handbuch, Kapitel 3). Bei *Ich verkaufe* fragt die App nach deinem Steuersatz (19 %, 7 %, Kleinunternehmer oder eigener Satz; ohne Antwort geht es nicht weiter, im Zweifel fragst du deine Steuerberatung) und danach, ob du Rechnungen und Mahnungen erst testen willst (Handbuch, Kapitel 16). Danach folgen **Drucker verbinden** (im Netz suchen oder von Hand eintragen), **Aufs Handy holen** (QR-Code), **Sicherung** (die Daten sichert die App jede Nacht; auf Wunsch legst du hier ein Passwort für verschlüsselte Sicherungen fest) und **Erste Rolle**; dort schaltest du auch die Suche nach neuen Versionen ein oder aus, und mit *🧪 Beispieldaten laden* füllt die App alles mit erfundenen Beispielen. Beendest du den Assistenten, trägst du den Drucker in den Einstellungen ein. Die leere Lagerseite zeigt „+ Erste Rolle anlegen“, den Lagerort legst du im Formular mit „+ Neuer Lagerort …“ an. Alles lässt sich später unter <span class="ui">Einstellungen › Drucken für andere</span> und <span class="ui">Einstellungen › Funktionen</span> ändern.
-1. Weitere Personen: <span class="ui">Einstellungen › Konto &amp; Benutzer › + Benutzer anlegen</span> mit Rolle **Admin**, **Werkstatt** oder **Nur ansehen**. Gäste haben kein Konto in der App; sie laufen über die Gast-Pforte (Kapitel 10). *Nur ansehen* bekommt keine Drucker-Adressen, Seriennummern oder Kamera-Adressen zu sehen.
+1. Adresse im Browser öffnen. Beim ersten Aufruf fragt Layerholm zuerst nach dem **Einrichtungscode** (Windows: letzte Seite des Setups; Linux und Proxmox: Ende der Installation, später `cat /var/lib/layerholm/setup-code.txt`; Docker: `docker logs`; Home Assistant: Reiter *Protokoll*). Danach legst du das **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen). Der Code gilt auch für *Daten einspielen* und die Sicherungen vom NAS. Nach dem ersten Konto löscht Layerholm ihn. Willst du ohne Code einrichten, etwa bei einer automatischen Einrichtung, setzt du `LAYERHOLM_SETUP_CODE=0`. **Schon Daten aus einer anderen Installation** (z. B. vom Ausprobieren)? Dann wähle stattdessen *Daten einspielen*, siehe Kapitel 19 „Umziehen“.
+1. Der **Einrichtungsassistent** fragt zuerst: **„Druckst du auch für andere?“** Zur Wahl stehen *Nur für mich* (vorausgewählt), *Für Freunde und Bekannte* oder *Ich verkaufe*. Die Antwort schaltet die passenden Funktionen auf einmal (Handbuch, Kapitel 3). Bei *Ich verkaufe* fragt die App nach deinem Steuersatz (19 %, 7 %, Kleinunternehmer oder eigener Satz; ohne Antwort geht es nicht weiter, im Zweifel fragst du deine Steuerberatung) und danach, ob du Rechnungen und Mahnungen erst testen willst (Handbuch, Kapitel 16). Danach folgen **Drucker verbinden** (im Netz suchen oder von Hand eintragen), **Aufs Handy holen** (QR-Code), **Sicherung** (die Daten sichert die App jede Nacht; auf Wunsch legst du hier ein Passwort für verschlüsselte Sicherungen fest) und **Erste Rolle**; dort schaltest du auch die Suche nach neuen Versionen ein oder aus, und mit *Beispieldaten laden* füllt die App alles mit erfundenen Beispielen. Beendest du den Assistenten, trägst du den Drucker in den Einstellungen ein. Die leere Lagerseite zeigt „+ Erste Rolle anlegen“, den Lagerort legst du im Formular mit „+ Neuer Lagerort …“ an. Alles lässt sich später unter <span class="ui">Einstellungen › Drucken für andere</span> und <span class="ui">Einstellungen › Funktionen</span> ändern.
+1. Weitere Personen: <span class="ui">Einstellungen › Konto &amp; Benutzer › + Benutzer anlegen</span> mit Rolle **Admin**, **Werkstatt** oder **Nur ansehen**. Gäste haben kein Konto in der App; sie laufen über den Gast-Zugang (Kapitel 10). *Nur ansehen* bekommt keine Drucker-Adressen, Seriennummern oder Kamera-Adressen zu sehen.
 1. Nach **fünf falschen Passwörtern** wartet die Anmeldung (erst 1 Minute, dann doppelt so lang, höchstens 60 Minuten); im Heimnetz zählt das je Konto und Adresse, damit ein Fehlversuch nicht alle aussperrt.
 1. **Zwei-Faktor-Anmeldung** (empfohlen für Admins; Pflicht für jedes Konto, das von unterwegs hereinsoll, Ausnahme: Gäste mit strenger Passwort-Richtlinie, Kapitel 10): <span class="ui">Einstellungen › Konto &amp; Benutzer › Zwei-Faktor-Anmeldung › Einrichten</span>, QR-Code mit einer Authenticator-App scannen (Google/Microsoft Authenticator, Aegis, 1Password …), Code eintragen, die 10 **Ersatzcodes** aufschreiben. Danach fragt die Anmeldung nach dem 6-stelligen Code.
 
 Jedes Gerät bleibt nach der Anmeldung ein Jahr angemeldet. Änderst du dein Passwort, werden deine anderen Geräte abgemeldet. Ein Admin kann jedem Benutzer ein neues Passwort geben. Passwort vergessen: Kapitel 21, „Notfälle: Zugang verloren“.
 
 <!--{div .tip tight}-->
-**Funktionen abschalten:** <span class="ui">Einstellungen › Funktionen</span>, was nicht gebraucht wird, verschwindet aus Menüs und Einstellungen und ist auch nicht mehr aufrufbar; die Daten bleiben. Die Liste ist in aufklappbare Bereiche gegliedert, oben hilft ein Suchfeld. Anfangs **aus** sind z. B. *Modell-Bibliothek*, *Home Assistant* und *Spoolman-Schnittstelle*, an z. B. Wartung, Warteschlange mit Zeitplan, Trocknungsprotokoll, Leerspulen, Jahresrückblick und Import. Funktionen mit eigenen Einstellungen (z. B. Zeitraffer, Ruhezeiten, Zusatzkamera) haben einen Link „⚙ einstellen“, der direkt zum passenden Abschnitt springt.
+**Funktionen abschalten:** <span class="ui">Einstellungen › Funktionen</span>. Was du dort abschaltest, verschwindet aus Menüs und Einstellungen und ist auch nicht mehr aufrufbar; die Daten bleiben. Die Liste ist in aufklappbare Bereiche gegliedert, oben hilft ein Suchfeld. Anfangs **aus** sind z. B. *Modell-Bibliothek*, *Home Assistant* und *Spoolman-Schnittstelle*, an z. B. Wartung, Warteschlange mit Zeitplan, Trocknungsprotokoll, Leerspulen, Jahresrückblick und Import. Funktionen mit eigenen Einstellungen (z. B. Zeitraffer, Ruhezeiten, Zusatzkamera) haben einen Link „einstellen“, der direkt zum passenden Abschnitt springt.
 <!--{/div}-->
 
 ### Wenn Layerholm nicht startet
@@ -469,13 +470,13 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
 
 <!--{div .pair .solo}-->
 
-<figure class="desk"><img src="../booklets/images/desk-set-printer.jpg" alt="" style="object-view-box: inset(17% 1% 40% 0); max-height: 100mm"><figcaption><span class="chip">PC</span>Einstellungen › Drucker &amp; AMS</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-set-printer.jpg" alt="Bildschirmfoto (PC): Einstellungen › Drucker &amp; AMS" style="object-view-box: inset(17% 1% 40% 0); max-height: 100mm"><figcaption><span class="chip">PC</span>Einstellungen › Drucker &amp; AMS</figcaption></figure>
 
 <!--{/div}-->
 
 ### Am Drucker (Bambu Lab)
 
-- **IP-Adresse**, **Seriennummer** und **LAN-Zugangscode** stehen am Display unter *Einstellungen › Netzwerk* bzw. *Gerät*. Im Router eine feste IP für den Drucker vergeben.
+- **IP-Adresse**, **Seriennummer** und **LAN-Zugangscode** stehen am Display unter *Einstellungen › Netzwerk* bzw. *Gerät*. Im Router eine feste IP für den Drucker vergeben. Ohne feste IP kann die App den Drucker wiederfinden: Schalte unter *Einstellungen › Funktionen* *Bambu nach neuer IP wiederfinden* ein (ab Werk aus). ⚠ Nicht an echtem Gerät geprüft.
 - Meldet die App später „**Drucker lehnt ab**“, obwohl der Code stimmt, sperrt die Firmware fremde Programme. Dann am Drucker den **LAN-Modus mit Entwicklermodus** einschalten. Achtung: Damit funktionieren Bambu-Cloud und Bambu Handy nicht mehr. Überlege dir das gut.
 - Für Kamerabilder *LAN-Liveview* am Drucker einschalten. Außer A1, A1 mini, P1P und P1S brauchen alle Bambu-Modelle dafür `ffmpeg`: unter Linux einmalig `apt install -y ffmpeg`. Im Docker-Abbild und im Home-Assistant-Add-on ist es schon enthalten, das Windows-Setup bringt es nicht mit.
 
@@ -484,15 +485,15 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. <span class="ui">Einstellungen › Drucker &amp; AMS › + Weiteren Drucker hinzufügen</span>. Der Abschnitt heißt nach deiner Mehrfarb-Einheit: Ohne Bambu-Drucker steht dort z. B. „Drucker &amp; Mehrfarb-Einheiten“.
 1. Name (z. B. „P1S Keller“), **Typ / Schnittstelle** und Modell wählen.
-1. Bambu Lab: **📡 Im Netz suchen** tippen, die App findet eingeschaltete Bambu-Drucker im Heimnetz und übernimmt IP, Seriennummer und Modell. Trage dann den **Zugangscode** vom Display ein und tippe auf *Speichern &amp; verbinden*. Nach wenigen Sekunden steht dort „verbunden“. (Findet die Suche nichts, z. B. bei Docker im Bridge-Netz, tippst du IP und Seriennummer vom Display ab.)
+1. Bambu Lab: **Im Netz suchen** tippen. Die App findet eingeschaltete Bambu-Drucker im Heimnetz und übernimmt IP, Seriennummer und Modell. Trage dann den **Zugangscode** vom Display ein und tippe auf *Speichern &amp; verbinden*. Nach wenigen Sekunden steht dort „verbunden“. (Findet die Suche nichts, z. B. bei Docker im Bridge-Netz, tippst du IP und Seriennummer vom Display ab.)
 1. **Kosten dieses Druckers** aufklappen: Kaufpreis (€), in Betrieb, Lebensdauer (Druckstunden), Ø Leistung (Watt). Daraus rechnet die App Verschleiß und (ohne Mess-Steckdose) den Strom.
 1. **Zertifikat merken:** Beim ersten Verbinden merkt sich die App das Zertifikat des Bambu-Druckers (je Adresse und Port); danach muss es stimmen. Ändern sich IP, Seriennummer oder Zugangscode, lernt sie es neu. Ein plötzlich anderes Zertifikat bei gleicher Adresse weist die App ab. Dann ist das Gerät getauscht oder jemand im Netz dazwischen.
-1. Optionen: „Druckdatei beim Start vom Drucker holen“ (an lassen), „Druck beim Start automatisch buchen“, *📷 Kamera testen*, *🔍 Rohdaten* (hilft bei neuen Modellen).
+1. Optionen: „Druckdatei beim Start vom Drucker holen“ (an lassen), „Druck beim Start automatisch buchen“, *Kamera testen*, *Rohdaten* (hilft bei neuen Modellen).
 1. **Filamentweiche** (nur Bambu Lab mit zwei Düsen, z. B. H2D): Ohne Weiche hängt jedes AMS fest an einer Düse, mit Weiche kann jedes AMS beide beliefern. „Automatisch“ übernimmt, was der Drucker meldet (die H2-Serie meldet eine angeschlossene Weiche selbst), sonst erkennt die App sie, sobald eine Düse aus einem AMS der anderen Seite lädt, oder hier fest einstellen. Die Grafik unter *Drucker* zeichnet die Wege entsprechend; Drucker mit einer Düse haben keine Weiche. Die Ansicht *AMS* sortiert die Einheiten nach Düse: am PC links die linke und rechts die rechte Düse, auf dem Handy die Einheiten der rechten Düse oben.
-1. **AMS legt die App selbst an:** Sobald ein Bambu-Drucker verbunden ist, meldet er seine AMS, die App legt sie mit Typ und Fächern unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> beim jeweiligen Drucker an (Meldung „🧩 AMS erkannt“), auch die externe Spule. Kommt später ein AMS dazu, wird es ergänzt; gelöscht oder umbenannt wird nie etwas. Dort kannst du Namen und Variante anpassen (z. B. „mit Sunlu-Haube“). Abschaltbar unter *Einstellungen › Funktionen › Mehrfarb-Einheit automatisch erkennen*.
+1. **AMS legt die App selbst an:** Sobald ein Bambu-Drucker verbunden ist, meldet er seine AMS. Die App legt sie mit Typ und Fächern unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> beim jeweiligen Drucker an (Meldung „🧩 AMS erkannt“), auch die externe Spule. Kommt später ein AMS dazu, ergänzt die App es. Meldet der Drucker mehr externe Spulen oder beim großen AMS mehr Fächer, erhöht sie die Zahl der Fächer. Sie löscht und benennt nichts um. Dort kannst du Namen und Variante anpassen (z. B. „mit Sunlu-Haube“). Abschaltbar unter *Einstellungen › Funktionen › Mehrfarb-Einheit automatisch erkennen*.
 
 <!--{div .tip tight}-->
-**Mehrere Drucker:** Jeder bekommt seine eigene Karte, eigene Verbindung, Kosten und Wartung. Zubehör, Ersatzteile, Hotends und Druckplatten ordnest du unter *Kosten*, *Hotends* bzw. *Druckplatten* mit „Gehört zu Drucker“ zu; je Drucker lässt sich eine Platte als „liegt gerade im Drucker“ markieren.
+**Mehrere Drucker:** Jeder bekommt seine eigene Karte, eigene Verbindung, Kosten und Wartung. Zubehör, Ersatzteile, Düsen und Druckplatten ordnest du unter *Ausgaben*, *Düsen & Hotends* bzw. *Druckplatten* mit „Gehört zu Drucker“ zu; je Drucker lässt sich eine Platte als „liegt gerade im Drucker“ markieren.
 <!--{/div}-->
 
 ### Andere Hersteller
@@ -503,10 +504,10 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
     <tr><td><b>OctoPrint</b></td><td>IP oder Name des OctoPi, z. B. <code>octopi.local</code>; mit https oder Unterpfad: ganze Adresse</td><td>API-Key: OctoPrint › Einstellungen › <i>Application Keys</i> (oder API).</td></tr>
     <tr><td><b>PrusaLink</b><br><span class="small">MK4/MK4S, XL, MINI, CORE One</span></td><td>IP des Druckers</td><td>Benutzer (meist <code>maker</code>) und Passwort: Display › Einstellungen › Netzwerk › PrusaLink. Ältere Firmware mit API-Key: Benutzer leer lassen, Key als Passwort.</td></tr>
     <tr><td><b>Raise3D Pro2 / Pro2 Plus</b> <span class="adv">nur lesen</span><br><span class="small">erst unter <i>Funktionen › Für Fortgeschrittene</i> einschalten</span></td><td>IP-Adresse des Druckers (Port 10800)</td><td>Am Drucker <i>Machine › Developer › Enable Remote Access API</i> einschalten; das <i>Access password</i> kommt als Code in die App. Noch an keinem echten Gerät geprüft.</td></tr>
-    <tr><td><b>Creality K1 / K2 ohne Root</b> <span class="adv">Testphase</span><br><span class="small">Original-Firmware, erst unter <i>Funktionen</i> einschalten</span></td><td>Nur die IP-Adresse des Druckers</td><td>Kein Zugang nötig. Die App liest, was die Firmware auf Port 9999 sendet (wie Creality Print), und nur das. Die Druckdatei kann sie so nicht holen. Als Einzelbild in der App gibt es die Kamera nur bei der K1-Serie. Beim K2 zeigt <i>📷 Kamera testen</i> den Knopf „📺 Live-Bild öffnen“. Mit Root/Klipper lieber „Klipper (Moonraker)“. Noch nicht an einem echten Gerät geprüft. Rückmeldungen über <i>Hilfe › Fehler melden</i> helfen.</td></tr>
+    <tr><td><b>Creality K1 / K2 ohne Root</b> <span class="adv">Testphase</span><br><span class="small">Original-Firmware, erst unter <i>Funktionen</i> einschalten</span></td><td>Nur die IP-Adresse des Druckers</td><td>Kein Zugang nötig. Die App liest, was die Firmware auf Port 9999 sendet (wie Creality Print), und nur das. Die Druckdatei kann sie so nicht holen. Als Einzelbild in der App gibt es die Kamera nur bei der K1-Serie. Beim K2 zeigt <i>Kamera testen</i> den Knopf „Live-Bild öffnen“. Mit Root/Klipper lieber „Klipper (Moonraker)“. Noch nicht an einem echten Gerät geprüft. Rückmeldungen über <i>Mehr › Problem melden</i> helfen.</td></tr>
   </table>
 
-- **Live:** Auftrag, Fortschritt, Restzeit, Schicht (Klipper), Düsen-, Bett- und, falls vorhanden, Bauraumtemperatur, Pausen und Ende. Kamera über *📷 Kamera testen*, wenn am Drucker eine eingerichtet ist.
+- **Live:** Druck, Fortschritt, Restzeit, Schicht (Klipper), Düsen-, Bett- und, falls vorhanden, Bauraumtemperatur, Pausen und Ende. Kamera über *Kamera testen*, wenn am Drucker eine eingerichtet ist.
 - **Automatisch buchen:** Beim Start holt die App die Druckdatei und behält davon nur die Slicer-Angaben (Druckzeit, Filament in Gramm/Meter, Material, Farbe, Vorschaubild). Erkannt werden PrusaSlicer, OrcaSlicer, SuperSlicer und Cura, auch binärer G-Code (`.bgcode`; G-Code sind die Fahrbefehle für den Drucker).
 - **Spule am Drucker:** Drucker ohne AMS bekommen automatisch ein Fach „Spule am Drucker“ (unter <span class="ui">AMS</span>). Dort die Rolle einlegen, die gerade am Drucker hängt. Dann zeigt die Live-Ansicht ihre Farbe und die App bucht von genau dieser Rolle.
 - Bei **OctoPrint** muss die Datei in OctoPrint liegen (hochgeladen), nicht nur auf der SD-Karte des Druckers. **PrusaLink** gibt die Datei nur während des Drucks heraus, „Druckdatei beim Start vom Drucker holen“ eingeschaltet lassen.
@@ -515,24 +516,25 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
 - **Snapmaker U1:** Wähle als Typ Klipper (Moonraker) und als Modell „Snapmaker U1“ (vier Werkzeugköpfe). Noch an keinem echten Gerät geprüft.
 - **Zeitraffer** (Funktion, Standard aus): braucht `ffmpeg` (siehe oben) und Speicherplatz. Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> stellst du im Abschnitt **Zeitraffer** ein, wie oft ein Bild entsteht und wie lange du die Videos aufhebst. Entsteht kein Video, bleiben die Bilder im Datenordner unter `timelapse`, und beim Zeitraffer in den Einstellungen steht der Grund.
 - **Zusatzkamera** (Funktion „Zusatzkamera je Drucker“, Standard aus): Hängt eine eigene Kamera neben dem Drucker (Raspberry Pi, IP-Kamera), trägst du in der Druckerkarte ihre **Einzelbild-Adresse** ein, z. B. `http://192.168.1.70/?action=snapshot`. Sie ersetzt das Kamerabild dieses Druckers, auch in Telegram, beim Foto am Druckende und im Zeitraffer. Nur http/https, ohne Weiterleitungen, höchstens 10 MB; Kameras mit Benutzer und Passwort in der Adresse gehen noch nicht.
-- **Hotends am Drucker erkennen (Bambu H2C)** (Funktion, Vorgabe an): Die App liest, welches Hotend in welcher Düse und in welchem Fach des Düsenwechslers steckt. Trägst du unter *Lager › Hotends* die **Seriennummer** ein, ordnet sie Drucker, Platz und Fach selbst zu (Handbuch, Kapitel 7). Eingebaute Hotends zeigt auch <span class="ui">Einstellungen › Drucker &amp; AMS</span> im Abschnitt **Verbaute Hotends**.
+- **Hotends am Drucker erkennen (Bambu H2C)** (Funktion, Vorgabe an): Die App liest, welches Hotend in welcher Düse und in welchem Fach des Düsenwechslers steckt. Trägst du unter *Lager › Düsen & Hotends* die **Seriennummer** ein, ordnet sie Drucker, Platz und Fach selbst zu (Handbuch, Kapitel 7). Eingebaute Hotends zeigt auch <span class="ui">Einstellungen › Drucker &amp; AMS</span> im Abschnitt **Verbaute Hotends**.
+- **Sensoren aus Home Assistant** (Funktion „Sensoren aus Home Assistant am Drucker“, ab Werk aus): bis zu vier Werte je Drucker, etwa die Raumtemperatur oder ob eine Tür offen ist. Die App liest nur. ⚠ Nicht mit einem echten Home Assistant geprüft.
 - **Diagnose aufzeichnen** (nur Admins): In der Druckerkarte 1, 2 oder 5 Minuten lang aufzeichnen, was der Drucker meldet, nur lesen; Seriennummern, Codes, IP-Adressen, WLAN- und Gerätenamen macht die App unkenntlich. Du siehst die Datei vorher; gesendet wird nichts. Hilft bei neuen Modellen und Fehlermeldungen.
 
 ### Creality K2, K2 Plus, K2 Pro einrichten (mit CFS)
 
 Die App liest den K2 über **Klipper (Moonraker)**. Du brauchst Moonraker im Heimnetz: Die Weboberfläche des Druckers (Mainsail oder Fluidd) muss sich im Browser öffnen lassen.
 
-1. <span class="ui">Einstellungen › Drucker &amp; AMS</span>: Drucker anlegen. **📡 Im Netz suchen** findet den K2 und füllt Adresse und Modell aus, wenn „K2“, „K2 Plus“ oder „K2 Pro“ im Namen steht. Sonst trägst du die Adresse selbst ein, z. B. `192.168.1.60`. Ohne Port gilt 7125.
+1. <span class="ui">Einstellungen › Drucker &amp; AMS</span>: Drucker anlegen. **Im Netz suchen** findet den K2 und füllt Adresse und Modell aus, wenn „K2“, „K2 Plus“ oder „K2 Pro“ im Namen steht. Sonst trägst du die Adresse selbst ein, z. B. `192.168.1.60`. Ohne Port gilt 7125.
 1. Typ **Klipper (Moonraker)**, Modell **Creality K2 (mit CFS)**, **Creality K2 Plus (mit CFS)** oder **Creality K2 Pro (mit CFS)**. Verlangt Moonraker einen API-Key, trägst du ihn ein.
 1. <span class="ui">Einstellungen › Funktionen</span>: **Mehrere Fächer bei Klipper &amp; Creality** einschalten (Standard aus). Das CFS erscheint danach unter <span class="ui">AMS</span>, je vier Fächer eine Einheit, mit Material und Farbe.
 1. Lege die Rollen erst im Lager an und ordne sie dann den Fächern zu. Eine Rolle ohne Lagereintrag lässt sich keinem Fach zuordnen.
 
-**Das liest die App:** Auftrag, Fortschritt (wie die Anzeige am Drucker), Restzeit (aus der geschätzten Druckzeit der Datei), Düsendurchmesser, Temperaturen, die CFS-Fächer mit Farbe, Material und Hersteller und das Fach, das gerade liefert. Beim Fachwechsel zeigt die App das letzte Fach weiter, bis der Drucker das neue meldet. Die Schichtzahl gibt die App so weiter, wie der Drucker sie meldet. Am K2 blieb sie in den Aufzeichnungen lange bei 1, nimm sie nicht als gesichert. **Das fehlt noch:** Restmengen aus dem CFS zeigt die App nicht. Unbekannte Materialcodes zeigt die App als „Unbekannt“. Die Rollen ordnest du selbst zu. Die App steuert den Drucker nicht.
+**Das liest die App:** Druck, Fortschritt (wie die Anzeige am Drucker), Restzeit (aus der geschätzten Druckzeit der Datei), Düsendurchmesser, Temperaturen, die CFS-Fächer mit Farbe, Material und Hersteller und das Fach, das gerade liefert. Beim Fachwechsel zeigt die App das letzte Fach weiter, bis der Drucker das neue meldet. Die Schichtzahl gibt die App so weiter, wie der Drucker sie meldet. Am K2 blieb sie in den Aufzeichnungen lange bei 1, nimm sie nicht als gesichert. **Das fehlt noch:** Restmengen aus dem CFS zeigt die App nicht. Unbekannte Materialcodes zeigt die App als „Unbekannt“. Die Rollen ordnest du selbst zu. Die App steuert den Drucker nicht.
 
 **Abbuchung je Farbe:** Die Funktion „Creality: Verbrauch je Farbe abbuchen“ ist ab Werk an. Sie bucht beim Druckstart den Verbrauch je Farbe von der Rolle im passenden CFS-Fach ab. **Farbe n im Slicer muss dem CFS-Fach n entsprechen**; sonst bucht die App von der falschen Rolle. Ist ein Fach leer oder passt die Rolle nicht, bleibt der Druck unter „Druck erfassen“ stehen. Das Abbuchen: ⚠ Nicht an echtem Gerät geprüft.
 
 <!--{div .tip .warn tight}-->
-**Teilweise an einem echten K2 geprüft.** Fächer, Farben und aktives Fach folgen Aufzeichnungen eines echten K2 vom 12.12.2026 (ein CFS, vier Spulen PLA ohne Chip). **Ungeprüft:** mehrere CFS gleichzeitig, Original-Creality-Spulen mit Chip (Hersteller, Restlänge, weitere Materialcodes), die Einheit der Restlänge und die Schichtanzeige. Zeigt das CFS keine Fächer: Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> mit **Diagnose aufzeichnen** (nur Admins) aufzeichnen und die Datei über *Hilfe › Fehler melden* schicken.
+**Teilweise an einem echten K2 geprüft.** Fächer, Farben und aktives Fach folgen Aufzeichnungen eines echten K2 vom 12.12.2026 (ein CFS, vier Spulen PLA ohne Chip). **Ungeprüft:** mehrere CFS gleichzeitig, Original-Creality-Spulen mit Chip (Hersteller, Restlänge, weitere Materialcodes), die Einheit der Restlänge und die Schichtanzeige. Zeigt das CFS keine Fächer: Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> mit **Diagnose aufzeichnen** (nur Admins) aufzeichnen und die Datei über *Mehr › Problem melden* schicken.
 <!--{/div}-->
 
 <!--{div .tip tight}-->
@@ -552,14 +554,15 @@ Drucker ganz ohne Netzwerk-Schnittstelle (ältere Ender, Anycubic, Elegoo ohne K
 ### Lagerorte
 
 <p><span class="ui">Einstellungen › Lager › Lagerorte</span>: Regale, Boxen, Schubladen anlegen. Ein Ort kann „in“ einem anderen liegen (z. B. Box 3 im Kallax) und eine Höchstzahl an Rollen haben.</p>
+<p>Unter <span class="ui">Nur für</span> hakst du an, was dorthin gehört, auch eigene Arten über <i>+ Eigene Art …</i>. Neue Orte legst du aus einer <span class="ui">Vorlage</span> an und bringst sie mit <span class="ui">Reihenfolge ändern</span> in deine Ordnung. Für AMS und CFS brauchst du keinen Lagerort.</p>
 
 ### Fachschilder zuordnen
 
-Fachschilder drucken unter <span class="ui">Lager › QR-Codes › Fächer</span> (Regal-Klemme `1-01`, Panda Station `P-1`, Stangen-Clip für runde Stangen `S-1`, Klemm-Clip für jede Kante `C-1`, flaches Schild `K-1`, eigenes Clip-Modell `E-1`, braucht eine ebene Fläche ab etwa 17 × 17 mm, mit Fachnummer etwa 25 × 25 mm). Dann bei jedem Lagerort *✎* › Feld „QR-Etiketten“ die Codes eintragen. Ein Schild gehört immer zu genau einem Ort. Der **Testdruck ohne QR-Code** (nur zum Anpassen der Passung, spart Material und Farbwechsel; 1, 2 oder 3 Punkte = Größe A eng, B mittel, C locker) kommt vor den echten Schildern; beim Stangen-Clip wählst du danach die Passung für die echten Schilder, den Durchmesser der Stange (4–40 mm) misst du vorher. Der Stangen-Clip ist noch nicht an einem echten Regal erprobt. Die Regal-Klemme (über eine oder zwei Streben) passt zum „Filament Rack System – Spool &amp; Filament Holder“ auf MakerWorld: <span class="link-inline">makerworld.com/de/models/1028236-filament-rack-system-spool-filament-holder#profileId-1010841</span>
+Fachschilder drucken unter <span class="ui">Lager › Werkzeuge ▾ › QR-Codes › Fächer</span> (Regal-Klemme `1-01`, Panda Station `P-1`, Stangen-Clip für runde Stangen `S-1`, Klemm-Clip für jede Kante `C-1`, flaches Schild `K-1`, eigenes Clip-Modell `E-1`, braucht eine ebene Fläche ab etwa 17 × 17 mm, mit Fachnummer etwa 25 × 25 mm). Dann bei jedem Lagerort *✎* › Feld „QR-Etiketten“ die Codes eintragen. Ein Schild gehört immer zu genau einem Ort. Der **Testdruck ohne QR-Code** (nur zum Anpassen der Passung, spart Material und Farbwechsel; 1, 2 oder 3 Punkte = Größe A eng, B mittel, C locker) kommt vor den echten Schildern; beim Stangen-Clip wählst du danach die Passung für die echten Schilder, den Durchmesser der Stange (4–40 mm) misst du vorher. Der Stangen-Clip ist noch nicht an einem echten Regal erprobt. Die Regal-Klemme (über eine oder zwei Streben) passt zum „Filament Rack System – Spool &amp; Filament Holder“ auf MakerWorld: <span class="link-inline">makerworld.com/de/models/1028236-filament-rack-system-spool-filament-holder#profileId-1010841</span>
 
 ### QR-Deckel
 
-<p><span class="ui">Lager › QR-Codes › Rollen-Deckel</span>: Anzahl wählen, 3MF in Bambu Studio öffnen (Filament 1 Weiß, Filament 2 Schwarz, Code-Seite aufs Bett). Rollen, die heiß getrocknet werden (ASA, PC …), bekommen hitzefeste Deckel ab Nr. 901, in ASA/PC drucken. <b>Großspulen:</b> im Dialog das Nabenloch wählen, Ø 55 (1 kg, Polymaker 3 kg), Ø 63 (Sunlu 3 kg), Ø 52 (z. B. Atomic, Essentium), Ø 32 (5-kg-Spulen, z. B. Polymaker) oder eigenes Maß; im Zweifel nachmessen.</p>
+<p><span class="ui">Lager › Werkzeuge ▾ › QR-Codes › Rollen-Deckel</span>: Anzahl wählen, 3MF in Bambu Studio öffnen (Filament 1 Weiß, Filament 2 Schwarz, Code-Seite aufs Bett). Rollen, die heiß getrocknet werden (ASA, PC …), bekommen hitzefeste Deckel ab Nr. 901, in ASA/PC drucken. <b>Großspulen:</b> im Dialog das Nabenloch wählen, Ø 55 (1 kg, Polymaker 3 kg), Ø 63 (Sunlu 3 kg), Ø 52 (z. B. Atomic, Essentium), Ø 32 (5-kg-Spulen, z. B. Polymaker) oder eigenes Maß; im Zweifel nachmessen.</p>
 
 <!--{/div}-->
 
@@ -577,7 +580,7 @@ Im Einsatz und geprüft: **Bambu Lab, Sunlu, Filament Unger, Polymaker**, einzel
 
 ### Bestand übernehmen (Import)
 
-<p><span class="ui">Einstellungen › Datensicherung &amp; Export › Import</span>: oben die Art wählen, Rollen, Kosten / Ausgaben, Drucker oder Drucke (Historie). <b>⬇ Vorlage herunterladen</b> gibt eine Beispieldatei mit allen Spalten; ausfüllen und als Excel (.xlsx) oder „CSV UTF-8“ einlesen (Rollen auch direkt aus einem Spoolman-Server). Für Rollen liest die App auch den Export aus Spoolman (CSV oder JSON) und aus Bambuddy (CSV). Die Vorschau zeigt, welche Spalte wohin gehört, dann anlegen. Beim Umstieg erst die Drucker, dann Kosten und Drucke. Sie ordnen sich über den Druckernamen zu. Ein Import lässt sich zurücknehmen, solange mit den Daten nichts passiert ist.</p>
+<p><span class="ui">Einstellungen › Datensicherung &amp; Export › Import</span>: oben die Art wählen, Rollen, Kosten / Ausgaben, Drucker oder Drucke (Historie). <b>Vorlage herunterladen</b> gibt eine Beispieldatei mit allen Spalten; ausfüllen und als Excel (.xlsx) oder „CSV UTF-8“ einlesen (Rollen auch direkt aus einem Spoolman-Server). Für Rollen liest die App auch den Export aus Spoolman (CSV oder JSON) und aus Bambuddy (CSV). Die Vorschau zeigt, welche Spalte wohin gehört, dann anlegen. Beim Umstieg erst die Drucker, dann Kosten und Drucke. Sie ordnen sich über den Druckernamen zu. Ein Import lässt sich zurücknehmen, solange mit den Daten nichts passiert ist.</p>
 
 ### Rollen ohne Strichcode
 
@@ -589,7 +592,7 @@ Funktion „Etikettendrucker im Netzwerk“ (Standard aus): Papier-Etiketten geh
 
 ### Erste Rollen
 
-Am schnellsten über *Lager › Eingang* (mehrere Rollen mit Preis) oder eine Bestellmail. Für Proben gibt es beim Gewicht die Schnellwahl 50 g. Eine Probe kommt ohne Spule. Die App fragt, ob du sie auf eine leere Spule gewickelt hast. Wählst du die Spule aus, zieht die App beim Wiegen deren Gewicht ab. Beim Anlegen einzelner Rollen füllt „🔎 Aus Filament-Datenbank übernehmen“ Farbe, Gewicht und Leerspule aus.
+Am schnellsten über *Lager › + Ware einbuchen* (mehrere Rollen mit Preis) oder eine Bestellmail. Für Proben gibt es beim Gewicht die Schnellwahl 50 g. Eine Probe kommt ohne Spule. Die App fragt, ob du sie auf eine leere Spule gewickelt hast. Wählst du die Spule aus, zieht die App beim Wiegen deren Gewicht ab. Beim Anlegen einzelner Rollen füllt „Aus Filament-Datenbank übernehmen“ Farbe, Gewicht und Leerspule aus.
 
 <!--{/div}-->
 
@@ -636,7 +639,7 @@ Der Bot antwortet nur diesem Chat. Freie Fragen an den Bot brauchen eine KI (Kap
 <!--{/div}-->
 
 - **Adresse der App:** damit Links in Meldungen funktionieren, die Adresse eintragen, unter der die App erreichbar ist (bei HTTPS die HTTPS-Adresse).
-- **Ruhezeit** (z. B. 22–7 Uhr): Nachts kommt nur Dringendes: Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, ein Trockner, der sich nicht abschalten lässt, Notfall-Knopf, Rauchmelder, ein geändertes Drucker-Zertifikat, fast voller Speicher, Probleme mit Sicherung oder Belegarchiv, eine geänderte Sicherungsverschlüsselung und Ausfall oder Sicherheit der Gast-Pforte. Der Rest kommt morgens gesammelt.
+- **Ruhezeit** (z. B. 22–7 Uhr): Nachts kommt nur Dringendes: Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, ein Trockner, der sich nicht abschalten lässt, Notfall-Knopf, Rauchmelder, ein geändertes Drucker-Zertifikat, fast voller Speicher, Probleme mit Sicherung oder Belegarchiv, eine geänderte Sicherungsverschlüsselung und Ausfall oder Sicherheit des Gast-Zugangs. Der Rest kommt morgens gesammelt.
 - Grenzwerte: Rolle im AMS fast leer (Gramm), „Teil kann runter“ (Betttemperatur, Standard 35 °C).
 
 ### E-Mail (eigener Mailserver)
@@ -684,27 +687,27 @@ In der Gruppe gehen nur /drucker, /bestand, /rolle, /ams, /warteschlange, /knapp
 ## 10. Drucken für Freunde einrichten
 
 <!--{.lead}-->
-Für „Für Freunde und Bekannte“ und „Ich verkaufe“: Freunde schicken Druckwünsche über ein Konto in der Gast-Pforte, einem kleinen zweiten Programm neben der App. Die Pforte darf auch nur intern laufen. Unter Docker und im Home-Assistant-Add-on geht das nicht. Einmal einrichten, dann läuft es über Einladungen.
+Bei „Für Freunde und Bekannte“ und „Ich verkaufe“: Freunde schicken Druckwünsche über den Gast-Zugang. Er ist ein kleines zweites Programm neben der App. Du kannst den Gast-Zugang auch nur intern betreiben. Unter Docker und im Home-Assistant-Add-on geht das nicht. Einmal einrichten, dann läuft es über Einladungen.
 
 <!--{div .pair .short style="--qh:80mm"}-->
 
-<figure class="desk"><img src="../booklets/images/desk-set-other.jpg" alt=""><figcaption><span class="chip">PC</span>Einstellungen › Drucken für andere</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-set-other.jpg" alt="Bildschirmfoto (PC): Einstellungen › Drucken für andere"><figcaption><span class="chip">PC</span>Einstellungen › Drucken für andere</figcaption></figure>
 
-<figure class="mob"><img src="../booklets/images/mob-guest.jpg" alt=""><figcaption><span class="chip m">Handy</span>So sieht es der Gast</figcaption></figure>
+<figure class="mob"><img src="../booklets/images/mob-guest.jpg" alt="Bildschirmfoto (Handy): So sieht es der Gast"><figcaption><span class="chip m">Handy</span>So sieht es der Gast</figcaption></figure>
 
 <!--{/div}-->
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. <span class="ui">Einstellungen › Drucken für andere › Texte für Gäste</span>: den **Namen deiner Werkstatt** eintragen, so erscheinst du bei deinen Gästen und im Nachrichtenverlauf (ohne Angabe: „Werkstatt“). Dazu freiwillig einen **Kontakt für Datenschutzfragen** (z. B. eine E-Mail-Adresse); er steht im Datenschutzhinweis, den Gäste bei der Einladung und später unter *Mein Konto* sehen.
 1. Optional: Die Funktion *Mehrere Farben je Wunsch* (unter <span class="ui">Einstellungen › Funktionen</span>) erlaubt Gästen bis zu vier Farben je Wunsch; aus, nimmt die App nur eine Farbe an.
-1. Am selben Ort: die **Material-Hilfe für Wünsche** anpassen (eine Zeile je Material). Die Kontodauer der Gäste legst du beim Einladen fest. Die Pforte löscht abgelaufene Konten nach 30 Tagen.
-1. Die **Gast-Pforte** einschalten (Funktion *Gast-Pforte* unter <span class="ui">Einstellungen › Funktionen</span>; Windows: Setup-Aufgabe *Gast-Pforte einrichten*, Docker: `GATEWAY_ENABLED=1` und in der `docker-compose.yml` die Zeile mit `3100:3100` freischalten, Home Assistant: Add-on-Option `guest_gateway` (vorher `gast_pforte`) und unter *Netzwerk* den Port 3100 eintragen). **Linux und Proxmox** brauchen drei Schritte, als root: Erstens ändere in `/var/lib/layerholm-gateway/gateway.env` die Zeile `GATEWAY_ENABLED=0` in `GATEWAY_ENABLED=1`. Zweitens starte `systemctl enable --now layerholm-gateway`. Drittens schalte in der Oberfläche die Funktion ein (Knopf auf der Seite *Gäste*). Bei der Erstinstallation erledigt `WITH_GATEWAY=1 bash layerholm/install.sh` die ersten beiden Schritte. Danach verbindet sich die App innerhalb weniger Sekunden mit der Pforte; die Seite *Gäste* zeigt „Pforte verbunden“ von selbst. Ohne verbundene Pforte steht nirgends „Gast einladen“, die Seite <span class="ui">Mehr › Gäste</span> erklärt es dann. Der Einrichtungs-Assistent fragt dazu: nur im Heimnetz oder auch von außen (dann mit HTTPS-Proxy).
-1. Unter <span class="ui">Mehr › Gäste</span> trägst du beim ersten Mal die **Adresse der Pforte für Gäste** ein (nur Protokoll und Rechner, z. B. `https://gast.example.de` oder im Heimnetz `http://layerholm.local:3100`) und legst dann eine Einladung an. Der Link gilt einmal und 7 Tage (1–30 wählbar) und wird nur direkt nach dem Anlegen angezeigt, gleich kopieren und schicken. Damit legt der Freund sein Konto in der Pforte an.
-1. Der Einladungstext enthält die feste **Anmeldeadresse** (deine Adresse plus `/guest`, bei einer älteren Pforte `/gast`): „Später meldest du dich hier an.“ Der Gast setzt dafür ein Lesezeichen. Die Adresse steht auch auf der Seite Gäste unter *Anmeldeseite für Gäste*, mit *Kopieren* und *Ändern*.
+1. Am selben Ort: die **Material-Hilfe für Wünsche** anpassen (eine Zeile je Material). Die Kontodauer der Gäste legst du beim Einladen fest. Der Gast-Zugang löscht abgelaufene Konten nach 30 Tagen.
+1. Den **Gast-Zugang** einschalten (Funktion *Gast-Zugang* unter <span class="ui">Einstellungen › Funktionen</span>; Windows: Setup-Aufgabe *Gast-Zugang einrichten*, Docker: `GATEWAY_ENABLED=1` und in der `docker-compose.yml` die Zeile mit `3100:3100` freischalten, Home Assistant: Add-on-Option `guest_gateway` (vorher `gast_pforte`) und unter *Netzwerk* den Port 3100 eintragen). **Linux und Proxmox** brauchen drei Schritte, als root: Erstens ändere in `/var/lib/layerholm-gateway/gateway.env` die Zeile `GATEWAY_ENABLED=0` in `GATEWAY_ENABLED=1`. Zweitens starte `systemctl enable --now layerholm-gateway`. Drittens schalte in der Oberfläche die Funktion ein (Knopf auf der Seite *Gäste*). Bei der Erstinstallation erledigt `WITH_GATEWAY=1 bash layerholm/install.sh` die ersten beiden Schritte. Danach verbindet sich die App innerhalb weniger Sekunden mit dem Gast-Zugang; die Seite *Gäste* zeigt „Gast-Zugang verbunden“ von selbst. Ohne verbundenen Gast-Zugang steht nirgends „Gast einladen“, die Seite <span class="ui">Mehr › Gäste</span> erklärt es dann. Der Einrichtungs-Assistent fragt dazu: nur im Heimnetz oder auch von außen (dann mit HTTPS-Proxy).
+1. Unter <span class="ui">Mehr › Gäste</span> trägst du beim ersten Mal die **Adresse des Gast-Zugangs für Gäste** ein (nur Protokoll und Rechner, z. B. `https://gast.example.de` oder im Heimnetz `http://layerholm.local:3100`) und legst dann eine Einladung an. Der Link gilt einmal und 7 Tage (1–30 wählbar) und wird nur direkt nach dem Anlegen angezeigt, gleich kopieren und schicken. Damit legt der Freund sein Konto im Gast-Zugang an.
+1. Der Einladungstext enthält die feste **Anmeldeadresse** (deine Adresse plus `/guest`, bei einem älteren Gast-Zugang `/gast`): „Später meldest du dich hier an.“ Der Gast setzt dafür ein Lesezeichen. Die Adresse steht auch auf der Seite Gäste unter *Anmeldeseite für Gäste*, mit *Kopieren* und *Ändern*.
 
 ### Gäste von unterwegs
 
-Im Heimnetz erreichen Gäste die Pforte direkt. **Unter Docker und im Home-Assistant-Add-on** zählt ab Werk jeder Gast als „von außen“: Bei *Zugang von außen: Aus* kommt niemand hinein. Dort brauchst du auch zu Hause HTTPS und den eingeschalteten Zugang von außen. Von unterwegs kommen Gäste nur über **HTTPS**: ein Proxy vor der Pforte, am Router nur Port 443, nie 3100 oder 3101. Die Pforte lehnt Anfragen von außen ohne HTTPS selbst ab. Die App selbst brauchst du dafür nicht freizugeben. Die Schritte stehen in Kapitel 12, Abschnitt „Gast-Pforte von außen erreichbar machen“.
+Im Heimnetz erreichen Gäste den Gast-Zugang direkt. **Unter Docker und im Home-Assistant-Add-on** zählt ab Werk jeder Gast als „von außen“: Bei *Zugang von außen: Aus* kommt niemand hinein. Dort brauchst du auch zu Hause HTTPS und den eingeschalteten Zugang von außen. Von unterwegs kommen Gäste nur über **HTTPS**: ein Proxy vor dem Gast-Zugang, am Router nur Port 443, nie 3100 oder 3101. Der Gast-Zugang lehnt Anfragen von außen ohne HTTPS selbst ab. Die App selbst brauchst du dafür nicht freizugeben. Die Schritte stehen in Kapitel 12, Abschnitt „Gast-Zugang von außen erreichbar machen“.
 
 Zusätzlich wählst du in der App unter <span class="ui">Mehr › Gäste › Zugang von außen</span>, wer von außen hinein darf. Die Wahl gilt erst nach <span class="ui">Speichern</span>:
 
@@ -716,18 +719,18 @@ Zusätzlich wählst du in der App unter <span class="ui">Mehr › Gäste › Zug
   </table>
 
 <!--{.small}-->
-Lockern (von „Aus“ auf „An“, von Zwei-Faktor auf sicheres Passwort) fragt vorher nach, verschärfen nicht. Bestehende Installationen behalten ihre Einstellung, bis du hier etwas wählst. Die App schickt die Wahl nach jeder Änderung und nach jedem Neuaufbau an die Pforte.
+Lockern (von „Aus“ auf „An“, von Zwei-Faktor auf sicheres Passwort) fragt vorher nach, verschärfen nicht. Bestehende Installationen behalten ihre Einstellung, bis du hier etwas wählst. Die App schickt die Wahl nach jeder Änderung und nach jedem Neuaufbau an den Gast-Zugang.
 
 <!--{div .tip .warn tight}-->
-**Sicherheit:** Gäste erreichen nur die Pforte. Lager, Drucker, Kamera, Einstellungen und Sicherungen der App bleiben für sie unerreichbar; hochgeladene Dateien prüft die Pforte, und die App prüft sie nach dem Abholen noch einmal. Lässt du Gäste von außen zu, öffnest du trotzdem eine Tür ins Netz. Schalte das nur ein, wenn du es brauchst.
+**Sicherheit:** Gäste erreichen nur den Gast-Zugang. Lager, Drucker, Kamera, Einstellungen und Sicherungen der App bleiben für sie unerreichbar; hochgeladene Dateien prüft der Gast-Zugang, und die App prüft sie nach dem Abholen noch einmal. Lässt du Gäste von außen zu, öffnest du trotzdem eine Tür ins Netz. Schalte das nur ein, wenn du es brauchst.
 <!--{/div}-->
 
 <!--{div .tip tight}-->
-**Datenschutz:** Mit Gästen speicherst du Namen, Nachrichten, Fotos und Dateien anderer Menschen. Benachrichtigungen zu Wünschen nennen keine Namen und Inhalte, beim Löschen eines Gasts verschwinden seine offenen Wünsche, Fotos und Dateien.
+**Datenschutz:** Mit Gästen speicherst du Namen, Nachrichten, Fotos und Dateien anderer Menschen. Benachrichtigungen zu Wünschen nennen keine Namen und Inhalte. Beim Löschen eines Gasts verschwinden seine Wünsche, auch angenommene, mit Fotos und Dateien.
 
-Gäste löschen ihr Konto auch selbst (mit ihrem Passwort); eine Löschliste hält gelöschte Gäste auch nach dem Zurückspielen einer älteren Sicherung gelöscht. Nach mehreren falschen Passwörtern sperrt die Pforte die Adresse für eine Weile.
+Gäste können ihr Konto auch selbst löschen (mit ihrem Passwort); eine Löschliste hält gelöschte Gäste auch nach dem Zurückspielen einer älteren Sicherung gelöscht. Nach mehreren falschen Passwörtern sperrt der Gast-Zugang die Adresse für eine Weile.
 
-Die Pforte speichert die volle Internetadresse eines Gasts höchstens 7 Tage; das Protokoll der App kürzt Adressen und bleibt bis zu 90 Tage; Sicherungen bleiben bis zum Ende ihrer Aufbewahrung.
+Der Gast-Zugang speichert die volle Internetadresse eines Gasts höchstens 7 Tage; das Protokoll der App kürzt Adressen und bleibt bis zu 90 Tage; Sicherungen bleiben bis zum Ende ihrer Aufbewahrung.
 
 Der Datenschutzhinweis der App ist eine Vorlage für den privaten Rahmen. Verkaufst du oder hast du viele fremde Gäste, prüfe (oder lass prüfen), ob er ausreicht. Welche Pflichten im Einzelfall gelten, kann die App nicht beurteilen, keine Rechtsberatung.
 <!--{/div}-->
@@ -765,26 +768,26 @@ Am bequemsten: Der Einrichtungs-Assistent zeigt beim ersten Start einen **QR-Cod
 
 **Empfohlen: VPN** ins Heimnetz, z. B. WireGuard an der FRITZ!Box (*Internet › Freigaben › VPN (WireGuard)*, Handy per QR-Code verbinden) oder Tailscale. Bei DS-Lite-Anschlüssen ist Tailscale meist einfacher. Über VPN gilt das Handy als „zu Hause“, nichts ist offen im Internet.
 
-<div class="tip warn"><b>Docker, NAS und Home-Assistant-Add-on: nur per VPN.</b> Dort erkennt die App nicht sicher, ob jemand von außen kommt. Gib am Router keinen Port auf die App frei, auch nicht über einen Reverse-Proxy. Gäste kommen über die Gast-Pforte (Kapitel 10).</div>
+<div class="tip warn"><b>Docker, NAS und Home-Assistant-Add-on: nur per VPN.</b> Dort erkennt die App nicht sicher, ob jemand von außen kommt. Gib am Router keinen Port auf die App frei, auch nicht über einen Reverse-Proxy. Gäste kommen über den Gast-Zugang (Kapitel 10).</div>
 
 <div class="tip warn"><b>Ohne VPN, also offen im Internet</b> (nur Proxmox, Raspberry Pi, Linux und Windows), nur mit diesen Schritten:
         <ol style="padding-left:5mm;margin:4px 0 0">
           <li>HTTPS mit echtem Zertifikat einrichten (Kapitel 12).</li>
-          <li>Für jedes Konto, das von außen darf, die <b>Zwei-Faktor-Anmeldung</b> einrichten (Kapitel 6), ohne sie kommt niemand von außen hinein; eine Anmeldung aus dem Heimnetz gilt draußen erst nach Code. Gäste laufen über die Gast-Pforte und brauchen das nicht (Kapitel 10). Von außen zählt die App Anmeldeversuche je Adresse und je Konto. Auch ein richtiges Passwort ohne Zwei-Faktor zählt als Fehlversuch und steht im Protokoll.</li>
+          <li>Für jedes Konto, das von außen darf, die <b>Zwei-Faktor-Anmeldung</b> einrichten (Kapitel 6), ohne sie kommt niemand von außen hinein; eine Anmeldung aus dem Heimnetz gilt draußen erst nach Code. Gäste laufen über den Gast-Zugang und brauchen das nicht (Kapitel 10). Von außen zählt die App Anmeldeversuche je Adresse und je Konto. Auch ein richtiges Passwort ohne Zwei-Faktor zählt als Fehlversuch und steht im Protokoll.</li>
           <li><span class="ui">Einstellungen › Konto &amp; Benutzer › Zugriff von außen</span> einschalten (geht nur aus dem Heimnetz).</li>
           <li><b>Gib am Router nur Port 443 frei</b> (FRITZ!Box: <i>Internet › Freigaben › Portfreigaben</i>), nie 80 oder 3000. Unverschlüsselte Anfragen lehnt Layerholm von außen ab. Wohin 443 zeigt, hängt von deiner Installation ab:
             <table class="t" style="margin-top:2mm">
               <thead><tr><th style="width:42mm">Installation</th><th>443 weiterleiten auf</th></tr></thead>
               <tr><td>Caddy im Container (<code>WITH_PROXY=1</code>)</td><td>den Container bzw. den Pi</td></tr>
               <tr><td>Reverse-Proxy auf anderem Gerät</td><td>dieses Gerät, und seine Adresse in Layerholm eintragen (Abschnitt unten)</td></tr>
-              <tr><td>Windows</td><td>Layerholms eigenes HTTPS auf einem freien Port, z. B. 8443 (nur beim Start mit <code>start-windows.cmd</code>). Mit dem Setup installiert: das Gerät mit dem Reverse-Proxy</td></tr>
+              <tr><td>Windows</td><td>Layerholms eigenes HTTPS auf einem freien Port, z. B. 8443 (Seite „HTTPS“ im Setup oder <code>start-windows.cmd</code>), oder das Gerät mit dem Reverse-Proxy</td></tr>
             </table></li>
           <li>Gäste von außen zusätzlich erlauben: <span class="ui">Mehr › Gäste › Zugang von außen</span>, dann <span class="ui">Speichern</span> (Kapitel 10 und 12). Sonst kommen nur die übrigen Konten herein.</li>
         </ol>Ausgeschaltet (Standard) lehnt Layerholm jede Anfrage aus dem Internet ab.</div>
 
 ### Reverse-Proxy auf einem anderen Gerät
 
-Steht der Webserver davor nicht auf demselben Rechner, z. B. **Nginx Proxy Manager**, **Traefik** oder der Reverse-Proxy des **NAS**, auch im Docker-Netz, sieht Layerholm jede Anfrage nur von dessen Adresse. Ohne Eintrag hält die App dann alles für „zu Hause“: Zugriffe von außen werden nicht erkannt, und z. B. die Zwei-Faktor-Pflicht für draußen greift nicht.
+Steht der Webserver davor nicht auf demselben Rechner, z. B. **Nginx Proxy Manager**, **Traefik** oder der Reverse-Proxy des **NAS**, auch im Docker-Netz, sieht Layerholm jede Anfrage nur von dessen Adresse. Ohne den Eintrag kommst du zu Hause wie gewohnt hinein, von unterwegs weist die App dich ab und nennt dir den Grund.
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. Layerholm **über den Proxy** aufrufen und <span class="ui">Einstellungen › Konto &amp; Benutzer › Zugriff von außen</span> öffnen. Die Seite zeigt, von welcher Adresse sie gerade aufgerufen wurde.
@@ -848,18 +851,18 @@ Zertifikate von Let's Encrypt gelten 90 Tage und **erneuern sich alle 60 Tage se
 Hier gibt es keinen Caddy (unter Linux ohne `WITH_PROXY=1` auch nicht); Layerholm spricht HTTPS selbst und braucht zwei Dateien im PEM-Format: Zertifikat (`fullchain.pem`) und Schlüssel (`privkey.pem`).
 
 - **Home Assistant:** Zertifikat mit dem Add-on *Let's Encrypt* (kann viele DNS-Anbieter) oder *Duck DNS* holen, beide legen die Dateien im Ordner `ssl` ab. Dann im Layerholm-Add-on unter *Konfiguration* „https“ einschalten, die beiden Dateinamen eintragen und unter *Netzwerk* beim Port 8443 eine Nummer vergeben (Kapitel 5).
-- **Windows mit dem Setup:** Das Setup richtet kein HTTPS ein. Stell einen Reverse-Proxy auf einem anderen Gerät davor (Kapitel 11).
+- **Windows mit dem Setup:** Auf der Seite „HTTPS“ wählst du Zertifikat und Schlüssel als PEM-Dateien, der Schlüssel ohne Passwort. Das Setup erzeugt kein Zertifikat. Hattest du HTTPS mit `start-windows` eingerichtet, trägst du die Angaben dort neu ein. Ein Reverse-Proxy auf einem anderen Gerät geht auch (Kapitel 11).
 - **Windows mit `start-windows.cmd`:** Hol die beiden Dateien von einem anderen Gerät oder mit einem ACME-Programm für Windows. Gib sie im Fenster „Layerholm einrichten“ bei *HTTPS* mit Port (z. B. 8443) an. Läuft das Zertifikat ab, spielst du neue Dateien ein. Für Dauerbetrieb ist ein Container besser.
 - **Docker:** Umgebungsvariablen `HTTPS_PORT`, `TLS_CERT` und `TLS_KEY` (Pfade im Container) setzen und den Port im Heimnetz öffnen (in `docker-compose.yml`, nie am Router), oder einen vorhandenen Reverse-Proxy (Reverse-Proxy des NAS, Caddy, Traefik, Nginx Proxy Manager) davorsetzen und seine Adresse unter <span class="ui">Zugriff von außen</span> eintragen (Kapitel 11). Ein fertiges Beispiel mit Caddy liefert das Paket mit (`docker-compose.https.yml` und `Caddyfile.example`, Kapitel 5, Docker).
 
 Die Adresse lautet dann z. B. `https://layerholm.meinname.ddnss.de:8443`; der Name muss wie in Schritt 2 zu Hause auf den Rechner zeigen.
 
-### Gast-Pforte von außen erreichbar machen
+### Gast-Zugang von außen erreichbar machen
 
-Die Gast-Pforte hat einen eigenen Weg ins Internet, getrennt von der App. Sie läuft auf Port 3100 und braucht einen Reverse-Proxy mit HTTPS davor. Die vollständige Anleitung mit allen Varianten liegt im Paket: `gateway/HTTPS-GUIDE.md`.
+Der Gast-Zugang hat einen eigenen Weg ins Internet, getrennt von der App. Er läuft auf Port 3100 und braucht einen Reverse-Proxy mit HTTPS davor. Die vollständige Anleitung mit allen Varianten liegt im Paket: `gateway/HTTPS-GUIDE.md`.
 
 <!--{div .tip .warn tight}-->
-**Teilweise erprobt:** Beim Autor lief dieser Weg mit FRITZ!Box-Freigabe, Caddy und HTTPS mit echten Gästen. Fotos und Dateien haben echte Gäste noch nicht angehängt. Andere Proxys sind ungeprüft. Die Beispiele folgen der Dokumentation der Programme. Probiere sie mit einem Testgast, bevor du Freunde einlädst. Wer die Pforte öffnet, betreibt sie selbst und trägt die Verantwortung für die Daten der Gäste, nicht der Autor.
+**Teilweise erprobt:** Beim Autor lief dieser Weg mit FRITZ!Box-Freigabe, Caddy und HTTPS mit echten Gästen. Fotos und Dateien haben echte Gäste noch nicht angehängt. Andere Proxys sind ungeprüft. Die Beispiele folgen der Dokumentation der Programme. Probiere sie mit einem Testgast, bevor du Freunde einlädst. Wer den Gast-Zugang öffnet, betreibt ihn selbst und trägt die Verantwortung für die Daten der Gäste, nicht der Autor.
 <!--{/div}-->
 
 <ol>
@@ -872,16 +875,16 @@ Die Gast-Pforte hat einen eigenen Weg ins Internet, getrennt von der App. Sie l�
     }
 }</pre>
       Schreibe keine <code>log</code>-Zeile dazu, dann führt Caddy kein Zugriffsprotokoll. Auf Linux erledigt <code>sudo bash /opt/layerholm/gateway/gateway-https.sh gaeste.meine-domain.de</code> diesen Schritt und Schritt 4 (<code>--dry-run</code> zeigt vorher, was passiert). Hast du Nginx Proxy Manager oder den Proxy deines NAS, legst du dort einen Host mit demselben Ziel an.</li>
-    <li><b>Pforte auf den Proxy einstellen.</b> In <code>gateway.env</code> im Datenordner der Pforte (<code>/var/lib/layerholm-gateway/</code>): <code>GATEWAY_PROXY=1</code> und <code>GATEWAY_COOKIE_SECURE=1</code>. Läuft der Proxy auf einem anderen Gerät als die Pforte (NAS, Docker-Netz), trägst du seine Adresse in <code>GATEWAY_PROXY_ADDRESSES</code> ein, z. B. <code>192.168.1.5</code>. Im Home-Assistant-Add-on trägst du die Adresse stattdessen bei der Option <code>guest_proxy</code> ein. Ohne den Eintrag bekommen alle Gäste von außen „403“. Pforte und Proxy neu starten.</li>
-    <li><b>Zugang in der App freigeben.</b> <span class="ui">Mehr › Gäste › Zugang von außen</span>: <i>An, mit Zwei-Faktor</i> wählen. Danach auf <span class="ui">Speichern</span> tippen, sonst bleibt die alte Wahl. Die Adresse der Pforte für Gäste (<code>https://gaeste.meine-domain.de</code>) trägst du beim ersten Einladen ein, später änderst du sie unter <i>Anmeldeseite für Gäste</i>.</li>
+    <li><b>Gast-Zugang auf den Proxy einstellen.</b> In <code>gateway.env</code> im Datenordner des Gast-Zugangs (<code>/var/lib/layerholm-gateway/</code>): <code>GATEWAY_PROXY=1</code> und <code>GATEWAY_COOKIE_SECURE=1</code>. Läuft der Proxy auf einem anderen Gerät als der Gast-Zugang (NAS, Docker-Netz), trägst du seine Adresse in <code>GATEWAY_PROXY_ADDRESSES</code> ein, z. B. <code>192.168.1.5</code>. Im Home-Assistant-Add-on trägst du die Adresse stattdessen bei der Option <code>guest_proxy</code> ein. Ohne den Eintrag bekommen alle Gäste von außen „403“. Gast-Zugang und Proxy neu starten.</li>
+    <li><b>Zugang in der App freigeben.</b> <span class="ui">Mehr › Gäste › Zugang von außen</span>: <i>An, mit Zwei-Faktor</i> wählen. Danach auf <span class="ui">Speichern</span> tippen, sonst bleibt die alte Wahl. Die Adresse des Gast-Zugangs für Gäste (<code>https://gaeste.meine-domain.de</code>) trägst du beim ersten Einladen ein, später änderst du sie unter <i>Anmeldeseite für Gäste</i>.</li>
     <li><b>Mit Mobilfunk testen.</b> Auf dem Handy ohne WLAN <code>https://gaeste.meine-domain.de/guest</code> öffnen.</li>
   </ol>
 
-**App und Pforte.** Die App spricht mit der Pforte immer über HTTPS. Nur auf demselben Gerät ist `http://127.0.0.1:3101` erlaubt, dann entfällt dieser Schritt. Auf getrennten Geräten braucht die Pforte (oder ein Proxy davor) ein Zertifikat, dem die App vertraut: Caddy mit `tls internal` auf Port 3443 erzeugt eines, das Stammzertifikat kopierst du auf den Rechner der App und gibst es ihr mit `NODE_EXTRA_CA_CERTS` bekannt, dazu `GATEWAY_URL` und `GATEWAY_KEY_FILE` in der App-Umgebung. Port 3101 bleibt ein interner Port und kommt nie in den Router. Die einzelnen Zeilen stehen in `gateway/HTTPS-GUIDE.md`, Schritt 2.
+**App und Gast-Zugang.** Die App spricht mit dem Gast-Zugang immer über HTTPS. Nur auf demselben Gerät ist `http://127.0.0.1:3101` erlaubt, dann entfällt dieser Schritt. Auf getrennten Geräten braucht der Gast-Zugang (oder ein Proxy davor) ein Zertifikat, dem die App vertraut: Caddy mit `tls internal` auf Port 3443 erzeugt eines, das Stammzertifikat kopierst du auf den Rechner der App und gibst es ihr mit `NODE_EXTRA_CA_CERTS` bekannt, dazu `GATEWAY_URL` und `GATEWAY_KEY_FILE` in der App-Umgebung. Port 3101 bleibt ein interner Port und kommt nie in den Router. Die einzelnen Zeilen stehen in `gateway/HTTPS-GUIDE.md`, Schritt 2.
 
 ### Protokolle begrenzen: höchstens 7 Tage
 
-Die Pforte löscht die volle Internetadresse eines Gasts nach 7 Tagen. Damit anderswo keine Adresse länger liegt, begrenzt du die Protokolle der Dienste dazwischen:
+Der Gast-Zugang löscht die volle Internetadresse eines Gasts nach 7 Tagen. Damit anderswo keine Adresse länger liegt, begrenzt du die Protokolle der Dienste dazwischen:
 
 <ul>
     <li><b>Proxy:</b> Caddy ohne <code>log</code>-Zeile schreibt kein Zugriffsprotokoll. Willst du eines, gib ihm höchstens 7 Tage (<code>roll_keep_for 168h</code>). Nginx und Nginx Proxy Manager stellst du dort ein.</li>
@@ -901,8 +904,8 @@ MaxRetentionSec=7d</pre>
     <tr><td>Seite <b>manchmal</b> nicht erreichbar, dann wieder doch</td><td>Fast immer DNS: Der Name zeigt mal auf den Container, mal auf die Internet-Adresse des Anschlusses (die zu Hause nicht durchkommt). Typisch bei AdGuard/Pi-hole mit einem zweiten DNS-Server im Router. Lösung: A-Eintrag beim Anbieter (Schritt 2, erste Zeile). Prüfen am PC: <code>nslookup layerholm.meinname.ddnss.de</code> mehrmals. Es muss immer die Container-IP kommen.</td></tr>
     <tr><td>Seite nicht erreichbar unter dem neuen Namen</td><td>Schritt 2 fehlt oder greift nicht. Am Handy: <i>Privates DNS</i> (Android) bzw. <i>iCloud Privat-Relay</i> (iPhone) ausschalten, die fragen an AdGuard und FRITZ!Box vorbei. WLAN kurz aus und ein.</td></tr>
     <tr><td>Zertifikatswarnung im Browser</td><td>Die App wurde über die IP oder <code>layerholm.home</code> aufgerufen. Das Zertifikat gilt nur für den Namen aus dem Skript.</td></tr>
-    <tr><td>Gäste sehen „Von außen geht die Anmeldung nur über eine verschlüsselte Verbindung“ oder „403“</td><td>Proxy nicht eingetragen (<code>GATEWAY_PROXY=1</code>, bei einem Proxy auf anderem Gerät <code>GATEWAY_PROXY_ADDRESSES</code>), oder die Adresse beginnt mit <code>http://</code>. Die Pforte erkennt einen Proxy nur an dieser Adresse.</td></tr>
-    <tr><td>In der App steht „Gast-Pforte: fetch failed“</td><td>Die App vertraut dem Zertifikat der Pforte nicht (<code>NODE_EXTRA_CA_CERTS</code>), der Name passt nicht zum Zertifikat, oder der Proxy läuft nicht.</td></tr>
+    <tr><td>Gäste sehen „Von außen geht die Anmeldung nur über eine verschlüsselte Verbindung“ oder „403“</td><td>Proxy nicht eingetragen (<code>GATEWAY_PROXY=1</code>, bei einem Proxy auf anderem Gerät <code>GATEWAY_PROXY_ADDRESSES</code>), oder die Adresse beginnt mit <code>http://</code>. Der Gast-Zugang erkennt einen Proxy nur an dieser Adresse.</td></tr>
+    <tr><td>In der App steht „Gast-Zugang nicht erreichbar“ mit „fetch failed“</td><td>Die App vertraut dem Zertifikat des Gast-Zugangs nicht (<code>NODE_EXTRA_CA_CERTS</code>), der Name passt nicht zum Zertifikat, oder der Proxy läuft nicht.</td></tr>
     <tr><td>Unterwegs geht es nicht</td><td>Richtig so: Der Name zeigt nur zu Hause auf Layerholm. Von unterwegs per VPN (Kapitel 11). Dann geht derselbe Name auch dort.</td></tr>
   </table>
 
@@ -918,7 +921,7 @@ Pflegst du im Slicer eigene Filamentprofile, kannst du sie einspielen, aus Bambu
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. Exportieren: Bambu Studio / OrcaSlicer *Datei › Exportieren › Preset-Paket exportieren* (eigene **Filament**-Profile anhaken); PrusaSlicer / SuperSlicer *Datei › Export › Config-Bundle exportieren* (eine Datei mit allen Profilen) oder die .ini aus dem Benutzerordner; Cura *Einstellungen › Materialien › Exportieren* (.xml.fdm_material).
 1. In der App: <span class="ui">Einstellungen › Lager › Filamentprofile aus dem Slicer</span> › Datei hochladen. Welcher Slicer, erkennt die App am Inhalt.
-1. Im **Steckbrief** einer Sorte (Lager › Sorte aufklappen › 📋 Steckbrief &amp; Mindestbestand) das passende Profil wählen. Bei neuen Rollen erscheinen eigene Profile in der Filament-Suche ganz oben („Eigenes Profil“).
+1. Im **Steckbrief** einer Sorte (Lager › Sorte aufklappen › Steckbrief &amp; Mindestbestand) das passende Profil wählen. Bei neuen Rollen erscheinen eigene Profile in der Filament-Suche ganz oben („Eigenes Profil“).
 
 <p><span class="ui">Mehr › Sorten &amp; Farben › Filamentprofile</span> zeigt je Profil nur, was gegenüber dem <b>Vergleichsprofil</b> geändert ist, gegliedert wie in Bambu Studio. Womit verglichen wird, wählst du oben im Profil unter <b>Vergleichen mit</b>:</p>
 
@@ -931,10 +934,10 @@ Die Wahl merkt sich das Gerät je Sorte, auch für die anderen Düsen der Sorte.
 
 <!--{section .kap #e8}-->
 
-## 14. Netzlaufwerk für Druckdateien
+## 14. Druckordner und Netzlaufwerk
 
 <!--{.lead}-->
-Das Installationsskript legt die Freigabe `druckdateien` an. Darüber kommen geslicte Dateien in die App, zum Einplanen (Warteschlange, Projekte) und zum Erfassen ohne Drucker-Verbindung.
+Über den Druckordner kommen geslicte Dateien in die App, zum Einplanen (Warteschlange, Projekte) und zum Erfassen ohne Drucker-Verbindung. Unter Linux und Proxmox legt das Installationsskript dafür die Freigabe `druckdateien` an. So verbindest du sie:
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. Adresse und Benutzer (`druck`) stehen am Ende der Installation; das Passwort gibt das Skript **nicht** aus, es steht bei Linux und Proxmox in `/etc/default/layerholm` und lässt sich mit `grep SMB_PASSWORD /etc/default/layerholm` anzeigen.
@@ -943,10 +946,10 @@ Das Installationsskript legt die Freigabe `druckdateien` an. Darüber kommen ges
 1. In Bambu Studio: Platte slicen › Pfeil neben *Druckplatte drucken* › *Geslicte Druckplatte exportieren* › aufs Netzlaufwerk in den Ordner `Drucke` (zum Erfassen) oder `Warteschlange` (zum Einplanen).
 
 <!--{div .tip tight}-->
-**Zum Drucken brauchst du es nicht:** Ist der Drucker verbunden, holt die App die Datei beim Start selbst. Das Netzlaufwerk ist nur fürs Planen und für Drucke ohne Verbindung. Dateien nicht umbenennen, die Warteschlange erkennt Drucke am Namen.
+**Zum Drucken brauchst du ihn nicht:** Ist der Drucker verbunden, holt die App die Datei beim Start selbst. Der Druckordner ist nur fürs Planen und für Drucke ohne Verbindung. Dateien nicht umbenennen, die Warteschlange erkennt Drucke am Namen.
 <!--{/div}-->
 
-### Ordner auf dem Netzlaufwerk
+### Ordner im Druckordner
 
 <table class="t">
     <tr><th style="width:38mm">Ordner</th><th>Was damit passiert</th></tr>
@@ -955,7 +958,7 @@ Das Installationsskript legt die Freigabe `druckdateien` an. Darüber kommen ges
     <tr><td><code>Bibliothek</code></td><td>Modelle (STL, 3MF, OBJ, STEP …) kommen in die Modell-Bibliothek, markiert als <b>NEU</b>. Unterordner wie <code>Bibliothek\Deko</code> werden zum Ordner „Deko“. Gut für MakerWorld-Downloads: Titel, Ersteller und Lizenz stehen in der 3MF. Der Ordner erscheint, sobald die Bibliothek eingeschaltet ist.</td></tr>
   </table>
 
-Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Minute und nimmt sie aus dem Ordner. Was sie nicht lesen kann, bekommt die Endung `.fehler`. Bei Docker liegen die Ordner unter `data/printfiles`, beim Home-Assistant-Add-on unter `share/layerholm`.
+Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Minute und nimmt sie aus dem Ordner. Was sie nicht lesen kann, bekommt die Endung `.fehler`. Bei Docker liegen die Ordner unter `data/printfiles`, beim Home-Assistant-Add-on unter `share/layerholm`, unter Windows in `C:\ProgramData\Layerholm\printfiles`.
 
 <!--{/section}-->
 
@@ -965,9 +968,9 @@ Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Mi
 
 <!--{div .pair}-->
 
-<figure class="desk"><img src="../booklets/images/desk-set-ai.jpg" alt="" style="max-height:78mm"><figcaption><span class="chip">PC</span>Einstellungen › KI</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-set-ai.jpg" alt="Bildschirmfoto (PC): Einstellungen › KI" style="max-height:78mm"><figcaption><span class="chip">PC</span>Einstellungen › KI</figcaption></figure>
 
-<figure class="mob"><img src="../booklets/images/mob-set-ai.jpg" alt="" style="max-height:78mm"><figcaption><span class="chip m">Handy</span>Anbieter wählen</figcaption></figure>
+<figure class="mob"><img src="../booklets/images/mob-set-ai.jpg" alt="Bildschirmfoto (Handy): Anbieter wählen" style="max-height:78mm"><figcaption><span class="chip m">Handy</span>Anbieter wählen</figcaption></figure>
 
 <!--{/div}-->
 
@@ -993,7 +996,7 @@ Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Mi
 
 <!--{div .pair .solo}-->
 
-<figure class="desk"><img src="../booklets/images/desk-set-power.jpg" alt=""><figcaption><span class="chip">PC</span>Einstellungen › Strom &amp; Steckdosen</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-set-power.jpg" alt="Bildschirmfoto (PC): Einstellungen › Strom &amp; Steckdosen"><figcaption><span class="chip">PC</span>Einstellungen › Strom &amp; Steckdosen</figcaption></figure>
 
 <!--{/div}-->
 
@@ -1012,7 +1015,7 @@ Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Mi
 ⚠ Tasmota, FRITZ!DECT und Home Assistant als Steckdose: Nicht an echtem Gerät geprüft.
 
 - **Zugänge** darunter: FRITZ!Box-Adresse, Benutzer (mit Recht „Smart Home“) und Passwort; Home-Assistant-Adresse und langlebiger Token (HA › Profil › Sicherheit › Token erstellen). **Läuft Layerholm als Home-Assistant-Add-on**, bleiben Adresse und Token leer, das Add-on hat den Zugang schon.
-- **🏠 Aus Home Assistant wählen:** zeigt oben die Steckdosen mit Leistung in Watt, darunter *Nur schalten, ohne Messung* mit allen übrigen Schaltern.
+- **Aus Home Assistant wählen:** zeigt oben die Steckdosen mit Leistung in Watt, darunter *Nur schalten, ohne Messung* mit allen übrigen Schaltern.
 - **Shelly-Leisten** merkt sich die App an der MAC-Adresse. Ändert sich die IP, findet sie die Leiste wieder und übernimmt die Zuordnung. Trotzdem feste IPs vergeben.
 
 
@@ -1026,7 +1029,7 @@ Aus `Warteschlange` und `Bibliothek` holt die App die Dateien innerhalb einer Mi
 Das geht mit jeder Steckdose, die Home Assistant kennt, egal von welchem Hersteller.
 
 1. Unter **Zugänge** Adresse und Zugangsschlüssel eintragen (Add-on: Felder leer lassen). Die Adresse steht ohne Benutzer und Passwort da und muss direkt antworten, Weiterleitungen folgt die App nicht.
-2. **🏠 Aus Home Assistant wählen** antippen.
+2. **Aus Home Assistant wählen** antippen.
 3. Misst die Steckdose Strom, hake sie oben an. Misst sie nicht, öffne *Nur schalten, ohne Messung*, suche ihren Namen und hake sie an.
 4. **Übernehmen**, dann **Speichern**.
 5. Unter der Liste bei der Dose *Drucker* (oder dein AMS) wählen und wieder speichern.
@@ -1051,7 +1054,7 @@ Nicht sicher, welches AMS an welcher Dose hängt? Trockne immer nur eine Einheit
 
 ### Strompreis
 
-<p><span class="ui">Einstellungen › Druckkosten</span>: Strompreis je kWh. Verläufe aus der Shelly-Cloud lassen sich unter <i>Strom &amp; Steckdosen</i> importieren.</p>
+<p><span class="ui">Einstellungen › Preise für die Berechnung</span>: Strompreis je kWh. Ab Werk gilt ein Preis. Unter <i>Strompreis nach Zeit</i> wählst du „Nach Uhrzeit“ oder „Aus Home Assistant“. ⚠ Mit einem echten Preis-Sensor nicht geprüft. Verläufe aus der Shelly-Cloud lassen sich unter <i>Strom &amp; Steckdosen</i> importieren.</p>
 
 <!--{/div}-->
 
@@ -1102,8 +1105,8 @@ Programme mit Spoolman-Anbindung können Layerholm statt eines Spoolman-Servers 
 ## 18. NFC-Aufkleber und Chips <span class="adv">für Fortgeschrittene</span>
 
 - <span class="ui">Einstellungen › Funktionen › NFC-Aufkleber</span> einschalten.
-- Beim Drucken der QR-Codes „📶 Mit Aussparung für NFC-Aufkleber“ anhaken (Aufkleber NTAG213/215, Ø 25 mm).
-- <span class="ui">Mehr › Etiketten, QR-Deckel &amp; NFC › 📶 NFC-Aufkleber lesen und beschreiben</span>: Art wählen (Deckel, Fach oder Sorte) und die Nummer eingeben, beim Antippen des Feldes schlägt die App deine vorhandenen Nummern vor und zeigt, was dazugehört.
+- Beim Drucken der QR-Codes „Mit Aussparung für NFC-Aufkleber“ anhaken (Aufkleber NTAG213/215, Ø 25 mm).
+- <span class="ui">Mehr › Etiketten, QR-Deckel &amp; NFC › NFC-Aufkleber lesen und beschreiben</span>: Art wählen (Deckel, Fach oder Sorte) und die Nummer eingeben, beim Antippen des Feldes schlägt die App deine vorhandenen Nummern vor und zeigt, was dazugehört.
 - **Android mit Chrome über HTTPS** (Kapitel 12): direkt in der App auf den Aufkleber schreiben. **iPhone oder ohne HTTPS:** Link kopieren und mit der App *NFC Tools* schreiben (Schreiben › Datensatz › URL). Den Aufkleber nicht sperren. Lesen geht danach auf beiden Handys ohne extra App.
 - Hitzefeste Deckel (901+): hitzefeste NFC-Tags nehmen; normale Aufkleber vertragen kein Trocknen über ~70 °C.
 - Fremde Chips (Bambu-Chip, OpenPrintTag) liest der Funkwellen-Knopf oben in der Titelleiste (Android, HTTPS) oder die Waage; die App fragt einmal, zu welcher Rolle der Chip gehört.
@@ -1118,9 +1121,9 @@ Programme mit Spoolman-Anbindung können Layerholm statt eines Spoolman-Servers 
 
 Bei jeder Installationsart gilt: **Die Daten bleiben erhalten**, die App ersetzt nur das Programm; neue Felder ergänzt die App beim Start selbst. **Vorher sichern**, bei Proxmox ein Backup des Containers, sonst das Umzugspaket (<span class="ui">Einstellungen › Datensicherung &amp; Export › Umziehen</span>). Das neue Paket bekommst du auf der GitHub-Seite des Projekts unter „Releases“ (Kapitel 2).
 
-**Neue Versionen finden:** Layerholm fragt zweimal am Tag bei GitHub nach. Gibt es eine neue Version, sehen Admins das Fenster <span class="ui">Update verfügbar</span> mit den Neuerungen. <span class="ui">So installierst du</span> zeigt den Weg für deine Installation, ab Werk installiert Layerholm nichts von selbst. Diese Anleitungen im Fenster sind noch nicht auf echten Installationen geprüft. GitHub sieht dabei deine Internet-Adresse und dass Layerholm fragt. Ausschalten: <span class="ui">Mehr › Status</span>, Abschnitt <i>Updates</i>, <span class="ui">Suche ausschalten</span>.
+**Neue Versionen finden:** Layerholm fragt zweimal am Tag bei GitHub nach. Gibt es eine neue Version, sehen Admins das Fenster <span class="ui">Update verfügbar</span> mit den Neuerungen. <span class="ui">So installierst du</span> zeigt den Weg für deine Installation, ab Werk installiert Layerholm nichts von selbst. Diese Anleitungen im Fenster sind noch nicht auf echten Installationen geprüft. GitHub sieht dabei deine Internet-Adresse und dass Layerholm fragt. Ausschalten: <span class="ui">Mehr › Status &amp; Updates</span>, Abschnitt <i>Updates</i>, <span class="ui">Suche ausschalten</span>.
 
-**Auf Klick einspielen (Linux und Proxmox, ab Werk aus):** Getestet ist dieser Weg in einem Proxmox-Container mit Debian 12, noch nicht auf einem Raspberry Pi und nicht mit einem echten Release. Ein kleiner Update-Helfer kann die neue Version für dich einspielen. Richte ihn einmal ein, im entpackten Paketordner mit `WITH_UPDATE_HELPER=1 bash layerholm/install.sh` (auf dem Raspberry Pi mit `sudo` davor). Schalte danach unter <span class="ui">Einstellungen › Funktionen</span> <i>Updates auf Klick einspielen</i> ein. <span class="ui">Jetzt installieren</span> fragt dann einmal nach und spielt das Update ein. Der Helfer nimmt nur Pakete mit gültiger Signatur. Er läuft mit allen Rechten auf dem Rechner, die App selbst bekommt keine neuen. Spätere Updates behalten den Helfer. Entfernen: `bash layerholm/install.sh --remove-update-helper`.
+**Auf Klick einspielen (Linux, Proxmox und Windows, ab Werk aus):** Getestet ist dieser Weg in einem Proxmox-Container mit Debian 12 und in einer virtuellen Maschine mit Windows 11, noch nicht auf einem Raspberry Pi. Ein kleiner Update-Helfer kann die neue Version für dich einspielen. Richte ihn einmal ein: unter Linux und Proxmox im entpackten Paketordner mit `WITH_UPDATE_HELPER=1 bash layerholm/install.sh` (auf dem Raspberry Pi mit `sudo` davor), unter Windows mit dem Haken „Update-Helfer einrichten“ im Setup. Der Haken unter Windows schaltet <i>Updates auf Klick einspielen</i> in der App gleich mit ein, unter Linux und Proxmox machst du das selbst unter <span class="ui">Einstellungen › Funktionen</span>. <span class="ui">Jetzt installieren</span> fragt dann einmal nach und spielt das Update ein. Der Helfer nimmt nur Dateien mit gültiger Signatur. Er läuft mit allen Rechten auf dem Rechner, die App selbst bekommt keine neuen. Spätere Updates behalten den Helfer. Entfernen: `bash layerholm/install.sh --remove-update-helper`, unter Windows das Setup noch einmal starten und den Haken wegnehmen.
 
 **Was beim Update passiert:** Das Skript kopiert die neue Fassung erst daneben und tauscht dann; geht dabei etwas schief, holt es die alte Fassung selbst zurück. Das gilt auch, wenn die Verbindung abreißt, du den Dienst anhältst oder der Datenträger voll ist. Unter Linux steht, was das Skript in dieser Zeit meldet, in `/var/log/layerholm-install.log`. Nach einem Stromausfall oder beendeten Prozess gehst du selbst zurück (siehe „Rückweg“). Beim ersten Start der neuen Fassung sichert die App den Stand vorher als `before-update-<vorige Fassung>.db` (höchstens zwei, längstens 90 Tage; in der Sicherungsliste „Stand vorher“). **Rückweg:** Läuft die neue Fassung nicht gut, gib unter Linux und Proxmox im entpackten Paketordner `bash layerholm/install.sh --rollback` ein. Der Befehl holt sofort die vorige Fassung zurück, deine Daten bleiben. Passt die Datenbank danach nicht, spiele unter *Datensicherung* den Stand vorher zurück. Verlangt das Skript eine Bestätigung, lies zuerst die Warnung und gib dann `bash layerholm/install.sh --rollback --yes` ein. Damit geht auch der Datenstand zurück, und alles, was du seit dem Update eingetragen hast, geht verloren. Rechnungen, Zahlungen, Mahnungen, Rechnungsnummern und seit dem Update eingeladene Gast-Konten bleiben. Den jetzigen Stand legt das Skript vorher als `before-rollback-…` ab (nach einem Rückweg auf eine ältere Fassung heißt die Datei `vorher-rueckweg-…`). Unter Windows: Startmenü, Eintrag **Layerholm Vorige Fassung wiederherstellen**. Docker und Home Assistant: die Schritte stehen in `layerholm/INSTALLATION.md`, Abschnitte „Zurück zur vorigen Fassung“.
 
@@ -1129,8 +1132,8 @@ Bei jeder Installationsart gilt: **Die Daten bleiben erhalten**, die App ersetzt
     <tr><td><b>Proxmox-Container</b></td><td>Backup des Containers (<i>Container › Backup › Jetzt sichern</i>). Neues Paket <code>layerholm.tar.gz</code> wie in Kapitel 4 in den Container kopieren, dort:<br><code>cd /root &amp;&amp; tar -xzf layerholm.tar.gz &amp;&amp; bash layerholm/install.sh</code></td></tr>
     <tr><td><b>Raspberry Pi, Debian, Ubuntu</b></td><td>Neues Paket auf den Rechner kopieren, dort, wo es liegt:<br><code>tar -xzf layerholm.tar.gz &amp;&amp; sudo bash layerholm/install.sh</code></td></tr>
     <tr><td><b>Docker</b> (NAS, Container)</td><td>Fertiges Abbild: im Ordner mit der <code>docker-compose.yml</code> <code>docker compose pull &amp;&amp; docker compose up -d</code> (Laden noch nicht geprüft). Selbst bauen: neues Paket in den Ordner kopieren, in dem der bisherige Ordner <code>layerholm</code> liegt, dann:<br><code>tar -xzf layerholm.tar.gz &amp;&amp; cd layerholm &amp;&amp; docker compose up -d --build</code><br>Der Datenordner bleibt dabei unangetastet. Hast du schon einen Ordner <code>daten</code>, trage in der neuen <code>docker-compose.yml</code> <code>./daten:/data</code> ein; du musst nichts umbenennen. Prüfen: <code>docker compose logs | grep "läuft auf"</code> zeigt die neue Version. Synology: im <i>Container Manager</i> das Projekt anhalten, Dateien ersetzen, <i>Erstellen</i> (Build) und starten.</td></tr>
-    <tr><td><b>Home-Assistant-Add-on</b></td><td>Neues Paket <code>layerholm-ha-addon.tar.gz</code> am PC entpacken und den Ordner <code>layerholm</code> nach <code>\\&lt;HA-IP&gt;\addons</code> kopieren (vorhandene Dateien ersetzen). <i>Add-on-Store › ⋮ › Nach Updates suchen</i>, dann auf der Add-on-Seite <b>Aktualisieren</b>. Erscheint kein Knopf: auf der Add-on-Seite <i>⋮ › Neu bauen</i>. Home Assistant legt vor dem Update auf Wunsch selbst eine Sicherung an.</td></tr>
-    <tr><td><b>Windows</b></td><td>Neues <code>Layerholm-Setup.exe</code> erneut ausführen. Es hält den Dienst an, ersetzt das Programm und startet Layerholm wieder. Daten und Einstellungen bleiben im Datenordner (Standard <code>C:\ProgramData\Layerholm</code>).<br><span class="small">Ohne Installation (<code>start-windows.cmd</code>): Fenster schließen, neues Paket entpacken, den Ordner <code>layerholm</code> über den alten kopieren und wieder <code>start-windows.cmd</code> starten, die Daten liegen dort unter <code>%LOCALAPPDATA%\Layerholm</code>.</span></td></tr>
+    <tr><td><b>Home-Assistant-Add-on</b></td><td>Neues Paket <code>layerholm-ha-addon.tar.gz</code> am PC entpacken und den Ordner <code>layerholm</code> nach <code>\\&lt;HA-IP&gt;\addons</code> kopieren (vorhandene Dateien ersetzen). <i>Einstellungen › Apps › App installieren › ⋮ › Nach Updates suchen</i> (ältere Fassungen: <i>Einstellungen › Add-ons › Add-on-Store</i>), dann auf der Add-on-Seite <b>Aktualisieren</b>. Erscheint kein Knopf: auf der Add-on-Seite <i>⋮ › Neu bauen</i>. Home Assistant legt vor dem Update auf Wunsch selbst eine Sicherung an.</td></tr>
+    <tr><td><b>Windows</b></td><td>Neues <code>Layerholm-Setup.exe</code> erneut ausführen, oder mit dem Update-Helfer auf Klick (siehe oben). Es hält den Dienst an, ersetzt das Programm und startet Layerholm wieder. Daten und Einstellungen bleiben im Datenordner (Standard <code>C:\ProgramData\Layerholm</code>).<br><span class="small">Ohne Installation (<code>start-windows.cmd</code>): Fenster schließen, neues Paket entpacken, den Ordner <code>layerholm</code> über den alten kopieren und wieder <code>start-windows.cmd</code> starten, die Daten liegen dort unter <code>%LOCALAPPDATA%\Layerholm</code>.</span></td></tr>
   </table>
 
 Danach die App am Handy einmal schließen und neu öffnen. Welche Version läuft, steht unten in den *Einstellungen* (siehe unten).
@@ -1187,12 +1190,12 @@ Schreibst du Rechnungen, kannst du mit der Funktion **Belegarchiv** (<span class
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. **Ziel:** „wie die NAS-Kopie“ (gleiche Freigabe, gleiche Zugangsdaten) oder ein eigenes Ziel, Freigabe `\\nas\buchhaltung\layerholm` mit Benutzer/Passwort oder ein eingehängter Ordner wie `/mnt/belege`.
 1. **Belege, wann:** nach jedem neuen Beleg (Vorgabe), täglich oder wöchentlich zur gewählten Uhrzeit, oder nur von Hand. Abgelegt werden Rechnung, Storno, Gutschrift und Mahnung als PDF und, je nach E-Rechnungs-Format, als XRechnung bzw. ZUGFeRD-PDF in `Belege\Jahr\`. Schon vorhandene Dateien werden nie überschrieben; weicht der Inhalt ab, kommt eine Meldung.
-1. **Kundendaten, wann und wie viele:** täglich oder wöchentlich; Kunden, Aufträge mit Kunde und Rechnungsausgangsbuch als CSV in `Kundendaten\Datum_Uhrzeit\`. **Stände behalten** (Vorgabe 8): ältere eigene Stände löscht die App, weil Kundendaten aus Datenschutzgründen nicht unbegrenzt liegen sollen.
-1. *Verbindung testen*, dann *Jetzt sichern*. Fehler kommen als Benachrichtigung „Belegarchiv“; der Stand steht auch unter <span class="ui">Mehr › Status</span>.
+1. **Kundendaten, wann und wie viele:** täglich oder wöchentlich; Kunden, Projekte mit Kunde und Rechnungsausgangsbuch als CSV in `Kundendaten\Datum_Uhrzeit\`. **Stände behalten** (Vorgabe 8): ältere eigene Stände löscht die App, weil Kundendaten aus Datenschutzgründen nicht unbegrenzt liegen sollen.
+1. *Verbindung testen*, dann *Jetzt sichern*. Fehler kommen als Benachrichtigung „Belegarchiv“; der Stand steht auch unter <span class="ui">Mehr › Status &amp; Updates</span>.
 
 ### Umziehen: Daten in eine neue Installation übernehmen
 
-Erst mal zum Ausprobieren installiert (z. B. unter Windows oder in Docker) und jetzt soll es richtig laufen? Oder neuer Rechner, anderer Container? Alles, was du eingetragen hast, kommt mit, **auch die Benutzerkonten**, du legst kein neues Konto an.
+Erst mal zum Ausprobieren installiert (z. B. unter Windows oder in Docker) und jetzt soll es richtig laufen? Oder neuer Rechner, anderer Container? Alles, was du eingetragen hast, kommt mit, **auch die Benutzerkonten**. Nur Papierkorb und Änderungsprotokoll bleiben zurück. Hol vorher aus dem Papierkorb zurück, was du noch brauchst.
 
 <!--{div .cols}-->
 
@@ -1202,7 +1205,7 @@ Erst mal zum Ausprobieren installiert (z. B. unter Windows oder in Docker) und j
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. <span class="ui">Einstellungen › Datensicherung &amp; Export › Umziehen</span>
-1. **📦 Umzugspaket herunterladen:** eine Datei `layerholm-migration-JJJJ-MM-TT.tar` mit Datenbank (Konten, Einstellungen, Drucker, Lager, Drucke, Kosten …), Modell-Bibliothek, Druckarchiv, Warteschlange und Fotos.
+1. **Umzugspaket herunterladen:** eine Datei `layerholm-migration-JJJJ-MM-TT.tar` mit Datenbank (Konten, Einstellungen, Drucker, Lager, Drucke, Kosten …), Modell-Bibliothek, Druckarchiv, Warteschlange und Fotos.
 1. Die Datei auf dem PC speichern. Mit großer Bibliothek kann sie einige GB groß sein; *Nur Datenbank* ist klein (ohne die Dateien).
 
 <!--{/div}-->
@@ -1213,22 +1216,22 @@ Erst mal zum Ausprobieren installiert (z. B. unter Windows oder in Docker) und j
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
 1. Layerholm wie in Kapitel 2, 4 oder 5 installieren und die Adresse öffnen.
-1. **Lege im Willkommen-Bildschirm kein Konto an.** Wähle unten **📦 Daten einspielen** und dann die Datei. Die App fragt vorher nach dem Einrichtungscode.
+1. **Lege im Willkommen-Bildschirm kein Konto an.** Wähle unten **Daten einspielen** und dann die Datei. Die App fragt vorher nach dem Einrichtungscode.
 1. Nach „Daten übernommen“ mit dem **bisherigen Namen und Passwort** anmelden.
 
 <!--{/div}-->
 
 <!--{/div}-->
 
-- Läuft die neue Installation schon mit Konto: <span class="ui">Einstellungen › Datensicherung &amp; Export › Umzugspaket einspielen</span> (nur Admin). Das ist kein vollständiger Umzug. **Es bleiben**, wie sie in der Installation sind: Konten, Passwörter und API-Schlüssel, Rechnungen, Zahlungen und Mahnungen (die Rechnungsnummern laufen weiter), Projekte und Kunden mit einer Rechnung, die Gäste der Pforte sowie Schlüssel und Zugangsdaten (Telegram, Home Assistant, NAS, Mail-Server, KI-Adresse) samt dem Schlüssel der Verschlüsselung. **Aus dem Paket kommt alles Übrige** und ersetzt, was dort stand: Drucker, Lager, Drucke, Kosten und die übrigen Einstellungen, dazu die Dateien (Bibliothek, Archiv, Warteschlange, Fotos). Danach müssen sich alle neu anmelden. Der Stand davor wird vorher gesichert. **Für einen vollständigen Umzug mit Konten und Rechnungen** installierst du frisch und spielst unter *Willkommen › Daten einspielen* ein.
+- Läuft die neue Installation schon mit Konto: <span class="ui">Einstellungen › Datensicherung &amp; Export › Umzugspaket einspielen</span> (nur Admin). Das ist kein vollständiger Umzug. **Es bleiben**, wie sie in der Installation sind: Konten, Passwörter und API-Schlüssel, Rechnungen, Zahlungen und Mahnungen (die Rechnungsnummern laufen weiter), Projekte und Kunden mit einer Rechnung, die Gäste des Gast-Zugangs sowie Schlüssel und Zugangsdaten (Telegram, Home Assistant, NAS, Mail-Server, KI-Adresse) samt dem Schlüssel der Verschlüsselung. **Aus dem Paket kommt alles Übrige** und ersetzt, was dort stand: Drucker, Lager, Drucke, Kosten und die übrigen Einstellungen, dazu die Dateien (Bibliothek, Archiv, Warteschlange, Fotos). Danach müssen sich alle neu anmelden. Der Stand davor wird vorher gesichert. **Für einen vollständigen Umzug mit Konten und Rechnungen** installierst du frisch und spielst unter *Willkommen › Daten einspielen* ein.
 - Eine einzelne Datenbank-Sicherung (`.db`, z. B. eine nächtliche Kopie vom NAS) lässt sich genauso einspielen.
-- Dateien im Druckordner (unter Linux die Freigabe `druckdateien`) sind nicht im Paket. Kopier sie bei Bedarf selbst.
+- Eigene Etiketten-Clips, Zeitraffer und die Dateien im Druckordner (unter Linux die Freigabe `druckdateien`) sind nicht im Paket. Kopier sie bei Bedarf selbst.
 - Die alte Installation danach abschalten, sonst verbinden sich beide mit den Druckern und buchen Drucke doppelt. Neue Adresse? Schon gedruckte QR-Deckel zeigen weiter auf die alte, der Scanner in der App liest sie trotzdem. Die Adresse für neue Codes stellst du unter *Einstellungen › Lager › QR-Codes und NFC* ein.
 - Das Paket enthält auch Zugangsdaten (Drucker-Zugangscodes, Telegram, Passwörter für die NAS-Kopie). Bewahre es sicher auf und gib es nicht weiter.
 
 ### Welche Version läuft? Läuft alles?
 
-<p><span class="ui">Mehr › Status</span> zeigt alle Dienste mit grünem Haken oder rotem Kreuz (Drucker, Sicherung, NAS-Kopie, Freigabe, Benachrichtigungen …) und den freien Platz je Laufwerk; dort gibt es auch <i>Was ist neu?</i>. Unten in den <i>Einstellungen</i> und in der <i>Hilfe</i> steht die Version (Datum und Kennung des Pakets), ebenso am Ende von <code>install.sh</code>. So siehst du, ob ein Update angekommen ist.</p>
+<p><span class="ui">Mehr › Status &amp; Updates</span> zeigt alle Dienste mit grünem Haken oder rotem Kreuz (Drucker, Sicherung, NAS-Kopie, Freigabe, Benachrichtigungen …) und den freien Platz je Laufwerk; dort gibt es auch <i>Was ist neu?</i>. Unten in den <i>Einstellungen</i> und in der <i>Hilfe</i> steht die Version (Datum und Kennung des Pakets), ebenso am Ende von <code>install.sh</code>. So siehst du, ob ein Update angekommen ist.</p>
 
 ### Speicherplatz: Schutz vor voller Platte
 
@@ -1240,7 +1243,7 @@ Läuft die Platte voll, kann im schlimmsten Fall die Datenbank beschädigt werde
     <tr><td><b>Fast voll</b><br><span class="small">unter 300 MB frei</span></td><td>Keine neuen Druckdateien vom Drucker, keine Uploads, Kamerafotos und Archivkopien mehr; die nächtliche Sicherung wird übersprungen. <b>Drucke werden weiter gebucht.</b> Notfalls räumt die App in dieser Reihenfolge: Zwischendateien, ältere „Stand vorher“, ältere Medienpakete und Nachtsicherungen (die neuesten bleiben), zuletzt Kamerafotos älter als 180 Tage, die Datenbank wird nie angefasst.</td></tr>
   </table>
 
-„Warnen ab weniger als“, „Mindestens frei halten“ und die Höchstgröße des Archivs stellst du selbst ein. Die Fristen von 30 und 180 Tagen sind fest. *🧹 Jetzt aufräumen* startet das Aufräumen sofort.
+„Warnen ab weniger als“, „Mindestens frei halten“ und die Höchstgröße des Archivs stellst du selbst ein. Die Fristen von 30 und 180 Tagen sind fest. *Jetzt aufräumen* startet das Aufräumen sofort.
 
 ### Festplatte des Containers in Proxmox vergrößern
 
@@ -1372,7 +1375,7 @@ In der `docker-compose.yml` unter `volumes` ergänzen, z. B.
     <tr><td>Keine Meldungen</td><td><i>Testnachricht senden</i>; bei Telegram vorher dem Bot schreiben und <i>Chat finden</i>; Ruhezeit prüfen.</td></tr>
     <tr><td>Steckdose zeigt nichts</td><td>IP/Eintrag prüfen, <i>↻ Dosen abfragen</i>; FRITZ!Box-Benutzer braucht das Recht „Smart Home“.</td></tr>
     <tr><td>Meldung „Speicher fast voll“</td><td><span class="ui">Einstellungen › Speicherplatz</span> ansehen, aufräumen, Archiv-Höchstgröße senken oder die Platte des Containers vergrößern.</td></tr>
-    <tr><td>Hinter einem Reverse-Proxy: Zugriffe von außen gelten als „zu Hause“, Zwei-Faktor wird draußen nicht verlangt</td><td>Adresse des Proxys unter <span class="ui">Einstellungen › Konto &amp; Benutzer › Zugriff von außen</span> eintragen (Kapitel 11, „Reverse-Proxy auf einem anderen Gerät“).</td></tr>
+    <tr><td>Hinter einem Reverse-Proxy: Zu Hause geht es, von unterwegs meldet Layerholm einen unbekannten Reverse-Proxy</td><td>Adresse des Proxys unter <span class="ui">Einstellungen › Konto &amp; Benutzer › Zugriff von außen</span> eintragen (Kapitel 11, „Reverse-Proxy auf einem anderen Gerät“).</td></tr>
     <tr><td>App startet leer mit Einrichtungsseite, obwohl Daten da waren</td><td>Die Datenbank war beschädigt; die App hat sie als <code>layerholm.corrupt-&lt;Zeit&gt;.db</code> beiseitegelegt (gelöscht wird nichts). Lege kein neues Konto an. Wähle <i>Daten einspielen</i> und die neueste Sicherung.</td></tr>
     <tr><td>Windows: Handy erreicht die App nicht</td><td>Netzwerkprofil steht auf „Öffentlich“, auf <i>Privates Netzwerk</i> stellen (Kapitel 5); Firewall-Frage mit „private Netzwerke“ bestätigen.</td></tr>
     <tr><td>Handy zeigt alte Version</td><td>App schließen und neu öffnen; im Browser neu laden.</td></tr>
@@ -1401,6 +1404,8 @@ runuser -u layerholm -- node /opt/layerholm/server.js --reset-password
 ```
 docker compose exec layerholm node server.js --reset-password
 ```
+
+API-Schlüssel gelten danach weiter. Willst du sie widerrufen, hänge `--revoke-api-keys` an.
 
 <!--{.small}-->
 Windows und Home Assistant: Ein anderer Admin setzt das Passwort unter *Konto &amp; Benutzer* neu. Ohne Admin, unter Windows: PowerShell als Administrator, `Stop-Service Layerholm`, `$env:DATA_DIR = 'C:\ProgramData\Layerholm'`, `& 'C:\Program Files\Layerholm\runtime\node.exe' 'C:\Program Files\Layerholm\app\server.js' --reset-password`, `Start-Service Layerholm`. Im Add-on: `docker exec -it $(docker ps -qf 'name=_layerholm$') node server.js --reset-password`, danach das Add-on neu starten. Beide Wege sind noch nicht geprüft.
@@ -1440,9 +1445,6 @@ Für Bastler: Eine selbstgebaute Waage mit ESP32, Display, Wägezelle und NFC-Le
 - Schnittstelle: `POST /api/scale` mit Kopfzeile `X-Scale-Key` und z. B. `{"grams": 1234.5, "uid": "04A1B2…"}`. Antwort mit zwei Zeilen fürs Display und der Farbe der Rolle.
 - **Wiegen ohne Chip:** Ab Firmware 2.8 schickt die Waage das Gewicht auch für eine Rolle ohne Chip, wenn du in der App *Mit Waage wiegen* gestartet hast. Die App bucht erst, wenn du bestätigst. An der Waage des Entwicklers läuft das so.
 - Messungen erscheinen unter *Letzte Messungen* und du buchst sie mit *Übernehmen*. Mit dem Haken „Rest sofort übernehmen“ bucht die App direkt.
-
-<!--{div .tip tight}-->
-**Selbst bauen:** Teileliste, Bauplan, Firmware, Lötplan und die Druckteile (3MF und STL) liegen im Projektordner `scale/`. In der App lädst du sie unter <span class="ui">Mehr › Waage selbst bauen</span> herunter. Baust du das Docker-Abbild direkt aus einem Klon, fehlen diese Dateien in der App. Eine Kurzfassung steht im Heft „Handbuch“, Kapitel 26. Ungeprüft: Die Fassung mit dem geschraubten Abdeckring ist noch nicht gedruckt.
-<!--{/div}-->
+- **Selbst bauen:** Teileliste, Bauplan, Firmware, Lötplan und die Druckteile (3MF und STL) liegen im Projektordner `scale/`. In der App lädst du sie unter <span class="ui">Mehr › Selten gebraucht › Waage selbst bauen</span> herunter. Ungeprüft: Die Fassung mit dem geschraubten Abdeckring ist noch nicht gedruckt.
 
 <!--{/section}-->

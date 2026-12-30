@@ -39,6 +39,7 @@ const FORMS = {
   'zone-form': { asks: 'settingsEvSaveZone' },
   'prn-card': { asks: 'settingsEvSendPrinter' },
   'set-form': { asks: 'settingsEvSaveCost' },
+  'price-form': { asks: 'spowerSavePrice' },
   'buy-form': { asks: 'settingsEvSaveBuy' },
   'prn-global': { asks: 'settingsEvWirePrinter' },
   'tl-form': { asks: 'settingsEvWireTimelapseAndQuiet' },
@@ -50,9 +51,11 @@ const FORMS = {
   'cloud-form': { asks: 'settingsEvSaveCloud' },
   'nf-form': { asks: 'settingsEvSaveNotifyConfig' },
   'slight-form': { asks: 'slightSave' },
+  'slip-shipping': { asks: 'slipShippingSave' },
   'i-codeform': { because: 'reads a typed code, saves nothing' },
   'stor-form': { asks: 'storageWire' },
   'vat-rates-form': { asks: 'taxRateSave' },
+  'tariff-form': { asks: 'tariffSave' },
 };
 
 /** Text of a top-level function. @param {string} name @returns {string} */

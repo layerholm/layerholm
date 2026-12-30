@@ -12,7 +12,6 @@ import { settingFor } from './settings-audience.js';
 import { strictNumber } from './input-values.js';
 import { WIZARD_OPEN } from './update-check.js';
 import { settingInstruction, SECRET_KEY, settingDelete } from './setting-save.js';
-import { DEFAULT_SETTINGS } from '../db/schema.js';
 import { SETTING_RENAMES } from '../db/names-migration.js';
 import { readAmount } from './input-values.js';
 import { HttpError } from '../http/http-error.js';
@@ -20,9 +19,11 @@ import { MULTICOLOR_CHOICE } from './terms.js';
 import { guestAddress } from '../gateway/gateway-guests.js';
 import { legalText } from '../billing/legal-texts.js';
 import { shopLeadTimesText, LEAD_SETTING_KEYS } from '../inventory/lead-times.js';
+import { TARIFF_SETTING_KEYS, tariffChecks } from '../power/tariff.js';
 import { zoneChecked, zoneActive, zoneAfterSave, ZONE_SETTING, OFFSET_SETTING } from './time-zone.js';
 import { oldSettingName } from '../db/names-migration.js';
 import { fieldLabel } from '../util/field-labels.js';
+import { numberRepair } from './stored-numbers.js';
 import { brokenAddress, schemeMissing, schemeMissingText } from '../util/util.js';
 import { cutText } from '../../shared/cut-text.js';
 /** What the address of the QR codes may look like. */
@@ -434,6 +435,8 @@ function createInputChecks(HttpError) {
  * @typedef {object} CoreSettings
  * @property {() => Record<string, any>} settingsView
  * @property {() => Record<string, any>} getSettings
+ * @property {() => string} settingsNote sentence about unreadable stored numbers, '' = none
+ * @property {() => string[]} settingsUnreadable their keys
  * @property {(req: AppRequest | null) => string} qrBase
  * @property {(body: JsonBody) => Record<string, any>} setSettings
  */
@@ -476,6 +479,7 @@ export function createSettings(core) {
   const qChanges = db.prepare('SELECT total_changes() AS n');
   const qSettings = db.prepare('SELECT key, value FROM settings');
   let settingsCache = null, settingsAt = -1;
+  const numbers = numberRepair(settingsView);
   /** Is a transaction running right now? @returns {boolean} */
   const inTx = () => (transaction && transaction.active ? transaction.active() : !!db.isTransaction);
   // Read settings READ-ONLY (no copy – do not change!): for frequent small queries like functionAn,
@@ -491,7 +495,7 @@ export function createSettings(core) {
       for (const r of qSettings.all()) {
         try { out[r.key] = JSON.parse(r.value); } catch { out[r.key] = r.value; /* old value without JSON: take it as text */ }
       }
-      return out;
+      return numbers.apply(out);
     };
     // do not cache during a running transaction: a ROLLBACK does not roll total_changes back,
     // otherwise a value that was never saved would stay in the cache
@@ -500,7 +504,6 @@ export function createSettings(core) {
     if (!settingsCache || n !== settingsAt) { settingsCache = read(); settingsAt = n; }
     return settingsCache;
   }
-  // every caller gets its own copy, so it may change it
   /**
    * All settings as a copy (changes to it have no effect).
    * @returns {Record<string, any>} values differ by key
@@ -525,7 +528,7 @@ export function createSettings(core) {
     // Guests: contact for data protection questions, deletion and address of the gateway
     'guest_privacy_contact', 'guest_customers', 'guest_imprint', 'guest_privacy_policy', 'gateway_guest_delete', 'gateway_guest_address', ...GATEWAY_SETTING_KEYS,
     // Print wish: help line per material type for laypeople (lib/inventory/material-help.js), adjustable and extensible
-    'material_help', 'style_default', ZONE_SETTING, ...LEAD_SETTING_KEYS];
+    'material_help', 'style_default', ZONE_SETTING, ...LEAD_SETTING_KEYS, ...TARIFF_SETTING_KEYS];
   const TEXT_SETTINGS = new Set(['hygroscopic', 'hot_dry_materials', 'ha_url', 'ha_grid_entity', 'fritz_host', 'fritz_user']);
   // Interface: which features are on, printer graphic, emoji for the print animation
   /**
@@ -606,7 +609,7 @@ export function createSettings(core) {
     material_help: materialHelpNormalize,
     guest_privacy_contact: contactText, gateway_guest_address: (value) => guestAddress(value, HttpError, /** @type {any} */ (settingsView()).gateway_guest_address),
     ...createInputChecks(HttpError),
-    ...STRICT_CHECKS,
+    ...STRICT_CHECKS, ...tariffChecks(HttpError),
     biz_country: (value) => (String(value ?? '').trim() ? countryTyped(value, HttpError) : 'DE'),
     dun_days: (value) => dunningNumbers(value, 120),
     // Fees for private customers: first level free, at most 5 € per level (capped together per invoice in lib/billing/dunning-fees.js)
@@ -685,7 +688,7 @@ export function createSettings(core) {
    */
   const setSettings = (body) => { transaction(() => setSettingsRaw(body)); zoneAfterSave(db, body); return getSettings(); };
 
-  Object.assign(core, /** @satisfies {CoreSettings} */ ({ settingsView, getSettings, qrBase, setSettings }));
+  Object.assign(core, /** @satisfies {CoreSettings} */ ({ settingsView, getSettings, settingsNote: numbers.note, settingsUnreadable: numbers.keys, qrBase, setSettings }));
 }
 
 /**
@@ -708,8 +711,10 @@ export function createSettingsForBrowser(core) {
   const ADMIN_PARTS = ['offsite', 'offsite_status', 'complete_plan', 'complete_status', 'backup_levels', 'backup_nas_space', 'receipt_archive', 'receipt_archive_status',
     'receipt_archive_targets', 'receipt_archive_delete', 'ha_export', 'ha_export_ids', 'spoolman_api', 'ntfy_topic', 'tg_chat', 'tg_group', 'tg_group_name',
       'tg_group_pending', 'start_pages',
-      'ams_answers', 'ams_hand', 'hotend_holds', 'tab_bars', 'glance_layout', 'chart_types', 'device_id', oldSettingName('device_id'), 'installation_id', 'backup_encryption',
-      'backup_receipts_full', OFFSET_SETTING]; // identifiers: only the server needs them (A9d-04)
+      'ams_answers', 'ams_hand', 'hotend_holds', 'tab_bars', 'glance_layout', 'chart_types', 'report_ways', 'device_id', oldSettingName('device_id'), 'installation_id',
+      'backup_encryption', 'waiting_snooze', 'backup_receipts_full', OFFSET_SETTING, 'next_print_state', 'pickup_state', // identifiers: only the server needs them (A9d-04)
+      'https_app', // file paths on this computer: the settings page reads them from its own route (auth/https)
+      'last_import', 'share_copies']; // bookkeeping of the server, grows with the data (every id of an import): never sent along
   /**
    * Settings for the browser: without secrets, for non-admins without admin parts.
    * @param {Record<string, any>} src all settings
@@ -726,6 +731,8 @@ export function createSettingsForBrowser(core) {
     if (me?.role === 'admin') s.guest_data = guestsStored(core.db); // the guests tab stays while there is guest data (public/router.js)
     // who reads which key: lib/core/settings-audience.js (no tax number, bank details or device addresses for `Nur ansehen`)
     for (const k of Object.keys(s)) if (!settingFor(k, me)) delete s[k];
+    // the fields of these show a note: the stored value could not be read, the default counts
+    if (!me || me.role === 'admin') s.unreadable_settings = core.settingsUnreadable?.() ?? [];
     return s;
   }
 

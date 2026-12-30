@@ -99,7 +99,7 @@ async function receiptPage(tag, width) {
 /** Settings lists (scale, profiles, backups, deletion log of the gateway). @param {string} tag @param {number} width @returns {Promise<void>} */
 async function settingsLists(tag, width) {
   const lists = [['scale', /Messungen der Waage/], ['profile', /Filamentprofile aus dem Slicer/], ['backup', /Sicherungen/],
-    ['deletion-log', /Löschprotokoll der Gast-Pforte/]];
+    ['deletion-log', /Löschprotokoll des Gast-Zugangs/]];
   for (const [key, title] of lists) {
     ok(await open(`${h.app.H}/#settings-list?l=${key}`, "document.querySelector('#el-box')"), `${tag}: Liste ${key}: Seite steht`);
     const text = await check(tag, `Liste ${key}`, width);

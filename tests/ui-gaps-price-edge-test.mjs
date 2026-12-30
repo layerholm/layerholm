@@ -36,7 +36,7 @@ async function purchasePage(page, tag, width) {
 
 /** Stock list and analysis: the unpriced spool. */
 async function priceDisplays(page, tag, width) {
-  await page.open('#analysis', "document.body.innerText.includes('Filament nach Material')");
+  await page.open('#analysis', "document.querySelector('#view').textContent.includes('Filament nach Material')");
   const rows = await page.inPage(`[...document.querySelectorAll('table.tbl tr')].map((r) => r.innerText.replace(/\\s+/g, ' ')).join(' | ')`);
   ok(/PLA 2 2 20,00 € 20,00 € 20,00 €/.test(rows), `${tag}: averages leave the unpriced spool out (${rows.slice(0, 160)})`);
   await edgeClean(page.edge, ok, `${tag}: analysis`, width);

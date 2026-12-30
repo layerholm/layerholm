@@ -21,7 +21,7 @@
 import { cutText } from '../../shared/cut-text.js';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
-import { loadTtf } from './ttf.js';
+import { loadTtf, drawnText } from './ttf.js';
 
 export const A4 = { w: 595.28, h: 841.89 };
 const DEFAULT_FONT_SIZE = 10;
@@ -142,7 +142,7 @@ function splitLongWord(word, maxWidth, widthOf) {
 function wrapParagraph(paragraph, maxWidth, widthOf) {
   const rows = [];
   let line = '';
-  for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+  for (const word of paragraph.split(/[^\S\u00a0]+/).filter(Boolean)) {
     const candidate = line ? `${line} ${word}` : word;
     if (widthOf(candidate) <= maxWidth) { line = candidate; continue; }
     if (line) { rows.push(line); line = ''; }
@@ -289,7 +289,7 @@ export function createPdf({ fonts, title = 'Dokument', author = '', lang: long =
    */
   const encode = (font, text) => {
     let hex = '';
-    for (const ch of String(text)) {
+    for (const ch of drawnText(font.ttf.resolve, text)) {
       // unknown character → "?"; if that is missing too (or the space), it is omitted (no .notdef)
       const { g, uni } = font.ttf.resolve(ch.codePointAt(0));
       if (!g) continue;

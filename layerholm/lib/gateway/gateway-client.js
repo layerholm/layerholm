@@ -58,10 +58,10 @@ export function foreignText(value, max = TEXT_MAX, multiline = false) {
  * @throws {Error} on an unknown shape
  */
 export function checkEvent(z) {
-  if (!z || !Number.isSafeInteger(z.seq) || z.seq < 1 || typeof z.kind !== 'string' || !KIND_FORM.test(z.kind)) throw new Error('Ereignis der Pforte ungültig');
-  if (typeof z.payload !== 'string' || z.payload.length > PAYLOAD_MAX_BYTES) throw new Error('Nutzlast der Pforte ungültig');
+  if (!z || !Number.isSafeInteger(z.seq) || z.seq < 1 || typeof z.kind !== 'string' || !KIND_FORM.test(z.kind)) throw new Error('Ereignis des Gast-Zugangs ungültig');
+  if (typeof z.payload !== 'string' || z.payload.length > PAYLOAD_MAX_BYTES) throw new Error('Nutzlast des Gast-Zugangs ungültig');
   const n = JSON.parse(z.payload);
-  if (!n || typeof n !== 'object' || Array.isArray(n)) throw new Error('Nutzlast der Pforte ungültig');
+  if (!n || typeof n !== 'object' || Array.isArray(n)) throw new Error('Nutzlast des Gast-Zugangs ungültig');
   const clean = Object.fromEntries(Object.entries(n).map(([k, v]) => [k.slice(0, TEXT_MAX), typeof v === 'string' ? foreignText(v) : v]));
   return { seq: z.seq, kind: z.kind, account_id: typeof z.account_id === 'string' ? foreignText(z.account_id) : null, payload: clean,
     ...(Number.isSafeInteger(z.generated_at) ? { generated_at: z.generated_at } : {}) };
@@ -105,7 +105,7 @@ export async function bytesLimited(r, max) {
 
 /** Error for an answer that is too large. */
 const tooLarge = () => new Error(TOO_LARGE);
-const TOO_LARGE = 'Antwort der Pforte zu groß';
+const TOO_LARGE = 'Antwort des Gast-Zugangs zu groß';
 
 /**
  * A body that stops half way is a fault of the line: say so instead of the bare "terminated" of fetch.
@@ -115,7 +115,7 @@ const TOO_LARGE = 'Antwort der Pforte zu groß';
  */
 function brokenOff(e) {
   if (e instanceof Error && e.message === TOO_LARGE) throw e;
-  throw new Error(`Die Antwort der Pforte brach mitten in der Übertragung ab (${networkReason(e)})`);
+  throw new Error(`Die Antwort des Gast-Zugangs brach mitten in der Übertragung ab (${networkReason(e)})`);
 }
 
 /**
@@ -124,7 +124,7 @@ function brokenOff(e) {
  * @returns {any}
  */
 function parsedAnswer(text) {
-  try { return JSON.parse(text); } catch { throw new Error('Antwort der Pforte ungültig (keine Daten, vielleicht eine Fehlerseite vor der Pforte)'); }
+  try { return JSON.parse(text); } catch { throw new Error('Antwort des Gast-Zugangs ungültig (keine Daten, vielleicht eine Fehlerseite vor dem Gast-Zugang)'); }
 }
 
 /**
@@ -198,7 +198,7 @@ export function networkReason(e) {
 }
 
 /** Message for different protocol versions (update in progress: first one side, then the other is updated). */
-export const VERSIONS_TEXT = 'Pforte und App haben unterschiedliche Versionen. Beide aktualisieren';
+export const VERSIONS_TEXT = 'Gast-Zugang und App haben unterschiedliche Versionen. Beide aktualisieren';
 
 /**
  * Error "other protocol version": belongs to an update in two steps and does not count as a connection error (M5).
@@ -274,8 +274,8 @@ async function answerRead(r, dialect = PROTOCOL_OLDEST, target = '', nowSec = un
 function refusedError(r, text, dialect, nowSec) {
   const theirs = Date.parse(r.headers.get('date') ?? '') / MS_PER_SECOND;
   const off = r.status === 401 && theirs ? Math.abs(theirs - (nowSec ? nowSec() : Date.now() / MS_PER_SECOND)) : 0;
-  const clock = off > CLOCK_DEVIATION_SEC ? `. Die Uhren von App und Pforte weichen um etwa ${clockText(off)} ab. Stelle beide auf die richtige Zeit` : '';
-  return Object.assign(new Error(`Pforte antwortet mit ${r.status}${errorReason(text, dialect)}${clock}`), { status: r.status });
+  const clock = off > CLOCK_DEVIATION_SEC ? `. Die Uhren von App und Gast-Zugang weichen um etwa ${clockText(off)} ab. Stelle beide auf die richtige Zeit` : '';
+  return Object.assign(new Error(`Gast-Zugang antwortet mit ${r.status}${errorReason(text, dialect)}${clock}`), { status: r.status });
 }
 /** "45 Sekunden", "20 Minuten", "3 Stunden". @param {number} sec @returns {string} */
 function clockText(sec) {
@@ -285,9 +285,9 @@ function clockText(sec) {
 }
 
 /** Message if the address of the gateway is not https (says how to do it; there is no switch against it). */
-export const HTTPS_REQUIRED_TEXT = 'Die Verbindung zur Gast-Pforte läuft immer verschlüsselt (https), auch im Heimnetz: Die Antworten tragen Passwort-Prüfwerte und '
+export const HTTPS_REQUIRED_TEXT = 'Die Verbindung zum Gast-Zugang läuft immer verschlüsselt (https), auch im Heimnetz: Die Antworten tragen Passwort-Prüfwerte und '
   + 'Geheimnisse. Trage bei GATEWAY_URL eine https-Adresse ein, zum Beispiel https://pforte.example.de. Dafür stellst du einen '
-  + 'Reverse-Proxy (zum Beispiel Caddy oder nginx) mit Zertifikat vor den internen Port der Pforte (Standard 3101) und trägst dessen https-Adresse ein. '
+  + 'Reverse-Proxy (zum Beispiel Caddy oder nginx) mit Zertifikat vor den internen Port des Gast-Zugangs (Standard 3101) und trägst dessen https-Adresse ein. '
   + 'Nur auf demselben Gerät (localhost oder 127.0.0.1) ist http erlaubt.';
 
 /**
@@ -421,7 +421,7 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
       const kind = Buffer.isBuffer(payload) ? 'application/octet-stream' : 'application/json';
       r = await fetchFn(new URL(path, base), { method, headers: { ...head, ...(payload ? { 'Content-Type': kind } : {}) },
         body: payload ? raw : undefined, redirect: 'error', signal: AbortSignal.timeout(TIME_LIMIT_MS) });
-    } catch (e) { throw new Error(`Pforte ${base.origin} nicht erreichbar (${networkReason(e)})`); }
+    } catch (e) { throw new Error(`Adresse ${base.origin} nicht erreichbar (${networkReason(e)})`); }
     return answerRead(r, d, pathname, nowSec);
   };
   /** Signed GET request for a file in dialect "d": bytes (limited) and the checksum from the header. */
@@ -432,7 +432,7 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
     let r;
     try {
       r = await fetchFn(new URL(path, base), { method: 'GET', headers: head, redirect: 'error', signal: AbortSignal.timeout(FILE_TIME_LIMIT_MS) });
-    } catch (e) { throw new Error(`Pforte ${base.origin} nicht erreichbar (${networkReason(e)})`); }
+    } catch (e) { throw new Error(`Adresse ${base.origin} nicht erreichbar (${networkReason(e)})`); }
     if (!r.ok) {
       const text = await bodyLimited(r, ANSWER_MAX_BYTES);
       if (isLogAnswer(r, text, d)) throw protocolError(text, d);
@@ -446,7 +446,7 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
       if (/** @type {any} */ (e)?.status !== HTTP_NOT_FOUND) return false;
       refused = '';
       learnRefused = true;
-      switchTo(PROTOCOL_OLDEST, 'Die Pforte kennt Protokoll 10 nicht (ältere Version), die App spricht Protokoll 9');
+      switchTo(PROTOCOL_OLDEST, 'Der Gast-Zugang kennt Protokoll 10 nicht (ältere Version), die App spricht Protokoll 9');
       return true;
     }
   };
@@ -458,7 +458,7 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
     const used = dialect;
     try { return await run(used); } catch (e) {
       const lower = lowerNamed(used, e);
-      if (lower) { learnRefused = false; refused = ''; switchTo(lower, `Die Pforte spricht nur Protokoll ${lower}`); return run(lower); }
+      if (lower) { learnRefused = false; refused = ''; switchTo(lower, `Der Gast-Zugang spricht nur Protokoll ${lower}`); return run(lower); }
       if (used === PROTOCOL_OLDEST || /** @type {any} */ (e)?.status !== HTTP_NOT_FOUND || !(await englishRefused())) throw e;
       return run(PROTOCOL_OLDEST);
     }
@@ -471,7 +471,7 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
     noteVersion(version) {
       if (learnRefused && dialect === PROTOCOL_OLDEST && typeof version === 'string') { refused = version; learnRefused = false; }
       const spoken = Math.min(startProtocol, protocolOf(version));
-      if (dialect < spoken && version !== refused) switchTo(/** @type {9|10|11} */ (spoken), `Die Pforte ${version} spricht Protokoll ${spoken}`);
+      if (dialect < spoken && version !== refused) switchTo(/** @type {9|10|11} */ (spoken), `Der Gast-Zugang ${version} spricht Protokoll ${spoken}`);
     },
   };
 }
@@ -496,7 +496,8 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
  */
 export function createGatewayClient({ address, key, fetchFn = fetch, nowSec, protocol: startProtocol = PROTOCOL_LATEST, onProtocol: reportProtocol }) {
   const base = new URL(address);
-  if (!/^https?:$/.test(base.protocol) || base.username || base.password || base.pathname !== '/') throw new Error('Adresse der Pforte ungültig (nur http(s)://Rechner:Port)');
+  if (!/^https?:$/.test(base.protocol) || base.username || base.password || base.pathname !== '/')
+    throw new Error('Adresse des Gast-Zugangs ungültig (nur http(s)://Rechner:Port)');
   if (base.protocol === 'http:' && !plaintextAllowed(base.hostname)) throw new Error(HTTPS_REQUIRED_TEXT);
   const { send, sendFile, protocol, noteVersion } = createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol });
   let ahead = 0; // seconds the clock of the gateway is ahead of the app's, as of the last events
@@ -516,8 +517,8 @@ export function createGatewayClient({ address, key, fetchFn = fetch, nowSec, pro
       const a = await send('GET', `/sync/events?since=${Math.max(0, Math.trunc(since))}`);
       if (a.protocol !== protocol()) throw versionsError();
       noteVersion(a.gateway_version); noteTime(a.time);
-      if (!Array.isArray(a.events) || !Number.isSafeInteger(a.until_seq)) throw new Error('Antwort der Pforte ungültig');
-      if (a.events.length > EVENTS_PER_ANSWER_MAX) throw new Error(`Antwort der Pforte ungültig (mehr als ${EVENTS_PER_ANSWER_MAX} Ereignisse)`);
+      if (!Array.isArray(a.events) || !Number.isSafeInteger(a.until_seq)) throw new Error('Antwort des Gast-Zugangs ungültig');
+      if (a.events.length > EVENTS_PER_ANSWER_MAX) throw new Error(`Antwort des Gast-Zugangs ungültig (mehr als ${EVENTS_PER_ANSWER_MAX} Ereignisse)`);
       /** @type {ReturnType<typeof checkEvent>[]} */
       const good = [];
       /** @type {Array<{ seq: number, reason: string }>} */
@@ -542,7 +543,7 @@ export function createGatewayClient({ address, key, fetchFn = fetch, nowSec, pro
     /** Accounts with their secrets (for the encrypted capsule). */
     async capsule(accountId) {
       const a = await send('GET', accountId ? `/sync/accounts-capsule?account=${encodeURIComponent(accountId)}` : '/sync/accounts-capsule');
-      if (!Array.isArray(a.accounts)) throw new Error('Antwort der Pforte ungültig');
+      if (!Array.isArray(a.accounts)) throw new Error('Antwort des Gast-Zugangs ungültig');
       return a.accounts;
     },
     /** The live state without secrets (gateway-state-check.js); an older gateway ignores "view" and answers with the capsules, the same account fields in them. */

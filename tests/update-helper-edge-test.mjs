@@ -7,6 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, skip, startServer, client, setFeatures, waitUntil, tempDir } from './helpers.mjs';
 import { EDGE, edgeStart, edgeConnect, edgeStop, edgeCookie, edgeOpen, edgeShot, eachScreen, edgeClean, ERROR_CATCHER } from './edge-cdp.mjs';
+import { HELPER_REASONS } from '../layerholm/lib/core/update-helper.js';
 import { fakeGithub, programCopy, release, REPO, accounts } from './update-fake.mjs';
 
 if (!EDGE) { skip('Edge fehlt: Update auf Klick im Browser'); process.exit(0); }
@@ -191,6 +192,26 @@ try {
     { install: { command: 'cmd && bash layerholm/install.sh' } })`);
   ok(/upd-cmd-1/.test(await js('window.failedLinux')), 'Linux: Fehlerfenster mit Befehl zum Kopieren');
   await screens('failed');
+
+  // ---- the same windows on a Windows installation (the server under test runs elsewhere, so the page gets its data here) ----
+  await button('Schließen');
+  const page = `${REPO}/releases/tag/${TAG}`;
+  const windows = { tag: TAG, current: '2026-12-10 (abc1234)', url: page, notes: [], printing: false,
+    install: { kind: 'windows', mode: 'manual', helper: 'no_helper', helper_command: '', command: '', setup_url: `${REPO}/releases/download/${TAG}/Layerholm-Setup.exe` } };
+  await js(`window.winData = ${JSON.stringify(windows)}; updInstallManual(winData)`);
+  ok(/Kreuze im Setup Update-Helfer einrichten an/.test(await bodyText()) && !/WITH_UPDATE_HELPER/.test(await bodyText()), 'Windows ohne Helfer: Haken im Setup statt Befehl');
+  await screens('windows-no-helper');
+  await button('Fertig');
+  await js('updInstallHelper(winData)');
+  ok(/virtuellen Maschine mit Windows/.test(await bodyText()) && !/Proxmox/.test(await bodyText()), 'Windows: Frage nennt Windows, nicht Proxmox');
+  await screens('windows-question');
+  await button('Abbrechen');
+  await js(`updProgress({ state: 'failed', code: 'blocked', system: 'windows', tag: '${TAG}', rolled_back: false, reason: ${JSON.stringify(HELPER_REASONS.blocked)} }, winData)`);
+  const blocked = await bodyText();
+  ok(/nichts geändert/.test(blocked) && /update-state\\update\.log/.test(blocked) && !/install\.sh|\/var\/log/.test(blocked), 'Windows: Fehlerfenster mit dem Weg über das Setup');
+  ok((await js("document.querySelector('#upd-failed ~ p a')?.href || ''")).startsWith(page), 'Windows: Verweis auf die Projektseite');
+  await screens('windows-failed');
+  ok(/Update-Helfer einrichten/.test(await js("statusSelfHtml({ state: 'no_helper', command: '', system: 'windows' })")), 'Status unter Windows: Haken im Setup');
   await button('Schließen');
   await open('chef');
   ok(await waitUntil(async () => (await js(TITLE)) !== 'Update', 3000) && !(await js("document.querySelector('#upd-failed')")), 'gesehen: nicht noch einmal');

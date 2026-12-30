@@ -32,8 +32,8 @@ const RETRY_TRIES = 10;
  * @returns {void}
  */
 export function protocolReport(protocol, why, report) {
-  report('info', `Gast-Pforte: ${why}`);
-  if (protocol === OLD_PROTOCOL) legacyUseNote('api_path', 'Gast-Pforte: Protokoll 9 (deutsche Namen)', 'Protokoll 10 (englische Namen)');
+  report('info', `Gast-Zugang: ${why}`);
+  if (protocol === OLD_PROTOCOL) legacyUseNote('api_path', 'Gast-Zugang: Protokoll 9 (deutsche Namen)', 'Protokoll 10 (englische Namen)');
 }
 
 /**
@@ -75,7 +75,7 @@ function outageReporter(collector, report) {
       if (!disturbed) return;
       disturbed = false;
       lastMessage = '';
-      report('info', 'Gast-Pforte: wieder verbunden');
+      report('info', 'Gast-Zugang: wieder verbunden');
     },
     /** Report an outage, the same one at most once per period. @param {Error} e */
     disturbance(e) {
@@ -84,7 +84,7 @@ function outageReporter(collector, report) {
       if (text === lastMessage && monoMs() - lastMessageMs < LOG_REPETITION_MS) return;
       lastMessage = text;
       lastMessageMs = monoMs();
-      report('warn', `Gast-Pforte: ${text}`);
+      report('warn', `Gast-Zugang: ${text}`);
     },
     disturbed: () => disturbed,
     everConnected: () => everConnected,
@@ -149,7 +149,7 @@ function clockReporter(report) {
   return (sec) => {
     if (monoMs() - last < LOG_REPETITION_MS) return;
     last = monoMs();
-    report('warn', `Gast-Pforte: Uhr von Pforte und App weichen um ${sec} Sekunden ab. Stelle beide auf die richtige Zeit`);
+    report('warn', `Gast-Zugang: Uhr von Gast-Zugang und App weichen um ${sec} Sekunden ab. Stelle beide auf die richtige Zeit`);
   };
 }
 
@@ -165,13 +165,13 @@ export function hintReporter(report, now = Date.now) {
   const reported = {};
   const texts = {
     throttle: (/** @type {number} */ n) =>
-      `Gast-Pforte: Die Anmeldebremse hat in den letzten zwei Tagen ${timesText(n)} gegriffen (falsche Passwörter oder viele Versuche). Prüfe das Protokoll der Pforte.`,
+      `Gast-Zugang: Die Anmeldebremse hat in den letzten zwei Tagen ${timesText(n)} gegriffen (falsche Passwörter oder viele Versuche). Prüfe das Protokoll des Gast-Zugangs.`,
     throttle_account: (/** @type {number} */ n) =>
-      `Gast-Pforte: In den letzten zwei Tagen wurde ${timesText(n)} ein Gast-Konto durch Fehlversuche für 15 Minuten gesperrt `
+      `Gast-Zugang: In den letzten zwei Tagen wurde ${timesText(n)} ein Gast-Konto durch Fehlversuche für 15 Minuten gesperrt `
       + `(auch Fremde können das, ohne das Passwort zu kennen). `
-      + 'Meldet ein Gast, er komme nicht hinein: lass ihn warten, die Kontonummer steht im Protokoll der Pforte.',
+      + 'Meldet ein Gast, er komme nicht hinein: Lass ihn warten, die Kontonummer steht im Protokoll des Gast-Zugangs.',
     scan_error: (/** @type {number} */ n) =>
-      `Gast-Pforte: Der Virenscan der Pforte ist in den letzten zwei Tagen ${timesText(n)} ausgefallen. Prüfe clamd; die App scannt die Dateien beim Abholen.`,
+      `Gast-Zugang: Der Virenscan des Gast-Zugangs ist in den letzten zwei Tagen ${timesText(n)} ausgefallen. Prüfe clamd; die App scannt die Dateien beim Abholen.`,
   };
   return (h) => {
     for (const kind of /** @type {Array<'throttle'|'scan_error'|'throttle_account'>} */ (Object.keys(texts))) {
@@ -261,7 +261,7 @@ export function startGuestGateway({ event = () => {}, env, dataDir, featOn, inte
   const report = (/** @type {'info'|'warn'} */ level, /** @type {string} */ text) => { log(text); event(level, text); };
   const client = createGatewayClient({ address: env.GATEWAY_URL, key: Buffer.from(key, 'hex'), onProtocol: (protocol, why) => protocolReport(protocol, why, report) });
   /** Report an invalid gateway event. */
-  const reportInvalid = (/** @type {number} */ seq, /** @type {string} */ reason) => report('warn', `Gast-Pforte: Ereignis ${seq} übersprungen (${reason})`);
+  const reportInvalid = (/** @type {number} */ seq, /** @type {string} */ reason) => report('warn', `Gast-Zugang: Ereignis ${seq} übersprungen (${reason})`);
   const reportClock = clockReporter(report);
   const link = createGatewayLink({ dir: dataDir, client, keyFile: capsuleFile(env),
     onAccount: accountEvent,

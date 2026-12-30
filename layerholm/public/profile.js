@@ -160,9 +160,10 @@ function profApplyQuery(qs) {
  * @returns {string} HTML
  */
 function profUploadButtonHtml() {
-  return `<label class="btn block" data-css="cursor:pointer;margin-top:10px">📂 Export aus dem Slicer hochladen
+  return `<label class="btn block" data-css="cursor:pointer;margin-top:10px">${iconHtml('upload')} Export aus dem Slicer hochladen
     <input type="file" id="pr-file" accept="${PROF_FILE_ACCEPT}" multiple hidden></label>${feat('profile_mapping')
-    ? '<button type="button" class="btn block" id="pr-assign" data-css="margin-top:6px">🔗 Profile den Sorten im Lager zuordnen</button>' : ''}${profExportHelpHtml()}`;
+    ? '<button type="button" class="btn block" id="pr-assign" data-css="margin-top:6px">' + iconHtml('link') + ' Profile den Sorten im Lager zuordnen</button>' : ''}${
+      profExportHelpHtml()}`;
 }
 /**
  * Collapsible short guide: export per slicer.
@@ -349,8 +350,9 @@ function profSortHtml(so) {
       <datalist id="ps-list"></datalist>
       <span class="small muted" id="ps-info"></span>
       <span class="btn-row" data-css="flex-wrap:wrap;margin-top:6px">
-        <label class="btn sm" data-css="cursor:pointer">📂 Profil-Datei einspielen<input type="file" id="ps-file" accept="${PROF_FILE_ACCEPT}" multiple hidden></label>
-        <button type="button" class="btn sm" id="ps-diff" data-leave hidden>🎛 Änderungen zum Vergleichsprofil</button>
+        <label class="btn sm" data-css="cursor:pointer">${iconHtml('upload')} Profil-Datei einspielen<input type="file" id="ps-file" accept="${
+          PROF_FILE_ACCEPT}" multiple hidden></label>
+        <button type="button" class="btn sm" id="ps-diff" data-leave hidden>${iconHtml('sliders')} Änderungen zum Vergleichsprofil</button>
         <button type="button" class="btn sm" id="ps-sugg" hidden></button>
       </span>
       <div id="ps-sheet"></div></div>`;
@@ -825,9 +827,9 @@ function profSettingsHtml() {
       PrusaSlicer, SuperSlicer oder Cura: Exportiere sie und lade die Datei hier hoch. Die App erkennt den Slicer selbst. Danach findest du sie beim
       Anlegen einer Rolle in der Suche „aus der Datenbank“, mit Temperaturen und Flussrate.</p>
       ${profExportHelpHtml()}
-      <label class="btn block" data-css="cursor:pointer;margin-top:8px">📂 Profil-Datei wählen<input type="file" id="prof-file"
+      <label class="btn block" data-css="cursor:pointer;margin-top:8px">${iconHtml('upload')} Profil-Datei wählen<input type="file" id="prof-file"
         accept="${PROF_FILE_ACCEPT}" multiple hidden></label>
-      <a class="btn block" href="#profile" data-css="margin-top:8px">🎛 Änderungen zum Vergleichsprofil ansehen</a>
+      <a class="btn block" href="#profile" data-css="margin-top:8px">${iconHtml('sliders')} Änderungen zum Vergleichsprofil ansehen</a>
       <div id="prof-list" class="small" data-css="margin-top:8px"></div></div>`);
 }
 /**

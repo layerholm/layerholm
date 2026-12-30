@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { treeKill } from '../tools/process-tree.mjs';
 import { tempDir, edgeWatch } from '../tools/temp-run.mjs';
 import { createEdgeCommands } from './edge-guard.mjs';
-import { waitUntil } from './helpers.mjs';
+import { ok, waitUntil } from './helpers.mjs';
 
 /** Path to Edge or undefined */
 export const EDGE = [process.env.EDGE_PATH, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe']
@@ -249,7 +249,9 @@ export async function edgeLeave(edge) {
 export async function edgeOpen(edge, url, ready) {
   await edgeLeave(edge);
   await edge.dispatch('Page.navigate', { url });
-  return waitUntil(() => edge.evalInPage(`!!(function () { try { return ${ready}; } catch (e) { return false; } })()`), 60000, 250);
+  const there = await waitUntil(() => edge.evalInPage(`!!(function () { try { return ${ready}; } catch (e) { return false; } })()`), 60000, 250);
+  if (!there) ok(false, `${url} wird nicht bereit: ${ready}`);
+  return there;
 }
 
 /**

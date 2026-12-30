@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { iconHtml } from './browser-source.mjs';
 
 /** Source of the named top level functions of a page script. @param {string} file @param {...string} names */
 function functions(file, ...names) {
@@ -19,7 +20,7 @@ const esc = (/** @type {unknown} */ s) => String(s).replace(/</g, '&lt;');
 
 test('library upload: every refused file is named after the loop', async () => {
   const windows = /** @type {any[]} */ ([]), toasts = /** @type {string[]} */ ([]);
-  const ctx = vm.createContext({ esc, $: () => ({}), renderLibrary: Boolean, libraryCurrentFolder: () => '', libraryUi: {}, prompt: () => '',
+  const ctx = vm.createContext({ iconHtml, esc, $: () => ({}), renderLibrary: Boolean, libraryCurrentFolder: () => '', libraryUi: {}, prompt: () => '',
     formOpenModal: (w) => windows.push(w), toast: (t) => toasts.push(t), inputValue: () => '',
   });
   vm.runInContext(functions('forms.js', 'formShowRejected'), ctx);
@@ -40,7 +41,7 @@ test('the queue, profile and mail uploads end in the same window', async () => {
   const shown = /** @type {string[][]} */ ([]);
   /** Upload stand-in: only good.* is accepted. */
   const upload = async (file) => { if (!file.name.startsWith('good')) throw new Error('broken'); return { ids: [1], imported: 1 }; };
-  const ctx = vm.createContext({ formShowRejected: (lines) => shown.push([...lines]), queueUploadFile: upload, profImportFile: upload, mailFileToB64: upload,
+  const ctx = vm.createContext({ iconHtml, formShowRejected: (lines) => shown.push([...lines]), queueUploadFile: upload, profImportFile: upload, mailFileToB64: upload,
     mailSubmitPayloads: Boolean, MAIL_MAX_FILE_BYTES: 10, $: () => ({}), location: { hash: '' }, toast: Boolean, queueRerender: Boolean });
   const code = [functions('queue.js', 'queueUpload'), functions('profile.js', 'profImportFiles', 'profSettingsImportFiles'), functions('mail.js', 'mailTakeFiles')];
   vm.runInContext(code.join('\n'), ctx);
@@ -54,7 +55,7 @@ test('the queue, profile and mail uploads end in the same window', async () => {
 });
 
 test('put into the share: already there, new, or under another name', () => {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ iconHtml });
   vm.runInContext(functions('forms.js', 'formShareText'), ctx);
   assert.equal(ctx.formShareText({ file: 'a.stl', present: true, renamed: false }), 'Liegt schon im Druckordner: a.stl');
   assert.equal(ctx.formShareText({ file: 'a.stl', present: false, renamed: false }), 'Liegt im Druckordner: a.stl');
@@ -63,7 +64,7 @@ test('put into the share: already there, new, or under another name', () => {
 
 test('QR dialog: shows the address and warns only for an address of this computer', () => {
   let base = '';
-  const ctx = vm.createContext({ esc, qrBase: () => base, jumpLinkHtml: (text, group, field) => `<a href="#settings?g=${group}&f=${field}">${text}</a>` });
+  const ctx = vm.createContext({ iconHtml, esc, qrBase: () => base, jumpLinkHtml: (text, group, field) => `<a href="#settings?g=${group}&f=${field}">${text}</a>` });
   vm.runInContext(functions('qr-print.js', 'qrBaseHintHtml'), ctx);
   for (const [address, warns] of [['HTTP://LOCALHOST:8321', true], ['HTTP://127.0.0.1:8321', true], ['HTTP://[::1]', true], ['HTTP://LAGER.LOCAL:8321', false],
     ['HTTP://192.168.1.5', false], ['HTTPS://LOCALHOST.EXAMPLE.ORG', false]]) {
@@ -75,8 +76,8 @@ test('QR dialog: shows the address and warns only for an address of this compute
 });
 
 test('repair list: parts and further costs named, the amount is their sum', () => {
-  const ctx = vm.createContext({ esc, fmtEur: (n) => `${n.toFixed(2)} €`, fmtDate: (d) => d, repWarrantyText: () => '', repSuchText: () => '',
-    repTicketHtml: () => '', REP_ICON: {} });
+  const ctx = vm.createContext({ iconHtml, esc, fmtEur: (n) => `${n.toFixed(2)} €`, fmtDate: (d) => d, repWarrantyText: () => '', repSuchText: () => '',
+    repTicketHtml: () => '', REP_ICON: {}, REP_DRAWING: {}, iconHtml });
   vm.runInContext(functions('repair.js', 'repCostsText', 'repCardHtml'), ctx);
   const html = ctx.repCardHtml({ id: 1, status: 'ok', parts: [{ price: 6, qty: 2 }], cost: 5 }, { ok: 'Wieder OK' });
   assert.match(html, /1 Ersatzteil 12\.00 € · weitere Kosten 5\.00 €/);
@@ -93,7 +94,8 @@ test('QR lids: a ticked hot spool with normal lids shows the warning, the button
   let ticked = 0;
   /** A box of the form that records its listener. @param {string} id */
   const box = (id) => ({ addEventListener: (event, fn) => { handlers[id] = fn; } });
-  const ctx = vm.createContext({ inputEl: () => heat, $: (selector) => (selector === '#lid-hotwarn' ? warn : box('fix')),
+  const ctx = vm.createContext({ iconHtml, inputEl: () => heat, stockPlaceName: (/** @type {any} */ s) => s.location || '', stockUnitTitle: (/** @type {any} */ u) => u.name,
+    $: (selector) => (selector === '#lid-hotwarn' ? warn : box('fix')),
     $$: (selector) => (selector.includes(':checked') ? Array(ticked).fill(null) : [box('tick')]) });
   vm.runInContext(functions('qr-print.js', 'qrWireCapsHot'), ctx);
   ctx.qrWireCapsHot({});

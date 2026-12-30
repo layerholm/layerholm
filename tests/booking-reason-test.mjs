@@ -8,6 +8,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { APP, ok, startServer, client } from './helpers.mjs';
+import { iconHtml } from './unit/browser-source.mjs';
 
 const app = await startServer();
 const call = client(app.H);
@@ -31,7 +32,7 @@ function gcode(name, f) {
  * @returns {void}
  */
 function tabCapture(jobs) {
-  const ctx = vm.createContext({ document: { addEventListener() {} }, location: { hash: '#printer?t=record', hostname: 'layerholm' }, esc: (v) => String(v ?? ''),
+  const ctx = vm.createContext({ iconHtml, document: { addEventListener() {} }, location: { hash: '#printer?t=record', hostname: 'layerholm' }, esc: (v) => String(v ?? ''),
     cssCol: (c) => c, fmtDate: (d) => d, fmtNum: (n) => String(n), localIsoDate: () => '2026-11-28', pagesFmtDur: () => '1 h', pagesTimeHhmm: () => '08:00',
     ICON: { trash: '🗑' }, deviceMode: () => 'pc', termsShareAddress: () => '' });
   vm.runInContext(fs.readFileSync(path.join(APP, 'public', 'legacy', 'old-names.js'), 'utf8'), ctx);
@@ -47,7 +48,7 @@ function tabCapture(jobs) {
 
 try {
   await call('POST', 'auth/setup', { name: 'test', password: crypto.randomBytes(9).toString('hex') });
-  await call('POST', 'spools', { manufacturer: 'Testhaus', material: 'PLA', color: 'Weiß', weight_g: 1000, price: 20, status: 'new' });
+  await call('POST', 'spools', { manufacturer: 'Testhaus', material: 'PLA', color: 'Schwarz', weight_g: 1000, price: 20, status: 'new' });
   const printer = (await call('GET', 'printers')).body[0];
   gcode('petg.gcode', { type: 'PETG', vendor: 'Anderswo', grams: 120 });
   gcode('huge.gcode', { type: 'PLA', vendor: 'Testhaus', grams: 6000 });

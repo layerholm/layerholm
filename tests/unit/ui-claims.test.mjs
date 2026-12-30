@@ -84,7 +84,7 @@ test('l12-3: „Was ist neu?“ nennt Handlungen zuerst und hält Entwicklerjarg
 // source guard: the texts that tell how to switch on files at the gateway name the setting and the file for every kind of installation
 test('l12-4: Schalter, Gäste-Seite und Hilfe sagen, dass auch die Pforte Dateien annehmen muss, je Installationsart', () => {
   const feature = read('layerholm/lib/core/features.js');
-  assert.match(feature, /Auch die Pforte muss Dateien annehmen/);
+  assert.match(feature, /Auch der Gast-Zugang muss Dateien annehmen/);
   assert.doesNotMatch(feature, /schaltet GATEWAY_FILES den Upload frei/);
   for (const text of [read('layerholm/public/gateway-guests.js'), read('layerholm/public/help-faq-1.js')]) {
     assert.match(text, /GATEWAY_FILES=1/);
@@ -97,6 +97,14 @@ test('l12-4: Schalter, Gäste-Seite und Hilfe sagen, dass auch die Pforte Dateie
 // source guard: the help says in words that guests cannot upload photos (the form itself is clicked in the browser test)
 test('l12-5: Hilfe sagt, dass Gäste keine Fotos hochladen können', () => {
   assert.match(read('layerholm/public/help-faq-1.js'), /Fotos können Gäste nicht hochladen/);
+});
+
+// source guard: the shown texts are the thing under test – both name the places they do not reach, with the heading of the name search
+test('D1/D5: customer report and guest delete question point to the name search', () => {
+  const heading = 'Datenschutz: Namen in Freitexten';
+  assert.ok(read('layerholm/public/usage-kind.js').includes(`<span>${heading}</span>`));
+  for (const file of ['layerholm/lib/billing/sales.js', 'layerholm/public/gateway-guests.js']) assert.ok(read(file).includes(`bei „${heading}“.`), file);
+  assert.match(read('layerholm/lib/billing/sales.js'), /Nicht durchsucht sind Angaben/);
 });
 
 test('l12-9: Auskunft erklärt „Nein“ beim Passwort und fehlende Anmeldung', () => {
@@ -237,7 +245,7 @@ test('l12d3-3: Status shows a gateway row for every state; without data there is
   assert.equal(statusGatewayItem(null, NOW), null, 'not readable: no row');
   const off = statusGatewayItem({ enabled: false, configured: false, connected: false }, NOW);
   assert.equal(off.state, 'off');
-  assert.equal(off.name, 'Gast-Pforte');
+  assert.equal(off.name, 'Gast-Zugang');
   assert.equal(statusGatewayItem({ enabled: true, configured: false, connected: false }, NOW).state, 'warn');
   const lost = statusGatewayItem({ enabled: true, configured: true, connected: false, last_error: 'Zeitüberschreitung' }, NOW);
   assert.equal(lost.state, 'warn');
@@ -326,8 +334,8 @@ test('ad12d3-1: the handbook names the card "Was darf es sein?", not "Meine Wün
 
 // ---- j12d3-1: language rule ----
 // source guard: developer docs agree on the language rule
-test('j12d3-1: docs/refactor.md, decisions.md and code-rules.md say the same about the language of developer docs', () => {
-  for (const rel of ['docs/refactor.md', 'docs/decisions.md', 'docs/code-rules.md']) {
+test('j12d3-1: decisions.md and code-rules.md say the same about the language of developer docs', () => {
+  for (const rel of ['docs/decisions.md', 'docs/code-rules.md']) {
     const text = readL12d3(rel);
     assert.match(text, /Entwickler-Doku|developer docs/, `${rel} names the developer docs`);
     assert.doesNotMatch(text, /Oberfläche, Meldungen und Doku (bleiben|sind) deutsch|docs (stay|are) German/, `${rel}: no claim that the docs are German`);

@@ -108,7 +108,7 @@ function connack(printer, s, body) {
 }
 
 /** Folder line of LIST in Unix format. @param {{ name: string, data: Buffer, listedSize?: number, when?: string }} f @returns {string} */
-const listLine = (f) => `-rw-rw-rw-    1 root     root     ${String(f.listedSize ?? f.data.length).padStart(10)} ${f.when || 'Jan 02 03:04'} ${f.name}\r\n`;
+const listLine = (f) => `${f.dir ? 'd' : '-'}rw-rw-rw-    1 root     root     ${String(f.listedSize ?? f.data.length).padStart(10)} ${f.when || 'Jan 02 03:04'} ${f.name}\r\n`;
 
 /**
  * One FTP control connection.

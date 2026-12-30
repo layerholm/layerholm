@@ -66,7 +66,7 @@ const parts = vm.runInNewContext(`${costCode}\n pagesCostParts`);
 test('Druckkosten: alle Bestandteile stehen da und ergeben die Summe', () => {
   const r = { cost: 57.64, material: 41.6, power: 2.91, depreciation: 9, consumables: 2.13, parts: 1, markup: 1 };
   const list = [...parts(r)];
-  assert.deepEqual(list.map(([name]) => name), ['Filament', 'Strom', 'Abschreibung Drucker', 'Verbrauchsmaterial', 'Kleinteile', 'Fehldruck-Aufschlag']);
+  assert.deepEqual(list.map(([name]) => name), ['Filament', 'Strom', 'Anteil Druckerpreis', 'Verbrauchsmaterial', 'Kleinteile', 'Fehldruck-Aufschlag']);
   assert.equal(Math.round(list.reduce((sum, [, eur]) => sum + eur, 0) * 100) / 100, r.cost);
 });
 

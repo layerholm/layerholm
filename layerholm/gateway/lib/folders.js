@@ -12,6 +12,6 @@ export function folderCheck(folder) {
   let found = path.resolve(folder);
   while (!fs.existsSync(found) && found !== path.dirname(found)) found = path.dirname(found);
   if (fs.statSync(found, { throwIfNoEntry: false })?.isFile()) {
-    throw new Error(`Der Ordner „${folder}“ lässt sich nicht anlegen. „${found}“ ist eine Datei. Benenne sie um oder verschiebe sie und starte die Pforte neu.`);
+    throw new Error(`Der Ordner „${folder}“ lässt sich nicht anlegen. „${found}“ ist eine Datei. Benenne sie um oder verschiebe sie und starte den Gast-Zugang neu.`);
   }
 }

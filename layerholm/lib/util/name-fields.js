@@ -26,8 +26,8 @@ const ROWS = [
   ['prints', 'fail_reason', 'Druck: Grund des Fehldrucks', 'name', 'clear'],
   ['prints', 'file_name', 'Druck: Dateiname', 'name', 'show'],
   // open jobs are found again by their name; lib/printing/job-resume.js reads the replaced name as a gap
-  ['printer_jobs', 'name', 'Druckauftrag vom Drucker', 'started_at', 'keep'],
-  ['printer_jobs', 'file_name', 'Druckauftrag: Dateiname', 'name', 'show'],
+  ['printer_jobs', 'name', 'Druck vom Drucker', 'started_at', 'keep'],
+  ['printer_jobs', 'file_name', 'Druck vom Drucker: Dateiname', 'name', 'show'],
   ['planned_prints', 'name', 'Warteschlange: Name', 'created_at', 'keep'],
   ['planned_prints', 'hints', 'Warteschlange: Hinweise', 'name', 'json'],
   ['planned_prints', 'file', 'Warteschlange: Dateiname', 'name', 'show'],
@@ -39,6 +39,14 @@ const ROWS = [
   ['projects', 'quote_basis', 'Projekt: Kalkulation', 'name', 'json'],
   ['test_project_state', 'old_value', 'Testmodus: früherer Stand', 'col', 'keep'],
   ['test_project_state', 'new_value', 'Testmodus: Stand im Test', 'col', 'keep'],
+  ['project_slips', 'carrier', 'Auftragszettel: Versand mit', 'created_at', 'clear'],
+  ['project_slips', 'tracking_no', 'Auftragszettel: Sendungsnummer', 'created_at', 'clear'],
+  ['slip_steps', 'name', 'Auftragszettel: Schritt', 'kind', 'keep'],
+  ['products', 'name', 'Fertiges Teil: Name', 'created_at', 'keep'],
+  ['products', 'note', 'Fertiges Teil: Notiz', 'name', 'clear'],
+  ['product_variants', 'name', 'Fertiges Teil: Ausführung', 'sku', 'keep'],
+  ['product_parts', 'name', 'Fertiges Teil: Einzelteil', 'name', 'keep'],
+  ['product_moves', 'note', 'Fertiges Teil: Notiz zur Buchung', 'date', 'clear'],
   ['quote_photos', 'caption', 'Angebotsfoto: Beschriftung', 'project_id', 'keep'],
   ['overhead_contributions', 'person', 'Unkosten: Person', 'date', 'clear'],
   ['overhead_contributions', 'note', 'Unkosten: Notiz', 'date', 'clear'],
@@ -46,8 +54,8 @@ const ROWS = [
   ['expenses', 'notes', 'Ausgabe: Notiz', 'date', 'clear'],
   ['purchases', 'notes', 'Einkauf: Notiz', 'date', 'clear'],
   ['payments', 'note', 'Zahlung: Notiz', 'date', 'clear'],
-  ['incoming', 'note', 'Zulauf: Notiz', 'date', 'clear'],
-  ['incoming', 'draft', 'Zulauf: Positionen', 'date', 'json'],
+  ['incoming', 'note', 'Unterwegs: Notiz', 'date', 'clear'],
+  ['incoming', 'draft', 'Unterwegs: Positionen', 'date', 'json'],
   ['shopping', 'description', 'Einkaufszettel: Beschreibung', 'created_at', 'clear'],
   ['shopping', 'notes', 'Einkaufszettel: Notiz', 'created_at', 'clear'],
   ['shop_groups', 'name', 'Sammelbestellung: Name', 'created_at', 'keep'],
@@ -80,9 +88,12 @@ const ROWS = [
   ['inventories', 'notes', 'Inventur: Notiz', 'date', 'clear'],
   ['inventories', 'location', 'Inventur: Lagerort', 'date', 'show'],
   ['locations', 'name', 'Lagerort: Name', 'created_at', 'show'],
+  ['own_kinds', 'name', 'Eigene Art: Name', 'created_at', 'show'],
   ['printers', 'name', 'Drucker: Name', 'model', 'show'],
   ['printers', 'notes', 'Drucker: Notiz', 'name', 'clear'],
   ['printers', 'lock_reason', 'Drucker: Grund der Sperre', 'name', 'clear'],
+  // short labels beside entity ids of Home Assistant: a replaced name would break the id, so the search only shows it
+  ['printers', 'ha_sensors', 'Drucker: Sensoren', 'name', 'show'],
   ['ams_units', 'name', 'Einheit am Drucker: Name', 'created_at', 'show'],
   ['maint_tasks', 'title', 'Wartung: Aufgabe', 'created_at', 'keep'],
   ['maint_tasks', 'notes', 'Wartung: Notiz', 'title', 'clear'],
@@ -143,6 +154,31 @@ const ROWS = [
 export const NAMED_FIELDS = ROWS.map(([table, column, title, label, mode, where]) => ({ table, column, title, label, mode: /** @type {FieldMode} */ (mode), where }));
 
 /**
+ * Columns that hold the name of one app account as their own value: deleting the account replaces it (lib/auth/account-name.js).
+ * @type {Array<[string, string]>}
+ */
+export const ACCOUNT_NAME_COLUMNS = [['printers', 'notes_by'], ['printers', 'locked_by'], ['repairs', 'created_by'], ['repair_log', 'user'],
+  ['slip_steps', 'done_by'], ['gateway_reset_links', 'created_by']];
+
+/** Columns with an account name that stays: the app log (own deadline) and dunning notices (retention duty). @type {Array<[string, string]>} */
+export const ACCOUNT_NAME_KEPT = [['app_log', 'user'], ['dunnings', 'created_by']];
+
+/**
+ * Columns that hold the name of a guest, customer or other person as their own value: what deleting that person does with them.
+ * 'cleared' = emptied or replaced for the projects of the guest or customer; 'row' = the whole row goes; 'hand' = only the name search finds it.
+ * @type {Record<string, { guest: 'cleared'|'row'|'hand', customer: 'cleared'|'hand' }>}
+ */
+export const PERSON_NAME_COLUMNS = {
+  'prints.person': { guest: 'cleared', customer: 'cleared' },
+  'projects.person': { guest: 'cleared', customer: 'cleared' },
+  'projects.quote_for': { guest: 'cleared', customer: 'cleared' },
+  'overhead_contributions.person': { guest: 'cleared', customer: 'cleared' },
+  'wishes.user_name': { guest: 'row', customer: 'hand' },
+  'spools.lent_to': { guest: 'hand', customer: 'hand' },
+  'models.designer': { guest: 'hand', customer: 'hand' },
+};
+
+/**
  * Text columns that are deliberately left out, by reason ("table.column", "table.*" = every column of the table).
  * @type {Record<string, string>}
  */
@@ -155,9 +191,14 @@ export const EXEMPT_COLUMNS = {
     + 'wishes.guest_reply_at wishes.guest_hint wishes.more_colors wishes.wanted_by wishes.file_name wishes.file_state wishes.file_note wishes.file_kind '
     + 'wish_messages.sender wish_messages.created_at wish_messages.kind',
   'account data and sign-in': 'users.pass users.role users.created_at users.last_login users.totp_secret users.totp_pending users.recovery users.blocked_at '
-    + 'users.extended_at sessions.* app_log.user printers.locked_by repairs.created_by repair_log.user',
-  'the workshop\'s own settings and state, no names of others': 'settings.* demo_meta.* demo_rows.* power_log.* power_log_rev.* power_meter.* alert_state.key',
-  'dates, times and states': 'accessory_stock.state accessory_stock.updated_at ai_jobs.status ai_jobs.created_at ai_jobs.started_at ai_jobs.finished_at '
+    + 'users.extended_at sessions.* app_log.user printers.locked_by printers.notes_by repairs.created_by repair_log.user '
+    + 'slip_steps.done_by',
+  'the workshop\'s own settings and state, no names of others': 'settings.* demo_meta.* demo_rows.* power_log.* power_log_rev.* power_meter.* power_price_log.* alert_state.key',
+  'dates, times and states': 'printers.notes_at printers.notes_done printers.ip_before printers.ip_moved_at printers.ip_found printers.ip_found_why '
+    + 'accessory_stock.state accessory_stock.updated_at print_items.waste_source queue_ticks.planned_created queue_ticks.at print_reprints.planned_created '
+    + 'print_reprints.at products.created_at product_moves.kind product_moves.date product_moves.created_at product_transfers.date product_transfers.created_at '
+    + 'project_slips.created_at project_slips.shipped_on slip_steps.kind slip_steps.done_at '
+    + 'ai_jobs.status ai_jobs.created_at ai_jobs.started_at ai_jobs.finished_at '
     + 'ai_jobs.retry_at app_log.ts app_log.level app_log.area dry_log.date dry_log.source dry_log.created_at expenses.date expenses.created_at expenses.warranty_until '
     + 'inventories.date inventories.created_at incoming.created_at incoming.date incoming.expected job_events.ts job_events.kind job_events.key maint_log.done_at '
     + 'maint_tasks.last_done_at maint_tasks.created_at maint_tasks.hms_due maint_tasks.hms_at notify_queue.ts notify_queue.type overhead_contributions.date '
@@ -177,7 +218,8 @@ export const EXEMPT_COLUMNS = {
     + 'customers.vat_id customers.buyer_ref nfc_tags.uid nfc_tags.kind nfc_tags.ref nfc_tags.created_at nfc_tags.last_seen loc_sensors.entity scale_log.uid '
     + 'scale_log.url webhooks.url webhooks.events webhooks.secret maint_tasks.link repairs.ticket_no repairs.ticket_url label_map.code label_prints.* '
     + 'sort_codes.code calib.kind calib.sort_key calib.nozzle parts.unit parts.url models.kind models.source_url models.bbox models.created_at models.license '
-    + 'models.profile models.mw_profile_id lib_sources.last_scan lib_sources.last_error lib_sources.created_at',
+    + 'models.profile models.mw_profile_id product_variants.color_hex '
+    + 'product_variants.sku product_moves.invoice_no lib_sources.last_scan lib_sources.last_error lib_sources.created_at',
   'master data about filament, parts and shops (no persons)': 'hotends.manufacturer hotends.nozzle_type hotends.flow hotends.purchase_date hotends.shop '
     + 'hotends.status hotends.retired_at hotends.created_at hotends.serial hotends.missing plates.type plates.purchase_date plates.shop plates.created_at plates.color '
     + 'plates.size spools.manufacturer spools.material spools.color spools.purchase_date spools.shop spools.status spools.opened_at spools.emptied_at spools.created_at '
@@ -187,7 +229,8 @@ export const EXEMPT_COLUMNS = {
     + 'filament_profiles.vendor filament_profiles.type filament_profiles.color filament_profiles.inherits filament_profiles.imported_at filament_profiles.raw '
     + 'filament_profiles.source model_profiles.sort model_profiles.plate model_profiles.nozzle_temp model_profiles.bed_temp model_profiles.updated_at '
     + 'empty_spools.manufacturer empty_spools.created_at empty_spool_log.date empty_spool_log.created_at parts.category expenses.category expenses.shop '
-    + 'expenses.order_no purchases.shop purchases.order_no incoming.shop incoming.order_no locations.only_status locations.materials locations.created_at '
+    + 'expenses.order_no purchases.shop purchases.order_no incoming.shop incoming.order_no locations.only_status locations.materials '
+    + 'locations.custom_kinds locations.created_at own_kinds.created_at '
     + 'planned_prints.filaments print_items.label price_history.date shop_links.url shop_links.title shop_links.gtin shop_links.error shop_links.checked_at '
     + 'shop_links.added_at shop_links.via shop_shipping.host shop_shipping.source shop_shipping.updated_at shopping.kind shopping.manufacturer shopping.material '
     + 'shopping.color shopping.url shopping.url2 shopping.shop2_error shopping.shop2_title shopping.shop_checked_at shopping.shop_error shopping.shop_tiers '

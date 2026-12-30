@@ -9,7 +9,7 @@ import { listScope } from '../util/read-scope.js';
 import { withdrawnProjects } from '../guests/wish-attention.js';
 import { customerProjectIds, customerTracesRemove } from './customer-traces.js';
 import crypto from 'node:crypto';
-import { round2, attachmentHeader, csvCell, isRealDate, sellingPrice, errorText, groupBy, germanDecimal, germanDay } from '../util/util.js';
+import { round2, attachmentHeader, csvCell, isRealDate, sellingPrice, errorText, groupBy, germanDecimal, germanDay, categoryNow } from '../util/util.js';
 import { apiValueIn } from './api-values.js';
 import { pageParams, pageOf, queryMatcher } from '../http/routes-helper.js';
 import { vatRate, netOutGross } from './invoice-basics.js';
@@ -17,15 +17,19 @@ import { usageKindOut } from '../core/features.js';
 import { boardFilter } from '../core/project-board.js';
 import { onlyView } from '../core/view-visibility.js';
 import { createNameSearch } from '../util/name-search.js';
+import { namedParts, withoutNames } from '../util/name-parts.js';
 import { yearListName } from '../util/user-file-names.js';
 import { infoReceipts, infoWork, infoTraces, infoPayments, infoDunnings, infoMails, customersAddresses } from '../guests/customer-info.js';
+import { customerKindName } from './dunning-fees.js';
 import { mustExist } from '../http/http-error.js';
 import { addDays, MS_PER_DAY as DAY_MS } from '../util/time-units.js';
 import { testActive, realProject } from './test-data.js';
 import { marksRead, sampleLine } from '../db/sample-marks.js';
 import { agreedPrice } from './agreed-price.js';
+import { projectStock } from '../inventory/project-stock.js';
 import { projectBook, looseAmount, openAmount, paidWithoutInvoice } from './project-money.js';
 import { STATUS_COLUMNS } from './invoice-payments.js';
+import { activePrinters } from '../printers/empty-record.js';
 
 export const STAGES = [['request', 'Anfrage'], ['quote', 'Angebot'], ['printing', 'In Druck'], ['finished', 'Fertig'], ['delivered', 'Abgeholt / verschickt']];
 
@@ -50,9 +54,10 @@ const CUST_FIELDS = ['name', 'contact_person', 'contact', 'street', 'zip', 'city
 /** Note in the annual list (last row of the CSV) */
 const YEAR_CSV_NOTE = 'Aufstellung aus Layerholm, keine Steuerberatung. Einnahmen nach Zahlungseingang; „darin USt“ anteilig aus der Rechnung. '
   + 'Mahngebühren ohne USt; Zeilen „Korrektur“ ändern nur die USt, kein Geld. '
-  + 'Filament, Hotends, Druckplatten: Kaufpreis; Versand nur, wenn nicht auf die Posten verteilt; Ausgaben ohne Zuordnung zu Gewerbe/privat und ohne Vorsteuer.';
+  + 'Filament, Hotends, Druckplatten: Kaufpreis; Versand nur, wenn nicht auf die Posten verteilt; Wartung: eingetragene Kosten; '
+  + 'Ausgaben ohne Zuordnung zu Gewerbe/privat und ohne Vorsteuer.';
 /** Paid orders without an invoice have no frozen rate: says which rate the list takes. */
-const YEAR_LOOSE_NOTE = 'Für bezahlte Aufträge ohne Rechnung gilt der Steuersatz aus der Kalkulation oder vom Kunden, sonst der eingestellte, '
+const YEAR_LOOSE_NOTE = 'Für bezahlte Projekte ohne Rechnung gilt der Steuersatz aus der Kalkulation oder vom Kunden, sonst der eingestellte, '
   + 'jeweils nach heutigem Stand; stimmt er für damals nicht, prüfe die Zeile.';
 
 /**
@@ -152,7 +157,7 @@ export function createSalesCalendar({ db, HttpError, getSettings, customerNames,
   /** Limits for "too much on one day". @returns {{ max: number, hours: number, printers: number, per_printer: number }} */
   function calendarLimits() {
     const settings = getSettings();
-    const printers = Math.max(1, Number(db.prepare('SELECT COUNT(*) AS n FROM printers WHERE active = 1').get().n) || 1);
+    const printers = Math.max(1, activePrinters(db).length);
     const perDay = Number(settings.cal_hours) || DEFAULT_HOURS_PER_PRINTER;
     return { max: Number(settings.cal_max_orders) || DEFAULT_MAX_ORDERS_PER_DAY, hours: round2(printers * perDay), printers, per_printer: perDay };
   }
@@ -283,7 +288,7 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
       const tax = vat ? round2(project.amount - netOutGross(project.amount, vat)) : 0;
       const who = project.customer_id ? ` · ${customer?.name || ''}` : '';
       const description = `${project.name}${project.invoice_no ? ` (Rechnung ${project.invoice_no})` : ''}${who}`;
-      return sampleLine(marks, 'projects', project.id, [project.income_date, 'Einnahme', 'Auftrag', description, project.amount, tax]);
+      return sampleLine(marks, 'projects', project.id, [project.income_date, 'Einnahme', 'Projekt', description, project.amount, tax]);
     });
   }
   /** Sales prints without a project (note only, does not count), expenses and purchased spools. @param {string} year @param {any} settings @returns {any[][]} */
@@ -300,9 +305,9 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
       // reduces the expenses – with Math.abs it would be counted wrongly twice over (as an expense instead of a refund)
       const price = Number(expense.price || 0);
       const kind = price < 0 ? 'Ausgabe (Gutschrift)' : 'Ausgabe';
-      rows.push(sampleLine(marks, 'expenses', expense.id, [expense.date, kind, expense.category, expense.description, -price]));
+      rows.push(sampleLine(marks, 'expenses', expense.id, [expense.date, kind, categoryNow(expense.category), expense.description, -price]));
     }
-    const boughtSpools = db.prepare(`SELECT * FROM spools WHERE price > 0 AND substr(purchase_date, 1, 4) = ? AND COALESCE(is_sample, 0) = 0
+    const boughtSpools = db.prepare(`SELECT * FROM spools WHERE price > 0 AND substr(purchase_date, 1, 4) = ?
       ORDER BY purchase_date`).all(year);
     for (const spool of boughtSpools) {
       const label = `${spool.manufacturer} ${spool.material} ${spool.color || ''}`.trim() + (spool.shop ? ` (${spool.shop})` : '');
@@ -312,7 +317,7 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
   }
   /**
    * Further expenses as in the cost overview (allCosts/printerCosts in lib/printing/print-costs.js): purchased hotends and
-   * build plates as well as shipping that was not distributed over the items of a purchase (distributed shipping is already in the
+   * build plates, maintenance with costs as well as shipping that was not distributed over the items of a purchase (distributed shipping is already in the
    * price of the spools or hotends).
    * @param {string} year
    * @returns {any[][]}
@@ -321,11 +326,14 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
     const rows = [], marks = marksRead(db);
     for (const h of db.prepare('SELECT * FROM hotends WHERE price > 0 AND substr(purchase_date, 1, 4) = ? ORDER BY purchase_date').all(year)) {
       const label = `${h.name || 'Hotend'} ${germanDecimal(h.size)} mm ${h.nozzle_type || ''}`.replace(/\s+/g, ' ').trim();
-      rows.push(sampleLine(marks, 'hotends', h.id, [h.purchase_date, 'Ausgabe', 'Hotends & Düsen', label + (h.shop ? ` (${h.shop})` : ''), -Math.abs(h.price)]));
+      rows.push(sampleLine(marks, 'hotends', h.id, [h.purchase_date, 'Ausgabe', 'Düsen & Hotends', label + (h.shop ? ` (${h.shop})` : ''), -Math.abs(h.price)]));
     }
     for (const p of db.prepare('SELECT * FROM plates WHERE price > 0 AND substr(purchase_date, 1, 4) = ? ORDER BY purchase_date').all(year)) {
       const label = [p.name, p.type].filter(Boolean).join(' · ') + (p.shop ? ` (${p.shop})` : '');
       rows.push(sampleLine(marks, 'plates', p.id, [p.purchase_date, 'Ausgabe', 'Druckplatten', label, -Math.abs(p.price)]));
+    }
+    for (const m of db.prepare('SELECT * FROM maint_log WHERE cost > 0 AND substr(done_at, 1, 4) = ? ORDER BY done_at').all(year)) {
+      rows.push(sampleLine(marks, 'maint_log', m.id, [m.done_at, 'Ausgabe', 'Wartung', m.title, -Math.abs(m.cost)]));
     }
     const shipping = db.prepare('SELECT * FROM purchases WHERE COALESCE(shipping_distributed, 0) = 0 AND shipping > 0 AND substr(date, 1, 4) = ? ORDER BY date').all(year);
     for (const p of shipping) rows.push(sampleLine(marks, 'purchases', p.id, [p.date, 'Ausgabe', 'Versand', `Versand ${p.shop || ''}`.trim(), -Math.abs(p.shipping)]));
@@ -333,7 +341,7 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
   }
   /**
    * Annual list: income by payment received (invoice book; orders without an invoice via "paid"), expenses (costs,
-   * purchased spools, hotends and build plates, undistributed shipping).
+   * purchased spools, hotends and build plates, maintenance, undistributed shipping).
    * @param {string|number} year year
    * @returns {string} CSV text
    */
@@ -391,36 +399,7 @@ export function customerAnonymizeDb(db, transaction, customer, known = []) {
   return { label, projectIds: projects.map((p) => p.id) };
 }
 
-/** Legal forms say nothing about the person or company */
-const LEGAL_FORMS = new Set(['gmbh', 'gbr', 'ohg', 'ltd', 'inc']);
-/**
- * Parts of a name to replace: the whole name and every word of 3 or more letters, longest first (lowercase). Particles, written small
- * in a name with capitals, and legal forms only count within the whole name.
- * @param {unknown} name
- * @returns {string[]}
- */
-function namedParts(name) {
-  const whole = String(name || '').trim(), capitals = /\p{Lu}/u.test(whole);
-  const words = whole.split(/[\s,.;]+/).filter((w) => w.length >= 3 && !(capitals && /^\p{Ll}+$/u.test(w))).map((w) => w.toLowerCase());
-  return [...new Set([whole.toLowerCase(), ...words.filter((w) => !LEGAL_FORMS.has(w))])].filter(Boolean).sort((a, b) => b.length - a.length);
-}
-
-/**
- * Finds the name parts as whole words, also with a genitive s ("Kai" in "Kais Halter", not in "Kaiser").
- * @param {string[]} parts from namedParts
- * @returns {RegExp}
- */
-const namePattern = (parts) => new RegExp(`(?<!\\p{L})(?:${parts.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?=s?(?!\\p{L}))`, 'giu');
-
-/**
- * Text in which every occurrence of the name parts (case-insensitive, whole words) is replaced by "[Kunde]".
- * @param {unknown} text
- * @param {string[]} parts from namedParts
- * @returns {string}
- */
-export function withoutNames(text, parts) {
-  return parts.length ? String(text ?? '').replace(namePattern(parts), '[Kunde]') : String(text ?? '');
-}
+export { withoutNames };
 /**
  * GDPR: access request (Art. 15) and anonymizing (Art. 17) of a customer.
  * @param {{ db: import('../core/types.js').Db, HttpError: import('../core/types.js').HttpErrorClass, send: Function, readBody: Function,
@@ -454,14 +433,17 @@ function createSalesDsgvo({ db, HttpError, send, readBody, getSettings, transact
     const filledFields = CUST_FIELDS.filter((k) => customer[k] != null && customer[k] !== '').map((k) => [k, customer[k]]);
     return {
       kind: 'Auskunft nach Art. 15 DSGVO', created: new Date().toISOString(), controller: settings.biz_name || '',
-      customer: { customer_no: customer.customer_no || null, ...Object.fromEntries(filledFields), created_at: customer.created_at },
+      customer: { customer_no: customer.customer_no || null, ...Object.fromEntries(filledFields), customer_type: customerKindName(customer.customer_type),
+        vat_pct: customer.vat_pct ?? null, created_at: customer.created_at },
       orders: projects.map((p) => ({ name: p.name, progress: stageOf(p), created_at: p.created_at, due_date: p.due_date || null, price: p.price_agreed ?? null,
         paid: !!p.paid, invoice: p.invoice_no || null, guest_link: !!p.public_token, note: p.notes || null,
         quote_for: p.quote_for || null, person: p.person || null, handover: p.handover || null })),
       receipts, payments: infoPayments(db, id), dunnings: infoDunnings(db, id), mails: infoMails(db, customersAddresses(customer, receipts)),
       ...infoWork(db, projectIds), ...infoTraces(db, customer, projectIds),
       notice: 'Rechnungen und Gutschriften müssen in der Regel 8 Jahre aufbewahrt werden (§ 147 AO, § 14b UStG) '
-        + 'und werden deshalb beim Anonymisieren nicht gelöscht. Verschickte Mails stehen nur, solange das Protokoll sie noch enthält.',
+        + 'und werden deshalb beim Anonymisieren nicht gelöscht. Verschickte Mails stehen hier nur, solange das Protokoll sie noch enthält. '
+        + 'Nicht durchsucht sind Angaben, die die Werkstatt selbst an anderer Stelle unter dem Namen eingetippt hat, zum Beispiel bei einer verliehenen Rolle '
+        + 'oder auf dem Einkaufszettel. Die Werkstatt findet sie unter Einstellungen › Drucken für andere bei „Datenschutz: Namen in Freitexten“.',
     };
   }
   /**
@@ -510,16 +492,16 @@ function createSalesDsgvo({ db, HttpError, send, readBody, getSettings, transact
  * Prepare the cards of the sales board and the customer list.
  * Returns: salesBoard, customers.
  * @param {{ boardProgress: () => (projectId: number) => any, customerNames: any, loadCustomerNames: any, today: () => string, db: import('../core/types.js').Db,
- *   getSettings: () => Record<string, any>, invoiceMod: any }} deps what is needed from the main part
+ *   getSettings: () => Record<string, any>, invoiceMod: any, slipCounts: () => Map<number, any> }} deps what is needed from the main part
  */
 function createBoardCards(deps) {
-  const { boardProgress, customerNames, loadCustomerNames, today, db, getSettings, invoiceMod } = deps;
+  const { boardProgress, customerNames, loadCustomerNames, today, db, getSettings, invoiceMod, slipCounts } = deps;
   // ---------- Board ----------
   /**
    * Card of a project on the board.
    * @param {any} project project row
    * @param {{ costs: Map<number, number>, planned: Set<number>, progressOf: (projectId: number) => any, withdrawn: Set<number>, today: string,
-   *   book: ReturnType<typeof projectBook>, maps: any }} ctx data loaded beforehand
+   *   book: ReturnType<typeof projectBook>, maps: any, slips: Map<number, any> }} ctx data loaded beforehand
    * @returns {object} card
    */
   function boardCard(project, ctx) {
@@ -533,7 +515,7 @@ function createBoardCards(deps) {
     return { id: project.id, name: project.name, stage, customer_id: project.customer_id,
       customer: customerNames.get(project.customer_id) || project.quote_for || null,
       price: agreedPrice(project), paid: !!project.paid, due_date: project.due_date, date, closed: !!project.closed,
-      cost: round2(ctx.costs.get(project.id) || 0), progress,
+      cost: round2(ctx.costs.get(project.id) || 0), progress, slip: ctx.slips.get(project.id) || null,
       link: !!project.public_token, invoice_no: project.invoice_no,
       overdue: !DONE.has(stage) && !!project.due_date && project.due_date < ctx.today, show_board: project.show_board ?? null,
       wish_withdrawn: ctx.withdrawn.has(project.id), open };
@@ -561,9 +543,11 @@ function createBoardCards(deps) {
     // Costs of all projects in one query (instead of one per project)
     const costs = new Map(db.prepare(`SELECT project_id, SUM(cost_total) AS c FROM prints
       WHERE project_id IS NOT NULL GROUP BY project_id`).all().map((r) => [r.project_id, r.c]));
+    for (const [id, stock] of projectStock(db, getSettings())) costs.set(id, (Number(costs.get(id)) || 0) + stock.cost);
     // only projects with entries in the queue have a progress
     const planned = new Set(db.prepare('SELECT DISTINCT project_id FROM planned_prints WHERE project_id IS NOT NULL').all().map((r) => r.project_id));
-    const ctx = { costs, planned, progressOf: boardProgress(), withdrawn: withdrawnProjects(db), today: todayYmd, book: projectBook(db, 'all'), maps: invoiceMod.loadMaps() };
+    const ctx = { costs, planned, progressOf: boardProgress(), withdrawn: withdrawnProjects(db), today: todayYmd, book: projectBook(db, 'all'), maps: invoiceMod.loadMaps(),
+      slips: slipCounts() };
     const cards = db.prepare('SELECT * FROM projects').all().filter(boardFilter(getSettings())).map((p) => boardCard(p, ctx));
     const projects = STAGES.flatMap(([stage]) => columnCards(cards, stage, full, since));
     return { projects, sums: columnSums(cards), recent_days: RECENT_DAYS };
@@ -612,7 +596,7 @@ function createBoardCards(deps) {
  */
 export function createSales({ db, HttpError, send, readBody, getSettings, plannedProgress, progressByProject, today, invoiceMod, transaction,
   onAnonymized = (/** @type {string} */ _no, /** @type {number} */ _id) => {}, beforeAnonymize = (/** @type {string|null} */ _no,
-    /** @type {number} */ _id) => {} }) {
+    /** @type {number} */ _id) => {}, slipCounts = () => new Map() }) {
   /** @type {Map<number, string>} customer names (id → name); shared by board and calendar */
   const customerNames = new Map();
   /** Reload customer names (id → name), for board and calendar. @returns {void} */
@@ -641,7 +625,7 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
     };
     return progress;
   }
-  const { salesBoard, customers } = createBoardCards({ boardProgress, customerNames, loadCustomerNames, today, db, getSettings, invoiceMod });
+  const { salesBoard, customers } = createBoardCards({ boardProgress, customerNames, loadCustomerNames, today, db, getSettings, invoiceMod, slipCounts });
 
   /**
    * GET sales/customers: without parameters all customers in full; ?id= only this one (as a list); ?limit= one page

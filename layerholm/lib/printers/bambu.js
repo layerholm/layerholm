@@ -423,7 +423,7 @@ function forgetOther(live, cfg) {
 
 /**
  * Holds the MQTT connection to a Bambu printer (with reconnecting) and collects its messages.
- * @param {{ getConfig: () => { id?: number|null, enabled?: boolean, ip?: string, serial?: string, code?: string, model?: string },
+ * @param {{ getConfig: () => { id?: number|null, enabled?: boolean, ip?: string, serial?: string, code?: string, model?: string, own_model?: string },
  *   onReport?: ((raw: object) => void)|null, log?: Console }} deps
  * @returns {{ start: () => void, stop: () => void, restart: () => void, raw: () => object,
  *   command: (payload: object) => boolean, commandAnswered: (payload: object) => Promise<void>, live: () => object, _merge: typeof mergeBambu }}
@@ -601,7 +601,7 @@ export function createBambu({ getConfig, onReport = null, log = console }) {
      */
     live() {
       const cfg = getConfig();
-      return { configured: !!(cfg.ip && cfg.serial && cfg.code), enabled: !!cfg.enabled, status: live.status, error: live.error, ...summarize(live.raw, cfg.model),
+      return { configured: !!(cfg.ip && cfg.serial && cfg.code), enabled: !!cfg.enabled, status: live.status, error: live.error, ...summarize(live.raw, cfg.model, cfg.own_model),
         since: live.since, last_msg_at: live.last_msg_at, since_mono: live.since_mono, msg_mono: live.msg_mono, silent: live.silent && live.status === 'connected' };
     },
     _merge: mergeBambu,

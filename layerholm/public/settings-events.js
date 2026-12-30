@@ -37,7 +37,7 @@ function settingsEvWireSecrets() {
 function settingsEvWireSections() {
   grpWire(); displayWireSettings($('#set-display')); featWireSettings($('#set-features')); usageWire($('#set-usage'));
   featWireSettings($('.set-grp[data-grp="purchase"]') || document.createElement('div')); authWireAccountSettings(); // purchasing switch, account
-  pvWireSettings(); settingsEvWireSecrets();
+  pvWireSettings(); tariffWireSettings(); settingsEvWireSecrets();
   if (feat('scale')) scaleWireSettings(); // scale only if enabled – otherwise the server answers with 404
   profWireSettings();
   if ($('#ki-settings')) mailAiSettingsSection($('#ki-settings'));
@@ -63,8 +63,8 @@ function settingsEvWireSections() {
  * @returns {string} HTML
  */
 function settingsEvVersionHtml(v) {
-  return `<p class="muted small foot-links" data-css="text-align:center;margin:18px 0 6px">Layerholm · Version ${esc(v.version)} · Node ${esc(v.node)} ·
-    <a href="/license" target="_blank" rel="noopener">Lizenz (MIT, ohne Gewähr)</a> ·
+  return `<p class="muted small foot-links" data-css="text-align:center;margin:18px 0 6px">Layerholm · Version ${esc(v.version)} · Node ${esc(v.node)}<br>
+    <a href="/license" target="_blank" rel="noopener">Lizenz (MIT, ohne Gewähr)</a>
     <a href="/third-party" target="_blank" rel="noopener">Fremde Inhalte & Marken</a></p>`;
 }
 // check the connection status for a few seconds after saving
@@ -91,9 +91,8 @@ function settingsEvWirePrinter(printers) {
   /** @type {HTMLFormElement[]} */ ($$('form[data-prn]')).forEach(settingsEvWirePrinterCard);
   settingsEvWirePrinterTools(printers);
   $('#prn-add').addEventListener('click', lockedClick(async () => {
-    try { const p = await api('POST', 'printers', { name: `Drucker ${printers.length + 1}` }); toast('Drucker angelegt. Trag Modell, IP und Zugangscode ein');
-      prnSetRememberOpen(p.id); // show the new card expanded
-      await renderSettings();
+    try { const p = await settingsEvNewPrinter(printers.length ? `Drucker ${printers.length + 1}` : 'Drucker');
+      toast('Drucker angelegt. Trag Modell, IP und Zugangscode ein');
       const f = $(`form[data-prn="${p.id}"]`);
       if (f) jumpShow(f); } catch (e) { fail(e); }
   }));
@@ -123,17 +122,29 @@ function settingsEvWirePrinterTools(printers) {
     diagOpen(Number(b.dataset.pdiag), p ? p.name : '');
   }));
 }
-/** from the setup wizard: take the discovered printer into the first card without an address @returns {void} */
+/** Create a printer and show its card expanded. @param {string} name @returns {Promise<{ id: number }>} */
+async function settingsEvNewPrinter(name) {
+  const p = await api('POST', 'printers', { name });
+  prnSetRememberOpen(p.id);
+  await renderSettings();
+  return p;
+}
+/** from the setup wizard: take the discovered printer into the first card without an address; without any card it gets one first @returns {void} */
 function settingsEvApplyPickFromSetupWizard() {
   let pick = null;
-  try { pick = JSON.parse(sessionStorage.getItem('pfPick') || 'null'); sessionStorage.removeItem('pfPick'); } catch { /* without */ }
+  try { pick = JSON.parse(sessionStorage.getItem('pfPick') || 'null'); } catch { /* without */ }
   if (!pick) return;
+  if (!$('form[data-prn]')) { settingsEvNewPrinter('Drucker').catch(fail); return; } // draws the page again and comes back here
+  sessionStorage.removeItem('pfPick');
   setTimeout(() => {
     const f = /** @type {HTMLFormElement} */ (/** @type {HTMLFormElement[]} */ ($$('form[data-prn]')).find((x) => !x.ip.value) || $('form[data-prn]'));
     if (!f) return;
     formChangesRemember(f); // what is filled in below counts as a change of this card
     f.formChangesTouched = true;
-    if (!legacyStored('printerPick', pick, 'manual')) settingsApplyPrinterPick(f, pick, true); // „Von Hand eintragen“: only open the card
+    if (!legacyStored('printerPick', pick, 'manual')) { // „Von Hand eintragen“: only open the card
+      settingsApplyPrinterPick(f, pick, true);
+      f.ip?.dispatchEvent(new Event('input', { bubbles: true })); // leave-guard.js: not saved yet
+    }
     prnSetOpenSection(f);
     if (legacyStored('printerPick', pick, 'manual')) f.ip?.focus();
     jumpShow(f);
@@ -149,12 +160,14 @@ async function settingsEvSavePrinter(f, id) {
   const d = Object.fromEntries(new FormData(f).entries());
   if (!d.model) { toast('Wähle das Modell des Druckers'); f.model.focus(); return; }
   try {
-    if (!(await settingsEvSendPrinter(f, id))) return;
+    const saved = await settingsEvSendPrinter(f, id);
+    if (!saved) return;
     f.code.value = '';
     if (d.code) secretDeleteShow(f, 'printer-code', d.code !== '-');
     if (d.code) { f.code.placeholder = 'gespeichert, leer lassen'; f.code.dataset.set = '1'; } // Lb6-6: the saved code stays on the server, the field only shows that it exists
     const live = await api('GET', `printer/live?id=${id}`); // switched on but with a field empty: name it instead of "connecting"
     toast(live.status === 'off' && live.error ? `Gespeichert. ${live.error}` : 'Gespeichert, verbinde …');
+    if (saved.removed_units) settingsEvUnitsGone(saved.removed_units, d.model);
     authShortcutToPrinter(f); // first user: continue to the first spool (auth-ui.js)
     for (const ms of SETTINGS_EV_PRINTER_STATUS_RECHECK_MS) setTimeout(() => settingsEvShowPrinterStatus(id), ms);
   } catch (e) { fail(e); }
@@ -164,17 +177,22 @@ const settingsEvPrinterBody = (d) => ({ name: d.name, price: d.price, lifetime_h
 /** The connection fields of a printer. @param {Object<string, any>} d @returns {Object<string, any>} */
 const settingsEvConnectionBody = (d) => ({ iface: d.iface, model: d.model, ip: d.ip, serial: d.serial, login: d.login, code: d.code, enabled: d.enabled === 'on',
   fetch: d.fetch === 'on', ...('track_switch' in d ? { track_switch: d.track_switch } : {}), ...('camera_url' in d ? { camera_url: d.camera_url } : {}) });
-/** Send what was changed on a printer card; without a change the printer only connects again. @returns {Promise<boolean>} false = not saved */
+/** The new model cannot carry a unit: say where it went and show the list without it. @param {string[]} names @param {any} model */
+function settingsEvUnitsGone(names, model) {
+  toast(`Passt nicht zum ${model} und liegt jetzt 30 Tage im Papierkorb: „${names.join('“, „')}“.`);
+  renderSettings();
+}
+/** Send what was changed on a printer card; without a change the printer only connects again. @returns {Promise<any>} false = not saved */
 async function settingsEvSendPrinter(f, id) {
   const load = settingsEvPrinterRecords(id), seen = await /** @type {any} */ (f).printerSeen;
   const own = await formChangesCheck(f, { build: settingsEvPrinterBody, seen: seen?.own, load: load.own });
   const link = own && await formChangesCheck(f, { build: settingsEvConnectionBody, seen: seen?.link, load: load.link });
   if (!link) return false;
   if (Object.keys(own.body).length) await api('PUT', `printers/${id}`, own.body);
-  await api('PUT', 'printer/config', { id, ...link.body });
+  const saved = await api('PUT', 'printer/config', { id, ...link.body });
   formChangesRemember(f);
   settingsEvPrinterRemember(f, id);
-  return true;
+  return saved;
 }
 /** The two records behind a printer card. @param {number} id @returns {{ own: () => Promise<any>, link: () => Promise<any> }} */
 const settingsEvPrinterRecords = (id) => ({ own: () => api('GET', `printers/${id}`), link: () => api('GET', `printer/config?id=${id}`) });
@@ -243,7 +261,7 @@ async function settingsEvShowPrinterRawData(printerId) {
   try {
     const r = await api('GET', `printer/raw?id=${printerId}`);
     const txt = JSON.stringify(r, null, 1);
-    formOpenModal({ title: 'Rohdaten vom Drucker',
+    formOpenModal({ title: 'Rohdaten vom Drucker (für die Fehlersuche)',
       body: `<p class="muted small" data-css="margin-top:0">` +
         `So meldet der Drucker seine ${terms('Mehrfarb-Einheiten')} und Düsen. Bei einem neuen Modell (z. B. H3C), das noch nicht richtig angezeigt wird: ` +
         `Kopiere die Daten und schick sie dem Entwickler.</p>
@@ -262,8 +280,6 @@ async function settingsEvShowPrinterRawData(printerId) {
       } });
   } catch (e) { fail(e); }
 }
-/** Form fields as object name → value. @param {HTMLFormElement} form @returns {Object<string, FormDataEntryValue>} */
-const settingsEvFormValues = (form) => Object.fromEntries(new FormData(form).entries());
 /**
  * State line of the time-lapse: running recordings, used space and the last recording that lost camera images.
  * @param {{ ffmpeg: boolean, recording: Array<{ frames: number }>, mb: number,
@@ -378,7 +394,7 @@ function settingsEvOutletRoleOptions(pw, units) {
   const printerRoles = /** @type {[string, string][]} */ (printers.map((p) => [p.role, printers.length > 1 ? `Drucker ${p.name}` : 'Drucker']));
   if (pw.ask) printerRoles.push(['printer:ask', 'Drucker wählen']);
   return [['', '–'], ...printerRoles, ...units.filter((u) => !/extern/i.test(u.type) && !/extern/i.test(u.name)).map((u) => /** @type {[string, string]} */ ([`ams:${u.id}`,
-    u.name])),
+    stockUnitTitle(u, units)])),
     .../** @type {[string, string][]} */ (feat('dryer') ? [['dryer', 'Filamenttrockner']] : []), ['other', 'Anderes Gerät']];
 }
 const SETTINGS_EV_OUTLET_ACTIVE_W = 5; // from this power level the outlet counts as running
@@ -824,7 +840,6 @@ function settingsZoneHtml(st) {
 /** Save time zone (takes effect at once). @param {Event} ev submit @returns {Promise<void>} */
 async function settingsEvSaveZone(ev) {
   ev.preventDefault();
-  const d = settingsEvFormValues(/** @type {HTMLFormElement} */ (ev.target));
   try {
     const form = /** @type {HTMLFormElement} */ (ev.target);
     if (!await formChangesSettings(form, (x) => ({ time_zone: x.time_zone }), { time_zone: state.settings.time_zone || '' })) return;
@@ -842,28 +857,9 @@ async function settingsEvSaveBuy(ev, seen) {
     if (await formChangesSettings(/** @type {HTMLFormElement} */ (ev.target), build, seen)) toast('Einkauf gespeichert');
   } catch (e) { fail(e); }
 }
-/** Wires the storage location list (dry, edit, delete with undo, create). @returns {void} */
+/** Wires the storage location list (locations-list.js) and the create button. @returns {void} */
 function settingsEvWireLocation() {
-  /** @type {HTMLInputElement[]} */ ($$('[data-dry]', view)).forEach((c) => c.addEventListener('change', async () => {
-    try {
-      await api('PUT', `locations/${c.dataset.dry}`, { is_dry: locationDryValue(c.checked, locById(Number(c.dataset.dry))?.parent_id) });
-      toast('Gespeichert');
-      await loadSuggest();
-    } catch (e) { fail(e); }
-  }));
-  $$('[data-ren]', view).forEach((b) => b.addEventListener('click', () => locationsEdit(locById(Number(b.dataset.ren)))));
-  $$('[data-ldel]', view).forEach((b) => b.addEventListener('click', lockedClick(async () => {
-    const l = locById(Number(b.dataset.ldel));
-    if (!confirm(`Lagerort „${l.name}“ löschen? Rollen dort behalten den Eintrag, bis du sie umsortierst. Er liegt 30 Tage im Papierkorb.`)) return;
-    try {
-      const r = await api('DELETE', `locations/${l.id}`);
-      await loadSuggest(); renderSettings();
-      undoToast('Gelöscht', r, async () => {
-        await loadSuggest();
-        renderSettings();
-      });
-    } catch (e) { fail(e); }
-  })));
+  locationsListWire();
   $('#loc-add').addEventListener('click', () => locationsEdit({}));
 }
 /** Saves the address for new QR codes and shows an example. @returns {Promise<void>} */
@@ -873,7 +869,7 @@ async function settingsEvSaveQrBase() {
     const typed = { typed: v, seen: state.settings.qr_base || '', load: async () => (await api('GET', 'settings')).qr_base || '' };
     if (!await formChangesOne('Adresse für neue QR-Codes', typed)) return;
     state.settings = await api('PUT', 'settings', { qr_base: v });
-    $('#qr-base-hint').innerHTML = v ? `Neue Codes: <code>${esc(v.replace(/(?<!\/)\/+$/, '').toUpperCase(
+    $('#qr-base-hint').innerHTML = v ? `Neue Codes: <code>${esc(v.replace(/(?<!\/)\/+$/, '').toLowerCase(
       ))}/R/7</code>. Öffne die Adresse einmal im Browser und prüfe, ob die App kommt.` : 'Leer: Codes bekommen die gerade benutzte Adresse.';
     toast('Gespeichert');
   } catch (e) { fail(e); }
@@ -893,6 +889,7 @@ async function settingsEvShowYearHint() {
 /** Wires data backup: back up now, check, monthly report, migration, restore. @returns {void} */
 function settingsEvWireBackup() {
   $('#backup-now').addEventListener('click', (ev) => settingsEvBackupNow(/** @type {HTMLButtonElement} */ (ev.currentTarget)));
+  $('a[href="/api/backup"]').addEventListener('click', grpAskPlainDownload);
   // Check backup: last result + button
   const checkBox = $('#backup-check');
   if (checkBox) api('GET', 'backups/check').then((r) => settingsEvShowBackupCheck(checkBox, r)).catch(() => settingsEvShowBackupCheck(checkBox, null));
@@ -995,13 +992,14 @@ const SETTINGS_EV_CHECK_HINT = 'Öffnet die neueste nächtliche Sicherung probew
  */
 function settingsEvShowBackupCheck(box, r) {
   const when = r && r.at ? new Date(r.at).toLocaleString('de-DE', SETTINGS_DE_DATE_TIME) : '';
-  const head = !r || !r.at ? '🔍 Noch nicht geprüft. Das passiert einmal pro Woche von selbst.'
+  const head = !r || !r.at ? 'Noch nicht geprüft. Das passiert einmal pro Woche von selbst.'
     : r.ok ? `✅ Sicherung <b>${esc(r.file || '')}</b> am ${when} geprüft: in Ordnung${r.counts ? ` (${fmtNum(r.counts.spools || 0)} ${plural(r.counts.spools,
         'Rolle', 'Rollen')}, ${fmtNum(r.counts.prints
       || 0)} ${plural(r.counts.prints,
           'Druck', 'Drucke')})` : ''}.${r.replaced ? ` Die vorherige (${esc(r.replaced)}) war fehlerhaft, die App hat sie durch eine neue ersetzt.` : ''}`
       : `⚠ Prüfung am ${when}: <b>${esc((r.problems || []).join('; '))}</b>`;
-  box.innerHTML = `<div>${head}</div><div class="btn-row" data-css="margin-top:6px;align-items:center"><button type="button" class="btn sm" id="backup-check-now">🔍 Jetzt
+  box.innerHTML = `<div>${head}</div><div class="btn-row" data-css="margin-top:6px;align-items:center"><button type="button" class="btn sm" id="backup-check-now">${
+    iconHtml('search')} Jetzt
     prüfen</button><span class="muted small" data-css="flex:1;min-width:200px">${SETTINGS_EV_CHECK_HINT}</span></div>`;
   const check = buttonEl('#backup-check-now', box); // the page may be gone by now: look only inside the section
   check.addEventListener('click', () => withBusy(check, async () => {

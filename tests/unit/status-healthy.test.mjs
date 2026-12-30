@@ -11,7 +11,7 @@ import { allowed } from '../../layerholm/lib/auth/auth.js';
 import { createUiRoutes } from '../../layerholm/lib/core/ui-texts.js';
 import { cameraGate } from '../../layerholm/lib/camera/camera-gate.js';
 import { HttpError } from './http-fakes.mjs';
-import { cut, source } from './browser-source.mjs';
+import { cut, source, iconHtml } from './browser-source.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
 /** Load status.js in a vm; esc and isAdmin are replaced by a stand-in. @param {boolean} admin @returns {any} */
@@ -20,7 +20,7 @@ function load(admin) {
   function esc(x) { return String(x); }
   /** Replacement for isAdmin(). @returns {boolean} */
   function isAdmin() { return admin; }
-  const ctx = vm.createContext({ ROUTES: {}, esc, isAdmin });
+  const ctx = vm.createContext({ iconHtml, ROUTES: {}, esc, isAdmin });
   // status.js reads server words through the alias layer (legacyValue), loaded before it in index.html
   vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'legacy', 'old-names.js'), 'utf8'), ctx, { filename: 'old-names.js' });
   vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'status.js'), 'utf8'), ctx, { filename: 'status.js' });
@@ -45,7 +45,7 @@ test('warn and error keep counting; info next to them changes nothing', () => {
   const ctx = load(true);
   const withValue = vm.runInContext('statusCounts', ctx)(report(['warn', 'info']));
   assert.equal(vm.runInContext('statusOverallState', ctx)(withValue), 'warn');
-  assert.equal(vm.runInContext('statusHeadline', ctx)(withValue), 'Läuft mit Hinweisen');
+  assert.equal(vm.runInContext('statusHeadline', ctx)(withValue), 'Läuft, 1 Punkt zum Prüfen');
   const error = vm.runInContext('statusCounts', ctx)(report(['error', 'warn', 'info']));
   assert.equal(vm.runInContext('statusOverallState', ctx)(error), 'error');
 });
@@ -153,7 +153,9 @@ function headStub(present) {
   function getEl() { return el; }
   /** Timer of the page (no effect here). @returns {void} */
   function timer() { /* nothing to do */ }
-  return { el, jumpLog: jumped, environment: { $: getEl, setTimeout: timer, document: { querySelector: search } } };
+  /** The one way to mark a place (settings-jump.js). @param {any} row @returns {void} */
+  function jumpShow(row) { row.classList.add('jump-target'); }
+  return { el, jumpLog: jumped, environment: { $: getEl, setTimeout: timer, jumpShow, document: { querySelector: search } } };
 }
 
 test('Top line: click and Enter jump to the first error row (otherwise hint row); operation hints alone do not make it clickable', () => {

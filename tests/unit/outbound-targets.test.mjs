@@ -40,17 +40,20 @@ const CONNECTING = words(`homeassistant/layerholm/Dockerfile layerholm/Dockerfil
   layerholm/gateway/layerholm-gateway.service layerholm/gateway/lib/clamd.js layerholm/helper/update-helper.sh layerholm/https-setup.sh
   layerholm/install.sh layerholm/lib/ai/llm.js layerholm/lib/backup/virus-scan.js layerholm/lib/bot/bot-telegram.js
   layerholm/lib/camera/extra-camera.js layerholm/lib/core/interface.js layerholm/lib/core/update-check.js layerholm/lib/core/update-helper.js
-  layerholm/lib/core/update-prompt.js layerholm/lib/http/tls-broker.js layerholm/lib/http/ws-frame.js layerholm/lib/inventory/filament-db.js
+  layerholm/lib/core/update-prompt.js layerholm/lib/http/https-server.js layerholm/lib/http/tls-broker.js layerholm/lib/http/ws-frame.js layerholm/lib/inventory/filament-db.js
   layerholm/lib/inventory/prices.js layerholm/lib/inventory/shop-search.js layerholm/lib/inventory/stock-humidity.js
   layerholm/lib/labels/label-printer.js layerholm/lib/labels/spooltags.js layerholm/lib/mail/mail.js layerholm/lib/mail/notify.js
-  layerholm/lib/power/homeassistant.js layerholm/lib/power/power-scan.js layerholm/lib/power/power-strips-search.js layerholm/lib/power/pv.js
+  layerholm/lib/power/homeassistant.js layerholm/lib/power/power-scan.js layerholm/lib/power/power-strips-search.js
+  layerholm/lib/power/printer-sensors.js layerholm/lib/power/pv.js layerholm/lib/power/tariff.js
   layerholm/lib/printers/adapters/camera-live.js layerholm/lib/printers/adapters/common.js layerholm/lib/printers/adapters/creality.js
   layerholm/lib/printers/adapters/moonraker.js layerholm/lib/printers/adapters/octoprint.js layerholm/lib/printers/adapters/prusalink.js
   layerholm/lib/printers/adapters/raise3d.js layerholm/lib/printers/bambu.js layerholm/lib/printers/discover.js layerholm/lib/printers/ftps.js
   layerholm/lib/printers/hms-texts.js layerholm/lib/printers/print-send.js layerholm/lib/printers/printer-address.js
+  layerholm/lib/printers/printer-relocate.js
   layerholm/lib/util/import-helpers.js layerholm/lib/util/util.js
   layerholm/start-windows.ps1 layerholm/uninstall-windows.ps1 tools/proxmox/proxmox-install.sh tools/windows/layerholm.iss
-  tools/windows/rollback-windows.ps1 tools/windows/setup-check.ps1`);
+  tools/windows/rollback-windows.ps1 tools/windows/setup-check.ps1 tools/windows/setup-check-helper.ps1 tools/windows/setup-check-https.ps1
+  tools/windows/update-helper/download.mjs tools/windows/update-helper/helper.mjs tools/windows/update-helper/install.mjs`);
 
 const COMMENT = /^\s*(\/\/|#|\*|\/\*|;)/;
 const URL_HOST = /(?:https?|wss?|ftps?|mqtts?):\/\/([a-z0-9.-]+\.[a-z]{2,})(?![\w-])/gi;

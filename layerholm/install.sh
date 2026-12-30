@@ -43,15 +43,25 @@ legacy_install_env() {
 legacy_install_env
 # legacy_name_note <old name> <new name>: records that an old script, switch, service or file name was used (a line in <data folder>/legacy-names.tsv:
 # time, old, new). More > Status in the app shows them under "Old names"; this shows whether the old names can go. Never an error, only the last 50 lines.
+# legacy_name_write <file> <old> <new>: the writing itself, with the rights of the owner of the folder (see below).
+legacy_name_write() {
+  { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$2" "$3" >> "$1" && tail -n 50 "$1" > "$1.new" && cat "$1.new" > "$1" && rm -f "$1.new"; } 2>/dev/null || true
+  chmod 644 "$1" 2>/dev/null || true
+}
 legacy_name_note() {
-  local d="${DATA_DIR:-${LAYERHOLM_ROOT:-}/var/lib/layerholm}" f
+  local d="${DATA_DIR:-${LAYERHOLM_ROOT:-}/var/lib/layerholm}" f owner
   [ -d "$d" ] || return 0
   f="$d/legacy-names.tsv"
   # As root the script runs in the folder of the app user: a link there must not write or switch anything outside (append, cat >, chmod follow links),
   # and a pipe would let the script wait for ever.
   if [ -L "$f" ] || [ -L "$f.new" ] || { [ -e "$f" ] && [ ! -f "$f" ]; } || { [ -e "$f.new" ] && [ ! -f "$f.new" ]; }; then return 0; fi
-  { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" >> "$f" && tail -n 50 "$f" > "$f.new" && cat "$f.new" > "$f" && rm -f "$f.new"; } 2>/dev/null || true
-  chmod 644 "$f" 2>/dev/null || true
+  # Between the check above and the writing the app user could still swap the file for a link: root therefore writes as the owner of the folder.
+  # An older run left the file to root; chown -h changes a link itself, never its target. Without runuser (never on Debian) nothing is noted.
+  owner="$(stat -c %U "$d" 2>/dev/null || true)"
+  if [ "$(id -u)" != 0 ] || [ "$owner" = root ]; then legacy_name_write "$f" "$1" "$2"; return 0; fi
+  if [ -z "$owner" ] || ! command -v runuser >/dev/null 2>&1; then return 0; fi
+  if [ -e "$f" ]; then chown -h "$owner" "$f" 2>/dev/null || true; fi
+  runuser -u "$owner" -- bash -c "$(declare -f legacy_name_write); legacy_name_write \"\$@\"" bash "$f" "$1" "$2" 2>/dev/null || true
   return 0
 }
 # env_file_rewrite <file>: switch old names in a settings file (NAME=value) to the new ones. The value stays, the old line is replaced.
@@ -245,7 +255,7 @@ gw_filenames() {
     [ -e "$GATEWAY_DIR/$from" ] && [ ! -L "$GATEWAY_DIR/$from" ] || continue
     if [ -e "$GATEWAY_DIR/$to" ] || [ -L "$GATEWAY_DIR/$to" ]; then echo "    Hinweis: $GATEWAY_DIR/$from und $to gibt es beide; es gilt $to, $from bleibt unberührt."; continue; fi
     mv "$GATEWAY_DIR/$from" "$GATEWAY_DIR/$to"
-    echo "    Pforte: $from heißt jetzt $to"
+    echo "    Gast-Zugang: $from heißt jetzt $to"
     legacy_name_note "$from" "$to"
   done
 }
@@ -274,7 +284,7 @@ gw_names_align() {
   if [ -d "$lib/$old" ] && [ ! -L "$lib/$old" ] && [ ! -e "$lib/$target" ] && [ ! -L "$lib/$target" ]; then
     gw_stop
     mv "$lib/$old" "$lib/$target"
-    echo "    Datenordner der Pforte: $lib/$old heißt jetzt $lib/$target"
+    echo "    Datenordner des Gast-Zugangs: $lib/$old heißt jetzt $lib/$target"
     legacy_name_note "$lib/$old" "$lib/$target"
   elif [ -d "$lib/$old" ] && [ -d "$lib/$target" ]; then
     echo "    Hinweis: $lib/$old und $lib/$target gibt es beide; es gilt $lib/$target, $lib/$old bleibt unberührt (von Hand prüfen)."
@@ -282,7 +292,7 @@ gw_names_align() {
   if id "$old" >/dev/null 2>&1 && ! id "$target" >/dev/null 2>&1; then
     gw_stop
     usermod -l "$target" "$old" && { groupmod -n "$target" "$old" 2>/dev/null || true; }
-    echo "    Benutzer der Pforte: $old heißt jetzt $target (gleiche Nummer, die Dateien behalten ihren Besitzer)"
+    echo "    Benutzer des Gast-Zugangs: $old heißt jetzt $target (gleiche Nummer, die Dateien behalten ihren Besitzer)"
     legacy_name_note "$old (Benutzer)" "$target"
   fi
   gw_names_set "$target"
@@ -676,7 +686,7 @@ names_folder_back() {
 names_back_auto() {
   local rc=0
   if ! gateway_names_back "$1"; then
-    echo "FEHLER: Die Datenbank der Pforte ließ sich nicht auf das alte Schema zurückstellen (Meldung oben); die Datei ist unverändert. Die vorige Fassung wird NICHT gestartet."
+    echo "FEHLER: Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen (Meldung oben); die Datei ist unverändert. Die vorige Fassung wird NICHT gestartet."
     return 1
   fi
   names_back_check "$1" || rc=$?
@@ -878,7 +888,7 @@ restore_previous() {
   systemctl stop "$NAME" 2>/dev/null || true
   # Order: first the gateway (it switches itself when the new version starts), then the data state, then the values
   local data_fail=""
-  gateway_names_back "$found" || data_fail="Die Datenbank der Pforte ließ sich nicht auf das alte Schema zurückstellen"
+  gateway_names_back "$found" || data_fail="Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen"
   if [ -z "$data_fail" ] && [ "$db_restore" = 1 ]; then names_back_run "$found" || data_fail="Der alte Datenstand ließ sich nicht zurückspielen"; fi
   if [ -z "$data_fail" ]; then values_back "$found" || data_fail="Die gespeicherten Werte der Datenbank ließen sich nicht zurücksetzen"; fi
   if [ -n "$data_fail" ]; then
@@ -911,7 +921,7 @@ restore_previous() {
   else
     for service in "${GATEWAY_SERVICE:-layerholm-gateway}" "$GW_SERVICE_OLD"; do
       if systemctl cat "$service" >/dev/null 2>&1; then
-        echo "Hinweis: Die vorige Fassung hat keine Gast-Pforte. Der Dienst $service wird angehalten und abgeschaltet; die Daten der Pforte bleiben liegen."
+        echo "Hinweis: Die vorige Fassung hat keinen Gast-Zugang. Der Dienst $service wird angehalten und abgeschaltet; die Daten des Gast-Zugangs bleiben liegen."
         systemctl disable --now "$service" >/dev/null 2>&1 || true
       fi
     done
@@ -929,7 +939,7 @@ restore_previous() {
     fi
     # Check the gateway: a database with a newer schema keeps the previous gateway from starting (bt11-9)
     if [ -n "$(gw_folder)" ] && command -v gateway_on >/dev/null 2>&1 && gateway_on "$(gateway_value GATEWAY_ENABLED)"; then
-      if gateway_healthy; then echo "Die Gast-Pforte läuft."; else echo "WARNUNG: Die Gast-Pforte läuft nach dem Rückweg nicht."; gateway_schema_hint; fi
+      if gateway_healthy; then echo "Der Gast-Zugang läuft."; else echo "WARNUNG: Der Gast-Zugang läuft nach dem Rückweg nicht."; gateway_schema_hint; fi
     fi
   else
     echo "FEHLER: Die vorige Fassung läuft nicht (journalctl -u $NAME -n 50). Die Fassung davor liegt unter $home."
@@ -1088,7 +1098,7 @@ app_url_follow() {
     ""|"$want") ;;
     http://127.0.0.1:3101) env_line_set "$ENV_FILE" GATEWAY_URL "$want" && echo "    Hinweis: GATEWAY_URL zeigt jetzt auf $want (vorher $cur)." ;;
     http://127.0.0.1:*|http://localhost:*)
-      echo "    WARNUNG: GATEWAY_URL ist $cur, die Pforte hört für die App auf Port $1. Trage in $ENV_FILE GATEWAY_URL=$want ein und starte: systemctl restart $NAME" ;;
+      echo "    WARNUNG: GATEWAY_URL ist $cur, der Gast-Zugang hört für die App auf Port $1. Trage in $ENV_FILE GATEWAY_URL=$want ein und starte: systemctl restart $NAME" ;;
   esac
 }
 # app_key_former <path>: a key copy in the default or the earlier data folder
@@ -1104,8 +1114,8 @@ app_key_note() {
   gateway_url_local || return 0
   if cmp -s "$1" "$GATEWAY_APP_KEY"; then echo "    Hinweis: GATEWAY_KEY_FILE ist eine eigene Datei ($1). Sie bleibt, Updates erneuern sie nicht."
   else
-    echo "    WARNUNG: GATEWAY_KEY_FILE zeigt auf $1. Dort liegt nicht der Schlüssel der Pforte auf diesem Rechner."
-    echo "             Nutzt du diese Pforte, trage in $ENV_FILE GATEWAY_KEY_FILE=$GATEWAY_APP_KEY ein und starte: systemctl restart $NAME"
+    echo "    WARNUNG: GATEWAY_KEY_FILE zeigt auf $1. Dort liegt nicht der Schlüssel des Gast-Zugangs auf diesem Rechner."
+    echo "             Nutzt du diesen Gast-Zugang, trage in $ENV_FILE GATEWAY_KEY_FILE=$GATEWAY_APP_KEY ein und starte: systemctl restart $NAME"
   fi
 }
 # app_key_follow: GATEWAY_KEY_FILE of the app moves with the data folder. It never deletes or copies a key: the old file stays where it is
@@ -1134,7 +1144,7 @@ clamd_entry_follow() {
 # clamd_entry_orphan: clamd is gone but still entered: the gateway would reject every file it cannot check
 clamd_entry_orphan() {
   case "$(gateway_value GATEWAY_CLAMD)" in
-    unix:*) echo "    WARNUNG: In $GATEWAY_ENV_FILE steht GATEWAY_CLAMD, aber clamd fehlt. Die Pforte lehnt dann Dateien ab: leere den Eintrag oder starte mit WITH_CLAMD=1." ;;
+    unix:*) echo "    WARNUNG: In $GATEWAY_ENV_FILE steht GATEWAY_CLAMD, aber clamd fehlt. Der Gast-Zugang lehnt dann Dateien ab: Leere den Eintrag oder starte mit WITH_CLAMD=1." ;;
   esac
 }
 # user_home_follow: the home of the app user is the data folder; after a move it would still name the former one
@@ -1175,7 +1185,7 @@ gateway_folder_backup() {
   mkdir -p "$GATEWAY_DIR"
   gw_stop
   if [ -n "$(find "$GATEWAY_DIR" -xdev -type l -print -quit 2>/dev/null)" ]; then
-    echo "    WARNUNG: Im Ordner der Pforte lagen Links. Sie werden entfernt (Verdacht auf eine übernommene Pforte):"
+    echo "    WARNUNG: Im Ordner des Gast-Zugangs lagen Links. Sie werden entfernt (Verdacht auf einen übernommenen Gast-Zugang):"
     find "$GATEWAY_DIR" -xdev -type l -print -delete 2>/dev/null | sed 's/^/      /' || true
   fi
   for f in "$GATEWAY_ENV_FILE" "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" "$GATEWAY_KEY_FILE"; do
@@ -1220,7 +1230,7 @@ EOF
 # The key of the gateway counts; if the copy differs (e.g. after restoring), it is replaced.
 gateway_key() {
   [ -f "$GATEWAY_KEY_FILE" ] || as_gateway node "$APP_DIR/gateway/server.js" --create-key
-  if [ -L "$GATEWAY_KEY_FILE" ] || [ ! -f "$GATEWAY_KEY_FILE" ]; then echo "    WARNUNG: Schlüssel der Pforte fehlt oder ist ein Link, keine Kopie für die App"; return 1; fi
+  if [ -L "$GATEWAY_KEY_FILE" ] || [ ! -f "$GATEWAY_KEY_FILE" ]; then echo "    WARNUNG: Schlüssel des Gast-Zugangs fehlt oder ist ein Link, keine Kopie für die App"; return 1; fi
   app_key_put "$GATEWAY_KEY_FILE" "$GATEWAY_APP_KEY"
   local port host
   port="$(port_check "$(gateway_value GATEWAY_SYNC_PORT)")"; host="$(gateway_value GATEWAY_SYNC_HOST)"
@@ -1288,11 +1298,11 @@ clamav_memory() {
 gateway_clamd() {
   local conf="$ROOT_DIR/etc/clamav/clamd.conf" sock
   if [ "$WITH_CLAMD" = 1 ] && ! command -v clamd >/dev/null 2>&1; then
-    echo "==> clamd (ClamAV-Dienst) für den Sofortscan der Pforte installieren"
-    apt-get install -y -qq clamav-daemon clamav-freshclam >/dev/null 2>&1 || echo "    clamav-daemon nicht installierbar, die Pforte läuft ohne Sofortscan"
+    echo "==> clamd (ClamAV-Dienst) für den Sofortscan des Gast-Zugangs installieren"
+    apt-get install -y -qq clamav-daemon clamav-freshclam >/dev/null 2>&1 || echo "    clamav-daemon nicht installierbar, der Gast-Zugang läuft ohne Sofortscan"
   fi
   if ! { command -v clamd >/dev/null 2>&1 && [ -f "$conf" ] && getent group clamav >/dev/null; }; then
-    echo "    Kein clamd, Pforte ohne Sofortscan (WITH_CLAMD=1 bash install.sh holt ihn)"; clamd_entry_orphan; return 0
+    echo "    Kein clamd, Gast-Zugang ohne Sofortscan (WITH_CLAMD=1 bash install.sh holt ihn)"; clamd_entry_orphan; return 0
   fi
   usermod -aG clamav "$GATEWAY_NAME"; usermod -aG clamav "$NAME"
   clamd_set "$conf" LocalSocketMode 660
@@ -1361,15 +1371,15 @@ gateway_healthy() {
 gateway_schema_hint() {
   local service db
   service="$(gw_service)"
-  if journalctl -u "$service" -n 30 --no-pager 2>/dev/null | grep -qiE 'schema'; then
-    echo "    Die Pforte lehnt ihre Datenbank ab (neueres Schema). So geht es weiter:"
+  if [ -n "$(journalctl -u "$service" -n 30 --no-pager 2>/dev/null | grep -iE 'schema')" ]; then
+    echo "    Der Gast-Zugang lehnt seine Datenbank ab (neueres Schema). So geht es weiter:"
     echo "      systemctl stop $service"
     db=gateway.db; [ "$GATEWAY_NAME" != "$GW_NAME_OLD" ] || db="$GW_DB_OLD"
     echo "      mv $GATEWAY_DIR/$db $GATEWAY_DIR/$db.new-state   (-wal und -shm daneben auch)"
     echo "      systemctl start $service"
-    echo "    Danach in der App: Mehr › Gäste › Fristen und Löschungen › Pforte neu aufbauen (die App ist die Wahrheit, die Gäste kommen zurück)."
+    echo "    Danach in der App: Mehr › Gäste › Fristen und Löschungen › Gast-Zugang neu aufbauen (die App ist die Wahrheit, die Gäste kommen zurück)."
   else
-    echo "    Die Pforte läuft nicht: journalctl -u $service -n 50"
+    echo "    Der Gast-Zugang läuft nicht: journalctl -u $service -n 50"
   fi
 }
 
@@ -1379,12 +1389,12 @@ gateway_schema_hint() {
 update_shared_back() {
   recovery_begin
   UPDATE_RUNNING=0; UNDO=""; trap - EXIT
-  echo "    Die neue Pforte läuft nicht. App und Pforte gehen gemeinsam auf die vorige Fassung zurück (die verworfene liegt unter $FAILED_DIR)."
+  echo "    Der neue Gast-Zugang läuft nicht. App und Gast-Zugang gehen gemeinsam auf die vorige Fassung zurück (die verworfene liegt unter $FAILED_DIR)."
   roll_back   # restores the gateway service file and starts the gateway if it was switched on (GATEWAY_WANTED)
   healthy_target_read
   if healthy "${HEALTH_PORT:-3000}" "$PROBE_SECONDS"; then echo "    Die vorige App läuft wieder."; else echo "    WARNUNG: Auch die vorige App läuft nicht (journalctl -u $NAME -n 50)."; fi
   if [ "$GATEWAY_WANTED" = 1 ]; then
-    if gateway_healthy; then echo "    Die vorige Pforte läuft wieder."; else gateway_schema_hint; fi
+    if gateway_healthy; then echo "    Der vorige Gast-Zugang läuft wieder."; else gateway_schema_hint; fi
   fi
   echo "FEHLER: Das Update ist NICHT eingespielt (Paket prüfen, ggf. neu herunterladen)."
   output_close
@@ -1399,7 +1409,7 @@ gateway_roll_back() {
   if [ -d "$OLD_DIR/$GW_FOLDER_OLD" ] || [ -d "$OLD_DIR/gateway" ]; then
     update_shared_back
   else
-    echo "    Es gibt keine vorige Pforte; sie bleibt aus (journalctl -u $GATEWAY_SERVICE -n 50)."
+    echo "    Es gibt keinen vorigen Gast-Zugang; er bleibt aus (journalctl -u $GATEWAY_SERVICE -n 50)."
   fi
 }
 
@@ -1408,13 +1418,13 @@ gateway_start() {
   if gateway_on "$(gateway_value GATEWAY_ENABLED)"; then
     systemctl enable "$GATEWAY_SERVICE" >/dev/null 2>&1 || true
     systemctl restart "$GATEWAY_SERVICE"
-    if gateway_healthy; then echo "    Gast-Pforte läuft (Gäste-Port ${GATEWAY_PORT_SHOWN:-3100}, interner Port nur für die App)."; return 0; fi
-    echo "WARNUNG: Die Gast-Pforte läuft nach ${GATEWAY_PROBE_SECONDS} s nicht."
+    if gateway_healthy; then echo "    Der Gast-Zugang läuft (Gäste-Port ${GATEWAY_PORT_SHOWN:-3100}, interner Port nur für die App)."; return 0; fi
+    echo "WARNUNG: Der Gast-Zugang läuft nach ${GATEWAY_PROBE_SECONDS} s nicht."
     journalctl -u "$GATEWAY_SERVICE" -n 15 --no-pager 2>&1 || true
     gateway_roll_back
   else
     systemctl disable --now "$GATEWAY_SERVICE" >/dev/null 2>&1 || true
-    echo "    Gast-Pforte eingerichtet, aber aus (GATEWAY_ENABLED=1 in $GATEWAY_ENV_FILE, dann systemctl enable --now $GATEWAY_SERVICE)."
+    echo "    Gast-Zugang eingerichtet, aber aus (GATEWAY_ENABLED=1 in $GATEWAY_ENV_FILE, dann systemctl enable --now $GATEWAY_SERVICE)."
   fi
 }
 
@@ -1444,7 +1454,7 @@ gateway_preflight() {
 # gateway_separation_check: self test as the gateway user (the result goes to the app)
 gateway_separation_check() {
   as_gateway node "$APP_DIR/gateway/server.js" --check-separation && return 0
-  echo "    WARNUNG: Der Pforten-Benutzer kann Daten der App lesen. Rechte von $DATA_DIR prüfen (sollte 750 sein)."
+  echo "    WARNUNG: Der Benutzer des Gast-Zugangs kann Daten der App lesen. Rechte von $DATA_DIR prüfen (sollte 750 sein)."
 }
 # gateway_follow_only: NO_GATEWAY=1 sets nothing up, but what names the data folder still has to fit: service file, self test, key path of the app
 gateway_follow_only() {
@@ -1459,7 +1469,7 @@ gateway_follow_only() {
 # gateway_setup: everything in the right order; an error here must never stop the update of the app
 gateway_setup() {
   if [ "$NO_GATEWAY" = 1 ]; then
-    echo "==> Gast-Pforte übersprungen (NO_GATEWAY=1)"
+    echo "==> Gast-Zugang übersprungen (NO_GATEWAY=1)"
     # the update stopped a set-up gateway (file swap); start it again with the new files, otherwise it would stay off
     if [ -n "$(gw_folder)" ]; then
       # R32 E1a: if the gateway ran under the old service name, it now gets the new service file and starts under the new name
@@ -1467,13 +1477,13 @@ gateway_setup() {
       gateway_follow_only
       if [ "$GW_WAS_ON" = 1 ] && gateway_service_file; then systemctl enable "$(gw_service)" >/dev/null 2>&1 || true; fi
       if { [ -f "$GATEWAY_ENV_FILE" ] || [ -f "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" ]; } && systemctl is-enabled --quiet "$(gw_service)" 2>/dev/null; then
-        systemctl restart "$(gw_service)" 2>/dev/null || echo "WARNUNG: Gast-Pforte startet nicht wieder: journalctl -u $(gw_service)"
+        systemctl restart "$(gw_service)" 2>/dev/null || echo "WARNUNG: Gast-Zugang startet nicht wieder: journalctl -u $(gw_service)"
       fi
     fi
     return 0
   fi
-  if [ -z "$(gw_folder)" ]; then echo "==> Gast-Pforte: nicht im Paket, übersprungen"; return 0; fi
-  echo "==> Gast-Pforte einrichten"
+  if [ -z "$(gw_folder)" ]; then echo "==> Gast-Zugang: nicht im Paket, übersprungen"; return 0; fi
+  echo "==> Gast-Zugang einrichten"
   gw_switch
   gateway_folder_backup
   gateway_user
@@ -1495,7 +1505,7 @@ SMB_CONF="$ROOT_DIR/etc/samba/smb.conf"
 smb_foreign_taken() {
   [ "${SMB_FORCE:-0}" = 1 ] && return 1
   grep -q '^\[druckdateien\]' "$SMB_CONF" 2>/dev/null && return 1
-  ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE '(^|:)445$'
+  [ -n "$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E '(^|:)445$')" ]
 }
 
 # smb_section_remove: take the print files section out of smb.conf (copy: smb.conf.<before-removal suffix>); 0 if it was there
@@ -1554,7 +1564,7 @@ remove_samba() {
   echo "    Samba: Abschnitt [druckdateien] aus $SMB_CONF genommen (Kopie: $SMB_CONF$SFX_REMOVE)"
   smbpasswd -x druck >/dev/null 2>&1 || true
   id druck >/dev/null 2>&1 && userdel druck 2>/dev/null || true
-  if grep -E '^\[' "$SMB_CONF" | grep -qviE '^\[(global|homes|printers|print\$)\]'; then
+  if [ -n "$(grep -E '^\[' "$SMB_CONF" | grep -viE '^\[(global|homes|printers|print\$)\]')" ]; then
     systemctl restart smbd 2>/dev/null || true
     echo "    Samba: andere Freigaben vorhanden, smbd läuft weiter"
   else
@@ -1725,7 +1735,7 @@ removal_report() {
 }
 
 # pkg_installed <package>: is it on this machine?
-pkg_installed() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'; }
+pkg_installed() { [ -n "$(dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep 'install ok installed')" ]; }
 
 # rest_packages: the packages this script may have brought that are really there. Caddy only counts when its settings name Layerholm
 # (web server or HTTPS set up by Layerholm).
@@ -1767,7 +1777,7 @@ remove_rest() {
   for f in "$SMB_CONF$SFX_REMOVE" "$CADDYFILE$SFX_REMOVE" "$SMB_CONF$SFX_PRINTFILES" "$SMB_CONF$SFX_REMOVE_OLD" "$CADDYFILE$SFX_REMOVE_OLD" "$SMB_CONF$SFX_PRINTFILES_OLD"; do [ -f "$f" ] && echo "  - Sicherungskopie: $f"; done
   [ "$1" = 1 ] && echo "  - Daten: $DATA_DIR, $GATEWAY_DIR, $ENV_FILE sowie die Kopien $SFX_RENAME und $SFX_ROLLBACK (löschen mit  bash install.sh --remove  ohne --keep-data)"
   [ ! -f "${ROOT_DIR:-}/etc/avahi/avahi-daemon.conf" ] || echo "  - /etc/avahi/avahi-daemon.conf: rlimit-nproc ist auskommentiert (nur im Proxmox-Container nötig)"
-  [ ! -f "${ROOT_DIR:-}/etc/clamav/clamd.conf" ] || echo "  - /etc/clamav/clamd.conf: einzelne Werte für den Sofortscan der Pforte (falls clamd da war), siehe SECURITY.md"
+  [ ! -f "${ROOT_DIR:-}/etc/clamav/clamd.conf" ] || echo "  - /etc/clamav/clamd.conf: einzelne Werte für den Sofortscan des Gast-Zugangs (falls clamd da war), siehe SECURITY.md"
   [ ! -d "${ROOT_DIR:-}/etc/caddy/certs" ] || echo "  - HTTPS: /etc/caddy/certs und acme.sh unter /root/.acme.sh. Sie gehören zu https-setup.sh und bleiben hier stehen"
 }
 
@@ -2157,7 +2167,7 @@ fi
 smb_path_follow
 
 if [ "$NO_CLAMAV" != 1 ] || [ "$WITH_CLAMD" = 1 ]; then clamav_memory; fi   # before any ClamAV package is installed
-gateway_setup || echo "WARNUNG: Die Gast-Pforte konnte nicht vollständig eingerichtet werden. Die App wird trotzdem eingerichtet (bash install.sh erneut ausführen)."
+gateway_setup || echo "WARNUNG: Der Gast-Zugang konnte nicht vollständig eingerichtet werden. Die App wird trotzdem eingerichtet (bash install.sh erneut ausführen)."
 
 echo "==> Dienst einrichten"
 # copy and file are written beside their place and renamed: a full disk or an abort never leaves half a service file (the way back needs both)
@@ -2260,7 +2270,7 @@ clamav_install() {
     systemctl unmask --runtime "$unit" >/dev/null 2>&1 || true
     systemctl disable --now "$unit" >/dev/null 2>&1 || true
   done
-  echo "    Signaturen lädt ClamAV erst mit der Gast-Pforte. Vorher einschalten: systemctl enable --now clamav-freshclam"
+  echo "    Signaturen lädt ClamAV erst mit dem Gast-Zugang. Vorher einschalten: systemctl enable --now clamav-freshclam"
 }
 # ---- End virus scanner ------------------------------------------------------------------------------------------------------
 
@@ -2325,10 +2335,10 @@ caddy_port_follow() {
 PROXY_OK=0
 if [ "$WITH_PROXY" != "1" ]; then
   echo "==> Kein Webserver davor (Caddy nur mit WITH_PROXY=1). App unter Port 3000"
-elif ! command -v caddy >/dev/null 2>&1 && (ss -ltnH 2>/dev/null | awk '{print $4}' | grep -qE '(^|:)80$'); then
+elif ! command -v caddy >/dev/null 2>&1 && [ -n "$(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -E '(^|:)80$')" ]; then
   echo "==> Port 80 ist schon belegt (z. B. Pi-hole oder ein anderer Webserver). Caddy wird nicht eingerichtet, App unter Port 3000"
 else
-echo "==> Proxy (Caddy) für http://layerholm.home ohne Portnummer"
+echo "==> Proxy (Caddy): App ohne Portnummer unter http://$(hostname).local"
 if ! command -v caddy >/dev/null 2>&1; then
   apt-get install -y -qq caddy >/dev/null || echo "    Caddy nicht installierbar. App unter Port 3000"
 fi
@@ -2380,13 +2390,13 @@ if systemctl is-active --quiet "$NAME"; then
   if [ -f "$GATEWAY_ENV_FILE" ] || [ -f "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" ]; then
     if gateway_on "$(gateway_value GATEWAY_ENABLED)"; then GATEWAY_STATE=an; else GATEWAY_STATE="aus (GATEWAY_ENABLED=1 in $GATEWAY_ENV_FILE einschalten)"; fi
     GUEST_PORT="$(gateway_value GATEWAY_PORT)"; case "$GUEST_PORT" in ''|*[!0-9]*) GUEST_PORT=3100 ;; esac
-    echo "Gast-Pforte: $GATEWAY_STATE; Ports $GUEST_PORT (Gäste) und $(port_check "$(gateway_value GATEWAY_SYNC_PORT)") (nur 127.0.0.1) nie im Router freigeben"
+    echo "Gast-Zugang: $GATEWAY_STATE; Ports $GUEST_PORT (Gäste) und $(port_check "$(gateway_value GATEWAY_SYNC_PORT)") (nur 127.0.0.1) nie im Router freigeben"
     if [ -n "$(gateway_value GATEWAY_CLAMD)" ]; then
-      echo "Sofortscan der Pforte: an (clamd eingetragen). Ab Werk lehnt die Pforte dann ab, was clamd nicht prüfen kann (GATEWAY_CLAMD_STRICT)."
+      echo "Sofortscan des Gast-Zugangs: an (clamd eingetragen). Ab Werk lehnt er dann ab, was clamd nicht prüfen kann (GATEWAY_CLAMD_STRICT)."
     else
-      echo "Sofortscan der Pforte: aus (kein clamd). Dateien von Gästen prüft dann nur die App. clamd nachrüsten:  WITH_CLAMD=1 bash layerholm/install.sh"
+      echo "Sofortscan des Gast-Zugangs: aus (kein clamd). Dateien von Gästen prüft dann nur die App. clamd nachrüsten:  WITH_CLAMD=1 bash layerholm/install.sh"
     fi
-    [ "$GATEWAY_ROLLED_BACK" = 1 ] && echo "ACHTUNG: Die neue Gast-Pforte lief nicht, es läuft die vorige (siehe Meldung oben)."
+    [ "$GATEWAY_ROLLED_BACK" = 1 ] && echo "ACHTUNG: Der neue Gast-Zugang lief nicht, es läuft der vorige (siehe Meldung oben)."
   fi
   if [ -n "$(ls -A "$PREVIOUS_DIR" 2>/dev/null)" ]; then
     echo "Macht die neue Fassung später Probleme:  bash layerholm/install.sh --rollback  (holt die vorige Fassung zurück)"

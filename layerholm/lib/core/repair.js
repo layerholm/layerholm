@@ -10,6 +10,7 @@
 //   POST repairs/<id>/part           spare part { description, qty, price, shop } → inbound list
 //   DELETE repairs/<id>              delete a case (admin only, only without booked costs)
 import { formatEuro, round2, jsonOr } from '../util/util.js';
+import { withoutEmpty } from '../printers/empty-record.js';
 import { strictNumber } from './input-values.js';
 import { mustExist } from '../http/http-error.js';
 import { multicolorNameNow } from './terms.js';
@@ -215,7 +216,7 @@ export function createRepair({ db, HttpError, send, readBody, today, transaction
   /** Selectable devices: printers and AMS with short purchase receipt info. @returns {object[]} */
   function devices() {
     return [
-      ...db.prepare('SELECT id, name FROM printers ORDER BY id').all().map((p) => ({ kind: 'printer', id: p.id, name: p.name, receipt: receiptShort('printer', p.id) })),
+      ...withoutEmpty(db, db.prepare("SELECT 'printer' AS kind, id, name FROM printers ORDER BY id").all()).map((p) => ({ ...p, receipt: receiptShort('printer', p.id) })),
       ...db.prepare('SELECT id, name FROM ams_units ORDER BY sort, sortkey(name)').all().map((u) => ({ kind: 'ams', id: u.id, name: u.name, receipt: receiptShort('ams', u.id) })),
     ];
   }
@@ -342,7 +343,7 @@ export function createRepair({ db, HttpError, send, readBody, today, transaction
       const parts = parseParts(repair); parts.push({ description, qty, price, shop, incoming_id: incomingId, at: today() });
       db.prepare('UPDATE repairs SET parts = ?, status = ? WHERE id = ?').run(JSON.stringify(parts), repair.status === 'ok' ? 'ok' : 'waiting_part', id);
       const priceText = price ? ` (${formatEuro(price)})` : '';
-      log(id, repair.status === 'ok' ? null : 'waiting_part', `Ersatzteil: ${qty > 1 ? `${qty} × ` : ''}${description}${priceText}, im Zulauf`, user);
+      log(id, repair.status === 'ok' ? null : 'waiting_part', `Ersatzteil: ${qty > 1 ? `${qty} × ` : ''}${description}${priceText}, unterwegs`, user);
       return out(db.prepare('SELECT * FROM repairs WHERE id = ?').get(id));
     });
   }

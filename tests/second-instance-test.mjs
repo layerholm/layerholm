@@ -110,7 +110,7 @@ const gw = tempDir('lh-gw-');
 gatewayRun(gw, {}, '--create-key');
 const running = await gatewayStart(gw);
 const twice = await gatewayEnd(gw, await freePort(), await freePort());
-ok(twice.code === 1 && /Die Gast-Pforte läuft schon mit dem Datenordner/.test(twice.log), `zweite Pforte endet mit 1 (${twice.code}: ${tail(twice.log, 200)})`);
+ok(twice.code === 1 && /Der Gast-Zugang läuft schon mit dem Datenordner/.test(twice.log), `zweite Pforte endet mit 1 (${twice.code}: ${tail(twice.log, 200)})`);
 ok(gatewayRun(gw, {}, '--check-separation').code === 0, '--check-separation neben der laufenden Pforte');
 await running.stop();
 const stranger = http.createServer();

@@ -5,9 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { iconHtml } from './browser-source.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
-const ctx = vm.createContext({ esc: (s) => String(s), feat: () => false, terms: (t) => t, printerRefreshAmsK: Boolean, legacyValue: (_, v) => v,
+const ctx = vm.createContext({ iconHtml, esc: (s) => String(s), feat: () => false, terms: (t) => t, printerRefreshAmsK: Boolean, legacyValue: (_, v) => v,
   jumpLinkHtml: (label) => `<a>${label}</a>`, printerStatusHtml: () => '', lvIsBambu: () => true, byRole: (admin) => admin,
   store: { get: (_, d) => d, set: Boolean }, document: { addEventListener: Boolean } });
 for (const f of ['terms.js', 'printer-drawings.js', 'settings-printer.js', 'ams-graphic.js']) vm.runInContext(fs.readFileSync(path.join(PUBLIC, f), 'utf8'), ctx, { filename: f });

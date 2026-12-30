@@ -45,7 +45,7 @@ test('the rating removes the request to check an unseen print, an own note stays
 test('unseen end: the form preselects no result and does not save without one', () => {
   const toasts = [];
   const form = script('print-form.js', { printerPlatesForPrinter: () => [], localIsoDate: () => '2026-12-20', today: () => '2026-12-26', toast: (m) => toasts.push(m),
-    confirm: () => true, PRINTS_RESULTS: [['good', 'Gut', 'Gut'], ['failed', 'Fehldruck', 'Fehldruck']], pfWishFieldHtml: () => '', pfOpenWishes: [] });
+    confirm: () => true, PRINTS_RESULTS: [['good', 'Gut', 'Gut'], ['failed', 'Fehldruck', 'Fehldruck']], pfWishFieldHtml: () => '', prodaBoxHtml: () => '', pfOpenWishes: [] });
   form.pfPlateOptionsHtml = () => ''; form.pfHotendFieldHtml = () => '';
   const options = { plates: [], hotends: [], chosen: null };
   /** Start values for a job in this state. @param {string} state */
@@ -57,6 +57,37 @@ test('unseen end: the form preselects no result and does not save without one', 
   assert.doesNotMatch(html, /class="on"/);
   assert.match(html, /Ende nicht gesehen/);
   assert.match(html, /id="pf-reason-wrap" hidden/);
+});
+
+test('more grams than the spool holds: the form asks before saving, not for the estimate and not after a reported print', () => {
+  const asked = /** @type {string[]} */ ([]);
+  const form = script('print-form.js', { ROUTES: {}, parseNum: Number, fmtNum: String, stockSpoolTitle: () => 'PLA Rot',
+    /** What is left. @param {any} s */
+    stockRemainingInfo: (s) => (s.remaining_g == null ? null : { g: s.remaining_g }),
+    /** The answer is no. @param {string} text */
+    confirm: (text) => { asked.push(text); return false; } });
+  const spools = [{ id: 1, remaining_g: 314 }, { id: 2, remaining_g: null }];
+  /** May it be saved? @param {any[]} items @param {any} [job] */
+  const goes = (items, job = null) => form.pfEnoughOnSpools({ pf: { items }, job, spools });
+  assert.equal(goes([{ spool_id: '1', grams: '900' }]), false);
+  assert.match(asked[0], /PLA Rot: 900 g eingetragen, noch 314 g drauf/);
+  assert.equal(goes([{ spool_id: 1, grams: 200 }, { spool_id: 1, grams: 200 }]), false, 'the same spool twice counts together');
+  assert.ok(goes([{ spool_id: 1, grams: 340 }]) && goes([{ spool_id: 2, grams: 900 }]) && goes([{ spool_id: 1, grams: 900 }], { id: 5 }));
+  assert.equal(asked.length, 2);
+});
+
+test('used up: the count of spools left leaves out this one, also when the list on the page is older', async () => {
+  const said = /** @type {number[]} */ ([]);
+  /** @type {any} */ const rot = { manufacturer: 'Polymaker', material: 'ABS', color: 'Rot', status: 'opened' };
+  const state = { spools: [{ ...rot, id: 1 }, { ...rot, id: 2 }, { ...rot, id: 3 }] };
+  const ctx = script('remaining-weight.js', { state, stockIsStock: (/** @type {any} */ s) => s.status !== 'empty', formOpenModal: String, feat: () => false,
+    api: async () => [] });
+  Object.assign(ctx, { remainingWireReorder: String, 
+    /** Note the count. @param {any} _s @param {number} left */
+    remainingReorderHtml: (_s, left) => { said.push(left); return ''; } });
+  await ctx.remainingAskReorder({ ...rot, id: 1 });
+  await ctx.remainingAskReorder({ ...rot, id: 2 });
+  assert.deepEqual(said, [2, 1]);
 });
 
 test('evaluation: each percentage stands next to the grams it belongs to, open grams apart', () => {

@@ -8,6 +8,8 @@ import { isConfigured } from '../printers/adapters/index.js';
 import { sleep, errorText, formatGramsText, TZ, lowLimit, onShelf, percentLimited } from '../util/util.js';
 import { multicolorNameNow } from '../core/terms.js';
 import { BOOK_BY_BUTTON, RATE_BY_BUTTON, withoutButtonWording } from '../mail/notify-words.js';
+import { reportedForJob } from '../inventory/job-use.js';
+import { placeWithPrinter } from '../db/slot-place.js';
 
 /** Mention a deviation from the planned print time only from this many minutes */
 const PLAN_DIFF_MIN = 3;
@@ -244,7 +246,7 @@ export function createOrderMessage({ db, getRow, PRINTFILES_DIR, THUMB_DIR, effR
    * @returns {void}
    */
   function addSpoolUsageLine(msg, spool, grams, afterG, units) {
-    const where = spool.ams_unit_id ? `${units.get(spool.ams_unit_id) || multicolorNameNow()}·${spool.ams_slot}` : (spool.location || '');
+    const where = spool.ams_unit_id ? placeWithPrinter(db, spool.ams_unit_id, `${units.get(spool.ams_unit_id) || multicolorNameNow()}·${spool.ams_slot}`) : (spool.location || '');
     const percent = afterG === null ? 0 : Math.round((afterG / (spool.weight_g || DEFAULT_SPOOL_G)) * 100);
     const restPlain = afterG === null ? '' : ` → noch ${formatGramsText(afterG)} (${percent} %)`;
     const restHtml = afterG === null ? '' : ` → noch <b>${formatGramsText(afterG)}</b> (${percent} %)`;
@@ -318,7 +320,7 @@ export function createOrderMessage({ db, getRow, PRINTFILES_DIR, THUMB_DIR, effR
     for (const [spoolId, grams] of perSpool) {
       const spool = getRow('spools', spoolId);
       const rest = effRemaining(spool);
-      const afterG = rest === null ? null : Math.max(0, rest - grams);
+      const afterG = rest === null ? null : Math.max(0, rest + Math.min(grams, reportedForJob(db, job.id, spoolId)) - grams); // reported during this job: off already
       addSpoolUsageLine(msg, spool, grams, afterG, units);
       total += grams;
       if (afterG !== null && afterG <= lowLimit(spool.weight_g, lowG)) warnings.push(lowSpoolWarning(spool));
@@ -448,7 +450,7 @@ export function createOrderMessage({ db, getRow, PRINTFILES_DIR, THUMB_DIR, effR
    */
   async function sendJobDone(jobId, late = false) {
     if (late) due.meteredEnergy(jobId);
-    else await closeJobEnergy(jobId).catch((e) => console.error('Strom des Druckauftrags nicht abgeschlossen:', errorText(e)));
+    else await closeJobEnergy(jobId).catch((e) => console.error('Strom des Drucks nicht abgeschlossen:', errorText(e)));
     if (!late) await waitForJobFile(jobId);
     const assist = getAssist();
     let finished = null, booked = true;

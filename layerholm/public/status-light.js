@@ -9,8 +9,8 @@
  */
 function slightHtml(cfg) {
   const shown = { error: 'rot (Fehler)', printing: 'blau (druckt)', done: 'grün (fertig)', off: 'aus', test: 'weiß (Test)' }[cfg.shown] || 'noch nichts gesendet';
-  return `<form class="card" id="slight-form" data-css="margin-bottom:12px">
-    <h3>💡 Statuslicht (WLED)</h3>
+  return `<form class="card card-pad" id="slight-form" data-css="margin-bottom:12px">
+    <h3>${iconHtml('bulb')} Statuslicht (WLED)</h3>
     <p class="muted small">⚠ Die App sendet Farben an eine Lampe in deinem Heimnetz: rot bei Fehler oder Pause, blau beim Druck, grün wenn ein Druck fertig ist.
       Sie spricht nur Adressen im Heimnetz an. Jeder Wechsel steht im Protokoll. ${TERMS_UNCHECKED}</p>
     <label class="field">Adresse der Lampe <small class="muted">z. B. 192.168.1.50 (Port ${cfg.ports.join(' oder ')})</small>

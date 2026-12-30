@@ -6,13 +6,17 @@
 
 /**
  * Prefill of the dialog.
- * @typedef {{ name?: string, grams?: number, seconds?: number, project_id?: number, material?: string, printer_id?: number }} WhatCostsDefault
- * @typedef {{ parts: { material: number, power: number, wear: number, failed_prints: number, work: number }, sum: number, rounded: number,
- *   text: string, grams: number, seconds: number, euro_per_kg: number, defaults: { watt: number, euro_h: number, source: string } }} WhatCostsResult
+ * @typedef {{ name?: string, grams?: number, seconds?: number, project_id?: number, material?: string, printer_id?: number,
+ *   form?: Record<string, any> }} WhatCostsDefault form = the filled-in cost calculator, its prices and rates count
+ * @typedef {{ parts: { material: number, power: number, wear: number, failed_prints: number, work: number,
+ *   consumables?: number, small_parts?: number }, sum: number, rounded: number,
+ *   text: string, grams: number, seconds: number, euro_per_kg: number, defaults: { watt: number, euro_h: number, source: string }, power_note?: string }} WhatCostsResult
  */
 const WHAT_COSTS_NEW_CALCULATE_MS = 300; // calculate only once typing has paused briefly
-const WHAT_COSTS_PARTS = [['material', 'Material'], ['power', 'Strom'], ['wear', 'Verschleiß des Druckers'], ['failed_prints', 'Fehldrucke'], ['work', 'Arbeitszeit']];
-const WHAT_COSTS_SOURCE = { own: 'Werte des Druckers', model: 'Schätzwerte für das Druckermodell', general: 'allgemeine Schätzwerte' };
+const WHAT_COSTS_PARTS = [['material', 'Material'], ['power', 'Strom'], ['wear', 'Verschleiß des Druckers'],
+  ['consumables', 'Verbrauchsmaterial'], ['small_parts', 'Kleinteile'], ['failed_prints', 'Fehldrucke'], ['work', 'Arbeitszeit']];
+const WHAT_COSTS_SOURCE = { own: 'Werte des Druckers', model: 'Schätzwerte für das Druckermodell', general: 'allgemeine Schätzwerte',
+  calculator: 'Preise und Werte aus „Schnell rechnen“' };
 
 /**
  * Print time from "2:30" (hours:minutes) or "2,5" (hours) in seconds; empty = 0, anything else stays text so that the server refuses it.
@@ -52,7 +56,8 @@ function whatCostsDialogHtml(opt, v) {
       <label class="field">Gewicht (g)<input type="text" inputmode="decimal" name="what_costs_grams" value="${v.grams ? String(v.grams).replace('.', ',') : ''}"></label>
       <label class="field">Druckzeit (h:mm)<input type="text" name="what_costs_time" value="${whatCostsTimeText(v.seconds || 0)}" placeholder="2:30"></label>
       <label class="field">Drucker${sel('what_costs_printer', opt.printers.map((p) => [p.id, p.name]), v.printer_id)}</label>
-      <label class="field">Material${sel('what_costs_material', [['', 'Mittel aus dem Lager'], ...opt.materials.map((m) => [m, m])], v.material)}</label>
+      <label class="field">Material${sel('what_costs_material', [
+        ['', v.form ? 'wie bei „Schnell rechnen“' : 'Mittel aus dem Lager'], ...opt.materials.map((m) => [m, m])], v.material)}</label>
       <label class="field full feat-row">Strom mitrechnen ${grpSwitchHtml('what_costs_power', true)}</label>
       <label class="field full feat-row">Fehldrucke mitrechnen (${String(opt.failure_markup_pct).replace('.', ',')} %) ${grpSwitchHtml('what_costs_failed', true)}</label>
       <label class="field">Arbeitszeit (Minuten, optional)<input type="text" inputmode="numeric" name="what_costs_work" placeholder="aus"></label>
@@ -71,7 +76,7 @@ function whatCostsRequest(v) {
   return { grams: value('what_costs_grams'), seconds: whatCostsSeconds(value('what_costs_time')), printer_id: Number(value('what_costs_printer')) || null,
     material: value('what_costs_material'),
     power: on('what_costs_power'), failed_prints: on('what_costs_failed'), work_min: value('what_costs_work'), rounding: value('what_costs_rounding'), project_id: v.project_id ||
-      null };
+      null, ...(v.form && { form: v.form }) };
 }
 /**
  * Text to share.
@@ -97,12 +102,13 @@ function whatCostsResultHtml(r) {
     <div class="small muted">für ${esc(String(r.grams).replace('.', ','))} g und ${whatCostsTimeText(r.seconds) || '0:00'} h Druckzeit</div>
     <details data-css="text-align:left;margin-top:6px"><summary class="small">Aufschlüsselung</summary>${rows}
       <div class="item"><span class="grow">genau</span><b>${fmtEur(r.sum)}</b></div>
+      ${r.power_note ? `<p class="muted small">${esc(r.power_note)}</p>` : ''}
       <p class="muted small">${fmtEur(r.euro_per_kg)}/kg · ${esc(WHAT_COSTS_SOURCE[
         r.defaults.source]
         || '')}</p></details>
     <label class="toggle-line small" data-css="margin-top:6px"><input type="checkbox" id="what-costs-with"> Aufschlüsselung mitschicken</label>
-    <div class="btn-row" data-css="justify-content:center;margin-top:8px"><button type="button" class="btn primary" id="what-costs-share">📤 Teilen</button>
-      <button type="button" class="btn" id="what-costs-copy">📋 Text kopieren</button></div>`;
+    <div class="btn-row" data-css="justify-content:center;margin-top:8px"><button type="button" class="btn primary" id="what-costs-share">${iconHtml('upload')} Teilen</button>
+      <button type="button" class="btn" id="what-costs-copy">${iconHtml('copy')} Text kopieren</button></div>`;
 }
 /**
  * Share via the device's share menu, otherwise copy.
@@ -166,4 +172,4 @@ async function whatCostsDialog(v = {}) {
  * @param {string} attrs additional attributes (e.g. a project data attribute)
  * @returns {string} HTML
  */
-const whatCostsButtonHtml = (attrs) => (feat('what_costs') ? `<button type="button" class="btn sm" ${attrs}>💬 Was kostet das?</button>` : '');
+const whatCostsButtonHtml = (attrs) => (feat('what_costs') ? `<button type="button" class="btn sm" ${attrs}>${iconHtml('calculator')} Was kostet das?</button>` : '');

@@ -142,8 +142,8 @@ test('bt11-3: Start der neuen Pforte scheitert: App UND Pforte gehen gemeinsam a
   const r = run(u, 'gateway_healthy() { return 1; }; gateway_setup; echo "NICHT ERREICHT"');
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.ok(!r.stdout.includes('NICHT ERREICHT'), 'das Skript endet an der Stelle');
-  assert.match(r.stdout, /WARNUNG: Die Gast-Pforte läuft nach/);
-  assert.match(r.stdout, /App und Pforte gehen gemeinsam/);
+  assert.match(r.stdout, /WARNUNG: Der Gast-Zugang läuft nach/);
+  assert.match(r.stdout, /App und Gast-Zugang gehen gemeinsam/);
   assert.ok(fs.existsSync(path.join(u.app, 'gateway', 'PREVIOUS_DIR.txt')) && !fs.existsSync(path.join(u.app, 'gateway', 'NEW.txt')), 'vorige Pforte liegt wieder da');
   assert.equal(read(path.join(u.app, 'lib', 'app.js')), 'alte-app', 'auch die App ist wieder die vorige');
   assert.ok(fs.existsSync(path.join(`${u.app}.failed`, 'lib', 'app.js')), 'verworfene Fassung zur Fehlersuche');
@@ -156,7 +156,7 @@ test('bt11-3: ohne vorige Pforte (erste Einrichtung) bleibt nur die Pforte aus, 
   fs.writeFileSync(path.join(u.pdir, 'gateway.env'), 'GATEWAY_ENABLED=1\n');
   const r = run(u, 'gateway_healthy() { return 1; }; gateway_setup; echo "WEITER=$GATEWAY_ROLLED_BACK"');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /keine vorige Pforte/);
+  assert.match(r.stdout, /keinen vorigen Gast-Zugang/);
   assert.match(r.stdout, /WEITER=1/);
 });
 
@@ -246,7 +246,8 @@ test('gateway-https.sh: setzt Proxy-Werte und Caddy-Block, zweiter Lauf ändert 
   assert.match(first[0], /^GATEWAY_HOST=127\.0\.0\.1$/m);
   assert.match(first[0], /^GATEWAY_ENABLED=1$/m, 'fremde Zeilen bleiben');
   assert.match(first[1], /reverse_proxy 127\.0\.0\.1:3100 \{\s+header_up X-Forwarded-For \{remote_host\}\s+\}/, 'Caddy überschreibt X-Forwarded-For');
-  assert.notEqual(runHttps('a;b.de').status, 0);
+  const other = runHttps('new.example.de'); // the Caddyfile keeps the first address, so this is no success
+  assert.deepEqual([other.status, read(caddy), /Fertig\./.test(other.stdout), runHttps('a;b.de').status === 0], [1, first[1], false, false]);
 });
 
 test('gateway-https.sh: ein vorhandener Caddy-Block ohne header_up bleibt unverändert, das Skript warnt (Gegenprobe: mit header_up keine Warnung)', SKIP, () => {
@@ -326,9 +327,9 @@ test('bt11-9: --rollback prüft die Pforte; lehnt sie ihre Datenbank ab (neueres
   const r = run(u, 'gateway_healthy() { return 1; }; restore_previous 3000', {}, 'journalctl() { echo "pforte.db hat Schema 6, Bitte die Pforte aktualisieren"; }');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(read(path.join(u.app, 'server.js')), 'previous');
-  assert.match(r.stdout, /WARNUNG: Die Gast-Pforte läuft nach dem Rückweg nicht/);
+  assert.match(r.stdout, /WARNUNG: Der Gast-Zugang läuft nach dem Rückweg nicht/);
   assert.match(r.stdout, /neueres Schema/);
-  assert.match(r.stdout, /Pforte neu aufbauen/);
+  assert.match(r.stdout, /Gast-Zugang neu aufbauen/);
 });
 
 /**

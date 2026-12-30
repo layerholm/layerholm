@@ -17,7 +17,7 @@ const pcamStates = new Map();
 /** Remaining lock in whole seconds. @param {PcamState} s @returns {number} */
 const pcamLeft = (s) => Math.max(0, Math.ceil((s.until - performance.now()) / PCAM_MS_PER_S));
 /** Text of the button. @param {PcamState|undefined} s @returns {string} */
-const pcamLabel = (s) => (s && s.running ? '📷 Hole Bild …' : s && pcamLeft(s) ? `📷 Neues Bild in ${pcamLeft(s)} s` : '📷 Kamerabild');
+const pcamLabel = (s) => (s && s.running ? 'Hole Bild …' : s && pcamLeft(s) ? `Neues Bild in ${pcamLeft(s)} s` : 'Kamerabild');
 /** Place of the image in the drawing (x, y, width, height): inside of the printer, by kind of drawing (printer-drawings.js, gfx.js). */
 const PCAM_SPOTS = { h2: [52, 90, 196, 232], h3: [36, 118, 228, 214], open: [46, 44, 208, 244], xl: [44, 40, 212, 250], voron: [34, 34, 232, 240] };
 /** Closed printers: the door starts lower when the screen is at the top. */
@@ -62,11 +62,12 @@ function pcamInDrawing(svg, l) {
  */
 function pcamInnerHtml(pid) {
   const s = pcamStates.get(pid);
-  const large = s && s.src ? `<button type="button" class="btn sm" data-prcam-big="${pid}">🔍 Groß ansehen</button>` : '';
+  const large = s && s.src ? `<button type="button" class="btn sm" data-prcam-big="${pid}">${iconHtml('search')} Groß ansehen</button>` : '';
   const text = !s ? '' : s.running ? '<div class="small muted">Das kann bis zu einer Minute dauern.</div>'
     : s.error ? `<div class="small bad-txt">${esc(s.error)}</div>`
       : `<div class="small muted">Kamerabild von ${esc(s.stamp)} Uhr. Nach einer Minute kommt die Zeichnung zurück.</div>`;
-  return `<div class="btn-row"><button type="button" class="btn sm" data-prcam="${pid}"${s ? ' disabled' : ''}>${pcamLabel(s)}</button>${large}</div>${text}`;
+  return `<div class="btn-row"><button type="button" class="btn sm" data-prcam="${pid}"${s ? ' disabled' : ''}>${iconHtml('camera')} <span>${pcamLabel(s)}</span></button>${
+    large}</div>${text}`;
 }
 /**
  * Area with the camera button for the printer page; empty for printers whose camera is live video only (they have their own button).
@@ -100,7 +101,7 @@ function pcamLarge(pid) {
 /** Every second: count down on the button; at the end remove image and lock. @param {number} pid @param {PcamState} s @returns {void} */
 function pcamTick(pid, s) {
   if (pcamLeft(s)) {
-    $$(`[data-prcam="${pid}"]`).forEach((b) => { b.textContent = pcamLabel(s); });
+    $$(`[data-prcam="${pid}"]`).forEach((b) => { b.innerHTML = `${iconHtml('camera')} <span>${esc(pcamLabel(s))}</span>`; });
     return;
   }
   clearInterval(s.timer);

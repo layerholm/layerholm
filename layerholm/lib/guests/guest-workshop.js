@@ -5,7 +5,8 @@
 // wish → entries (planned_prints.wish_id), wish → library model (model_from_wish).
 // Prints without a project are not touched
 // (no safe link, a print of the same name may belong to the workshop). Free text of the workshop that mentions the name mid-sentence stays
-// untouched: only whole lines and fields are replaced, never parts of a sentence (f3d3-01). Entry point: wishesRemove(db, places, wishes, names) → count.
+// untouched: only whole lines and fields are replaced, never parts of a sentence (f3d3-01); the steps of the job slips are the exception.
+// Entry point: wishesRemove(db, places, wishes, names) → count.
 import fs from 'node:fs';
 import path from 'node:path';
 import { colorLine } from './wish-guest.js';
@@ -14,13 +15,16 @@ import { wishFilesRemove } from './wish-files.js';
 import { historyDelete } from './wish-history.js';
 import { tableExists } from '../util/util.js';
 import { shareCopiesPlan } from './share-copy.js';
+import { solveSlips } from '../billing/job-slip-tables.js';
+import { projectTextsClean } from '../db/project-texts.js';
+import { namedParts, withoutNames } from '../util/name-parts.js';
 
 /** Name of a project that came from a wish, after the wish was deleted */
 export const NEUTRAL_PROJECT = 'Projekt aus gelöschtem Wunsch';
 /** Name of a print in the print archive that came from a deleted wish */
 export const NEUTRAL_PRINT = 'Druck aus gelöschtem Wunsch';
 /** Name of a finished queue entry that belonged to a deleted wish */
-export const NEUTRAL_ENTRY = 'Druckauftrag aus gelöschtem Wunsch';
+export const NEUTRAL_ENTRY = 'Druck aus gelöschtem Wunsch';
 
 /**
  * Where the workshop stores files (all optional: if a place is missing, nothing is deleted there).
@@ -206,18 +210,34 @@ function archiveDelete(db, places, file, own) {
 }
 
 /**
+ * Camera images kept because a video failed (lib/camera/timelapse.js, folders `kept-<job>-…`): they show the model too.
+ * @param {import('../core/types.js').Db} db
+ * @param {string|undefined} dir timelapse folder
+ * @param {number} printId
+ * @returns {void}
+ */
+function keptImagesDelete(db, dir, printId) {
+  if (!dir || !tableExists(db, 'printer_jobs') || !fs.existsSync(dir)) return;
+  const prefixes = db.prepare('SELECT id FROM printer_jobs WHERE print_id = ?').all(printId).map((j) => `kept-${Number(j.id)}-`);
+  for (const folder of fs.readdirSync(dir).filter((f) => prefixes.some((p) => f.startsWith(p)))) {
+    fs.rmSync(path.join(dir, folder), { recursive: true, force: true });
+  }
+}
+
+/**
  * Delete everything that shows the guest's model: thumbnail, photo of the printer camera, timelapse video and the copy of the printed file.
  * @param {import('../core/types.js').Db} db
  * @param {Places} places
  * @param {Array<Record<string, any>>} prints rows of the prints being detached or removed from the trash
  * @returns {void}
  */
-function printFilesDelete(db, places, prints) {
+export function printFilesDelete(db, places, prints) {
   const own = prints.map((p) => Number(p.id));
   for (const p of prints) {
     mediaDelete(db, places.thumbDir, 'thumb', p.thumb, own);
     mediaDelete(db, places.dataDir && path.join(places.dataDir, 'photos'), 'photo', p.photo, own);
     mediaDelete(db, places.dataDir && path.join(places.dataDir, 'timelapse'), 'timelapse', p.timelapse, own);
+    keptImagesDelete(db, places.dataDir && path.join(places.dataDir, 'timelapse'), Number(p.id));
     archiveDelete(db, places, p.file_name, own);
   }
 }
@@ -414,6 +434,22 @@ function gatewayTracesSolve(db, wishes) {
 }
 
 /**
+ * The workshop's texts beside the wishes' projects: a person or note that is only the guest's name goes; steps of the job slips are handled
+ * like those of an anonymized customer (the name inside them is replaced).
+ * @param {import('../core/types.js').Db} db
+ * @param {TraceRecord} trace
+ * @returns {void}
+ */
+function workbenchTextsSolve(db, trace) {
+  projectTextsClean(db, trace.projects, (column, value) => {
+    if (column === 'person') return isName(value, trace) ? null : value;
+    return noteCleaned(value, trace);
+  });
+  const parts = trace.plainNames.flatMap(namedParts);
+  solveSlips(db, trace.projects, (step) => withoutNames(step, parts, DELETED_NAME));
+}
+
+/**
  * Remove a guest's wishes with everything belonging to them (see the head of the file). Belongs in a transaction of the app.
  * @param {import('../core/types.js').Db} db
  * @param {Places} places
@@ -431,6 +467,7 @@ export function wishesRemove(db, places, wishes, names) {
   entriesSolve(db, places, trace);
   for (const id of trace.models) modelDelete(db, places, id);
   trashSolve(db, trace);
+  workbenchTextsSolve(db, trace);
   shareCopiesRemove();
   for (const w of wishes) {
     wishFilesRemove(places.dataDir, w.id);

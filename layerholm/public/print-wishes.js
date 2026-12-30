@@ -68,7 +68,7 @@ const wishLinkOk = (link) => /^https?:\/\//i.test(String(link || ''));
  * @returns {string} HTML
  */
 const wishLinkHtml = (link) => (wishLinkOk(link)
-  ? `<a class="btn sm" href="${esc(String(link))}" target="_blank" rel="noopener noreferrer">🔗 Link öffnen</a>` : '');
+  ? `<a class="btn sm" href="${esc(String(link))}" target="_blank" rel="noopener noreferrer">${iconHtml('link')} Link öffnen</a>` : '');
 
 /**
  * Upload a file to a request (lands in quarantine and gets scanned).
@@ -292,7 +292,7 @@ async function wishDialog(model = null, after = null) {
   let options = { materials: [], purposes: [] };
   try { options = await api('GET', 'wishes/options'); } catch { /* then without the material choice from stock */ }
   await wishForGuestPrepare(options, model);
-  formOpenModal({ title: '🙋 Druckwunsch', submitLabel: 'Wunsch abschicken', body: wishBodyHtml(model, options), onSubmit: (d) => wishSubmit(d, model, after) });
+  formOpenModal({ title: 'Druckwunsch', submitLabel: 'Wunsch eintragen', body: wishBodyHtml(model, options), onSubmit: (d) => wishSubmit(d, model, after) });
   wishWireMaterial(options);
   wishWireGuest();
 }
@@ -310,14 +310,14 @@ const WISH_FILE_STATE = { checking: ['⏳', 'wird geprüft', 'var(--accent)'], c
  * @returns {string} HTML
  */
 function wishFileButtonsHtml(w) {
-  const toLibrary = w.model_id ? '' : `<button type="button" class="btn sm" data-wlib="${w.id}">🧊 In die Bibliothek</button>`;
+  const toLibrary = w.model_id ? '' : `<button type="button" class="btn sm" data-wlib="${w.id}">${iconHtml('library')} In die Bibliothek</button>`;
   if (legacyValue('wishFileState', w.file_state) !== 'clean') {
     // not scanned successfully: rescan first; view/download only explicitly (confirmation, gets logged)
     return `<div class="btn-row" data-css="margin-top:4px"><button type="button" class="btn sm" data-wscan="${w.id}">↻ Neu prüfen</button>` +
-      `${isAdmin() ? `<button type="button" class="btn sm" data-wanyway="${w.id}">⚠ Trotzdem öffnen …</button>${toLibrary}` : ''}</div>`;
+      `${isAdmin() ? `<button type="button" class="btn sm" data-wanyway="${w.id}">${iconHtml('alert')} Trotzdem öffnen …</button>${toLibrary}` : ''}</div>`;
   }
-  return `<div class="btn-row" data-css="margin-top:4px"><button type="button" class="btn sm" data-wview="${w.id}">👁 Ansehen</button>` +
-    `<a class="btn sm" href="/api/wishes/${w.id}/file">⬇ Datei</a>${toLibrary}</div>`;
+  return `<div class="btn-row" data-css="margin-top:4px"><button type="button" class="btn sm" data-wview="${w.id}">Ansehen</button>` +
+    `<a class="btn sm" href="/api/wishes/${w.id}/file">${iconHtml('download')} Datei</a>${toLibrary}</div>`;
 }
 
 /**
@@ -331,7 +331,7 @@ const wishFileLine = (w, admin) => {
   const [icon, text, color] = WISH_FILE_STATE[legacyValue('wishFileState', w.file_state)] || ['?', w.file_state, 'var(--muted)'];
   const usable = !['checking', 'found'].includes(legacyValue('wishFileState', w.file_state));
   const note = w.file_note && admin ? `<br><span class="muted">${esc(w.file_note)}</span>` : '';
-  return `<div class="line2">📎 ${esc(w.file_name)} · ${fmtBytes(w.file_size || 0)} · <b data-css="color:${cssCol(color)}">${icon} ${text}</b>${note}</div>
+  return `<div class="line2">${iconHtml('clip')} ${esc(w.file_name)} · ${fmtBytes(w.file_size || 0)} · <b data-css="color:${cssCol(color)}">${icon} ${text}</b>${note}</div>
     ${admin && usable ? wishFileButtonsHtml(w) : ''}`;
 };
 
@@ -343,8 +343,9 @@ const wishFileLine = (w, admin) => {
  */
 async function wishPreview(w, anyway = false) {
   const q = anyway ? '?anyway=1' : '';
-  formOpenModal({ title: `📎 ${w.file_name}`, submitLabel: 'Schließen',
-    body: (anyway ? `<p class="small warn-txt">Nicht erfolgreich auf Viren geprüft. <a href="/api/wishes/${w.id}/file?anyway=1">⬇ Datei trotzdem laden</a></p>` : '') +
+  formOpenModal({ title: w.file_name, submitLabel: 'Schließen',
+    body: (anyway ? `<p class="small warn-txt">Nicht erfolgreich auf Viren geprüft. <a href="/api/wishes/${w.id}/file?anyway=1">${
+      iconHtml('download')} Datei trotzdem laden</a></p>` : '') +
       '<img id="wp-img" alt="" data-css="max-width:100%;display:none;border-radius:8px"><canvas class="lib-view" id="wp-cv" width="800" height="800" ' +
       'data-css="width:100%;aspect-ratio:1;background:var(--card2,#8881);border-radius:10px"></canvas><div class="small muted" id="wp-info" ' +
         'data-css="text-align:center">3D-Ansicht lädt …</div>', onSubmit() {} });
@@ -380,7 +381,7 @@ function wishThumbHtml(w) {
   if (photo) return photo;
   return w.model && w.model.thumb
     ? `<img src="/api/library/${w.model.id}/thumb" alt="" data-css="width:52px;height:52px;object-fit:contain;border-radius:6px">`
-    : '<span class="wish-emoji" aria-hidden="true" data-css="font-size:1.8rem">🙋</span>';
+    : '<span class="wish-emoji" aria-hidden="true" data-css="font-size:1.8rem">' + iconHtml('wishes') + '</span>';
 }
 
 /**
@@ -396,12 +397,11 @@ function wishAdminButtonsHtml(w) {
   // "Seen": no longer counts in the red number, the request stays open and "Changed"
   const markAt = `data-wseen="${w.id}" data-mark="${w.seen_mark}"`;
   if (!w.seen && (w.status === 'changed' || w.guest_hint === 'late')) statusButtons += `<button type="button" class="btn sm" ${markAt}>✓ Gesehen</button>`;
+  if (wmNothingPrinted(w)) statusButtons += `<button type="button" class="btn sm primary" data-wplan="${w.id}" ${at}>Neu einplanen</button>` +
+    `<button type="button" class="btn sm" ${at} data-wst="${w.id}" data-s="rejected">Ablehnen</button>`;
   if (w.status === 'accepted') statusButtons += `<button type="button" class="btn sm primary" ${at} data-wst="${w.id}" data-s="printed">Gedruckt</button>`;
   if (w.status === 'printed') statusButtons += `<button type="button" class="btn sm" ${at} data-wst="${w.id}" data-s="collected">Abgeholt</button>`;
-  const explanation = !wishViewer() && WISH_OPEN.includes(w.status) && feat('projects') && !w.project_id
-    ? '<div class="small muted" data-css="margin-top:6px"><b>Annehmen</b> legt einen Merkposten in die Warteschlange, ein Projekt kannst du später anlegen. '
-      + '<b>Als Projekt annehmen</b> legt ein Projekt mit Fortschritt und Tafel an, ohne Merkposten in der Warteschlange.</div>' : '';
-  const notes = `${explanation}${wishLeftoverHtml(w)}${pickupHtml(w)}`;
+  const notes = `${wishLeftoverHtml(w)}${pickupHtml(w)}`;
   return `${notes}<div class="btn-row wish-buttons" data-css="margin-top:6px">${statusButtons}${wmButtonHtml(w)}${inviteWishButtonsHtml(w)}` +
     `<button type="button" class="icon-btn" data-wdel="${w.id}" ${at} aria-label="Löschen">${ICON.trash}</button></div>`;
 }
@@ -428,7 +428,7 @@ const wishTime = (iso) => { const d = new Date(iso); return Number.isNaN(d.getTi
 function wishMessageHtml(m, w) {
   const change = m.kind === 'change', question = m.kind === 'question';
   const cls = `wish-message${m.sender === 'guest' ? ' gast' : ''}${m.unread ? ' neu' : ''}${change ? ' aenderung' : ''}`;
-  const kind = `${change ? '✏ Geändert · ' : ''}${question ? 'Frage · ' : ''}`;
+  const kind = `${change ? 'Geändert · ' : ''}${question ? 'Frage · ' : ''}`;
   const head = `${m.unread ? '<span class="wish-new">neu</span> ' : ''}${kind}<b>${esc(m.name)}</b> · ${esc(wishTime(m.created_at))}`;
   return `<div class="${cls}"><span class="small muted">${head}</span><div>${esc(m.text)}</div>${wishImagesHtml(w, m.id)}</div>`;
 }
@@ -480,7 +480,7 @@ function wishHistoryVisible(w) {
 /** Name under which a deleted guest stays in requests (like the deleted-guest name in lib/gateway/gateway-guest-delete.js) */
 const WISH_DELETED_NAME = 'gelöschter Gast';
 /** Note on the request card of a deleted guest (instead of the message field) */
-const WISH_GUEST_REMOVE_TEXT = 'Der Gast ist gelöscht. Zu diesem Wunsch kannst du nichts mehr schreiben, und es geht nichts mehr an die Pforte.';
+const WISH_GUEST_REMOVE_TEXT = 'Der Gast ist gelöscht. Zu diesem Wunsch kannst du nichts mehr schreiben, und es geht nichts mehr an den Gast-Zugang.';
 /**
  * Does the request belong to a deleted guest? Then no account is attached any more: messages and changes reach nobody, the gateway gets nothing.
  * @param {WbWish} w
@@ -495,9 +495,9 @@ const wishGuestRemove = (w) => w.user_id == null && w.user_name === WISH_DELETED
 const wishGuestHintHtml = (w) => {
   if (!w.guest_hint || wishGuestRemove(w)) return ''; // a deleted guest no longer replies
   const name = esc(w.user_name || 'Gast');
-  if (w.guest_hint === 'late') return ` <span class="pill">⏱ ${name} wollte etwas ändern: zu spät, es gilt deine Fassung</span>`;
+  if (w.guest_hint === 'late') return ` <span class="pill">${iconHtml('clock')} ${name} wollte etwas ändern: zu spät, es gilt deine Fassung</span>`;
   if (w.guest_hint === 'withdrawn') return ` <span class="pill">✖ ${name} hat zurückgezogen</span>`;
-  const parts = [w.guest_hint !== 'changed' ? `↩ ${name} hat geantwortet` : '', w.guest_hint !== 'answer' ? `✏ von ${name} geändert` : ''];
+  const parts = [w.guest_hint !== 'changed' ? `${name} hat geantwortet` : '', w.guest_hint !== 'answer' ? `von ${name} geändert` : ''];
   return ` <span class="pill">${parts.filter(Boolean).join(' · ')}</span>`;
 };
 
@@ -512,7 +512,7 @@ function wishNewMark(w) {
   return n > 1 ? `${n} neu` : 'Neu';
 }
 /** The guest's proposal; other roles than the admin read who confirms it. @param {WbWish} w @returns {string} HTML */
-const wishProposalHtml = (w) => ` <span class="pill">📅 ${esc(w.user_name || 'Gast')} schlägt einen Termin vor${
+const wishProposalHtml = (w) => ` <span class="pill">${iconHtml('calendar')} ${esc(w.user_name || 'Gast')} schlägt einen Termin vor${
   me?.role === 'admin' ? '' : ' · ein Admin bestätigt ihn'}</span>`;
 /**
  * Header of a request card for expanding and collapsing: title, status, "New", message count and – collapsed – the latest one on a line.
@@ -524,7 +524,7 @@ const wishProposalHtml = (w) => ` <span class="pill">📅 ${esc(w.user_name || '
 function wishHeadHtml(w, isOpen, admin) {
   const entries = w.messages || [], last = entries[entries.length - 1];
   const fresh = w.unread_messages ? ` <span class="wish-new">${wishNewMark(w)}</span>` : '';
-  const number = entries.length ? ` <span class="small muted">💬 ${entries.length}</span>` : '';
+  const number = entries.length ? ` <span class="small muted">${iconHtml('chat')} ${entries.length}</span>` : '';
   const short = !isOpen && last ? `<span class="wish-last small muted">${esc(last.name)}: ${esc(last.text)}</span>` : '';
   const hints = admin ? wishGuestHintHtml(w) + (wishProposed(w) ? wishProposalHtml(w) : '') : '';
   return `<button type="button" class="wish-head" data-wexpand="${w.id}" aria-expanded="${isOpen}"><span class="wish-arrow" aria-hidden="true">${isOpen ? '▾' : '▸'
@@ -548,7 +548,8 @@ function wishColorSuggestionHtml(w) {
   const v = w.color_suggestion;
   if (!v || v.in_stock) return '';
   const entries = v.suggestions.map((x) => `${dot('', 'sm', x.hex)} ${esc(x.maker)} ${esc(x.material)} „${esc(x.name)}“ <span class="muted">${esc(x.hex)}</span>`).join(' · ');
-  return `<div class="line2">🎨 Diese Farbe ist nicht im Lager${entries ? `. Am nächsten dran: ${entries}` : ' (die Farbliste der Hersteller ist noch nicht geladen)'}</div>`;
+  return `<div class="line2">${iconHtml('colors')} Diese Farbe ist nicht im Lager${entries ? `. Am nächsten dran: ${entries}` :
+    ' (die Farbliste der Hersteller ist noch nicht geladen)'}</div>`;
 }
 /**
  * More colors of a multicolor print (guest wish, lib/guests/wish-guest.js furtherColors): „ + Rot ● + #3366ff ●“.
@@ -562,7 +563,7 @@ const wishMoreColorsHtml = (w) => (w.more_colors || []).map((m) => ` + ${m.color
  * @param {WbWish} w
  * @returns {string} HTML (empty without prints)
  */
-const wishCostsHtml = (w) => (w.costs && w.costs.prints ? `<div class="line2">💶 Bisher gekostet: <b>${fmtEur(w.costs.amount)}</b>
+const wishCostsHtml = (w) => (w.costs && w.costs.prints ? `<div class="line2">${iconHtml('costs')} Bisher gekostet: <b>${fmtEur(w.costs.amount)}</b>
   <span class="muted small">(${w.costs.prints} ${w.costs.prints === 1 ? 'Druck' : 'Drucke'} im Projekt)</span></div>` : '');
 /**
  * Content of a request card: collapsed only the header, expanded everything.
@@ -573,11 +574,10 @@ const wishCostsHtml = (w) => (w.costs && w.costs.prints ? `<div class="line2">�
 const wishCardInnerHtml = (w, admin) => {
   if (!wishIsOpen(w)) return `<span class="grow" data-css="min-width:0">${wishHeadHtml(w, false, admin)}</span>`;
   const author = admin && !wishViewer() ? `von <b>${esc(w.user_name || '?')}</b>${w.link_id ? ' (alter Wunsch-Link)' : ''} · ` : '';
-  const details = `${w.purpose_text ? ` · Wofür: ${esc(w.purpose_text)}` : ''} · ${w.material ? esc(w.material) : 'Material: bitte beraten'}${w.color ? ` · ${esc(w.color)}` : ''}${
-    w.color_hex ? ` ${dot('', 'sm', w.color_hex)} <span class="muted small">${esc(w.color_hex)}</span>` : ''}${wishMoreColorsHtml(w)}`;
+  const details = `${w.purpose_text ? ` · Wofür: ${esc(w.purpose_text)}` : ''}${wishMaterialHtml(w)}`;
   const due = w.state?.due_date ? ` · Fertig bis ${fmtDate(w.state.due_date)}` : '';
-  const state = w.state ? `<div class="line2">📁 Stand: <b>${esc(w.state.text)}</b>${due}</div>${w.state.reprint_open ? WISH_REPRINT_HINT : ''}` : '';
-  const link = w.link ? `<div class="line2">${wishLinkOk(w.link) ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">🔗 Link öffnen</a>`
+  const state = w.state ? `<div class="line2">${iconHtml('projects')} Stand: <b>${esc(w.state.text)}</b>${due}</div>${w.state.reprint_open ? WISH_REPRINT_HINT : ''}` : '';
+  const link = w.link ? `<div class="line2">${wishLinkOk(w.link) ? `<a href="${esc(w.link)}" target="_blank" rel="noopener noreferrer">${iconHtml('link')} Link öffnen</a>`
     : esc(w.link)}</div>` : '';
   return `${wishThumbHtml(w)}<span class="grow" data-css="min-width:0">${wishHeadHtml(w, true, admin)}
     <div class="line2">${author}${fmtDate(w.created_at.slice(0, 10))}${details}</div>
@@ -600,7 +600,7 @@ const wishCardInnerHtml = (w, admin) => {
 function wishAppointmentHtml(w, admin) {
   if (!feat('wish_dates') || (!w.wanted_by && !w.done_by && !(admin && w.status === 'accepted'))) return '';
   const confirmed = w.wanted_by && w.done_by ? (w.done_by === w.wanted_by ? ' (übernommen)' : ` (geplant: ${fmtDate(w.done_by)})`) : '';
-  const wishRow = w.wanted_by ? `<div class="line2">📅 Wunschtermin: <b>${fmtDate(w.wanted_by)}</b>${confirmed}</div>` : '';
+  const wishRow = w.wanted_by ? `<div class="line2">${iconHtml('calendar')} Wunschtermin: <b>${fmtDate(w.wanted_by)}</b>${confirmed}</div>` : '';
   const buttonEl = admin && w.status === 'accepted'
     ? `<div class="line2">Fertig bis: <b>${w.done_by ? fmtDate(w.done_by) : 'noch offen'}</b> <button type="button" class="btn sm" data-wdate="${w.id}">${
       w.done_by ? 'Ändern' : 'Termin eintragen'}</button></div>` : '';
@@ -885,6 +885,13 @@ function wishReadReport(list) {
 
 /** The cards on the page count as read, open and finished ones alike: a finished one with a new message counts in the red number too. */
 const wishShownReport = (/** @type {WbWish[]} */ items) => wishReadReport(items.filter((w) => $(`#wish-card-${w.id}`)));
+/** What the two ways of accepting do: once above the cards, only while a card offers both. @param {WbWish[]} open @returns {string} HTML */
+function wishAcceptHelpHtml(open) {
+  if (wishViewer() || !feat('projects') || !open.some((w) => WISH_OPEN.includes(w.status) && !w.project_id)) return '';
+  return '<div class="small muted" data-css="margin:0 2px 8px"><b>Annehmen</b> legt einen Merkposten (Eintrag ohne Druckdatei) in die Warteschlange, '
+    + 'ein Projekt kannst du später anlegen. '
+    + '<b>Als Projekt annehmen</b> legt ein Projekt mit Fortschritt und Tafel an, ohne Merkposten in der Warteschlange.</div>';
+}
 /**
  * Admin page: open requests, below them collapsed the finished ones.
  * @param {WbWish[]} open
@@ -901,9 +908,9 @@ function wishWishesPageHtml(open, done) {
   const where = me?.role === 'admin' ? ', sichtbar unter <a href="#guests">Gäste</a>' : '';
   const enter = wishViewer() ? '' : '<button type="button" class="btn primary" id="w-new">＋ Wunsch eintragen</button>';
   return '<div data-css="margin-bottom:10px">' + enter + `
-    <div class="small muted" data-css="margin-top:4px">Gäste schicken Wünsche über die Pforte${where}.
+    <div class="small muted" data-css="margin-top:4px">Gäste schicken Wünsche über den Gast-Zugang${where}.
       ${wishViewer() ? '' : 'Du kannst auch selbst welche eintragen.'} <a href="#help?q=druckwünsche">Mehr in der Hilfe</a></div></div>
-    <div class="section-title"><span>Offen</span><span>${open.length}</span></div><div class="card" id="w-open">${openCards}</div>
+    <div class="section-title"><span>Offen</span><span>${open.length}</span></div>${wishAcceptHelpHtml(open)}<div class="card" id="w-open">${openCards}</div>
     ${doneCards}`;
 }
 
@@ -1078,7 +1085,8 @@ async function renderWishes() {
   const data = await calibLoadPage(() => api('GET', 'wishes'));
   if (!data) return;
   const deep = pagesKeepScroll();
-  view.innerHTML = '<div id="w-hint" class="wish-hint" role="status" aria-live="polite" hidden></div><div id="w-list"></div>';
+  view.innerHTML = '<div id="w-hint" class="wish-hint" role="status" aria-live="polite" hidden></div><div data-uncollected-box></div><div id="w-list"></div>';
+  void uncollectedMount($('[data-uncollected-box]', view));
   wishListDraw(data.items, deep);
   wishPage.readPending = false;
   wishShownReport(data.items);

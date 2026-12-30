@@ -404,9 +404,10 @@ const DEFAULT_SLIM_MAX_BYTES = 8 * 1024 * 1024;
 /**
  * Collect comment lines from a text G-code stream (piece by piece, without holding the whole file in memory).
  * @param {number} [maxBytes] keep at most this many characters
+ * @param {(line: string) => void} [onLine] sees every line, also the moves that are not kept
  * @returns {{ push: (chunk: Buffer|string) => void, end: () => string }}
  */
-export function createSlimmer(maxBytes = DEFAULT_SLIM_MAX_BYTES) {
+export function createSlimmer(maxBytes = DEFAULT_SLIM_MAX_BYTES, onLine = () => {}) {
   let rest = '', size = 0;
   const keep = [];
   /**
@@ -415,6 +416,7 @@ export function createSlimmer(maxBytes = DEFAULT_SLIM_MAX_BYTES) {
    * @returns {void}
    */
   const take = (line) => {
+    onLine(line);
     const trimmed = line.trimStart();
     if (!trimmed.startsWith(';') || size >= maxBytes) return;
     keep.push(trimmed);

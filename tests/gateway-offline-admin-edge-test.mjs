@@ -71,7 +71,7 @@ async function queueAndTakeBack(page, { buttons, rowText, click }) {
   // ---- queue a block, take it back before it goes out ----
   await click('lock', anna.id);
   ok(await page.waitFor("document.querySelector('.guest-admin-waiting')"), 'the queued block is visible');
-  ok((await rowText('Anna')).includes('Die App holt sie nach, sobald die Pforte erreichbar ist'), 'with the note that it is sent later');
+  ok((await rowText('Anna')).includes('Die App holt sie nach, sobald der Gast-Zugang erreichbar ist'), 'with the note that it is sent later');
   ok(JSON.stringify(await buttons('Anna')) === JSON.stringify(['Freigeben', 'Löschen']), 'a block that never went out can be taken back');
   await click('release', anna.id);
   ok(await page.waitFor("!document.querySelector('.guest-admin-waiting')"), 'taken back: the note is gone');
@@ -106,7 +106,7 @@ async function keptWhileWaiting(page, { open }) {
   ok(await page.inPage("!!document.querySelector('#guest-admin-access-yes')"), 'the question stays while the app waits for the gateway');
   gateway = await start(data, ports);
   ok(gateway.running && await connected(true), 'the gateway answers again');
-  ok(await page.waitFor("document.querySelector('#guest-admin-situation')?.textContent.includes('Pforte verbunden')", 15000), 'the state of the connection follows');
+  ok(await page.waitFor("document.querySelector('#guest-admin-situation')?.textContent.includes('Gast-Zugang verbunden')", 15000), 'the state of the connection follows');
   ok(await page.inPage("!!document.querySelector('#guest-admin-access-yes') && !!document.querySelector('#guest-admin-offline')"), 'and nothing else is redrawn');
   await page.inPage(`document.querySelector('#guest-admin-access-no').click();
     document.querySelector('input[name="guest-admin-access"][value="off"]').click(); document.activeElement.blur()`);

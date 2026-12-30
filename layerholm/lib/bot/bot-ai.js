@@ -83,7 +83,9 @@ export function createBotAi({ data, getKi: getAi, sorts, cmdPrinter, featureOn }
   /** Stock per variety as text lines. @returns {string[]} */
   function stockLines() {
     return sorts('').map(({ name, list }) => {
-      const states = list.map((s) => `${s.status}${data.rest(s) !== null && s.status !== 'new' ? ` ${Math.round(data.rest(s))}g` : ''}${s.location ? ` @${s.location}` : ''}`);
+      /** Fill level of a spool that is not new. @param {any} s */
+      const rest = (s) => (data.rest(s) !== null && s.status !== 'new' ? ` ${Math.round(data.rest(s))}g` : '');
+      const states = list.map((s) => `${s.status}${rest(s)}${s.location ? ` @${data.place_of ? data.place_of(s) : s.location}` : ''}`);
       return `- ${name}: ${list.length} (${states.join('; ')})`;
     });
   }

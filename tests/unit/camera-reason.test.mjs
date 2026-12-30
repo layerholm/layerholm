@@ -231,7 +231,7 @@ test('Gegenprobe zum falschen Code: richtiger Code gibt keinen Anmeldefehler', a
   await d.shut();
 });
 
-const STATUS_CASES = [['404 Not Found', 'no_path', /kennt den Kamera-Stream nicht \(Status 404\)/],
+const STATUS_CASES = [['404 Not Found', 'no_path', /kennt den Kamera-Stream nicht \(Status 404\).*P1S nutzen Port 6000/],
   ['453 Not Enough Bandwidth', 'busy', /keine freie Kamera-Sitzung \(Status 453\)/],
   ['500 Internal Server Error', 'printer_error', /Fehler bei der Kamera \(Status 500\)/], ['503 Service Unavailable', 'busy', /\(Status 503\)/],
   ['461 Unsupported Transport', 'status', /\(Status 461 bei DESCRIBE\)/]];

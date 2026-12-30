@@ -26,6 +26,8 @@ import { certificateFolderSet, certificateReporterSet } from './lib/printers/pri
 import { createTrash } from './lib/db/trash.js';
 import { backupMonths } from './lib/core/retention.js';
 import { createAuth, brakeAddressOf } from './lib/auth/auth.js';
+import { REVOKE_KEYS_FLAG, apiKeysKeptNote, apiKeysRevoke } from './lib/auth/reset-keys.js';
+import { oneLineFor } from './lib/util/log.js';
 import { announceAfterReset, createSetupCode } from './lib/auth/setup-code.js';
 import { ENCRYPTION_OFF_FLAG, ENCRYPTION_OFF_HELP, encryptionOffRun, startAbortKeyText } from './lib/auth/encryption-off.js';
 import { KeyUnusableError } from './lib/auth/encryption.js';
@@ -68,11 +70,14 @@ import { createStatic } from './lib/http/static.js';
 import { createPublicPages } from './lib/http/public-pages.js';
 import { createRequestSecurity, apiParts } from './lib/http/request-security.js';
 import { createApiChain, createRequestHandler } from './lib/http/request-chain.js';
-import { createHttpServer, attachUpgrade, installProcessGuards, openPort, startHttps } from './lib/http/server-start.js';
+import { createHttpServer, attachUpgrade, installProcessGuards, openPort } from './lib/http/server-start.js';
+import { httpsLogger } from './lib/http/https-state.js';
+import { startHttps } from './lib/http/https-server.js';
 import { createInternalApi } from './lib/http/internal-api.js';
-import { environment } from './lib/core/environment.js';
+import { REPO_URL } from './lib/core/project-contact.js'; // project page of "Fehler melden" (report a bug) and the update check
 import { databasePath } from './lib/db/database-name.js';
 import { multicolorSource } from './lib/core/terms.js';
+import { activePrinters } from './lib/printers/empty-record.js';
 import { printerType } from './lib/printers/printer-types.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -80,18 +85,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the system zone, otherwise e.g. `Heute` (today) in the bot or the month for the costs would be wrong between 0 and 2 o'clock. Until the database is open,
 // the zone from the environment applies; afterwards zoneStart (below) with the setting from the database.
 setTimeZone(TZ);
-/** Start of all API addresses; what follows are the parts (area/action/ID) */
-const API_PREFIX = '/api/';
-// Project page for `Fehler melden` (report a bug) (GitHub): from package.json `repository`, overridable with LAYERHOLM_REPO
-const REPO_URL = (() => {
-  const env = environment('REPO');
-  if (env && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(env)) return env;
-  try {
-    const r = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).repository;
-    const u = String((r && r.url) || r || '').replace(/^git\+/, '').replace(/\.git$/, '');
-    return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(u) ? u : null;
-  } catch { return null; }
-})();
 // Kind of installation (only rough, for error reports): Windows, Docker, Home Assistant or Linux
 const PLATFORM = process.platform === 'win32' ? 'Windows' : fs.existsSync('/.dockerenv') ? (process.env.SUPERVISOR_TOKEN ? 'Home Assistant' : 'Docker') : 'Linux';
 // Version: VERSION file, else Git, else the content of the program (lib/core/version.js)
@@ -109,7 +102,7 @@ function cliFlag(flag) {
 startFolder(DATA_DIR);
 // Only one server per data folder, taken before anything is renamed, converted or cleared away. The maintenance commands stay usable next to
 // the running app (Docker: `docker exec ... --reset-password`); they end before the clean-up steps of the modules.
-if (!['--reset-2fa', '--reset-password', ENCRYPTION_OFF_FLAG].some(cliFlag)) lockOrExit(DATA_DIR, { name: 'Layerholm' });
+if (!['--reset-2fa', '--reset-password', REVOKE_KEYS_FLAG, ENCRYPTION_OFF_FLAG].some(cliFlag)) lockOrExit(DATA_DIR, { name: 'Layerholm' });
 const renamedNow = dataFoldersMigrate(DATA_DIR); // rename old German folder and file names in the data folder (lib/core/data-names.js, R32)
 /** The start ends here: what it has just renamed goes back, otherwise the previous version would not find its folders. @returns {void} */
 const renamedBack = () => { dataFoldersBack(DATA_DIR, { only: Object.keys(renamedNow).filter((name) => /moved|linked/.test(renamedNow[name])) }); };
@@ -292,9 +285,11 @@ if (cliFlag('--reset-2fa')) {
 if (cliFlag('--reset-password')) {
   auth.reset();
   console.log('Alle Benutzerkonten gelöscht. Beim nächsten Aufruf der App neues Admin-Konto anlegen.');
+  console.log(cliFlag(REVOKE_KEYS_FLAG) ? apiKeysRevoke(db) : apiKeysKeptNote(db) || 'Es gibt keine API-Schlüssel.');
   announceAfterReset(setupCode);
   process.exit(0);
 }
+if (cliFlag(REVOKE_KEYS_FLAG)) { console.log(apiKeysRevoke(db)); process.exit(0); }
 // Deletions that survive restoring a backup (lib/db/delete-list.js, audit run 5 BT-2/K5-1); core is needed only
 // when applying, by then it exists
 // protocol: the deletion log is created further down (gatewayDelete), so it is read only at call time
@@ -327,8 +322,9 @@ const guestAccountRemove = (/** @type {number} */ id, /** @type {string} */ name
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   walEmpty.later();
 };
-/** Message to the console and the event log. */
-const gatewayLog = (/** @type {string} */ m) => { console.log(m); try { core.logEvent('warn', 'Gast-Pforte', m); } catch { /* log itself broken */ } };
+const gatewayLine = oneLineFor((level, area, text) => core.logEvent(level, area, text), 'Gast-Zugang');
+/** A warning of the gateway: once in console and log. */
+const gatewayLog = (/** @type {string} */ m) => gatewayLine('warn', m);
 // Deletion flow (M7, lib/gateway/gateway-deletion-flow.js): first gateway, then app, then deletion list; if the gateway fails, the command stays in the queue
 const gatewayDelete = createGatewayDeletionFlow({ db, gateway: () => gatewayRun, featOn, getSettings: gatewaySettings, guestRemove: guestAccountRemove,
   rememberList: (/** @type {number} */ id, /** @type {string} */ name) => deleteList.rememberGuest(id, name), log: gatewayLog });
@@ -344,7 +340,7 @@ const gatewayGuests = createGatewayGuests({ db, HttpError, send, readBody, featO
  * @returns {void}
  */
 function appGuestsReport(text) {
-  gatewayLog(`Gast-Pforte: ${text}`);
+  gatewayLog(`Gast-Zugang: ${text}`);
   quietReport(core.notify, 'guest_deleted', 'app-guests-removed', { title: '👥 Alte App-Gäste entfernt', formerly: 'wish', hash: '#guests', text });
 }
 
@@ -372,13 +368,12 @@ const gatewayWishes = createGatewayWishes({ db, gateway: () => gatewayRun, dataD
   imagesOn: () => featOn('guest_gateway_photos'), datesOn: () => featOn('wish_dates'), multicolorOn: () => featOn('wish_multicolor'),
   /** Notice to the owner without names and content, via the channels of the wishes. */
   notify: (kind, id) => gatewayReport(kind, (addendum) => { const fresh = kind === 'new', m = fresh
-    ? { title: '🙋 Neuer Druckwunsch', hash: '#wishes', text: 'Neuer Druckwunsch über die Gast-Pforte. Einzelheiten in der App' }
+    ? { title: '🙋 Neuer Druckwunsch', hash: '#wishes', text: 'Neuer Druckwunsch über den Gast-Zugang. Einzelheiten in der App' }
     : { ...wishGuestMessage(kind), hash: '#wishes' };
   quietReport(core.notify, 'wish', fresh ? `wish:${id}` : null, { ...m, text: `${m.text}${addendumText(addendum)}` }); }),
-  /** Message to the console and the event log. */
-  log: (m) => { console.log(m); try { core.logEvent('warn', 'Gast-Pforte', m); } catch { /* log itself broken */ } },
+  log: gatewayLog,
   /** A sent state, without names: level info (j11-2). */
-  info: (m) => { console.log(m); try { core.logEvent('info', 'Gast-Pforte', m); } catch { /* log itself broken */ } } });
+  info: (m) => gatewayLine('info', m) });
 const gatewayInfo = createGatewayInfo({ db, gateway: () => gatewayRun, featOn, log: gatewayLog, months: () => Number(gatewaySettings().backup_months) });
 // The gateway never allows more than the app: compare its live state with the app's list (first pickup, new database, after an outage, every five minutes)
 const gatewayCheck = createStateCheck({ db, gateway: () => gatewayRun, featOn, getSettings: gatewaySettings, deleteList, remove: gatewayDelete, turn: guestTurn,
@@ -400,8 +395,8 @@ const gatewayCatalog = createGatewayCatalog({ db, HttpError, send, readBody, fea
  */
 function gatewayReport(kind, report, log) {
   const r = reportThrottle(kind);
-  if (log) gatewayLog(`Gast-Pforte: ${log}`);
-  if (r.firstDropped) gatewayLog(`Gast-Pforte: Meldungen der Art „${kind}“ kommen zu schnell. Weitere werden zusammengefasst`);
+  if (log) gatewayLog(`Gast-Zugang: ${log}`);
+  if (r.firstDropped) gatewayLog(`Gast-Zugang: Meldungen der Art „${kind}“ kommen zu schnell. Weitere werden zusammengefasst`);
   if (r.permitted) report(r.followUp);
 }
 // Files of the guest gateway (M4, feature `guest_gateway_files`, lib/gateway/gateway-files.js): fetch, check, scan, report the result
@@ -413,8 +408,7 @@ const gatewayFiles = createGatewayFiles({ db, gateway: () => gatewayRun, filesOn
   reportVirus: (signature) => gatewayReport('virus', (addendum) => quietReport(core.notify, 'gateway_security', null,
     { title: '⚠ Virus in einem Gast-Upload', formerly: 'wish', hash: '#wishes', urgent: true,
       text: virusText(addendum) }), `Virus in einem Gast-Upload: ${signature || 'ohne Namen'}`),
-  /** Message to the console and the event log. */
-  log: (m) => { console.log(m); try { core.logEvent('warn', 'Gast-Pforte', m); } catch { /* log itself broken */ } } });
+  log: gatewayLog });
 // Printer certificate differs or list damaged: event log and notice (lib/printers/printer-certificate.js)
 certificateReporterSet((text) => {
   core.logEvent('warn', 'Sicherheit', text);
@@ -453,7 +447,7 @@ const { handlePurchaseRoutes } = createGoodsReceiptRoutes({
 // Suggestions, version, news, evaluation and backup download (/api/suggest|version|changelog|stats|backup; lib/core/info-routes.js)
 const { handleInfoRoutes } = createInfoRoutes({ db, core, APP_DIR: __dirname, send, VERSION, PLATFORM, REPO_URL, SHARE_DIR });
 // Routes of the generic CRUD, the trash, the bulk change and the shop groups (lib/db/tables-routes.js)
-const { handleTrash, handleSpoolBulk, handleSpoolUndo, rejectBlockedDeletes, handleShopGroup, handleTable } = createTablesRoutes({
+const { handleTrash, handleSpoolBulk, handleSpoolUndo, handleLocationOrder, rejectBlockedDeletes, handleShopGroup, handleTable } = createTablesRoutes({
   trash, send, readBody, transaction, updateRecord, db, getRow, stripProjectForViewer, createRecord, fetchCore: () => core,
 });
 
@@ -477,7 +471,7 @@ const { sendPublicPages, sendLegalText } = createPublicPages({ core, serveStatic
 const security = createRequestSecurity({ auth, db, password: PASSWORD });
 const { handleApiRequest, internalReject, distributeToRights } = createApiChain({ core, auth, ai, migration, demo, gatewayRebuild, gatewayGuests,
   gatewayPickup, gatewayCatalog, uiSetting, handleTrash, handleSpoolBulk, handleSpoolUndo, rejectBlockedDeletes, handleShopGroup, handleTable, handlePurchaseRoutes,
-  handleIncoming, handleInfoRoutes });
+  handleIncoming, handleInfoRoutes, handleLocationOrder });
 const { internalApi } = createInternalApi({ apiParts, reject: internalReject, forward: distributeToRights });
 const { handleRequest } = createRequestHandler({ core, mcp, security, handleApiRequest, sendPublicPages, sendLegalText, serveStatic });
 
@@ -502,7 +496,7 @@ function gatewayConnected() { return Boolean(gatewayRun?.status().connected); }
 async function gatewayRefresh(ref) {
   if (!gatewayConnected()) return;
   try { await gatewayWishes.event({ kind: 'refresh', ref, extId: null, rev: null, messageId: null }); } catch (e) {
-    gatewayLog(`Gast-Pforte: Wunsch ${ref} vor einer Entscheidung nicht neu geholt (${e instanceof Error ? e.message : e})`);
+    gatewayLog(`Gast-Zugang: Wunsch ${ref} vor einer Entscheidung nicht neu geholt (${e instanceof Error ? e.message : e})`);
   }
 }
 /** Deleter for self-deletions from the gateway (set when the guest gateway starts) */
@@ -541,7 +535,7 @@ function gatewaySettings() {
 
 // Name of the multicolor unit (AMS, CFS or neutral) for server messages: from the set-up printers and the setting multicolor_name
 multicolorSource(() => {
-  const models = db.prepare('SELECT model, iface FROM printers WHERE active = 1').all().map((p) => String(p.model || printerType(p.iface)?.defaultModel || 'H2C'));
+  const models = activePrinters(db).map((p) => String(p.model || printerType(p.iface)?.defaultModel || 'H2C'));
   const z = db.prepare('SELECT value FROM settings WHERE key = ?').get('multicolor_name');
   let choice = z ? z.value : 'auto';
   try { choice = JSON.parse(String(choice)); } catch { /* Rohtext */ }
@@ -568,29 +562,26 @@ try {
     files: { event: gatewayFiles.event, afterPass: gatewayFiles.afterPass },
     afterPass: gatewayToPass,
     /** A new or restored database of the gateway: compare it at once, and rebuild if the switch is on. */
-    newDatabase: (info) => { gatewayCheck.due(); gatewayRebuild.newDatabase(info); },
+    newDatabase: (info) => { gatewayCheck.due(info); gatewayRebuild.newDatabase(info); },
     // Security notices (data breach): counter, self-test, check value of the program files; notice kind `pforte_sicherheit`
     security: createSecurityReporter({ notify: core.notify, storage: alertStorage(db),
       /** Message to the event log (a broken log does not stop the connection). */
-      event: (level, text) => { try { core.logEvent(level, 'Gast-Pforte', text); } catch { /* log itself broken */ } } }),
-    /** Message to the event log (a broken log does not stop the connection). */
-    event: (/** @type {'info'|'warn'} */ level, /** @type {string} */ text) => { try { core.logEvent(level, 'Gast-Pforte', text); } catch { /* log itself broken */ } } });
+      event: (level, text) => { try { core.logEvent(level, 'Gast-Zugang', text); } catch { /* log itself broken */ } } }),
+    /** Silent: the event writes the console line itself. */ log: () => {}, event: gatewayLine });
 } catch (e) {
-  console.error('Gast-Pforte nicht gestartet:', e.message);
-  try { core.logEvent('warn', 'Gast-Pforte', `Nicht gestartet: ${e.message}`); } catch { /* log itself broken */ }
+  gatewayLine('warn', `Gast-Zugang: Nicht gestartet: ${e.message}`);
 }
 
 // Alarm if the gateway does not answer for more than 10 minutes (bt11-4, Q21); notice kind `pforte`, can be switched off in the notifications
 startOutageAlarm({ status: () => (gatewayRun ? gatewayRun.status() : null), featOn: () => featOn('guest_gateway'), notify: core.notify,
   /** Message to the event log (a broken log does not stop the alarm). */
-  event: (level, text) => { try { core.logEvent(level, 'Gast-Pforte', text); } catch { /* log itself broken */ } } });
+  event: (level, text) => { try { core.logEvent(level, 'Gast-Zugang', text); } catch { /* log itself broken */ } } });
 
 // Create the setup code and name it in the log (only as long as there is no account), before the port opens
 setupCode.announce();
-// Open the port (lib/http/server-start.js) and, if set up, its own HTTPS
-// Who may call the app (lib/http/listen-scope.js): in the home network or only this machine; applies from this start
+// Open the port and, if set up, its own HTTPS (lib/http/https-server.js). Who may call the app (listen-scope.js): home network or only this machine
 bindResetApply(db, DATA_DIR); // the setup chose the scope on purpose: its choice replaces the one stored in the app
 const BIND = bindPlan({ stored: bindStored(db) });
 bindRunning(BIND);
 openPort({ server, core, port: PORT, hosts: BIND.hosts, version: VERSION, dbFile: DB_FILE, dataDir: DATA_DIR });
-startHttps({ server, host: BIND.hosts[0] });
+startHttps({ server, host: BIND.hosts[0], log: httpsLogger(db, core.logEvent), event: core.logEvent, db, dataDir: DATA_DIR });

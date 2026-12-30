@@ -56,7 +56,7 @@ What is here: the Python part for order emails, package building and distributio
 
 ### Signing a release (update helper)
 
-The update helper (`layerholm/helper/update-helper.sh`) installs only packages signed with a key whose public part is in the
+The update helper (Linux: `layerholm/helper/update-helper.sh`, Windows: `tools/windows/update-helper/`) installs only files signed with a key whose public part is in the
 installed `release-signers`. Without a key line in the package the helper refuses everything and the app offers only the command;
 `build-packages.mjs` says so loudly. With `LAYERHOLM_RELEASE` set it stops instead: a release without a key would leave the
 button update dead in every installation. To build such a package on purpose: `node tools/build-packages.mjs --without-key`.
@@ -65,13 +65,17 @@ button update dead in every installation. To build such a package on purpose: `n
   asks for a password, a key without one is deleted again. Keep the private key offline with a copy in a second place. Commit the
   changed `layerholm/helper/release-signers`, it holds only the public key.
 - **For every release:** set `LAYERHOLM_RELEASE`, run `build-packages.mjs`, then
-  `node tools/release-sign.mjs --key <private key> --release v2026.12.24`. Upload `layerholm.tar.gz`,
-  `layerholm-release.txt` and `layerholm-release.txt.sig` to the release. A package that is rebuilt after signing has to be signed
-  again.
+  `node tools/release-sign.mjs --key <private key> --release v2026.12.24`. `Layerholm-Setup.exe` of the same version has to lie next to the
+  package; one call signs both and asks for the password once (`--without-setup` signs the package alone, then Windows offers no update on
+  a click). Upload `layerholm.tar.gz`, `Layerholm-Setup.exe`, `layerholm-release.txt`, `layerholm-setup.txt` and the two `.sig` files to the
+  release. A file that is rebuilt after signing has to be signed again.
 - **Format:** `layerholm-release.txt` has the lines `layerholm-release 1`, `release=…`, `sha256=…`, `size=…`; the signature is
   `ssh-keygen -Y sign` with the namespace `layerholm-release`. It needs OpenSSH 8.1 or newer (added in 8.1, see
   openssh.org/txt/release-8.1). Debian 12 and Raspberry Pi OS (bookworm) ship 9.2, Ubuntu 22.04 ships 8.9 (package pages, read on
   2026-12-23).
+- **Windows setup:** `layerholm-setup.txt` has the same four lines, the first is `layerholm-setup 1`, so neither file can stand in for the other.
+  The helper checks the signature with Node itself (`release-signature.mjs`), because Windows may lack `ssh-keygen`. It also compares the product
+  version of the setup with the release name (`VersionText` in `layerholm.iss`).
 - **Changing the key:** `release-key.mjs <folder> --add` keeps the old line and adds the new one. Release that package signed with the
   OLD key, so installed helpers learn the new one. Later releases are signed with the new key; remove the old line when you stop
   supporting direct updates from before the change.
@@ -84,7 +88,7 @@ button update dead in every installation. To build such a package on purpose: `n
 
 ### Update and rollback (`install.sh`, Windows setup)
 
-For users the procedure is in `layerholm/INSTALLATION.md` (chapter Update). Here is the knowledge for whoever changes the script:
+For users the procedure is in `layerholm/INSTALLATION.md` (per way, „Aktualisieren“ and „Zurück zur vorigen Fassung“), details in `layerholm/OPERATION.md`. Here is the knowledge for whoever changes the script:
 
 - **Folders next to `/opt/layerholm`:** `.new` (the unpacked new version before the swap), `.old` (the current one during the swap),
   `.previous` (the version before the last successful update, target of `--rollback`), `.failed` (the most recently discarded new version,

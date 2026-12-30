@@ -27,7 +27,7 @@ const written = () => [...CODE.matchAll(/(?:setSettingValue\(|setting(?:Raw)?Set
 /** Never sent to a browser, whoever asks (they have their own routes). */
 const NEVER = list('ADMIN_PARTS');
 /** Built for the admin's own page, reaches nobody else. */
-const ADMIN_ONLY = ['guest_data'];
+const ADMIN_ONLY = ['guest_data', 'unreadable_settings'];
 /** The name under which a key leaves the server. @param {string} key @returns {string} */
 const outward = (key) => (SECRET_KEY.test(key) && !key.endsWith('_set') ? `${key}_set` : key);
 /** Is the key assigned? @param {string} key @returns {boolean} */

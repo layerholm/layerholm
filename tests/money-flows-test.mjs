@@ -122,7 +122,8 @@ function checkAmounts(w, doc, rate, slack) {
 async function record(w, doc) {
   const full = await api(w, 'GET', `invoices/${doc.id}`);
   w.docs.set(doc.id, { snapshot: frozen(full), no: doc.no });
-  return { id: doc.id, no: doc.no, type: doc.type, total: cents(doc.total), net: cents(doc.net), tax: cents(doc.tax), date: doc.date, prepaid: !!full.paid_on };
+  return { id: doc.id, no: doc.no, type: doc.type, total: cents(doc.total), net: cents(doc.net), tax: cents(doc.tax), date: doc.date,
+    prepaid: !!full.paid_on, part: cents(full.prepaid || 0) };
 }
 
 /** Tax set-up of one sequence: small business, tax-free abroad or a rate. @param {any} w @returns {Promise<any>} */
@@ -165,6 +166,7 @@ async function issue(w, tax, project) {
   const l = { inv, rate: tax.rate, corrections: [], cancelled: false, keepFees: false, pays: [], dunnings: [], retained, kind: tax.customer,
     test: w.test, project: project.id };
   if (project.early) await earlyPayment(w, l);
+  await takeOver(w, l);
   w.ledgers.push(l);
   return l;
 }
@@ -173,6 +175,29 @@ async function earlyPayment(w, l) {
   const [p] = (await api(w, 'GET', `invoices/${l.inv.id}`)).payments;
   if (!p) { fail(w, `${l.inv.no}: no payment for the project marked paid`); return; }
   l.pays.push({ id: p.id, date: p.date, amount: cents(p.amount), doc: l.inv.id, reversedOf: null, at: 0 });
+}
+
+/** Money kept on cancelled invoices of the project moves to the new one: refunded there and paid here, dated today. @param {any} w @param {any} l */
+async function takeOver(w, l) {
+  const moves = [];
+  let rest = l.inv.total;
+  for (const old of w.ledgers.filter((x) => x.project === l.project && x.cancelled)) {
+    const s = stateOf(old, today(w)), kept = s.paid - s.refunded - (old.keepFees ? sumOf(old.dunnings, 'fee') : 0);
+    const amount = Math.min(kept, rest);
+    if (amount <= 0) continue;
+    rest -= amount;
+    moves.push({ old, amount, back: old.corrections.find((c) => c.type === 'cancellation') });
+  }
+  const moved = sumOf(moves, 'amount');
+  if (!l.inv.prepaid) eq(w, l.inv.part, moved, `${l.inv.no}: money named as received`);
+  if (!moves.length) return;
+  const booked = (await api(w, 'GET', `invoices/${l.inv.id}`)).payments;
+  eq(w, booked.map((p) => cents(p.amount)).join(), moves.map((m) => m.amount).join(), `${l.inv.no}: money taken over`);
+  moves.forEach((m, i) => {
+    const entry = { date: today(w), amount: m.amount, reversedOf: null, at: 0 };
+    l.pays.push({ ...entry, id: booked[i]?.id ?? 0, doc: l.inv.id });
+    m.old.pays.push({ ...entry, id: 0, doc: m.back.id });
+  });
 }
 
 // ---------- Actions ----------
@@ -332,7 +357,7 @@ const xmlCents = (xml, tag) => cents(new RegExp(`<${tag}(?: [^>]*)?>([^<]+)<`).e
 async function checkXml(w, doc) {
   const ubl = await api(w, 'GET', `invoices/${doc.id}/xml`);
   if (doc.prepaid) near(w, xmlCents(ubl, 'cbc:PrepaidAmount'), doc.total, `${doc.no}: XRechnung PrepaidAmount`);
-  const due = doc.prepaid ? 0 : doc.total;
+  const due = doc.prepaid ? 0 : doc.total - (doc.part || 0);
   for (const [tag, want] of [['cbc:PayableAmount', due], ['cbc:TaxAmount', doc.tax], ['cbc:TaxExclusiveAmount', doc.net], ['cbc:TaxInclusiveAmount', doc.total]]) {
     near(w, xmlCents(ubl, tag), want, `${doc.no}: XRechnung ${tag}`);
   }
@@ -470,7 +495,7 @@ async function checkPhase(w) {
   if (!w.test) await checkCsv(w, all);
   if (!w.test) await checkCustomers(w, all);
   if (!w.test) await checkYearList(w, all);
-  else eq(w, (await incomeRows(w)).filter((r) => r.kind !== 'Auftrag').length, 0, 'annual list during the test: income rows of documents');
+  else eq(w, (await incomeRows(w)).filter((r) => r.kind !== 'Projekt').length, 0, 'annual list during the test: income rows of documents');
   checkNumbers(w, all);
 }
 

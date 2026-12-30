@@ -67,7 +67,8 @@ function shoppingListShopItemInfoHtml(it) {
     stockSortInfo(it))}">${it.in_stock}</span>${it.notes
     ? ` · ${esc(it.notes)}` : ''}</div>` : (it.notes ? `<div class="line2">${esc(it.notes)}</div>` : '');
   const lowest = it.effective_price != null && it.hist_low != null && it.effective_price <= it.hist_low + PRICE_EPSILON && it.hist_high > it.hist_low;
-  const history = it.hist_days >= 2 ? `<div class="line2 small"><button type="button" class="link-btn" data-shist="${it.id}">📈 90 Tage: ${it.hist_low === it.hist_high ? fmtEur(
+  const history = it.hist_days >= 2 ? `<div class="line2 small"><button type="button" class="link-btn" data-shist="${it.id}">${iconHtml('trend')} 90 Tage: ${
+    it.hist_low === it.hist_high ? fmtEur(
     it.hist_low) : `${fmtEur(it.hist_low)} – ${fmtEur(it.hist_high)}`}${lowest ? ' · <b class="ok-txt">Tiefstpreis</b>' : ''} ›</button></div>` : '';
   const target = it.target_price != null ? `<div class="line2 small ${it.target_hit ? 'ok-txt' : 'muted'}">Wunschpreis ${fmtEur(it.target_price)}${it.target_hit
     ? ' ✓ erreicht' : ''}</div>` : '';
@@ -197,9 +198,9 @@ function shoppingListShopGroupTotalHtml(its, ctx) {
 function shoppingListShopGroupButtonsHtml(g, its, wishTab) {
   return `<div class="btn-row sg-btns">
         <button type="button" class="btn small" data-gadd="${g.id}">+ Teil</button>
-        <button type="button" class="btn small" data-gpaste="${g.id}">🔗 Links einfügen</button>
+        <button type="button" class="btn small" data-gpaste="${g.id}">${iconHtml('link')} Links einfügen</button>
         ${its.length && (wishTab || feat('wishlist')) ? `<button type="button" class="btn small" data-gmove="${g.id}">${wishTab
-          ? '🛒 Alles auf den Einkaufszettel' : '☆ Alles auf den Wunschzettel'}</button>` : ''}
+          ? iconHtml('purchase') + ' Alles auf den Einkaufszettel' : iconHtml('wishes') + ' Alles auf den Wunschzettel'}</button>` : ''}
         <button type="button" class="btn small" data-gedit="${g.id}">${ICON.edit} Projekt</button>
         <button type="button" class="btn small danger" data-gdel="${g.id}">${ICON.trash} Löschen</button>
       </div>`;
@@ -219,7 +220,7 @@ function shoppingListShopGroupCardHtml(g, ctx) {
   return `<div class="card shop-group" data-group="${g.id}">
       <div class="sg-head">
         <button type="button" class="sg-toggle" data-gtoggle="${g.id}" aria-expanded="${open}">
-          <span class="sg-arrow">${open ? '▾' : '▸'}</span> 📁 <b>${esc(g.name)}</b>
+          <span class="sg-arrow">${open ? '▾' : '▸'}</span> ${iconHtml('projects')} <b>${esc(g.name)}</b>
           <span class="muted small">${its.length} ${its.length === 1 ? 'Teil' : 'Teile'}${noPrice ? ` · ${noPrice} ohne Preis` : ''}</span>
         </button>
         ${shoppingListShopGroupTotalHtml(its, ctx)}
@@ -284,7 +285,7 @@ function shoppingListShopTotalsHtml(ctx) {
           ? '<span class="ok-txt">versandfrei</span>' : `Versand ${r.known ? '' : '~'}${fmtEur(r.s)}`}${r.missing != null && r.missing > 0 ? ` <span class="muted">(noch ${fmtEur(
             r.missing)} bis versandfrei)</span>` : ''}</div>`).join('')}</div>` : ''}
         ${shoppingListShopMissingPriceHtml(items, 'Posten')}
-        <button class="btn primary block" id="s-to-receipt" data-route="goods-receipt" data-css="margin-top:10px">Alles in den Wareneingang übernehmen</button>
+        <button class="btn primary block" id="s-to-receipt" data-route="goods-receipt" data-css="margin-top:10px">Alles zum Einbuchen übernehmen</button>
         <div class="muted small" data-css="margin-top:6px">Beim Buchen streicht Layerholm alles Eingebuchte vom Zettel.</div>
       </div>`;
 }
@@ -301,12 +302,12 @@ function shoppingListPageHtml(ctx) {
     <div class="btn-row" data-css="margin-bottom:10px">
       <button class="btn" id="s-add-spool">+ Filament</button>
       <button class="btn" id="s-add-other">+ Zubehör / Sonstiges</button>
-      <button class="btn" id="s-add-group">📁 + Projekt</button>
-      ${wishTab ? '' : '<button class="btn" id="s-suggest">💡 Bestellvorschlag</button>'}
-      ${hasUrls ? '<button class="btn" id="s-check-all">↻ Preise prüfen</button><button class="btn" id="s-ship">🚚 Versandkosten</button>' : ''}
+      <button class="btn" id="s-add-group">${iconHtml('projects')} + Projekt</button>
+      ${wishTab ? '' : '<button class="btn" id="s-suggest">' + iconHtml('bulb') + ' Bestellvorschlag</button>'}
+      ${hasUrls ? '<button class="btn" id="s-check-all">↻ Preise prüfen</button><button class="btn" id="s-ship">' + iconHtml('truck') + ' Versandkosten</button>' : ''}
     </div>
     ${wishTab ? `<p class="muted small" data-css="margin:0 2px 8px">Dinge für irgendwann. Layerholm prüft die Preise weiter; mit Wunschpreis bekommst du einen Hinweis,
-      sobald es günstig ist. Mit 🛒 kommt ein Eintrag auf den Einkaufszettel.</p>` : ''}
+      sobald es günstig ist. Mit ${iconHtml('purchase')} kommt ein Eintrag auf den Einkaufszettel.</p>` : ''}
     ${items.length ? `<div class="legend small muted">Preis-Ampel: <span class="amp-green">●</span> ≤ zuletzt bezahlt · <span class="amp-yellow">●</span>` +
       ` bis zum letzten Listenpreis · <span class="amp-red">●</span> teurer</div>` : ''}
     ${items.length || ctx.shownGroups.length ? '' : shoppingListShopEmptyHtml(wishTab)}
@@ -530,8 +531,8 @@ function shoppingListShoppingToReceipt(all) {
   const draftIsEmpty = goodsReceiptDraft.items.length === 1 && !first.material && !first.manufacturer && !first.description && !first.name;
   if (lines.length) goodsReceiptDraft.items = draftIsEmpty ? lines : [...goodsReceiptDraft.items, ...lines];
   goodsReceiptSaveDraft();
-  const added = `${lines.length} Posten in den Wareneingang übernommen${skipped ? ` · ${skipped} schon dort` : ''}`;
-  toast(lines.length ? added : 'Schon alles im Wareneingang');
+  const added = `${lines.length} Posten zum Einbuchen übernommen${skipped ? ` · ${skipped} schon dort` : ''}`;
+  toast(lines.length ? added : 'Alles steht schon zum Einbuchen da');
   location.hash = '#goods-receipt';
 }
 /** Wire up the buttons of the individual entries and of the total. @param {AppPurchaseCtx} ctx @returns {void} */
@@ -572,7 +573,7 @@ function shoppingListWirePage(ctx) {
   shoppingListWireTotals(ctx);
 }
 /** Page „Einkaufszettel“ or „Wunschzettel“ (purchaseUi.tab). @returns {Promise<void>} */
-async function renderPurchase() {
+async function renderPurchase(qs) {
   const [all, groups] = await Promise.all([api('GET', 'shopping'), api('GET', 'shop_groups')]);
   purchaseShopGroups = groups;
   const ctx = shoppingListContext(all, groups);
@@ -588,6 +589,15 @@ async function renderPurchase() {
   // the rows before anything that lays the page out: a redraw further down would else jump to the top
   pagesDrawRows({ box: view, lists: ctx.lists, row: (it) => shoppingListShopItemHtml(it, ctx), wire: (scope) => shoppingListWireItems(ctx, scope) }, deep);
   shoppingListWirePage(ctx);
+  // link from „Wartet auf dich“ (#purchase?suggest=…): the order proposal with this type marked
+  if (qs?.get('suggest')) void shoppingListSuggestSpot(qs.get('suggest'));
+}
+/** Open the order proposal and highlight one filament type in it. @param {string} label @returns {Promise<void>} */
+async function shoppingListSuggestSpot(label) {
+  history.replaceState(null, '', '#purchase');
+  await suggestionDialog();
+  const row = $$('[data-osel]').map((box) => box.closest('.item')).find((el) => $('b', el)?.textContent === label);
+  if (row) jumpShow(/** @type {HTMLElement} */ (row));
 }
 
 /**

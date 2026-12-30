@@ -13,7 +13,7 @@ function page(answer, more = {}) {
   const api = async (method, route, body) => { calls.push([method, route, body]); return more.answers?.[route] ?? {}; };
   /** Nothing to draw here. */
   const nothing = () => undefined;
-  const ctx = vm.createContext({ api, 
+  const ctx = vm.createContext({ api, spoolPickWire: Boolean,
     lockedClick: (/** @type {Function} */ action) => action, confirm: () => answer, toast: nothing, fail: rethrow, alert: nothing, plural: (n, one, many) => (n === 1 ? one : many),
     stockSpoolTitle: () => 'Rolle', today: () => '2026-12-24', undoChange: nothing, undoable: api, stockRefresh: nothing, undoToast: nothing, printsRender: nothing,
     purchaseAfterShopGroupDeleted: nothing, spoolStill: async (s) => s, spoolDone: nothing, ...more });
@@ -63,7 +63,8 @@ for (const yes of [true, false]) {
     const { ctx } = page(yes, { api, $: (id) => (id === '#b-emergency-stop' ? stop : null), buttonEl: () => stop, jumpLinkHtml: () => '' });
     // the real lock of basics.js, so that a lock on this button would swallow the second press
     const lock = /^const lockedClick = .*$/m.exec(source('basics.js'))?.[0];
-    ctx.lockedClick = vm.runInContext(`(() => { ${/^async function withBusy[^]*?^\}/m.exec(source('basics.js'))?.[0]}\n${lock}\nreturn lockedClick; })()`, ctx);
+    const busy = /^function focusReturn[^]*?^async function withBusy[^]*?^\}/m.exec(source('basics.js'))?.[0];
+    ctx.lockedClick = vm.runInContext(`(() => { ${busy}\n${lock}\nreturn lockedClick; })()`, ctx);
     load(ctx, 'ams.js', 'function amsWireEmergencyOff');
     ctx.amsWireEmergencyOff();
     await settle(); // the status request has enabled the button
@@ -87,9 +88,10 @@ for (const yes of [true, false]) {
     let dialog = null;
     /** Keep the options of the dialog. @param {any} options */
     const formOpenModal = (options) => { dialog = options; };
-    const rest = Object.fromEntries(['printsPrintDetailLoadEvents', 'pfWishWire', 'printsPrintDetailWireReason', 'selectionField', '$'].map((name) => [name, () => null]));
+    const rest = Object.fromEntries(['printsPrintDetailLoadEvents',
+      'pfWishWire', 'printsPrintDetailWireReason', 'printsPrintDetailWireHotends', 'selectionField', '$'].map((name) => [name, () => null]));
     const { ctx, calls } = page(yes, { ...rest, printsPrintDetailData: async () => ({}), printsPrintDetailHtml: () => '', formOpenModal,
-      inputEl: () => ({ checked: true }), $$: () => [] });
+      inputEl: () => ({ checked: true }), $$: () => [], prodaMount: settle, prodaDeleteHint: String });
     load(ctx, 'prints.js', 'async function printsPrintDetail(');
     await ctx.printsPrintDetail({ id: 9, name: 'Teil' }, [], []);
     await dialog.onDelete();

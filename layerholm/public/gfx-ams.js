@@ -69,36 +69,6 @@ function gfxAmsGridPlaced(heights, plan, m) {
   return { cols: plan.cols, pos, w: plan.cols * m.cellW + (plan.cols - 1) * m.gapX, h: y };
 }
 /**
- * Cells row by row over the columns, each grid row as tall as its tallest cell.
- * @param {number[]} heights height of each cell
- * @param {number} cols desired number of columns (at most as many as cells, at least 1)
- * @param {GfxAmsGridMass} m dimensions
- * @returns {GfxAmsGridLayout}
- */
-function gfxAmsGrid(heights, cols, m) {
-  return gfxAmsGridPlaced(heights, gfxAmsRowMajor(heights.length, cols), m);
-}
-/**
- * Used only by tests.
- * Number of columns at which the drawing appears largest in the available space (capped at GFX_AMS_MAX_SCALE;
- * on a tie the smaller number of columns wins). Without a size given (phone) one column.
- * @param {number[]} heights height of each cell
- * @param {GfxAmsGridMass} m dimensions
- * @param {number} extraH height below the grid (switch, print head)
- * @param {GfxAmsFit|null|undefined} fit available space in screen points
- * @returns {number}
- */
-function gfxAmsBestCols(heights, m, extraH, fit) {
-  if (!fit || !(fit.w > 0) || !(fit.h > 0) || heights.length < 2) return 1;
-  let best = 1, bestScale = 0;
-  for (let c = 1; c <= heights.length; c++) {
-    const g = gfxAmsGrid(heights, c, m);
-    const scale = Math.min(fit.w / g.w, fit.h / (g.h + extraH), GFX_AMS_MAX_SCALE);
-    if (scale > bestScale + 1e-6) { best = c; bestScale = scale; }
-  }
-  return best;
-}
-/**
  * Plans for the cells of one nozzle: columns of the left nozzle on the left, columns of the right nozzle on the right. Each column has only
  * cells of one nozzle; within a group the cells fill the rows from left to right.
  * @param {number[]} noz nozzle (1 left, 0 right) of each cell

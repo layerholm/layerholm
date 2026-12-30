@@ -13,9 +13,10 @@ import { createOrderHistory } from './order-history.js';
 import { createFallbackRole } from '../core/fallback-role.js';
 import { createOrderMessage } from './order-message.js';
 import { createPastJobs } from './past-job.js';
+import { eventsForView } from './event-view.js';
 import { createJobResume, followedWithoutGap, plausibleStart, reportedStart, NO_NAME } from './job-resume.js';
 import { createJobClock } from './job-clock.js';
-import { createEndDue, bookOnFile } from './end-due.js';
+import { createEndDue, bookOnFile, bookOnSlot } from './end-due.js';
 import { monoMs } from '../util/clock.js';
 import { mustExist } from '../http/http-error.js';
 import { cfsAutoBook } from '../inventory/cfs-debit.js';
@@ -61,10 +62,24 @@ const abortedTitle = (percent) => (percent === null ? '⛔ Abgebrochen' : `⛔ A
  * Only the end was reported although the app was there: note it, so that nobody claims it was away.
  * @param {any} report
  * @param {any} job
- * @param {(id: number, kind: string, title: string) => void} jobEvent
+ * @param {(id: number, kind: string, title: string, text?: string) => void} jobEvent
  */
 function noteUnwatched(report, job, jobEvent) {
-  if (followedWithoutGap({ seen_at: report.runtime.lastSeen.heard })) jobEvent(job.id, 'unwatched', 'Nur das Ende gemeldet');
+  if (!followedWithoutGap({ seen_at: report.runtime.lastSeen.heard })) return;
+  jobEvent(job.id, 'unwatched', 'Nur das Ende gemeldet', 'Der Drucker meldete das Ende, ohne dass die App den Druck laufen sah.');
+}
+/**
+ * The timeline of a job that runs after all. Without a start in it, the early "done" was the printer still showing the print before:
+ * the note about the end goes, and this is the start.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id job
+ * @param {{ exact: number }} timing
+ * @param {(id: number, kind: string, title: string, text?: string|null) => void} jobEvent
+ */
+function noteRunsAfterAll(db, id, timing, jobEvent) {
+  if (db.prepare("SELECT 1 FROM job_events WHERE job_id = ? AND kind = 'start'").get(id)) return jobEvent(id, 'start', '🖨 Druck läuft wieder');
+  db.prepare("DELETE FROM job_events WHERE job_id = ? AND kind = 'unwatched'").run(id);
+  jobEvent(id, 'start', '🖨 Druck gestartet', timing.exact ? null : 'Erst mitten im Druck bemerkt, Startzeit geschätzt');
 }
 /** A message without a job number still belongs to the most recently ended job for this long after the end */
 const RECENT_JOB_MS = 60 * 60 * 1000;
@@ -150,7 +165,7 @@ function createOrderTimeline({ db, runtimes, rtMain, jobByKey }) {
   }
   /**
    * Write a message (warning, start, cool-down) into the timeline of its job: job from the key of the
-   * message (start:12, startmat:12, cool:12, job:12), otherwise the running or just ended job.
+   * message (start:12, startmat:12, cool:12, job:12), otherwise the running or just ended job of the printer the key names.
    * Start/end/pause are written by trackJob itself.
    * @param {string} type kind of message
    * @param {string|null} key key of the message
@@ -160,16 +175,34 @@ function createOrderTimeline({ db, runtimes, rtMain, jobByKey }) {
   function eventFromNotify(type, key, msg) {
     if (!['safety', 'hms', 'start', 'cool'].includes(type)) return;
     const keyText = String(key || '');
+    if (type === 'safety') return safetyEvent(keyText, msg);
     const jobMatch = keyText.match(/^(start|startmat|cool|job):(\d+)$/);
     let jobId = jobMatch ? Number(jobMatch[2]) : null;
-    // pause:<printer>:<time> names only the printer
-    const pauseMatch = keyText.match(/^pause:(\d+):(\d+)/);
+    // pause:<printer>:<time>, hms:<printer>:<code> and quiet:<printer>:… name only the printer
+    const printer = keyText.match(/^(?:pause|hms|quiet):(\d+):/);
     if (!jobId) {
-      const recent = recentJob(pauseMatch ? pauseMatch[1] : null), job = pauseMatch ? pausedJob(recent, Number(pauseMatch[2])) : recent;
+      const pausedAt = keyText.match(/^pause:\d+:(\d+)/), recent = recentJob(printer ? printer[1] : null);
+      const job = pausedAt ? pausedJob(recent, Number(pausedAt[1])) : recent;
       if (job) jobId = job.id;
     }
-    const kind = { safety: 'warn', hms: 'warn', start: 'warn', cool: 'info' }[type];
+    const kind = { hms: 'warn', start: 'warn', cool: 'info' }[type];
     jobEvent(jobId, kind, msg.title || type, msg.text, key ? `n:${type}:${key}:${jobId}` : null);
+  }
+  /**
+   * An alarm or an emergency stop concerns every printer: it stands in each running print. Dryer and detector messages concern none.
+   * @param {string} key
+   * @param {{ title?: string, text?: string }} msg
+   * @returns {void}
+   */
+  function safetyEvent(key, msg) {
+    if (/^(?:dryer|smoke:outage|smoke:back):/.test(key)) return;
+    /** @type {any[]} */
+    const seen = [...runtimes.values()];
+    /** @type {any[]} */
+    const jobs = seen.map((runtime) => (runtime?.lastSeen.key ? jobByKey(runtime.lastSeen.key) : null));
+    for (const job of jobs) {
+      if (job && !job.ended_at) jobEvent(job.id, 'warn', msg.title || 'safety', msg.text, key ? `n:safety:${key}:${job.id}` : null);
+    }
   }
   /**
    * The pause message waits for its reason and the camera: by then the next print may run. The message belongs to the print before it.
@@ -200,7 +233,7 @@ function createOrderTimeline({ db, runtimes, rtMain, jobByKey }) {
   }
   /** Timeline of a job. @param {number} jobId @returns {any[]} */
   function jobEvents(jobId) {
-    return db.prepare('SELECT ts, kind, title, text FROM job_events WHERE job_id = ? ORDER BY ts, id').all(jobId);
+    return eventsForView(db, jobId);
   }
   /** Color history of the most recently seen job of a printer (for the print animation). @param {any} runtime @returns {any[]|null} */
   function currentColorLog(runtime) {
@@ -351,7 +384,7 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
   }
   /** Dismiss a job (also delete the print file). @param {number} id @returns {{ ok: true }} */
   function dismissJob(id) {
-    const job = mustExist(getRow('printer_jobs', id), 'Auftrag nicht gefunden');
+    const job = mustExist(getRow('printer_jobs', id), 'Druck vom Drucker nicht gefunden');
     db.prepare('UPDATE printer_jobs SET dismissed = 1 WHERE id = ?').run(id);
     if (job.file_name) { try { deleteFile(job.file_name); } catch { /* already gone */ } }
     return { ok: true };
@@ -544,7 +577,7 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
     noteWatched(history, report, job);
     if (report.state === 'RUNNING') {
       cfsAutoBook(getAssist, report, job, due); history.logJobColor(job, report.raw, report.percent);
-      history.logJobTray(job, report.raw, report.percent, report.runtime.pid);
+      if (history.logJobTray(job, report.raw, report.percent, report.runtime.pid)) bookOnSlot(getAssist, job);
     } else if (report.state === 'PAUSE') history.logPause(job, report.raw, report.percent);
     return job;
   }
@@ -575,7 +608,7 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
     resume.closeOthers(report.runtime.pid, job.id, !report.doubt);
     energyStart(report, timing.exact, job.id);
     jobEvent(job.id, 'start', '🖨 Druck gestartet', timing.exact ? null : 'Erst mitten im Druck bemerkt, Startzeit geschätzt');
-    console.log(`Drucker: neuer Auftrag „${report.name}“`);
+    console.log(`Drucker: neuer Druck „${report.name}“`);
     return job;
   }
   /**
@@ -593,8 +626,8 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
     withdrawMessage(job.id);
     energyStart(report, timing.exact, job.id);
     const reopened = getRow('printer_jobs', job.id);
-    jobEvent(reopened.id, 'start', '🖨 Druck läuft wieder');
-    console.log(`Drucker: Auftrag „${report.name}“ läuft wieder`);
+    noteRunsAfterAll(db, reopened.id, timing, jobEvent);
+    console.log(`Drucker: Druck „${report.name}“ läuft wieder`);
     return reopened;
   }
   /** Note pause and resume in the timeline. @param {PrinterReport} report @param {any} job @returns {void} */
@@ -655,7 +688,7 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
     // ended and marked together: a start of the app finishes what the app no longer did (lib/printing/end-due.js)
     transaction(() => { storeEnd(db, job.id, { state, percent, followed }); due.mark(job.id); });
     jobEvent(job.id, ok ? 'done' : 'fail', ok ? '✅ Fertig' : abortedTitle(percent), followed ? null : 'Wann er endete, weiß die App nicht');
-    console.log(`Drucker: Auftrag „${job.name}“ ${ok ? 'fertig' : 'abgebrochen'}`);
+    console.log(`Drucker: Druck „${job.name}“ ${ok ? 'fertig' : 'abgebrochen'}`);
     message.sendJobDone(job.id).catch((e) => console.error('Druck-Meldung:', errorText(e))).finally(stockTick);
   }
   /**

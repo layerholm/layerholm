@@ -16,7 +16,7 @@ const PRICE_TOLERANCE = 0.005;
 /** Options for the time of day in the app's time zone. @returns {Intl.DateTimeFormatOptions} */
 const zoneShort = () => ({ day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: TZ });
 /** Options for the time of day in the app's time zone. @returns {Intl.DateTimeFormatOptions} */
-const zoneTime = () => ({ hour: '2-digit', minute: '2-digit', timeZone: TZ });
+export const zoneTime = () => ({ hour: '2-digit', minute: '2-digit', timeZone: TZ });
 /** Icon per state of a wish that /wuensche lists (lib/printing/print-wishes.js WISH_OPEN_STATES). */
 export const WISH_ICONS = { new: '🆕', changed: '✏️', query: '❓', accepted: '✅', printed: '🖨' };
 const MONTHS = 12;
@@ -315,7 +315,7 @@ export function createBotWorkshopCommands({ data }) {
     const errors = s.items.filter((i) => i.state === 'error'), warnings = s.items.filter((i) => i.state === 'warn');
     const drives = s.drives.filter((d) => d.state !== 'ok');
     const icons = { error: '✕', warn: '!' };
-    const title = errors.length ? `✕ ${errors.length} Fehler` : warnings.length ? '! Läuft mit Hinweisen' : '✓ Alles läuft';
+    const title = errors.length ? `✕ ${errors.length} Fehler` : warnings.length ? '! Läuft, etwas ist zu prüfen' : '✓ Alles läuft';
     const itemLines = [...errors, ...warnings].map((i) => `${icons[i.state]} <b>${escHtml(i.name)}</b>: ${escHtml(i.text)}`).join('\n');
     const driveLines = drives.length
       ? `\n${drives.map((d) => `💾 ${escHtml(d.path)}: nur noch ${(d.free / BYTES_PER_GB).toFixed(1).replace('.', ',')} GB frei`).join('\n')}` : '';

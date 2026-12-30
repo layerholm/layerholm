@@ -9,30 +9,36 @@
 
 /* ================= Projects ================= */
 /** "Projects" page: list with costs and price suggestion, create and edit. @returns {Promise<void>} */
-async function renderProjects() {
+async function renderProjects(qs) {
   routerSetTitle('Projekte');
   routerSetTopinfo('');
-  view.innerHTML = `
-    <button class="btn primary block" id="pj-add" data-css="margin-bottom:12px">+ Projekt anlegen</button>
+  view.innerHTML = `<div data-uncollected-box></div>
+    <button class="btn primary block pc-cap" id="pj-add" data-css="margin-bottom:12px">+ Projekt anlegen</button>${slipListButtonHtml()}
     <p class="muted small" data-css="margin:0 2px 10px">${projectListHint()}</p>
     <div class="row" data-css="gap:8px;margin-bottom:8px;flex-wrap:wrap">
       <input type="search" id="pj-q" placeholder="${featSlim() ? 'Projekt suchen' : 'Projekt suchen (Name, Kunde, Rechnung)'}" value="${esc(projectListUi.q)}"
         data-css="flex:1;min-width:160px">
-      <select id="pj-closed" aria-label="Projekte filtern"> <option value="">alle</option><option value="0">offen</option><option value="1">abgeschlossen</option></select>
+      <select id="pj-closed" aria-label="Projekte filtern"> <option value="">alle</option><option value="0">offen</option>
+        <option value="1">abgeschlossen</option>${slipFilterHtml()}</select>
     </div>
     <div class="card" id="pj-list"><div class="empty">lädt …</div></div>
     <button type="button" class="btn block" id="pj-more" hidden></button>`;
   selectionField('#pj-closed').value = projectListUi.closed;
   $('#pj-add').addEventListener('click', () => projectEdit({}, []));
   // Page by page from the server (over a thousand projects after years); the row is slim, the dialog loads the whole project
-  const list = pagesPagedList({ path: 'projectsummary', params: () => ({ q: projectListUi.q, closed: projectListUi.closed }), box: $('#pj-list'), more:
-    buttonEl(
-    '#pj-more'),
-    row: projectRowHtml, empty: 'Noch keine Projekte.', noun: 'Projekte', noMatch: projectNoMatch,
+  const list = pagesPagedList({ path: 'projectsummary', params: () => ({ q: projectListUi.q, ...slipFilterQuery(projectListUi.closed) }), box: $('#pj-list'),
+    more: buttonEl('#pj-more'), row: projectRowHtml, empty: 'Noch keine Projekte.', noun: 'Projekte', noMatch: projectNoMatch,
     wire: (root) => pagesWireOnce(root, '[data-pj]', (b) => b.addEventListener('click', () => { projectOpen(Number(b.dataset.pj), renderProjects).catch(fail); })) });
   pagesWireSearch(inputEl('#pj-q'), (v) => { projectListUi.q = v; }, list);
   $('#pj-closed').addEventListener('change', (e) => { projectListUi.closed = /** @type {HTMLSelectElement} */ (e.target).value; list.reload().catch(fail); });
   await list.reload();
+  projectsFromLink(qs);
+}
+/** The reminder card above the list, and the project a link names (#projects?id=…). @param {URLSearchParams|undefined} qs @returns {void} */
+function projectsFromLink(qs) {
+  void uncollectedMount($('[data-uncollected-box]', view));
+  const id = Number(qs?.get?.('id'));
+  if (id) projectOpen(id, renderProjects).catch(fail);
 }
 const projectListUi = { q: '', closed: '' }; // search and filter of the project list (kept when coming back)
 /** The project list with a search or filter that finds nothing. */
@@ -48,7 +54,7 @@ const projectNoMatch = { text: 'Kein Projekt passt zum Filter.', active: (query)
  * @returns {string} HTML
  */
 const projectListHint = () => {
-  const quoteLink = projectQuoteShown() ? ` ${featSlim() ? 'Kosten je Stück' : 'Stückpreis und Angebot'}: Projekt antippen › unten „🧮 ${esc(featTitle('quotation'))}“.` : '';
+  const quoteLink = projectQuoteShown() ? ` ${featSlim() ? 'Kosten je Stück' : 'Stückpreis und Angebot'}: Projekt antippen › unten „${esc(featTitle('quotation'))}“.` : '';
   // Only for me / friends: without margin and sales (concept 3.4)
   if (featSlim()) return `Drucke ordnest du beim Erfassen einem Projekt zu.${quoteLink}`;
   return `Drucke ordnest du beim Erfassen einem Projekt zu. Drucke sind standardmäßig privat (nur Kosten); Marge kommt nur auf Drucke,
@@ -60,14 +66,14 @@ const projectListHint = () => {
 // leads there: choose an open project → the project dialog opens at the "🧮 calculation / quote" section.
 /** "Calculation" page: explanation, create a new project, open projects to calculate. @returns {Promise<void>} */
 async function renderCalculation() {
-  routerSetTitle('Kalkulation');
+  routerSetTitle('Preis ausrechnen');
   routerSetTopinfo('');
   view.innerHTML = `
-    <div class="card card-pad" data-css="margin-bottom:12px"><b>🧮 ${esc(featTitle('quotation'))}</b>
+    <div class="card card-pad" data-css="margin-bottom:12px"><b>${iconHtml('calculator')} ${esc(featTitle('quotation'))}</b>
       <p class="muted small" data-css="margin:6px 0 0">Die Kalkulation steckt im <b>Projekt</b>: Projekt wählen › unten „${esc(featTitle('quotation'))}“. Dort trägst du Stückzahl,
         eigene Arbeit und Extras${featSlim() ? '' : ', Marge und MwSt.'} ein, auch vorab aus geplanten Dateien${featSlim() ? '' : ', mit Angebotstext zum Kopieren'}.
         <span id="calc-first">Wähle ein Projekt, dann kalkuliere.</span></p></div>
-    <button type="button" class="btn primary block" id="calc-add" data-css="margin-bottom:12px">+ Projekt anlegen und kalkulieren</button>
+    <button type="button" class="btn primary block pc-cap" id="calc-add" data-css="margin-bottom:12px">+ Projekt anlegen und kalkulieren</button>
     <input type="search" id="calc-q" placeholder="Offenes Projekt suchen" data-css="width:100%;margin-bottom:8px">
     <div class="card" id="calc-list"><div class="empty">lädt …</div></div>
     <button type="button" class="btn block" id="calc-more" hidden></button>`;
@@ -103,18 +109,26 @@ function projectRowHtml(p) {
       <button class="item pick" data-pj="${p.id}">
         <span class="grow"><b>${esc(p.name)}</b> ${p.closed ? '<span class="pill">abgeschlossen</span>' : ''}${
           p.wish_withdrawn ? ' <span class="pill">✖ Gast hat zurückgezogen</span>' : ''}
-          <div class="line2">${p.print_count} ${plural(p.print_count, 'Druck', 'Drucke')} · ${pagesFmtDur(p.duration_s)} · ${fmtNum(p.grams, 1)} g${projectSalesRow(p)}</div></span>
-        <span class="price-box"><span class="price">${fmtEur(p.cost)}</span>${projectRowPriceHtml(p)}</span>
+          <div class="line2">${p.print_count} ${plural(p.print_count, 'Druck', 'Drucke')} · ${pagesFmtDur(p.duration_s)} · ${fmtNum(p.grams, 1)} g${projectSalesRow(p)}</div>${
+          slipLineHtml(p.slip)}</span>
+        <span class="price-box">${projectRowPriceHtml(p)}</span>
       </button>`;
 }
 /** The agreed price, null while nothing is agreed (as agreedPrice in lib/billing/agreed-price.js). @param {unknown} price @returns {number|null} */
 const projectAgreedPrice = (price) => (Number(price) > 0 ? Number(price) : null);
-/** Price under the costs in the project list: the agreed one, otherwise the suggestion for prints meant to be sold. @param {any} p @returns {string} HTML */
+/**
+ * Money of a row in the project list: the price large (the agreed one, otherwise the suggestion for prints meant to be sold), the costs small.
+ * @param {any} p
+ * @returns {string} HTML
+ */
 function projectRowPriceHtml(p) {
-  if (featSlim()) return '';
-  const price = projectAgreedPrice(p.price_agreed) ?? (p.sale_count ? p.price_suggestion : null);
-  return price === null ? '' : `<small class="muted">Preis ${fmtEur(price)}</small>`;
+  const suggested = p.sale_count || (p.stock_margin && (p.stock_cost || p.stock_planned)) ? p.price_suggestion : null;
+  const price = featSlim() ? null : projectAgreedPrice(p.price_agreed) ?? suggested;
+  const shown = price === null ? '' : `<span class="price">${fmtEur(price)}</span>`;
+  return `${shown}<small class="muted">Kosten ${projectCostText(p)}</small>`;
 }
+/** Never "0,00 €" when the only pieces taken from stock have no known cost. @param {any} p @returns {string} */
+const projectCostText = (p) => (!p.cost && p.stock_unknown ? 'noch unbekannt' : fmtEur(p.cost));
 /**
  * Part "· 2 sale · margin 30 %" or "· private" of the list row – empty in "only for me" and "for friends".
  * @param {Project} p
@@ -132,8 +146,7 @@ function projectSalesRow(p) {
  * @returns {Promise<void>}
  */
 async function projectOpen(id, after, suggestionAppointment = null) {
-  // Do not silently assume prints are empty: otherwise the dialog opens without prints, and deleting would leave them with an orphaned
-  // project_id – an error aborts and is reported (callers: .catch(fail))
+  // Do not silently assume prints are empty: otherwise the dialog opens without prints – an error aborts and is reported (callers: .catch(fail))
   const [found, prints] = await Promise.all([api('GET', `projectsummary?id=${id}`), api('GET', `prints?pj=${id}`)]);
   if (!found[0]) { toast('Projekt nicht gefunden'); return; }
   const suggestion = suggestionAppointment && feat('delivery_date') && !found[0].due_date;
@@ -175,7 +188,7 @@ function projectEdit(p, prints, after = renderProjects, early = {}) {
      */
     onSubmit: (d) => projectSave(p, d, after),
     // not deletable with an invoice (closing works)
-    onDelete: isNew || p.invoice_no ? null : () => projectDelete(p, prints, after),
+    onDelete: isNew || p.invoice_no ? null : () => projectDelete(p, after),
   });
   projectWireDialog(p, isNew, prints, early);
   formPinTop(); // sale and calculation arrive below the fields
@@ -206,16 +219,22 @@ async function projectSendChanges(p) {
   if (!edit) return false;
   return Object.keys(edit.body).length ? api('PUT', `projects/${p.id}`, edit.body) : p;
 }
+/** Sentence for the delete question: reserved finished pieces of the project become free. @param {number} id @returns {Promise<string>} */
+async function projectHeldHint(id) {
+  if (!feat('product_stock')) return '';
+  const { moves } = await api('GET', `products/project/${id}`);
+  const held = moves.filter((m) => m.kind === 'reserved').reduce((sum, m) => sum + m.qty, 0);
+  return held ? ` Reserviert: ${held} Stück. Sie werden frei und sind nach dem Wiederherstellen wieder reserviert.` : '';
+}
 /**
- * Delete a project after confirmation; its prints stay, just without a project.
- * @param {Project} p
- * @param {PrintRecord[]} prints
+ * Delete a project after confirmation; its prints stay, just without a project (the server detaches them in one step).
+ * @param {Project & { receipt_no?: string }} p receipt_no: a document of the project, also a cancelled one
  * @param {function(): void} after
- * @returns {Promise<boolean>} false = cancelled
+ * @returns {Promise<boolean>} false = cancelled or kept
  */
-async function projectDelete(p, prints, after) {
-  if (!confirm('Projekt löschen? Die Drucke bleiben erhalten, nur ohne Projekt. Das Projekt liegt 30 Tage im Papierkorb.')) return false;
-  for (const x of prints) await api('PUT', `prints/${x.id}`, { project_id: null });
+async function projectDelete(p, after) {
+  if (p.receipt_no) { toast(`Zu diesem Projekt gibt es die Rechnung ${p.receipt_no}. Löschen kannst du es nicht, abschließen schon.`); return false; }
+  if (!confirm(`Projekt löschen? Die Drucke bleiben erhalten, nur ohne Projekt.${await projectHeldHint(p.id)} Das Projekt liegt 30 Tage im Papierkorb.`)) return false;
   await api('DELETE', `projects/${p.id}`);
   toast('Gelöscht'); after();
   return true;
@@ -231,6 +250,7 @@ async function projectDelete(p, prints, after) {
 function projectWireDialog(p, isNew, prints, early) {
   if (!isNew && feat('queue')) projectDrawPlanned(p, early.plan); // planned prints = queue (the server blocks them when off)
   if (!isNew && projectQuoteShown()) projectDrawQuote(p, prints, early.quote);
+  if (!isNew) prodpDraw().catch(fail);
   // Delivery date: show what is already planned that day; if it is too much, a note with the next free day (note only)
   const dueIn = inputEl('#modal [name="due_date"]');
   if (dueIn) dueIn.addEventListener('change', () => calendarDueDayHint(dueIn, $('#pj-due-hint'), isNew ? null : p.id));
@@ -269,7 +289,7 @@ const projectQuoteShown = () => feat('quotation') && !viewerOnly();
 function projectQuoteHtml(p) {
   const options = (list, current) => list.map(([k, l]) => `<option value="${k}"${current === k ? ' selected' : ''}>${l}</option>`).join('');
   const slim = featSlim(); // Only for me / friends: without VAT, customer and quote text (values are kept as hidden fields)
-  return `<div class="section-title"><span>🧮 ${esc(featTitle('quotation'))}</span></div>
+  return `<div class="section-title"><span>${iconHtml('calculator')} ${esc(featTitle('quotation'))}</span></div>
         <div class="card card-pad" id="pj-quote">
           <div class="form-grid">
             <label class="field">Stückzahl<input type="text" inputmode="numeric" name="quote_qty" value="${p.quote_qty ?? ''}" placeholder="1"></label>
@@ -287,7 +307,8 @@ function projectQuoteHtml(p) {
             ${projectQuoteSalesFields(p, slim)}
           </div>
           <div id="pj-quote-out" class="small" data-css="margin-top:8px">lädt …</div>
-          ${slim ? '' : '<div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="pj-quote-copy">📋 Angebotstext kopieren</button></div>'}
+          ${slim ? '' : '<div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="pj-quote-copy">' + iconHtml('copy') +
+            ' Angebotstext kopieren</button></div>'}
         </div>`;
 }
 /**
@@ -308,13 +329,18 @@ function projectPrintRowHtml(x) {
  * @returns {string} HTML
  */
 function projectCostsRow(p, printed = true) {
-  if (featSlim() || !printed) return `Kosten: <b>${fmtEur(p.cost)}</b>`;
-  if (p.sale_count) {
-    return `Preisvorschlag: <b>${fmtEur(p.price_suggestion)}</b> <span class="muted small">(${fmtEur(p.cost)} Kosten + ${fmtNum(p.margin_used, 2)} % auf ${fmtEur(
-      p.sale_cost)} Verkauf)</span>`;
+  if (featSlim() || !printed) return `Kosten: <b>${projectCostText(p)}</b>`;
+  if (p.sale_count || (p.stock_margin && (p.stock_cost || p.stock_planned))) {
+    return `Preisvorschlag: <b>${fmtEur(p.price_suggestion)}</b> <span class="muted small">(${fmtEur(p.cost)} Kosten${p.stock_planned ? ` + ${fmtEur(
+      p.stock_planned)} reserviert` : ''} + ${fmtNum(p.margin_used, 2)} % auf ${fmtEur(p.sale_cost)} Verkauf)</span>`;
   }
   return `Kosten: <b>${fmtEur(p.cost)}</b> <span class="muted small">Alle Drucke sind privat, ohne Marge. ` +
     'Stell einzelne Drucke unter Drucker › Verlauf › Druck öffnen › Zweck auf „Verkauf“.</span>';
+}
+/** The license hint of a project with a customer, a sale or a quote. @param {Project} p @returns {string} HTML */
+function projectLicenseHtml(p) {
+  const money = p.customer_id || p.sale_count || (!featSlim() && projectQuoteShown());
+  return money && typeof licenseBox === 'function' ? licenseBox({ project: p.id }) : '';
 }
 /**
  * Part of the project dialog for existing projects: prints, price suggestion, planned prints, calculation.
@@ -323,12 +349,14 @@ function projectCostsRow(p, printed = true) {
  * @returns {string} HTML
  */
 function projectExistingHtml(p, prints) {
-  return `<div class="section-title"><span>Drucke</span><span>${fmtEur(p.cost)}</span></div>
+  return `<div class="section-title"><span>Drucke</span><span>${fmtEur(p.cost - (p.stock_cost || 0))}</span></div>
         <div class="card">${prints.map(projectPrintRowHtml).join('') || '<div class="empty small">Noch keine Drucke</div>'}</div>
-        <div class="card card-pad" data-css="margin-top:10px">${projectCostsRow(p, prints.length > 0)}${unpricedSpoolsHtml(prints.flatMap((x) => x.items || []),
-          UNPRICED_BOOKED)}</div>
+        <div class="card card-pad" data-css="margin-top:10px">${projectCostsRow(p, prints.length > 0 || !!(p.stock_cost || p.stock_planned))}${
+          unpricedSpoolsHtml(prints.flatMap((x) => x.items || []), UNPRICED_BOOKED)}</div>
         ${feat('queue') ? `<div class="section-title"><span>Geplante Drucke</span><button type="button" class="linkbtn" id="pj-plan-add">+ Datei</button></div>
         <div id="pj-plan"><div class="empty small">lädt …</div></div>` : ''}
+        ${projectLicenseHtml(p)}
+        ${prodpBoxHtml(p)}${slipProjectButtonHtml(p)}
         ${projectQuoteShown() ? projectQuoteHtml(p) : ''}`;
 }
 /**
@@ -350,6 +378,12 @@ function projectMarginHtml(p) {
   return `<label class="field">Marge (%)<input type="text"
           inputmode="decimal" name="margin_pct" value="${p.margin_pct ?? ''}" placeholder="Standard ${state.settings.default_margin_pct ?? 30}"></label>`;
 }
+/** What to enter before the first invoice; without „Kunden“ also how a name gets on it. @returns {string} */
+function projectInvoiceHint() {
+  if (feat('customers')) return 'Trag Name, Kunde und Preis ein. Nach dem Speichern kommt die Rechnung.';
+  const how = byRole('schalte zuerst unter Einstellungen › Funktionen „Kunden“ ein', 'muss ein Admin zuerst die Funktion „Kunden“ einschalten');
+  return `Trag Name und Preis ein. Nach dem Speichern kommt die Rechnung. Soll ein Kunde darauf stehen, ${how}.`;
+}
 /**
  * Content of the project dialog.
  * @param {Project} p
@@ -360,7 +394,7 @@ function projectMarginHtml(p) {
 function projectFormHtml(p, prints, isNew) {
   const appointmentExtra = p.wish_suggestion ? 'Wunschtermin des Gasts, änderbar' : 'optional';
   const withdrawn = p.wish_withdrawn ? '<div class="notice warn small">✖ Gast hat zurückgezogen. Das Projekt bleibt, bis du es abschließt oder löschst.</div>' : '';
-  return `${withdrawn}${p.invoice_next ? '<p class="info-box small" data-css="display:block">Trag Name, Kunde und Preis ein. Nach dem Speichern kommt die Rechnung.</p>' : ''}
+  return `${withdrawn}${p.invoice_next ? `<p class="info-box small" data-css="display:block">${projectInvoiceHint()}</p>` : ''}
       <div class="form-grid">
         <label class="field full">Name<input type="text" name="name" value="${esc(p.name || '')}" required></label>
         ${projectMarginHtml(p)}
@@ -417,7 +451,7 @@ const PROJECT_QUOTE_SELECT_FIELDS = ['quote_basis', 'quote_round', 'quote_channe
 /** Copy the quote text; without an answered tax rate the app says so first. @param {any} quote last calculation @returns {Promise<void>} */
 async function projectQuoteCopy(quote) {
   if (state.settings?.vat_answered === false && !quote.vat) {
-    toast(byRole('Erst den Steuersatz unter Einstellungen › Druckkosten festlegen (oder Kleinunternehmer)', 'Erst muss ein Admin den Steuersatz festlegen')); return;
+    toast(byRole('Erst den Steuersatz unter Einstellungen › Preise für die Berechnung festlegen (oder Kleinunternehmer)', 'Erst muss ein Admin den Steuersatz festlegen')); return;
   }
   const text = projectQuoteText(quote);
   try { await navigator.clipboard.writeText(text); toast('Angebotstext kopiert'); } catch { prompt('Angebotstext zum Kopieren:', text); }
@@ -446,6 +480,7 @@ async function projectDrawQuote(p, prints = [], asked) {
     const unpriced = quote.usePrinted ? unpricedSpoolsHtml(prints.flatMap((x) => x.items || []), UNPRICED_BOOKED) : '';
     out.innerHTML = projectQuoteAgreedHtml(last.agreed) + projectQuoteResultHtml(q, quote) + unpriced;
   };
+  $('#pj-stock')?.addEventListener('stockchanged', async () => { q = await api('GET', `projectquote/${p.id}`); calc(); });
   calc(); // and again on input, heard on the form because price_agreed is drawn later
   form.addEventListener('input', (e) => PROJECT_QUOTE_INPUT_FIELDS.includes(/** @type {HTMLInputElement} */ (e.target).name) && calc());
   PROJECT_QUOTE_SELECT_FIELDS.forEach((k) => form.elements[k] && form.elements[k].addEventListener('change', calc));
@@ -517,7 +552,8 @@ function projectQuoteCalculate(q, form) {
   const rate = num('quote_rate', q.defaults.hourly_rate, true), hours = num('quote_labor_h', 0), extra = num('quote_extra', 0, true);
   const step = Number(val('quote_round')) || 0;
   // every step to the cent, so that the rows of the table add up to what stands below them
-  const labor = roundCent(hours * rate), self = roundCent(roundCent(base) + labor + roundCent(extra));
+  const stock = roundCent((q.stock?.cost || 0) + (q.stock?.planned || 0)); // finished pieces from the stock, taken or reserved
+  const labor = roundCent(hours * rate), self = roundCent(roundCent(base) + stock + labor + roundCent(extra));
   const net = roundCent(sellingPrice(self, margin));
   const gross = roundCent(grossFromNet(net, vat));
   // 1e-9: do not round rounding errors (e.g. 4.999999…) up to the next step
@@ -525,7 +561,7 @@ function projectQuoteCalculate(q, form) {
   const piece = step ? Math.ceil(gross / qty / step - 1e-9) * step : roundCent(gross / qty);
   const total = roundCent(piece * qty);
   const ext = chnlCalc(total, self, vat, featSlim() ? '' : val('quote_channel'), featSlim() ? 0 : num('quote_packaging', 0, true));
-  return { usePrinted, base: roundCent(base), qty, margin, rate, hours, extra: roundCent(extra), vat, step, labor, self, net, gross, piece, total, ext,
+  return { usePrinted, base: roundCent(base), stock, qty, margin, rate, hours, extra: roundCent(extra), vat, step, labor, self, net, gross, piece, total, ext,
     who: String(val('quote_for') || '').trim() };
 }
 /**
@@ -542,12 +578,14 @@ function projectQuoteResultHtml(q, c) {
   const rounding = roundCent(c.total - c.gross);
   const row = (l, v, b = false) => `<tr><td>${l}</td><td data-css="text-align:right">${b ? `<b>${fmtEur(v)}</b>` : fmtEur(v)}</td></tr>`;
   return `<div class="muted" data-css="margin-bottom:4px">Grundlage: ${esc(src)}</div>
-      <table class="tbl">${row('Druckkosten', c.base)}${c.labor ? row(`Arbeit ${fmtNum(c.hours, 2)} h × ${fmtEur(c.rate)}`, c.labor) : ''}${c.extra ? row('Extras', c.extra) : ''}
+      ${q.rates?.power_note ? `<div class="muted small">${esc(q.rates.power_note)}</div>` : ''}
+      <table class="tbl">${row('Druckkosten', c.base)}${c.stock ? row('Aus dem Bestand', c.stock) : ''}${
+        c.labor ? row(`Arbeit ${fmtNum(c.hours, 2)} h × ${fmtEur(c.rate)}`, c.labor) : ''}${c.extra ? row('Extras', c.extra) : ''}
         ${row('Selbstkosten', c.self)}${c.margin ? row(`+ ${fmtNum(c.margin, 2)} % Marge`, c.net - c.self) : ''}${c.vat ? row(`+ ${fmtNum(c.vat, 2)} % MwSt.`,
           c.gross - c.net) : ''}${rounding ? row('Rundung des Stückpreises', rounding) : ''}
         ${row(`${featSlim() ? 'Kosten je Stück' : 'Stückpreis'}${c.step ? ' (gerundet)' : ''}`, c.piece, true)}${c.qty > 1 ? row(`Gesamt (${c.qty} Stück)`,
           c.total, true) : ''}${chnlRowsHtml(c.ext, row)}</table>
-      ${!c.base ? `<div class="warn-txt" data-css="margin-top:4px">Ohne Drucke oder geplante Dateien gibt es keine Druckkosten. Füge oben unter „Geplante Drucke“ eine
+      ${!c.base && !c.stock ? `<div class="warn-txt" data-css="margin-top:4px">Ohne Drucke oder geplante Dateien gibt es keine Druckkosten. Füge oben unter „Geplante Drucke“ eine
         geslicte Datei hinzu.</div>` : ''}`;
 }
 /**
@@ -608,6 +646,9 @@ function projectPlannedProgressHtml(p, progress) {
         ? 'heute' : `noch ${due} ${due === 1 ? 'Tag' : 'Tage'}`})</span>` : ''}
       <div class="mt-bar" data-css="margin-top:6px"><i class="${pct >= 100 ? 'ok' : tight ? 'warn' : 'ok'}" data-css="width:${pct}%"></i></div></div>`;
 }
+/** Filaments and duration of a planned file; a value and its unit stay on one line. @param {PlannedItem} it @returns {string} HTML */
+const projectPlannedAmountsHtml = (it) => [...it.filaments.map((f) => `<span class="nowrap"><i class="fdot" data-css="background:${cssCol(f.color)}"></i>${
+  esc(f.type)} ${fmtNum(f.used_g * it.qty, 1)} g</span>`), ...(it.duration_s ? [`<span class="nowrap">${pagesFmtDur(it.duration_s * it.qty)}</span>`] : [])].join(' · ');
 /**
  * One planned file with filament, duration, count and buttons.
  * @param {PlannedItem} it
@@ -616,12 +657,20 @@ function projectPlannedProgressHtml(p, progress) {
 function projectPlannedItemHtml(it) {
   return `<div class="item${it.done ? ' muted' : ''}">
       <span class="grow">${it.done ? '✓ ' : ''}<b>${esc(it.name)}</b>${feat('parts_list') && !it.done && it.ready ? ` <span class="pill ${it.ready >= it.total
-        ? 'new' : 'opened'}">${it.ready}/${it.total} gedruckt</span>` : ''}<div class="line2">${it.filaments.map((f) =>
-          `<i class="fdot" data-css="background:${cssCol(f.color)}"></i>${esc(f.type)} ${fmtNum(f.used_g * it.qty, 1)} g`).join(' · ')}${it.duration_s ? ` · ${pagesFmtDur(
-            it.duration_s * it.qty)}` : ''}</div></span>
+        ? 'new' : 'opened'}">${it.ready}/${it.total} gedruckt</span>` : ''}<div class="line2">${projectPlannedAmountsHtml(it)}</div></span>
       <input type="number" min="1" max="99" value="${it.qty}" data-pq="${it.id}" data-css="width:52px" aria-label="Anzahl" title="Anzahl">
       <button type="button" class="icon-btn" data-pdone="${it.id}" title="${it.done ? 'wieder offen' : 'erledigt'}">${it.done ? '↺' : '✓'}</button>
       <button type="button" class="icon-btn" data-pdel="${it.id}" title="entfernen">${ICON.trash}</button></div>`;
+}
+/** What is on the shelf; with a roll of unknown rest never "da 0 g". @param {PlannedNeed} n @returns {string} */
+function projectHaveText(n) {
+  if (!n.unknown_rest?.length) return ` · da ${fmtNum(n.have_g, 0)} g`;
+  return n.have_g ? ` · gewogen ${fmtNum(n.have_g, 0)} g` : '';
+}
+/** Enough, missing or not known (a roll with unknown rest). @param {PlannedNeed} n @returns {string} HTML */
+function projectNeedStateHtml(n) {
+  if (n.missing_g > 0) return `· <span class="bad-txt">fehlt ${fmtNum(n.missing_g, 0)} g</span>`;
+  return n.unknown_rest?.length ? '· <span class="warn-txt">Rest unbekannt</span>' : '· <span class="good-txt">✓ reicht</span>';
 }
 /**
  * Filament demand of all open plans, missing items with an "onto shopping list" button.
@@ -631,10 +680,12 @@ function projectPlannedItemHtml(it) {
 function projectPlannedNeedsHtml(needs) {
   return `<div class="card card-pad" data-css="margin-top:8px"><div class="small" data-css="margin-bottom:4px"><b>Filament für alle offenen Planungen</b></div>
       ${needs.map((n, i) => `<div class="item" data-css="padding:5px 0"><span class="file-dots"><i data-css="background:${cssCol(n.color_hex || '#888')}"></i></span>
-        <span class="grow">${esc(n.label)}<div class="line2">braucht ${fmtNum(n.need_g, 0)} g · da ${fmtNum(n.have_g, 0)} g${n.known ? '' : ' (keine passende Sorte im Lager)'}
-          ${n.missing_g > 0 ? `· <span class="bad-txt">fehlt ${fmtNum(n.missing_g, 0)} g</span>` : '· <span class="good-txt">✓ reicht</span>'}</div>
+        <span class="grow">${esc(n.label)}<div class="line2">braucht ${fmtNum(n.need_g, 0)} g${projectHaveText(n)}${n.known ? '' : ' (keine passende Sorte im Lager)'}
+          ${projectNeedStateHtml(n)}</div>
+          ${n.unknown_rest?.length ? `<div class="small warn-txt">${esc(weighFirstText(n.unknown_rest))}</div>` : ''}
           ${n.no_code?.length ? `<div class="small warn-txt">${esc(noColorCodeText(n.no_code))}</div>` : ''}
-          ${n.missing_g > 0 ? `<button type="button" class="btn sm" data-pbuy="${i}" data-css="margin-top:4px">🛒 auf Einkaufszettel</button>` : ''}</span></div>`).join(
+          ${n.missing_g > 0 ? `<button type="button" class="btn sm" data-pbuy="${i}" data-css="margin-top:4px">${iconHtml('purchase')} auf Einkaufszettel</button>` :
+            ''}</span></div>`).join(
             '')}</div>`;
 }
 /** Save the typed number of copies; asks if it was changed elsewhere. @param {Project} p @param {HTMLInputElement} field @returns {Promise<void>} */

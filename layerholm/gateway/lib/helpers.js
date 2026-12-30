@@ -43,8 +43,8 @@ export function inTransaction(db, f) {
 export function platesError(e) {
   const err = /** @type {any} */ (e);
   if (!err || (err.errcode !== SQLITE_FULL && !/database or disk is full/i.test(String(err.message)))) return e;
-  console.error(`${new Date().toISOString()} gateway disk_full (Die Platte der Pforte ist voll: nichts mehr schreibbar, bitte Platz schaffen)`);
-  return Object.assign(new RequestError(503, 'Die Pforte kann gerade nicht speichern. Versuche es später noch einmal.'), { diskFull: true });
+  console.error(`${new Date().toISOString()} gateway disk_full (Die Platte des Gast-Zugangs ist voll: nichts mehr schreibbar, bitte Platz schaffen)`);
+  return Object.assign(new RequestError(503, 'Der Gast-Zugang kann gerade nicht speichern. Versuche es später noch einmal.'), { diskFull: true });
 }
 
 /**

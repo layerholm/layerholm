@@ -14,7 +14,7 @@
 // at most 5 € in total – clubs likewise –, company/authority flat rate once per invoice up to 40 €) is calculated by lib/billing/dunning-fees.js.
 import { receiptPdf } from '../pdf/receipt-pdf.js';
 import { fileMark } from '../db/sample-marks.js';
-import { round2, parseAmount, attachmentHeader } from '../util/util.js';
+import { round2, parseAmount, attachmentHeader, formatEuro } from '../util/util.js';
 import { createDunningList } from './dunning-list.js';
 import { customerKindFrom, feeFrame, flatRateOut } from './dunning-fees.js';
 import { mustExist, mustHaveRow } from '../http/http-error.js';
@@ -102,6 +102,33 @@ const DUE_INVOICES = `SELECT * FROM invoices WHERE type = 'invoice' AND cancelle
   ORDER BY due_date`;
 
 /**
+ * The invoices whose next reminder is due, only what „Wartet auf dich“ says about them; a fixed number of reads however many invoices there are.
+ * @param {object} ctx
+ * @param {any} ctx.db
+ * @param {string} ctx.day today
+ * @param {any} ctx.cfg waiting times of the levels
+ * @param {any} ctx.invoiceMod
+ * @param {(invoice: any, state: any, cfg: any, last: any) => { level: number|null, due: boolean }} ctx.nextStep
+ * @returns {Record<string, any>[]} id, no, due_date, next_level, next_title
+ */
+function waitingOverdue({ db, day, cfg, invoiceMod, nextStep }) {
+  const maps = invoiceMod.loadMaps();
+  const last = new Map(db.prepare('SELECT * FROM dunnings ORDER BY level, id').all().map((/** @type {any} */ row) => [row.invoice_id, row]));
+  return db.prepare(DUE_INVOICES).all(day).filter((/** @type {any} */ inv) => !inv.is_test).flatMap((/** @type {any} */ inv) => {
+    const state = invoiceMod.status(inv, maps);
+    if (state.status !== 'overdue') return [];
+    const step = nextStep(inv, state, cfg, last.get(inv.id) ?? null);
+    return step.level && step.due ? [{ id: inv.id, no: inv.no, due_date: state.due_date, next_level: step.level, next_title: levelTitle(step.level) }] : [];
+  });
+}
+
+/** Reminders of an invoice (for the list). @param {any} db @param {string} id of the invoice @param {(row: any) => number} totalDue @returns {any[]} */
+function dunningsOf(db, id, totalDue) {
+  const rows = db.prepare('SELECT * FROM dunnings WHERE invoice_id = ? ORDER BY id').all(Number(id));
+  return rows.map((/** @type {any} */ row) => ({ ...row, title: levelTitle(row.level), total_due: totalDue(row) }));
+}
+
+/**
  * Lines of the reminder: open invoice amount, fees of earlier reminders (stay open and are carried onto the
  * new one), fee of this reminder.
  * @param {any} dunning
@@ -130,8 +157,46 @@ function dunningLines(dunning, invoice, dueDate, earlierFees) {
  */
 function assertSeen(HttpError, body, open) {
   if (body.open_seen !== undefined && Math.abs(Number(body.open_seen) - open) > HALF_CENT) {
-    throw new HttpError(409, `Inzwischen hat sich der offene Betrag geändert, er ist jetzt ${open.toFixed(2).replace('.', ',')} €. Erstell die Mahnung neu.`);
+    throw new HttpError(409, `Inzwischen hat sich der offene Betrag geändert, er ist jetzt ${formatEuro(open)}. Erstell die Mahnung neu.`);
   }
+}
+
+/** Every reminder, per invoice with the highest level last. @param {any} db @returns {Map<number, any[]>} */
+function remindersByInvoice(db) {
+  /** @type {Map<number, any[]>} */
+  const sent = new Map();
+  for (const row of db.prepare('SELECT * FROM dunnings ORDER BY level, id').all()) {
+    if (!sent.has(row.invoice_id)) sent.set(row.invoice_id, []);
+    sent.get(row.invoice_id)?.push(row);
+  }
+  return sent;
+}
+
+/** @typedef {ReturnType<typeof claimFigures>} ClaimFigures */
+/**
+ * What the reminders and the fee frame need about every claim, read at once: the list asks for hundreds of invoices.
+ * @param {any} db
+ */
+function claimFigures(db) {
+  const sent = remindersByInvoice(db);
+  // Fees withheld when earlier invoices of the same project were cancelled ('keep_fees'). They count towards the
+  // maximum: the flat rate applies once per claim, not per newly issued invoice (audit run 3, F3-3).
+  const retained = new Map(db.prepare(`SELECT neu.id, SUM(d.fee) AS s FROM dunnings d JOIN invoices alt ON alt.id = d.invoice_id
+    JOIN invoices neu ON neu.project_id = alt.project_id AND neu.id <> alt.id
+    WHERE alt.cancelled_by IS NOT NULL AND alt.keep_fees = 1 GROUP BY neu.id`).all().map((/** @type {any} */ r) => [r.id, r.s]));
+  // the field on the customer (current state, changeable in the customer dialog); without a customer, the one in the frozen recipient
+  const customers = new Map(db.prepare('SELECT i.id, c.customer_type FROM invoices i JOIN customers c ON c.id = i.customer_id').all()
+    .map((/** @type {any} */ r) => [r.id, r]));
+  return {
+    /** Highest reminder so far, null = none. @param {number} id @returns {any} */
+    last: (id) => sent.get(id)?.at(-1) ?? null,
+    /** Sum of the fees of the reminders before this level. @param {number} id @param {number} level @returns {number} */
+    earlier: (id, level) => round2((sent.get(id) || []).reduce((sum, d) => (d.level < level ? sum + d.fee : sum), 0)),
+    /** Fees kept from cancelled invoices of the same project. @param {number} id @returns {number} */
+    retained: (id) => round2(retained.get(id) || 0),
+    /** Customer kind, otherwise private (lib/billing/dunning-fees.js). @param {number} id @param {any} to @returns {string} */
+    kind: (id, to) => customerKindFrom(customers.get(id) || to),
+  };
 }
 
 /**
@@ -169,8 +234,7 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
    * @param {DunningSettings} cfg
    * @returns {{ level: number|null, last: any, due: boolean, waited: number }} level null = all levels sent
    */
-  function nextStep(invoice, state, cfg) {
-    const last = lastDunning(invoice.id);
+  function nextStep(invoice, state, cfg, last = lastDunning(invoice.id)) {
     const level = last ? last.level + 1 : 1;
     if (level > MAX_DUNNING_LEVEL) return { level: null, last, due: false, waited: 0 };
     const since = last ? last.date : state.due_date;
@@ -183,17 +247,18 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
    * @param {any} inv Row from invoices
    * @param {any} state Status of the invoice
    * @param {DunningSettings} cfg
+   * @param {ClaimFigures} claim
    * @returns {Record<string, any>}
    */
-  function overdueEntry(inv, state, cfg) {
-    const step = nextStep(inv, state, cfg);
+  function overdueEntry(inv, state, cfg, claim) {
+    const step = nextStep(inv, state, cfg, claim.last(inv.id));
     const info = invoiceMod.receiptInfo(inv.id);
     return { id: inv.id, no: inv.no, date: inv.date, due_date: state.due_date, open: state.open, fees_open: state.fees_open,
       total_due: round2(state.open + state.fees_open), ...(info.sample ? { sample: true } : {}), customer: info.to.name || '', email: info.to.email || '',
       // last reminder with the name of its level (notice 'since the last reminder (payment reminder)', list row)
       days_overdue: daysBetween(state.due_date, today()), last: step.last && { ...step.last, title: levelTitle(step.last.level) },
       next_level: step.level, next_title: step.level ? levelTitle(step.level) : null,
-      next_due: step.due, ...feesInfo(inv.id, info.to, cfg),
+      next_due: step.due, ...feesInfo(inv.id, info.to, cfg, claim),
       // for the notice 'only X of Y days waited so far' (dunning earlier stays allowed – decision of the user)
       next_waited: step.waited, next_wait_days: step.level ? cfg.waitDays[step.level - 1] : 0 };
   }
@@ -206,57 +271,37 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
   const feesBefore = (invoiceId, level = MAX_DUNNING_LEVEL + 1) => round2(db.prepare('SELECT COALESCE(SUM(fee), 0) AS s FROM dunnings WHERE invoice_id = ? AND level < ?')
     .get(invoiceId, level).s);
   /**
-   * Fees withheld when earlier invoices of the same project were cancelled ('keep_fees'). They count towards the
-   * maximum: the flat rate applies once per claim, not per newly issued invoice (audit run 3, F3-3).
-   * @param {number} invoiceId
-   * @returns {number}
-   */
-  const retainedFees = (invoiceId) => round2(db.prepare(`SELECT COALESCE(SUM(d.fee), 0) AS s FROM dunnings d
-    JOIN invoices alt ON alt.id = d.invoice_id JOIN invoices neu ON neu.id = ?
-    WHERE neu.project_id IS NOT NULL AND alt.project_id = neu.project_id AND alt.id <> neu.id AND alt.cancelled_by IS NOT NULL AND alt.keep_fees = 1`)
-    .get(invoiceId).s);
-  /**
-   * Customer kind for the invoice: the field on the customer (current state, changeable in the customer dialog); without a customer, the field in the
-   * frozen recipient; otherwise private (lib/billing/dunning-fees.js).
-   * @param {number} invoiceId
-   * @param {any} to Recipient of the invoice
-   * @returns {string}
-   */
-  function kindOfInvoice(invoiceId, to) {
-    const customer = db.prepare('SELECT c.customer_type FROM invoices i JOIN customers c ON c.id = i.customer_id WHERE i.id = ?').get(invoiceId);
-    return customerKindFrom(customer || to);
-  }
-  /**
    * Fee frame of a level for this invoice (customer kind on the customer).
    * @param {number} invoiceId
    * @param {any} to Recipient of the invoice
    * @param {number} level
    * @param {DunningSettings} cfg
+   * @param {ClaimFigures} claim
    * @returns {{ suggestion: number, max: number, reason: string }}
    */
-  const frameFor = (invoiceId, to, level, cfg) => feeFrame({ kind: kindOfInvoice(invoiceId, to), level,
-    earlier: feesBefore(invoiceId, level) + retainedFees(invoiceId), fees: cfg.fees, flatFee: cfg.flat_fee });
+  const frameFor = (invoiceId, to, level, cfg, claim) => feeFrame({ kind: claim.kind(invoiceId, to), level,
+    earlier: claim.earlier(invoiceId, level) + claim.retained(invoiceId), fees: cfg.fees, flatFee: cfg.flat_fee });
   /**
    * For the dunning list: customer kind and, per level, suggestion and maximum amount (the dialog suggests anew when the level changes).
    * @param {number} invoiceId
    * @param {any} to Recipient of the invoice
    * @param {DunningSettings} cfg
+   * @param {ClaimFigures} claim
    * @returns {Record<string, any>}
    */
-  function feesInfo(invoiceId, to, cfg) {
-    const frame = DUNNING_LEVELS.map((s) => frameFor(invoiceId, to, s.level, cfg));
-    return { customer_kind: kindOfInvoice(invoiceId, to), fee_rules: frame, next_fee: frame[(nextLevelOf(invoiceId) || 1) - 1].suggestion };
+  function feesInfo(invoiceId, to, cfg, claim) {
+    const frame = DUNNING_LEVELS.map((s) => frameFor(invoiceId, to, s.level, cfg, claim)), last = claim.last(invoiceId);
+    const next = last && last.level < MAX_DUNNING_LEVEL ? last.level + 1 : 1; // all levels sent: the frame of the first one, as before
+    return { customer_kind: claim.kind(invoiceId, to), fee_rules: frame, next_fee: frame[next - 1].suggestion };
   }
-  /** Next level of an invoice (null = all sent). @type {(invoiceId: number) => number|null} */
-  const nextLevelOf = (invoiceId) => { const last = lastDunning(invoiceId); const level = last ? last.level + 1 : 1; return level > MAX_DUNNING_LEVEL ? null : level; };
   /** Overdue invoices with last and suggested dunning level. @returns {Record<string, any>[]} */
   function overdueList() {
     const cfg = config();
-    const maps = invoiceMod.loadMaps();
+    const maps = invoiceMod.loadMaps(), claim = claimFigures(db);
     const invoices = db.prepare(DUE_INVOICES).all(today());
     return invoices.map((inv) => ({ inv, state: invoiceMod.status(inv, maps) }))
       .filter((x) => (x.inv.is_test ? x.state.open > 0 : x.state.status === 'overdue'))
-      .map(({ inv, state }) => ({ ...overdueEntry(inv, state, cfg), ...(inv.is_test ? { test: true, days_overdue: 0, next_due: true } : {}) }));
+      .map(({ inv, state }) => ({ ...overdueEntry(inv, state, cfg, claim), ...(inv.is_test ? { test: true, days_overdue: 0, next_due: true } : {}) }));
   }
 
   /**
@@ -301,14 +346,14 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
     assertDunnable(inv, state); assertSeen(HttpError, body, state.open);
     const cfg = config();
     const step = nextStep(inv, state, cfg);
-    if (!step.level) throw new HttpError(400, 'Alle Mahnstufen sind schon verschickt');
+    if (!step.level) throw new HttpError(400, 'Alle Mahnstufen sind schon erstellt');
     // Only the next level (no duplicate/skipped ones, no '2.5'); requests do not overtake each other – create runs in one go without await.
     const level = step.level;
     if (body.level !== undefined && body.level !== '' && Number(body.level) !== level) throw new HttpError(409, `Als Nächstes ist die ${levelTitle(level)} dran`);
     if (justDunned(db, invoiceId, body.level)) throw new HttpError(409, 'Zu dieser Rechnung wurde gerade eben schon gemahnt');
-    const fee = feeFor(body, frameFor(invoiceId, invoiceMod.receiptInfo(invoiceId).to, level, cfg));
+    const fee = feeFor(body, frameFor(invoiceId, invoiceMod.receiptInfo(invoiceId).to, level, cfg, claimFigures(db)));
     const payDays = strictNumber(body.pay_days, 'Zahlungsziel (Tage)', { min: 1, max: MAX_PAY_DAYS, whole: true }) ?? cfg.payDays;
-    const payUntil = addDays(today(), payDays);
+    const payUntil = addDays(state.due_date > today() ? state.due_date : today(), payDays); // early test dunning: never before the due date
     const text = cutText(String(body.text || '').trim(), MAX_TEXT_CHARS) || null;
     const id = Number(db.prepare('INSERT INTO dunnings (invoice_id, level, date, pay_until, fee, open_amount, text, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(invoiceId, level, today(), payUntil, round2(fee), state.open, text, user || null).lastInsertRowid);
@@ -362,10 +407,8 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
   /** Reminder for the daily notice: invoices whose next level is due. @returns {Record<string, any>[]} */
   const dueReminders = () => overdueList().filter((entry) => !entry.test && entry.next_level && entry.next_due);
 
-  /** Reminders of an invoice (for the list). @param {number} invoiceId @returns {any[]} */
-  function dunningsOf(invoiceId) {
-    return db.prepare('SELECT * FROM dunnings WHERE invoice_id = ? ORDER BY id').all(invoiceId).map((row) => ({ ...row, title: levelTitle(row.level), total_due: totalDue(row) }));
-  }
+  /** For „Wartet auf dich“. @returns {Record<string, any>[]} */
+  const waitingReminders = () => waitingOverdue({ db, day: today(), cfg: config(), invoiceMod, nextStep });
   /**
    * Routes under /api/invoices/… (dunning).
    * @param {any} req
@@ -378,7 +421,7 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
     if (area !== 'invoices') return false;
     const m = req.method;
     if (m === 'GET' && a === 'reminder-list') { send(res, 200, { levels: DUNNING_LEVELS, config: config(), items: overdueList(), texts: DEFAULT_TEXTS }); return true; }
-    if (m === 'GET' && a === 'reminders' && b) { mustHaveRow(db, 'invoices', Number(b), 'Rechnung nicht gefunden'); send(res, 200, dunningsOf(Number(b))); return true; }
+    if (m === 'GET' && a === 'reminders' && b) { mustHaveRow(db, 'invoices', Number(b), 'Rechnung nicht gefunden'); send(res, 200, dunningsOf(db, b, totalDue)); return true; }
     if (m === 'GET' && a === 'reminders') { send(res, 200, dunningList.list(Object.fromEntries(new URL(req.url, 'http://x').searchParams))); return true; }
     if (m === 'GET' && a === 'reminder' && b && c === 'pdf') {
       const out = pdf(Number(b));
@@ -389,5 +432,5 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
     if (m === 'POST' && Number(a) && b === 'reminder') { send(res, 201, create(Number(a), await readBody(req), req.me && req.me.name)); return true; }
     return false;
   }
-  return { handle, mailParts, dueReminders, levelTitle };
+  return { handle, mailParts, dueReminders, waitingReminders, levelTitle };
 }

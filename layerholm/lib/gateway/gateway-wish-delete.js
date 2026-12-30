@@ -38,7 +38,7 @@ export function createWishDelete({ db, client, log }) {
     try { ref = db.prepare('SELECT gateway_ref AS r FROM wishes WHERE id = ?').get(wishId)?.r; } catch { return; /* never connected to the gateway */ }
     if (!ref) return;
     db.prepare('INSERT OR IGNORE INTO gateway_deleted (ref, created_at) VALUES (?, ?)').run(ref, new Date().toISOString());
-    inGatewayDelete(String(ref)).catch((/** @type {Error} */ err) => log(`Gast-Pforte: Wunsch ${ref} nicht gelöscht (${err.message}), neuer Versuch beim nächsten Abholen`));
+    inGatewayDelete(String(ref)).catch((/** @type {Error} */ err) => log(`Gast-Zugang: Wunsch ${ref} nicht gelöscht (${err.message}), neuer Versuch beim nächsten Abholen`));
   }
   /**
     * Open deletion commands retry; an error goes in the log and holds nothing up.
@@ -46,7 +46,7 @@ export function createWishDelete({ db, client, log }) {
    */
   async function repeat() {
     for (const m of db.prepare('SELECT ref FROM gateway_deleted WHERE done = 0').all()) {
-      try { await inGatewayDelete(String(m.ref)); } catch (err) { log(`Gast-Pforte: Wunsch ${m.ref} noch nicht gelöscht (${err instanceof Error ? err.message : 'Fehler'})`); }
+      try { await inGatewayDelete(String(m.ref)); } catch (err) { log(`Gast-Zugang: Wunsch ${m.ref} noch nicht gelöscht (${err instanceof Error ? err.message : 'Fehler'})`); }
     }
   }
   /**

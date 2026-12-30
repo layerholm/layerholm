@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { createStatus } from '../../layerholm/lib/core/status.js';
-import { loadScripts } from './browser-source.mjs';
+import { loadScripts, iconHtml } from './browser-source.mjs';
 
 // ---------- diagnosis redact ----------
 // Unit tests: anonymizing the diagnosis files (lib/core/diagnosis-redact.js) and listeners (lib/printers/printer-listener.js).
@@ -272,7 +272,7 @@ async function diagnosisDialog(on) {
 
 test('Diagnose-Dialog: Knopf „Problem melden“ nur mit Funktion „melden“, ruft die Meldung für den Drucker auf', async () => {
   const on = await diagnosisDialog(true);
-  assert.match(on.body, /id="diag-report">📨 Problem melden</);
+  assert.match(on.body, /id="diag-report"><svg[^>]*><\/svg> Problem melden</);
   on.clicks['#diag-report']();
   assert.equal(JSON.stringify(on.reports), JSON.stringify([['diagnosis', on.type]]));
   assert.ok(on.type.includes('Klipper'), on.type);

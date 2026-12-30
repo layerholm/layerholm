@@ -82,7 +82,7 @@ async function invoiceMailReceiptDialog(d, invoiceId, offer = null) {
   const wanted = st.einvoice_format === 'zugferd' ? 'zugferd' : 'xrechnung';
   const usable = [wanted, 'zugferd'].find((form) => !(d.einvoice_blocked || []).includes(form)); // a form that lacks details is not preselected
   const defaultFormat = invoiceId && !invoiceHasNoEInvoice(d) && usable || 'pdf';
-  formOpenModal({ title: `${title} per E-Mail`, submitLabel: '✉ Senden',
+  formOpenModal({ title: `${title} per E-Mail`, submitLabel: 'Senden',
     body: invoiceMailBodyHtml({ d, templates, subject: subjectOf(first), text: invoiceTplFill(first.text, d), formats: invoiceMailFormats(invoiceId, d), defaultFormat }),
     /** Send the receipt by e-mail with the chosen template and format. */
     async onSubmit(f, form) {

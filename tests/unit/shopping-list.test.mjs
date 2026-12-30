@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { source, cut, loadScripts } from './browser-source.mjs';
+import { source, cut, loadScripts, iconHtml } from './browser-source.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { createPriceHistory, createShoppingList } from '../../layerholm/lib/inventory/purchasing.js';
@@ -31,7 +31,7 @@ function piece(file, start, end) {
   assert.ok(a >= 0 && b > a, `„${start}“ not found in ${file}`);
   return src.slice(a, b + end.length);
 }
-const ctx = vm.createContext({ fmtEur: (n) => `${n.toFixed(2).replace('.', ',')} €`, fmtDate: (d) => d, esc: (t) => t });
+const ctx = vm.createContext({ iconHtml, fmtEur: (n) => `${n.toFixed(2).replace('.', ',')} €`, fmtDate: (d) => d, esc: (t) => t });
 /** The two helpers of the note; missing in an older state, so the assertions on the page decide. */
 const helper = (start, end) => (sourcePrice('shopping-list.js').includes(start) ? piece('shopping-list.js', start, end) : '');
 vm.runInContext([helper('function shoppingListShopMissingPriceHtml', '\n}\n'), helper('const shoppingListShopKnownSum', '\n'),
@@ -82,7 +82,7 @@ const constant = (name) => {
 };
 
 test('single link with a set of 4: 15 €/kg', () => {
-  const ctx = vm.createContext({ fmtEur: (v) => `${v} €`, esc: String, purchaseShipTxt: String, purchaseTimeAgo: String, purchaseShopTierHtml: String,
+  const ctx = vm.createContext({ iconHtml, fmtEur: (v) => `${v} €`, esc: String, purchaseShipTxt: String, purchaseTimeAgo: String, purchaseShopTierHtml: String,
     purchaseShopLinksMultiHtml: String });
   vm.runInContext([constant('purchasePackTxt'), constant('purchaseKgTxt'), cut(purchase, 'function purchaseShopLine')].join('\n'), ctx);
   const html = ctx.purchaseShopLine({ kind: 'spool', url: 'https://shop.example/x', shop_price: 60, shop_title: 'PLA 4 x 1 kg',
@@ -155,7 +155,7 @@ function partsPage(items) {
   const clicks = /** @type {Record<string, Function>} */ ({});
   const ctx = loadScripts(['small-parts.js'], {
     /** Stand-in of the page: toast. */
-    ROUTES: {}, CALIB_MODAL_SWITCH_MS: 0, esc: String, fmtNum: String, numberText: (/** @type {any} */ v) => String(v ?? ''), toast: () => {},
+    ROUTES: {}, iconHtml, CALIB_MODAL_SWITCH_MS: 0, esc: String, fmtNum: String, numberText: (/** @type {any} */ v) => String(v ?? ''), toast: () => {},
     calibNormName: (/** @type {string} */ n) => n.toLowerCase(), setTimeout: (/** @type {Function} */ fn) => fn(),
     /** Stand-in of the page: close. */
     $: (/** @type {string} */ sel) => ({ close: () => {}, addEventListener: (/** @type {string} */ _t, /** @type {Function} */ fn) => { clicks[sel] = fn; } }),
@@ -179,7 +179,7 @@ test('button hint and dialog agree with POST parts/<opened>/merge into <chosen>'
   await new Promise((r) => setImmediate(r));
   const merge = windows[1];
   assert.match(merge.body, /„Mutter M3“ verschwindet\./, 'the opened entry is the one that disappears');
-  assert.match(merge.body, /<select name="into"><option value="2">/, 'only the other entries can be chosen');
+  assert.match(merge.body, /<select name="into"><option value="">Kleinteil wählen<\/option><option value="2">/, 'only the other entries, none preselected');
   assert.doesNotMatch(merge.body, /<option value="1">/);
   await merge.onSubmit({ into: '2' });
   assert.equal(JSON.stringify(log.at(-1)), JSON.stringify(['POST', 'parts/1/merge', { into: 2 }]));
@@ -202,7 +202,7 @@ test('bot offers list the entry as back in stock', () => {
 /** The lines "Alles in den Wareneingang übernehmen" makes from the entries. */
 function takenOver(entries) {
   /** Stubs of the page. */
-  const box = vm.createContext({ goodsReceiptDraft: { items: [{}] }, goodsReceiptSaveDraft() {}, toast() {}, location: {},
+  const box = vm.createContext({ iconHtml, goodsReceiptDraft: { items: [{}] }, goodsReceiptSaveDraft() {}, toast() {}, location: {},
     goodsReceiptNewSpoolLine: () => ({ kind: 'spool' }), goodsReceiptNewExpenseLine: () => ({ kind: 'expense' }) });
   vm.runInContext(`${piece('shopping-list.js', 'function shoppingListShoppingToReceipt', '\n}\n')}globalThis.run = shoppingListShoppingToReceipt;`, box);
   box.run(entries);
@@ -260,7 +260,7 @@ test('an entry moved to the wish list stays', () => {
 });
 
 test('the accessory form offers no refill, the filament form does', () => {
-  const box = vm.createContext({ purchaseShopGroups: [], PURCHASE_PRIO_OPTS: {}, ENTRY_PACK_FIELDS: [] });
+  const box = vm.createContext({ iconHtml, purchaseShopGroups: [], PURCHASE_PRIO_OPTS: {}, ENTRY_PACK_FIELDS: [] });
   vm.runInContext(piece('purchase-entry.js', 'function entryFormFields', '\n}\n') + 'globalThis.fields = entryFormFields;', box);
   /** Test helper keys. */
   const keys = (spool) => [...box.fields(spool)].map((f) => f.k);
@@ -270,7 +270,7 @@ test('the accessory form offers no refill, the filament form does', () => {
 
 // source guard: the window title is a text; the message function is run in vm
 test('after pasting: „Preise laden“ only with links, the window of a new folder is a purchase project', () => {
-  const box = vm.createContext({ purchasePartsWord: (n) => `${n} Teile` });
+  const box = vm.createContext({ iconHtml, purchasePartsWord: (n) => `${n} Teile` });
   const line = sourcePrice('purchase.js').split('\n').find((l) => l.startsWith('const purchasePastedText'));
   vm.runInContext(line.replace('const ', 'var '), box);
   assert.equal(box.purchasePastedText(2, 'Kleber\nSchrauben'), '2 Teile eingefügt');
@@ -279,7 +279,7 @@ test('after pasting: „Preise laden“ only with links, the window of a new fol
 });
 
 test('an empty purchase project has no line of stars above it', () => {
-  const box = vm.createContext({ PURCHASE_PRIO_LEVELS: [3], PURCHASE_PRIO: { 3: 'Normal' }, shoppingListShopPrioOf: () => 3, shoppingListShopByName: () => 0,
+  const box = vm.createContext({ iconHtml, PURCHASE_PRIO_LEVELS: [3], PURCHASE_PRIO: { 3: 'Normal' }, shoppingListShopPrioOf: () => 3, shoppingListShopByName: () => 0,
     shoppingListRowsMark: () => '', shoppingListShopGroupCardHtml: (g) => `<card ${g.name}>` });
   vm.runInContext(`${piece('shopping-list.js', 'function shoppingListShopLevelsHtml', '\n}\n')}globalThis.f = shoppingListShopLevelsHtml;`, box);
   /** Test helper ctx. */
@@ -313,7 +313,7 @@ test('last price of an accessory: price per piece and only the same name', () =>
 });
 
 test('shop sum and take-over use packs and pack price, not the rounded price per roll (check run 18)', () => {
-  const rows = vm.createContext({});
+  const rows = vm.createContext({ iconHtml });
   vm.runInContext([helper('const shoppingListLineTotal', '\n'), piece('shopping-list.js', 'function shoppingListShopShippingRows', '\n}\n'),
     'const PRICE_EPSILON = 0.001; globalThis.f = shoppingListShopShippingRows;'].join('\n'), rows);
   const set = { qty: 3, effective_price: 3.33, line_total: 10, buy_qty: 4, set_size: 4, best_host: 'shop.example', best_ship_cost: 4.9, best_free_from: 10, links: [] };
@@ -339,10 +339,10 @@ test('a second take-over adds no line twice and keeps what the user changed in t
   Object.assign(page.goodsReceiptDraft.items[0], { price: '17,49', qty: 3 });
   page.shoppingListShoppingToReceipt([...entries, { id: 3, kind: 'spool', material: 'PETG', qty: 1 }]);
   assert.equal(JSON.stringify(page.goodsReceiptDraft.items.map((l) => [l.shopping_id, l.qty, l.price])), JSON.stringify([[1, 3, '17,49'], [2, 1, ''], [3, 1, '']]));
-  assert.match(said.at(-1), /^1 Posten in den Wareneingang übernommen · 2 schon dort$/);
+  assert.match(said.at(-1), /^1 Posten zum Einbuchen übernommen · 2 schon dort$/);
   page.shoppingListShoppingToReceipt(entries);
   assert.equal(page.goodsReceiptDraft.items.length, 3);
-  assert.equal(said.at(-1), 'Schon alles im Wareneingang');
+  assert.equal(said.at(-1), 'Alles steht schon zum Einbuchen da');
 });
 
 test('a typed shop link shows one spool per pack; a size the user typed stays; the old link brings the old size back', () => {
@@ -351,7 +351,7 @@ test('a typed shop link shows one spool per pack; a size the user typed stays; t
     /** The user types. */
     type(text) { this.value = text; this.heard.forEach((f) => f()); } });
   const fields = { url: field('https://shop.example/4er'), pack_qty: field('4'), url2: field(''), pack_qty2: field('1') };
-  const box = vm.createContext({ $: (selector) => fields[/name=(\w+)/.exec(selector)[1]] });
+  const box = vm.createContext({ iconHtml, $: (selector) => fields[/name=(\w+)/.exec(selector)[1]] });
   vm.runInContext(piece('purchase-entry.js', 'const ENTRY_LINK_PACKS', ';\n') + piece('purchase-entry.js', 'function entryWirePacks', '\n}\n') + 'entryWirePacks();', box);
   fields.url.type('https://shop.example/single');
   assert.equal(fields.pack_qty.value, '1');

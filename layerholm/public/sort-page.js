@@ -17,7 +17,7 @@ function varietyPageHeaderHtml(variety) {
   const stock = available.length ? `${available.length} ${available.length === 1 ? 'Rolle' : 'Rollen'} da, zusammen ca. ${fmtNum(totalGrams,
     0)} g` : '<b class="bad-txt">keine Rolle mehr da</b>';
   return `<div class="card card-pad" data-css="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-      <i data-css="width:46px;height:46px;border-radius:50%;background:${cssCol(variety.color_hex || '#888')};border:2px solid var(--line);flex:0 0 auto"></i>
+      <i data-css="width:46px;height:46px;border-radius:50%;background:${cssCol(variety.color_hex || '#888')};border:2px solid var(--dot-ring);flex:0 0 auto"></i>
       <span class="grow"><b data-css="font-size:1.1rem">${esc(variety.label)}</b><div class="small muted">Sorte T${variety.id} · ${stock}</div></span></div>`;
 }
 
@@ -28,7 +28,8 @@ function varietyPageHeaderHtml(variety) {
  */
 function varietyPageSpoolHtml(spool) {
   const isEmpty = spool.status === 'empty';
-  const details = `${isEmpty ? 'leer' : `${fmtNum(varietyPageSpoolRemainingGrams(spool), 0)} g`}${spool.location ? ` · ${esc(spool.location)}` : ''}${spool.ams_unit_id
+  const place = stockPlaceName(spool);
+  const details = `${isEmpty ? 'leer' : `${fmtNum(varietyPageSpoolRemainingGrams(spool), 0)} g`}${place ? ` · ${esc(place)}` : ''}${spool.ams_unit_id
     ? ' · ' + terms('in einer Mehrfarb-Einheit') : ''}${spool.opened_at ? ` · offen seit ${fmtDate(spool.opened_at)}` : ''}`;
   return `<div class="item" data-sortspool="${spool.id}" ${PRESSABLE} data-css="cursor:pointer${isEmpty ? ';opacity:.55' : ''}"><span class="grow"><b>${spool.cap_no
     ? `Deckel ${esc(spool.cap_no)}` : `Rolle ${spool.id}`}</b><div class="line2">${details}</div></span></div>`;
@@ -54,10 +55,10 @@ function varietyPageCalibHtml(calib) {
  */
 function varietyPagePageHtml(variety) {
   const shopButton = variety.on_list ? '<span class="pill">steht auf dem Einkaufszettel</span>' :
-    '<button type="button" class="btn primary" id="variety-shop">🛒 Nachkaufen</button>';
+    '<button type="button" class="btn primary" id="variety-shop">' + iconHtml('purchase') + ' Nachkaufen</button>';
   return `${varietyPageHeaderHtml(variety)}
-    <div class="btn-row" data-css="margin-bottom:10px">${shopButton}<button type="button" class="btn" id="variety-nfc">📶 Chip beschreiben</button>` +
-      `<button type="button" class="btn" id="variety-copy">🔗 Link kopieren</button></div>
+    <div class="btn-row" data-css="margin-bottom:10px">${shopButton}<button type="button" class="btn" id="variety-nfc">${iconHtml('nfc')} Chip beschreiben</button>` +
+      `<button type="button" class="btn" id="variety-copy">${iconHtml('link')} Link kopieren</button></div>
     <div class="section-title"><span>Rollen</span><span>${variety.spools.length}</span></div>
     <div class="card">${variety.spools.length ? variety.spools.map(varietyPageSpoolHtml).join('') : '<div class="empty small">Noch nie im Lager gewesen.</div>'}</div>
     ${varietyPageCalibHtml(variety.calib)}

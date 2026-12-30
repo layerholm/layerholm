@@ -36,7 +36,10 @@ const ALL_NEW = Object.values(NAMES).flatMap((m) => Object.values(m));
 
 /** Columns added after the previous version (additive, the way back keeps them and keeps their data): not part of the comparison. */
 const ADDITIVE_COLUMNS = new Set(['printers.lock_reason', 'printers.locked_by', 'printers.locked_at',
-  'planned_prints.hints', 'spools.reel_id', 'customers.is_test']);
+  'planned_prints.hints', 'spools.reel_id', 'customers.is_test',
+  'locations.custom_kinds', 'locations.position', 'locations.product_store', 'spools.custom_kind',
+  'printers.notes_at', 'printers.notes_by', 'printers.notes_done', 'printers.ip_before', 'printers.ip_moved_at', 'printers.ip_found', 'printers.ip_found_why',
+  'printers.ha_sensors', 'printers.added_by_user']);
 
 /**
  * What the database holds of the twelve names: which of them exist per table, a checksum over every row of the six tables (values by position, so it is the

@@ -26,7 +26,7 @@ input, textarea, select { display: block; width: 100%; box-sizing: border-box; m
 textarea { min-height: 90px; resize: vertical; }
 button { margin-top: 16px; width: 100%; padding: 12px; font: inherit; font-weight: 600; color: var(--on-accent); background: var(--accent); border: 0; border-radius: 10px; cursor: pointer; }
 button:disabled { opacity: .6; }
-.err { color: var(--err); margin-top: 10px; } .ok { margin-top: 10px; }
+.ok { margin-top: 10px; }
 .preview { max-width: 100%; max-height: 220px; margin-top: 8px; border-radius: 10px; display: block; }
 details { margin-top: 14px; } summary { cursor: pointer; color: var(--muted); }
 a { color: var(--accent-text); }

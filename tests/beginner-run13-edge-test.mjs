@@ -91,7 +91,7 @@ async function customerCard() {
   ok(await page.waitFor("!!document.querySelector('#customer-order') && !!document.querySelector('#customer-invoice')"), 'Kundenkarte: beide Knöpfe');
   await click('#customer-order');
   ok(await page.waitFor(`!!document.querySelector('#modal [name=customer_id]') && document.querySelector('#modal [name=customer_id]').value === '${c.id}'`),
-    '„Auftrag anlegen“ kennt den Kunden');
+    '„Projekt anlegen“ kennt den Kunden');
 }
 /** Tax rate and the output buttons of a receipt. @returns {Promise<void>} */
 async function invoiceDetails() {

@@ -186,7 +186,8 @@ else {
   const logText = s.log();
   ok(!logText.includes(l1.t) && !logText.includes(lb.t) && !logText.includes(inv) && !logText.includes(NEW_PW) && !logText.includes(OLD_PW),
     'Dienstprotokoll: kein Token, kein Passwort');
-  ok(/access_reset/.test(logText) && /created_by/.test(logText), 'Dienstprotokoll: Eintrag „access_reset“ mit Ersteller');
+  ok(/access_reset address=/.test(logText) && /access_link_created ext_id=/.test(logText) && !/created_by|chef/.test(logText),
+    'Dienstprotokoll: Link erzeugt und eingelöst, ohne Kontonamen');
   const ipLog = JSON.stringify(query('SELECT * FROM ip_log'));
   ok(!ipLog.includes(l1.t), 'Adress-Protokoll: kein Token');
 }

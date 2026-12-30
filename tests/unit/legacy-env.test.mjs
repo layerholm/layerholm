@@ -118,8 +118,8 @@ test('install.sh: alte Namen der Installation gelten weiter (WITH_GATEWAY aus PF
   assert.match(r.stdout, /PFORTE_AN ist veraltet, bitte WITH_GATEWAY verwenden/);
 });
 
-// source guard: text contract: INSTALLATION.md names every row of the alias table, old and new name
-test('INSTALLATION.md nennt jede Zeile der Tabelle (alter und neuer Name)', () => {
-  const doc = fs.readFileSync(path.join(APP, 'INSTALLATION.md'), 'utf8');
-  for (const e of LEGACY_ENV) assert.ok(doc.includes(`| \`${e.old}\` | \`${e.name}\` |`), `${e.old} fehlt in der Tabelle der INSTALLATION.md`);
+// source guard: text contract: LEGACY-NAMES.md names every row of the alias table, old and new name
+test('LEGACY-NAMES.md nennt jede Zeile der Tabelle (alter und neuer Name)', () => {
+  const doc = fs.readFileSync(path.join(APP, 'LEGACY-NAMES.md'), 'utf8');
+  for (const e of LEGACY_ENV) assert.ok(doc.includes(`| \`${e.old}\` | \`${e.name}\` |`), `${e.old} fehlt in der Tabelle der LEGACY-NAMES.md`);
 });

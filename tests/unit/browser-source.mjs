@@ -6,6 +6,9 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const PUBLIC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
+/** Stand-in for iconHtml (public/icons.js): the name of the drawing stays readable in the output. @param {string} name @returns {string} */
+export const iconHtml = (name) => `<svg class="line-ic" data-icon="${name}"></svg>`;
+
 /**
  * Source text of a file from public/.
  * @param {string} file file name, e.g. 'printer.js'
@@ -38,7 +41,7 @@ export function cut(text, start) {
  * @returns {any} the context (functions are properties, const and let are read with vm.runInContext)
  */
 export function loadScripts(files, globals = {}) {
-  const ctx = vm.createContext({ URLSearchParams, ...globals });
+  const ctx = vm.createContext({ URLSearchParams, iconHtml, ...globals });
   for (const file of files) vm.runInContext(source(file), ctx, { filename: file });
   return ctx;
 }
@@ -49,9 +52,12 @@ const lineFrom = (text, start) => text.split('\n').find((l) => l.startsWith(star
 const countTextSource = () => /^const countText = [\s\S]*?^};\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
 /** plural(), counted() and countText() of public/basics.js (countText needs fmtNum in the context), for a vm context that runs other page scripts. @returns {string} */
 export const pluralSource = () => `${lineFrom(source('basics.js'), 'const plural =')}\n${lineFrom(source('basics.js'), 'const counted =')}\n${countTextSource()}`;
-/** withBusy(), lockedClick() and lockedSubmit() of public/basics.js, for a vm context that runs other page scripts (an error goes to its fail()). @returns {string} */
-export const lockSource = () => /^async function withBusy[\s\S]*?^const lockedSubmit[\s\S]*?^};\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
+/** focusReturn() to lockedSubmit() of public/basics.js (the locked click), for a vm context that runs other page scripts (an error goes to its fail()). @returns {string} */
+export const lockSource = () => /^function focusReturn[\s\S]*?^const lockedSubmit[\s\S]*?^};\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
 /** textCut() of public/basics.js, for a vm context that runs other page scripts. @returns {string} */
 export const textCutSource = () => /^let textCutCharacters[\s\S]*?^function textCut[\s\S]*?^}\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
-/** guestPlural() of the guest pages (guest-head.js is loaded before every other script there). @returns {string} */
-export const guestPluralSource = () => `${lineFrom(source('../gateway/public/guest-head.js'), 'const guestPlural =')}\n`;
+/** guestPlural() and guestEl() of the guest pages (guest-head.js is loaded before every other script there). @returns {string} */
+export const guestHeadSource = () => {
+  const head = source('../gateway/public/guest-head.js');
+  return `${lineFrom(head, 'const guestPlural =')}\n${/^function guestEl\([\s\S]*?^}\r?\n/m.exec(head)?.[0] ?? ''}`;
+};

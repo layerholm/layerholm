@@ -13,7 +13,7 @@ import { createInfo } from '../../layerholm/gateway/lib/info.js';
 import { guestInfo, infoText } from '../../layerholm/gateway/lib/info-guest.js';
 import { infoCheck } from '../../layerholm/lib/gateway/gateway-info.js';
 import { wishesWaiting, withdrawnProjects } from '../../layerholm/lib/guests/wish-attention.js';
-import { cut, source } from './browser-source.mjs';
+import { cut, source, iconHtml } from './browser-source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
 /** Text of a file of the app. */
@@ -144,7 +144,7 @@ test('the red number without a gateway so far: the pickup columns are missing, t
 function wishPageFor(who) {
   /** Text as it is (no markup in these tests). */
   const esc = (t) => String(t ?? '');
-  const ctx = vm.createContext({ ROUTES: {}, esc, CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console, feat: () => true,
+  const ctx = vm.createContext({ iconHtml, ROUTES: {}, esc, CALIB_COLOR_WARN: '', CALIB_COLOR_GOOD: '', CALIB_COLOR_BAD: '', console, feat: () => true,
     store: { get: (_k, d) => d, set: Boolean }, cssCol: (c) => c, me: { id: 1, role: who }, viewerOnly: () => who === 'view' });
   vm.runInContext(read('public/legacy/old-names.js'), ctx);
   vm.runInContext(read('public/print-wishes.js'), ctx);

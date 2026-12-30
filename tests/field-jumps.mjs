@@ -24,7 +24,8 @@ const targets = (printer) => [['account'], ['account', 'acc-2fa'], ['account', '
   ['backup', 'move-in'], ['backup', 'offsite-settings'], ['backup', 'receipt-archive-settings'], ['costs', 'set-form'], ['costs', 'power_price'],
   ['display', 'set-display'], ['display', 'tab-bar'], ['features'], ['features', 'set-features'], ['features', 'f_calendar'], ['features', 'f_repairs'],
   ['homeassistant'], ['ki'], ['libset'], ['notify'], ['notify', 'nf-form'], ['notify', 'tg-group-box'], ['others'], ['others', 'usage-contact'], ['power'],
-  ['power', 'smoke-form'], ['power', 'pw-outlets'], ['power', 'pw-access'], ['printer'], ['printer', 'prn-add'], ['printer', 'quiet-form'], ['printer', 'tl-form'],
+  ['power', 'smoke-form'], ['power', 'f_power_button'], ['power', 'power_price'],
+  ['power', 'pw-outlets'], ['power', 'pw-access'], ['printer'], ['printer', 'prn-add'], ['printer', 'quiet-form'], ['printer', 'tl-form'],
   ['printer', 'track_switch'], ['printer', 'snapshot'], ['printer', 'fetch', printer], ['printer', 'code', printer], ['printer', 'auto_book', printer],
   ['invoice', 'biz-form'], ['pv'], ['spoolman'], ['storage'], ['stock', 'loc-list'], ['stock', 'lp-settings'], ['stock', 'xf-set']];
 /** Is the target where it belongs? @param {any} at @returns {boolean} */

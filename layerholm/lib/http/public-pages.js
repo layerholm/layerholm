@@ -14,7 +14,7 @@ const OLD_PAGES = JSON.parse(fs.readFileSync(new URL('./legacy/static-names.json
 /** @typedef {import('../core/types.js').AppRequest} AppRequest Request */
 /** @typedef {import('./http-answer.js').AppResponse} AppResponse Response */
 
-// QR codes: /R7 or /R/7 = lid 7, /S/... = roll, /T/... = variety, /D/... = print, /F/1-01 = shelf compartment -> redirect into the app
+// QR codes: /R7 or /R/7 = lid 7, /S/... = roll, /T/... = variety, /D/... = print, /F/1-01 = shelf compartment, /G2 = printer -> redirect into the app
 /** @type {Record<string, (value: string) => string>} */
 const QR_TARGETS = {
   R: (value) => `/#lid?no=${value}`,
@@ -22,8 +22,9 @@ const QR_TARGETS = {
   T: (value) => `/#variety?id=${value}`,
   D: (value) => `/#prints?id=${value}`,
   F: (value) => `/#compartment?code=${value}`,
+  G: (value) => `/#printer?t=live&p=${value}`,
 };
-const QR_PATH_START_RE = /^\/[RFSTD][/\d]/i; // only paths that start like this can be a QR link
+const QR_PATH_START_RE = /^\/[RFSTDG][/\d]/i; // only paths that start like this can be a QR link
 const PUBLIC_ORDER_API_RE = /^\/api\/public\/order\/([\w-]{20,40})$/;
 const PUBLIC_ORDER_PAGE_RE = /^\/a\/[\w-]{20,40}\/?$/;
 // The former wish link without an account (/w/<key>) and the app's invitation link (/e/<key>) are switched off: 404 instead of the app.

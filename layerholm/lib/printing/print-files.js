@@ -1,6 +1,6 @@
 // Core: print files in the share and suggestions of matching spools/hotends (see lib/core/core.js).
 // Core parts createPrintFiles and createPrintFileRoutes (/api/printfiles/...).
-import { rankSpools, pickSpools, elsewhere, unitPrinters, byRemaining } from './spool-pick.js';
+import { rankSpools, pickSpools, otherColor, elsewhere, unitPrinters, byRemaining } from './spool-pick.js';
 import { spoolHex } from '../inventory/color-names.js';
 import { reportedSpools } from './tray-usage.js';
 import { windowsFileName } from '../util/file-name.js';
@@ -13,7 +13,7 @@ import { MS_PER_DAY } from '../util/time-units.js';
 import { hotendSuggestion } from '../printers/hotend-slot.js';
 import { requestInFile } from '../http/routes-helper.js';
 import { mustExist } from '../http/http-error.js';
-import { onShelf } from '../util/util.js';
+import { onShelf, yieldToEventLoop } from '../util/util.js';
 import { readScope } from '../util/read-scope.js';
 
 // Suggestions: spools with this many points count as a certain match; at most this many candidates per filament
@@ -26,9 +26,6 @@ const PRINT_FILE_MAX_BYTES = 400 * 1024 * 1024;
 /** @typedef {import('../core/types.js').AppRequest} AppRequest */
 /** @typedef {import('../core/core.js').Core} Core */
 /** @typedef {import('../core/core.js').FileContent} FileContent */
-
-/** Briefly give other requests priority. @returns {Promise<void>} */
-const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
  * What the print files part adds to the core (for the sections see the core in lib/core/core.js).
@@ -165,9 +162,14 @@ function filamentRating(h, f, { shelf, printerId, unitPrinter }) {
   }
   return { rated, want: { color: f.color, word: want.cw } };
 }
-/** Candidate as the app shows it. @param {any} h @param {import('./spool-pick.js').Rated} c @returns {object} */
-const candidate = (h, { spool: s, score, remaining, away }) => ({ spool_id: s.id, label: h.spoolLabel(s), location: s.location, color_hex: s.color_hex, color: s.color,
-  remaining_g: remaining, in_ams: !!s.ams_unit_id && !away, away, score });
+/** Candidate as the app shows it. @param {any} h @param {import('./spool-pick.js').Rated} c @param {boolean} other another colour */
+const candidate = (h, { spool: s, score, remaining, away }, other) => ({ spool_id: s.id, label: h.spoolLabel(s), location: s.location, color_hex: s.color_hex,
+  color: s.color, remaining_g: remaining, in_ams: !!s.ams_unit_id && !away, away, score, other_color: other });
+/** The candidates shown: spools of another colour behind all others, so that they never crowd out one that fits. @param {any} h @param {any} rating */
+function candidates(h, { ranked, want }) {
+  const list = ranked.map((/** @type {any} */ c) => candidate(h, c, otherColor(c.spool, want)));
+  return list.sort((/** @type {any} */ a, /** @type {any} */ b) => Number(a.other_color) - Number(b.other_color)).slice(0, SUGGEST_MAX_CANDIDATES);
+}
 /**
  * Matching spools per filament of the plate, best first, and the suggestion (lib/printing/spool-pick.js). Stock and ratings are kept in the
  * scope h.db: filaments of the same maker, material and colour are rated once, also across the plates of one request.
@@ -188,7 +190,7 @@ function filamentSuggestions(h, filaments, printerId, reported, byName) {
     return { ranked: rankSpools(rated, want, reported, SUGGEST_BEST_MIN_SCORE), want };
   }));
   const picks = pickSpools(plate, reported, SUGGEST_BEST_MIN_SCORE);
-  return filaments.map((f, i) => ({ ...f, candidates: plate[i].ranked.slice(0, SUGGEST_MAX_CANDIDATES).map((c) => candidate(h, c)), ...picks[i],
+  return filaments.map((f, i) => ({ ...f, candidates: candidates(h, plate[i]), ...picks[i],
     ...(byName && !picks[i].best ? { no_code: h.db.once(`nocode ${of} ${f.type}`, () => withoutCode(h, rows, f.type)) } : {}) }));
 }
 /** Spools of this material that cannot be compared by colour: neither code nor known name. @param {any} h @param {any[]} rows @param {string} type */
@@ -420,7 +422,7 @@ export function createPrintFiles(core) {
    * @returns {number}
    */
   function spoolScore(s, want, printerId, unitPrinter) {
-    const { f, vend, type, cw } = want;
+    const { vend, type, cw } = want;
     let score = 0;
     const man = want.norm(s.manufacturer), mat = want.norm(s.material), col = want.norm(s.color);
     if (vend && (man.includes(vend) || vend.includes(man))) score += 3;

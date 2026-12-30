@@ -22,7 +22,7 @@ function world() {
     Object.assign(live.print, { state }, more);
     reports.onReport({ print: { gcode_state: state, stg_cur: more.stage ?? 0, print_error: more.error ?? 0 } }, 1);
   };
-  return { sent, report };
+  return { sent, report, reports, live };
 }
 /** The wait for the reason is over by then. @returns {Promise<void>} */
 const waited = () => new Promise((resolve) => setTimeout(resolve, 100)); // fixed: checks that nothing is sent after the polls of 5 ms
@@ -48,3 +48,13 @@ for (const after of ['RUNNING', 'FINISH']) {
     await waitUntil(() => a.sent.length === 1);
   });
 }
+
+test('what the printer does not say is left out: no "(Phase ?)" and no "/?" behind the layer', async () => {
+  const a = world();
+  a.reports.onReport({ print: { gcode_state: 'RUNNING' } }, 1);
+  Object.assign(a.live.print, { state: 'PAUSE', percent: 40, layer: 4, total_layers: null });
+  a.reports.onReport({ print: { gcode_state: 'PAUSE' } }, 1);
+  await waitUntil(() => a.sent.length === 1);
+  assert.match(a.sent[0].text, /Bei 40 %, Schicht 4\.\nDer Drucker hat keinen Grund mitgeschickt\. /);
+  assert.doesNotMatch(a.sent[0].text, /\?|Phase/);
+});

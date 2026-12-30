@@ -7,10 +7,10 @@
 //   bot-workshop.js  commands for printers, purchasing, costs, maintenance, system …
 //   bot-ai.js         free-form questions to the AI
 //   bot.js            accepts and dispatches messages, buttons, polling loop
-import { escHtml, sleep, TZ } from '../util/util.js';
+import { escHtml, sleep } from '../util/util.js';
 import { telegramCall, telegramOptional, reply, sendPhoto, sendVideo, downloadFile } from './bot-telegram.js';
 import { createBotStockCommands } from './bot-stock.js';
-import { createBotWorkshopCommands } from './bot-workshop.js';
+import { createBotWorkshopCommands, zoneTime } from './bot-workshop.js';
 import { createBotAi } from './bot-ai.js';
 import { namesStock } from './bot-format.js';
 import { multicolorText } from '../core/terms.js';
@@ -95,8 +95,6 @@ const RETRY_UNAUTHORIZED_MS = 300000;
 // feedback for a button press (Telegram shows at most 200 characters) or video caption (at most 1024)
 const BUTTON_ANSWER_MAX = 180;
 const VIDEO_CAPTION_MAX = 1000;
-/** Options for the time of day in the app's time zone. @returns {Intl.DateTimeFormatOptions} */
-const zoneTime = () => ({ hour: '2-digit', minute: '2-digit', timeZone: TZ });
 /** Commands whose feature is switched on, with their descriptions. @param {(key: string) => boolean} featOn @returns {string[][]} */
 const offeredCommands = (featOn) => botCommands().filter(([id]) => needsMet(BOT_NEEDS[id], featOn));
 /** Help text of the bot; a group only hears what works there. @param {(key: string) => boolean} featOn @param {boolean} [inGroup] @returns {string} HTML */
@@ -293,7 +291,7 @@ export function createBot({ getConfig, getKi: getAi, data, log = console }) {
       const url = cfg.app_url ? `\n${escHtml(cfg.app_url)}/#order-mail?id=${job.id}` : '';
       const name = escHtml(job.name || 'Bestellung');
       await reply(cfg, chat, job.status === 'done'
-        ? `📧 Bestellmail erkannt: <b>${name}</b>. Prüfe sie in der App unter Einkauf › Bestellmail und übernimm sie in den Zulauf oder Wareneingang.${url}`
+        ? `📧 Bestellmail erkannt: <b>${name}</b>. Prüfe sie in der App unter Einkauf › Bestellmail und übernimm sie nach „Unterwegs“ oder „Ware einbuchen“.${url}`
         : `📧 Bestellmail angenommen: <b>${name}</b>. Die KI liest sie gerade (kann ein paar Minuten dauern). Danach in der App unter Einkauf › Bestellmail prüfen.${url}`);
     } catch (e) { await reply(cfg, chat, `Die Mail konnte ich nicht auswerten: ${escHtml(e.message)}`); }
   }

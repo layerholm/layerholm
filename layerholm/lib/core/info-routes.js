@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import { pipeline } from 'node:stream';
 import { changelogEntries, changelogBaseline } from './changelog.js';
 import { printShare } from './print-share.js';
+import { lostSql } from '../inventory/spool-facts.js';
 
 /** @typedef {import('node:http').ServerResponse & { staticPage?: boolean }} AppResponse Response */
 /** @typedef {import('./types.js').DbRow} DbRow Record as SQLite returns it */
@@ -17,9 +18,10 @@ import { printShare } from './print-share.js';
 // all expenses as one list (date, category, amount), the basis of the evaluations
 const SPENDING_SQL = `
   SELECT purchase_date AS d, 'Filament' AS cat, price AS amount FROM spools
-  UNION ALL SELECT purchase_date, 'Hotends & Düsen', price FROM hotends
+  UNION ALL SELECT purchase_date, 'Düsen & Hotends', price FROM hotends
+  UNION ALL SELECT purchase_date, 'Druckplatten', price FROM plates WHERE price > 0
   UNION ALL SELECT date, 'Versand', shipping FROM purchases WHERE shipping_distributed = 0 AND shipping > 0
-  UNION ALL SELECT date, category, price FROM expenses`;
+  UNION ALL SELECT date, CASE category WHEN 'Hotends & Düsen' THEN 'Düsen & Hotends' ELSE category END, price FROM expenses`;
 
 /**
  * Returns expenses in total and split up; byMonth per bar of the period (without a period: last 12 months).
@@ -47,7 +49,7 @@ const AVERAGE_PRICES_SQL = `ROUND(AVG(CASE WHEN ${NORMAL_SPOOL_SQL} AND price > 
       ROUND(SUM(CASE WHEN ${NORMAL_SPOOL_SQL} THEN price END) * 1000.0 / NULLIF(SUM(CASE WHEN ${NORMAL_SPOOL_SQL} AND price > 0 THEN weight_g END),0), 2) AS per_kg`;
 /** Filament purchases per material. @param {string} where period condition @returns {string} */
 const byMaterialSql = (where) => `SELECT material, SUM(COALESCE(is_sample, 0) = 0) AS bought, SUM(status <> 'empty' AND COALESCE(is_sample, 0) = 0) AS in_stock,
-      SUM(status = 'empty' AND COALESCE(is_sample, 0) = 0) AS used, ROUND(SUM(price),2) AS spent,
+      SUM(status = 'empty' AND COALESCE(is_sample, 0) = 0 AND NOT ${lostSql()}) AS used, ROUND(SUM(price),2) AS spent,
       ${AVERAGE_PRICES_SQL}
       FROM spools WHERE ${where} GROUP BY namekey(material) HAVING bought > 0 OR spent > 0 ORDER BY spent DESC`;
 /** Filament purchases per maker. @param {string} where period condition @returns {string} */
@@ -75,10 +77,11 @@ export function createInfoRoutes({ db, core, APP_DIR, send, VERSION, PLATFORM, R
    * @returns {{ location: string[], accessory_location: string[] }}
    */
   function placeSuggestions(accessoryPlaces) {
-    const places = /** @type {any[]} */ (db.prepare(`SELECT name, only_accessories FROM locations ORDER BY ${TABLES.locations.order}`).all());
+    const places = /** @type {any[]} */ (db.prepare(`SELECT name, only_accessories, product_store FROM locations ORDER BY ${TABLES.locations.order}`).all());
     const accessories = places.filter((o) => o.only_accessories).map((o) => o.name);
-    const locked = new Set(accessories.map((n) => n.toLowerCase()));
-    const filament = [...places.filter((o) => !o.only_accessories).map((o) => o.name), ...accessoryPlaces];
+    // places for finished products only take no filament either
+    const locked = new Set([...accessories, ...places.filter((o) => o.product_store === 1).map((o) => o.name)].map((n) => n.toLowerCase()));
+    const filament = [...places.filter((o) => !o.only_accessories && o.product_store !== 1).map((o) => o.name), ...accessoryPlaces];
     return { location: [...new Set(filament)].filter((n) => !locked.has(String(n).toLowerCase())), accessory_location: accessories };
   }
   /**
@@ -120,11 +123,12 @@ export function createInfoRoutes({ db, core, APP_DIR, send, VERSION, PLATFORM, R
     const bought = periodCondition(period, 'purchase_date');
     const stock = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(price),0) AS value,
       SUM(status='new') AS neu, SUM(status='opened') AS angebrochen, SUM(status='opened') AS opened FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0`).get();
-    const used = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(price),0) AS value FROM spools WHERE status = 'empty' AND COALESCE(is_sample, 0) = 0`).get();
+    const used = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(price),0) AS value FROM spools
+      WHERE status = 'empty' AND COALESCE(is_sample, 0) = 0 AND NOT ${lostSql()}`).get();
     const byMaterial = db.prepare(byMaterialSql(bought.sql)).all(...bought.args);
     const byManufacturer = db.prepare(byManufacturerSql(bought.sql)).all(...bought.args);
     const usedPerMonth = db.prepare(`SELECT substr(emptied_at,1,7) AS month, COUNT(*) AS count, ROUND(SUM(weight_g)/1000.0,3) AS kg
-      FROM spools WHERE status='empty' AND COALESCE(is_sample, 0) = 0 AND emptied_at >= date('now', local_offset(),'start of month','-11 months')
+      FROM spools WHERE status='empty' AND COALESCE(is_sample, 0) = 0 AND NOT ${lostSql()} AND emptied_at >= date('now', local_offset(),'start of month','-11 months')
       GROUP BY month ORDER BY month`).all();
     const hotends = db.prepare(`SELECT status, COUNT(*) AS count, ROUND(SUM(price),2) AS value FROM hotends GROUP BY status`).all();
     return {
@@ -180,14 +184,14 @@ export function createInfoRoutes({ db, core, APP_DIR, send, VERSION, PLATFORM, R
 
   /**
    * Ready-made issue text (report a problem) and the address of the issue page. The address only names the template.
-   * @param {URL} url ?kind=bug|wish|diagnosis, device=, printer_type=
+   * @param {URL} url ?kind=bug|wish|diagnosis, device=, printer_type=, page=
    * @returns {{ text: string, issue_url: string|null, repo: string|null }}
    */
   function reportAnswer(url) {
     const kind = reportKind(url.searchParams.get('kind'));
     const models = db.prepare('SELECT model FROM printers WHERE model IS NOT NULL').all().map((r) => String(r.model));
     const text = reportText({ kind, version: VERSION, platform: PLATFORM, node: process.versions.node, device: url.searchParams.get('device') || '',
-      printerType: url.searchParams.get('printer_type') || '', models, statusItems: kind === 'wish' ? [] : core.systemStatus().items });
+      printerType: url.searchParams.get('printer_type') || '', page: url.searchParams.get('page') || '', models, statusItems: kind === 'wish' ? [] : core.systemStatus().items });
     return { text, repo: REPO_URL, issue_url: REPO_URL ? `${REPO_URL.replace(/\/+$/, '')}/issues/new?template=${REPORT_KINDS[kind].template}` : null };
   }
 

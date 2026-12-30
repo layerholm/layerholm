@@ -164,19 +164,19 @@ export async function orphanedDelete(c, p, deleted, b) {
   if (!inGateway.length) return;
   if (!c.db.prepare("SELECT 1 FROM users WHERE role = 'guest' LIMIT 1").get()) {
     b.deviations.push(`${inGateway.length} ${plural(inGateway.length,
-        'Konto', 'Konten')} der Pforte ohne Gast in der App: nicht gelöscht, weil die App keinen Gast kennt (frische App?)`);
+        'Konto', 'Konten')} des Gast-Zugangs ohne Gast in der App: nicht gelöscht, weil die App keinen Gast kennt (frische App?)`);
     return;
   }
   // Many orphaned accounts at once look like a faulty or foreign gateway: do not delete without asking (a11b-3)
   if (inGateway.length > MAX_WITHOUT_QUERY) {
     b.deviations.push(`${inGateway.length} ${plural(inGateway.length,
-        'Konto', 'Konten')} der Pforte ohne Konto in der App: nicht gelöscht (mehr als ${MAX_WITHOUT_QUERY} auf einmal). Prüf die Pforte`);
+        'Konto', 'Konten')} des Gast-Zugangs ohne Konto in der App: nicht gelöscht (mehr als ${MAX_WITHOUT_QUERY} auf einmal). Prüf den Gast-Zugang`);
     return;
   }
   for (const id of inGateway) remove.reserve(id, { kind: 'orphaned', appPart: false });
   await remove.catchUp();
   remove.logEntry({ kind: 'orphaned', accountNo: 0, notice: `${inGateway.length} ${plural(inGateway.length, 'verwaistes Konto', 'verwaiste Konten')} `
-      + 'der Pforte gelöscht (Neuaufbau)' });
+      + 'des Gast-Zugangs gelöscht (Neuaufbau)' });
   b.accounts.orphans_deleted = inGateway.length;
 }
 

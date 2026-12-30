@@ -1,7 +1,7 @@
 // german-all: allow legacy names (a guest page from before the English names sends and reads German field names and words)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { guestBody, isNewDialect, setGuestDialect } from '../../layerholm/gateway/lib/guest-names.js';
+import { guestBody, setGuestDialect } from '../../layerholm/gateway/lib/guest-names.js';
 import { legacyRows } from '../../layerholm/gateway/lib/route-aliases.js';
 
 /** Answer of the gateway as a page without the dialect header receives it (the hook of sendJson). */
@@ -59,5 +59,4 @@ test('three dialects: en2 gets the English words, en (release v2026.12.17, open 
   assert.deepEqual(answerOf('en2', answer), { error_code: 'locked', status: 'checking', purpose: 'decor', by: 'workshop' });
   assert.deepEqual(answerOf('en', answer), { error_code: 'gesperrt', status: 'pruefung', purpose: 'deko', by: 'workshop' });
   assert.equal(answerOf('', answer).error_code === undefined, true, 'no header: the field name is German too');
-  assert.equal(isNewDialect({ headers: { 'x-guest-dialect': 'en2' } }), true);
 });

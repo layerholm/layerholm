@@ -21,7 +21,7 @@
 //
 // WARNING when changing: XRechnung (UBL) and ZUGFeRD (CII) are approved by the KoSIT validator. Do not 'improve' the order of elements,
 // rounding (round2, tax from the gross amount) and number assignment without checking again.
-import { round2, attachmentHeader } from '../util/util.js';
+import { attachmentHeader } from '../util/util.js';
 import { TYPES, TAX_MODES, countryCode, vatCountry, taxModeFor, mwstWithSource, netOutGross, vatAnswered } from './invoice-basics.js';
 import { usageKindOut } from '../core/features.js';
 import { createReceiptBlocks } from './invoice-blocks.js';
@@ -66,7 +66,7 @@ const CHECK_AMOUNT = 1000;
  */
 function vatHint(st) {
   return usageKindOut(st) === 'selling' && !vatAnswered(st) ? 'Du hast „Ich verkaufe“ gewählt, aber noch keinen Steuersatz festgelegt. Trag ihn unter '
-    + 'Einstellungen › Druckkosten ein (MwSt. in der Kalkulation) oder hake hier „Kleinunternehmer“ an. Im Zweifel fragst du deine Steuerberatung.' : '';
+    + 'Einstellungen › Preise für die Berechnung ein (MwSt. in der Kalkulation) oder hake hier „Kleinunternehmer“ an. Im Zweifel fragst du deine Steuerberatung.' : '';
 }
 /** Header data of a document. @param {any} inv row @param {Record<string, any>} d its frozen data @returns {Record<string, any>} */
 const headerOf = (inv, d) => ({ id: inv.id, no: inv.no, type: inv.type, title: d.title, to: d.to || {}, total: inv.total,

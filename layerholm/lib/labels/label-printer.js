@@ -352,8 +352,8 @@ export function createLabelPrinter({ db, HttpError, send, readBody, getSettings,
     if (!pages.length) throw new HttpError(400, 'Kein Etikett');
     const copies = strictNumber(body.copies, 'Kopien', { min: 1, max: MAX_COPIES, whole: true }) ?? 1;
     const labels = pages.length * copies;
-    if (labels > MAX_LABELS_PER_JOB) throw new HttpError(400, `Zu viele Etiketten auf einmal (${labels}). Höchstens 100 je Auftrag`);
-    if (pages.reduce((n, x) => n + x.h, 0) * copies > MAX_LINES_PER_JOB) throw new HttpError(400, 'Auftrag zu lang. Drucke in kleineren Teilen');
+    if (labels > MAX_LABELS_PER_JOB) throw new HttpError(400, `Zu viele Etiketten auf einmal (${labels}). Höchstens 100 je Druck`);
+    if (pages.reduce((n, x) => n + x.h, 0) * copies > MAX_LINES_PER_JOB) throw new HttpError(400, 'Der Druck ist zu lang. Drucke in kleineren Teilen');
     const result = await sendToPrinter(p, encode(p, pages, copies));
     logEvent('info', 'Etiketten', `${pages.length} Etikett(en) an ${p.name}`, me && me.name);
     return send(res, 200, { ...result, labels: pages.length });

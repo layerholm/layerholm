@@ -186,7 +186,7 @@ function videoLinks(db) {
   const waiting = columns.some((c) => c.name === 'timelapse') ? db.prepare('SELECT name, timelapse FROM printer_jobs WHERE print_id IS NULL AND timelapse IS NOT NULL').all() : [];
   return (name) => {
     const job = waiting.find((j) => j.timelapse === name);
-    return job ? { attached_to: [`Zeitraffer beim noch nicht gebuchten Auftrag „${job.name}“`], print_id: null } : booked(name);
+    return job ? { attached_to: [`Zeitraffer beim noch nicht gebuchten Druck „${job.name}“`], print_id: null } : booked(name);
   };
 }
 /**

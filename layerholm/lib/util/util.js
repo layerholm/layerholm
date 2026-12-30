@@ -188,14 +188,20 @@ export function setTimeZone(zone) {
  * @returns {string} YYYY-MM-DD
  */
 export const today = () => todayFormat.format(new Date());
+/** Day of a stored moment in local time, as today() names it: 23:30 UTC may be tomorrow here. @param {string} iso @returns {string} */
+export const localDay = (iso) => todayFormat.format(new Date(iso));
 
-/** Amount as text for people: comma, euro sign and the minus sign (U+2212), e.g. "−12,30 €" (empty/invalid = 0,00 €). @param {unknown} value @returns {string} */
-export const formatEuro = (value) => `${roundedAmount(value).toFixed(2).replace('.', ',').replace('-', '−')} €`;
+/** Thousands dots in a number written with a decimal comma and at most three decimals ("1234,50" → "1.234,50"). @param {string} text @returns {string} */
+export const groupThousands = (text) => text.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/**
+ * Amount as text for people: thousands dots, comma, euro sign and the minus sign (U+2212), e.g. "−1.234,50 €" (empty/invalid = 0,00 €).
+ * Files for programs (CSV, XML) have their own formats without thousands dots.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export const formatEuro = (value) => `${groupThousands(roundedAmount(value).toFixed(2).replace('.', ',').replace('-', '−'))} €`;
 /** Amount rounded to the cent commercially (j12d3-2: toFixed alone rounds 1.005 to 1.00); invalid values stay as toFixed showed them. @param {unknown} value @returns {number} */
 const roundedAmount = (value) => { const n = Number(value || 0), r = round2(n); return Number.isFinite(r) ? r : n; };
-
-/** Like formatEuro, but with thousands dots ("1.234,50 €") – for receipts and PDFs. @param {unknown} value @returns {string} */
-export const formatEuroThousands = (value) => formatEuro(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 /**
  * Text up to the first "(" ("Bambu PLA Basic (0.4 nozzle)" → "Bambu PLA Basic ") – with indexOf instead of /\(.*$/, which runs
  * quadratically when a line break follows (audit run 6, ReDoS list).
@@ -360,6 +366,12 @@ export { sellingPrice } from '../billing/money-rules.js';
  * @returns {string}
  */
 export const spoolLabel = (spool) => [spool.manufacturer, spool.material, spool.color].filter(Boolean).join(' ');
+
+/** Cost category as it is called now: stored expenses and old files may still say „Hotends & Düsen“. @param {string} category @returns {string} */
+export const categoryNow = (category) => (category === 'Hotends & Düsen' ? 'Düsen & Hotends' : category);
+
+/** Own public IPv6 address (not link-local, not ULA)? @param {import('node:os').NetworkInterfaceInfo} a @returns {boolean} */
+export const isPublicOwnV6 = (a) => a.family === 'IPv6' && !a.internal && !/^(fe80|fc|fd)/i.test(a.address);
 
 /** Real calendar date YYYY-MM-DD? Checks more than the format: 2026-02-30 or 2026-13-01 do not exist. @param {unknown} value @returns {boolean} */
 export function isRealDate(value) {
@@ -537,8 +549,24 @@ async function collect(body, maxBytes) {
 /** Number, or null for empty and unreadable values (printers report both). @param {unknown} v @returns {number|null} */
 export const numberOrNull = (v) => (v === undefined || v === null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 
+/** The number a Home Assistant state stands for; empty, "unknown", "unavailable" and other words are no value. @param {unknown} s */
+export const haNumber = (s) => numberOrNull(String(s ?? '').trim());
+/** What a sensor said that is no number. @param {unknown} s @returns {string} */
+export const haSaid = (s) => (String(s ?? '').trim() ? `Sensor meldet „${String(s).trim()}“ statt einer Zahl` : 'Sensor meldet keinen Wert');
+
+/** Briefly give other requests precedence. @returns {Promise<void>} */
+export const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve));
+
 /** Does this table exist? @param {import('../core/types.js').Db} db @param {string} name @returns {boolean} */
 export const tableExists = (db, name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
 
 /** Note a stocktaking leaves on a booked-out spool; group 2 = date */
 export const INV_NOTE = /(?<!\s)\s*(·\s*)?bei Inventur (\d{1,2}\.\d{1,2}\.\d{4}) nicht gefunden/;
+
+/**
+ * Why a file cannot be read back. Nothing readable in it at all means it is no package, for example a damaged .db.
+ * @param {number} files number of files found in it
+ * @returns {string}
+ */
+export const noDatabaseText = (files) => (files ? 'Im Paket fehlt die Datenbank (layerholm.db)'
+  : 'Die Datei ist beschädigt oder keine Sicherung von Layerholm (weder Datenbank noch Paket). Nimm eine andere Sicherung');

@@ -21,15 +21,16 @@ async function madeUser(call) {
 
 /** One kind of deletion: whether the row goes to the trash, where the question stands (file, first words) and how to make a row. */
 const CASES = [
-  [true, 'forms.js', 'Löschen? Der Eintrag', made('expenses', { date: '2026-12-01', category: 'x', description: 'x', price: 1 })],
-  [true, 'forms.js', 'Löschen? Der Eintrag', made('spools', { manufacturer: 'a', material: 'PLA', color: 'b', weight_g: 1000, price: 1 })],
-  [true, 'forms.js', 'Löschen? Der Eintrag', made('hotends', { name: 'h', size: 0.4 })],
+  [true, 'forms.js', 'löschen? Der Eintrag', made('expenses', { date: '2026-12-01', category: 'x', description: 'x', price: 1 })],
+  [true, 'forms.js', 'löschen? Der Eintrag', made('spools', { manufacturer: 'a', material: 'PLA', color: 'b', weight_g: 1000, price: 1 })],
+  [true, 'forms.js', 'löschen? Der Eintrag', made('hotends', { name: 'h', size: 0.4 })],
   [true, 'plates.js', 'Platte löschen?', made('plates', (ids) => ({ name: 'p', printer_id: ids.printer }))],
   [true, 'projects.js', 'Projekt löschen?', made('projects', { name: 'p' })],
   [true, 'sales.js', 'Kunde „', made('customers', { name: 'k' })],
   [true, 'purchase-entry.js', 'Vom Einkaufszettel löschen?', made('shopping', { kind: 'spool', manufacturer: 'a', material: 'PLA', color: 'b', qty: 1 })],
   [true, 'shopping-list.js', 'Leeres Projekt „', made('shop_groups', { name: 'g' })],
   [true, 'stock-tools.js', 'Lagerort löschen?', made('locations', { name: 'Regal' })],
+  [true, 'own-kinds.js', 'Art „${kind.name}“ löschen?', made('own_kinds', { name: 'Silk' })],
   [true, 'settings-printer.js', '„${u.name}“ löschen?', made('ams_units', (ids) => ({ name: 'u', slots: 4, printer_id: ids.printer }))],
   [true, 'prints.js', 'Druck „', made('prints', (ids) => ({ name: 'p', date: '2026-12-01', items: [{ spool_id: ids.spool, grams: 1 }] }))],
   [false, 'empty-spools.js', 'Diese Sorte löschen?', made('emptyspools', { manufacturer: 'm', name: 'n', size_g: 1000, count: 1 })],
@@ -43,7 +44,7 @@ const CASES = [
 const TEXT_ONLY = [
   ['shopping-list.js', 'vom ${shoppingListListName(wishTab)} nehmen?', true], ['shopping-list.js', 'samt Shop-Links', true], 
   ['purchase.js', 'Projekt „${g.name}“ löschen?', true],
-  ['overhead-costs.js', 'Notiz löschen?', true], ['settings-events.js', 'Lagerort „', true], ['inflow.js', 'aus dem Zulauf löschen?', true],
+  ['overhead-costs.js', 'Notiz löschen?', true], ['locations-list.js', 'Lagerort „', true], ['inflow.js', 'aus „Unterwegs“ löschen?', true],
   ['goods-receipt.js', 'Das löscht ${p.spool_count}', true], ['calibration.js', 'Diesen Eintrag löschen?', false], ['drying.js', 'Eintrag löschen?', false],
   ['maintenance.js', 'Eintrag aus dem Protokoll löschen?', false], ['nfc.js', 'Zuordnung löschen?', false], ['quote-photos.js', 'Dieses Foto löschen?', false],
   ['spool-photo.js', 'Foto dieser Rolle löschen?', false], ['interface.js', 'Schlüssel löschen?', false], ['interface.js', 'Webhook löschen?', false],
@@ -52,7 +53,9 @@ const TEXT_ONLY = [
   ['sales.js', 'Stand-Link löschen?', false], ['stock-tools.js', 'Steckbrief „', false], ['printer.js', 'aus dem Druckordner löschen?', false],
   ['printer.js', 'nicht erfassen?', false], ['library.js', 'mit Datei löschen?', false], ['more.js', 'Endgültig löschen?', false],
   ['purchase-receipt-devices.js', 'Datei des Belegs löschen?', false], ['gateway-catalog.js', 'auf die Vorgabe zurücksetzen?', false],
-  ['gateway-guests.js', 'Gast löschen?', false],
+  ['gateway-guests.js', 'Gast löschen?', false], ['job-slip.js', 'Schritt „${step.name}“ endgültig', false],
+  ['product-dialogs.js', 'Produkt „${p.name}“ löschen?', true], ['product-dialogs.js', 'Buchung endgültig löschen?', false],
+  ['product-project.js', 'Buchung endgültig zurücknehmen?', false],
 ];
 
 /** The statement that asks the question: from its first words to the end of the next lines. @param {string} file @param {string} start @returns {string} */
@@ -71,7 +74,8 @@ function everyDeletingFile() {
   // no question there: removing a mark, a link or an AI job, not data the person entered
   const free = new Set(['basics.js', 'offline.js', 'gateway-pickup.js', 'gateway-reset.js', 'mail.js', 'library-settings.js', 'profile.js', 'settings-list.js',
     'scan.js',
-    'stocktaking.js', 'printer-lock.js', 'qr-print.js', 'purchase.js', 'projects.js', 'settings-events.js', 'goods-receipt.js']);
+    'stocktaking.js', 'printer-lock.js', 'qr-print.js', 'purchase.js', 'projects.js', 'settings-events.js', 'goods-receipt.js',
+    'waste.js']); // stops the look-up of older prints, deletes nothing
   const deleting = fs.readdirSync(PUBLIC).filter((n) => n.endsWith('.js') && /api\('DELETE'/.test(fs.readFileSync(path.join(PUBLIC, n), 'utf8')));
   const missing = deleting.filter((n) => !known.has(n) && !free.has(n));
   // source guard: every deleting page is listed

@@ -3,6 +3,7 @@
 // "bed cooled, part can come off" and trigger the sync of AMS and chips.
 import { monoMs } from '../util/clock.js';
 import { jobTitle, printErrorCode } from './printer-state.js';
+import { hmsHelpUrl } from './hms-texts.js';
 import { sleep, errorText } from '../util/util.js';
 import { MINUTE_MS, HOUR_MS } from '../bot/assist-shared.js';
 
@@ -137,10 +138,10 @@ export function createPrinterReports(deps, shared, parts) {
    * @returns {string}
    */
   function pauseText(livePrint, reasons, stage, image) {
-    const layer = livePrint.layer != null ? `, Schicht ${livePrint.layer}/${livePrint.total_layers ?? '?'}` : '';
+    const layer = livePrint.layer != null ? `, Schicht ${[livePrint.layer, livePrint.total_layers].filter((n) => n != null).join('/')}` : '';
     const progress = livePrint.percent != null ? `Bei ${livePrint.percent} %${layer}.\n` : '';
     const reasonText = reasons.length ? reasons.map((r) => `⚠ ${r}`).join('\n')
-      : `Der Drucker hat keinen Grund mitgeschickt (Phase ${Number.isFinite(stage) ? stage : '?'}). Der Hinweis steht am Drucker-Display.`;
+      : `Der Drucker hat keinen Grund mitgeschickt${Number.isFinite(stage) ? ` (Phase ${stage})` : ''}. Der Hinweis steht am Drucker-Display.`;
     const cameraHint = image || !snapshotEnabled() ? '' : '\n(Kein Kamerabild. LAN-Liveview am Drucker an?)';
     // if a text is missing, it can be taken from the display, then it is here next time
     const noText = reasons.some((r) => r.startsWith(NO_TEXT_ERROR) || r.startsWith(NO_TEXT_HMS));
@@ -231,7 +232,7 @@ export function createPrinterReports(deps, shared, parts) {
   }
 
   /**
-   * Message for a new printer error (with search link into the Bambu wiki, function "error_help").
+   * Message for a new printer error (with the link to the Bambu help page, function "error_help").
    * @param {number} pid printer
    * @param {string} code HMS-Code
    * @param {string} text plain text
@@ -239,8 +240,8 @@ export function createPrinterReports(deps, shared, parts) {
    * @returns {void}
    */
   function notifyHms(pid, code, text, key) {
-    const query = encodeURIComponent(`site:wiki.bambulab.com ${String(code).replace(/^HMS_/, '')}`);
-    const help = featOn('error_help') ? `\nLösung: https://duckduckgo.com/?q=${query}` : '';
+    const url = featOn('error_help') ? hmsHelpUrl(code) : null;
+    const help = url ? `\nLösung: ${url}` : '';
     notify('hms', key, { title: `⚠ Drucker meldet${prTag(pid)}`, urgent: true, hash: `#printer?p=${pid}`, text: `${text}\n(Code ${code})${help}` });
   }
 
@@ -316,7 +317,7 @@ export function createPrinterReports(deps, shared, parts) {
     trackState(raw, state, gcodeState);
     if (monoMs() - state.lastSum < REPORT_SUMMARY_GAP_MS) return;
     state.lastSum = monoMs();
-    const summary = summarize(raw);
+    const summary = summarize(raw, (getRow('printers', pid) || {}).model);
     try { amsSync(summary, pid); } catch (e) { console.error('AMS erkennen:', errorText(e)); }
     try { amsSerialSync(summary, pid); } catch (e) { console.error('AMS-Seriennummer:', errorText(e)); }
     try { rfidSync(summary, pid); amsOccupancySync(summary, pid); } catch (e) { console.error('RFID/AMS-Belegung:', errorText(e)); }

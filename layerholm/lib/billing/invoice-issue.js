@@ -1,12 +1,13 @@
 // Issuing documents (lib/billing/invoice.js): invoice for a project, cancellation invoice, credit note and offer (preview only).
 // Every document gets a number from the same number range and is frozen on creation (invoices.data).
-import { round2, parseAmount, isPlausibleDate, dateProblem } from '../util/util.js';
+import { round2, parseAmount, isPlausibleDate, dateProblem, formatEuro } from '../util/util.js';
 import { documentLines } from './offer-extras.js';
 import { agreedPrice, offerBasis } from './agreed-price.js';
-import { SMALL_AMOUNT, isTaxFree, euroText, parseJsonOr, taxModeFor, addDays, vatRateOk, mwstInputOk, MWST_ERROR, DUPLICATE_SECONDS,
+import { SMALL_AMOUNT, isTaxFree, parseJsonOr, taxModeFor, addDays, vatRateOk, mwstInputOk, MWST_ERROR, DUPLICATE_SECONDS,
   netOutGross, frozenField } from './invoice-basics.js';
 import { trackProject, markIfTest, fitsMode, testActive } from './test-data.js';
 import { projectBook } from './project-money.js';
+import { setProjectPaid } from './invoice-payments.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Tax may deviate by one cent from net × rate (BR-S-09) – with some leeway for floating point
@@ -37,11 +38,36 @@ function assertPriceSeen(project, body, HttpError) {
   if (body.price_seen === undefined) return;
   const stored = round2(Number(agreedPrice(project)));
   if (round2(parseAmount(body.price_seen)) === stored) return;
-  throw new HttpError(409, `Der vereinbarte Preis ist inzwischen ${euroText(stored)} €. Es wurde keine Rechnung gestellt. Schließe das Fenster und öffne es neu.`);
+  throw new HttpError(409, `Der vereinbarte Preis ist inzwischen ${formatEuro(stored)}. Es wurde keine Rechnung gestellt. Schließe das Fenster und öffne es neu.`);
 }
 /** Day on which the money came: "paid on" of the order, otherwise the invoice date. @param {any} project @param {string} date @returns {string} */
 function paidOn(project, date) {
   return isPlausibleDate(project.paid_at) && project.paid_at < date ? project.paid_at : date;
+}
+/**
+ * Cancelled invoices of this order and customer that still hold money of the customer.
+ * @param {import('../core/types.js').Db} db
+ * @param {any} project
+ * @returns {Record<string, any>[]}
+ */
+const keptInvoices = (db, project) => (projectBook(db, testActive(db) ? 'test' : 'real').cancelled.get(project.id) || [])
+  .filter((i) => i.customer_id === project.customer_id && i.kept > 0);
+/**
+ * What the new invoice says about money received already: all of it (day it came in) or the part still held from a cancelled invoice.
+ * @param {import('../core/types.js').Db} db
+ * @param {any} project
+ * @param {string} date of the invoice
+ * @param {number} total
+ * @returns {{ paid_on?: string, prepaid?: number }}
+ */
+function received(db, project, date, total) {
+  if (Number(project.paid)) return { paid_on: paidOn(project, date) };
+  const earlier = keptInvoices(db, project), kept = round2(earlier.reduce((sum, i) => sum + i.kept, 0));
+  if (kept <= 0) return {};
+  if (kept < total) return { prepaid: kept };
+  const came = db.prepare(`SELECT MAX(date) AS day FROM payments WHERE amount > 0 AND invoice_id IN (${earlier.map(() => '?').join(',')})`)
+    .get(...earlier.map((i) => i.id));
+  return { paid_on: paidOn({ paid_at: came?.day }, date) };
 }
 /**
  * Books the money the order has already brought in on the new invoice. Money still kept on a cancelled invoice of this order is moved over
@@ -55,15 +81,15 @@ function paidOn(project, date) {
 function bookEarlierPayment(db, project, id, data) {
   const pay = db.prepare('INSERT INTO payments (invoice_id, date, amount, method, note) VALUES (?, ?, ?, ?, ?)');
   let rest = data.total;
-  const earlier = projectBook(db, testActive(db) ? 'test' : 'real').cancelled.get(project.id) || [];
-  for (const old of earlier.filter((i) => i.customer_id === project.customer_id)) {
+  for (const old of keptInvoices(db, project)) {
     const amount = round2(Math.min(old.kept, rest));
     if (amount <= 0) break;
     pay.run(old.cancelled_by, data.date, amount, 'Sonstiges', `auf Rechnung ${data.no} umgebucht`);
     pay.run(id, data.date, amount, 'Sonstiges', `von Rechnung ${old.no} umgebucht`);
     rest = round2(rest - amount);
   }
-  if (rest > 0) pay.run(id, data.paid_on, rest, 'Sonstiges', 'vor der Rechnung als bezahlt markiert');
+  if (rest > 0 && data.paid_on) pay.run(id, data.paid_on, rest, 'Sonstiges', 'vor der Rechnung als bezahlt markiert');
+  if (data.paid_on && !Number(project.paid)) setProjectPaid(db, { project_id: project.id, no: data.no }, true);
 }
 
 /**
@@ -77,7 +103,7 @@ function bookEarlierPayment(db, project, id, data) {
  * @returns {Record<string, any>} issue, cancel, creditNote, offer, suggestedTaxMode
  */
 export function createReceiptCreation({ db, HttpError, today, transaction, blocks }) {
-  const { seller, buyer, split, nextNo, missing, projectOf, vatOf, docBase, linesFor, singleLine, getInv, dataOf, credited } = blocks;
+  const { seller, buyer, split, nextNo, missing, projectOf, vatOf, docBase, singleLine, getInv, dataOf, credited } = blocks;
 
   // ---------- Issue invoice ----------
   /** Throws 409 if the project already has a valid invoice, 400 without an agreed price. @param {any} project @returns {void} */
@@ -150,8 +176,8 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
       // There is no small-amount invoice for tax-free deliveries abroad (VAT ID and address are mandatory)
       small_amount: amounts.total <= SMALL_AMOUNT && (tax_mode === 'S' || tax_mode === 'E'),
       note: cutText(String(body.note || '').trim(), MAX_NOTE_CHARS),
-      // already paid when issued: frozen on the document, which then asks for no transfer
-      ...(Number(project.paid) ? { paid_on: paidOn(project, date) } : {}),
+      // money received already is frozen on the document, which then asks for no transfer or only for the rest
+      ...received(db, project, date, amounts.total),
     });
     return { id: markIfTest(db, data.no, saveInvoice(project, b, data)), ...data };
   }
@@ -166,9 +192,8 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     const id = Number(db.prepare('INSERT INTO invoices (no, type, project_id, customer_id, date, total, data, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
       .run(data.no, 'invoice', project.id, b.customer_id, data.date, data.total, JSON.stringify(data), data.due_date).lastInsertRowid);
     db.prepare('UPDATE projects SET invoice_no = ?, invoice_date = ? WHERE id = ?').run(data.no, data.date, project.id);
-    // If the project was already marked 'paid' before the invoice (e.g. cash on pickup): book it as a payment so that the
-    // invoice ledger and status are correct
-    if (data.paid_on) bookEarlierPayment(db, project, id, data);
+    // Money received before the invoice (cash on pickup, or left on a cancelled invoice) becomes a payment, so the ledger and status are correct
+    bookEarlierPayment(db, project, id, data);
     return id;
   }
 
@@ -275,7 +300,7 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     }
     const orig = dataOf(inv);
     const rest = round2(orig.total - credited(id));
-    if (amount > rest) throw new HttpError(400, `Höchstens ${euroText(rest)} € (Rechnungsbetrag abzüglich bisheriger Gutschriften)`);
+    if (amount > rest) throw new HttpError(400, `Höchstens ${formatEuro(rest)} (Rechnungsbetrag abzüglich bisheriger Gutschriften)`);
     // credit the whole rest = cancel the invoice → that is what the cancellation is for (it also frees the project again)
     if (amount === rest) throw new HttpError(400, 'Das wäre der gesamte offene Rechnungsbetrag. Nimm dafür „Stornieren“');
     const s = seller(), amounts = split(amount, orig.vat);

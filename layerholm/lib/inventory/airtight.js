@@ -50,6 +50,19 @@ export function airtightDays(s, today) {
 }
 
 /**
+ * Fields for a spool that was booked out by mistake: packed again since the same day, without the days its booking out had added up.
+ * @param {AirtightSpool} s spool as booked out
+ * @param {string|undefined} since packed since, empty if it was not packed
+ * @param {string} closed day of the booking out, YYYY-MM-DD
+ * @returns {{ airtight_since: string|null, airtight_days: number }}
+ */
+export function airtightReopen(s, since, closed) {
+  const days = Number(s.airtight_days || 0);
+  if (!since) return { airtight_since: s.airtight_since ?? null, airtight_days: days };
+  return { airtight_since: since, airtight_days: Math.max(0, days - airtightDays({ ...s, airtight_since: since, airtight_days: 0 }, closed)) };
+}
+
+/**
  * Fields for taking it out: close the current packing and add up the days.
  * @param {AirtightSpool} s spool
  * @param {string} today YYYY-MM-DD

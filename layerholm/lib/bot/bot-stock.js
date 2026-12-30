@@ -121,7 +121,7 @@ export function createBotStockCommands({ data }) {
     if (!list.length) return botStockNone(query, botStockSamples(data.spools(), query));
     const total = list.reduce((s, x) => s + x.list.length, 0);
     const lines = list.map(({ name, list: spools }) => {
-      const locations = [...new Set(spools.map((s) => s.location).filter(Boolean))];
+      const locations = [...new Set(spools.map((s) => (data.place_of ? data.place_of(s) : s.location)).filter(Boolean))];
       return `• <b>${escHtml(name)}</b>: ${spools.length}${stockStatus(spools)}${locations.length ? ` · ${escHtml(locations.join(', '))}` : ''}`;
     });
     return botStockText({ query, total, sortCount: list.length, lines, sampleText: botStockSamples(data.spools(), query) });

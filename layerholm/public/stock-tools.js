@@ -65,10 +65,10 @@
  */
 
 // Tabs of the stock tools page: [key, label, feature]
-const STOCK_TOOL_TABS = [['leftovers', '♻ Reste', 'leftovers'], ['color', '🎨 Farbe suchen', 'color_search'], ['compare', '⚖ Vergleichen', 'sort_compare'],
-  ['tidy', '🧹 Aufräumen',
+const STOCK_TOOL_TABS = [['leftovers', 'Reste', 'leftovers'], ['color', 'Farbe suchen', 'color_search'], ['compare', 'Vergleichen', 'sort_compare'],
+  ['tidy', 'Aufräumen',
   'tidy_hints'],
-  ['prices', '📈 Preise', 'price_history'], ['lent', '🤝 Verliehen', 'lent'], ['guide', '📖 Material', 'material_guide']];
+  ['prices', 'Preise', 'price_history'], ['lent', 'Verliehen', 'lent'], ['guide', 'Material', 'material_guide']];
 /** Tabs whose function is switched on. @returns {string[][]} */
 const stockToolTabsOn = () => STOCK_TOOL_TABS.filter(([, , f]) => feat(f));
 let stockToolTab = null;
@@ -94,10 +94,10 @@ async function renderStockTools(qs) {
   routerSetTitle('Lager-Werkzeuge'); routerSetTopinfo('');
   const tabs = stockToolTabsOn();
   if (!tabs.length) { view.innerHTML = '<div class="empty">Alle Lager-Werkzeuge sind ausgeschaltet.<br>' +
-    `${featSwitchHtml('#settings?g=features&amp;f=set-features')}</div>`; return; }
+    `${featSwitchHtml('#settings?g=features&amp;f=set-features')}</div>${stockToolLinksHtml()}`; return; }
   stockToolChooseTab(tabs, qs);
   view.innerHTML = `<div class="chips wrap" data-css="margin-bottom:10px">${tabs.map(([k, l]) => `<button class="chip${k === stockToolTab
-    ? ' on' : ''}" data-lpt="${k}">${l}</button>`).join('')}</div><div id="lp-box"><div class="empty">lädt …</div></div>`;
+    ? ' on' : ''}" data-lpt="${k}">${l}</button>`).join('')}</div><div id="lp-box"><div class="empty">lädt …</div></div>${stockToolLinksHtml()}`;
   $$('[data-lpt]', view).forEach((b) => b.addEventListener('click', () => {
     stockToolTab = b.dataset.lpt;
     renderStockTools();
@@ -133,7 +133,7 @@ async function stockToolLeftovers(box) {
   box.innerHTML = `<p class="muted small" data-css="margin:0 2px 8px">Angebrochene Rollen mit höchstens ${STOCK_TOOL_REMAINING_MAX_G} g Rest und was du früher mit so
     wenig gedruckt hast (gleiche Materialart, gelungen). Gut für Halter, Clips, Testdrucke.</p>
     <div class="card">${list.map(stockToolRemainingRowHtml).join('')
-      || '<div class="empty">Keine fast leeren Rollen. 👍</div>'}</div>`;
+      || illustrationsEmptyHtml('Keine fast leeren Rollen.')}</div>`;
 }
 
 // ---------- 37. Search spool by color ----------
@@ -150,7 +150,7 @@ function stockToolColorHitHtml({ s, d }) {
   const rest = stockRemainingInfo(s);
   const similarity = d < COLOR_SAME_DISTANCE ? 'fast gleich' : d < COLOR_SIMILAR_DISTANCE ? 'ähnlich' : 'entfernt';
   return `<button class="item pick" data-lpcard="${s.id}">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
-      <div class="line2">${esc(s.location ? locPath(s.location) : 'ohne Lagerort')} · ${s.status}${rest ? ` · ${fmtNum(rest.g, 0)} g` : ''}</div></span>
+      <div class="line2">${esc(stockPlaceName(s) ? locPath(stockPlaceName(s)) : 'ohne Lagerort')} · ${s.status}${rest ? ` · ${fmtNum(rest.g, 0)} g` : ''}</div></span>
       <span class="muted small">${similarity}</span></button>`;
 }
 
@@ -295,7 +295,7 @@ function stockToolDupColorsHtml(dupColors) {
 function stockToolDupMakersHtml(dupMakers) {
   if (!dupMakers.length) return '';
   return stockToolSectionHtml('Hersteller in mehreren Schreibweisen', dupMakers.length, `<div class="card card-pad small">${dupMakers.map((g) => esc(g.join(' · '))).join(
-    '<br>')}<p class="muted" data-css="margin:6px 0 0">Zum Vereinheitlichen bearbeitest du die Rollen (oder wählst sie mit „☑ Auswählen“ im Lager). Bei Leerspulen
+    '<br>')}<p class="muted" data-css="margin:6px 0 0">Zum Vereinheitlichen bearbeitest du die Rollen (oder wählst sie im Lager mit „Werkzeuge ▾ › Auswählen“). Bei Leerspulen
       erkennt die App die Schreibweisen als gleich.</p></div>`);
 }
 
@@ -476,7 +476,7 @@ function stockToolLentRowHtml(s) {
 /** Lent tab: list and “Return” buttons. @param {HTMLElement} box @returns {Promise<void>} */
 async function stockToolLent(box) {
   const list = await api('GET', 'stockplus/lent');
-  box.innerHTML = `<p class="muted small" data-css="margin:0 2px 8px">Verleihen auf der Rollenkarte („🤝 Verleihen“). Ist das Rückgabedatum vorbei, erinnert die App morgens.</p>
+  box.innerHTML = `<p class="muted small" data-css="margin:0 2px 8px">Verleihen auf der Rollenkarte („Verleihen“). Ist das Rückgabedatum vorbei, erinnert die App morgens.</p>
     <div class="card">${list.map(stockToolLentRowHtml).join('') || '<div class="empty">Nichts verliehen.</div>'}</div>`;
   $$('[data-lpback]', box).forEach((b) => b.addEventListener('click', lockedClick(async () => {
     try {
@@ -499,7 +499,7 @@ async function stockToolLend(id, body) {
   }
   return true;
 }
-/** Mark a spool as lent (spool card › „🤝 Verleihen“). @param {Spool} s @returns {void} */
+/** Mark a spool as lent (spool card › „Verleihen“). @param {Spool} s @returns {void} */
 function stockToolLendDialog(s) {
   formOpenModal({
     title: `Verleihen: ${stockSpoolTitle(s)}`,
@@ -557,7 +557,7 @@ ROUTES['stock-tools'] = renderStockTools;
  */
 function stockToolDryerDialog(spools) {
   formOpenModal({
-    title: '🔌 In den Trockner',
+    title: 'In den Trockner',
     body: `<p class="small" data-css="margin-top:0">${spools.length ? spools.map((s) => esc(stockSpoolTitle(s))).join('<br>') : 'Ohne Rollenzuordnung'}</p>
       <div class="form-grid"><label class="field">Dauer (Stunden)<input type="text" inputmode="decimal" name="hours" value="6" required></label>
       <label class="field">Temperatur <small class="muted">nur fürs Protokoll</small><input type="text" inputmode="numeric" name="temp" placeholder="z. B. 55"></label></div>
@@ -586,7 +586,8 @@ async function stockToolDryerNotice(slot) {
   try { status = await api('GET', 'safety/status'); } catch { return; }
   if (!status.dryer) { slot.innerHTML = ''; return; }
   const spools = status.dryer.spools.length ? ` · ${status.dryer.spools.map((x) => esc(x.label)).join(', ')}` : '';
-  slot.innerHTML = `<div class="notice info" data-css="display:flex;align-items:center;gap:8px">🔌 Trockner läuft bis ${stockToolClockTime(new Date(status.dryer.until))}${spools}
+  slot.innerHTML = `<div class="notice info" data-css="display:flex;align-items:center;gap:8px">${iconHtml('plug')} Trockner läuft bis ${
+    stockToolClockTime(new Date(status.dryer.until))}${spools}
     <span class="grow"></span><button type="button" class="btn sm" id="dryer-stop">Jetzt aus</button></div>`;
   $('#dryer-stop', slot).addEventListener('click', lockedClick(async () => {
     if (!confirm('Trockner jetzt ausschalten?')) return;
@@ -630,7 +631,7 @@ function stockToolMaterialHtml([name, description, nozzle, bed, drying, enclosur
       <div class="card-pad" data-css="padding-top:0"><table class="tbl"><tr><td>Düse</td><td>${nozzle}</td></tr><tr><td>Bett</td><td>${bed}</td></tr><tr><td>Trocknen</td>` +
         `<td>${drying}</td></tr>
       <tr><td>Gehäuse nötig</td><td>${enclosure}</td></tr><tr><td>UV / draußen</td><td>${outdoor}</td></tr></table><p class="small" data-css="margin:6px 0 0">` +
-        `💡 ${terms(tip)}</p></div></details>`;
+        `${iconHtml('bulb')} ${terms(tip)}</p></div></details>`;
 }
 
 /** Tab Material-Ratgeber. @param {HTMLElement} box @returns {void} */
@@ -657,7 +658,7 @@ async function stockToolMergeNotice(slot) {
   // Just a notice – without a response simply none
   try { groups = await api('GET', 'partial-spools'); } catch { return; }
   if (!groups.length) return;
-  slot.innerHTML = `<button class="notice info" id="n-merge">🧵 ${groups.length} ${groups.length === 1
+  slot.innerHTML = `<button class="notice info" id="n-merge">${iconHtml('stock')} ${groups.length} ${groups.length === 1
     ? 'Sorte hat' : 'Sorten haben'} mehrere angebrochene Rollen. Zusammenführen?<span>ansehen ›</span></button>`;
   $('#n-merge', slot).addEventListener('click', () => stockToolMergeDialog(groups));
 }
@@ -673,14 +674,14 @@ function stockToolMergeGroupHtml(group, groupIndex) {
   /** Selection row of a spool. */
   const spoolRow = (s, i) => `<label class="check small" data-css="margin:4px 0">
         <input type="checkbox" data-mg="${groupIndex}" value="${s.id}"${i < 2 ? ' checked' : ''}>
-        <span>#${s.id} · <b>${fmtNum(s.remaining_g, 0)} g</b>${s.location ? ` · ${esc(s.location)}` : ''}${i === 0
+        <span>#${s.id} · <b>${fmtNum(s.remaining_g, 0)} g</b>${stockPlaceName(s) ? ` · ${esc(stockPlaceName(s))}` : ''}${i === 0
           ? ' <span class="pill new">Ziel (größter Rest)</span>' : ''}</span></label>`;
   return `<div class="card card-pad" data-css="margin-bottom:8px">
       <div data-css="display:flex;align-items:center;gap:8px"><i data-css="display:inline-block;width:14px;height:14px;border-radius:50%;background:${cssCol(group.color_hex
-        || '#888')};border:1px solid var(--line)"></i>
+        || '#888')};border:1px solid var(--dot-ring)"></i>
         <b class="grow">${esc(group.label)}</b><span class="muted small">zusammen ${fmtNum(group.total_g, 0)} g</span></div>
       ${group.spools.map(spoolRow).join('')}
-      <div class="btn-row"><button type="button" class="btn sm primary" data-mgo="${groupIndex}">🔀 Angehakte zusammenführen</button></div>
+      <div class="btn-row"><button type="button" class="btn sm primary" data-mgo="${groupIndex}">${iconHtml('compare')} Angehakte zusammenführen</button></div>
     </div>`;
 }
 

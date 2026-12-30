@@ -72,7 +72,8 @@
  */
 /**
  * Printable entry of the labels page (spool, slot or small part).
- * @typedef {{ id: number|string, title: string, sub: string, color?: string }} WbLabelItem
+ * @typedef {{ id: number|string, title: string, sub: string, color?: string, spool?: Spool,
+ *   place?: { location?: string, ams_unit_id?: number } }} WbLabelItem
  */
 /**
  * Printed QR lid (GET caps/info).
@@ -129,7 +130,7 @@
  * @property {number} [unread_messages] unread messages of the guest
  * @property {string|null} [gateway_ref] number of the wish in the guest gateway (empty: not a gateway guest)
  * @property {Array<{ id: number|null, qty: number, material: string|null, color: string|null, color_hex: string|null, done_qty: number,
- *   reprint: boolean }>} [parts] parts list (lib/guests/wish-parts.js)
+ *   reprint: boolean, given_up: number }>} [parts] parts list (lib/guests/wish-parts.js)
  * @property {'updated'|'already_printed'|null} [project_material] only in the response to POST wishes/<id>/parts: what happened in the project
  * @property {string} [seen_mark] state the card shows; a decision sends it back (lib/guests/wish-seen.js)
  * @property {string} [parts_mark] the same for the parts list
@@ -260,7 +261,8 @@ function calibPrefill(calib, opts) {
 function calibLiveHtml(live) {
   if (!live) return '';
   const source = live.cali_idx != null && live.cali_idx >= 0 ? ' (gespeicherte Kalibrierung)' : ' (Standardwert)';
-  return `<div class="info-box small" data-css="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="grow">🖨 <b>${esc(live.printer)}</b> meldet für ${esc(
+  return `<div class="info-box small" data-css="display:flex;gap:8px;align-items:center;margin-bottom:8px"><span class="grow">${iconHtml('printer')} <b>${
+    esc(live.printer)}</b> meldet für ${esc(
     live.unit)} Fach ${live.slot}: <b>K = ${calibNum(live.k, 3)}</b>${source}</span><button type="button" class="btn sm" id="cal-live">Übernehmen</button></div>`;
 }
 
@@ -406,7 +408,7 @@ async function calibDialog(spool, after = null, opts = {}) {
   }
   const entries = [...calib.spool.map((x) => ({ ...x, scope: 'diese Rolle' })), ...calib.variety.map((x) => ({ ...x, scope: 'Sorte' }))];
   const pre = calibPrefill(calib, opts);
-  formOpenModal({ title: `🎯 Kalibrierung: ${calib.label}`, submitLabel: 'Speichern',
+  formOpenModal({ title: `Kalibrierung: ${calib.label}`, submitLabel: 'Speichern',
     body: `${calibLiveHtml(calib.live)}
       ${calibSheetHintHtml(calib.sheet || {})}
       ${calibEntriesHtml(entries)}
@@ -443,7 +445,7 @@ function calibOverviewEntryHtml(c) {
 function calibGroupsHtml(items) {
   const groups = {};
   for (const c of items) (groups[c.label] = groups[c.label] || []).push(c);
-  if (!Object.keys(groups).length) return '<div class="empty">Noch keine Kalibrierwerte. Trag sie in der Rollenkarte über 🎯 Kalibrierung ein.</div>';
+  if (!Object.keys(groups).length) return '<div class="empty">Noch keine Kalibrierwerte. Trag sie in der Rollenkarte über Kalibrierung ein.</div>';
   return Object.entries(groups)
     .map(([label, entries]) => `<div class="section-title"><span>${esc(label)}</span></div><div class="card">${entries.map(calibOverviewEntryHtml).join('')}</div>`)
     .join('');
@@ -456,7 +458,8 @@ async function renderCalibration() {
   if (!data) return;
   routerSetTopinfo(`${data.items.length} ${plural(data.items.length, 'Eintrag', 'Einträge')}`);
   view.innerHTML = `<p class="muted small" data-css="margin:0 2px 10px">Kalibrierte Werte je Sorte (gelten für jede Rolle dieser Sorte) oder je Rolle, jeweils je
-    Düse. Eintragen über <b>📋 Steckbrief & Mindestbestand</b> (Lager, Sorte aufklappen) oder in der Rollenkarte über <b>🎯 Kalibrierung</b>.</p>
+    Düse. Eintragen über <b>${iconHtml('clipboard')} Steckbrief & Mindestbestand</b> (Lager, Sorte aufklappen) oder in der Rollenkarte über <b>${
+      iconHtml('target')} Kalibrierung</b>.</p>
     ${calibGroupsHtml(data.items)}`;
   $$('[data-calspool]').forEach((button) => button.addEventListener('click', async () => {
     try { cardShow(await api('GET', `spools/${button.dataset.calspool}`)); } catch (e) { fail(e); }

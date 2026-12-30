@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createScaleRest, scaleName, REST_DEADLINE_S, REST_RESULT_MIN } from '../../layerholm/lib/scale/scale-rest.js';
 import { HttpError } from '../../layerholm/lib/http/http-error.js';
 import vm from 'node:vm';
-import { source, cut } from './browser-source.mjs';
+import { source, cut, iconHtml } from './browser-source.mjs';
 import { bookReason } from '../../layerholm/lib/scale/scale-empty-spool.js';
 import { createLog } from '../../layerholm/lib/util/log.js';
 import { spoolListName, SPOOL_NAME_MAX } from '../../layerholm/lib/scale/scale-text.js';
@@ -153,7 +153,7 @@ const w = source('scale-remaining.js'), a = source('ams.js');
  * @returns {any}
  */
 function environment(o) {
-  const k = { esc: (/** @type {any} */ s) => String(s), fmtNum: (/** @type {number} */ n) => String(n), dot: () => '', stockSpoolTitle: () => 'Rolle', $: () => null,
+  const k = { iconHtml, esc: (/** @type {any} */ s) => String(s), fmtNum: (/** @type {number} */ n) => String(n), dot: () => '', stockSpoolTitle: () => 'Rolle', $: () => null,
     byRole: (/** @type {string} */ admin) => admin,
     stockRemainingInfo: () => null, stockRemainingBar: () => '', fmtEur: () => '', fmtItemPrice: () => '', fmtDate: () => '', amsSameSortSp: () => false, feat: () => o.scale,
     /** Response of the app. */
@@ -171,8 +171,8 @@ test('Knopf „Mit Waage wiegen“ steht im AMS-Menü, wenn Funktion, Schalter u
   const f = environment({ scale: true, answer: ONE });
   const info = await f.scaleRemainingInfo();
   assert.ok(info);
-  assert.match(f.amsSlotMenuHtml(SPOOL, [], info), /data-m="weigh">⚖ Mit Waage wiegen/);
-  assert.match(f.amsSlotMenuHtml(SPOOL, [], info), /data-m="rest">⚖ Restgewicht anpassen/, 'der bisherige Knopf bleibt');
+  assert.match(f.amsSlotMenuHtml(SPOOL, [], info), /data-m="weigh"><svg[^>]*><\/svg> Mit Waage wiegen/);
+  assert.match(f.amsSlotMenuHtml(SPOOL, [], info), /data-m="rest"><svg[^>]*><\/svg> Restgewicht anpassen/, 'der bisherige Knopf bleibt');
 });
 
 test('Gegenprobe: ohne Waage-Funktion, mit Schalter aus, ohne Waage oder bei Fehler fehlt der Knopf', async () => {
@@ -265,7 +265,7 @@ test('Genau 36 Zeichen bleiben unverkürzt', () => {
 // Scale page: all checkboxes (also "accept remainder immediately") have text and explanation in one block, the explanation sits below (at 375 px not beside it).
 
 const wHook = source('scale.js');
-const k = { esc: (s) => String(s), location: { origin: 'http://x' }, TERMS_UNCHECKED_SCALE_CHIP: '' };
+const k = { iconHtml, esc: (s) => String(s), location: { origin: 'http://x' }, TERMS_UNCHECKED_SCALE_CHIP: '' };
 vm.runInNewContext([wHook.match(/^const SCALE_LEVEL2_HINT = [\s\S]*?;\n/m)[0], cut(wHook, 'function scaleCheckHtml'), cut(wHook, 'function scaleReaderHtml'),
   cut(wHook, 'function scaleSettingsHtml'), 'this.html = scaleSettingsHtml();'].join(String.fromCharCode(10)), k);
 const html = /** @type {string} */ (k.html);

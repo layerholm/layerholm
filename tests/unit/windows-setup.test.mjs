@@ -77,7 +77,7 @@ test('Umstieg entfernt: das Setup kennt keinen früheren Namen, keinen alten Die
   const del = ISS.slice(ISS.indexOf('[InstallDelete]'), ISS.indexOf('[UninstallDelete]')).split('\n').filter((z) => z.startsWith('Type:'));
   assert.equal(del.length, 7);
   assert.equal(del.filter((z) => z.includes('{autoprograms}') && z.includes('.lnk')).length, 2);
-  assert.doesNotMatch(ISS, /OldTaskExists|schtasks\.exe/);
+  assert.doesNotMatch(ISS, /OldTaskExists|schtasks\.exe(?!.*Layerholm-Update)/);
   assert.doesNotMatch(ISS, /FwWegAlt/);
 });
 // source guard: identities. AppId, setup name, service name and data folder have to stay, or an update no longer finds the installation
@@ -249,7 +249,7 @@ test('Erreichbarkeit: das Setup legt die Marke an, die die App liest', () => {
 
 // source guard: text. The page has to say that the guest gateway stays reachable in both cases
 test('Erreichbarkeit: Hinweis zur Gast-Pforte auf der Setup-Seite', () => {
-  assert.match(CODE, /Die Gast-Pforte \(Port 3100\) bleibt in beiden Fällen im Heimnetz erreichbar/);
+  assert.match(CODE, /Der Gast-Zugang \(Port 3100\) bleibt in beiden Fällen im Heimnetz erreichbar/);
 });
 
 // ---------- windows setup scripts ----------
@@ -438,6 +438,54 @@ function Test-Empty($folder) { $script:looks++; if ($script:looks -le 3 -or $fol
   };
   assert.equal(answer('soon'), 0, 'gone after a moment: usable');
   assert.equal(answer('never'), 1, 'cannot be looked at: not "others may change it"');
+});
+
+test('setup folder rights: a folder above that others may rename is found, entries only for what lies inside do not count', windows, () => {
+  const root = tempDir('lh-setup-parents-');
+  let app = path.join(root, 'Tools', 'Layerholm');
+  fs.mkdirSync(app, { recursive: true });
+  /** Everything from the folder up to the root of the check. @param {string} grant entry for all users @returns {string} output of the check */
+  const answer = (grant) => {
+    const tools = path.join(root, 'Tools');
+    // /grant:r leaves an entry that is inherited in another way
+    spawnSync('icacls.exe', [tools, '/remove:g', '*S-1-5-32-545'], { timeout: 90000 });
+    assert.equal(spawnSync('icacls.exe', [tools, '/inheritance:r', '/grant:r', '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F', grant], { timeout: 90000 }).status, 0);
+    return spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', FOLDER_RIGHTS, '-Mode', 'parents', '-Path', app],
+      { encoding: 'utf8', timeout: 90000 }).stdout;
+  };
+  const named = /others may replace: .*Tools\s*$/m;
+  assert.match(answer('*S-1-5-32-545:(OI)(CI)M'), named, 'change = also delete and rename');
+  assert.doesNotMatch(answer('*S-1-5-32-545:(OI)(CI)RX'), named);
+  assert.doesNotMatch(answer('*S-1-5-32-545:(OI)(CI)(IO)M'), named, 'counts only inside');
+  // the setup creates the folder in between, it gets exactly these rights
+  fs.rmdirSync(app);
+  app = path.join(root, 'Tools', 'new', 'Layerholm');
+  assert.match(answer('*S-1-5-32-545:(OI)(CI)(IO)M'), named, 'folder in between still missing');
+  assert.doesNotMatch(answer('*S-1-5-32-545:(OI)(IO)M'), named, 'files only');
+});
+
+test('setup folder rights: a program folder behind a link is told apart, the helper is not set up there', windows, () => {
+  const root = tempDir('lh-setup-behind-');
+  const real = path.join(root, 'real');
+  const link = path.join(root, 'link');
+  fs.mkdirSync(path.join(real, 'Layerholm'), { recursive: true });
+  fs.symlinkSync(real, link, 'junction');
+  try {
+    for (const folder of [link, path.join(link, 'Layerholm'), path.join(link, 'new', 'Layerholm')]) {
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', FOLDER_RIGHTS, '-Mode', 'parents', '-Path', folder],
+        { encoding: 'utf8', timeout: 90000 });
+      assert.equal(r.status, 4, `${folder} ${r.stdout}${r.stderr}`);
+    }
+  } finally {
+    fs.rmdirSync(link);
+  }
+});
+
+// source guard: which entries the setup changes without following a link (checked for real in the test machine by setup-check.ps1)
+test('setup: rights of library, print folder and key are set on the entry itself (/L)', () => {
+  const inside = CODE.split('\n').filter((z) => /icacls\.exe/.test(z) && /GetDataDir\}\\(gateway-key|library|printfiles)/.test(z));
+  assert.ok(inside.length > 10);
+  assert.deepEqual(inside.filter((z) => !/ \/L"; Flags/.test(z)), []);
 });
 
 // source guard: order of the [Run] lines, run for real by setup-check.ps1 ('library writable by users'). The reset inside the data folder takes

@@ -118,7 +118,7 @@ const purchaseReceiptFileUrl = (kind, id) => `/api/purchase-receipts/${kind}/${i
  * @returns {string} HTML
  */
 const purchaseReceiptFileLinkHtml = (b) => (b && b.file && !purchaseReceiptIsViewer() ? `<a class="purchase-receipt-link" href="${purchaseReceiptFileUrl(b.kind,
-  b.id)}" download>🧾 Beleg ansehen</a>` : '');
+  b.id)}" download>${iconHtml('invoices')} Beleg ansehen</a>` : '');
 /**
  * Vendor and amount of this device ("included in delivery" instead of 0 €), plus the other devices on the same receipt.
  * @param {PurchaseReceiptInfo|null} b
@@ -143,7 +143,7 @@ function purchaseReceiptSummaryHtml(kind, id, withEdit = false) {
   if (!feat('purchase_receipts')) return '';
   const b = purchaseReceiptOf(kind, id);
   const parts = [purchaseReceiptWarrantyHtml(b), purchaseReceiptBoughtHtml(b), purchaseReceiptFileLinkHtml(b)].filter(Boolean);
-  const edit = withEdit && purchaseReceiptMayEdit() ? `<button type="button" class="linkbtn" data-receiptedit="${kind}:${id}">🧾 ${b && b.receipt_id
+  const edit = withEdit && purchaseReceiptMayEdit() ? `<button type="button" class="linkbtn" data-receiptedit="${kind}:${id}">${iconHtml('invoices')} ${b && b.receipt_id
     ? 'Kaufbeleg bearbeiten' : 'Kaufbeleg eintragen'}</button>` : '';
   if (!parts.length && !edit) return '';
   return `<div class="purchase-receipt-line small">${parts.join(' · ')}${edit ? `${parts.length ? ' · ' : ''}${edit}` : ''}</div>`;
@@ -340,7 +340,7 @@ function purchaseReceiptReadHint(s, filled) {
   const sourceName = PURCHASE_RECEIPT_SOURCE_NAMES[legacyValue('receiptSource', s.source)] || 'Beleg';
   // the note of the server (currency, credit note) stays visible, whatever else was filled in
   const note = s.message ? `<div class="ki-warn">⚠ ${esc(s.message)}</div>` : '';
-  if (filled.length) return `<div class="ki-warn">🧾 Aus dem Beleg erkannt (${esc(sourceName)}). Prüfe: ${esc(filled.join(', '))}${pos}</div>${note}`;
+  if (filled.length) return `<div class="ki-warn">${iconHtml('invoices')} Aus dem Beleg erkannt (${esc(sourceName)}). Prüfe: ${esc(filled.join(', '))}${pos}</div>${note}`;
   if (s.message) return note;
   return `<span class="muted">Im Beleg erkannt, aber die Felder waren schon ausgefüllt, nichts überschrieben.${pos}</span>`;
 }
@@ -361,7 +361,7 @@ async function purchaseReceiptReadChosen(form) {
   const file = input.files && input.files[0], out = $('#purchase-receipt-read');
   if (!file || !purchaseReceiptReaderState || !purchaseReceiptReaderState.auto) { out.textContent = ''; return; }
   if (file.size > PURCHASE_RECEIPT_MAX_BYTES) { out.textContent = 'Datei zu groß (höchstens 15 MB)'; return; }
-  out.innerHTML = '<span class="muted">⏳ Liest den Beleg aus …</span>';
+  out.innerHTML = '<span class="muted">' + iconHtml('waiting') + ' Liest den Beleg aus …</span>';
   try {
     const s = /** @type {PurchaseReceiptSuggestion} */ (await apiUploadRaw('POST', '/api/purchase-receipts/parse', file, file.type || 'application/octet-stream'));
     if (input.files[0] !== file) return; // a different file was chosen in the meantime

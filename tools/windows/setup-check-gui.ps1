@@ -202,8 +202,8 @@ function Test-Gui {
     $public | ForEach-Object { Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory $_.NetworkCategory -ErrorAction SilentlyContinue }
   }
   Check 'gui local only: ready page names access, reachability, gateway folder and desktop link' ($seen.Done -and $seen.Ready -like '*Alle Benutzer dieses PCs*' -and
-    $seen.Ready -like '*Erreichbar: Nur auf diesem PC*' -and $seen.Ready -like '*Gast-Pforte (Port 3100), Datenordner:*' -and $seen.Ready -like '*Desktop: ja*') "($($seen.Ready))"
-  Check 'gui local only: finish page names the folder of the gateway' ($seen.Finish -like "*Datenordner der Gast-Pforte: $Gate*") "($($seen.Finish))"
+    $seen.Ready -like '*Erreichbar: Nur auf diesem PC*' -and $seen.Ready -like '*Gast-Zugang (Port 3100), Datenordner:*' -and $seen.Ready -like '*Desktop: ja*') "($($seen.Ready))"
+  Check 'gui local only: finish page names the folder of the gateway' ($seen.Finish -like "*Datenordner des Gast-Zugangs: $Gate*") "($($seen.Finish))"
   Check 'gui local only: no hint about the public network' (@($seen.Messages | Where-Object { $_ -like '*ffentlich*' }).Count -eq 0) "($($seen.Messages -join ' | '))"
   Test-AccessRights 'gui update (open)' $folder 2
 }

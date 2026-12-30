@@ -46,7 +46,8 @@ const archiveEmptyHtml = (query) => pagesStartHtml(Boolean(query.q), `Hier liege
 function archiveCardHtml(g) {
   return `
       <div class="card arch-card">
-        ${g.thumb_id ? `<img class="arch-thumb" src="/api/prints/${g.thumb_id}/thumb" alt="" loading="lazy">` : '<div class="arch-thumb arch-none">🧊</div>'}
+        ${g.thumb_id ? `<img class="arch-thumb" src="/api/prints/${g.thumb_id}/thumb" alt="" loading="lazy">` : '<div class="arch-thumb arch-none">' + iconHtml('library') +
+          '</div>'}
         <div class="arch-body">
           <b>${esc(g.name)}</b>
           <div class="small muted">${g.count}× gedruckt${g.count > 1 && g.count > (g.unrated || 0) ? ` · ${Math.round((g.ok / (g.count - (g.unrated || 0))) * 100)} % gut`
@@ -55,10 +56,10 @@ function archiveCardHtml(g) {
             g.last)}</div>
           <div class="small">${g.avg_g != null ? `Ø ${fmtNum(g.avg_g, 1)} g` : ''}${g.avg_cost != null ? ` · ${fmtEur(g.avg_cost)}` : ''}${g.avg_s ? ` · ${pagesFmtDur(
             g.avg_s)}` : ''}</div>
-          ${g.projects.length ? `<div class="small muted">📁 ${g.projects.map(esc).join(', ')}</div>` : ''}
+          ${g.projects.length ? `<div class="small muted">${iconHtml('projects')} ${g.projects.map(esc).join(', ')}</div>` : ''}
           <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap">
-            ${g.sliced && feat('queue') ? `<button type="button" class="btn sm primary" data-aplan="${esc(g.file)}">📋 In die Warteschlange</button>` : ''}
-            ${g.sliced && queueAnySendOn() ? `<button type="button" class="btn sm" data-aplan="${esc(g.file)}" data-go="send">📤 Direkt drucken …</button>` : ''}
+            ${g.sliced && feat('queue') ? `<button type="button" class="btn sm primary" data-aplan="${esc(g.file)}">${iconHtml('queue')} In die Warteschlange</button>` : ''}
+            ${g.sliced && queueAnySendOn() ? `<button type="button" class="btn sm" data-aplan="${esc(g.file)}" data-go="send">${iconHtml('upload')} Direkt drucken …</button>` : ''}
             ${archiveFileHtml(g)}
           </div>
         </div>
@@ -76,8 +77,8 @@ function archiveFileHtml(g) {
   const previewOnly = g.sliced ? '' : '<span class="small muted" title="Vom Drucker kam nur eine verschlankte Kopie (ohne Fahrbefehle). Drucke die geslicte ' +
     'Datei über die Warteschlange, dann landet sie vollständig hier.">nur Vorschau-Kopie, nicht druckbar</span>';
   const title = g.sliced ? 'Die archivierte Datei herunterladen' : 'Nur Vorschau-Kopie, nicht druckbar. Sie lässt sich trotzdem herunterladen';
-  return `<button type="button" class="btn sm" data-arest="${esc(g.file)}">📂 In den Druckordner</button>
-    <a class="btn sm" href="/api/archive/download?id=${encodeURIComponent(g.last_id)}" download title="${title}">⬇ Herunterladen</a>${previewOnly}`;
+  return `<button type="button" class="btn sm" data-arest="${esc(g.file)}">${iconHtml('upload')} In den Druckordner</button>
+    <a class="btn sm" href="/api/archive/download?id=${encodeURIComponent(g.last_id)}" download title="${title}">${iconHtml('download')} Herunterladen</a>${previewOnly}`;
 }
 /**
  * Wires up “to the release queue” and “to the queue”/“print directly” of the archive cards (only newly loaded ones).

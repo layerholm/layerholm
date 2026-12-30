@@ -1,6 +1,7 @@
 // Reads the print data from a sliced Bambu Studio file (.gcode.3mf).
 // A 3MF is a ZIP archive; we only extract the small metadata files, never the G-code.
 import zlib from 'node:zlib';
+import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { toolIndex } from '../printers/hotend-slot.js';
 import { tagsFrom } from './html-reader.js';
@@ -410,6 +411,38 @@ export async function readZipEntriesAsync(buf, wanted) {
   }
   return out;
 }
+
+/**
+ * The plate numbers of the G-code entries of a sliced 3MF, ascending.
+ * @param {Buffer} buf ZIP file
+ * @returns {number[]}
+ * @throws {Error} as readZipEntries
+ */
+export const zipPlateGcodes = (buf) => wantedHeaders(buf, (n) => PLATE_GCODE.test(n))
+  .map((h) => Number(/** @type {RegExpExecArray} */ (PLATE_GCODE.exec(h.name))[1])).sort((a, b) => a - b);
+
+const PLATE_GCODE = /^Metadata\/plate_(\d+)\.gcode$/i;
+
+/**
+ * One entry as a stream of unpacked bytes, for files too large to hold as text (the G-code of a plate).
+ * @param {Buffer} buf ZIP file
+ * @param {string} name entry
+ * @returns {import('node:stream').Readable|null} null = no such entry
+ * @throws {Error} as readZipEntries; errors while unpacking arrive on the stream
+ */
+export function zipEntryStream(buf, name) {
+  const [header] = wantedHeaders(buf, (n) => n === name);
+  if (!header) return null;
+  const data = packedData(buf, header);
+  const source = Readable.from((function* () { for (let at = 0; at < data.length; at += STREAM_CHUNK) yield data.subarray(at, at + STREAM_CHUNK); })(), { objectMode: false });
+  if (header.method !== METHOD_DEFLATE) return source;
+  const unpack = zlib.createInflateRaw();
+  source.pipe(unpack);
+  return unpack;
+}
+
+/** bytes of packed data fed to the unpacker at a time */
+const STREAM_CHUNK = 64 * 1024;
 
 /** maximum length of a tag whose attributes are read (real tags are a few hundred characters) */
 const ATTRS_MAX = 4000;

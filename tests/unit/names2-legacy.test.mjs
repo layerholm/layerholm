@@ -16,7 +16,8 @@ import { valuesBackPlan, valuesBackRun } from '../../layerholm/lib/db/names-roll
 import { DB_NAME } from '../../layerholm/lib/db/database-name.js';
 import { CATALOG_SINCE, catalogChanged } from '../../layerholm/lib/db/values-json.js';
 import { readCatalog } from '../../layerholm/lib/gateway/gateway-catalog.js';
-import { VALUES_VERSION, jsonKeysMove, valuesBack, valuesForward, hintKeysOld } from '../../layerholm/gateway/legacy/db-values.js';
+import { VALUES_VERSION, jsonKeysMove, valuesBack, valuesForward, HINT_KEYS } from '../../layerholm/gateway/legacy/db-values.js';
+import { hintKeysOld } from './hint-keys.helpers.mjs';
 import { bodyToWire9 } from '../../layerholm/lib/gateway/gateway-client.js';
 import { answerToDialect, bodyToInternal } from '../../layerholm/gateway/lib/sync-dialect.js';
 import { tempDir } from '../../tools/temp-run.mjs';

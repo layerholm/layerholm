@@ -8,9 +8,12 @@
 #                                         -Existing (update with another data folder): only refuse, never move anything
 #   -Mode lock     -Path <app> [-Keep <data>]   program folder: only SYSTEM and administrators may change it, users and services may read and run
 #   -Mode reset    -Path <folder>         everything inside belongs to the administrators and only inherits rights; links are not entered
+#   -Mode parents  -Path <app>            may others rename or delete a folder above? Then they could put their own program in its place, which the
+#                                         update helper would start as SYSTEM: 0 = no, 3 = yes, 4 = the folder or one above is a link, 1 = could not be looked at (no NTFS)
+#   -Mode readable -Path <file>           may the service of Layerholm (LocalService with its own SID) read this file? 0 = yes, 3 = no
 #   -Mode links    -Path <data>           removes links a non-administrator put where the setup sets rights or copies (library, print folder, gateway key)
 param(
-  [Parameter(Mandatory)] [ValidateSet('program', 'data', 'lock', 'reset', 'links')] [string]$Mode,
+  [Parameter(Mandatory)] [ValidateSet('program', 'data', 'lock', 'reset', 'links', 'parents', 'readable', 'shared')] [string]$Mode,
   [Parameter(Mandatory)] [string]$Path,
   [switch]$Existing,
   [string]$Default = '',
@@ -101,6 +104,38 @@ function Test-ProgramFolder([string]$folder) {
   return 3
 }
 
+# May somebody else than SYSTEM, administrators and TrustedInstaller put another folder in the place of this one (rename or delete it, or give
+# themselves the right to)? For a drive only its entries count, a drive itself cannot be renamed. What only the entries inside inherit does not count,
+# unless the setup still has to create the folder below: then exactly that counts.
+function Test-OthersReplace([string]$folder, [bool]$creates) {
+  # delete child, change rights, take ownership, generic all; for a folder also: delete
+  $mask = 0x40 -bor 0x40000 -bor 0x80000 -bor 0x10000000
+  if ($creates -or (Split-Path -Parent $folder)) { $mask = $mask -bor 0x10000 }
+  $acl = Get-Acl -LiteralPath $folder
+  if ((Get-TrustedSids) -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { return $true }
+  foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($rule.AccessControlType -ne 'Allow' -or $rule.IdentityReference.Value -in $System, $Administrators, $TrustedInstaller, 'S-1-3-0') { continue }
+    $here = -not ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly)
+    $below = $creates -and ($rule.InheritanceFlags -band [Security.AccessControl.InheritanceFlags]::ContainerInherit)
+    if (-not $here -and -not $below) { continue }
+    if (([int]$rule.FileSystemRights) -band $mask) { return $true }
+  }
+  return $false
+}
+
+function Test-Parents([string]$folder) {
+  $creates = $false
+  # a link shows a folder that may lie anywhere, its own parents are not looked at
+  if ((Test-Path -LiteralPath $folder) -and (Test-Link $folder)) { return 4 }
+  for ($above = Split-Path -Parent $folder; $above; $above = Split-Path -Parent $above) {
+    if (-not (Test-Path -LiteralPath $above)) { $creates = $true; continue }
+    if (Test-Link $above) { return 4 }
+    if (Test-OthersReplace $above $creates) { Write-Output "others may replace: $above" | Out-Host; return 3 }
+    $creates = $false
+  }
+  return 0
+}
+
 # Does the folder hold data of Layerholm (also of an earlier version)?
 function Test-LayerholmData([string]$folder) {
   if (Get-ChildItem -LiteralPath $folder -Force -File -Filter '*.db' | Select-Object -First 1) { return $true }
@@ -135,13 +170,38 @@ function Test-DataFolder([string]$folder) {
   try { Move-Aside $folder | Out-Host; return 10 } catch { Write-Output "rename failed: $($_.Exception.Message)" | Out-Host; return 1 }
 }
 
+# SIDs in the token of the service "Layerholm": Everyone, authenticated users, users, LocalService, services, local logon and its own SID
+function Get-ServiceSids {
+  $own = [regex]::Match((& "$env:SystemRoot\System32\sc.exe" showsid Layerholm | Out-String), 'S-1-5-80-[0-9-]+').Value
+  return @('S-1-1-0', 'S-1-5-11', $Users, 'S-1-5-19', 'S-1-5-6', 'S-1-2-0', $own)
+}
+
+# May the service read the file? Only the rights of the file count (every account may pass through folders). The entries stand in the order
+# in which Windows reads them: the first one that names "read data" decides. Nothing is changed.
+function Test-ServiceReads([string]$file, [string[]]$mine = (Get-ServiceSids)) {
+  # read data, generic read, generic all
+  $read = 0x1 -bor 0x80000000 -bor 0x10000000
+  foreach ($rule in (Get-Acl -LiteralPath $file).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+    if ($mine -notcontains $rule.IdentityReference.Value -or -not (([int]$rule.FileSystemRights) -band $read)) { continue }
+    if ($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) { continue }
+    if ($rule.AccessControlType -eq 'Allow') { return 0 } else { return 3 }
+  }
+  return 3
+}
+
+# May every account of the PC read the file: "Everyone", "Authenticated Users" or "Users"? (exit code 3 = yes)
+function Test-Shared([string]$file) {
+  foreach ($group in 'S-1-1-0', 'S-1-5-11', $Users) { if ((Test-ServiceReads $file @($group)) -eq 0) { return 3 } }
+  return 0
+}
+
 # Owner = administrators and inherited rights only, for one entry or for "<folder>\*". With /L a junction or link is changed itself,
 # never what it points to. Never with /T: that goes into junctions and changes the files behind them, /L does not stop it.
 function Set-Inherited([string]$target) {
   $bad = 0
-  & icacls.exe $target /setowner "*$Administrators" /C /L /Q | Out-Host
+  & "$env:SystemRoot\System32\icacls.exe" $target /setowner "*$Administrators" /C /L /Q | Out-Host
   if ($LASTEXITCODE -ne 0) { $bad = $LASTEXITCODE }
-  & icacls.exe $target /reset /C /L /Q | Out-Host
+  & "$env:SystemRoot\System32\icacls.exe" $target /reset /C /L /Q | Out-Host
   if ($LASTEXITCODE -ne 0) { $bad = $LASTEXITCODE }
   return $bad
 }
@@ -197,12 +257,17 @@ switch ($Mode) {
   'data' { $code = Invoke-Settled { Test-DataFolder $Path } }
   'lock' { $code = Set-ProgramRights $Path }
   'reset' { $code = Reset-Inside $Path }
+  'parents' { $code = Test-Parents $Path }
+  'readable' { $code = Test-ServiceReads $Path }
+    'shared' { $code = Test-Shared $Path }
   'links' {
     $code = 0
     $trusted = Get-TrustedSids
+    # an administrator may have moved these to another drive; nobody has a reason to put a link in the place of the files
+    $folders = 'library', 'bibliothek', 'printfiles', 'druckdateien'
     foreach ($name in 'library', 'bibliothek', 'printfiles', 'druckdateien', 'gateway-key.json', 'pforte-schluessel.json', 'listen-reset.flag') {
       $entry = Join-Path $Path $name
-      if ((Test-Path -LiteralPath $entry) -and (Test-Link $entry) -and $trusted -notcontains (Get-OwnerSid $entry)) { Remove-Link $entry }
+      if ((Test-Path -LiteralPath $entry) -and (Test-Link $entry) -and ($name -notin $folders -or $trusted -notcontains (Get-OwnerSid $entry))) { Remove-Link $entry }
     }
   }
 }

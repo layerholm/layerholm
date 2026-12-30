@@ -26,6 +26,7 @@ const SALES_SEARCH_DELAY_MS = 250;
  * @property {boolean} [link] guest link active
  * @property {boolean} [wish_withdrawn] the guest withdrew the wish of this project
  * @property {{ready:number,total:number}} [progress]
+ * @property {{done:number,total:number}|null} [slip] job slip count
  */
 /**
  * Board: columns and projects.
@@ -126,7 +127,8 @@ function salesBoardEmptyHtml(board) {
     ? `Hier stehen nur Projekte mit dem Haken <b>„Auf der Tafel zeigen“</b> (im Projekt unter ${
       featPageLink('#projects', 'Projekte')}). Projekte aus Druckwünschen kommen von selbst.`
     : `Lege unter ${featPageLink('#projects', 'Projekte')} ein Projekt an, dann erscheint es hier.`}
-    ${routeOff('projects') ? '' : '<div class="btn-row" data-css="margin-top:8px"><a class="btn sm primary" href="#projects">📁 Zu den Projekten</a></div>'}</div>`;
+    ${routeOff('projects') ? '' : '<div class="btn-row" data-css="margin-top:8px"><a class="btn sm primary" href="#projects">' + iconHtml('projects') +
+      ' Zu den Projekten</a></div>'}</div>`;
 }
 
 /**
@@ -137,7 +139,7 @@ function salesBoardEmptyHtml(board) {
  */
 function salesBoardNoMatchHtml(board, shown) {
   if (shown.length || !board.projects.length || !(salesBoardUi.q || salesBoardUi.filter)) return '';
-  return pagesNoMatchHtml('Kein Auftrag auf der Tafel passt zum Filter.');
+  return pagesNoMatchHtml('Kein Projekt auf der Tafel passt zum Filter.');
 }
 
 /** Search and quick filter (unpaid / overdue) of the board. @param {BoardProject} p @returns {boolean} */
@@ -185,10 +187,11 @@ function salesBoardProgressHtml(p) {
  */
 function salesBoardCardHtml(p) {
   return `<div class="card board-card" data-tp="${p.id}" draggable="${!viewerOnly()}" tabindex="0" role="button" aria-label="${esc(p.name)}">
-      <div class="salesboard-title" title="${esc(p.name)}">${p.link ? '<span title="Stand-Link aktiv">🔗 </span>' : ''}${esc(p.name)}</div>
+      <div class="salesboard-title" title="${esc(p.name)}">${p.link ? '<span title="Stand-Link aktiv" role="img" aria-label="Stand-Link aktiv">' + iconHtml('link') +
+        ' </span>' : ''}${esc(p.name)}</div>
       <div class="salesboard-k">${p.customer ? esc(p.customer) : '<span class="muted">ohne Kunde</span>'}</div>
       <div class="salesboard-r"><span>${salesBoardMoneyHtml(p)}</span>${salesBoardWhenHtml(p)}</div>
-      ${p.wish_withdrawn ? '<div class="small warn-txt">✖ Gast hat zurückgezogen</div>' : ''}${salesBoardProgressHtml(p)}</div>`;
+      ${p.wish_withdrawn ? '<div class="small warn-txt">✖ Gast hat zurückgezogen</div>' : ''}${salesBoardProgressHtml(p)}${slipLineHtml(p.slip)}</div>`;
 }
 /**
  * Column header: count and open amount (or order value for columns that are not finished yet)
@@ -259,8 +262,8 @@ function salesBoardListHtml(shown, stageName) {
   const rows = shown.map((p) => `<tr data-tp="${p.id}" tabindex="0"><td>${esc(p.name)}</td><td>${esc(p.customer || '–')}</td><td>${esc(stageName[p.stage] || p.stage)}</td>
         <td class="${p.overdue ? 'bad-txt' : ''}">${p.due_date ? fmtDate(p.due_date) : '–'}</td>
         ${salesBoardListPriceCell(p)}</tr>`).join('');
-  return `<div class="card salesboard-list"><table><thead><tr><th>Auftrag</th><th>Kunde</th><th>Stand</th><th>Termin</th><th class="num">Betrag</th></tr></thead><tbody>
-      ${rows || '<tr><td colspan="5" class="muted">Keine Aufträge.</td></tr>'}</tbody></table></div>`;
+  return `<div class="card salesboard-list"><table><thead><tr><th>Projekt</th><th>Kunde</th><th>Stand</th><th>Termin</th><th class="num">Betrag</th></tr></thead><tbody>
+      ${rows || '<tr><td colspan="5" class="muted">Keine Projekte.</td></tr>'}</tbody></table></div>`;
 }
 /**
  * Header row: board/list, search, quick filters (counts over all loaded orders, not only the filtered ones)
@@ -273,13 +276,13 @@ function salesBoardBarHtml(board, mode) {
   const openCount = board.projects.filter((p) => p.open > 0).length;
   return `<div class="board-bar">
       <div class="seg" role="group" aria-label="Ansicht"><button type="button" data-tv="board" class="${mode === 'board'
-        ? 'on' : ''}">▦ Tafel</button><button type="button" data-tv="list" class="${mode === 'list' ? 'on' : ''}">☰ Liste</button></div>
-      <input type="search" class="search" id="salesboard-query" placeholder="Auftrag oder Kunde suchen" value="${esc(salesBoardUi.q)}">
+        ? 'on' : ''}">Tafel</button><button type="button" data-tv="list" class="${mode === 'list' ? 'on' : ''}">Liste</button></div>
+      <input type="search" class="search" id="salesboard-query" placeholder="Projekt oder Kunde …" aria-label="Projekt oder Kunde suchen" value="${esc(salesBoardUi.q)}">
       ${openCount ? `<button type="button" class="chip${salesBoardUi.filter === 'open' ? ' on' : ''}" data-boardfilter="open">unbezahlt ${openCount}</button>` : ''}
       ${overdueCount ? `<button type="button" class="chip${salesBoardUi.filter === 'overdue' ? ' on' : ''}" data-boardfilter="overdue">überfällig ${overdueCount}</button>` : ''}
-      <button class="btn primary" id="salesboard-add">+ Auftrag</button></div>
+      <button class="btn primary" id="salesboard-add">+ Projekt</button></div>
       <p class="small muted" data-css="margin:4px 2px 8px">Die Stände: <b>Anfrage, Angebot, In Druck</b> = noch offen (beim Wunsch „Angenommen“),
-        <b>Fertig</b> = gedruckt, <b>Abgeholt / verschickt</b> = übergeben (die App schließt den Auftrag dabei ab).</p>`;
+        <b>Fertig</b> = gedruckt, <b>Abgeholt / verschickt</b> = übergeben (die App schließt das Projekt dabei ab).</p>`;
 }
 
 /** Wire up view, quick filters, "show all", search and "+ order". @returns {void} */
@@ -318,7 +321,7 @@ async function salesBoardMoveTo(project, stage, stageName) {
   if (!project || project.stage === stage) return;
   // "picked up / shipped" closes the project – do not do it silently (l2d2-11)
   if (stage === 'delivered' && !confirm(`„${project.name}“ als ${stageName[stage]} markieren? `
-    + 'Der Auftrag ist danach abgeschlossen (ein Druckwunsch dazu gilt als abgeholt).')) return;
+    + 'Das Projekt ist danach abgeschlossen (ein Druckwunsch dazu gilt als abgeholt).')) return;
   try {
     if (!await salesBoardStill(project, stageName)) return;
     await api('PUT', `projects/${project.id}`, { stage, ...(stage === 'delivered' ? { closed: true } : {}) });
@@ -356,7 +359,7 @@ function salesBoardMovesHtml(board, project) {
 function salesBoardCardMenu(board, project, stageName) {
   const moves = viewerOnly() ? '' : salesBoardMovesHtml(board, project);
   formOpenModal({ title: project.name, submitLabel: 'Schließen', cancelLabel: 'Abbrechen', onSubmit() {},
-    body: `<button type="button" class="btn primary full" id="salesboard-open" data-css="width:100%;margin-bottom:10px">Auftrag öffnen</button>${moves}` });
+    body: `<button type="button" class="btn primary full" id="salesboard-open" data-css="width:100%;margin-bottom:10px">Projekt öffnen</button>${moves}` });
   $('#salesboard-open').addEventListener('click', () => {
     formModal.close();
     salesOpenProject(project.id, renderOrders);
@@ -430,7 +433,8 @@ async function renderCustomers() {
   if (!feat('customers')) { view.innerHTML = '<div class="empty">Kunden sind ausgeschaltet.<br>' +
     `${featSwitchHtml('#settings?g=features&amp;f=f_customers')}</div>`; return; }
   view.innerHTML = `<div class="btn-row" data-css="margin-bottom:10px;flex-wrap:wrap"><button class="btn primary" id="customer-add">+ Kunde</button>${feat('board')
-    ? '<a class="btn" href="#board">📋 Tafel</a>' : ''}${feat('invoicing') ? '<a class="btn" href="#invoices">🧾 Rechnungen</a>' : ''}</div>
+    ? '<a class="btn" href="#board">' + iconHtml('board') + ' Tafel</a>' : ''}${feat('invoicing') ? '<a class="btn" href="#invoices">' + iconHtml('invoices') +
+      ' Rechnungen</a>' : ''}</div>
     <input type="search" class="search" id="customer-query" placeholder="Kunde suchen (Name, Ort, E-Mail)"
       value="${esc(store.get('customersQuery', ''))}" data-css="margin-bottom:8px">
     <p class="muted small" data-css="margin:0 2px 8px">Bezahlt = eingegangene Zahlungen (bei Projekten ohne Rechnung: „bezahlt“ im Projekt). Offen = noch nicht
@@ -465,7 +469,7 @@ function salesCustomerRowHtml(c) {
   const open = c.open ? `<small class="${c.overdue ? 'bad-txt' : 'warn-txt'}">offen ${fmtEur(c.open)}${c.overdue ? ' (überfällig)' : ''}</small>` : '';
   return `<button class="item pick" data-customerid="${c.id}"><span class="grow"><b>${esc(c.name)}</b>${c.is_test
     ? ' <span class="pill warn">Test</span>' : ''}<div class="line2">${facts}</div></span>
-      <span class="price-box"><span class="price">${fmtEur(c.revenue)}</span>${open}</span></button>`;
+      <span class="price-box"><span class="price">${fmtEur(c.revenue)}</span><small class="muted">bezahlt</small>${open}</span></button>`;
 }
 
 /**
@@ -541,7 +545,7 @@ function salesCustomerFieldsHtml(c) {
       ${field('email', `E-Mail <small class="muted">${isAdmin() ? 'für die XRechnung nötig' : 'trägt nur ein Admin ein, damit Belege nicht an fremde Adressen gehen'}</small>`,
         '', '', 'email')}${field('phone', 'Telefon', '', '', 'tel')}
       ${field('vat_id', 'USt-IdNr. <small class="muted">bei Firmen, optional</small>', 'DE…')}${field('buyer_ref',
-        'Leitweg-ID / Ihr Zeichen <small class="muted">optional, z. B. Behörden</small>')}
+        'Leitweg-ID / Ihr Zeichen <small class="muted">optional, Behörden nennen dir diese Nummer</small>')}
       ${salesCustomerVatHtml(c)}
       <label class="field full">Notiz<textarea name="notes">${esc(c.notes || '')}</textarea></label></div>`;
 }
@@ -595,8 +599,9 @@ function salesCustomerVatHtml(c) {
  */
 function salesCustomerActionsHtml(c) {
   if (!c.id || viewerOnly() || featSlim()) return '';
-  return `<div class="btn-row" data-css="margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm" id="customer-order" data-leave>➕ Auftrag anlegen</button>${
-    feat('invoicing') ? '<button type="button" class="btn sm" id="customer-invoice" data-leave>🧾 Rechnung stellen</button>' : ''}</div>`;
+  return `<div class="btn-row" data-css="margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm" id="customer-order" data-leave>${
+    iconHtml('plus')} Projekt anlegen</button>${
+    feat('invoicing') ? '<button type="button" class="btn sm" id="customer-invoice" data-leave>' + iconHtml('invoices') + ' Rechnung stellen</button>' : ''}</div>`;
 }
 /**
  * Projects of the customer in the customer card.
@@ -633,9 +638,9 @@ function salesCustomerInvoicesHtml(c) {
 function salesCustomerPrivacyHtml(c) {
   if (!(c.id && me && me.role === 'admin')) return '';
   return `<div class="section-title"><span>Datenschutz (DSGVO)</span></div>
-        <div class="btn-row"><button type="button" class="btn sm" id="customer-report">📄 Auskunft herunterladen</button>
+        <div class="btn-row"><button type="button" class="btn sm" id="customer-report">${iconHtml('file')} Auskunft herunterladen</button>
           <button type="button" class="btn sm" id="customer-anonymize" data-leave>` +
-          `🕶 Anonymisieren …</button></div>
+          `Anonymisieren …</button></div>
         <p class="small muted" data-css="margin:4px 2px 0">` +
           `Auskunft: alles, was die App zu diesem Kunden gespeichert hat, als Datei zum Weitergeben, wenn jemand danach fragt. Anonymisieren löscht Name, Anschrift, E-Mail, ` +
             `Telefon und Notiz; Rechnungen bleiben unverändert (Aufbewahrungspflicht, in der Regel 8 Jahre).</p>`;
@@ -660,22 +665,29 @@ function salesWireCustomerDialog(c) {
     salesCustomerAnonymizeDialog(c);
   });
 }
-/** Confirmation prompt with typed confirmation before the final anonymization. @param {SalesCustomer} c @returns {void} */
-function salesCustomerAnonymizeDialog(c) {
+/** What anonymizing removes and keeps, with the typed confirmation. @param {SalesCustomer} c @returns {string} HTML */
+function salesCustomerAnonymizeBody(c) {
   const invoiceCount = (c.invoices || []).length;
-  formOpenModal({
-    title: `Kunde anonymisieren`, submitLabel: '🕶 Endgültig anonymisieren',
-    body: `<p data-css="margin-top:0"><b>${esc(c.customer_no ? `${c.customer_no} · ${c.name}` : c.name)}</b> wird zu „Anonymisiert ${esc(c.customer_no || `#${c.id}`)}“.</p>
+  return `<p data-css="margin-top:0"><b>${esc(c.customer_no ? `${c.customer_no} · ${c.name}` : c.name)}</b> wird zu „Anonymisiert ${esc(c.customer_no || `#${c.id}`)}“.</p>
         <ul class="small"><li>Gelöscht: Name, Ansprechpartner, Anschrift, E-Mail, Telefon, USt-IdNr., Leitweg-ID, Notiz; die App schaltet Stand-Links ab.
           In seinen Projekten leert sie Notiz, „für wen“ und Zahlungsnotizen und ersetzt den Namen im Projektnamen durch „[Kunde]“, ebenso in Drucken
-          und Aufträgen dieser Projekte. Gelöschte Projekte und Drucke dieses Kunden entfernt sie aus dem Papierkorb.</li>
+          und in der Warteschlange dieser Projekte. Notizen an Unkostenbeiträgen und an Buchungen fertiger Teile, die den Namen nennen, leert sie.
+          Gelöschte Projekte und Drucke dieses Kunden entfernt sie aus dem Papierkorb.</li>
+        <li>Was du selbst woanders unter dem Namen eingetragen hast, bleibt stehen. Such danach unter
+          <i>Einstellungen › Drucken für andere</i> bei „Datenschutz: Namen in Freitexten“.</li>
         <li>Bleibt: die Projekte (ohne Namen) und ${invoiceCount
           ? `die <b>${invoiceCount} Beleg(e)</b> unverändert (Rechnungen musst du in der Regel 8 Jahre aufbewahren; auch danach
             löscht und ändert die App sie nicht)` : 'Umsatzzahlen'}.</li>
         <li>Lässt sich <b>nicht rückgängig</b> machen, auch nicht mit einer älteren Sicherung (der Kunde bleibt anonym).
           Lade vorher die Auskunft herunter, falls der Kunde sie haben möchte.</li></ul>
         <label class="field full"><span>Zur Bestätigung <b>ANONYMISIEREN</b> eintippen</span>` +
-          `<input type="text" name="confirm" autocomplete="off" spellcheck="false" required></label>`,
+          `<input type="text" name="confirm" autocomplete="off" spellcheck="false" required></label>`;
+}
+/** Confirmation prompt with typed confirmation before the final anonymization. @param {SalesCustomer} c @returns {void} */
+function salesCustomerAnonymizeDialog(c) {
+  formOpenModal({
+    title: `Kunde anonymisieren`, submitLabel: 'Endgültig anonymisieren',
+    body: salesCustomerAnonymizeBody(c),
     /** Anonymize the customer after confirmation. */
     async onSubmit(d) {
       const result = await api('POST', `sales/gdpr/${c.id}`, { confirm: d.confirm });
@@ -698,8 +710,8 @@ async function salesProjectHtml(p) {
   const customers = feat('customers') ? await salesLoadCustomers() : [];
   // Invoice issued → customer and price locked (the server rejects changes anyway)
   const lock = p.invoice_no ? ' disabled title="Gesperrt: es gibt eine Rechnung"' : '';
-  return `<div class="section-title"><span>💼 Verkauf</span></div><div class="card card-pad">
-    ${p.invoice_no ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">🔒 <b>Rechnung ${esc(p.invoice_no)}</b> vom ${fmtDate(
+  return `<div class="section-title"><span>${iconHtml('invoices')} Verkauf</span></div><div class="card card-pad">
+    ${p.invoice_no ? `<div class="info-box small" data-css="display:block;margin-bottom:8px">${iconHtml('lock')} <b>Rechnung ${esc(p.invoice_no)}</b> vom ${fmtDate(
       p.invoice_date)} ist gestellt. Name, Kunde, Preis und Kalkulation sind gesperrt; ändern nur über Storno (danach neue Rechnung) oder Gutschrift. Stand, Termin
         und Notizen gehen weiter.</div>` : ''}
     <div class="form-grid">
@@ -723,7 +735,7 @@ async function salesNewOrderHtml(p) {
   const selling = !featSlim() && (feat('board') || feat('customers') || feat('invoicing'));
   if (!selling && !p.invoice_next) return '';
   const customers = feat('customers') ? await salesLoadCustomers(true) : [];
-  return `<div class="section-title"><span>💼 Verkauf</span></div><div class="card card-pad"><div class="form-grid">
+  return `<div class="section-title"><span>${iconHtml('invoices')} Verkauf</span></div><div class="card card-pad"><div class="form-grid">
     ${salesCustomerSelectHtml(p, customers, '', '<option value="new">➕ Neu …</option>')}
     <label class="field">Vereinbarter Preis (€)<input type="text" inputmode="decimal" name="price_agreed" placeholder="gesamt"${p.invoice_next ? ' required' : ''}></label>
     ${feat('customers') ? SALES_NEW_CUSTOMER_HTML : ''}</div></div>`;
@@ -789,7 +801,7 @@ function salesStageSelectHtml(p) {
  */
 function salesGuestLinkButtonsHtml(p) {
   if (!feat('guest_link')) return '';
-  return `<button type="button" class="btn sm" id="pj-link">${p.public_token ? '🔗 Stand-Link kopieren' : '🔗 Stand-Link anlegen'}</button>${p.public_token
+  return `<button type="button" class="btn sm" id="pj-link">${iconHtml('link')} ${p.public_token ? 'Stand-Link kopieren' : 'Stand-Link anlegen'}</button>${p.public_token
     ? SALES_UNLINK_HTML : ''}`;
 }
 /** Wire up the guest-link buttons. @param {SalesProject} p @returns {void} */
@@ -807,7 +819,7 @@ function salesWireProject(p) {
 function salesShowGuestLink(p) {
   const link = $('#pj-link');
   if (!link) return;
-  link.textContent = p.public_token ? '🔗 Stand-Link kopieren' : '🔗 Stand-Link anlegen';
+  link.innerHTML = `${iconHtml('link')} ${p.public_token ? 'Stand-Link kopieren' : 'Stand-Link anlegen'}`;
   if (!p.public_token) { $('#pj-unlink')?.remove(); return; }
   if ($('#pj-unlink')) return;
   link.insertAdjacentHTML('afterend', SALES_UNLINK_HTML);
@@ -851,8 +863,8 @@ async function salesStatsPersons(box) {
   const rows = list.map((r) => `<tr><td><b>${esc(r.person)}</b></td><td>${r.prints}</td><td>${fmtNum(r.hours, 1)}</td><td>${fmtNum(r.grams, 0)} g</td><td>${fmtEur(
     r.cost)}</td></tr>`).join('');
   box.innerHTML = `<div class="btn-row" data-css="margin-bottom:8px">${prev
-    ? `<button class="btn sm" data-py="${prev}">◀ ${prev}</button>` : ''}<b data-css="align-self:center">${year}</b>${next
-      ? `<button class="btn sm" data-py="${next}">${next} ▶</button>` : ''}</div>
+    ? `<button class="btn sm" data-py="${prev}">${iconHtml('back')} ${prev}</button>` : ''}<b data-css="align-self:center">${year}</b>${next
+      ? `<button class="btn sm" data-py="${next}">${next} ${iconHtml('go')}</button>` : ''}</div>
     <p class="muted small" data-css="margin:0 2px 8px">„Für wen“ steht im Druck (Drucker › Verlauf › Druck öffnen bzw. beim Erfassen).
       Zum Abrechnen im Verein oder unter Mitbewohnern.</p>
     <div class="card card-pad" data-css="overflow-x:auto"><table class="tbl"><tr><th>Person</th><th>Drucke</th><th>Stunden</th><th>Filament</th><th>Kosten</th></tr>

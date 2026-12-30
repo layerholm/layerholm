@@ -11,7 +11,6 @@ import { monoMs } from '../util/clock.js';
 import { nameKey, userByName } from '../util/name-key.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import { isIP } from 'node:net';
 import { shortenAddress } from '../../shared/ip-shorten.js';
 import { hashPasswordAsync, passwordMatchesAsync } from '../../shared/password-hash.js';
@@ -20,13 +19,15 @@ import { qrMatrix } from '../util/qr.js';
 import { isPrivateIp } from '../inventory/spoolman.js';
 import { requireObjectBody } from '../http/routes-helper.js';
 import { loginRemember } from './login-addresses.js';
+import { clientIp, setTrustedProxies, fromTrustedProxy, plainIp } from './outside.js';
+import { accountRemove } from './account-name.js';
 import { settingSet } from '../core/setting-save.js';
 import { WIZARD_OPEN } from '../core/update-check.js';
 import { changelogRemember } from '../core/changelog.js';
 import { startHintFields } from '../core/start-hints.js';
 import { jsonOr } from '../util/util.js';
 import { NO_SETUP_CODE, accountExists } from './setup-code.js';
-import { createBindRoute } from '../http/listen-scope.js';
+import { createReachRoute } from '../http/https-route.js';
 
 const ROLES = { admin: 'Admin', workshop: 'Werkstatt', view: 'Nur ansehen' };
 /** Role of the shadow accounts of gateway guests: can never sign in, never appears in the user list */
@@ -81,78 +82,6 @@ function qrSvg(text) {
     + `<rect width="100%" height="100%" fill="#fff"/><path d="${pathData}" fill="#000"/></svg>`;
 }
 
-// ---------- Request from outside? (internet instead of home network/VPN) ----------
-/** The first four groups of a (fully written out) IPv6 address. @param {string} address @returns {string} */
-const ipv6Prefix64 = (address) => address.split(':').slice(0, 4).join(':').toLowerCase();
-
-/** Own public IPv6 address (without link-local and ULA)? @param {import('node:os').NetworkInterfaceInfo} iface @returns {boolean} */
-const isPublicOwnV6 = (iface) => iface.family === 'IPv6' && !iface.internal && !/^(fe80|fc|fd)/i.test(iface.address);
-
-/** /64 prefixes of the own public IPv6 addresses. @returns {string[]} */
-function ownV6Prefixes() {
-  return Object.values(os.networkInterfaces()).flatMap((addresses) => addresses || []).filter(isPublicOwnV6).map((iface) => ipv6Prefix64(iface.address));
-}
-
-// ---------- Reverse proxy in front ----------
-// A proxy on the same machine (127.0.0.1/::1) always counts as trusted. If it runs on another device
-// (Nginx Proxy Manager, Traefik, NAS reverse proxy), its address must be entered in the settings for access from outside,
-// otherwise the app would see every access as "from the proxy, so from the home network", and the protection for
-// access from outside (e.g. mandatory two-factor sign-in) would not take effect.
-const LOOPBACK_IPS = ['127.0.0.1', '::1'];
-const MAX_TRUSTED_PROXIES = 10;
-let trustedProxyIps = new Set(LOOPBACK_IPS);
-
-/** Make an address comparable: trimmed, without IPv4-in-IPv6 prefix, lower case. @param {unknown} ip @returns {string} */
-const plainIp = (ip) => String(ip || '').trim().replace(/^::ffff:/, '').toLowerCase();
-
-/**
- * Set the list of proxy addresses (from the settings, at start and after saving).
- * @param {unknown} ips list of addresses (anything else = none)
- * @returns {void}
- */
-export function setTrustedProxies(ips) {
-  trustedProxyIps = new Set([...LOOPBACK_IPS, ...(Array.isArray(ips) ? ips : []).map(plainIp).filter(Boolean)]);
-}
-
-/**
- * Returns true if the request comes directly from a trusted proxy.
- * @param {import('node:http').IncomingMessage} req
- * @returns {boolean} true if the request comes directly from a trusted proxy
- */
-function fromTrustedProxy(req) { return isTrustedProxyAddress(req.socket.remoteAddress); }
-
-/** Is this address the own machine or a registered proxy? @param {unknown} address @returns {boolean} */
-export function isTrustedProxyAddress(address) {
-  const ip = plainIp(address);
-  return trustedProxyIps.has(ip) || ip.startsWith('127.'); // all of 127/8 is the own machine
-}
-
-/**
- * Address of the caller. If the request comes from a trusted proxy, the last entry of
- * X-Forwarded-For counts (the proxy sets that one; earlier entries can be sent by the caller itself).
- * @param {import('node:http').IncomingMessage} req
- * @returns {string}
- */
-export function clientIp(req) {
-  const socketIp = plainIp(req.socket.remoteAddress);
-  if (!fromTrustedProxy(req)) return socketIp;
-  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').map((part) => part.trim()).filter(Boolean).pop();
-  return forwarded ? plainIp(forwarded) : socketIp;
-}
-
-/**
- * Returns true for addresses from the internet (not home network, not VPN, not the own IPv6 network)
- * @param {string|null|undefined} ip
- * @returns {boolean} true for addresses from the internet (not home network, not VPN, not the own IPv6 network)
- */
-export function isExternalIp(ip) {
-  const address = String(ip || '');
-  if (!address || isPrivateIp(address)) return false;
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address)) return false; // 100.64/10: VPN such as Tailscale/WireGuard CGNAT
-  if (address.includes(':') && ownV6Prefixes().includes(ipv6Prefix64(address))) return false; // IPv6 from the own network
-  return true;
-}
-
 /**
  * Encrypted (HTTPS)? Believe X-Forwarded-Proto only from a trusted proxy (otherwise anyone could claim "https").
  * @param {any} req request
@@ -205,6 +134,8 @@ const USERS_LIST_SQL = "SELECT u.* FROM users u WHERE u.role <> 'guest' ORDER BY
 const CLEAR_2FA_SQL ='UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_last = NULL, recovery = NULL WHERE id = ?';
 /** Token of one cookie name in the Cookie header. @param {any} req @param {string} name @returns {string|null} */
 const cookieToken = (req, name) => String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${name}=([a-f0-9]{64})`))?.[1] ?? null;
+/** Most proxy addresses that can be entered */
+const MAX_TRUSTED_PROXIES = 10;
 /** Uniform wording for a failed sign-in (handleLogin) */
 const LOGIN_WRONG = 'Name oder Passwort falsch.';
 
@@ -251,9 +182,9 @@ function ensureAuthTables(db) {
 /** admin only: settings and credentials (reading the settings stays open to all, access codes never leave anyway) @type {Array<(m: string, p: string[]) => boolean>} */
 const ADMIN_ONLY = [
   (m, p) => p[0] === 'users',
-  (m, p) => p[0] === 'settings' && m !== 'GET',
+  (m, p) => (p[0] === 'settings' || (p[0] === 'slips' && p[1] === 'defaults')) && m !== 'GET', // the default steps of the job slips are a setting
   (m, p) => p[0] === 'printers' && m !== 'GET',
-  (m, p) => p[0] === 'printer' && p[1] === 'config' && m !== 'GET',
+  (m, p) => p[0] === 'printer' && (p[1] === 'config' || p[1] === 'moved') && m !== 'GET',
   // switching a socket by hand has no button in the app, and the idle switch-off makes the app switch it later: both stay with the admin (s13a-4)
   (m, p) => p[0] === 'printer' && p[1] === 'power' && m !== 'GET',
   (m, p) => p[0] === 'idle' && m !== 'GET',
@@ -310,10 +241,11 @@ const API_NEVER = [
   (m, p) => p[0] === 'safety' && m !== 'GET', // emergency off, dryer
   (m, p) => p[0] === 'planned' && p[2] === 'send', // send a file to the printer and start it
   (m, p) => p[0] === 'label-printers' && m !== 'GET',
-  (m, p) => p[0] === 'gateway' && m !== 'GET', // create and delete guest accounts: only a human in the app, never a script
+  (m, p) => ['gateway', 'waiting', 'reprints', 'pickup'].includes(p[0]) && m !== 'GET', // answers of a person in the app, never of a script
+  (m, p) => p[0] === 'queue' && p[1] === 'next' && m !== 'GET', // skip or hide the proposal of the next print: likewise
   // own start page/bar belong to real users; "view" may change them only for that reason (viewerAllowed),
   // a key (even with read permission) must not be able to change the appearance of an account
-  (m, p) => p[0] === 'comfort' && (p[1] === 'startpage' || p[1] === 'tabbar' || p[1] === 'charttypes') && m !== 'GET' && m !== 'HEAD',
+  (m, p) => p[0] === 'comfort' && ['startpage', 'tabbar', 'charttypes', 'report-way'].includes(p[1]) && m !== 'GET' && m !== 'HEAD',
   (m, p) => p[0] === 'glance' && m !== 'GET' && m !== 'HEAD', // own tile order of the dashboard belongs to a real user
   // diagnosis recording: only an admin in the app starts it and downloads the file, never a script
   (m, p) => p[0] === 'diagnosis',
@@ -337,10 +269,13 @@ function viewerAllowed(method, parts) {
   if (parts[0] === 'glance' && parts[1] === 'layout' && method === 'PUT') return true; // own tile selection of the dashboard likewise
   // no customer or business data: customer list, invoices/accounting, sales (board without customer/price, see sales.js), monthly report
   if (parts[0] === 'customers' || parts[0] === 'invoices') return false;
+  // finished pieces of an invoice: the question belongs to whoever writes invoices
+  if (parts[0] === 'products' && ['invoice', 'returns'].includes(parts[1])) return false;
   // photos for wishes
   if (parts[0] === 'wishes' && (parts[2] === 'photo' || parts[2] === 'image')) return false;
   if (parts[0] === 'sales' && parts[1] !== 'board' && parts[1] !== 'calendar') return false; // calendar without customer/price (sales.js)
   if (parts[0] === 'comfort' && parts[1] === 'report') return false;
+  if (parts[0] === 'bot') return false; // the preview of the bot answers with amounts, invoices and customers, too
   // costing/quote per project and CSV exports (contain sales prices, margins, customers)
   if (parts[0] === 'projectquote' || parts[0] === 'export') return false;
   return method === 'GET' || method === 'HEAD';
@@ -645,8 +580,7 @@ function createUserAdmin({ db, HttpError, send, readBody, userById, checkedName,
     const user = existingUser(id);
     if (user.id === me.id) throw new HttpError(400, 'Das eigene Konto lässt sich nicht löschen');
     rejectLastAdmin(user);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-    db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    accountRemove(db, user); // notes, locks, repairs and slip steps keep no name of it
     send(res, 200, { ok: true });
   }
 
@@ -915,7 +849,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
   };
   /** Validate a role; guests are not created here but under guests (gateway). @type {(role: string) => string} */
   const checkedRole = (role) => {
-    if (role === ROLE_GUEST) throw new HttpError(400, 'Gäste gibt es nur über die Pforte. Lade sie unter „Gäste“ ein');
+    if (role === ROLE_GUEST) throw new HttpError(400, 'Gäste gibt es nur über den Gast-Zugang. Lade sie unter „Gäste“ ein');
     if (!Object.hasOwn(ROLES, role)) throw new HttpError(400, 'Unbekannte Rolle');
     return role;
   };
@@ -1054,8 +988,8 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
       return true;
     }
     if (action === '2fa' && await handle2fa(req, res, me, subAction)) return true;
-    if (action === 'external') return handleExternal(req, res, me);  if (/^(bind|listen)$/.test(action)) return createBindRoute({ db, HttpError, send, readBody })(req, res, me);
-    return false;
+    if (action === 'external') return handleExternal(req, res, me);
+    return createReachRoute(action, { db, HttpError, send, readBody })(req, res, me);
   }
   /** On an empty installation: hints for the setup page (damaged database set aside, Docker data folder empty). @returns {Record<string, string>} */
   function databaseHint() {

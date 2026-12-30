@@ -36,7 +36,7 @@ try {
   db.prepare("UPDATE settings SET value = ? WHERE key = 'last_import'").run(String(row.value).replace('"costs"', '"kosten"'));
   db.close();
   const last = await call('GET', 'import/last');
-  ok(last.kind === 'costs' && last.kind_label === 'Kosten / Ausgaben', `an old stored kind is read as costs (${last.kind})`);
+  ok(last.kind === 'costs' && last.kind_label === 'Ausgaben', `an old stored kind is read as costs (${last.kind})`);
   const undo = await call('POST', 'import/undo', {});
   ok(undo.kind === 'costs' && undo.removed === preview.count, `undo works on an old stored kind (${undo.removed} removed)`);
 } catch (e) { ok(false, `Error: ${e.message}`); }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { ok, waitUntil } from './helpers.mjs';
 import { printWorld } from './print-world.mjs';
 
-const { LOG, calls, message, printer, gcode, srv, s, call, inDb, spool, connect } = await printWorld({ NO_BOT: '' });
+const { LOG, calls, message, question, printer, gcode, srv, s, call, inDb, spool, connect } = await printWorld({ NO_BOT: '' });
 let updateNo = 0;
 /** Tap a button in the chat `chat`; returns the answer Telegram shows. @param {string} data @param {number} [chat] @returns {Promise<string>} */
 async function tap(data, chat = 42) {
@@ -22,7 +22,7 @@ try {
   printer.state = 'printing';
   await waitUntil(() => inDb((db) => db.prepare('SELECT 1 FROM printer_jobs').get()), 40000);
   printer.state = 'complete';
-  const done = await message('Clip');
+  const done = await question('Clip');
   const data = done.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data || '';
   ok(/^b:\d+:good$/.test(data), `the message carries the booking button (${data})`);
   ok((await tap(data, 7)) === 'Nicht erlaubt' && booked() === 0, 'a tap from a foreign chat books nothing');

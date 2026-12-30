@@ -127,7 +127,7 @@ const chnlRowHtml = (c) => `<div class="chnl-row" data-css="display:flex;gap:6px
 function chnlSettingsHtml() {
   if (!feat('sales_channels')) return '';
   return `<form id="chnl-form" class="card card-pad" data-css="margin-top:10px">
-    <div class="section-title" data-css="margin-top:0"><span>🏪 Verkaufskanäle</span></div>
+    <div class="section-title" data-css="margin-top:0"><span>Verkaufskanäle</span></div>
     <p class="muted small" data-css="margin:0 0 8px">Lege hier an, wo du verkaufst und was der Kanal nimmt: Prozent vom Preis und einen festen Betrag je Bestellung.
       In der Kalkulation wählst du den Kanal. Die App rechnet die Gebühren in den Preis, damit dir der Preis aus der Kalkulation bleibt.
       Im Angebot und in der Rechnung stehen Verpackung und Gebühren als eigene Zeilen innerhalb der Summe.

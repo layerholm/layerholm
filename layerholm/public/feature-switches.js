@@ -27,6 +27,7 @@
  * @property {string} [titleSlim] name as long as "I sell" is not chosen
  * @property {string} [descriptionSlim] description as long as "I sell" is not chosen
  * @property {[string, string]} [settingsJump] jump target to their settings: [group, field]
+ * @property {string[]} [pageJump] button or page elsewhere: [address, link text]
  */
 /** @type {FeatureInfo[]} */
 const FEAT_INFOS = typeof FEATURE_LIST !== 'undefined' ? FEATURE_LIST : []; // without the script: everything "on" (like unknown keys)
@@ -64,6 +65,9 @@ function featUsageKind() {
 const featSlim = () => featUsageKind() !== 'selling';
 /** Small business (§ 19 UStG): no tax rate is shown or applied; stored rates stay for later. @returns {boolean} */
 const featSmallBusiness = () => ['1', 'on', 'true'].includes(String((state.settings || {}).biz_small));
+/** Note under a settings field whose stored value could not be read. @param {string} key @returns {string} HTML */
+const settingsUnreadableHtml = (key) => ((state.settings?.unreadable_settings || []).includes(key)
+  ? '<small class="warn-txt">Gespeicherter Wert unlesbar. Es gilt die Vorgabe. Speichern übernimmt sie.</small>' : '');
 /** VAT field of the calculation; hidden for a small business, the stored rate stays. @param {SettingsView} st @returns {string} HTML */
 const settingsVatFieldHtml = (st) => (featSmallBusiness() ? `<input type="hidden" name="quote_vat_pct" value="${st.quote_vat_pct ?? 0}">`
   : settingsNum('quote_vat_pct', 'MwSt. in der Kalkulation (%)', st.quote_vat_pct ?? 0, '0 = Kleinunternehmer / privat'));
@@ -96,7 +100,7 @@ const byRole = (admin, others) => (isAdmin() ? admin : others);
 /** Below "… is switched off": the way to the switch, or who has it. @type {(hash: string) => string} */
 const featSwitchHtml = (hash) => byRole(`<a href="${hash}">Einstellungen › Funktionen</a>`, 'Einschalten kann das nur ein Admin.');
 /** Pages "Nur ansehen" does not get: customer and business data, pages that only write, and the calculator (no control of it is left for the role) */
-const FEAT_VIEWER_OFF = new Set(['customers', 'invoices', 'calculation', 'calculator', 'dunnings', 'goods-receipt', 'order-mail', 'mailjob']);
+const FEAT_VIEWER_OFF = new Set(['customers', 'invoices', 'calculation', 'calculator', 'dunnings', 'goods-receipt', 'order-mail', 'mailjob', 'waiting']);
 /** Pages for admins only: for all other roles they count as not existing (no tile, no tab) */
 const FEAT_ADMIN_ROUTES = new Set(['guests', 'overhead', 'log']);
 /**
@@ -136,6 +140,9 @@ function applyFeatures() {
     if (on) n++;
   });
   $('.tabbar').style.setProperty('--tabs', String(n));
+  const bug = $('#bug-btn');
+  // "Nur ansehen" gets no report buttons, not in the help and not here
+  if (bug) bug.hidden = !feat('report_issue') || viewerOnly();
   const sb = $('#scan-btn');
   if (sb) sb.hidden = !feat('qr');
   // read NFC/RFID next to the QR scanner – only where the browser supports NFC (Chrome on Android over HTTPS)
@@ -154,15 +161,15 @@ function applyFeatures() {
 // only the icon and heading are here. Unknown or missing group → "More".
 /** @type {Array<[string, string, string]>} [key, icon, title] */
 const FEAT_GROUPS_HEAD = [
-  ['stock', '📦', 'Lager & Rollen'],
-  ['printing', '🖨', 'Drucker & Drucken'],
-  ['purchasing', '🛒', 'Einkauf'],
-  ['projects', '📁', 'Projekte & Aufträge'],
-  ['accounting', '🧾', 'Kunden, Rechnungen & Buchhaltung'],
-  ['evaluation', '📊', 'Auswertung & Kosten'],
-  ['integrations', '🔌', 'Anbindungen & Austausch'],
-  ['comfort', '✨', 'Komfort & Sicherheit'],
-  ['expert', '⚠', 'Für Fortgeschrittene'],
+  ['stock', 'stock', 'Lager & Rollen'],
+  ['printing', 'printer', 'Drucker & Drucken'],
+  ['purchasing', 'purchase', 'Einkauf'],
+  ['projects', 'projects', 'Projekte'],
+  ['accounting', 'invoices', 'Kunden, Rechnungen & Buchhaltung'],
+  ['evaluation', 'analysis', 'Auswertung & Ausgaben'],
+  ['integrations', 'plug', 'Anbindungen & Austausch'],
+  ['comfort', 'sparkle', 'Komfort & Sicherheit'],
+  ['expert', 'alert', 'Für Fortgeschrittene'],
   ['more', '•', 'Weitere'],
 ];
 /**
@@ -175,13 +182,16 @@ const featGroupOf = (f) => {
   return FEAT_GROUPS_HEAD.some(([key]) => key === group) ? group : 'more';
 };
 /**
- * Link "⚙ configure" to the settings of a feature (only if it is on – the forms exist only then). The jump redraws
- * the settings, so forms of a feature that was just switched on appear too.
+ * Links "⚙ configure" to the settings and "to the button" for a feature whose setup or button stands elsewhere (only shown
+ * while it is on – they exist only then). The jump redraws the settings, so forms of a feature that was just switched on appear too.
  * @param {FeatureInfo} f
  * @returns {string} HTML (empty without target)
  */
-const featAdjustHtml = (f) => (f.settingsJump ? `<div class="small feat-set" data-feinst="${f.key}"${feat(f.key) ? '' : ' hidden'}>${jumpLinkHtml('⚙ einstellen',
-  f.settingsJump[0], f.settingsJump[1])}</div>` : '');
+function featAdjustHtml(f) {
+  const links = [f.settingsJump && jumpLinkHtml('Hier einstellen', f.settingsJump[0], f.settingsJump[1]),
+    f.pageJump && `<a href="${esc(f.pageJump[0])}">${esc(f.pageJump[1])} ›</a>`].filter(Boolean).join(' · ');
+  return links ? `<div class="small feat-set" data-guide data-feinst="${f.key}"${feat(f.key) ? '' : ' hidden'}>${links}</div>` : '';
+}
 /**
  * One row with a switch per feature; the search finds title, description and the heading of the section. Also for
  * switches elsewhere in the settings (e.g. purchasing & ordering) – saving goes through featToggle.
@@ -189,10 +199,11 @@ const featAdjustHtml = (f) => (f.settingsJump ? `<div class="small feat-set" dat
  * @param {string} area heading of the section
  * @returns {string} HTML
  */
-const featRowHtml = (f, area) => `<label class="feat-row" data-frow="${f.key}" data-fq="${esc(`${f.title} ${featTitle(f.key)} ${featDescription(f)} ${area}`
-  .toLowerCase())}"><span class="grow"><b>${esc(featTitle(f.key))}</b>${featDescription(f) ? `<div class="line2 small muted">${esc(featDescription(f))}</div>` : ''}${
-    featAdjustHtml(f)}</span>`
+const featRowHtml = (f, area) => `<label class="feat-row" data-frow="${f.key}" data-fq="${esc(featSearchText(f, area))}"><span class="grow"><b>${esc(featTitle(f.key))}</b>${
+  featDescription(f) ? `<div class="line2 small muted">${esc(featDescription(f))}</div>` : ''}${featAdjustHtml(f)}</span>`
   + `${grpSwitchHtml(`f_${f.key}`, feat(f.key), `data-feat="${f.key}"`)}</label>`;
+/** What the search finds for a switch. @param {FeatureInfo} f @param {string} area @returns {string} */
+const featSearchText = (f, area) => `${f.title} ${featTitle(f.key)} ${featDescription(f)} ${area} ${SEARCH_WORDS[f.key] || ''}`.toLowerCase();
 /**
  * All features in expandable groups with search and switches.
  * @returns {string} HTML
@@ -209,7 +220,7 @@ function featSettingsHtml() {
       const list = keys.map((k) => FEAT_BY_KEY[k]).filter(Boolean);
       if (!list.length) return '';
       return `<details class="card feat-grp" data-fgrp="${key}"${open[key] ? ' open' : ''} data-css="margin:0 0 8px">
-        <summary><span class="si">${icon}</span><span class="grow"><b>${title}</b> <span class="muted small" data-fcount="${key}">${list.filter((f) =>
+        <summary><span class="si">${iconHtml(icon)}</span><span class="grow"><b>${title}</b> <span class="muted small" data-fcount="${key}">${list.filter((f) =>
           feat(f.key)).length} von ${list.length} an</span></span><span class="chev">›</span></summary>
         <div>${list.map((f) => row(f, title)).join('')}</div></details>`;
     }).join('')}`;
@@ -223,6 +234,22 @@ function featUpdateCounts(box) {
   });
 }
 /**
+ * A search opens the groups with hits; an empty search puts them back as they were before.
+ * @param {HTMLDetailsElement} group
+ * @param {string} query
+ * @param {number} hits
+ * @returns {void}
+ */
+function featOpenForSearch(group, query, hits) {
+  if (query) {
+    if (group.dataset.wasOpen === undefined) group.dataset.wasOpen = group.open ? '1' : '';
+    if (hits) group.open = true;
+    return;
+  }
+  if (group.dataset.wasOpen !== undefined) group.open = !!group.dataset.wasOpen;
+  delete group.dataset.wasOpen;
+}
+/**
  * Search: show matching rows, hide groups without hits, expand groups with hits
  * @param {HTMLElement} box
  * @param {string} query search text, lower case
@@ -233,12 +260,12 @@ function featFilter(box, query) {
   /** @type {HTMLDetailsElement[]} */ ($$('.feat-grp', box)).forEach((group) => {
     let hits = 0;
     $$('[data-frow]', group).forEach((row) => {
-      const match = !query || row.dataset.fq.includes(query);
+      const match = !query || searchMatches(row.dataset.fq, query);
       row.hidden = !match;
       if (match) hits++;
     });
     group.hidden = !!query && !hits;
-    if (query && hits) group.open = true;
+    featOpenForSearch(group, query, hits);
     total += hits;
   });
   const none = $('#feat-none', box);
@@ -297,8 +324,8 @@ async function featPageNew() {
   window.scrollTo(0, y);
 }
 /** Switching off the gateway or the wishes does not stop the gateway itself (p14c low 5) */
-const FEAT_GATEWAY_STAYS = 'Die Gast-Pforte läuft dabei weiter und nimmt Wünsche an. Du siehst sie erst, wenn du hier wieder einschaltest.\n\n'
-  + 'Soll die Pforte nichts mehr annehmen, brich ab und wähle zuerst auf der Seite „Gäste“ die Schaltfläche „Pforte sperren“.\n\nTrotzdem ausschalten?';
+const FEAT_GATEWAY_STAYS = 'Der Gast-Zugang läuft dabei weiter und nimmt Wünsche an. Du siehst sie erst, wenn du hier wieder einschaltest.\n\n'
+  + 'Soll der Gast-Zugang nichts mehr annehmen, brich ab und wähle zuerst auf der Seite „Gäste“ die Schaltfläche „Gast-Zugang sperren“.\n\nTrotzdem ausschalten?';
 /**
  * Saves a switch and applies the features; on error the switch jumps back.
  * @param {HTMLElement} box

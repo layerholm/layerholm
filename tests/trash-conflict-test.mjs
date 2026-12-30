@@ -117,6 +117,7 @@ async function nozzles() {
   const fresh = await nozzle();
   const answer = await back(trashId), now = await must('GET', `hotends/${old.id}`);
   ok(now.status === 'stock' && now.tool_slot === null && /Platz im Drucker/.test(answer.body.notes.join(' ')), `place taken: stock, said: ${now.status}`);
+  ok(now.printer_id === printer.id, `it stays with its printer (${now.printer_id})`);
   ok((await must('GET', 'hotends/doubles')).length === 0, 'never two nozzles on one place');
   await must('DELETE', `hotends/${fresh.id}`);
   const marked = await nozzle({ serial: 'SN-1' });

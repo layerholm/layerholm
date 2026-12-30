@@ -23,7 +23,8 @@ import { counted, plural } from '../util/util.js';
 /** @param {number} n */
 const stays = (n) => plural(n, 'er bleibt', 'sie bleiben');
 
-const COLUMNS = [['gateway_ref', 'TEXT'], ['gateway_rev', 'INTEGER NOT NULL DEFAULT 0'], ['gateway_sent', 'TEXT'], ['gateway_msg_until', 'INTEGER NOT NULL DEFAULT 0'],
+export const WISH_GATEWAY_COLUMNS = [['gateway_ref', 'TEXT'], ['gateway_rev', 'INTEGER NOT NULL DEFAULT 0'],
+  ['gateway_sent', 'TEXT'], ['gateway_msg_until', 'INTEGER NOT NULL DEFAULT 0'],
   ['gateway_guest_msg_until', 'INTEGER NOT NULL DEFAULT 0'], ...PICKUP_COLUMNS];
 const PAGES_MAX = 100;
 
@@ -47,7 +48,7 @@ function refIndexCreate(db) {
 function columnsCreate(db) {
   const present = db.prepare('PRAGMA table_info(wishes)').all().map((c) => c.name);
   if (!present.length) return false;
-  for (const [name, type] of COLUMNS) if (!present.includes(name)) db.exec(`ALTER TABLE wishes ADD COLUMN ${name} ${type}`);
+  for (const [name, type] of WISH_GATEWAY_COLUMNS) if (!present.includes(name)) db.exec(`ALTER TABLE wishes ADD COLUMN ${name} ${type}`);
   refIndexCreate(db);
   db.exec(DELETED_TABLE);
   return true;
@@ -93,7 +94,7 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
   const client = () => {
     schema();
     const p = gateway();
-    if (!p || !ready) throw new Error('Gast-Pforte nicht eingerichtet');
+    if (!p || !ready) throw new Error('Gast-Zugang nicht eingerichtet');
     return p.connection.client;
   };
   const images = createGatewayImages({ db, gateway, imagesOn: imagesAn || (() => false), log });
@@ -113,12 +114,12 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
    * @returns {Promise<void>}
    */
   async function onEvent(e) {
-    if (!REF_FORM.test(e.ref)) { log(`Gast-Pforte: Ereignis ${e.kind} ohne gültige Wunschnummer übersprungen`); return; }
+    if (!REF_FORM.test(e.ref)) { log(`Gast-Zugang: Ereignis ${e.kind} ohne gültige Wunschnummer übersprungen`); return; }
     if (deleted(e.ref)) return;
     try { await fetchWish(e.ref); } catch (err) {
       const status = /** @type {any} */ (err).status;
       if (!(err instanceof WishInvalid) && status !== 404) throw err;
-      log(`Gast-Pforte: Ereignis ${e.kind} zu Wunsch ${e.ref} übersprungen (${err instanceof Error ? err.message : 'unknown'})`);
+      log(`Gast-Zugang: Ereignis ${e.kind} zu Wunsch ${e.ref} übersprungen (${err instanceof Error ? err.message : 'unknown'})`);
     }
   }
   const photo = createPhotoSend({ db, storage: createPhotoStorage({ db, dataDir }), client, log });
@@ -140,7 +141,7 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
     if (text === offerState) return false;
     try { await c.runCommand('offer_set', offer); } catch (err) {
       if (/** @type {any} */ (err).status !== 400) throw err;
-      log(`Gast-Pforte: Angebot abgelehnt (${/** @type {Error} */ (err).message}). Es wird erst nach einer Änderung neu gesendet`);
+      log(`Gast-Zugang: Angebot abgelehnt (${/** @type {Error} */ (err).message}). Es wird erst nach einer Änderung neu gesendet`);
     }
     offerState = text;
     return true;
@@ -157,7 +158,7 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
     if (text === catalogState) return false;
     try { await c.runCommand('catalog_set', { catalog }); } catch (err) {
       if (/** @type {any} */ (err).status !== 400) throw err;
-      log(`Gast-Pforte: Katalog abgelehnt (${/** @type {Error} */ (err).message}). Er wird erst nach einer Änderung neu gesendet`);
+      log(`Gast-Zugang: Katalog abgelehnt (${/** @type {Error} */ (err).message}). Er wird erst nach einer Änderung neu gesendet`);
     }
     catalogState = text;
     return true;
@@ -197,12 +198,12 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
     let since = '';
     for (let i = 0; i < PAGES_MAX; i += 1) {
       const a = await c.wishReconcile(since);
-      if (!a || !Array.isArray(a.wishes)) throw new Error('Antwort der Pforte ungültig (Abgleich der Wünsche)');
+      if (!a || !Array.isArray(a.wishes)) throw new Error('Antwort des Gast-Zugangs ungültig (Abgleich der Wünsche)');
       for (const raw of a.wishes) { const z = checkSyncLine(raw); known.add(z.ref); since = z.ref; await lineSync(z); }
       if (!a.more) { orphanedSolve(known); remove.cleanUp(known); await remove.retry();
       await features.dispatch(); await deadlinesSend(); await send(); await offerSend(); await catalogSend(); return; }
     }
-    log('Gast-Pforte: mehr Wünsche als der Abgleich je Durchgang schafft. Der Rest folgt beim nächsten Abgleich');
+    log('Gast-Zugang: mehr Wünsche als der Abgleich je Durchgang schafft. Der Rest folgt beim nächsten Abgleich');
   }
   /** Release wishes the gateway no longer knows from it. @param {Set<string>} known */
   function orphanedSolve(known) {
@@ -212,8 +213,8 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
       refReserve(db, Number(w.id), String(w.gateway_ref));
       db.prepare('UPDATE wishes SET gateway_ref = NULL WHERE id = ?').run(w.id);
     }
-    if (way.length) log(`Gast-Pforte: ${counted(way.length, 'Wunsch', 'Wünsche')} kennt die Pforte nicht mehr (neu aufgebaut?) – ${stays(way.length)} in der App; `
-      + '„Pforte neu aufbauen“ schickt sie zurück');
+    if (way.length) log(`Gast-Zugang: Er kennt ${counted(way.length, 'Wunsch', 'Wünsche')} nicht mehr (neu aufgebaut?) – ${stays(way.length)} in der App; `
+      + '„Gast-Zugang neu aufbauen“ schickt sie zurück');
   }
   /** After every successful pickup: state, parts, messages and offer to the gateway. */
   const toPass = async () => {

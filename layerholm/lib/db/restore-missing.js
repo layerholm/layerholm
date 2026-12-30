@@ -10,6 +10,13 @@ export const EMPTY_IF_MISSING = Object.freeze({
   wish_images: '1',
   wish_parts: '1',
   spoolman_job_use: '1', // names spools, usage entries and jobs
+  print_products: '1', // names prints, which are now those of the backup (the products themselves stay)
+  product_moves: '1', // names projects
+  product_transfers: '1', // names storage locations, which are now those of the backup
+  project_slips: '1', // job slips belong to projects, which are now those of the backup
+  slip_steps: '1',
+  queue_ticks: '1', // names jobs and queue entries
+  print_reprints: '1', // names prints and queue entries
 });
 
 /** Bookkeeping of the app itself: emptied without a word in the notice about photos and part lists. */
@@ -37,5 +44,5 @@ export function emptyMissing(db) {
 }
 
 /** Sentence after a restore that emptied such a table (user text, German), '' without any. @param {number} n @returns {string} */
-export const emptiedText = (n) => (n ? `Diese Sicherung kennt manche Fotos und Teilelisten noch nicht. Die App hat ${counted(n,
+export const emptiedText = (n) => (n ? `Diese Sicherung kennt manche Fotos, Teilelisten, Auftragszettel und Bestandsbuchungen noch nicht. Die App hat ${counted(n,
   'Eintrag entfernt, der nicht sicher zu den zurückgespielten Daten passt.', 'Einträge entfernt, die nicht sicher zu den zurückgespielten Daten passen.')}` : '');

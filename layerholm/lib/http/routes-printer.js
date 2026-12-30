@@ -1,5 +1,7 @@
 // Core › API routes for printers, prints and queue (entry in lib/http/routes-table.js).
+import { reprintEntryGone } from '../printing/reprint-tables.js';
 import { amsOpenAnswerTracked } from '../inventory/spool-undo.js';
+import { strayUseOf } from '../printing/prints-capture.js';
 import fs from 'node:fs';
 import { errorText } from '../util/util.js';
 import path from 'node:path';
@@ -7,6 +9,9 @@ import { discoverBambu, discoverOthers, localSubnets, parseSubnet } from '../pri
 import { addressParts, registeredPrinters } from '../printers/printer-address.js';
 import { printerControlLogged } from '../printers/print-control.js';
 import { createLockRoutes } from '../printers/printer-lock.js';
+import { createMemoRoutes } from '../printers/printer-memo.js';
+import { createMovedRoutes } from '../printers/printer-relocate.js';
+import { createSensorRoutes } from '../power/printer-sensors.js';
 import { storeHints } from '../printing/print-hints.js';
 import { amsFilamentCommand } from '../inventory/ams-slot.js';
 import { routeHandler, sendBuffer, sendFileStream } from './routes-helper.js';
@@ -18,6 +23,8 @@ import { strictNumber } from '../core/input-values.js';
 import { once } from '../db/duplicate-lock.js';
 import { CAMERA_LABEL, CAMERA_LOG_AREA } from '../camera/extra-camera.js';
 import { createQueueOrder } from '../printing/queue-order.js';
+import { startNotes } from '../printing/start-notes.js';
+import { withoutMoved } from '../printers/printer-relocate.js';
 import { acceptValue } from '../core/legacy-values.js';
 import { allOrNothing, inOneStep } from '../db/all-or-nothing.js';
 /**
@@ -277,9 +284,11 @@ export function createPrinterRoutes(core) {
     'camera-live': { GET: ({ req, res, url }) => cameraLiveBody(printerConfig(printerIdParam(url)), req, sharedSnapshot).then((b) => reply(res, 200, b)) },
     book: { POST: async ({ req, res }) => { const body = await readBody(req); return reply(res, 200, { html: assist.bookJob(jobOf(getRow, body), ratingOf(body.result)) }); } },
     jobbuttons: { GET: ({ res, url }) => reply(res, 200, assist.bookButtons(queryId(url))) },
-    power: { POST: (route) => switchPowerRoute(core, route) },
-    hms: { POST: hmsRoute }, live: { GET: ({ res, url }) => reply(res, 200, liveWithPower(printerIdParam(url))) }, list: { GET: ({ res }) => reply(res, 200, printersOverview()) },
-    snapshot: { GET: printerSnapshot }, lock: createLockRoutes({ db, getRow, HttpError, readBody, reply, logEvent, functionAn }),
+    power: { POST: (route) => switchPowerRoute(core, route) }, hms: { POST: hmsRoute }, live: { GET: ({ res, url }) => reply(res, 200, liveWithPower(printerIdParam(url))) },
+    snapshot: { GET: printerSnapshot }, list: { GET: ({ req, res }) => reply(res, 200, withoutMoved(printersOverview(), req.me)) },
+    lock: createLockRoutes({ db, getRow, HttpError, readBody, reply, logEvent, functionAn }),
+    note: createMemoRoutes({ db, getRow, readBody, reply, logEvent, functionAn }), ...createSensorRoutes(core), // sensors from Home Assistant
+    moved: createMovedRoutes({ db, getRow, readBody, reply, logEvent, functionAn, runtimes, syncPrinters: () => core.syncPrinters() }),
     // hotends reported by the printer with serial number, position and runtime (hotend list: runtime per assigned hotend)
     hotends: { GET: ({ res }) => reply(res, 200, functionAn('hotend_detect') ? hotendDetection.reported() : []), POST: hotendWhereabouts },
     control: { POST: controlPrinter }, 'ams-slot': { POST: setAmsSlot },
@@ -343,7 +352,7 @@ export function createPrinterRoutes(core) {
   async function refetchJobFile({ res, sub, parts }) {
     const jobId = jobIdOf(sub);
     if (!jobId || parts[3] !== 'fetch') return false;
-    await fetchJobFile(mustExist(getRow('printer_jobs', jobId), 'Auftrag nicht gefunden').id, { force: true }); // an unknown job now gives the answer status 404 (A9b-04)
+    await fetchJobFile(mustExist(getRow('printer_jobs', jobId), 'Druck vom Drucker nicht gefunden').id, { force: true }); // an unknown job now gives the answer status 404 (A9b-04)
     return reply(res, 200, getRow('printer_jobs', jobId));
   }
   /** DELETE printer/jobs/:id: hide a job. @param {ApiRoute} route @returns {boolean} */
@@ -357,7 +366,7 @@ export function createPrinterRoutes(core) {
 }
 
 /** What a missing row is called, per table. */
-const UNKNOWN_ROW = { printers: 'Drucker nicht gefunden', printer_jobs: 'Auftrag nicht gefunden', prints: 'Druck nicht gefunden' };
+const UNKNOWN_ROW = { printers: 'Drucker nicht gefunden', printer_jobs: 'Druck vom Drucker nicht gefunden', prints: 'Druck nicht gefunden' };
 /**
  * The id of a row that exists.
  * @param {(table: string, id: number) => any} getRow
@@ -430,6 +439,9 @@ function updatePlanned(db, order, functionAn, id, body) {
 const REVIEW_SQL = `SELECT id, name, review, EXISTS(SELECT 1 FROM printer_jobs j WHERE j.print_id = prints.id AND j.end_unseen = 1) AS end_unseen
   FROM prints WHERE review > 0 ORDER BY review DESC, id DESC`;
 
+/** Cost preview of a print, plus printer reports on spools it does not name. @param {Function} cost @param {Parameters<typeof strayUseOf>[0]} deps @param {object} body */
+const previewOf = (cost, deps, body) => ({ ...cost(body), other_reports: strayUseOf(deps, body) });
+
 /**
  * API routes for idle, failed prints, rating, prints (image, time-lapse, photo, events) and queue.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -438,7 +450,7 @@ const REVIEW_SQL = `SELECT id, name, review, EXISTS(SELECT 1 FROM printer_jobs j
 export function createPrintRoutes(core) {
   const {
     HttpError, db, getRow, readBody, PRINTFILES_DIR, reply, setSettingValue, computeCost, safeName, REASONS, THUMB_DIR, savePrint, ARCHIVE_DIR, isSliced, slicedPath,
-    queueAddFile, queueUpload, queueLink, queueSend, printStats, PRINTS_DEFAULT_LIMIT, listPrints, updatePrint, deletePrint, jobEvents, assist, library,
+    queueAddFile, queueUpload, queueLink, queueSend, printStats, PRINTS_DEFAULT_LIMIT, listPrints, updatePrint, deletePrint, jobEvents, assist, library, spoolLabel,
     timelapse: timelapse,
   } = core;
   const queueOrder = createQueueOrder({ db, HttpError, functionAn: (/** @type {string} */ k) => core.functionAn(k) });
@@ -538,7 +550,7 @@ export function createPrintRoutes(core) {
     // real project number: otherwise ?pj=x would defeat the page limit without filtering anything
     const limit = Number(sp.get('limit')) > 0 ? sp.get('limit') : /^\d+$/.test(sp.get('pj') || '') ? 0 : PRINTS_DEFAULT_LIMIT;
     const opts = { limit, offset: sp.get('offset'), pj: sp.get('pj') || '', f: sp.get('f') || '', review: sp.get('review') === '1', id: sp.get('id'),
-      dr: sp.get('dr') || '', r: sp.get('r') || '', mat: sp.get('mat') || '' };
+      dr: sp.get('dr') || '', r: sp.get('r') || '', mat: sp.get('mat') || '', q: sp.get('q') || '' };
     const list = listPrints(opts);
     // "view only": without sale price, margin, "for whom" and notes (lib/core/view-visibility.js)
     return onlyView(req.me) ? list.map(lineForView) : list;
@@ -552,9 +564,9 @@ export function createPrintRoutes(core) {
     if (method === 'GET' && !action) return reply(res, 200, listPrintsFor(req, url));
     if (method === 'GET' && action === 'stats') {
       const sp = url.searchParams;
-      return reply(res, 200, printStats({ pj: sp.get('pj') || '', f: sp.get('f') || '', dr: sp.get('dr') || '', r: sp.get('r') || '', mat: sp.get('mat') || '' }));
+      return reply(res, 200, printStats(Object.fromEntries(['pj', 'f', 'dr', 'r', 'mat', 'q'].map((k) => [k, sp.get(k) || '']))));
     }
-    if (method === 'POST' && action === 'preview') return reply(res, 200, computeCost(await readBody(req)));
+    if (method === 'POST' && action === 'preview') { const body = await readBody(req); return reply(res, 200, previewOf(computeCost, { db, getRow, spoolLabel }, body)); }
     if (method === 'POST' && !action) { const body = await readBody(req); return reply(res, 201, printNew(body, req.me, savePrint, queuedAt(url))); }
     if (method === 'PUT' && id) return reply(res, 200, updatePrint(id, await readBody(req)));
     if (method === 'DELETE' && id) return reply(res, 200, deletePrint(id, url.searchParams.get('restore') === '1'));
@@ -603,7 +615,7 @@ export function createPrintRoutes(core) {
   // Also delete the entry's material – otherwise a new entry with a reused number inherits the small parts
   /** Delete a queue entry. @param {number} id @returns {{ ok: boolean }} */
   function deletePlanned(id) {
-    mustChange(db.prepare('DELETE FROM planned_prints WHERE id = ?').run(id), 'Eintrag nicht gefunden');
+    reprintEntryGone(db, id); mustChange(db.prepare('DELETE FROM planned_prints WHERE id = ?').run(id), 'Eintrag nicht gefunden');
     try { db.prepare('DELETE FROM planned_parts WHERE planned_id = ?').run(id); } catch { /* table missing (older database) */ }
     return { ok: true };
   }
@@ -614,7 +626,7 @@ export function createPrintRoutes(core) {
     if (!action && method === 'GET') return reply(res, 200, assist.plannedList(url.searchParams.get('project_id') ? Number(url.searchParams.get('project_id')) : null));
     if (!action && method === 'POST') return reply(res, 201, planFromBody(await readBody(req)));
     if (action === 'upload' && method === 'POST') return reply(res, 201, await queueUpload(req, url));
-    if (id && sub === 'link' && method === 'GET') return reply(res, 200, queueLink(id));
+    if (id && method === 'GET' && (sub === 'link' || sub === 'notes')) return reply(res, 200, sub === 'link' ? queueLink(id) : startNotes(core, id, url));
     if (id && sub === 'send' && method === 'POST') return reply(res, 200, await queueSend(id, guardStart(core, req, await readBody(req))));
     if (action === 'from-archive' && method === 'POST') return reply(res, 201, planFromArchive(await readBody(req)));
     if (action === 'from-library' && method === 'POST') return reply(res, 201, planFromLibrary(await readBody(req)));

@@ -18,7 +18,7 @@ Was hier steht: was Layerholm ist, welche Funktionen es hat und wie du es auf de
 >
 > **Komplett mit KI gebaut:** Den gesamten Code hat Claude von Anthropic mit mir geschrieben. Ich habe getestet, was
 > sich testen ließ: mit automatischen Tests, Prüfläufen und echten Druckern. Trotzdem kann noch etwas haken.
-> **Fällt dir ein Fehler oder etwas Unlogisches auf, melde es bitte** (in der App unter *Mehr › Problem melden* oder hier
+> **Fällt dir ein Fehler oder etwas Unlogisches auf, melde es bitte** (in der App über den Käfer oben oder unter *Mehr › Problem melden*, oder hier
 > unter [Issues](../../issues)). Ideen und Vorschläge sind jederzeit willkommen.
 
 ### Wächst mit dir mit
@@ -55,25 +55,29 @@ Du bedienst es als Web-App (PWA) auf PC und Handy. Installiert wird es in einem 
 
 ## Was die App kann (Auswahl)
 
-- **Lager:** Rollen mit Rest, Farbe, Lagerort, Foto, QR-Deckel und Fach-Etiketten (3MF zum Drucken), NFC, Inventur, Leerspulen. Auch Proben bis 50 g: Die App fragt beim Anbrechen oder Einlegen, ob du die Probe auf eine leere Spule gewickelt hast. Ein Farbmischer schlägt Mischungen aus deinen Rollen vor.
-- **Drucker & AMS live:** Belegung, Fortschritt, Kamerabild. Die AMS-Ansicht zeigt die Einheiten nach Düse sortiert, mit und ohne Filamentweiche. Die App erkennt Drucke selbst und bucht sie. Du kannst Drucker sperren, Hinweise bei einem Fortschritt setzen, Drucke mit Sternen bewerten und dir den Stand im Tab-Titel, auf einer Wandanzeige oder mit einer WLED-Lampe zeigen lassen.
+- **Lager:** Rollen mit Rest, Farbe, Lagerort (mit Vorlage, eigener Reihenfolge und eigenen Arten), Foto, QR-Deckel und Fach-Etiketten (3MF zum Drucken), NFC, Inventur, Leerspulen. Auch Proben bis 50 g: Die App fragt beim Anbrechen oder Einlegen, ob du die Probe auf eine leere Spule gewickelt hast. Ein Farbmischer schlägt Mischungen aus deinen Rollen vor.
+- **Fertige Teile** (ab Werk aus): Bestand an Produkten auf Vorrat mit Farben, Teilen, Reservierungen, Mindestbestand und Kosten je Stück
+- **Wartet auf dich:** eine Liste mit allem, was gerade etwas von dir braucht
+- **Drucker & AMS live:** Belegung, Fortschritt, Kamerabild. Die AMS-Ansicht zeigt die Einheiten nach Düse sortiert, mit und ohne Filamentweiche. Die App erkennt Drucke selbst und bucht sie. Vor dem Start fragt sie nach der Druckplatte, wenn die Datei einen Plattentyp nennt, und je Drucker führst du einen Notizzettel. Du kannst Drucker sperren, Hinweise bei einem Fortschritt setzen, Drucke mit Sternen bewerten und dir den Stand im Tab-Titel, auf einer Wandanzeige oder mit einer WLED-Lampe zeigen lassen.
+- **Rund um den Drucker** (alles ab Werk aus): Sensoren aus Home Assistant am Drucker, Bambu nach neuer IP wiederfinden, Spülung und Wischturm auswerten. Alle drei sind mit echten Geräten ungeprüft. Ein Aufkleber für den Drucker öffnet seine Seite (NFC dafür ungeprüft).
 - **Steckdosen:** Shelly, Tasmota, FRITZ!DECT und Steckdosen aus Home Assistant schalten, auch ohne Strommessung
-- **Kosten:** Filament, Strom (Mess-Steckdosen, PV) und Verschleiß, je Druck, je Projekt, je Drucker. Dazu Jahresrückblick und Kalkulation mit Stückpreis und Angebotstext.
-- **Einkauf:** Einkaufszettel, Preisprüfung, Preis pro kg, Vergleich von Sets und einzelnen Rollen, Lieferzeit je Sorte und Händler, Bestellmails einlesen, Wareneingang
+- **Kosten:** Filament, Strom (Mess-Steckdosen, PV, auf Wunsch Preis nach Uhrzeit oder aus Home Assistant, mit einem echten Preis-Sensor ungeprüft) und Verschleiß, je Druck, je Projekt, je Drucker. Dazu Jahresrückblick und Kalkulation mit Stückpreis und Angebotstext.
+- **Einkauf:** Einkaufszettel, Preisprüfung, Preis pro kg, Vergleich von Sets und einzelnen Rollen, Lieferzeit je Sorte und Händler, Bestellmails einlesen, Ware einbuchen
 - **Wartung:** fällig nach Druckstunden, kg, Drucken oder Tagen. Druckermeldungen machen Aufgaben fällig.
-- **Warteschlange:** geslicte Dateien, Priorität und Reihenfolge, Zeitplan, Warnung wenn die Rolle nicht reicht, im Slicer öffnen oder direkt an Klipper, OctoPrint und PrusaLink senden. Optional warnt die App, wenn viele Drucker gleichzeitig aufheizen (ab Werk aus, noch nicht an echten Druckern geprüft).
+- **Rund um Projekte** (ab Werk aus): Auftragszettel je Projekt zum Abhaken mit A4-Ausdruck, An Abholung erinnern, Lizenz-Hinweis beim Verkaufen (keine Rechtsberatung)
+- **Warteschlange:** geslicte Dateien, Priorität und Reihenfolge, Zeitplan, Warnung wenn die Rolle nicht reicht, im Slicer öffnen oder direkt an Klipper, OctoPrint und PrusaLink senden. Ab Werk aus: nach einem Druck den nächsten passenden Eintrag vorschlagen, fehlende Teile nachdrucken und eine Zeitleiste je Drucker (mit echten Druckern ungeprüft). Optional warnt die App, wenn viele Drucker gleichzeitig aufheizen (ab Werk aus, noch nicht an echten Druckern geprüft).
 - **Modell-Bibliothek:** eigene STL/3MF mit Vorschau und 3D-Ansicht
 - **Anbindungen:** Benachrichtigungen (ntfy, Telegram, auf Wunsch zusätzlich E-Mail), Home Assistant (MQTT), Spoolman-kompatible Schnittstelle, Import aus Excel/CSV (Rollen, Kosten, Drucker, Druck-Historie, mit Vorlagen), aus Spoolman und aus Bambuddy, mit Vorschau und Rücknahme, HueForge (TD-Werte). Für eigene Skripte gibt es API-Schlüssel (sie beginnen mit `lh_`, ältere mit `ds_` gelten weiter), Webhooks, eine KI-Schnittstelle (MCP) und Messwerte für Prometheus, alles ab Werk aus. Zeigt dein Mailserver ein eigenes Zertifikat (etwa ein NAS), heftest du nach Rückfrage genau dieses Zertifikat an.
 - **Live-Steuerung** (optional, ab Werk aus): Pause, Fortsetzen und Abbrechen für Bambu Lab, Klipper, OctoPrint und PrusaLink, dazu Düse und Bett heizen (nicht bei PrusaLink). Mit der Live-Steuerung kann die App auch eine Datei an Bambu senden und starten (eigener Schalter, ab Werk aus, auf eigene Gefahr). Datei senden, Pause und das Einstellen eines AMS-Fachs sind an keinem echten Drucker erprobt.
 - **Lager-Werkzeuge:** Sammelaktionen mit Rückgängig, Restlänge in Metern, Reste, Farbsuche, Sorten vergleichen, Preisentwicklung, Rollen verleihen, Charge, Material-Ratgeber, Etikett-Foto per KI, Leerspulen verkaufen oder entsorgen
-- **Auswertung:** Kacheln unter *Auf einen Blick*, die du selbst wählst, wählbare Diagrammart, Monatsrückblick als Karten, Abzeichen für Meilensteine
-- **Druckstatistik** (unter Auswertung): Übersicht über 6 Monate, Galerie, Verlauf und Druckprofil je Modell, Drucker im Vergleich, Zeitraffer, QR-Etikett fürs fertige Teil, Stückliste und Liefertermin je Projekt
-- **Verkauf** (optional, erst im Testmodus ausprobierbar): Auftrags-Tafel, Kunden, Angebot (auf Wunsch mit Produktfotos, Verkaufskanal und Verpackung) und Rechnung als PDF, Verbrauch je Person, Einnahmen und Ausgaben als CSV. Gäste und Kunden, die Wünsche stellen, kommen über die Gast-Pforte (siehe unten).
-- **Komfort & Sicherheit:** wöchentlich geprüfte Sicherung, Monatsbericht, Export als Excel/CSV-ZIP, eigene Startseite, Werkstatt-Tablet, Offline lesen und Buchungen vormerken, Umsteiger-Assistent, Telegram-Gruppe, Druckdatei per Telegram, Sendungsverfolgung, Notfall-Knopf und Rauchmelder über Home Assistant, Beispieldaten zum Ausprobieren, Maßstab-Rechner, Hinweisfenster bei neuen Versionen (ab Werk an, abschaltbar), unter Linux und Proxmox auf Wunsch Update auf Klick (ab Werk aus)
+- **Auswertung:** Kacheln unter *Startübersicht*, die du selbst wählst, wählbare Diagrammart, Monatsrückblick als Karten, Abzeichen für Meilensteine
+- **Druckstatistik** (unter Auswertung): Blick auf 6 Monate, Galerie, Verlauf und Druckprofil je Modell, Drucker im Vergleich, Zeitraffer, QR-Etikett fürs fertige Teil, Stückliste und Liefertermin je Projekt
+- **Verkauf** (optional, erst im Testmodus ausprobierbar): Tafel, Kunden, Angebot (auf Wunsch mit Produktfotos, Verkaufskanal und Verpackung) und Rechnung als PDF, Verbrauch je Person, Einnahmen und Ausgaben als CSV. Gäste und Kunden, die Wünsche stellen, kommen über den Gast-Zugang (siehe unten).
+- **Komfort & Sicherheit:** wöchentlich geprüfte Sicherung, Monatsbericht, Export als Excel/CSV-ZIP, eigene Startseite, Werkstatt-Tablet, schmales Fenster neben dem Slicer (ab Werk aus), Tour durch die App, Fehler melden von jeder Seite, Offline lesen und Buchungen vormerken, Daten übernehmen (Schritt für Schritt), Telegram-Gruppe, Druckdatei per Telegram, Sendungsverfolgung, Notfall-Knopf und Rauchmelder über Home Assistant, Beispieldaten zum Ausprobieren, Maßstab-Rechner, Hinweisfenster bei neuen Versionen (ab Werk an, abschaltbar), unter Linux, Proxmox und Windows auf Wunsch Update auf Klick (ab Werk aus)
 - **Weitere Drucker:** Creality K1/K2 ohne Root und Raise3D Pro2 (beide nur lesen, ab Werk aus) sowie der Snapmaker U1 über Klipper. Der K2 ist teilweise an einem echten Gerät geprüft, die anderen nicht. MMU (Happy Hare), Toolchanger und Creality CFS verwaltet die App wie eine Mehrfarb-Einheit.
 - **Benutzer und Rollen:** *Admin* darf alles. *Werkstatt* arbeitet mit Lager, Drucken und Einkauf. Einstellungen, Benutzer, Sicherungen und Gäste bleiben dem Admin. *Nur ansehen* liest Lager, Drucker und Drucke und sieht keine Kunden- und Geschäftsdaten.
 
-Eine **Waage zum Selbstbauen** (ESP32, Wägezelle, NFC) mit Firmware, Bauanleitung, Lötplan und Druckteilen findest du im Ordner [scale/](scale/README.md). In der App steht sie unter *Mehr › Waage selbst bauen*. Wiegen ohne Chip geht ab Firmware 2.8 und läuft so an der Waage des Entwicklers.
+Eine **Waage zum Selbstbauen** (ESP32, Wägezelle, NFC) mit Firmware, Bauanleitung, Lötplan und Druckteilen findest du im Ordner [scale/](scale/README.md). In der App steht sie unter *Mehr › Waage selbst bauen* (bei „Selten gebraucht“). Wiegen ohne Chip geht ab Firmware 2.8 und läuft so an der Waage des Entwicklers.
 
 ## Installation
 
@@ -111,7 +115,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Der Standard ist `ghcr.io/layerholm/layerholm:latest`. Willst du eine feste Fassung, schreibst du in der Compose-Datei hinter den Namen statt `latest` die Versionsnummer, zum Beispiel `:2026.12.30`.
+Der Standard ist `ghcr.io/layerholm/layerholm:latest`. Willst du eine feste Fassung, schreibst du in der Compose-Datei hinter den Namen statt `latest` die Versionsnummer, zum Beispiel `:2026.12.29`.
 
 Das Abbild enthält Pakete unter GPL (`clamav`, `samba-client`, `ffmpeg`, `wget`, BusyBox). Welche Pakete es sind, unter welcher Lizenz und woher der Quelltext kommt, steht im Abbild in `/usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md`: `docker run --rm --entrypoint cat ghcr.io/layerholm/layerholm /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md`. Dort steht auch das Angebot, den Quelltext auf Anfrage zu liefern (Issue auf GitHub).
 
@@ -123,9 +127,9 @@ cd layerholm-quelle/layerholm
 docker compose up -d --build
 ```
 
-Aus dem Paket entpackst du `layerholm.tar.gz` und startest im entpackten Ordner `layerholm` mit `docker compose up -d --build`. Der Ordner sieht im Klon und im Paket gleich aus (Programm, `Dockerfile`, `docker-compose.yml` und die Gast-Pforte in `gateway/`). Nur die Waage-Dateien (`scale/`) bringt ein Bau aus dem Klon nicht mit. Der Bau legt das Abbild unter dem Namen `ghcr.io/layerholm/layerholm:latest` ab und ersetzt damit ein geholtes. Ohne Compose baust du mit `docker build -t layerholm .` im selben Ordner. Danach öffnest du `http://<IP des Geräts>:3000`.
+Aus dem Paket entpackst du `layerholm.tar.gz` und startest im entpackten Ordner `layerholm` mit `docker compose up -d --build`. Der Ordner sieht im Klon und im Paket gleich aus (Programm, `Dockerfile`, `docker-compose.yml` und der Gast-Zugang in `gateway/`). Nur die Waage-Dateien (`scale/`) bringt ein Bau aus dem Klon nicht mit. Der Bau legt das Abbild unter dem Namen `ghcr.io/layerholm/layerholm:latest` ab und ersetzt damit ein geholtes. Ohne Compose baust du mit `docker build -t layerholm .` im selben Ordner. Danach öffnest du `http://<IP des Geräts>:3000`.
 
-**Nicht geprüft:** Das fertige Abbild aus ghcr.io hat noch niemand geladen und gestartet. Der Bau aus dem Quellordner mit `docker compose up -d --build` lief auf Debian 12 mit Compose v2. Auf ARM und auf einem NAS hat ihn noch niemand ausprobiert.
+**Geprüft:** Das fertige Abbild aus ghcr.io startete auf Debian 12 (Intel/AMD). Der Bau aus dem Quellordner mit `docker compose up -d --build` lief dort mit Compose v2. **Nicht geprüft:** ARM und NAS, weder mit dem fertigen Abbild noch mit dem eigenen Bau.
 
 **Datenordner:** Der Pfad im Container heißt immer `/data`. Den Ordner auf dem Host wählst du frei, die Compose-Datei nimmt `./data`. Hast du schon einen Ordner `daten`, behalte ihn: Trage in der neuen `docker-compose.yml` die Zeile `./daten:/data` ein (statt `./data:/data`). Du musst nichts umbenennen. Hängst du nichts nach `/data` ein, gehen deine Daten beim Neuanlegen des Containers verloren. Layerholm warnt dann im Startprotokoll und unter *Einstellungen › Speicherplatz*. Abschalten kannst du die Warnung mit `DATA_FOLDER_WARNING=0`.
 
@@ -137,7 +141,7 @@ Aus dem Paket entpackst du `layerholm.tar.gz` und startest im entpackten Ordner 
 
 **Entfernen** (Linux und Proxmox): `bash layerholm/install.sh --remove --keep-data` löscht Dienste, Programm, Freigabe und Caddyfile, die Daten bleiben. `bash layerholm/install.sh --remove` löscht zusätzlich alle Daten (fragt vorher nach).
 
-**Entfernen** (Windows): *Einstellungen › Apps › Layerholm › Deinstallieren*. Zwei Ordner bleiben liegen: der Datenordner (`C:\ProgramData\Layerholm`) und, wenn du die Gast-Pforte eingerichtet hattest, `C:\ProgramData\Layerholm-Gateway` mit den Daten deiner Gäste. Wenn du alles entfernen willst, lösche beide danach von Hand. Für `Layerholm-Gateway` brauchst du Administratorrechte: PowerShell als Administrator öffnen und `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'` eingeben. Die Gästedaten sind dann endgültig weg.
+**Entfernen** (Windows): *Einstellungen › Apps › Layerholm › Deinstallieren*. Zwei Ordner bleiben liegen: der Datenordner (`C:\ProgramData\Layerholm`) und, wenn du den Gast-Zugang eingerichtet hattest, `C:\ProgramData\Layerholm-Gateway` mit den Daten deiner Gäste. Wenn du alles entfernen willst, lösche beide danach von Hand. Für `Layerholm-Gateway` brauchst du Administratorrechte: PowerShell als Administrator öffnen und `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'` eingeben. Die Gästedaten sind dann endgültig weg.
 
 **Umziehen** auf eine andere Installation: *Einstellungen › Datensicherung & Export › Umziehen*.
 
@@ -160,51 +164,49 @@ die Bedienung im [Handbuch (PDF)](layerholm/public/handbuch.pdf).
 | Betrieb | Linux-Container (Proxmox-LXC, Debian/Ubuntu, Raspberry Pi), **Docker**, Home-Assistant-Add-on, Windows-Dienst mit **Inno-Setup**-Installer. Nächtliche Sicherung, optional aufs NAS (SMB). |
 | Fremder Code | nur **jsQR** (QR-Codes aus Fotos lesen, Apache 2.0) im Programm, dazu Node.js und WinSW im Windows-Paket. Einzelheiten in [THIRD-PARTY.md](docs/legal/THIRD-PARTY.md) |
 
-## Gast-Pforte (optional, ab Werk aus)
+## Gast-Zugang (optional, ab Werk aus)
 
-Die Gast-Pforte ist ein zweites, kleines Programm im Ordner `layerholm/gateway/`. Es hat eigene Ports und eine eigene Datenbank (`gateway.db`) und läuft
-unabhängig von der App. Gäste melden sich dort mit Einladungslink, Konto und Passwort an, stellen Druckwünsche und schreiben Nachrichten,
-ohne an die App selbst zu kommen. Ihre Anmeldeadresse endet auf `/guest`, alte Links mit `/gast` gehen weiter. Gäste gibt es nur über die Pforte. Die Benutzerverwaltung der App kennt nur Admin, Werkstatt und
-Nur ansehen. Die Pforte darf auch nur intern laufen. Die App fragt sie alle 20 Sekunden ab. Die Pforte baut nie selbst eine Verbindung zur App auf (ihr Server-Code enthält kein `fetch`).
+Der Gast-Zugang ist ein zweites, kleines Programm im Ordner `layerholm/gateway/`. Es hat eigene Ports und eine eigene Datenbank (`gateway.db`) und läuft
+unabhängig von der App. Der Windows-Dienst heißt noch „Layerholm Gast-Pforte“. Gäste melden sich dort mit Einladungslink, Konto und Passwort an, stellen Druckwünsche und schreiben Nachrichten,
+ohne an die App selbst zu kommen. Ihre Anmeldeadresse endet auf `/guest`, alte Links mit `/gast` gehen weiter. Gäste gibt es nur über den Gast-Zugang. Die Benutzerverwaltung der App kennt nur Admin, Werkstatt und
+Nur ansehen. Du kannst den Gast-Zugang auch nur intern betreiben. Die App fragt ihn alle 20 Sekunden ab. Der Gast-Zugang baut nie selbst eine Verbindung zur App auf (sein Server-Code enthält kein `fetch`).
 
-**Ab Werk aus, und zwar doppelt** (die Variablen hießen früher `PFORTE_*`; die alten Namen gelten weiter, siehe `layerholm/INSTALLATION.md`): Die Pforte startet nur mit `GATEWAY_ENABLED=1`. Die App verbindet sich nur, wenn du die Funktion
-*Gast-Pforte* unter *Einstellungen › Funktionen* einschaltest **und** `GATEWAY_URL` und `GATEWAY_KEY_FILE` gesetzt sind. Die Installer
-tragen beides ein. Ohne verbundene Pforte zeigt die App keine Einladung. Sie erklärt dir auf der Seite *Gäste*, wie du die Pforte einschaltest.
+**Ab Werk aus, und zwar doppelt** (die Variablen hießen früher `PFORTE_*`; die alten Namen gelten weiter, siehe `layerholm/LEGACY-NAMES.md`): Der Gast-Zugang startet nur mit `GATEWAY_ENABLED=1`. Die App verbindet sich nur, wenn du die Funktion
+*Gast-Zugang* unter *Einstellungen › Funktionen* einschaltest **und** `GATEWAY_URL` und `GATEWAY_KEY_FILE` gesetzt sind. Die Installer
+tragen beides ein. Ohne verbundenen Gast-Zugang zeigt die App keine Einladung. Sie erklärt dir auf der Seite *Gäste*, wie du den Gast-Zugang einschaltest.
 
-**Was gebaut ist (Stand 10.12.2026):**
+**Was der Gast-Zugang kann:**
 
 - **Gäste:** Einladung mit fester Anmeldeadresse (der Einladungslink gilt einmal, der Text nennt zusätzlich die Adresse zum Wiederanmelden), Konto, Anmeldung mit optionalem Zwei-Faktor-Code, Wünsche und Nachrichten, Dateien mit Virenscan, Abholung mit Termin und Foto, Fragenkatalog.
 - **Zugang von außen** (*Mehr › Gäste*): aus (Vorgabe), an mit Zwei-Faktor oder an mit sicherem Passwort (ohne Zwei-Faktor). Eine schärfere Regel beendet Außen-Sitzungen, die sie nicht erfüllen. Lockern fragt nach.
-- **Löschen:** Der Gast löscht sein Konto selbst, oder du löschst es. Die App entfernt dann alles: Konto, Wünsche samt Nachrichten, Dateien, Fotos und offene Warteschlangen-Aufträge. Selbstlöschungen führt sie höchstens 3 je Stunde aus, weitere warten in einer Schlange, alles steht im Protokoll. Deine Historie (Projekte, Drucke, Kosten, Rollenverbrauch) bleibt, ohne den Namen des Gasts.
-- **Fristen:** Die Pforte hält Anmeldeadressen höchstens 7 Tage. Das Protokoll der App kürzt sie.
-- **Gäste sind auch Kunden:** Der Schalter unter *Einstellungen › Drucken für andere* (ab Werk aus) schaltet Impressum und Datenschutzerklärung in der Pforte frei. Die Beispieltexte in der App sind keine Rechtsberatung.
-- **Notfall:** Der Knopf *Pforte sperren* (*Mehr › Gäste*, nur Admin) beendet alle Sitzungen, macht offene Einladungen ungültig und schließt die Pforte auch im Heimnetz. Sicherheitsmeldungen (Anmeldebremsen, Virenfund, auffällige Abrufe, geänderte Programmdateien) kommen auf Wunsch zusätzlich per E-Mail.
+- **Löschen:** Der Gast löscht sein Konto selbst, oder du löschst es. Die App entfernt dann alles: Konto, Wünsche samt Nachrichten, Dateien, Fotos und offene Einträge in der Warteschlange. Selbstlöschungen führt sie höchstens 3 je Stunde aus, weitere warten in einer Schlange, alles steht im Protokoll. Deine Historie (Projekte, Drucke, Kosten, Rollenverbrauch) bleibt, ohne den Namen des Gasts.
+- **Fristen:** Der Gast-Zugang hält Anmeldeadressen höchstens 7 Tage. Das Protokoll der App kürzt sie.
+- **Gäste sind auch Kunden:** Der Schalter unter *Einstellungen › Drucken für andere* (ab Werk aus) schaltet Impressum und Datenschutzerklärung im Gast-Zugang frei. Die Beispieltexte in der App sind keine Rechtsberatung.
+- **Notfall:** Der Knopf *Gast-Zugang sperren* (*Mehr › Gäste*, unter *Notfall: Datenpanne*, nur Admin) beendet alle Sitzungen, macht offene Einladungen ungültig und schließt den Gast-Zugang auch im Heimnetz. Sicherheitsmeldungen (Anmeldebremsen, Virenfund, auffällige Abrufe, geänderte Programmdateien) kommen auf Wunsch zusätzlich per E-Mail.
 - **Betrieb:** Sicherung und Neuaufbau, Auskunft über beide Teile, Alarm bei Ausfall, Pakete für Linux, Docker, Home-Assistant-Add-on und Windows.
 
-Den Baustand führt [docs/architecture.md §5.11](docs/architecture.md#511-guest-gateway-gateway).
-
-**Verantwortung:** Wer die Pforte betreibt, ist dafür verantwortlich, der Autor nicht. Du verantwortest die Daten deiner Gäste, Impressum und
+**Verantwortung:** Wer den Gast-Zugang betreibt, ist dafür verantwortlich, der Autor nicht. Du verantwortest die Daten deiner Gäste, Impressum und
 Datenschutzerklärung (wenn Gäste auch Kunden sind) sowie Proxy, DynDNS-Dienst und Zertifikat. Details stehen in [DISCLAIMER.md](docs/legal/DISCLAIMER.md).
 
 **Geprüft:** Der Windows-Dienst auf Windows 11 (Neuinstallation, Update, Rückweg, Verschlüsselung, Deinstallation), `install.sh` auf frischem Debian 12 samt Update und Zurückrollen,
 Docker auf Debian 12 mit Compose v2 (Release-Paket und Klon, Update, Rückweg, Verschlüsselung), das Home-Assistant-Add-on in einer Test-VM (Neuinstallation, Update, Rückweg),
-der Virenscan mit dem Testvirus EICAR (die Pforte lehnt ihn ab) und der Betrieb hinter Caddy im Internet beim Autor liefen an echten Systemen. Dort haben echte Gäste die Pforte aus dem Internet benutzt.
+der Virenscan mit dem Testvirus EICAR (der Gast-Zugang lehnt ihn ab) und der Betrieb hinter Caddy im Internet beim Autor liefen an echten Systemen. Dort haben echte Gäste den Gast-Zugang aus dem Internet benutzt.
 
-**Ungeprüft:** ARM und NAS (Synology, QNAP, Unraid, TrueNAS), das fertige Abbild aus ghcr.io, Ubuntu und der Raspberry Pi. Fotos und Dateien haben echte Gäste noch nicht angehängt. Notfall-Sperre und Sicherheitsmeldungen liefen nie mit echten Gästen.
-An echten Geräten ungeprüft sind außerdem Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf „Alle Drucker aus“, der Knopf zum Aus- und Einschalten eines Druckers und das automatische Ausschalten nach Leerlauf.
+**Ungeprüft:** ARM und NAS (Synology, QNAP, Unraid, TrueNAS), Ubuntu und der Raspberry Pi. Fotos und Dateien haben echte Gäste noch nicht angehängt. Notfall-Sperre und Sicherheitsmeldungen liefen nie mit echten Gästen.
+An echten Geräten ungeprüft sind außerdem Bluetooth-Scanner, Scannen mit der Android-Kamera, eigene Filamenttrockner an einer Steckdose, der Notfall-Knopf „Alle Drucker aus“, das Einschalten über den Knopf *Drucker einschalten* (das Ausschalten lief an einem Bambu Lab H2C, andere Drucker nicht) und das automatische Ausschalten nach Leerlauf.
 Andere Proxys als Caddy hat niemand ausprobiert. Das Home-Assistant-Add-on lief nur in einer Test-VM, nicht an einer echten Installation. Alles Übrige lief gegen Attrappen und Testprozesse. Lade zuerst nur Testgäste ein.
 
-**Einrichtung (Linux):** Du brauchst Node.js 24 oder neuer, weil die Pforte mit dem Rechtesystem `--permission` läuft. `install.sh` legt Benutzer,
-Ordner, Schlüssel und Dienst an (`WITH_GATEWAY=1 bash install.sh` schaltet die Pforte gleich ein). Alle Installationsarten beschreibt
-[layerholm/INSTALLATION.md](layerholm/INSTALLATION.md) im Kapitel „Gast-Pforte“. `GATEWAY_URL` ist immer eine `https://`-Adresse. Nur auf demselben
+**Einrichtung (Linux):** Du brauchst Node.js 24 oder neuer, weil der Gast-Zugang mit dem Rechtesystem `--permission` läuft. `install.sh` legt Benutzer,
+Ordner, Schlüssel und Dienst an (`WITH_GATEWAY=1 bash install.sh` schaltet den Gast-Zugang gleich ein). Alle Installationsarten beschreibt
+[layerholm/OPERATION.md](layerholm/OPERATION.md) im Kapitel „Gast-Zugang“. `GATEWAY_URL` ist immer eine `https://`-Adresse. Nur auf demselben
 Gerät geht `http://127.0.0.1:3101`. Die Anleitung für HTTPS, Proxy und Zertifikate steht in [layerholm/gateway/HTTPS-GUIDE.md](layerholm/gateway/HTTPS-GUIDE.md).
 
-**Arbeitsspeicher:** Die Pforte selbst ist klein. Mit ClamAV (Sofortscan) rechnest du mit rund 1 GB im Ruhezustand und kurz mit bis zu 2 GB beim Nachladen der
-Signaturen. Docker und das Home-Assistant-Add-on starten kein clamd. Dort prüft nur die App die Dateien. Ist ein clamd eingetragen, lehnt die Pforte ab Werk Dateien ab, die er nicht prüfen kann.
+**Arbeitsspeicher:** Der Gast-Zugang selbst ist klein. Mit ClamAV (Sofortscan) rechnest du mit rund 1 GB im Ruhezustand und kurz mit bis zu 2 GB beim Nachladen der
+Signaturen. Docker und das Home-Assistant-Add-on starten kein clamd. Dort prüft nur die App die Dateien. Ist ein clamd eingetragen, lehnt der Gast-Zugang ab Werk Dateien ab, die er nicht prüfen kann.
 
 **Sicherheit:** Gib Port 3101 (nur für die App) nie nach außen frei. Port 3100 (Gäste) machst du nur über einen Reverse-Proxy mit HTTPS
-erreichbar, mit `GATEWAY_PROXY=1` und `GATEWAY_COOKIE_SECURE=1`. Die Pforte lehnt Anfragen von außen ohne HTTPS selbst ab (403).
-Sie erkennt einen Proxy nur, wenn er auf demselben Gerät läuft. Steht der Proxy auf einem anderen Gerät (NAS, Nginx Proxy Manager,
+erreichbar, mit `GATEWAY_PROXY=1` und `GATEWAY_COOKIE_SECURE=1`. Der Gast-Zugang lehnt Anfragen von außen ohne HTTPS selbst ab (403).
+Er erkennt einen Proxy nur, wenn er auf demselben Gerät läuft. Steht der Proxy auf einem anderen Gerät (NAS, Nginx Proxy Manager,
 Docker-Netz), trägst du seine Adresse in `GATEWAY_PROXY_ADDRESSES` ein, sonst bekommen alle Gäste von außen 403. Der Proxy muss außerdem
 die Adresse des Gasts in `X-Forwarded-For` eintragen. Reicht er die Kopfzeile eines Gasts unverändert weiter, kann der sich von außen
 als Heimnetz ausgeben. Bei Caddy sicherst du das mit `header_up X-Forwarded-For {remote_host}` im Block (siehe
@@ -258,10 +260,16 @@ die Suche nach neuen Versionen bei GitHub. Sie ist ab Werk an, du kannst sie abs
 GitHub sieht die Adresse deines Servers und dass Layerholm fragt. Alles andere kommt erst, wenn du es nutzt. Die Texte der Bambu-Druckermeldungen
 holt die App, sobald du einen Bambu-Drucker angelegt hast, die Filament-Datenbank, sobald du Rollen anlegst oder darin suchst. Beide frischt sie danach im Hintergrund auf.
 Ebenso nur bei Nutzung: Spulen-Tag-Datenbank (TigerTag), Preisprüfung bei Shops, Benachrichtigungen (ntfy, Telegram, E-Mail, Webhooks), Shelly Cloud
-und die Virensignaturen von ClamAV (Linux: ab dem Einschalten der Gast-Pforte, Docker und Add-on: bei eingeschalteten Druckwünschen).
-„Fehler melden“ sendet nichts: Die App zeigt dir einen fertigen Text, den du selbst in ein Issue auf GitHub einfügst. Issues sind öffentlich.
+und die Virensignaturen von ClamAV (Linux: ab dem Einschalten des Gast-Zugangs, Docker und Add-on: bei eingeschalteten Druckwünschen).
+„Fehler melden“ sendet nichts: Die App zeigt dir einen fertigen Text, den du selbst in ein Issue auf GitHub einfügst oder per E-Mail sendest. Bilder bleiben in deinem Browser, du speicherst oder teilst sie selbst. Issues sind öffentlich.
 Dazu kommt optional eine Cloud-KI, nur wenn du sie einrichtest. Die App entfernt vorher persönliche Angaben aus Bestellmails und
 Kaufbelegen. Bei Kaufbelegen kannst du das abstellen: Setz im Kaufbeleg unter *Automatisch auslesen* den Haken „Belege ungeschwärzt an die Cloud-KI schicken“.
+
+**Meldungen per E-Mail** gehen an mich, Dennis vom Layerholm Support: layerholm@gmail.com. Schickst du mir eine Meldung, bekomme ich deine Mailadresse, deinen Text und deine Anhänge.
+Ich nutze sie nur, um den Fehler zu beheben und dir zu antworten. Mein Postfach liegt bei Google (Gmail). Beim Lesen und Auswerten hilft mir die KI Claude von Anthropic,
+sie verarbeitet dafür den Inhalt der Mail. Sonst gebe ich nichts weiter und veröffentliche nichts daraus, ohne dich zu fragen. Ich lösche die Mail, sobald die Sache erledigt ist,
+spätestens nach sechs Monaten. Auf Wunsch lösche ich sie sofort und sage dir, was ich gespeichert habe.
+Gmail entfernt gelöschte Mails spätestens nach 30 Tagen aus dem Papierkorb.
 
 ## Fremde Inhalte und Marken
 

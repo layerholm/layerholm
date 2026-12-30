@@ -12,8 +12,8 @@ function wishGuestHtml(options) {
   if (!options.guests) return '';
   const list = options.guests.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
   return `<label class="field full">Für Gast <small class="muted">(optional)</small>
-    <select name="for_guest" id="wish-guest"><option value="">für mich, der Wunsch bleibt bei dir</option>${list}</select>
-    <small class="muted" id="wish-guest-hint">${options.guests.length ? 'Wählst du einen Gast, gehört der Wunsch dem Gast und steht samt Stand und Nachrichten in der Pforte.'
+    <select name="for_guest" id="wish-guest"><option value="">kein Gast, der Wunsch bleibt bei dir</option>${list}</select>
+    <small class="muted" id="wish-guest-hint">${options.guests.length ? 'Wählst du einen Gast, gehört der Wunsch dem Gast und steht samt Stand und Nachrichten im Gast-Zugang.'
     : 'Noch kein Gast mit Konto. Lade erst einen Gast ein (Mehr › Gäste).'}</small></label>`;
 }
 /** With a guest chosen no own file is sent along: the field disappears. @returns {void} */

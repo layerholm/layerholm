@@ -2,4 +2,4 @@
 import { windowRun } from './window-walk.mjs';
 
 await windowRun('analysis', [
-  'Bevor du verkaufst', 'Kosten', 'Neu: Kosten']);
+  'Bevor du verkaufst', 'Ausgabe', 'Neu: Ausgabe']);

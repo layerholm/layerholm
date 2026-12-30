@@ -142,10 +142,10 @@ test('j2d2-2/3: Fehlertext und Ursache der Pforte kommen in der Meldung an', asy
   /** Answer of the stub with status and text. */
   const answer = (status, text) => async () => new Response(text, { status, headers: { 'content-type': 'application/json' } });
   await assert.rejects(withValue(answer(400, '{"error":"Feld konto_laeuft_ab_am ungültig."}')).runCommand('account_block', {}),
-    /Pforte antwortet mit 400: Feld konto_laeuft_ab_am ungültig\./);
-  await assert.rejects(withValue(answer(500, '<html>')).receipt(1), /Pforte antwortet mit 500$/);
+    /Gast-Zugang antwortet mit 400: Feld konto_laeuft_ab_am ungültig\./);
+  await assert.rejects(withValue(answer(500, '<html>')).receipt(1), /Gast-Zugang antwortet mit 500$/);
   await assert.rejects(withValue(async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); }).receipt(1),
-    /Pforte http:\/\/127\.0\.0\.1:3101 nicht erreichbar \(ECONNREFUSED\)/);
+    /Adresse http:\/\/127\.0\.0\.1:3101 nicht erreichbar \(ECONNREFUSED\)/);
 });
 
 test('c2d2-01: Selbstlöschung in der Pforte ruft die App-Löschung mit dem Namen aus der Kapsel; sonst nicht ohne Spur', async () => {
@@ -275,7 +275,7 @@ test('j2d2-3: Störung mit Ursache im Protokoll, Wiederholung höchstens einmal 
     log: (m) => messages.push(m), event: (level, text) => events.push([level, text]) });
   assert.ok(p);
   await wait(() => events.length > 0);
-  assert.match(events[0][1], new RegExp(`^Gast-Pforte: Pforte http://127\\.0\\.0\\.1:${port} nicht erreichbar \\(ECONNREFUSED\\)$`));
+  assert.match(events[0][1], new RegExp(`^Gast-Zugang: Adresse http://127\\.0\\.0\\.1:${port} nicht erreichbar \\(ECONNREFUSED\\)$`));
   assert.equal(events[0][0], 'warn');
   await wait(() => p.status().errors >= 6);
   assert.ok(p.status().errors >= 6, 'weitere Versuche sind gescheitert');
@@ -286,7 +286,7 @@ test('j2d2-3: Störung mit Ursache im Protokoll, Wiederholung höchstens einmal 
   await wait(() => p.status().connected); // the collector only sets "zuletzt" after the message - otherwise a race under load
   p.stop();
   await new Promise((r) => { srv.close(r); });
-  assert.deepEqual(events.at(-1), ['info', 'Gast-Pforte: wieder verbunden']);
+  assert.deepEqual(events.at(-1), ['info', 'Gast-Zugang: wieder verbunden']);
   assert.deepEqual([p.status().connected, p.status().dbId], [true, 'abcdef0123456789']);
   assert.ok(messages.length >= 2);
 });

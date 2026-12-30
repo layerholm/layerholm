@@ -29,6 +29,13 @@ const ILLUSTRATIONS_DRY = `<svg class="il il-dry" viewBox="0 0 240 120" aria-hid
   <g transform="translate(212 70)"><path class="il-drop" d="M0-6C3-1 5 1 5 3a5 5 0 0 1-10 0C-5 1-3-1 0-6z"/></g>
   <g transform="translate(222 86)"><path class="il-drop il-d2" d="M0-6C3-1 5 1 5 3a5 5 0 0 1-10 0C-5 1-3-1 0-6z"/></g></svg>`;
 
+/** A stack of printed layers like the sign of the app, for lists with nothing in them. */
+const ILLUSTRATIONS_STACK = `<svg class="il-stack" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="il-layer" d="M12 54H52M17 42H47"/>
+  <path class="il-layer il-fresh" d="M24 30H40"/><path class="il-nozzle" d="M26 6h12v8l-4 6h-4l-4-6z"/></svg>`;
+
+/** An empty list: the drawing and a sentence (HTML). Not tied to the feature "illustrations", which is about weighing and drying. @param {string} text @returns {string} */
+const illustrationsEmptyHtml = (text) => `<div class="empty">${ILLUSTRATIONS_STACK}<div>${text}</div></div>`;
+
 /**
  * Small decorative drawing for a dialog; empty text when the function is switched off.
  * @param {'weigh'|'dry'} kind which drawing

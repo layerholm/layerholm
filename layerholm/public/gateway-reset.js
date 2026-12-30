@@ -47,16 +47,16 @@ function guestResetNote(g) {
 function guestResetShow(box, e) {
   const link = e.url || e.path || '';
   const text = guestResetText({ name: e.name, url: link });
-  const share = typeof navigator.share === 'function' ? '<button type="button" class="btn sm" id="guest-reset-share">📤 Teilen</button>' : '';
+  const share = typeof navigator.share === 'function' ? '<button type="button" class="btn sm" id="guest-reset-share">' + iconHtml('upload') + ' Teilen</button>' : '';
   const slot = guestAdminLinkSlot(box, e.guest);
   slot.innerHTML = `<div class="notice small invite-link" role="status" data-css="margin-top:8px">
     Link zum Zurücksetzen für <b>${esc(e.name)}</b>: <code>${esc(link)}</code><br>
-    Du siehst ihn nur jetzt. Er gilt ${GUEST_RESET_HOURS} Stunden, einmalig. Die Pforte schickt nichts: Gib ihn selbst weiter.
-    Der alte Zugang gilt, bis der Link benutzt ist.${e.url ? '' : ' Die Adresse der Pforte für Gäste fehlt noch: Trag sie vorher ein.'}
+    Du siehst ihn nur jetzt. Er gilt ${GUEST_RESET_HOURS} Stunden, einmalig. Der Gast-Zugang schickt nichts: Gib ihn selbst weiter.
+    Der alte Zugang gilt, bis der Link benutzt ist.${e.url ? '' : ' Die Adresse des Gast-Zugangs für Gäste fehlt noch: Trag sie vorher ein.'}
     <div class="row wrap" data-css="gap:6px;margin-top:6px">${share}
-    <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">💬 WhatsApp</a>
-    <a class="btn sm" href="mailto:?subject=${encodeURIComponent('Zugang zurücksetzen')}&amp;body=${encodeURIComponent(text)}">✉️ Mail</a>
-    <button type="button" class="btn sm" id="guest-reset-copy">🔗 Kopieren</button></div></div>`;
+    <a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener noreferrer">${iconHtml('chat')} WhatsApp</a>
+    <a class="btn sm" href="mailto:?subject=${encodeURIComponent('Zugang zurücksetzen')}&amp;body=${encodeURIComponent(text)}">${iconHtml('mail')} Mail</a>
+    <button type="button" class="btn sm" id="guest-reset-copy">${iconHtml('link')} Kopieren</button></div></div>`;
   $('#guest-reset-copy', box).addEventListener('click', () => inviteCopy(link));
   $('#guest-reset-share', box)?.addEventListener('click', () => navigator.share({ title: 'Zugang zurücksetzen', text })
     .catch(() => {})); // sharing cancelled

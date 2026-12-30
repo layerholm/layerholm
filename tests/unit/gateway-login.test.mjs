@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { guestPluralSource } from './browser-source.mjs';
+import { guestHeadSource } from './browser-source.mjs';
 
 const GUEST_JS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'gateway', 'public', 'guest.js');
 const PRIVACY_TEXT_JS = path.join(path.dirname(GUEST_JS), 'privacy-text.js');
@@ -58,7 +58,7 @@ async function start(login) {
   const document = { getElementById: () => app, createElement: element };
   // the privacy text is a separate file that the page loads before guest.js
   vm.runInNewContext(`const GUEST_DIALECT_HEADERS = { 'X-Guest-Dialect': 'en2' };
-${guestPluralSource()}${fs.readFileSync(PRIVACY_TEXT_JS, 'utf8')}\n${fs.readFileSync(GUEST_JS, 'utf8')}`, { document, fetch, JSON, console });
+${guestHeadSource()}${fs.readFileSync(PRIVACY_TEXT_JS, 'utf8')}\n${fs.readFileSync(GUEST_JS, 'utf8')}`, { document, fetch, JSON, console });
   await new Promise((r) => setTimeout(r, 20));
   /** Input field by id. @param {string} id @returns {any} */
   const field = (/** @type {string} */ id) => all(app).find((e) => e.tag === 'input' && e.id === id);

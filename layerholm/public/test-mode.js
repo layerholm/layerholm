@@ -153,7 +153,7 @@ const testModeCardHtml = () => (isAdmin() ? '<div class="card card-pad" id="test
  */
 function testModeSwitchHtml(st) {
   const locked = !st.on && !st.allowed;
-  return `<div class="section-title" data-css="margin-top:0"><span>🧪 Testmodus</span></div>
+  return `<div class="section-title" data-css="margin-top:0"><span>${iconHtml('flask')} Testmodus</span></div>
     <label class="check"><input type="checkbox" id="test-mode-switch"${st.on ? ' checked' : ''}${locked ? ' disabled' : ''}> Rechnungen zur Probe</label>
     <p class="small muted" data-css="margin:4px 0 0">${locked ? esc(st.reason) : st.on
     ? 'Der Test läuft. Schalte ihn aus, wenn du richtig starten willst. Vorher zeigt dir die App, was sie löscht.'

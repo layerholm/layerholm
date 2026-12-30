@@ -13,7 +13,7 @@ function qphotoRowHtml(photo) {
     <img src="/api/quotephoto/image?id=${photo.id}" alt="Produktfoto" data-css="width:72px;height:54px;object-fit:cover;border-radius:6px">
     <input type="text" class="grow" data-css="min-width:0" maxlength="120" value="${esc(photo.caption)}" placeholder="Beschriftung (z. B. Farbe Rot)"
       data-qphoto-caption="${photo.id}">
-    <button type="button" class="btn sm" data-qphoto-del="${photo.id}" title="Foto löschen" aria-label="Foto löschen">🗑</button></div>`;
+    <button type="button" class="btn sm" data-qphoto-del="${photo.id}" title="Foto löschen" aria-label="Foto löschen">${iconHtml('trash')}</button></div>`;
 }
 
 /**
@@ -23,7 +23,7 @@ function qphotoRowHtml(photo) {
  */
 function qphotoBodyHtml(list) {
   const rows = list.photos.length ? list.photos.map(qphotoRowHtml).join('') : '<p class="muted small">Noch kein Foto.</p>';
-  const add = list.photos.length < list.max ? '<button type="button" class="btn" id="qphoto-add">📷 Foto hinzufügen</button>'
+  const add = list.photos.length < list.max ? '<button type="button" class="btn" id="qphoto-add">' + iconHtml('camera') + ' Foto hinzufügen</button>'
     : `<p class="muted small">Mehr als ${list.max} Fotos sind nicht möglich.</p>`;
   return `${rows}${add}<p class="muted small" data-css="margin-top:8px">Das Angebot führt die Fotos als Positionen ohne Preis auf.
     Ort und Gerät der Aufnahme entfernt die App. Nur JPEG, höchstens ${list.max} Fotos je Angebot.</p>`;
@@ -73,7 +73,7 @@ function qphotoWire(projectId, reload) {
     add.addEventListener('click', async () => {
       const file = await scanPickPhoto();
       if (!file) return;
-      await withBusy(add, () => qphotoSave(projectId, file), '📷 Foto wird gespeichert …');
+      await withBusy(add, () => qphotoSave(projectId, file), 'Foto wird gespeichert …');
       reload();
     });
   }

@@ -102,9 +102,9 @@ const AUTH_MOVE_HTML = `<div class="auth-move">
       <p class="muted small" data-css="margin:14px 0 6px"><b>Schon Daten aus einer anderen
         Installation?</b> Umzugspaket (<code>.tar</code>) oder Datenbank-Sicherung (<code>.db</code>) einspielen. Layerholm übernimmt Konten, Einstellungen, Lager und Drucke,
         du meldest dich danach mit deinem bisherigen Konto an.</p>
-      <label class="btn block">📦 Daten einspielen<input type="file" id="auth-move" accept=".tar,.db" hidden></label>
+      <label class="btn block">${iconHtml('upload')} Daten einspielen<input type="file" id="auth-move" accept=".tar,.db" hidden></label>
       <div class="small" id="auth-move-prog" data-css="margin-top:6px"></div>
-      <button type="button" class="btn block" id="auth-nas-open" data-css="margin-top:8px">🗄 Aus Sicherung auf dem NAS wiederherstellen</button>
+      <button type="button" class="btn block" id="auth-nas-open" data-css="margin-top:8px">${iconHtml('disk')} Aus Sicherung auf dem NAS wiederherstellen</button>
       <div id="auth-nas" hidden data-css="margin-top:8px">
         <p class="muted small" data-css="margin:0 0 6px">Freigabe bzw. Ordner, in dem die NAS-Kopie oder Komplettsicherung von Layerholm liegt (z. B.
           <code>\\\\NAS\\Backups\\Layerholm</code> oder <code>/mnt/backup</code>).</p>
@@ -197,7 +197,7 @@ function authShowLogin(setup, dbAside = '', dataHint = '', codeRequired = false)
     beiseitegelegt, nichts ist gelöscht.
     Lege <b>kein neues Konto</b> an. Spiele eine Sicherung ein: die nächtlichen Sicherungen dieses Geräts gleich hier, sonst
     unten vom NAS oder aus einer Datei.
-    <button type="button" class="btn block" id="auth-lokal-list" data-css="margin-top:8px">💾 Sicherungen auf diesem Gerät zeigen</button>
+    <button type="button" class="btn block" id="auth-lokal-list" data-css="margin-top:8px">${iconHtml('disk')} Sicherungen auf diesem Gerät zeigen</button>
     <div class="small" id="auth-lokal-out" data-css="margin-top:6px"></div></div>`);
   authPlaceScreen(screen);
   // audit run 9, BT9c-08: the backups folder is not in any share in the HA add-on – so offer the own backups directly
@@ -467,10 +467,12 @@ const AUTH_ACCOUNT_EXT_SECTION_HTML = '<div class="section-title"><span>Zugriff 
   '…</div></div>';
 const AUTH_ACCOUNT_BIND_SECTION_HTML = '<div class="section-title"><span>Erreichbar</span></div><div class="card card-pad" id="acc-lists"><div class="empty small">Lädt ' +
   '…</div></div>';
+/** filled and, where the app cannot do HTTPS, taken away again by httpsSettingsSection (https-settings.js) */
+const AUTH_ACCOUNT_HTTPS_SECTION_HTML = '<div class="section-title"><span>HTTPS</span></div><div class="card card-pad" id="acc-https"></div>';
 const AUTH_ACCOUNT_USERS_SECTION_HTML = `<div class="section-title"><span>Benutzer</span><span id="usr-n"></span></div>
     <div class="card" id="usr-list"><div class="empty">Lädt …</div></div>
     <button type="button" class="btn block" id="usr-add">+ Benutzer anlegen</button>
-    <p class="muted small" data-css="margin:6px 2px 0"><b>Admin</b>: alles. <b>Werkstatt</b>: Lager, Drucke, Einkauf, Wareneingang, aber keine Einstellungen,
+    <p class="muted small" data-css="margin:6px 2px 0"><b>Admin</b>: alles. <b>Werkstatt</b>: Lager, Drucke, Einkauf, Ware einbuchen, aber keine Einstellungen,
       Benutzer, Sicherungen. <b>Nur ansehen</b>: sieht Lager, Drucker und Drucke samt Material- und Druckkosten und ändert nichts. Namen,
       Kunden, Rechnungen, Verkaufspreise und Kalkulation bleiben verborgen.
       Lade Gäste auf der Seite <a href="#guests">Gäste</a> ein.
@@ -494,9 +496,11 @@ function authAccountSettingsHtml() {
     </div>
     <div id="acc-start"></div>
     ${isAdmin() ? '' : '<div id="acc-bar"></div>'}
+    ${reportSettingsHtml()}
     <div class="section-title"><span>Zwei-Faktor-Anmeldung</span></div>
     <div class="card card-pad" id="acc-2fa"><div class="empty small">Lädt …</div></div>
     ${isAdmin() ? AUTH_ACCOUNT_BIND_SECTION_HTML : ''}
+    ${isAdmin() ? AUTH_ACCOUNT_HTTPS_SECTION_HTML : ''}
     ${isAdmin() ? AUTH_ACCOUNT_EXT_SECTION_HTML : ''}
     ${isAdmin() ? AUTH_ACCOUNT_USERS_SECTION_HTML : ''}`;
 }
@@ -523,9 +527,11 @@ function authWireAccountSettings() {
   $('#acc-pw').addEventListener('submit', lockedSubmit(authAccountChangePassword));
   authTwoFaSection($('#acc-2fa'));
   startPageSection($('#acc-start'));
+  if ($('#acc-report')) void reportSettingsSection($('#acc-report')); // "Fehler melden" (report-window.js)
   // own bar (tabbar.js): admins set it under appearance, everyone else only sees "my account" – hence here
   if ($('#acc-bar')) toolbarAccountSection($('#acc-bar'));
   if ($('#acc-lists')) authBindSection($('#acc-lists'));
+  if ($('#acc-https')) httpsSettingsSection($('#acc-https'));
   if ($('#acc-ext')) authExtAccessSection($('#acc-ext'));
   if (!isAdmin() || !$('#usr-list')) return;
   authAccountDrawUsers();
@@ -539,7 +545,8 @@ function authWireAccountSettings() {
 function authAccountUserRowHtml(user) {
   const lastLogin = user.last_login ? ` · zuletzt ${fmtDate(user.last_login.slice(0, 10))}` : ' · noch nie angemeldet';
   return `<div class="item"><span class="grow"><b>${esc(user.name)}</b>${me && user.id === me.id ? ' <span class="muted small">(du)</span>' : ''}${user.totp
-    ? ' <span title="Zwei-Faktor-Anmeldung an">🔐</span>' : ''}<div class="line2">${esc(user.role_label)}${lastLogin}</div></span>
+    ? ' <span title="Zwei-Faktor-Anmeldung an" role="img" aria-label="Zwei-Faktor-Anmeldung an">' + iconHtml('airtight') + '</span>' : ''}<div class="line2">${
+      esc(user.role_label)}${lastLogin}</div></span>
       <button type="button" class="icon-btn" data-uedit2="${user.id}" aria-label="Bearbeiten">${ICON.edit}</button></div>`;
 }
 
@@ -659,6 +666,21 @@ async function authUserDialogSubmit(usersInfo, user, data, form) {
 }
 
 /**
+ * Delete a user after the question, which says where the name stays.
+ * @param {AuthUser} user
+ * @param {() => void} after redraw the list
+ * @returns {Promise<boolean>} false = the window stays open
+ */
+async function authUserDelete(user, after) {
+  if (!confirm(`Benutzer „${user.name}“ löschen? Das geht nicht rückgängig.\n\nAn Notizzetteln, Druckersperren, Reparaturen, `
+    + 'Auftragszetteln und Reset-Links steht danach „gelöschtes Konto“. Im Protokoll bleibt der Name bis zu 90 Tage, auf Mahnungen und '
+    + 'in alten Sicherungen länger.')) return false;
+  await api('DELETE', `users/${user.id}`);
+  after();
+  return true;
+}
+
+/**
  * Window for creating or editing a user (name, role, password).
  * @param {AuthUsersInfo} usersInfo
  * @param {AuthUser|null} user null = create new user
@@ -670,12 +692,7 @@ function authUserDialog(usersInfo, user, after) {
   formOpenModal({
     title: user ? user.name : 'Neuer Benutzer',
     body: authUserDialogBodyHtml(usersInfo, user),
-    onDelete: canDelete ? async () => {
-      if (!confirm(`Benutzer „${user.name}“ löschen? Das geht nicht rückgängig.`)) return false;
-      await api('DELETE', `users/${user.id}`);
-      after();
-      return true;
-    } : null,
+    onDelete: canDelete ? () => authUserDelete(user, after) : null,
     /**
      * Save the user (create or change) and redraw the list.
      * @param {Object<string, any>} data Formularwerte
@@ -725,7 +742,7 @@ function authTwoFaPresentCodes(codes) {
  */
 function authTwoFaStatusHtml(twoFa) {
   if (twoFa.on) {
-    return `<p data-css="margin-top:0">🔐 <b>An.</b>` +
+    return `<p data-css="margin-top:0">${iconHtml('airtight')} <b>An.</b>` +
       ` Beim Anmelden fragt Layerholm nach dem Code aus deiner Authenticator-App. Ersatzcodes übrig: <b>${twoFa.recovery_left}</b>.</p>
        <div class="btn-row"><button type="button" class="btn sm" id="tfa-rec">Neue Ersatzcodes</button><button type="button" class="btn sm" id="tfa-off">Abschalten</button></div>`;
   }
@@ -833,7 +850,7 @@ const AUTH_EXT_ACCESS_CONFIRM_TEXT = 'Zugriff aus dem Internet erlauben?\n\nNur 
  */
 function authExtAccessHtml(external) {
   return `<p data-css="margin-top:0">Standardmäßig ist Layerholm nur im Heimnetz (und per VPN) erreichbar.
-    <b>Empfehlung für unterwegs: VPN</b>, z. B. WireGuard in der FRITZ!Box. Dann steht nichts offen im Internet.
+    <b>Empfehlung für unterwegs: VPN</b> (ein verschlüsselter Zugang ins Heimnetz), z. B. WireGuard in der FRITZ!Box. Dann steht nichts offen im Internet.
     Unter Docker und im Home-Assistant-Add-on geht es nur per VPN.</p>
     <label class="check" data-css="margin:6px 0"><input type="checkbox" id="ext-on"${external.enabled ? ' checked' : ''}> Zugriff aus dem Internet erlauben</label>
     <ul class="small" data-css="padding-left:18px;margin:6px 0"><li>Von außen <b>nur über HTTPS</b>: Ohne Verschlüsselung lehnt die App
@@ -855,9 +872,9 @@ function authExtProxyFormHtml(external) {
   return `<label class="field full" data-css="margin-top:10px">Reverse-Proxy auf einem anderen Gerät (IP-Adressen)
       <input id="ext-proxies" placeholder="z. B. 192.168.178.20" value="${esc((external.proxies || []).join(', '))}">
     </label>
-    <p class="small muted" data-css="margin:4px 0">Nur nötig, wenn ein Reverse-Proxy wie Nginx Proxy Manager, Traefik oder der des NAS
-      <b>auf einem anderen Gerät</b> vor Layerholm steht. Ein Proxy auf demselben Rechner (Caddy aus der Installation) gilt immer. Ohne Eintrag kann die App
-      Zugriffe von außen hinter so einem Proxy nicht erkennen.${external.seen_from ? ` Diese Seite kam gerade direkt von <b>${esc(
+    <p class="small muted" data-css="margin:4px 0">Nur nötig, wenn ein Reverse-Proxy (ein Server davor, der Anfragen weiterleitet) wie Nginx Proxy Manager, Traefik oder der des NAS
+      <b>auf einem anderen Gerät</b> vor Layerholm steht. Ein Proxy auf demselben Rechner (Caddy aus der Installation) gilt immer. Ohne Eintrag weist die App
+      Zugriffe von außen über so einen Proxy ab.${external.seen_from ? ` Diese Seite kam gerade direkt von <b>${esc(
           external.seen_from)}</b>. Öffnest du sie über den Proxy, ist das dessen Adresse.` : ''}</p>
     <button class="btn small" id="ext-proxies-save" type="button">Proxy-Adressen speichern</button>`;
 }
@@ -952,7 +969,7 @@ function authBindHtml(bind) {
   return `<p data-css="margin-top:0">Wer darf Layerholm aufrufen? Die Wahl gilt nach einem Neustart des Dienstes.</p>
     ${option('network', 'Im Heimnetz', 'Handy, Tablet und andere Rechner im selben Netz erreichen Layerholm.')}
     ${option('local', 'Nur dieser PC', 'Nur der Browser auf diesem Rechner erreicht Layerholm (http://localhost).')}
-    <p class="small muted" data-css="margin:6px 0 0">Die Gast-Pforte (Port 3100) bleibt in beiden Fällen im Heimnetz erreichbar.</p>
+    <p class="small muted" data-css="margin:6px 0 0">Der Gast-Zugang (Port 3100) bleibt in beiden Fällen im Heimnetz erreichbar.</p>
     <p class="small muted" data-css="margin:6px 0 0">Jetzt aktiv: <b>${bind.running === 'local' ? 'Nur dieser PC' : 'Im Heimnetz'}</b></p>
     ${authBindNotesHtml(bind)}
     ${bind.locked ? '' : '<button class="btn small" id="lists-save" type="button" data-css="margin-top:8px">Speichern</button>'}`;

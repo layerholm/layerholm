@@ -3,7 +3,23 @@
 // trash (lib/db/trash.js),
 // rewinding (lib/http/routes-stock.js). Before, Spoolman and trash rounded to whole grams, the print to 0.1 g – the remainder differed
 // depending on the path. The usage log (usage_log) is still written by the caller, because the paths log differently.
-import { round2 } from '../util/util.js';
+import { DEFAULT_SPOOL_G, round2 } from '../util/util.js';
+
+/**
+ * How far a credit may fill a spool: up to its nominal weight, further when it held more before the print (merged or weighed heavier).
+ * A spool that holds more than its nominal weight now is not capped at all.
+ * @param {any} db
+ * @param {{ id: any, remaining_g: any }} spool state before the credit
+ * @param {number} full nominal weight
+ * @param {number} printId the print whose grams come back
+ * @returns {number} grams
+ */
+export function creditCeiling(db, spool, full, printId) {
+  if (Number(spool.remaining_g) > full) return Infinity;
+  const line = db.prepare("SELECT MAX(remaining_after - delta_g) AS held FROM usage_log WHERE spool_id = ? AND print_id = ? AND source = 'print'")
+    .get(spool.id, printId);
+  return Math.max(full, Number(line?.held) || 0);
+}
 
 /**
  * Remaining weight to 0.01 g (displayed to 0.1 g). Rounded to whole grams, the remainder drifted with many small prints
@@ -27,7 +43,44 @@ export function remainingSave(db, spool, rest, date) {
   const saved = rest === null ? null : restRound(rest);
   if (spool.status === 'new') {
     db.prepare("UPDATE spools SET remaining_g = ?, status = 'opened', opened_at = ? WHERE id = ?").run(saved, date, spool.id);
+    db.prepare("DELETE FROM usage_log WHERE spool_id = ? AND source = 'opened'").run(spool.id); // a mark from before it was new again
   } else db.prepare('UPDATE spools SET remaining_g = ? WHERE id = ?').run(saved, spool.id);
+}
+
+/**
+ * Remember that a person opened this spool: deleting a print of the same day must not make it "new" again. A line of 0 g in the usage log.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} spoolId
+ * @param {string} date YYYY-MM-DD
+ * @returns {void}
+ */
+export function markHandOpened(db, spoolId, date) {
+  db.prepare("INSERT INTO usage_log (spool_id, date, delta_g, remaining_after, source) VALUES (?, ?, 0, NULL, 'opened')").run(spoolId, date);
+}
+/** Did a person open this spool (markHandOpened)? @param {import('../core/types.js').Db} db @param {number} spoolId @returns {boolean} */
+export const handOpened = (db, spoolId) => !!db.prepare("SELECT 1 FROM usage_log WHERE spool_id = ? AND source = 'opened'").get(spoolId);
+
+/**
+ * An opened roll without a known remainder that is used up holds what was not booked from it: its line in the usage log has no remainder.
+ * Deleted prints whose filament went back do not count (lib/db/trash.js and lib/printing/prints-rebooking.js move them in and out).
+ * @param {import('../core/types.js').Db} db
+ * @param {number} spoolId
+ * @returns {number} grams counted on this roll by all other lines
+ */
+export const countedWithoutEmpty = (db, spoolId) => -(/** @type {{ g: number }} */ (db.prepare(`SELECT COALESCE(SUM(delta_g), 0) AS g FROM usage_log
+  WHERE spool_id = ? AND source <> 'print-undo' AND NOT (source = 'empty' AND remaining_after IS NULL) AND (delta_g > 0 OR ${consumptionCounts()})`).get(spoolId))).g;
+
+/**
+ * Such a line follows when a print of the used-up roll is deleted or comes back.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} spoolId
+ * @returns {void}
+ */
+export function unknownRestFit(db, spoolId) {
+  const spool = db.prepare("SELECT weight_g FROM spools WHERE id = ? AND status = 'empty'").get(spoolId);
+  if (!spool) return;
+  db.prepare(`UPDATE usage_log SET delta_g = ? WHERE id = (SELECT MAX(id) FROM usage_log WHERE spool_id = ? AND source = 'empty' AND remaining_after IS NULL)`)
+    .run(Math.min(0, -round2((spool.weight_g || DEFAULT_SPOOL_G) - countedWithoutEmpty(db, spoolId))), spoolId);
 }
 
 /**
@@ -82,7 +135,7 @@ export function handEntryLift(db, spoolId, grams, after = 0) {
  * @param {number} line id in usage_log
  * @returns {boolean}
  */
-export const handSince = (db, spoolId, line) => !!db.prepare("SELECT 1 FROM usage_log WHERE spool_id = ? AND id > ? AND source NOT IN ('print', 'print-undo')")
+export const handSince = (db, spoolId, line) => !!db.prepare("SELECT 1 FROM usage_log WHERE spool_id = ? AND id > ? AND source NOT IN ('print', 'print-undo', 'opened')")
   .get(spoolId, line);
 
 /**

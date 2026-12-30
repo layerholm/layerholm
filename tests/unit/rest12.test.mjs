@@ -17,7 +17,7 @@ import { dataAfterUpdate, versionFolders } from './rollback-fixture.mjs';
 import * as rollbackTool from '../../layerholm/lib/db/names-rollback.js';
 import { createWishState } from '../../layerholm/lib/guests/wish-state.js';
 import { partsProgress } from '../../layerholm/lib/guests/wish-parts.js';
-import { formatEuro, formatEuroThousands } from '../../layerholm/lib/util/util.js';
+import { formatEuro } from '../../layerholm/lib/util/util.js';
 import { euroText } from '../../layerholm/lib/billing/invoice-basics.js';
 import { newRef as appNewRef } from '../../layerholm/lib/gateway/gateway-rebuild-data.js';
 import { newRef as gatewayNewRef } from '../../layerholm/gateway/lib/wish-data.js';
@@ -166,7 +166,7 @@ test('f12d3-7: a file entry linked to a wish of 3 pieces does not show "2 of 3" 
 test('j12d3-2: amounts in messages round to cents like everywhere (1.005 gives 1,01, not 1,00)', () => {
   assert.equal(euroText(1.005), '1,01');
   assert.equal(formatEuro(1.005), '1,01 €');
-  assert.equal(formatEuroThousands(1234.565), '1.234,57 €');
+  assert.equal(formatEuro(1234.565), '1.234,57 €');
   assert.equal(euroText(12.3), '12,30');
   assert.equal(formatEuro(''), '0,00 €');
   assert.equal(formatEuro('abc'), 'NaN €', 'invalid input shows as before');
@@ -234,10 +234,10 @@ function realExport() {
 test('l12d3 texts: the guest data export speaks plainly, the sentence about secrets stands once, in the gateway part', () => {
   const info = realExport();
   const text = JSON.stringify(info);
-  assert.match(info.gateway.notice, /Dein Passwort selbst \(die Pforte kennt nur einen Prüfwert davon\)/);
+  assert.match(info.gateway.notice, /Dein Passwort selbst \(der Gast-Zugang kennt nur einen Prüfwert davon\)/);
   assert.match(info.gateway.notice, /Sitzungsschlüssel/);
   assert.equal(text.split('Sitzungsschlüssel').length - 1, 1, 'once');
-  assert.match(text, /Vermittler vor der Pforte beim Betreiber \(Reverse-Proxy\)/);
+  assert.match(text, /Vermittler vor dem Gast-Zugang beim Betreiber \(Reverse-Proxy\)/);
   assert.doesNotMatch(text, /Zwei-Faktor-Geheimnis/);
 });
 
@@ -260,6 +260,6 @@ test('l12d3 texts: the guests page names the missing check result and the Window
 
 // source guard: the docs name the variable
 test('f12d3-9: LAYERHOLM_FFMPEG is documented for users and developers', () => {
-  assert.match(read('layerholm/INSTALLATION.md'), /LAYERHOLM_FFMPEG/);
+  assert.match(read('layerholm/OPERATION.md'), /LAYERHOLM_FFMPEG/);
   assert.match(read('docs/tests-and-checks.md'), /`LAYERHOLM_FFMPEG`/);
 });

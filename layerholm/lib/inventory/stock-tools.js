@@ -10,11 +10,12 @@
 
 import { varietyWhere } from './varieties.js';
 import { HISTORY_PACK_SQL } from './purchase-index.js';
-import { consumptionCounts } from './spool-booking.js';
+import { consumedSql, spoolFacts } from './spool-facts.js';
 import { round2, DEFAULT_SPOOL_G, groupBy, isSampleSize, onShelf } from '../util/util.js';
 import { onlyView, spoolForView } from '../core/view-visibility.js';
 import { mustChange } from '../http/http-error.js';
 import { failedSql, openOutcomeSql, ratedSql } from '../db/open-print.js';
+import { placedSpool } from '../db/slot-place.js';
 
 // Leftovers: spools with more than 3 g (below that it is waste); suggestions use at most 90 % of the remainder (purging, inaccuracy)
 const MIN_REST_G = 3;
@@ -26,6 +27,10 @@ const DEFAULT_REST_MAX_G = 250, REST_MAX_LOW = 20, REST_MAX_HIGH = 1000;
 const OLD_PROFILES_SQL = `SELECT so.* FROM sorts so WHERE NOT EXISTS (SELECT 1 FROM spools s WHERE namekey(s.manufacturer) = namekey(so.manufacturer)
   AND namekey(s.material) = namekey(so.material) AND namekey(COALESCE(s.color, '')) = namekey(so.color)
   AND (s.status <> 'empty' OR COALESCE(s.emptied_at, '9999') >= date('now', local_offset(), '-365 days')))`;
+/** Storage locations without spools, hotends and sub-locations; product stores (for finished pieces) stay. */
+const EMPTY_PLACES_SQL = `SELECT l.id, l.name FROM locations l WHERE COALESCE(l.product_store, 0) = 0
+  AND NOT EXISTS (SELECT 1 FROM spools s WHERE s.location = l.name AND s.status <> 'empty')
+  AND NOT EXISTS (SELECT 1 FROM hotends h WHERE h.location = l.name) AND NOT EXISTS (SELECT 1 FROM locations c WHERE c.parent_id = l.id)`;
 // grams per kilogram (prices are compared per kg)
 const GRAMS_PER_KG = 1000;
 
@@ -94,15 +99,15 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
   };
   /** Spools with display names. @param {any[]} spools @returns {any[]} */
   const withLabel = (spools) => spools.map((spool) => ({ ...spool, label: spoolLabel(spool) }));
-
   // ---------- Using up leftovers ----------
   /**
    * Previous prints per name and material family with average weight (from the booked spools, last 3 years).
    * @returns {Array<{ name: string, fam: string, g: number[], ok: number, n: number, grams: number }>} ok = successful, n = all prints
    */
   function printedModels() {
+    spoolFacts(db);
     const history = db.prepare(`SELECT p.name, p.grams, p.success, ${openOutcomeSql('p')} AS unrated, sp.material FROM prints p
-      LEFT JOIN print_items pi ON pi.print_id = p.id LEFT JOIN spools sp ON sp.id = pi.spool_id
+      LEFT JOIN print_items pi ON pi.print_id = p.id LEFT JOIN spool_facts sp ON sp.id = pi.spool_id
       WHERE p.grams > 0 AND p.date >= date('now', local_offset(), '-3 years')`).all();
     const byName = new Map();
     for (const print of history) {
@@ -133,7 +138,6 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
       return { id: spool.id, label: spoolLabel(spool), color: spool.color, color_hex: spool.color_hex, location: spool.location, rest: Math.round(rest), fits };
     });
   }
-
   // ---------- Compare varieties ----------
   /**
    * Calibration values of the variety (table calib: variety rows, key manufacturer|material|color in lowercase), newest 3.
@@ -153,7 +157,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
    */
   function usageOf(ids) {
     const placeholders = ids.map(() => '?').join(',');
-    const used = -(db.prepare(`SELECT COALESCE(SUM(delta_g), 0) AS g FROM usage_log WHERE ${consumptionCounts()} AND spool_id IN (${placeholders})`).get(...ids).g);
+    const used = -(db.prepare(`SELECT COALESCE(SUM(delta_g), 0) AS g FROM usage_log WHERE ${consumedSql(db)} AND spool_id IN (${placeholders})`).get(...ids).g);
     const prints = db.prepare(`SELECT COUNT(DISTINCT CASE WHEN ${ratedSql('p')} THEN p.id END) AS n, COUNT(DISTINCT CASE WHEN ${failedSql('p')} THEN p.id END) AS fail,
       COUNT(DISTINCT CASE WHEN ${openOutcomeSql('p')} THEN p.id END) AS unrated
       FROM prints p JOIN print_items pi ON pi.print_id = p.id WHERE pi.spool_id IN (${placeholders})`).get(...ids);
@@ -172,10 +176,11 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
     const parts = splitKey(key);
     const sort = db.prepare(`SELECT * FROM sorts WHERE ${varietyWhere()}`).get(parts.manufacturer, parts.material, parts.color) || {};
     const calib = calibOf(parts);
-    const boughtG = list.reduce((total, s) => total + (s.weight_g || DEFAULT_SPOOL_G), 0);
+    const spools = list.filter((s) => !s.is_sample); // a sample is no bought spool
+    const boughtG = spools.reduce((total, s) => total + (s.weight_g || DEFAULT_SPOOL_G), 0);
     return {
       key, ...parts, hex: (list.find((s) => s.color_hex) || {}).color_hex || null,
-      spools: list.length, in_stock: list.filter((s) => s.status !== 'empty').length, bought_kg: round2(boughtG / GRAMS_PER_KG),
+      spools: spools.length, in_stock: spools.filter((s) => s.status !== 'empty').length, bought_kg: round2(boughtG / GRAMS_PER_KG),
       per_kg_avg: perKg.length ? round2(sum(perKg) / perKg.length) : null, per_kg_min: perKg.length ? round2(Math.min(...perKg)) : null,
       used_g: Math.round(used), prints: prints.n, unrated: prints.unrated, fails: prints.fail, fail_pct: prints.n ? Math.round((prints.fail / prints.n) * 100) : null,
       nozzle_temp: sort.nozzle_temp || null, bed_temp: sort.bed_temp || null, k_value: sort.k_value || null, flow_ratio: sort.flow_ratio || null,
@@ -213,9 +218,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
   function cleanup() {
     const oldSorts = db.prepare(OLD_PROFILES_SQL).all()
       .map((so) => ({ key: keyOf(so), label: [so.manufacturer, so.material, so.color].filter(Boolean).join(' '), min_stock: so.min_stock }));
-    // storage locations without spools, hotends, sub-locations
-    const emptyLocs = db.prepare(`SELECT l.id, l.name FROM locations l WHERE NOT EXISTS (SELECT 1 FROM spools s WHERE s.location = l.name AND s.status <> 'empty')
-        AND NOT EXISTS (SELECT 1 FROM hotends h WHERE h.location = l.name) AND NOT EXISTS (SELECT 1 FROM locations c WHERE c.parent_id = l.id)`).all();
+    const emptyLocs = db.prepare(EMPTY_PLACES_SQL).all();
     return { oldSorts, emptyLocs, dupColors: duplicateColors(), dupMakers: duplicateMakers() };
   }
 
@@ -260,7 +263,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
   function lotSpools(lotParam) {
     const lot = lotParam.trim();
     if (!lot) throw new HttpError(400, 'Charge fehlt');
-    return withLabel(db.prepare('SELECT * FROM spools WHERE namekey(lot) = namekey(?) ORDER BY status, purchase_date').all(lot));
+    return withLabel(db.prepare('SELECT * FROM spools WHERE namekey(lot) = namekey(?) ORDER BY status, purchase_date').all(lot).map(placedSpool(db)));
   }
   /** Lent spools (not yet empty), return date ascending, without a date last. @returns {any[]} */
   const lentSpools = () => withLabel(db.prepare(`SELECT * FROM spools WHERE COALESCE(lent_to, '') <> '' AND status <> 'empty'

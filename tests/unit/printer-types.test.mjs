@@ -18,6 +18,7 @@ import { LINKS, IFACES, ifaceOf, missingText } from '../../layerholm/lib/printer
 import { SEND_IFACES, UPLOAD, sendToPrinter } from '../../layerholm/lib/printers/print-send.js';
 import { CONTROL, ACTIONS, controlCaps, printerControl } from '../../layerholm/lib/printers/print-control.js';
 import { FEATURES } from '../../layerholm/lib/core/features.js';
+import { iconHtml } from './browser-source.mjs';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
 const TYPES = Object.keys(PRINTER_TYPES);
@@ -29,7 +30,7 @@ const SECRETS = ['ZUGANGSCODE', 'API_KEY', 'PASSWORT'];
  * @returns {(name: string) => any} reads a global constant
  */
 function browserScripts(files) {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ iconHtml });
   for (const file of files) vm.runInContext(fs.readFileSync(path.join(PUBLIC, file), 'utf8'), ctx, { filename: file });
   return (name) => vm.runInContext(name, ctx);
 }

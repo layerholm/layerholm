@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const PUBLIC = new URL('../../layerholm/public/', import.meta.url);
 const basics = fs.readFileSync(new URL('basics.js', PUBLIC), 'utf8');
-const withBusySource = basics.slice(basics.indexOf('async function withBusy('), basics.indexOf('\n}\n', basics.indexOf('async function withBusy(')) + 2);
+const withBusySource = basics.slice(basics.indexOf('function focusReturn('), basics.indexOf('\n}\n', basics.indexOf('async function withBusy(')) + 2);
 const queue = fs.readFileSync(new URL('queue.js', PUBLIC), 'utf8');
 const useSource = queue.slice(queue.indexOf('async function queuePartsUse('), queue.indexOf('\n}\n', queue.indexOf('async function queuePartsUse(')) + 2);
 

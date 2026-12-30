@@ -4,6 +4,7 @@
 // createGatewayGuestDeleter({ db, getSettings, transaction, guestRemove, protocol, log }) → (GuestDeletion) => 'deleted'|'off'|'skipped'|'waiting' (+ .catchUp()).
 
 import { plural } from '../util/util.js';
+import { solveSlips } from '../billing/job-slip-tables.js';
 
 /** @typedef {{ extId: number, name: string, kind?: 'self'|'expired', counters?: unknown }} GuestDeletion Report from the gateway: account deleted (kind, counter of the gateway) */
 /** Name that stands in place of the guest */
@@ -67,6 +68,7 @@ export function guestNamesRemove(db, userId, name) {
       projects += 1;
     }
   }
+  solveSlips(db, wishes.map((w) => Number(w.project_id)).filter(Boolean)); // where the parcel went and its number
   const z = db.prepare('UPDATE wishes SET user_name = ? WHERE user_id = ?').run(DELETED_NAME, userId);
   return { wishes: Number(z.changes), projects: projects };
 }
@@ -129,9 +131,9 @@ export function createGatewayGuestDeleter({ db, getSettings, transaction, guestR
     const sessions = Number(db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ?').get(user.id)?.n);
     transaction(() => guestRemove(user.id, String(user.name)));
     const app = { account: 1, sessions, wishes_deleted: before.length };
-    const reason = kind === 'expired' ? 'Das Konto ist abgelaufen und wurde in der Pforte gelöscht' : 'Der Gast hat sein Konto in der Pforte selbst gelöscht';
+    const reason = kind === 'expired' ? 'Das Konto ist abgelaufen und wurde im Gast-Zugang gelöscht' : 'Der Gast hat sein Konto im Gast-Zugang selbst gelöscht';
     try { protocol({ kind, accountNo: extId, gateway: gatewayCounter(counter), app, listed: true, notice: reason }); } catch { /* the log itself is broken */ }
-    log(`Gast-Pforte: ${kind === 'expired' ? 'ein Konto ist abgelaufen' : 'ein Gast hat sein Konto in der Pforte gelöscht'} (App-Konto ${extId}): `
+    log(`Gast-Zugang: ${kind === 'expired' ? 'ein Konto ist abgelaufen' : 'ein Gast hat sein Konto im Gast-Zugang gelöscht'} (App-Konto ${extId}): `
       + `${app.wishes_deleted} ${plural(app.wishes_deleted, 'Wunsch', 'Wünsche')} samt Nachrichten, Links, Fotos und Dateien gelöscht, Löschliste ergänzt`);
     if (kind === 'self') announce(lostText(before.filter((status) => ACCEPTED_STATES.includes(status)).length));
   };
@@ -141,7 +143,7 @@ export function createGatewayGuestDeleter({ db, getSettings, transaction, guestR
     if (listRemember && !db.prepare('SELECT 1 FROM gateway_delete_pending WHERE user_id = ?').get(extId)) listRemember(extId, name);
     db.prepare('INSERT OR REPLACE INTO gateway_delete_pending (user_id, name, counters, marked_at) VALUES (?, ?, ?, ?)')
       .run(extId, name, JSON.stringify(gatewayCounter(counter)), nowMs());
-    log(`Gast-Pforte: Konto ${extId} in der Pforte gelöscht, aber schon ${DELETIONS_PER_HOUR} Selbstlöschungen in dieser Stunde. Die App löscht später`);
+    log(`Gast-Zugang: Konto ${extId} im Gast-Zugang gelöscht, aber schon ${DELETIONS_PER_HOUR} Selbstlöschungen in dieser Stunde. Die App löscht später`);
   };
   /** Handle the gateway's report: check, then delete, queue or reject. */
   const remove = (/** @type {GuestDeletion} */ { extId, name, kind: kind = 'self', counters: counter }) => {
@@ -152,11 +154,11 @@ export function createGatewayGuestDeleter({ db, getSettings, transaction, guestR
       return 'off';
     }
     if (!known) {
-      log(`Gast-Pforte: Konto ${extId} in der Pforte gelöscht, in der App passt kein Gast-Konto dazu. Nichts gelöscht`);
+      log(`Gast-Zugang: Konto ${extId} im Gast-Zugang gelöscht, in der App passt kein Gast-Konto dazu. Nichts gelöscht`);
       return 'skipped';
     }
     if (kind === 'expired' && !expired(user.id)) {
-      log(`Gast-Pforte: Konto ${extId} in der Pforte als abgelaufen gelöscht, nach den Angaben der App ist es nicht abgelaufen. In der App nichts gelöscht`);
+      log(`Gast-Zugang: Konto ${extId} im Gast-Zugang als abgelaufen gelöscht, nach den Angaben der App ist es nicht abgelaufen. In der App nichts gelöscht`);
       return 'skipped';
     }
     if (kind !== 'expired' && tooMany()) { reserve(extId, String(user.name), counter); return 'waiting'; }

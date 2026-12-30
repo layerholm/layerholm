@@ -18,13 +18,14 @@ import { createWishState, projectFinish } from '../guests/wish-state.js';
 import { createWishMaterial } from '../guests/wish-material.js';
 import { decidesPickup, wishesWaiting } from '../guests/wish-attention.js';
 import { cardState, createSeenCheck } from '../guests/wish-seen.js';
-import { noteFilaments } from '../guests/wish-parts-queue.js';
+import { noteFilaments, planAgain } from '../guests/wish-parts-queue.js';
 import { listScope } from '../util/read-scope.js';
 import { LIST_STATES, partsColorLines, partsLoad, partsReset } from '../guests/wish-parts.js';
 import { guestInfo } from '../guests/guest-info.js';
 import { infoFrame } from '../guests/guest-data.js';
 import { backupMonths } from '../core/retention.js';
-import { attachmentHeader, onShelf } from '../util/util.js';
+import { attachmentHeader, onShelf, round2 } from '../util/util.js';
+import { projectStock } from '../inventory/project-stock.js';
 import { MAX_MESSAGE, FROM_WORKSHOP, readSet, messageSave, historyDelete, historyFrom, workshopName } from '../guests/wish-history.js';
 import { mustExist } from '../http/http-error.js';
 import { DELETED_NAME } from '../gateway/gateway-guest-delete.js';
@@ -111,9 +112,10 @@ function wishRowSave(db, wish, body, answer) {
 /**
  * Row of the parts list for the app: number, quantity, material, colour, colour code, printed quantity and whether the workshop added it after the print.
  * @param {import('../guests/wish-parts.js').WishPart} r
- * @returns {{ id: number|null, qty: number, material: string|null, color: string|null, color_hex: string|null, done_qty: number, reprint: boolean }}
+ * @returns {{ id: number|null, qty: number, material: string|null, color: string|null, color_hex: string|null, done_qty: number, reprint: boolean, given_up: number }}
  */
-const partPublic = (r) => ({ id: r.id, qty: r.qty, material: r.material, color: r.color, color_hex: r.color_hex, done_qty: r.done_qty, reprint: r.reprint === 1 });
+const partPublic = (r) => ({ id: r.id, qty: r.qty, material: r.material, color: r.color, color_hex: r.color_hex, done_qty: r.done_qty, reprint: r.reprint === 1,
+  given_up: r.given_up });
 
 /**
  * Placeholder entry in the queue for a wish without a sliced file (with colour/material as filament specification).
@@ -170,7 +172,8 @@ function projectState(db, wish) {
  */
 function reprintOpen(db, wish) {
   if (wish.status !== 'accepted') return false;
-  try { return Boolean(db.prepare('SELECT 1 FROM wish_parts WHERE wish_id = ? AND reprint = 1 AND done_qty < qty').get(wish.id)); } catch { return false; /* no table */ }
+  const sql = 'SELECT 1 FROM wish_parts WHERE wish_id = ? AND reprint = 1 AND done_qty < qty - given_up';
+  try { return Boolean(db.prepare(sql).get(wish.id)); } catch { return false; /* no table */ }
 }
 
 /** function "multiple colours per wish" off: do not accept further colours of a new wish (test run 9, F9d-01) */
@@ -180,13 +183,19 @@ const ONLY_ONE_COLOR = Object.freeze({ more_colors: null });
  * Costs per wish: sum of the prints in the wish's project (also failed prints – they belong to what the wish has cost).
  * Only for the workshop; guests and "view only" do not get them (see wishList).
  * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} settings
  * @returns {Map<number, { prints: number, amount: number }>} by project no.
  */
-function costsPerWishProject(db) {
+function costsPerWishProject(db, settings) {
   const lines = /** @type {Array<{ project_id: number, print_count: number, amount: number }>} */ (db.prepare(`SELECT project_id, COUNT(*) AS print_count,
     ROUND(COALESCE(SUM(cost_total), 0), 2) AS amount FROM prints WHERE project_id IN (SELECT project_id FROM wishes WHERE project_id IS NOT NULL)
     GROUP BY project_id`).all());
-  return new Map(lines.map((z) => [z.project_id, { prints: z.print_count, amount: z.amount }]));
+  const out = new Map(lines.map((z) => [z.project_id, { prints: z.print_count, amount: z.amount }]));
+  for (const [id, stock] of projectStock(db, settings)) {
+    const at = out.get(id) || { prints: 0, amount: 0 };
+    if (stock.cost) out.set(id, { prints: at.prints, amount: round2(at.amount + stock.cost) });
+  }
+  return out;
 }
 
 /**
@@ -294,9 +303,9 @@ export function createPrintWishes(ctx) {
   const wishPublic = (wish, visibility = FROM_WORKSHOP, reads = /** @type {any} */ (db)) => {
     const model = wish.model_id ? reads.prepare('SELECT id, name, thumb FROM models WHERE id = ?').get(wish.model_id) : null;
     const messages = historyFrom(reads, wish, workshopName(getSettings()), visibility);
-    const project = projectState(reads, wish), extra = appointment.extra(wish, project, reads);
-    return { ...wish, ...extra, more_colors: furtherColors(wish.more_colors), parts: partsLoad(reads, wish).map(partPublic),
-      status_label: extra.in_progress ? editingText(extra.in_progress) : WISH_STATUS[wish.status] || wish.status, model: model || null,
+    const project = projectState(reads, wish), extra = appointment.extra(wish, project, reads), parts = partsLoad(reads, wish);
+    return { ...wish, ...extra, more_colors: furtherColors(wish.more_colors), parts: parts.map(partPublic),
+      status_label: extra.in_progress ? editingText(parts) : WISH_STATUS[wish.status] || wish.status, model: model || null,
       state: project, queued: Boolean(reads.prepare('SELECT 1 FROM planned_prints WHERE wish_id = ? AND COALESCE(done, 0) = 0').get(wish.id)),
       purpose_text: wish.purpose === 'advice' ? null : purposeText(wish.purpose), // 'advice' answers the material question, not this one
       messages, unread_messages: messages.filter((m) => m.unread).length, ...cardState(reads, wish),
@@ -313,7 +322,7 @@ export function createPrintWishes(ctx) {
   function wishList(me) {
     state.reconcile();
     const rows = db.prepare(LIST_SQL).all();
-    const costs = onlyView(me) ? new Map() : costsPerWishProject(db);
+    const costs = onlyView(me) ? new Map() : costsPerWishProject(db, getSettings());
     const reads = listScope(db), suggestion = suggestionsOnce(reads, ctx.filamentDb, isOn(getSettings(), 'lent'));
     /** One wish depending on the reader; "view only" and API read key: only title, state, material, colour, count (owner decision 30.11., K6-10). @param {Record<string, any>} w */
     const line = (w) => (onlyView(me) ? wishForView(wishPublic(w, FROM_WORKSHOP, reads))
@@ -386,7 +395,7 @@ export function createPrintWishes(ctx) {
   function wishPlan(id, from) {
     const wish = mustExist(wishById(id), 'Wunsch nicht gefunden');
     checkState(HttpError, wish, from);
-    if (inQueue(db, wish)) return wishPublic(wish);
+    if (inQueue(db, wish) || planAgain(db, wish)) return wishPublic(wishById(id));
     const libraryFile = wish.model_id && library ? library.fileOf(wish.model_id) : null;
     const partId = GUEST_OPEN.includes(wish.status) ? partsReset(db, wish, 'accepted') : partsLoad(db, wish)[0]?.id ?? null;
     const plannedIds = libraryFile && slicedPath(libraryFile.full)

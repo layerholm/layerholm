@@ -11,10 +11,10 @@ import { extractText } from './receipt-reader/pdf-text.js';
 import { embeddedFiles, scanImages } from './receipt-reader/pdf-attachment.js';
 import { readEInvoice, looksLikeXml } from './receipt-reader/e-invoice.js';
 import { readText } from './receipt-reader/rules.js';
-import { positionsOutText } from './receipt-reader/positions.js';
+import { positionsOutText, missingAmount } from './receipt-reader/positions.js';
 import { ocrStatus, recognize } from './receipt-reader/ocr.js';
 import { llmChat, llmVision, llmOn } from '../ai/llm.js';
-import { round2, parseAmount, currencyCode, currencyName, isPlausibleDate, latestDocumentDate } from '../util/util.js';
+import { round2, parseAmount, currencyCode, currencyName, isPlausibleDate, latestDocumentDate, groupThousands } from '../util/util.js';
 import { receiptRedact, aiOnHomeNetwork } from './receipt-redaction.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -117,10 +117,17 @@ function result(v, source, confidence) {
 function amountNote(r) {
   const notes = [r.credit ? 'Gutschrift: Der Betrag ist eine Erstattung (als Minus übernommen).' : ''];
   if (r.currency && r.currency !== 'EUR' && (r.total !== null || (r.positions || []).length)) {
-    const total = r.total === null ? '' : `: ${r.total.toFixed(2).replace('.', ',')}`;
+    const total = r.total === null ? '' : `: ${groupThousands(r.total.toFixed(2).replace('.', ','))}`;
     notes.push(`Betrag laut Beleg in ${currencyName(r.currency)}${total}. Rechne ihn in Euro um und trag ihn selbst ein.`);
   }
   return notes.filter(Boolean).join(' ') || null;
+}
+
+/** The app says when the items read from a text do not add up to the total. @param {ReceiptResult} r @param {string} text @returns {string} */
+function missingNote(r, text) {
+  const missing = r.source === 'pdf-text' || r.source === 'ocr' ? missingAmount(text, r.total, r.positions || []) : 0;
+  if (!missing || (r.currency && r.currency !== 'EUR')) return '';
+  return `Es fehlen Posten über ${groupThousands(missing.toFixed(2).replace('.', ','))} €. Prüfe die Liste am Beleg.`;
 }
 
 /**
@@ -292,7 +299,7 @@ export async function readReceipt(buf, mime = '', opts = {}) {
   }
   const found = FIELDS.some((f) => r[f] !== null);
   const positions = r.positions && r.positions.length ? r.positions : positionsOutText(stages.text, r.total);
-  const note = amountNote({ ...r, positions });
+  const note = [amountNote({ ...r, positions }), missingNote({ ...r, positions }, stages.text)].filter(Boolean).join(' ') || null;
   const problem = [stages.message, aiFailed ? MESSAGES.aiUnusable : null].filter(Boolean).join(' ');
   return { ...r, positions, message: useful(r) || note ? note : problem || (found ? null : MESSAGES.nothing) };
 }

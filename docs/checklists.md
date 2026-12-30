@@ -69,6 +69,9 @@ Model: repairs (`repairs`).
    `routeOff` does not hide it).
 8. Check: `check-features.mjs`, `global-names.mjs`, `code-check.mjs`, `type-check.mjs`; a test script with the feature
    on and off (404), easiest as a case in `tests/feature-lock-test.mjs`.
+9. Findability: the switch needs a link in `SETTINGS_PLACES` or `PAGE_PLACES` (`lib/core/features.js`), or an entry in `NOTHING_ELSEWHERE` of
+   `tests/unit/findability.test.mjs` when there is nothing to set up.
+10. A new figure that counts prints as succeeded or failed uses the conditions of `lib/db/open-print.js`. Without them a print whose outcome is still open counts as one of both.
 
 ### New field on the account or new event of the guest gateway
 
@@ -121,8 +124,11 @@ Required:
 1. Default value in `DEFAULT_SETTINGS` (`lib/db/schema.js`).
 2. Key in `SETTING_KEYS` (`lib/core/settings.js`). If it is missing there, `PUT /api/settings` answers 400 "Unbekannte Einstellung" (unknown setting).
 3. Input validation: `biz_*` and entries from `TEXT_SETTINGS` count as text, `SETTING_NORMALIZERS` check limits and form (whole numbers with limits are entries of `lib/core/setting-limits.json`), everything else counts as a number.
-4. Input field in `public/settings.js` and saving in `public/settings-events.js` (or in the file of the matching form).
-5. Test: save the value, limits, an invalid value, the default after a fresh install.
+4. Input field and saving in the file of the matching form. `public/settings.js` is full (`code-check` turns red with every added line): a new form gets a file of its own like `public/settings-power.js`, named in `public/index.html`, `tools/type-check/tsconfig.browser.json` and `tools/module-map.json` (then `node tools/module-map-doc.mjs --write`), and is called in a group of the settings page.
+5. The key in the type `SettingsView` (`public/pages.js`), otherwise the type check of the browser turns red.
+6. Who may read it: `lib/core/settings-audience.js` (a test turns red without it). A value the page needs for "Nur ansehen" must not stand among the staff keys, that role gets `undefined` for them.
+7. Name for error messages: `lib/util/field-labels.js`, otherwise the message shows the internal key.
+8. Test: save the value, limits, an invalid value, the default after a fresh install.
 
 Not a model: `printer_ip`, `printer_serial`, `printer_live` and `printer_fetch` in `DEFAULT_SETTINGS` are legacy keys of the one-printer time, read only by the migration (`moveSinglePrinterSettings`). They are not in `SETTING_KEYS`, so `PUT /api/settings` rejects them with 400.
 
@@ -131,7 +137,9 @@ When needed:
 - Secret: if the name ends in `_pass`, `_password`, `_token`, `_secret`, `_key` or `_code`, `SECRET_KEY` (`lib/core/setting-save.js`) recognises it by itself. The browser then gets only `<name>_set`, and restoring an old backup does not bring it back.
 - For administrators only: `ADMIN_PARTS` in `createSettingsForBrowser` (`lib/core/settings.js`), and `lib/core/view-visibility.js` if "Nur ansehen" should hide it.
 - Value for the guest gateway: `GATEWAY_SETTING_KEYS`.
-- Jump from the search `public/settings-jump.js`, help text `public/help-data.js`, column in the table of `layerholm/INSTALLATION.md` (a test compares it with the code).
+- Jump from the search `public/settings-jump.js`, help text `public/help-data.js`.
+- Yes/no value: `YES_NO` (`lib/core/settings.js`), otherwise the app stores 5 or 0.5.
+- Renamed setting only: a row in the table of `layerholm/LEGACY-NAMES.md` (a test compares it with `SETTING_RENAMES`). A new setting does not belong there.
 
 ### New environment variable
 
@@ -139,7 +147,7 @@ Required:
 
 1. Read it with `environment('NAME')` (`lib/core/environment.js`): this reads `LAYERHOLM_NAME`. Only the existing names from the table in [tests-and-checks.md](tests-and-checks.md#2-run-locally) stay without the prefix (for example `PORT`, `HOST`, `DATA_DIR`, `NO_BOT`, `TZ`, `GATEWAY_*` of the gateway, `SUPERVISOR_TOKEN` of Home Assistant); the code reads them with `process.env` and they are not renamed. Every new variable is called `LAYERHOLM_<NAME>`.
 2. A row in the table "Environment variables" in `docs/tests-and-checks.md` (§2). `tests/unit/doc-state.test.mjs` checks both directions: every variable that is read appears there, and every variable listed there is read.
-3. An entry in `layerholm/INSTALLATION.md` if operators should set it.
+3. An entry in `layerholm/OPERATION.md` if operators should set it.
 
 When needed: `docker-compose.yml`, `install.sh`, `gateway/lib/config.js` (for the gateway), the Windows files, README and SECURITY. A rename also needs an entry in `shared/legacy-env.tsv` (the gateway gets a byte-identical copy in `gateway/lib/`, `shared/sync-check.mjs` checks it).
 
@@ -202,6 +210,40 @@ Example to follow: `prusalink` (case-insensitive search in `layerholm/lib` and `
 4. Users who should know about it: keyword in `public/help-data.js` and a sentence in `docs/handbook.md` next to the other notifications.
 5. `node --test tests/unit/notify-types.test.mjs`: every listed kind is sent somewhere, every sent kind is listed, each can be switched off. `lib/mail/notify-words.js` only translates old names of older versions; a new kind needs nothing there.
 
+### New field at a product (finished parts, tables `products`, `product_variants`, `product_parts`)
+
+1. Column in `ADDED_COLUMNS` (`lib/inventory/product-tables.js`), check of the input in `lib/inventory/product-input.js`, there also the `@returns` type.
+2. Both column lists and the default variant in `lib/inventory/product-edit.js`. Without it there, a new product without variants cannot be saved.
+3. Form and `proddSignature` in `public/product-dialogs.js`, type `Prod` in `public/product-stock.js`.
+4. Confidential value: `productForView` (`lib/inventory/product-routes.js`). It is a list of what to leave out, so "Nur ansehen" sees everything else.
+5. Text column: `lib/util/name-fields.js` (a test turns red without it). The export takes every column by itself.
+6. A new table goes into `ADDITIVE_TABLES` of `tests/rollback-values-real-old-test.mjs`; a new column of a product table needs nothing. A new column of an older table goes into `ADDITIVE_COLUMNS` of `tests/rollback-d2-real-old-test.mjs`.
+7. Test, and the help text in `public/help-data.js` if the user has to know the field.
+
+### New dashboard tile
+
+1. `GLANCE_TILES` in `lib/core/glance.js`: `id`, `feats` (at least one on; `[]` = always), `also` (on as well), `area` (first part of the API path of the page with the same data; it decides who sees the tile), `method` if only those who may act should see it.
+2. A loader with the same id in `createTileLoaders` (`lib/core/glance-tiles.js`). Read only what the app already holds. Do not catch errors: the page then says "Gerade nicht verfügbar." instead of pretending that there is nothing.
+3. `public/glance.js`: `GLANCE_TITLES`, `GLANCE_LINKS`, `GLANCE_BODY`.
+4. When the tile repeats entries of „Wartet auf dich“, add it to `GLANCE_REPEATS`.
+5. Update the list of tiles in the description of feature `overview` (`lib/core/features.js`) and in the help.
+6. Tests: `tests/unit/glance-wiring.test.mjs` turns red when a part is missing; the content goes into `tests/glance-dashboard-test.mjs`.
+
+### New source of „Wartet auf dich“
+
+The steps stand in the header of `lib/core/waiting-sources.js`. In addition:
+
+1. Put the source id into a section of `WAITING_KINDS` (`public/waiting.js`), otherwise it appears under „Drucker und Drucke“.
+2. `tests/unit/glance-wiring.test.mjs` checks the feature keys and the section; `tests/waiting-list-test.mjs` shows that the entry appears, leads there and vanishes.
+
+### New field with personal data (customers, guests, wishes, projects, contributions)
+
+A person can ask for everything stored about them and can have it anonymised. A new column needs both decisions.
+
+1. Add the column as usual (see "New table" and the field checklists).
+2. Run `node tests/personal-columns-test.mjs`. It turns red for the new column and names the code lists to change (information about a person, anonymising).
+3. Enter the decision in `DECISIONS` of that test: `shown` or `gone`, otherwise a sentence that says why not.
+
 ### Tracking down a bug in a calculation
 
 1. Where is the calculation? Print costs: pure functions at the top of `lib/printing/print-costs.js` (`pricePerGram`, `hoursCosts`,
@@ -220,7 +262,8 @@ Example to follow: `prusalink` (case-insensitive search in `layerholm/lib` and `
    Whoever changes one checks the others too: `lib/billing/evaluations.js` (projects, period, failed prints), `lib/printing/prints-list.js`
    (sum row of the list, projects), `lib/printing/print-costs.js` (per printer), `lib/printing/print-statistics.js` (months, total),
    `lib/billing/metrics.js` (Prometheus), `lib/billing/month-review.js` (month review: cards of a month), `lib/billing/monthly-report.js` (monthly report: the message
-   that is sent), `lib/billing/sales.js` (person list, order board, projects), `lib/printing/print-wishes.js` (costs per wish), `lib/util/import-export.js` (CSV of the prints). Exception:
+   that is sent), `lib/billing/sales.js` (person list, order board, projects), `lib/printing/print-wishes.js` (costs per wish), `lib/util/import-export.js` (CSV of the prints). Projects also carry the cost of finished parts
+   taken from stock: `lib/inventory/project-stock.js`, worked out in `lib/inventory/product-costs.js`. Exception:
    "Materialwert verbraucht" (material value used) in `lib/billing/evaluations.js` is calculated from `usage_log` with the **current** spool price, not
    with the `cost_total` stored at print time. A difference between the two is therefore not a bug.
 6. After the fix: `node tests/all.mjs`, `code-check`, `type-check`.

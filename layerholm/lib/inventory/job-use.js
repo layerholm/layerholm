@@ -3,6 +3,7 @@
 // jobs it may belong to (several printers on one device cannot be told apart); the first one booked takes it.
 import { round2 } from '../util/util.js';
 import { restRound } from './spool-booking.js';
+import { withSpool } from '../db/trashed-spool.js';
 
 /** Below this an amount counts as nothing (cent precision) */
 const NOTHING_G = 0.005;
@@ -20,13 +21,61 @@ export function noteJobUse(db, { spool, line, grams, jobs }) {
   else db.prepare('INSERT INTO spoolman_job_use (spool_id, usage_id, grams, jobs) VALUES (?, ?, ?, ?)').run(spool, line, round2(grams), list);
 }
 
+/** Grams reported on this spool while the job ran that its booking will take over. @param {any} db @param {number} job @param {number} spool @returns {number} */
+export const reportedForJob = (db, job, spool) => Number(db.prepare(`SELECT COALESCE(SUM(u.grams), 0) AS g FROM spoolman_job_use u, json_each(u.jobs) c
+  WHERE c.value = ? AND u.spool_id = ?`).get(job, spool).g);
+
+/**
+ * Of these rows those that only this booking can settle: on a spool the print does not name, not weighed or corrected since (then the
+ * spool is right already), and every job they may belong to is this one or booked.
+ * @param {any} db
+ * @param {any[]} rows
+ * @param {number[]} named spools of the print
+ * @param {number} job the job being booked, 0 = booked already
+ * @returns {any[]}
+ */
+function strayRows(db, rows, named, job) {
+  const booked = db.prepare('SELECT 1 FROM printer_jobs WHERE id = ? AND print_id IS NOT NULL');
+  return rows.filter((r) => r.grams > NOTHING_G && !named.includes(r.spool_id) && !handAfter(db, r.spool_id, r.usage_id)
+    && JSON.parse(r.jobs).every((id) => id === job || !!booked.get(id)));
+}
+
+/**
+ * Before booking a job: grams the printer reported on spools the print does not name (the printer may have had the wrong spool active).
+ * @param {any} db
+ * @param {number} job
+ * @param {number[]} named spools of the print
+ * @returns {Array<{ spool_id: number, grams: number }>} one line per spool
+ */
+export function strayReports(db, job, named) {
+  const rows = db.prepare('SELECT DISTINCT u.* FROM spoolman_job_use u, json_each(u.jobs) c WHERE c.value = ? ORDER BY u.id').all(job);
+  const sums = new Map();
+  for (const r of strayRows(db, rows, named, job)) sums.set(r.spool_id, round2((sums.get(r.spool_id) || 0) + r.grams));
+  return [...sums].map(([spool_id, grams]) => ({ spool_id, grams }));
+}
+
+/**
+ * The person says the report on these spools was wrong: they get the grams back and the report leaves the usage log. Call inside the
+ * booking's transaction, after the jobs are linked to the print.
+ * @param {any} db
+ * @param {number} printId
+ * @param {unknown} chosen chosen spools as sent
+ */
+export function returnStrayUse(db, printId, chosen) {
+  const spools = Array.isArray(chosen) ? chosen.map(Number) : [];
+  const named = db.prepare('SELECT spool_id FROM print_items WHERE print_id = ?').all(printId).map((i) => i.spool_id);
+  for (const row of strayRows(db, rowsOf(db, printId), named, 0)) {
+    if (spools.includes(row.spool_id)) withSpool(db, row.spool_id, () => takeRow(db, row, row.grams));
+  }
+}
+
 /** Rows that may belong to a job of this print. @param {any} db @param {number} printId @returns {any[]} */
 const rowsOf = (db, printId) => db.prepare(`SELECT DISTINCT u.* FROM spoolman_job_use u, json_each(u.jobs) c
   JOIN printer_jobs j ON j.id = c.value WHERE j.print_id = ? ORDER BY u.id`).all(printId);
 
 /** Weighed, corrected or booked out since that line: the spool already shows it. @param {any} db @param {number} spool @param {number} line */
 const handAfter = (db, spool, line) => !!db.prepare(`SELECT 1 FROM usage_log WHERE spool_id = ? AND id > ?
-  AND source NOT IN ('print', 'print-undo', 'spoolman')`).get(spool, line);
+  AND source NOT IN ('print', 'print-undo', 'spoolman', 'opened')`).get(spool, line);
 
 /** The interface's usage line gives these grams to the print. @param {any} db @param {number} line @param {number} grams */
 function shrinkLine(db, line, grams) {

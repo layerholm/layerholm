@@ -8,10 +8,10 @@ import { spoolHex } from '../inventory/color-names.js';
 import { monoMs } from '../util/clock.js';
 import { amsUnitPairs } from './ams-detection.js';
 import { colorDistanceHex, COLOR_SIMILAR_DISTANCE } from './color-rules.js';
-import { slotLabel } from '../db/slot-place.js';
+import { placeWithPrinter, slotLabel } from '../db/slot-place.js';
 import { mustExist } from '../http/http-error.js';
 import { acceptValue } from '../core/legacy-values.js';
-import { colorName } from './rfid-spools.js';
+import { stockColorNames } from './color-rules.js';
 import { storedMap } from '../core/stored-map.js';
 
 /** How long a slot must be empty (or occupied) according to the printer before the app asks, in ms – short dropouts while swapping do not count. */
@@ -40,6 +40,9 @@ export function createAmsAdopt(deps, shared) {
   const state = { since: new Map(), open: new Map(), answers: storedMap(deps.db, 'ams_answers') };
   return { amsOccupancySync: createAmsOccupancySync(deps, shared, state), ...createAmsQueries(deps, shared, state) };
 }
+
+/** Since when the question about a slot stands (every report writes the question anew). @param {Map<string, any>} open @param {string} key @returns {string} */
+const askedAt = (open, key) => open.get(key)?.at ?? new Date().toISOString();
 
 /**
  * The part that compares the printer's reports with the app's slots and creates questions.
@@ -96,7 +99,7 @@ function createAmsOccupancySync(deps, shared, state) {
     const spool = spoolImCompartment(unit.id, slot);
     if (!spool) { since.delete(`out:${key}`); open.delete(key); answers.delete(`out:${key}`); return; }
     if (answers.get(`out:${key}`) === spool.id) return;
-    if (longEnough(`out:${key}`)) open.set(key, { kind: 'out', unit_id: unit.id, slot, pid, spool_id: spool.id });
+    if (longEnough(`out:${key}`)) open.set(key, { kind: 'out', unit_id: unit.id, slot, pid, spool_id: spool.id, at: askedAt(open, key) });
   }
 
   /**
@@ -122,7 +125,9 @@ function createAmsOccupancySync(deps, shared, state) {
     const sig = `${tray.type}|${tray.color}`;
     if (answers.get(`new:${key}`) === sig) return void since.delete(`other:${key}`);
     forgetRefusal(key);
-    if (longEnough(`new:${key}`)) open.set(key, { kind: 'new', unit_id: unit.id, slot, pid, type: tray.type, name: tray.name, color: tray.color, remain: tray.remain, sig });
+    if (longEnough(`new:${key}`)) {
+      open.set(key, { kind: 'new', unit_id: unit.id, slot, pid, type: tray.type, name: tray.name, color: tray.color, remain: tray.remain, sig, at: askedAt(open, key) });
+    }
   }
 
   /** A spool is in, but the printer knows nothing about it: nothing to take out, nothing to suggest. @param {string} key */
@@ -204,7 +209,8 @@ function createAmsQueries(deps, shared, state) {
   function prepare(key, entry) {
     const unit = getRow('ams_units', entry.unit_id);
     if (!unit) return null;
-    const base = { key, kind: entry.kind, unit_id: unit.id, slot: entry.slot, where: slotLabel(unit.name, unit.slots, entry.slot) };
+    const where = placeWithPrinter(db, unit.id, slotLabel(unit.name, unit.slots, entry.slot));
+    const base = { key, kind: entry.kind, unit_id: unit.id, slot: entry.slot, where, since: entry.at };
     const spool = spoolImCompartment(unit.id, entry.slot);
     if (entry.kind === 'out') {
       if (!spool || spool.id !== entry.spool_id) return null;
@@ -212,7 +218,7 @@ function createAmsQueries(deps, shared, state) {
         remaining_g: effRemaining(spool), prev_location: spool.prev_location || null } };
     }
     if (spool) return null;
-    return { ...base, type: entry.type, name: entry.name, color: entry.color, color_name: colorName(entry.color), remain: entry.remain, candidates: suggestions(entry) };
+    return { ...base, type: entry.type, name: entry.name, color: entry.color, color_name: stockColorNames(db)(entry.color), remain: entry.remain, candidates: suggestions(entry) };
   }
 
   /**

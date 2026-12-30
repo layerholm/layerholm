@@ -111,10 +111,10 @@ async function goodsReceiptScanCode(code) {
 function goodsReceiptIncomingNotice() {
   if (!goodsReceiptDraft.incoming_id) return '';
   const partial = Array.isArray(goodsReceiptDraft.incoming_part);
-  return `<div class="notice info stack" data-css="cursor:default">🚚 ${partial ? 'Teillieferung aus dem Zulauf' : 'Aus dem Zulauf geholt'}<span>${partial
-    ? 'Nur die angekommenen Positionen. Beim Buchen trägt die App sie aus dem Zulauf aus, der Rest wartet weiter.'
-    : 'Beim Buchen trägt die App das Gebuchte aus dem Zulauf aus.'} Kürzt du eine Zeile, bleibt der Rest unterwegs.
-    Noch nicht da? Nutze „🚚 Zurück in den Zulauf“ unten.</span></div>`;
+  return `<div class="notice info stack" data-css="cursor:default">${iconHtml('truck')} ${partial ? 'Teillieferung aus „Unterwegs“' : 'Aus „Unterwegs“ geholt'}<span>${partial
+    ? 'Nur die angekommenen Positionen. Beim Buchen trägt die App sie aus „Unterwegs“ aus, der Rest wartet weiter.'
+    : 'Beim Buchen trägt die App das Gebuchte aus „Unterwegs“ aus.'} Kürzt du eine Zeile, bleibt der Rest unterwegs.
+    Noch nicht da? Nutze „Zurück nach Unterwegs“ unten.</span></div>`;
 }
 /**
  * Skeleton of the "Goods receipt" page (header, lines, total, recent receipts).
@@ -123,7 +123,8 @@ function goodsReceiptIncomingNotice() {
 function goodsReceiptHtml() {
   return `
     <div id="purchase-tabs">${purchaseTabsHtml('goods-receipt')}</div>
-    ${routeOff('order-mail') ? '' : '<div class="btn-row" data-css="margin-bottom:10px"><a class="btn" href="#order-mail">📧 Aus Bestellmail übernehmen</a></div>'}
+    ${routeOff('order-mail') ? '' : '<div class="btn-row" data-css="margin-bottom:10px"><a class="btn" href="#order-mail">' + iconHtml('mail') +
+      ' Aus Bestellmail übernehmen</a></div>'}
     ${goodsReceiptIncomingNotice()}
     <div id="ki-banner"></div>
     ${goodsReceiptAppHeadHtml()}
@@ -137,9 +138,9 @@ function goodsReceiptHtml() {
       <div><div class="small muted" id="sum-info"></div><b id="sum-total"></b></div>
       <div class="btn-row"><button class="btn" id="reset">Leeren</button>
         <button class="btn" id="to-incoming" title="Bestellt, aber noch nicht da">${goodsReceiptDraft.incoming_id
-        ? 'Zurück in den Zulauf' : 'Zulauf'}</button><button class="btn primary" id="book">Buchen</button></div>
+        ? 'Zurück nach Unterwegs' : 'Unterwegs'}</button><button class="btn primary" id="book">Buchen</button></div>
     </div>
-    <div class="section-title"><span>Letzte Eingänge</span></div>
+    <div class="section-title"><span>Zuletzt eingebucht</span></div>
     <div id="purchases"><div class="empty">Lädt …</div></div>`;
 }
 /**
@@ -152,8 +153,11 @@ function goodsReceiptAppHeadHtml() {
         <label class="field">Datum<input type="date" data-h="date" value="${esc(goodsReceiptDraft.date)}"${documentDateAttrs()}></label>
         <label class="field">Shop<input type="text" data-h="shop" list="dl-shop" value="${esc(goodsReceiptDraft.shop)}" autocomplete="off"></label>
         <label class="field">Versand (€)<input type="text" inputmode="decimal" data-h="shipping" value="${esc(goodsReceiptDraft.shipping)}" placeholder="0,00"></label>
-        <label class="check" data-css="align-self:end;padding-bottom:10px"><input type="checkbox" data-h="distribute_shipping"${goodsReceiptDraft.distribute_shipping
-          ? ' checked' : ''}> auf Rollen verteilen</label>
+        <label class="check full"><input type="checkbox" data-h="distribute_shipping"${goodsReceiptDraft.distribute_shipping
+          ? ' checked' : ''}> Versand auf Rollen verteilen</label>
+        <p class="small muted full" id="shipping-share" data-css="margin:0" hidden></p>
+        <label class="field full" id="extra-shipping" hidden>Zusätzlicher Versand für diese Lieferung (€)<input type="text" inputmode="decimal"
+          data-h="extra_shipping" value="${esc(goodsReceiptDraft.extra_shipping || '')}" placeholder="0,00"></label>
         <label class="field">Bestellnummer<input type="text" data-h="order_no" value="${esc(goodsReceiptDraft.order_no || '')}" autocomplete="off"></label>
         <label class="field">Notiz<input type="text" data-h="notes" value="${esc(goodsReceiptDraft.notes)}" placeholder="z. B. Rabattaktion"></label>
       </div>
@@ -178,7 +182,7 @@ function goodsReceiptWire() {
 }
 /** "Goods receipt" page: header (date, shop, shipping), lines, total and recent receipts. @returns {Promise<void>} */
 async function renderGoodsReceipt() {
-  routerSetTitle('Wareneingang');
+  routerSetTitle('Ware einbuchen');
   routerSetTopinfo('');
   // for colour-code suggestions and storage-place occupancy
   if (!state.spools || !state.spools.length) { try { state.spools = await api('GET', 'spools'); } catch { /* without spools: just no suggestions */ } }
@@ -307,7 +311,7 @@ const goodsReceiptIsRefill = (it) => !!it.refill || GOODS_RECEIPT_REFILL_RE.test
 function goodsReceiptLineSpoolFieldsHtml(it, i, f) {
   const isRefill = goodsReceiptIsRefill(it);
   return f('manufacturer', 'Hersteller', 'list="dl-manufacturer"') + f('material', 'Material', 'list="dl-material"') +
-    f('color', 'Farbe', 'list="dl-color"') + f('weight_g', 'Gewicht (g)', 'inputmode="numeric"').replace('</label>', `${formWeightChips(it.weight_g)}</label>`) +
+    f('color', 'Farbe', 'list="dl-color"', true) + f('weight_g', 'Gewicht (g)', 'inputmode="numeric"', true).replace('</label>', `${formWeightChips(it.weight_g)}</label>`) +
     `<div class="field full">Farbcode <span class="muted small">(optional, bekannte Farben übernimmt die App)</span>
           <span class="hexrow"><input type="color" data-hpick="${i}" value="${esc(pickerValue(it.color_hex, it.color))}" aria-label="Farbe wählen">
           <input type="text" data-i="${i}" data-k="color_hex" value="${esc(it.color_hex || '')}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" spellcheck="false"></span>
@@ -316,10 +320,14 @@ function goodsReceiptLineSpoolFieldsHtml(it, i, f) {
     `<label class="check full"><input type="checkbox" data-chk="is_sample" data-i="${i}"${it.is_sample
       ? ' checked' : ''}> Probe <span class="muted small">(zählt nicht zum Bestand, Preis darf 0 sein)</span></label>` +
     `<label class="check full"><input type="checkbox" data-chk="refill" data-i="${i}"${isRefill
-      ? ' checked' : ''}> ♻ Refill <span class="muted small">(ohne eigene Spule, kommt auf eine Mehrweg-Spule)</span></label>` +
+      ? ' checked' : ''}> ${iconHtml('reuse')} Refill <span class="muted small">(ohne eigene Spule, kommt auf eine Mehrweg-Spule)</span></label>` +
     (feat('sealed') ? `<label class="check full"><input type="checkbox" data-chk="sealed" data-i="${i}"${it.sealed === false
-      ? '' : ' checked'}> 🔒 eingeschweißt <span class="muted small">(noch in der Folie: keine Trocknen-Hinweise, bis du sie auspackst)</span></label>` : '');
+      ? '' : ' checked'}> ${iconHtml('lock')} eingeschweißt <span class="muted small">(noch in der Folie: keine Trocknen-Hinweise, bis du sie auspackst)</span></label>` : '') +
+    goodsReceiptKindHtml(it, i);
 }
+/** Own kind of a filament line, only while there is one. @param {AppReceiptLine} it @param {number} i @returns {string} HTML */
+const goodsReceiptKindHtml = (it, i) => (ownKindsOn()
+  ? `<label class="field full">Eigene Art<select data-i="${i}" data-k="custom_kind">${ownKindsOptionsHtml(it.custom_kind, 'keine Art')}</select></label>` : '');
 /**
  * Fields of a hotend item.
  * @param {AppReceiptLine} it
@@ -345,12 +353,12 @@ function goodsReceiptLineExpenseFieldsHtml(it, i, f) {
     f('category', 'Kategorie', 'list="dl-category"', true);
 }
 const GOODS_RECEIPT_LINE_FIELDS_OF_KIND = { spool: goodsReceiptLineSpoolFieldsHtml, expense: goodsReceiptLineExpenseFieldsHtml };
-/** "2 × = 9.98 € · 4.99 € each", empty without a price @param {AppReceiptLine} it @returns {string} */
+/** "2 pieces = 9.98 € · 4.99 € each", empty without a price @param {AppReceiptLine} it @returns {string} */
 function goodsReceiptLineSumText(it) {
   const qty = goodsReceiptLineQty(it);
   const tot = goodsReceiptLineTotal(it);
-  if (!tot) return ''; // no price yet: „1 × = 0,00 €“ says nothing
-  return `${qty} × = ${fmtEur(tot)}${qty > 1 ? ` · ${fmtEur(tot / qty)} pro Stück` : ''}`;
+  if (!tot) return ''; // no price yet: a sum of 0,00 € says nothing
+  return `${qty} Stück = ${fmtEur(tot)}${qty > 1 ? ` · ${fmtEur(tot / qty)} pro Stück` : ''}`;
 }
 /**
  * Header of a line: number and kind (from the mail as a selection to switch it).
@@ -377,13 +385,13 @@ function goodsReceiptLineAiHtml(it) {
 /**
  * Place options of a line: quantity, sample and what the other lines of this receipt already occupy.
  * @param {AppReceiptLine} it
- * @returns {{ probe: boolean, quantity: number, occupied: Object<string, number> }}
+ * @returns {{ probe: boolean, quantity: number, occupied: Object<string, number>, kind: number }}
  */
 function goodsReceiptLocationOpts(it) {
   /** @type {Object<string, number>} */
   const occupied = {};
   for (const x of goodsReceiptDraft.items) if (x !== it && x.kind === 'spool' && x.location) occupied[x.location] = (occupied[x.location] || 0) + goodsReceiptLineQty(x);
-  return { probe: !!it.is_sample, quantity: goodsReceiptLineQty(it), occupied };
+  return { probe: !!it.is_sample, quantity: goodsReceiptLineQty(it), occupied, kind: Number(it.custom_kind) || 0 };
 }
 /**
  * "Suitable place" tiles of a spool line (with quantity and what other lines already occupy).
@@ -480,7 +488,8 @@ function goodsReceiptLocationPreselect(it) {
  */
 function goodsReceiptLineLocationHtml(it, i) {
   const place = goodsReceiptLocationPreselect(it);
-  return `<label class="field full">Lagerort<select data-i="${i}" data-k="location" data-place-target="e${i}">${locationOptions(place)}</select></label>${
+  const select = `<select data-i="${i}" data-k="location" data-place-target="e${i}">${locationOptions(place)}</select>`;
+  return `<label class="field full">Lagerort${locPickWrap(select)}</label>${
     it.kind === 'spool' ? goodsReceiptLocationSuggestionHtml(it, i, place) : ''}<div class="full" data-locwarn="${i}">${goodsReceiptLocationWarnHtml(it, i)}</div>`;
 }
 /**
@@ -627,6 +636,16 @@ function goodsReceiptWireLineColorLists(box) {
   goodsReceiptDraft.items.forEach((_, i) => goodsReceiptFillLineColorList(box, i));
   $$('input[data-k="manufacturer"], input[data-k="material"]', box).forEach((el) => el.addEventListener('change', () => goodsReceiptFillLineColorList(box, Number(el.dataset.i))));
 }
+/** Take one field of a line into the draft. @param {HTMLInputElement} el field with data-k and data-i @returns {void} */
+function goodsReceiptTakeField(el) {
+  const i = Number(el.dataset.i);
+  const it = goodsReceiptDraft.items[i];
+  it[el.dataset.k] = el.value;
+  // estimated field touched = confirmed; the app remembers it for the next mail
+  if (it.ki && el.classList.contains('ki-guess')) { el.classList.remove('ki-guess'); (it.ki.ok ||= []).push(el.dataset.k); }
+  goodsReceiptSaveDraft(); goodsReceiptUpdateLineSum(i); goodsReceiptUpdateSum();
+  if (el.dataset.k === 'custom_kind') goodsReceiptDrawLines(); // the place suggestion follows the kind
+}
 /**
  * Take inputs, checkboxes, kind selection and price switches of the lines into draft.
  * @param {HTMLElement} box box #lines
@@ -643,14 +662,8 @@ function goodsReceiptWireLineInputs(box) {
     goodsReceiptDraft.items[i] = goodsReceiptConvertLine(goodsReceiptDraft.items[i], /** @type {AppReceiptLine['kind']} choice spool/hotend/expense */ (s.value));
     goodsReceiptSaveDraft(); goodsReceiptDrawLines();
   }));
-  /** @type {HTMLInputElement[]} */ ($$('input[data-k], select[data-k]', box)).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
-    const i = Number(el.dataset.i);
-    const it = goodsReceiptDraft.items[i];
-    it[el.dataset.k] = el.value;
-    // estimated field touched = confirmed; the app remembers it for the next mail
-    if (it.ki && el.classList.contains('ki-guess')) { el.classList.remove('ki-guess'); (it.ki.ok ||= []).push(el.dataset.k); }
-    goodsReceiptSaveDraft(); goodsReceiptUpdateLineSum(i); goodsReceiptUpdateSum();
-  }));
+  /** @type {HTMLInputElement[]} */ ($$('input[data-k], select[data-k]', box)).forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input',
+    () => goodsReceiptTakeField(el)));
   $$('[data-mode]', box).forEach((b) => b.addEventListener('click', () => {
     goodsReceiptDraft.items[Number(b.dataset.i)].price_mode = /** @type {'unit'|'total'} */ (b.dataset.mode);
     goodsReceiptSaveDraft();
@@ -728,15 +741,36 @@ function goodsReceiptUpdateLineSum(i) {
   el.textContent = goodsReceiptLineSumText(goodsReceiptDraft.items[i]);
 }
 
+/**
+ * Shipping this receipt books. For a part delivery from "incoming": only its share, the extra field and a hint what stays on the way.
+ * @returns {number} Euro
+ */
+function goodsReceiptShowShipping() {
+  const d = inflowDeliveryShipping(goodsReceiptDraft), field = $('#extra-shipping'), hint = $('#shipping-share');
+  if (field) field.hidden = !d?.part;
+  if (hint) {
+    hint.hidden = !d?.left;
+    hint.textContent = d?.left ? `Diese Lieferung bekommt ${fmtEur(d.paid)} vom Versand. ${fmtEur(d.left)} bleiben unterwegs.` : '';
+  }
+  if (!d) return parseMoney(goodsReceiptDraft.shipping);
+  return d.paid + (d.part ? parseMoney(goodsReceiptDraft.extra_shipping || '') : 0);
+}
+/** What "Book" sends: the draft; the extra shipping only where its field shows. @returns {object} */
+function goodsReceiptBookBody() {
+  const draft = goodsReceiptDraft, extra = inflowDeliveryShipping(draft)?.part ? draft.extra_shipping : undefined;
+  // don't send waiting further orders along
+  return { ...draft, extra_shipping: extra, ...(draft.ki && { ki: { ...draft.ki, next: undefined } }) };
+}
 /** Refresh the grand total and counters at the bottom of the goods receipt. @returns {void} */
 function goodsReceiptUpdateSum() {
   const countOf = (kind) => goodsReceiptDraft.items.filter((i) => i.kind === kind).reduce((s, i) => s + goodsReceiptLineQty(i), 0);
   const sp = countOf('spool');
   const he = countOf('hotend');
   const ex = goodsReceiptDraft.items.filter((i) => i.kind === 'expense').length;
-  const total = goodsReceiptDraft.items.reduce((s, i) => s + goodsReceiptLineTotal(i), 0) + parseMoney(goodsReceiptDraft.shipping);
+  const shipping = goodsReceiptShowShipping();
+  const total = goodsReceiptDraft.items.reduce((s, i) => s + goodsReceiptLineTotal(i), 0) + shipping;
   $('#sum-info').textContent = [sp ? `${sp} ${plural(sp, 'Rolle', 'Rollen')}` : '', he ? `${he} ${plural(he, 'Hotend', 'Hotends')}` : '',
-    ex ? `${ex} Zubehör` : '', parseMoney(goodsReceiptDraft.shipping) ? 'inkl. Versand' : ''].filter(
+    ex ? `${ex} Zubehör` : '', shipping ? 'inkl. Versand' : ''].filter(
     Boolean).join(' · ') || 'Nichts eingetragen';
   $('#sum-total').textContent = fmtEur(total);
   goodsReceiptDrawAiBanner();
@@ -780,7 +814,7 @@ async function goodsReceiptDeliveryGone(e) {
   if (e.status !== 409 || !goodsReceiptDraft.incoming_id) return false;
   const id = goodsReceiptDraft.incoming_id;
   if ((await api('GET', 'incoming')).some((x) => x.id === id || x.draft?.former_ids?.includes(id))) return false;
-  if (!confirm(`${e.message}\n\nListe „Im Zulauf“ neu laden?`)) return false;
+  if (!confirm(`${e.message}\n\nListe „Unterwegs“ neu laden?`)) return false;
   goodsReceiptDraft = inflowEmptyDraft();
   goodsReceiptSaveDraft();
   location.hash = '#inflow';
@@ -803,10 +837,8 @@ async function goodsReceiptBookDraft() {
   if (!goodsReceiptOpenPricesOk()) return;
   await withBusy(buttonEl('#book'), async () => {
     await locCatchUp(goodsReceiptDraft.items, goodsReceiptDraft.places);
-    // don't send waiting further orders along
-    const body = goodsReceiptDraft.ki ? { ...goodsReceiptDraft, ki: { ...goodsReceiptDraft.ki, next: undefined } } : goodsReceiptDraft;
     let r;
-    try { r = await apiBookOnce('POST', 'receipt', body); } catch (e) {
+    try { r = await apiBookOnce('POST', 'receipt', goodsReceiptBookBody()); } catch (e) {
       if (await goodsReceiptDeliveryGone(e)) return;
       throw e;
     }
@@ -853,7 +885,7 @@ function goodsReceiptPurchaseRowHtml(p) {
               ? `Nr. ${p.order_no}` : '', p.notes].filter(Boolean).map(esc).join(' · ')}</div>
         </span>
         <span class="price">${fmtPaid(p.total)}</span>
-        <button class="icon-btn" data-tozl="${p.id}" aria-label="Zurück in den Zulauf" title="Noch nicht da: zurück in den Zulauf">🚚</button>
+        <button class="icon-btn" data-tozl="${p.id}" aria-label="Zurück nach Unterwegs" title="Noch nicht da: zurück nach Unterwegs">${iconHtml('truck')}</button>
         <button class="icon-btn" data-receipt-cancel="${p.id}" aria-label="Eingang stornieren" title="Eingang stornieren">${ICON.trash}</button>
       </div>`;
 }

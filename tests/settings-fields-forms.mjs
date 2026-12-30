@@ -101,11 +101,18 @@ function stockForms() {
       shop_lead_days: 'Testladen: 4' },
       /** What the server holds under the names of the form. */
       server: (get) => get('settings') },
+    // the same setting as in the costs form, saved first: the costs form overwrites it, so only the save itself counts here
+    { form: '#price-form', values: { power_price: '0,43' }, transient: ['power_price'],
+      /** What the server holds under the names of the form. */
+      server: async (get) => same(await get('settings'), ['power_price']) },
     { form: '#set-form', values: { power_price: '0,41', consumables_default_per_h: '0,22', consumables_min_hours: '66', failure_markup_pct: '8',
       default_margin_pct: '35', quote_hourly_rate: '27,5', quote_vat_pct: '7', hygroscopic: 'PETG, PA', drying_weeks: '6', ams_hum_max: '47', shelf_days: '33',
       hot_dry_materials: 'ABS, PC' },
       /** What the server holds under the names of the form. */
       server: async (get) => same(await get('settings'), COSTS) },
+    { form: '#tariff-form', values: { power_price_mode: 'time', ha_price_entity: 'sensor.electricity_price' },
+      /** What the server holds under the names of the form. */
+      server: async (get) => same(await get('settings'), ['power_price_mode', 'ha_price_entity']) },
   ];
 }
 

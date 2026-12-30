@@ -13,7 +13,7 @@ async function refusal(offSec, status = 401) {
 }
 
 test('401 and clocks apart: the message says so', async () => {
-  assert.match(await refusal(600), /Uhren von App und Pforte weichen um etwa 10 Minuten ab/);
+  assert.match(await refusal(600), /Uhren von App und Gast-Zugang weichen um etwa 10 Minuten ab/);
   assert.match(await refusal(-3 * 3600), /3 Stunden/);
   assert.doesNotMatch(await refusal(5), /Uhr/);
   assert.doesNotMatch(await refusal(600, 403), /Uhr/);

@@ -84,10 +84,10 @@ test('internal port of the gateway changed: the default GATEWAY_URL follows, an 
   fs.appendFileSync(gwEnv, 'GATEWAY_SYNC_PORT=4101\n');
   run(u, 'gateway_setup');
   assert.match(read(u.env), /^GATEWAY_URL=http:\/\/127\.0\.0\.1:4101$/m);
-  fs.writeFileSync(gwEnv, read(gwEnv).replace('4101', '4200'));
+  fs.writeFileSync(gwEnv, read(gwEnv).replace('SYNC_PORT=4101', 'SYNC_PORT=4200'));
   const r = run(u, 'gateway_setup');
   assert.match(read(u.env), /^GATEWAY_URL=http:\/\/127\.0\.0\.1:4101$/m);
-  assert.match(r.stdout, /WARNUNG: GATEWAY_URL ist http:\/\/127\.0\.0\.1:4101, die Pforte hört für die App auf Port 4200/);
+  assert.match(r.stdout, /WARNUNG: GATEWAY_URL ist http:\/\/127\.0\.0\.1:4101, der Gast-Zugang hört für die App auf Port 4200/);
 });
 
 test('NO_GATEWAY=1 after a move: self test list, service file and key path still follow', SKIP, () => {
@@ -124,7 +124,8 @@ function shareStep(o) {
   fs.writeFileSync(u.env, `SMB_PASSWORD=x\n${(o.settings ?? '').replaceAll('{w}', w)}`);
   const samba = part('# ---- Samba check and removal', '# ---- End Samba check');
   const invoke = `PRINT_DIR="$DATA_DIR/printfiles"; OLD_PRINT_DIR=""; SFX_PRINTFILES=.bak; DATA_DIR_BEFORE='${w}/mnt/old'
-NO_SAMBA=${o.noSamba ? 1 : 0}; NO_CLAMAV=1; WITH_CLAMD=0; CADDYFILE="$ROOT_DIR/none"; smbpasswd() { :; }; smbd() { :; }; smbclient() { :; }; apt-get() { :; }
+NO_SAMBA=${o.noSamba ? 1 : 0}; NO_CLAMAV=1; WITH_CLAMD=0; CADDYFILE="$ROOT_DIR/none"
+smbpasswd() { [ "$1" != -s ] || cat >/dev/null; }; smbd() { :; }; smbclient() { :; }; apt-get() { :; }
 hostname() { echo host; }; ss() { :; }; gateway_setup() { :; }
 ${samba}
 SMB_CONF='${smb}'
@@ -255,4 +256,16 @@ test('self test: a listed folder that cannot be checked is never "ok"', () => {
   assert.equal(r.result, 'unknown');
   assert.match(r.reason, /nicht geprüft.*\/gone/);
   assert.equal(checkSeparation(['/blocked'], { fs: fsStub(['/blocked']), isRoot: false }).result, 'ok');
+});
+
+// source guard: "grep -q" stops at the first hit; the writer before it then ends with 141 and pipefail turns the hit into "nothing found"
+test('scripts with pipefail: no "grep -q" behind a pipe', () => {
+  const dir = new URL('../../layerholm/', import.meta.url);
+  const scripts = ['install.sh', 'https-setup.sh', 'gateway/gateway-https.sh', 'helper/update-helper.sh'];
+  for (const name of scripts) {
+    const text = fs.readFileSync(new URL(name, dir), 'utf8');
+    assert.match(text, /^set -euo pipefail/m, `control: ${name}`);
+    const hits = text.split('\n').filter((l) => !/^\s*#/.test(l) && /[^|]\|\s*grep\s+(-\S+\s+)*-[a-zA-Z]*q/.test(l));
+    assert.deepEqual(hits, [], name);
+  }
 });

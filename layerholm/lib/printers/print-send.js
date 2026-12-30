@@ -7,8 +7,8 @@
 // The addresses come from the printer setting (same as for the live connection).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { baseUrl, readWithLimit } from './adapters/common.js';
-import { PRINTER_TYPES, PRINTER_UNREACHABLE_HINT, printerType, suffixFits, sendTypesText } from './printer-types.js';
+import { baseUrl, netError, readWithLimit } from './adapters/common.js';
+import { PRINTER_TYPES, printerType, suffixFits, sendTypesText } from './printer-types.js';
 import { cutText } from '../../shared/cut-text.js';
 
 /**
@@ -49,20 +49,6 @@ function digest(challenge, { user, pass, method, uri }) {
     + `${qop ? `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"` : ''}`
     + `${params.algorithm ? `, algorithm=${params.algorithm}` : ''}`;
 }
-/**
- * Network error as an understandable text (without credentials).
- * @param {any} e error from fetch
- * @param {string} url requested address
- * @returns {string} message with host name
- */
-const netText = (e, url) => {
-  const host = (() => { try { return new URL(url).host; } catch { return url; } })();
-  const code = (e && e.cause && e.cause.code) || e.code || '';
-  if (e.name === 'TimeoutError') return `${host} antwortet nicht`;
-  if (code === 'ECONNREFUSED') return `${host} lehnt die Verbindung ab (Drucker aus oder falscher Port?)`;
-  if (code === 'EHOSTUNREACH' || code === 'ENOTFOUND') return `${host} nicht erreichbar. ${PRINTER_UNREACHABLE_HINT}`;
-  return `${host}: ${(e.cause && e.cause.message) || e.message}`;
-};
 const SEND_TIMEOUT_MS = 300000;      // large files take a while over Wi-Fi
 /** Wait time for the empty request that only fetches the Digest challenge (ms) */
 const DIGEST_PROBE_TIMEOUT_MS = 10000;
@@ -139,7 +125,7 @@ export async function send(url, { method, headers = {}, body, auth, timeout = SE
   try {
     if (auth && auth.user) r = await sendWithDigest(url, method, auth, go);
     else r = await go(auth && auth.apiKey ? { 'X-Api-Key': auth.apiKey } : {});
-  } catch (e) { throw new Error(netText(e, url)); }
+  } catch (e) { throw netError(e, url); }
   if (r.status === 401 || r.status === 403) {
     await discardBody(r);
     throw new Error(auth && auth.user ? 'Anmeldung abgelehnt (Benutzer/Passwort prüfen)' : 'Zugriff verweigert (API-Key prüfen)');

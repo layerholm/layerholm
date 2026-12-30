@@ -127,7 +127,7 @@ function nfcModal(title, body) {
 async function nfcScanDialog() {
   if (!nfcAvailable()) { formOpenModal({ title: 'NFC', body: `<p data-css="margin-top:0">${esc(nfcHint())}</p>`, submitLabel: 'OK', cancelLabel: 'Schließen',
     onSubmit() {} }); return; }
-  const m = nfcModal('NFC lesen', '<div class="empty" data-css="padding:24px 0">📶 Handy an den Aufkleber halten …</div>');
+  const m = nfcModal('NFC lesen', '<div class="empty" data-css="padding:24px 0">' + iconHtml('nfc') + ' Handy an den Aufkleber halten …</div>');
   try {
     const tag = await nfcReadOnce(NFC_READ_TIMEOUT_MS, m.signal);
     const r = await api('POST', 'nfc/resolve', { uid: tag.uid, url: tag.url });
@@ -228,7 +228,7 @@ async function nfcWriteOpenPrintTag(s) {
   const d = await api('GET', `spooltag/encode?id=${s.id}`);
   const bin = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0));
   const m = nfcModal('OpenPrintTag schreiben',
-    `<div class="empty" data-css="padding:24px 0">📶 Handy an den Chip halten …</div><p class="small muted">Überschreibt alles auf dem Chip. Gedacht für
+    `<div class="empty" data-css="padding:24px 0">${iconHtml('nfc')} Handy an den Chip halten …</div><p class="small muted">Überschreibt alles auf dem Chip. Gedacht für
       OpenPrintTag-Chips (NFC-V); NTAG-Aufkleber gehen auch, dann lesen sie aber nur Apps mit OpenPrintTag.</p>`);
   try {
     await new NDEFReader().write({ records: [{ recordType: 'mime', mediaType: d.mime, data: bin }] }, { overwrite: true, signal: m.signal });
@@ -244,7 +244,7 @@ async function nfcWriteOpenSpool(s) {
   if (!nfcAvailable()) { toast(nfcHint()); return; }
   const d = await api('GET', `spooltag/encode?id=${s.id}&format=openspool`);
   const m = nfcModal('OpenSpool schreiben',
-    `<div class="empty" data-css="padding:24px 0">📶 Handy an den Chip halten …</div><p class="small muted">Überschreibt alles auf dem Chip. Inhalt:
+    `<div class="empty" data-css="padding:24px 0">${iconHtml('nfc')} Handy an den Chip halten …</div><p class="small muted">Überschreibt alles auf dem Chip. Inhalt:
       <code>${esc(d.text)}</code>. Leser und Firmware mit OpenSpool-Unterstützung stellen das Fach damit selbst ein.</p>`);
   try {
     await new NDEFReader().write({ records: [{ recordType: 'mime', mediaType: d.mime, data: new TextEncoder().encode(d.text) }] }, { overwrite: true, signal: m.signal });
@@ -270,10 +270,9 @@ function nfcAssignDialog(tag) {
   });
   /** Redraw the hit list for the search text and wire the assign buttons. @returns {void} */
   const draw = () => {
-    const query = inputValue('#nfa-q').trim().toLowerCase();
-    const matches = (s) => !query || query.split(/\s+/).every((word) => stockSpoolTitle(s).toLowerCase().includes(word));
+    const query = inputValue('#nfa-q').trim();
     const none = `<div class="empty">${query ? 'Keine Rolle passt zur Suche.' : 'Keine Rolle'}</div>`;
-    $('#nfa-list').innerHTML = cands.filter(matches).slice(0, NFC_ASSIGN_MAX_HITS).map(nfcAssignItemHtml).join('') || none;
+    $('#nfa-list').innerHTML = cands.filter((s) => spoolPickHit(s, query)).slice(0, NFC_ASSIGN_MAX_HITS).map(nfcAssignItemHtml).join('') || none;
     $$('#nfa-list [data-nfa]').forEach((b) => b.addEventListener('click', lockedClick(async () => {
       const close = formOwnWindow();
       try { await api('POST', 'nfc/tags', { uid: tag.uid, kind: 'spool', ref: b.dataset.nfa }); close(); toast('Chip zugeordnet'); } catch (e) { fail(e); }
@@ -290,7 +289,7 @@ function nfcAssignDialog(tag) {
  */
 async function nfcWriteDialog(url, what) {
   if (!nfcAvailable()) return false;
-  const m = nfcModal('NFC beschreiben', `<div class="empty" data-css="padding:24px 0">📶 Handy an den Aufkleber ${esc(what || '')} halten …</div>`);
+  const m = nfcModal('NFC beschreiben', `<div class="empty" data-css="padding:24px 0">${iconHtml('nfc')} Handy an den Aufkleber ${esc(what || '')} halten …</div>`);
   try {
     await nfcWriteUrl(url, m.signal);
     m.done();
@@ -307,7 +306,7 @@ async function nfcWriteDialog(url, what) {
 function nfcSettingsHtml() {
   return (`<p class="muted small" data-css="margin-top:0">Auf deine Aufkleber (NTAG213/215, 25 mm) kommt derselbe Link wie im QR-Code. Antippen mit dem Handy öffnet dann `
     + `Deckel bzw. Fach. Das geht auf Android und iPhone ohne App. Die gedruckten Deckel und Fach-Clips haben dafür eine Aussparung auf der Rückseite.</p>
-    <div class="btn-row"><button type="button" class="btn" id="nfc-read">📶 Chip lesen</button></div>
+    <div class="btn-row"><button type="button" class="btn" id="nfc-read">${iconHtml('nfc')} Chip lesen</button></div>
     <div class="section-title"><span>Aufkleber beschreiben</span></div>
     <div class="form-grid">
       <label class="field">Für<select id="nfw-kind"><option value="R">Deckel-Nummer</option><option value="F">Fach-Code</option><option value="T">Sorte (Farbmuster, Nummer `
@@ -317,7 +316,7 @@ function nfcSettingsHtml() {
     </div>
     <div class="info-box small" data-css="display:flex;gap:8px;align-items:center;margin-top:8px"><code class="grow" id="nfw-url" data-css="word-break:break-all">–</code><but`
       + `ton type="button" class="btn sm" id="nfw-copy">Kopieren</button>${nfcAvailable()
-        ? '<button type="button" class="btn sm primary" id="nfw-write">📶 Auf Aufkleber schreiben</button>' : ''}</div>
+        ? '<button type="button" class="btn sm primary" id="nfw-write">' + iconHtml('nfc') + ' Auf Aufkleber schreiben</button>' : ''}</div>
     <p class="muted small" data-css="margin:6px 0 0">Ohne NFC in der App: Link kopieren, in „NFC Tools“ → Schreiben → URL einfügen. Nicht sperren („Lock“), sonst lässt er `
       + `sich nie mehr ändern.</p>
     <p class="muted small" data-css="margin:8px 0 0">${nfcAvailable() ? 'Dieses Gerät kann NFC direkt in der App lesen und beschreiben.' : esc(nfcHint())}</p>
@@ -326,7 +325,7 @@ function nfcSettingsHtml() {
     <p class="muted small" data-css="margin:6px 0 0">Hier stehen Chips ohne Link, z. B. der Bambu-Chip in der Rolle, die du einmal zugeordnet hast. Aufkleber mit Link `
       + `brauchen keinen Eintrag.</p>`);
 }
-const NFC_TAG_KIND_LABELS = { spool: 'Rolle', cap: 'Deckel', loc: 'Fach', sort: 'Sorte', print: 'Druck', part: 'Kleinteil' };
+const NFC_TAG_KIND_LABELS = { spool: 'Rolle', cap: 'Deckel', loc: 'Fach', sort: 'Sorte', print: 'Druck', part: 'Kleinteil', printer: 'Drucker' };
 /**
  * One row of the assigned chips with a delete button.
  * @param {NfcTagEntry} t

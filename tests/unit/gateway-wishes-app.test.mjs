@@ -199,7 +199,7 @@ test('Korrektur der Werkstatt: eine Nachricht des Gasts danach überschreibt sie
 });
 
 /** Error of the gateway with status. @param {number} status @returns {Error} */
-const gatewayError = (status) => Object.assign(new Error(`Pforte antwortet mit ${status}`), { status });
+const gatewayError = (status) => Object.assign(new Error(`Gast-Zugang antwortet mit ${status}`), { status });
 /** Number of wishes in the app. @param {any} db @returns {number} */
 const numberWishes = (db) => db.prepare('SELECT COUNT(*) AS n FROM wishes').get().n;
 /** Row of the sync for REF. */

@@ -12,7 +12,7 @@ import { zonedNow } from '../util/local-time.js';
 import { colorsVersion } from './gateway-wish-send.js';
 import { purposeOut } from '../inventory/material-help.js';
 
-const OLD_GATEWAY = 'Die Gast-Pforte ist zu alt für diese Funktion, bitte aktualisieren.';
+const OLD_GATEWAY = 'Der Gast-Zugang ist zu alt für diese Funktion, bitte aktualisieren.';
 const OFF_TEXT = 'Druckwünsche für Gäste sind unter Einstellungen › Funktionen ausgeschaltet';
 const REQUEST_ID_FORM = /^[0-9a-f]{8,32}$/;
 const REQUEST_ID_BYTES = 8;
@@ -31,7 +31,7 @@ const resultOf = (answer) => answer?.['result'];
  * @returns {string}
  */
 function reasonOf(e) {
-  return String(e instanceof Error ? e.message : e).replace(/^Pforte antwortet mit \d+:?\s*/, '');
+  return String(e instanceof Error ? e.message : e).replace(/^Gast-Zugang antwortet mit \d+:?\s*/, '');
 }
 
 /**
@@ -72,7 +72,7 @@ function refusal(state) {
 export function createWishForGuest({ db, HttpError, log, featOn, list, emergency, needGateway, fetchWish }) {
   /** Switch and print wishes on? */
   const gate = () => {
-    if (!featOn('guest_gateway')) throw new HttpError(404, 'Die Gast-Pforte ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
     if (!featOn('guest_gateway_wish_for')) throw new HttpError(404, OFF_TEXT);
     if (!featOn('wishes')) throw new HttpError(404, 'Druckwünsche sind unter Einstellungen › Funktionen ausgeschaltet');
   };
@@ -90,10 +90,11 @@ export function createWishForGuest({ db, HttpError, log, featOn, list, emergency
     if (isOldGateway(e)) return new HttpError(HTTP.conflict, OLD_GATEWAY);
     const status = Number(/** @type {any} */ (e)?.status);
     if (status === HTTP_TOO_MANY) {
-      return new HttpError(HTTP_TOO_MANY, 'Für diesen Gast gibt es schon viele Wünsche: Die Pforte erlaubt 10 neue in 24 Stunden und 30 offene. Versuche es später noch einmal');
+      return new HttpError(HTTP_TOO_MANY, 'Für diesen Gast gibt es schon viele Wünsche: Der Gast-Zugang erlaubt 10 neue in 24 Stunden und 30 offene. ' +
+        'Versuche es später noch einmal');
     }
     if ([HTTP.bad, HTTP.conflict, HTTP.tooLarge, HTTP.unavailable].includes(status)) return new HttpError(status, reasonOf(e));
-    return new HttpError(HTTP.badGateway, `Die Pforte hat den Wunsch nicht angenommen: ${reasonOf(e)}`);
+    return new HttpError(HTTP.badGateway, `Der Gast-Zugang hat den Wunsch nicht angenommen: ${reasonOf(e)}`);
   };
   /** Validate the dialog input (same rules as for the admin's wish) and convert it to the gateway form. */
   const fieldsOf = (/** @type {Record<string, any>} */ body) => {
@@ -119,17 +120,17 @@ export function createWishForGuest({ db, HttpError, log, featOn, list, emergency
     const photo = wishPhoto(body, HttpError);
     if (!photo) return null;
     if (!featOn('guest_gateway_photos')) {
-      throw new HttpError(HTTP.conflict, 'Fotos für Gäste sind ausgeschaltet (Einstellungen › Funktionen › Gast-Pforte: Fotos der Gäste). '
+      throw new HttpError(HTTP.conflict, 'Fotos für Gäste sind ausgeschaltet (Einstellungen › Funktionen › Gast-Zugang: Fotos der Gäste). '
         + 'Lass das Foto weg oder schalte die Funktion ein');
     }
     const { client } = p['connection'];
     const r = await client.wishImage(id, photo.buf);
-    if (!r || !r.image || typeof r.image.id !== 'string') throw new Error('Antwort der Pforte ungültig (Foto)');
+    if (!r || !r.image || typeof r.image.id !== 'string') throw new Error('Antwort des Gast-Zugangs ungültig (Foto)');
     return String(r.image.id);
   };
   /** Fetch the wish without an error here undoing the entry: it is in the gateway and arrives at the next pickup. */
   const adoptSoft = async (/** @type {string} */ ref, /** @type {number} */ id) => {
-    try { if (fetchWish) await fetchWish(ref, id); } catch (e) { log(`Gast-Pforte: Wunsch ${ref} ist angelegt, die App holt ihn später (${reasonOf(e)})`); }
+    try { if (fetchWish) await fetchWish(ref, id); } catch (e) { log(`Gast-Zugang: Wunsch ${ref} ist angelegt, die App holt ihn später (${reasonOf(e)})`); }
   };
   /** Is it a route of this function? */
   const matches = (/** @type {string} */ what, /** @type {string|undefined} */ a, /** @type {string|undefined} */ sub, /** @type {string} */ m) =>
@@ -163,8 +164,8 @@ export function createWishForGuest({ db, HttpError, log, featOn, list, emergency
         const r = await commands.wishForGuest({ extId: id, requestId: form, createdBy: who, imageIds: imageId ? [imageId] : [], ...fields });
         ref = String(resultOf(r)?.ref ?? '');
       } catch (e) { throw fail(e); }
-      if (!/^[a-z2-7]{12}$/.test(ref)) throw new HttpError(HTTP.badGateway, 'Antwort der Pforte ungültig (Nummer des Wunschs)');
-      log(`Gast-Pforte: Wunsch ${ref} für Gast ${id} eingetragen${who ? ` durch ${who}` : ''}`);
+      if (!/^[a-z2-7]{12}$/.test(ref)) throw new HttpError(HTTP.badGateway, 'Antwort des Gast-Zugangs ungültig (Nummer des Wunschs)');
+      log(`Gast-Zugang: Wunsch ${ref} für Gast ${id} eingetragen${who ? ` durch ${who}` : ''}`);
       await adoptSoft(ref, id);
       // the app keeps the mark, so that a rebuild of the gateway can put it back (the import sets it too, when the gateway tells it)
       db.prepare('UPDATE wishes SET entered_by_workshop = 1 WHERE gateway_ref = ?').run(ref);

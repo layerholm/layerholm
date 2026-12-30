@@ -10,7 +10,7 @@
 //   3. only at `voll`: camera photos older than 180 days, then older nightly backups (the 3 newest stay)
 import { monoMs } from '../util/clock.js';
 import fs from 'node:fs';
-import { errorText } from '../util/util.js';
+import { errorText, yieldToEventLoop } from '../util/util.js';
 import path from 'node:path';
 import { NIGHT_RE, MEDIA_RE, EARLIER_RE, IN_USE } from '../core/package-info.js';
 import { BEFORE_PLAIN_RE } from '../core/package-names.js';
@@ -85,9 +85,6 @@ const PRINT_PHOTO_PREFIXES = ['print-', ...JSON.parse(fs.readFileSync(new URL('.
 const STORAGE_DEFAULTS = { storage_min_free_mb: 300, storage_warn_free_mb: 1000, storage_archive_max_mb: 2000 };
 // when walking large folders, let other requests go ahead after this many files (setImmediate)
 const YIELD_EVERY_FILES = 200;
-
-/** Briefly give other requests precedence. @returns {Promise<void>} */
-const yieldToEventLoop = () => new Promise((resolve) => setImmediate(resolve));
 
 /** @typedef {{ path: string, name: string, size: number, mtime: number }} StorageFile  File with size and modification time (ms) */
 

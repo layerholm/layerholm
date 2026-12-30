@@ -88,7 +88,7 @@ function create(root, p) {
 test('nachgebauter Ordner: tiefe Dateien kopiert, gesperrte nicht; VERSION darf fehlen, server.js nicht', () => {
   const tmp = tempDir('package-content-');
   try {
-    for (const f of [...APP_FILES.filter((d) => d !== 'VERSION'), 'INSTALLATION.md', 'lib/a/b.js', 'lib/a/secret.sqlite', 'public/x.html',
+    for (const f of [...APP_FILES.filter((d) => d !== 'VERSION'), 'INSTALLATION.md', 'OPERATION.md', 'LEGACY-NAMES.md', 'lib/a/b.js', 'lib/a/secret.sqlite', 'public/x.html',
       'ai/bridge.py', 'shared/signature.js', 'legacy/aliases-p1.tsv', 'ai/__pycache__/bridge.cpython-312.pyc', '.env.local', 'import/kunden.csv']) {
       fs.mkdirSync(path.dirname(path.join(tmp, f)), { recursive: true });
       fs.writeFileSync(path.join(tmp, f), f);
@@ -196,7 +196,7 @@ test('R13: layerholm/THIRD-PARTY.md ist die Kopie von docs/legal/THIRD-PARTY.md'
 test('R13 Gegenprobe: das Paket bekommt den Inhalt der Quelle, nicht den einer veralteten Kopie', () => {
   const tmp = tempDir('recht-');
   try {
-    for (const f of [...APP_FILES.filter((d) => d !== 'VERSION'), 'INSTALLATION.md']) fs.writeFileSync(path.join(tmp, f), 'veraltete Kopie');
+    for (const f of [...APP_FILES.filter((d) => d !== 'VERSION'), 'INSTALLATION.md', 'OPERATION.md', 'LEGACY-NAMES.md']) fs.writeFileSync(path.join(tmp, f), 'veraltete Kopie');
     for (const o of ['public', 'lib', 'ai', 'shared', 'legacy']) fs.mkdirSync(path.join(tmp, o));
     const source = path.join(tmp, 'source.md');
     fs.writeFileSync(source, 'Quelle');
@@ -400,7 +400,7 @@ test('Signieren: Version muss zum Namen passen; die Signatur prüft gegen die Li
   const wrong = tool(w, 'release-sign.mjs', ['--key', key, '--release', 'v2026.12.25', '--package', pkg]);
   assert.equal(wrong.status, 1);
   assert.match(wrong.out, /not v2026\.12\.25/);
-  const ok = tool(w, 'release-sign.mjs', ['--key', key, '--release', 'v2026.12.24', '--package', pkg]);
+  const ok = tool(w, 'release-sign.mjs', ['--key', key, '--release', 'v2026.12.24', '--package', pkg, '--without-setup']);
   assert.equal(ok.status, 0, ok.out);
   assert.doesNotMatch(ok.out, /NOT in the package/);
   const manifest = path.join(w, 'layerholm-release.txt');

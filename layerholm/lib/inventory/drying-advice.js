@@ -3,12 +3,13 @@
 //   - AMS with high humidity that hold such material,
 //   - on Mondays: opened spools that have not been used for a long time (shelf warmers).
 // The check runs once a day at 10 o'clock; the reports are due only once per week or day respectively.
-import { consumptionCounts } from './spool-booking.js';
+import { consumedSql } from './spool-facts.js';
 import { dryBase, airtightDays } from './airtight.js';
 import { errorText, hourInTimeZone, TZ, plural } from '../util/util.js';
 import { MINUTE_MS, DAY_MS } from '../bot/assist-shared.js';
 // Weeks until drying again per material: one version for server and browser (/gen/rules.js)
 import { matWeeks } from './drying-rules.js';
+import { shownPlace } from '../db/slot-place.js';
 
 /**
  * Names of the dry storage places. A place with an own statement (is_dry 1 dry, -1 not dry) keeps it, otherwise it takes over
@@ -167,12 +168,13 @@ export function createDryingAdvice(deps, shared) {
   /** Shelf warmers: opened spools (without samples) not used for longer than shelf_days. @returns {{ days: number, spools: object[] }} */
   function shelfWarmers() {
     const days = Math.max(LOWEST_SHELF_DAYS, Number(getSettings().shelf_days ?? DEFAULT_SHELF_DAYS) || DEFAULT_SHELF_DAYS);
-    const rows = db.prepare(`SELECT s.*, (SELECT MAX(date) FROM usage_log u WHERE u.spool_id = s.id AND ${consumptionCounts('u.')}) AS last_use
+    const rows = db.prepare(`SELECT s.*, (SELECT MAX(date) FROM usage_log u WHERE u.spool_id = s.id AND ${consumedSql(db, 'u.')}) AS last_use
       FROM spools s WHERE s.status = 'opened' AND COALESCE(s.is_sample, 0) = 0`).all();
     const today = localDay();
     const spools = rows.map((s) => {
       const idle = daysOpen(s, s.last_use || s.opened_at, today, false); // calendar days, whatever the time of day
-      return { id: s.id, label: spoolLabel(s), rest: effRemaining(s), where: s.location || 'ohne Lagerort', idle, last_use: s.last_use, color: s.color, color_hex: s.color_hex };
+      const where = shownPlace(db, s) || 'ohne Lagerort';
+      return { id: s.id, label: spoolLabel(s), rest: effRemaining(s), where, idle, last_use: s.last_use, color: s.color, color_hex: s.color_hex };
     }).filter((s) => s.idle !== null && s.idle > days).sort((a, b) => b.idle - a.idle);
     return { days, spools };
   }

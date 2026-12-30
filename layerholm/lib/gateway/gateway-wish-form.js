@@ -87,7 +87,7 @@ function advice(v) {
   const b = /** @type {Record<string, unknown>} */ (v);
   const suggestion = text(b.suggestion, MATERIAL_MAX, 'suggestion');
   const reason = text(b.justification, NOTE_MAX, 'justification');
-  return suggestion ? `Beratung in der Pforte: Vorschlag ${suggestion}${reason ? ` (${reason})` : ''}` : null;
+  return suggestion ? `Beratung im Gast-Zugang: Vorschlag ${suggestion}${reason ? ` (${reason})` : ''}` : null;
 }
 
 /** Types of guest photos, as the gateway lets them through */
@@ -140,10 +140,10 @@ function messages(list) {
  */
 export function checkWish(raw, ref) {
   const w = raw && raw.wish;
-  if (!w || typeof w !== 'object' || w.ref !== ref) throw new WishInvalid('Wunsch der Pforte ungültig (ref)');
+  if (!w || typeof w !== 'object' || w.ref !== ref) throw new WishInvalid('Wunsch des Gast-Zugangs ungültig (ref)');
   const title = text(w.title, TITLE_MAX, 'title');
   const state = typeof w.state === 'string' && GATEWAY_STATES.includes(w.state) ? w.state : '';
-  if (!title || !state) throw new WishInvalid('Wunsch der Pforte ungültig (titel/stand)');
+  if (!title || !state) throw new WishInvalid('Wunsch des Gast-Zugangs ungültig (titel/stand)');
   const link = text(w.link, LINK_MAX, 'link');
   if (link && !/^https?:\/\//i.test(link)) throw new WishInvalid('Feld link ungültig');
   return { ref, extId: ganz(w.ext_id, 0, Number.MAX_SAFE_INTEGER, 'ext_id'), name: text(w.name, COLOR_NAME_MAX, 'name') || 'Gast', title, link, colors: colors(w.colors),
@@ -170,7 +170,7 @@ function pickup(w) {
  *   enteredByWorkshop: boolean }}
  */
 export function checkSyncLine(z) {
-  if (!z || typeof z.ref !== 'string' || !REF_FORM.test(z.ref) || !GATEWAY_STATES.includes(z.state)) throw new WishInvalid('Abgleichzeile der Pforte ungültig');
+  if (!z || typeof z.ref !== 'string' || !REF_FORM.test(z.ref) || !GATEWAY_STATES.includes(z.state)) throw new WishInvalid('Abgleichzeile des Gast-Zugangs ungültig');
   const max = Number.MAX_SAFE_INTEGER;
   return { ref: z.ref, extId: ganz(z.ext_id, 0, max, 'ext_id'), rev: ganz(z.rev, 0, max, 'rev'), appRev: ganz(z.app_rev, 0, max, 'app_rev'), state: z.state,
     partsDone: ganz(z.parts_done, 0, PARTS_MAX, 'parts_done'), partsTotal: ganz(z.parts_total, 0, PARTS_MAX, 'parts_total'),

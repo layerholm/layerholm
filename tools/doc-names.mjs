@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listFiles } from './doc-links.mjs';
+import { split, backticked } from './comment-names.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Docs for developers and Claude; the handbook and the install guides speak German to users */
@@ -29,17 +30,6 @@ const EXCEPTIONS = new Map([
   ['LAYERHOLM_NAME', 'placeholder in checklists.md for "LAYERHOLM_ plus the name of the new variable"'],
 ]);
 const ROUTE = /^(?:(?:GET|POST|PUT|DELETE|PATCH) )?\/?(?:api\/)?[\w<>…-]+(?:\/[\w<>….-]*)+(?:\?\S*)?$/;
-
-/**
- * Source without comments, so that a name only a comment still mentions does not count.
- * @param {string} file
- * @param {string} text
- * @returns {string}
- */
-function withoutComments(file, text) {
-  if (/\.(js|mjs|ino|h|css)$/.test(file)) return text.replace(/^\s*\/\*[\s\S]*?\*\//gm, ' ').replace(/(^|[\s;{}),])\/\/[^\n]*/g, '$1');
-  return /\.(sh|py|ps1|yml|yaml)$/.test(file) ? text.replace(/^\s*#[^\n]*/gm, ' ') : text;
-}
 
 /**
  * Old route names and what they are called now, from the alias table (renamed ones only).
@@ -104,18 +94,20 @@ export function checkDocNames(root = ROOT) {
   for (const file of paths.filter((p) => CODE.test(p) && !NOT_CODE.test(p) && !KEEPS_OLD.test(p))) {
     for (const part of file.split(/[/.]/)) words.add(part);
     const text = read(file);
-    for (const m of withoutComments(file, text).matchAll(WORD)) words.add(m[0]);
+    for (const m of split(file, text).code.join('\n').matchAll(WORD)) words.add(m[0]);
     for (const m of text.matchAll(TYPE_NAME)) words.add(m[1] || m[2]);
     for (const m of text.matchAll(PREFIX)) words.add(m[1]);
   }
   const table = paths.find((p) => p.endsWith('lib/http/api-aliases.tsv'));
   const known = { words, old: oldNames(table ? read(table) : ''), tool: (file) => (paths.includes(file) ? read(file) : null) };
   return paths.filter((p) => CHECKED.test(p)).flatMap((file) => {
+    const lines = read(file).split('\n');
     let fenced = false;
-    return read(file).split('\n').flatMap((line, i) => {
-      if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return []; }
-      return fenced || HISTORY_LINE.test(line) ? [] : [...line.matchAll(/`([^`]+)`/g)].flatMap((m) => judge(m[1].trim(), known)).map((f) => `${file}:${i + 1}: ${f}`);
+    const asked = lines.map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return ''; }
+      return fenced || HISTORY_LINE.test(line) ? '' : line;
     });
+    return backticked(file, asked.join('\n'), null).flatMap(({ place, text }) => judge(text.trim(), known).map((f) => `${place}: ${f}`));
   });
 }
 

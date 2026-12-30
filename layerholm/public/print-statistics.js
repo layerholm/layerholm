@@ -30,8 +30,8 @@
  */
 
 // [key, label, feature switch]
-const PRINT_STATS_TABS = [['overview', '📊 Zeitraum', 'print_stats'], ['gallery', '🖼 Galerie', 'gallery'], ['models', '🔁 Modelle', 'model_history'], ['statistics',
-  '⚖ Drucker & Fehldrucke', 'printer_compare'], ['persons', '👥 Je Person', 'per_person']];
+const PRINT_STATS_TABS = [['overview', 'Zeitraum', 'print_stats'], ['gallery', 'Galerie', 'gallery'], ['models', 'Modelle', 'model_history'], ['statistics',
+  'Drucker & Fehldrucke', 'printer_compare'], ['persons', 'Je Person', 'per_person']];
 const PRINT_STATS_BAR_MAX_PCT = 80; // tallest bar fills 80 % of the height, the value stands above it
 const printStatsModelUi = { q: '' }; // search term in the models tab (kept when switching tabs)
 const PRINT_STATS_FAIL_WARN_PCT = 25; // from this failed-print rate on the type is marked red
@@ -95,7 +95,8 @@ const PRINT_STATS_BUCKET_WORD = { day: 'Tag', month: 'Monat', year: 'Jahr' };
  */
 async function printStatsOverview(box) {
   // with several printers: all together or one (choice remembered)
-  const printers = (await api('GET', 'printers').catch(() => [])).filter((p) => p.active); // without printer list: no selection, overview for all printers
+  const unused = new Set((state.printers || []).filter((p) => p.empty && !p.printed).map((p) => p.id));
+  const printers = (await api('GET', 'printers').catch(() => [])).filter((p) => p.active && !unused.has(p.id)); // without printer list: no selection, overview for all printers
   let printerId = Number(store.get('printStatsPrinter', 0)) || 0;
   if (printerId && !printers.some((p) => p.id === printerId)) printerId = 0;
   await periodLoad('6m', async (key) => {
@@ -119,7 +120,8 @@ async function printStatsOverview(box) {
  */
 function printStatsPrinterChipsHtml(printers, printerId) {
   if (printers.length <= 1) return '';
-  return `<div class="chips wrap" data-css="margin-bottom:10px">${[{ id: 0, name: 'Alle Drucker' }, ...printers].map((p) => `<button class="chip${p.id === printerId
+  const grid = printers.length >= AMS_PR_GRID_FROM ? ' pr-grid' : '';
+  return `<div class="chips wrap${grid}" data-css="margin-bottom:10px">${[{ id: 0, name: 'Alle Drucker' }, ...printers].map((p) => `<button class="chip${p.id === printerId
     ? ' on' : ''}" data-statsprinter="${p.id}">${esc(p.name)}</button>`).join('')}</div>`;
 }
 /**
@@ -258,7 +260,7 @@ async function printStatsModels(box) {
  */
 function printStatsModelItemHtml(m, index) {
   return `<button class="item pick" data-statsmodel="${index}"><span class="grow"><b>${esc(m.name)}</b>${m.profile ?
-    ' <span class="pill new" title="Druckprofil gemerkt">📋</span>' : ''}
+    ' <span class="pill new" title="Druckprofil gemerkt" role="img" aria-label="Druckprofil gemerkt">' + iconHtml('clipboard') + '</span>' : ''}
       <div class="line2">${m.times}× gedruckt${m.times - m.unrated > m.ok ? ` (${counted(m.times - m.unrated - m.ok, 'Fehldruck', 'Fehldrucke')})` : ''}
         ${m.unrated ? ` (${m.unrated} noch nicht bewertet)` : ''} · zuletzt ${fmtDate(m.last)} · ${fmtNum(m.grams, 1)} g · ${pagesFmtDur(
         m.hours * 3600)}</div></span>
@@ -321,7 +323,7 @@ function printStatsModelHistoryItemHtml(h) {
 function printStatsModelProfileHtml(m) {
   const profile = m.profile || {};
   const suggestion = m.last_ok || {};
-  return `<div class="section-title"><span>📋 Druckprofil merken</span></div>
+  return `<div class="section-title"><span>${iconHtml('clipboard')} Druckprofil merken</span></div>
       <p class="muted small" data-css="margin:0 0 6px">Was bei diesem Modell funktioniert, erscheint beim nächsten Einplanen und Erfassen.${!m.profile && suggestion.date
         ? ' Vorschlag aus dem letzten gelungenen Druck.' : ''}</p>
       <div class="form-grid">
@@ -421,13 +423,13 @@ async function printStatsTraceDialog(printId) {
   }
   const print = trace.print;
   formOpenModal({
-    title: `🔎 Rückverfolgung: ${print.name}`, submitLabel: 'Fertig', cancelLabel: 'Schließen', onSubmit() {},
+    title: `Rückverfolgung: ${print.name}`, submitLabel: 'Fertig', cancelLabel: 'Schließen', onSubmit() {},
     body: `${printStatsTraceTableHtml(trace)}
       <div class="section-title"><span>Filament</span><span class="small muted">${fmtNum(print.grams || 0, 1)} g</span></div>
       <div class="card">${trace.items.map(printStatsTraceSpoolHtml).join('') || '<div class="empty small">Kein Filament gebucht</div>'}</div>
       ${trace.printer ? printStatsTraceMaintenanceHtml(trace.maintenance) : ''}
       ${print.notes ? `<div class="section-title"><span>Notiz</span></div><p class="small" data-css="white-space:pre-wrap;margin:0">${esc(print.notes)}</p>` : ''}
-      <div class="btn-row" data-css="margin-top:10px"><button type="button" class="btn sm" id="tr-copy">📋 Als Text kopieren</button></div>`,
+      <div class="btn-row" data-css="margin-top:10px"><button type="button" class="btn sm" id="tr-copy">${iconHtml('copy')} Als Text kopieren</button></div>`,
   });
   printStatsWireTraceDialog(print);
 }
@@ -458,7 +460,7 @@ function printStatsTraceTableHtml(trace) {
  * @returns {string} HTML
  */
 function printStatsTraceResultHtml(print) {
-  const partsText = print.parts_total ? ` (${print.parts_ok ?? '?'} von ${print.parts_total} ${plural(print.parts_total, 'Teil', 'Teilen')} gut)` : '';
+  const partsText = print.parts_total && print.parts_ok != null ? ` (${print.parts_ok} von ${print.parts_total} ${plural(print.parts_total, 'Teil', 'Teilen')} gut)` : '';
   const reasonText = print.fail_reason ? ` · ${esc(print.fail_reason)}` : '';
   return esc(PRINT_STATS_TRACE_RESULTS[legacyValue('printResult', print.result)] || print.result) + partsText + reasonText;
 }
@@ -511,7 +513,7 @@ function printStatsWireTraceDialog(print) {
   $$('#modal a[href^="#spool"]').forEach((a) => a.addEventListener('click', () => formModal.close()));
   $('#tr-copy')?.addEventListener('click', async () => {
     // text from the dialog, without the labels of the buttons
-    const text = `Rückverfolgung: ${print.name}\n${($('#modal .m-body') || {}).innerText || ''}`.replace(/📋 Als Text kopieren/, '').replace(/Rolle ›/g, '').trim();
+    const text = `Rückverfolgung: ${print.name}\n${($('#modal .m-body') || {}).innerText || ''}`.replace(/Als Text kopieren/, '').replace(/Rolle ›/g, '').trim();
     // clipboard blocked (e.g. without HTTPS): a hint is enough
     try {
       await navigator.clipboard.writeText(text);

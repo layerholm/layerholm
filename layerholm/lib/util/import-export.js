@@ -1,6 +1,9 @@
 // Core › import (CSV, Excel, Spoolman) and export (CSV) – see lib/core/core.js.
 // Core parts createImport (preview, accept, undo, build CSV) and createImportRoutes (/api/import/…, GET export/<kind>.csv).
 import { importMarks, sinceImport } from './import-marks.js';
+import { removePrintRows } from '../printing/prints-rebooking.js';
+import { reprintWithdraw } from '../printing/reprint-withdraw.js';
+import { isOn } from '../core/features.js';
 import { monoMs } from './clock.js';
 import { guessMapping, plainText, toSpools, toRecords, readTable, spoolmanRows, KINDS as IMPORT_KINDS } from './importer.js';
 import { formatEuro, csvCell, counted, round2, germanDay } from './util.js';
@@ -37,6 +40,7 @@ import { undoImportedPlaces } from './import-places.js';
 import { foreignOwnFile } from './own-files.js';
 import { rawTableHeads } from '../backup/data-export.js';
 import { cutText } from '../../shared/cut-text.js';
+import { carryPrintStock } from '../inventory/product-carry.js';
 
 /** Models that belong to PrusaLink or Klipper (Moonraker) on import; everything else is Bambu */
 const IMPORT_PRUSA = /^(MK4|MK3|MINI|XL|CORE1)$/;
@@ -45,6 +49,17 @@ const IMPORT_KLIPPER = /^(VORON|K1|K2|K2PLUS|K2PRO|U1|ENDER|COREXY|SLINGER|BOX)$
 const IMPORT_MAX_BYTES = 20 * MB;
 /** an import takes at most this many rows (more is almost certainly the wrong file) */
 export const IMPORT_MAX_ROWS = 5000;
+/**
+ * What to do with more rows than one import takes. The Spoolman import by address has no file to split.
+ * @param {number} count rows
+ * @param {string} source
+ * @returns {string}
+ */
+const tooManyRowsText = (count, source) => (source === 'Spoolman'
+  ? `Zu viele Rollen in Spoolman (${count}, höchstens ${IMPORT_MAX_ROWS}). Exportiere sie dort als CSV und teile die Datei in Teile mit höchstens ${IMPORT_MAX_ROWS} Zeilen`
+  : `Zu viele Zeilen (${count}, höchstens ${IMPORT_MAX_ROWS} je Datei). Teile die Datei: Jeder Teil bekommt die Überschriftzeile und `
+    + `höchstens ${IMPORT_MAX_ROWS} Zeilen darunter. Lies die Teile nacheinander ein. „Letzten Import zurücknehmen“ nimmt nur den letzten Teil zurück`);
+
 /** longest file name that is remembered as the source */
 const IMPORT_NAME_MAX = 120;
 /** wait this long for Spoolman */
@@ -62,7 +77,8 @@ const SPOOLMAN_TIMEOUT_MS = 15000;
 /** @typedef {import('../core/core.js').Core} Core */
 
 /** What an import had to create besides its entries.
- * @typedef {{ sorts: number[], plates: number[], projects: import('./import-places.js').Made[], locations: import('./import-places.js').Made[] }} Made */
+ * @typedef {{ sorts: number[], plates: number[], projects: import('./import-places.js').Made[], locations: import('./import-places.js').Made[],
+ *   own_kinds: import('./import-places.js').Made[] }} Made */
 /** Grams per kilogram. */
 const GRAMS_PER_KG = 1000;
 /** Spool weight: below 1 kg in grams ("50 g"). @param {number} g @returns {string} */
@@ -83,17 +99,33 @@ const STOCK_CSV_COLUMNS = [
   ['Hersteller', (r) => r.manufacturer], ['Material', (r) => r.material], ['Farbe', (r) => r.color], ['Farbcode', (r) => r.color_hex],
   ['Status', (r) => statusWord(r.status)], ['Lagerort', (r) => r.location], ['Restgewicht g', (r) => csvNum(r.remaining_g)], ['Rollengewicht g', (r) => csvNum(r.weight_g)],
   ['Preis €', (r) => csvNum(r.price, true)], ['Listenpreis €', (r) => csvNum(r.list_price, true)], ['Kaufdatum', (r) => r.purchase_date], ['Shop', (r) => r.shop],
-  ['Angebrochen', (r) => r.opened_at], ['Verbraucht', (r) => r.emptied_at], ['Getrocknet', (r) => r.dried_at], ['Notiz', (r) => r.notes]];
+  ['Angebrochen', (r) => r.opened_at], ['Verbraucht', (r) => r.emptied_at], ['Getrocknet', (r) => r.dried_at], ['Notiz', (r) => r.notes],
+  ['Eigene Art', (r) => r.own_kind], ['Probe', (r) => (r.is_sample ? 'ja' : '')]];
 
+/** Headings the import knows the print columns by */
+const HEAD = IMPORT_KINDS.prints.labels;
 /** Columns of the print export: heading and value of a print. @type {Array<[string, (r: Record<string, any>) => any]>} */
 const PRINT_CSV_COLUMNS = [
-  ['Datum', (r) => r.date], ['Name', (r) => r.name], ['Dauer h', (r) => csvNum(r.duration_s / SECONDS_PER_HOUR)], ['Gramm', (r) => csvNum(r.grams)],
-  ['Gelungen', (r) => (r.unrated ? 'noch nicht bewertet' : r.success ? 'ja' : 'nein')], ['Platte', (r) => r.plate_name || ''],
-  ['Projekt', (r) => r.project_name || ''], ['Filamente', (r) => r.items.map((i) => `${i.label} ${csvNum(i.grams)} g`).join(', ')],
-  ['Material €', (r) => csvNum(r.cost_material, true)], ['Abschreibung €', (r) => csvNum(r.cost_depreciation, true)],
-  ['Verbrauchsmaterial €', (r) => csvNum(r.cost_consumables, true)], ['Strom €', (r) => csvNum(r.cost_power, true)],
-  ['Kleinteile €', (r) => csvNum(r.cost_parts, true)], ['Aufschlag €', (r) => csvNum(r.cost_markup, true)], ['Gesamt €', (r) => csvNum(r.cost_total, true)],
-  ['Notiz', (r) => r.notes || '']];
+  [HEAD.date, (r) => r.date], [HEAD.name, (r) => r.name], [HEAD.duration, (r) => csvNum(r.duration_s / SECONDS_PER_HOUR)], [HEAD.grams, (r) => csvNum(r.grams)],
+  [HEAD.success, (r) => (r.unrated ? 'noch nicht bewertet' : r.success ? 'ja' : 'nein')], [HEAD.plate, (r) => r.plate_name || ''],
+  [HEAD.printer, (r) => r.printer_name || ''],
+  [HEAD.project, (r) => r.project_name || ''], ['Filamente', (r) => r.items.map((i) => `${i.label} ${csvNum(i.grams)} g`).join(', ')],
+  [HEAD.cost_material, (r) => csvNum(r.cost_material, true)], [HEAD.cost_depreciation, (r) => csvNum(r.cost_depreciation, true)],
+  [HEAD.cost_consumables, (r) => csvNum(r.cost_consumables, true)], [HEAD.cost_power, (r) => csvNum(r.cost_power, true)],
+  [HEAD.cost_parts, (r) => csvNum(r.cost_parts, true)], [HEAD.cost_markup, (r) => csvNum(r.cost_markup, true)],
+  [HEAD.cost_total, (r) => csvNum(r.cost_total, true)], [HEAD.notes, (r) => r.notes || '']];
+
+/** Columns of the cost export; the import reads the printer by its name. @param {Map<number, string>} printers */
+const costCsvColumns = (printers) => /** @type {Array<[string, (r: Record<string, any>) => any]>} */ ([['Datum', (r) => r.date], ['Kategorie', (r) => r.category],
+  ['Beschreibung', (r) => r.description], ['Shop', (r) => r.shop], ['Betrag €', (r) => csvNum(r.amount, true)], ['Bestellnummer', (r) => r.order_no || ''],
+  ['Garantie bis', (r) => r.warranty_until || ''], ['Drucker', (r) => printers.get(r.printer_id) || ''], ['Notiz', (r) => r.notes || '']]);
+
+/** Waste columns of the print export, only with the feature on: empty where a position of the print is not known. @type {Array<[string, (r: Record<string, any>) => any]>} */
+const WASTE_CSV_COLUMNS = [['Spülung g', (r) => wasteCell(r, (i) => i.flush_g)], ['Wischturm g', (r) => wasteCell(r, (i) => i.tower_g)],
+  ['Abfall €', (r) => wasteCell(r, (i) => (i.grams > 0 ? (i.cost * (i.flush_g + i.tower_g)) / i.grams : 0), true)]];
+/** A sum over the positions of a print, '' if one of them is not known. @param {Record<string, any>} r @param {(i: any) => number} value @param {boolean} [fixed] */
+const wasteCell = (r, value, fixed = false) => (r.items.length && r.items.every((/** @type {any} */ i) => i.flush_g !== null)
+  ? csvNum(r.items.reduce((/** @type {number} */ s, /** @type {any} */ i) => s + value(i), 0), fixed) : '');
 
 /** The skipped rows to list: the first ones and every one that must be named. @param {Array<{ always?: boolean }>} skipped @param {number} first */
 const shownSkipped = (skipped, first) => skipped.filter((s, i) => i < first || s.always);
@@ -138,6 +170,8 @@ const viewOf = (kind, x) => kind === 'spools' ? { title: [x.manufacturer, x.mate
  * @returns {string|null}
  */
 const importIfaceFor = (mdl) => (!mdl ? null : IMPORT_PRUSA.test(mdl) ? 'prusalink' : IMPORT_KLIPPER.test(mdl) ? 'moonraker' : 'bambu');
+const IMPORT_PRINTER_SQL = `INSERT INTO printers (name, price, purchase_date, lifetime_hours, power_w, notes, model, iface, active, added_by_user)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`;
 /**
  * Import from CSV, Excel or Spoolman: preview, accept, undo the last import; export as CSV for Excel.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -194,7 +228,7 @@ export function createImport(core) {
     const foreign = foreignOwnFile(header, rawTableHeads(db));
     if (foreign) throw new HttpError(400, foreign);
     if (!rows.length) throw new HttpError(400, 'Nur eine Überschriftzeile, keine Daten gefunden');
-    if (rows.length > IMPORT_MAX_ROWS) throw new HttpError(400, `Zu viele Zeilen (${rows.length}, höchstens ${IMPORT_MAX_ROWS}). Teile die Datei auf`);
+    if (rows.length > IMPORT_MAX_ROWS) throw new HttpError(400, tooManyRowsText(rows.length, source));
     for (const [k, v] of importCache) if (monoMs() - v.at > MS_PER_HOUR) importCache.delete(k);
     const token = Math.random().toString(36).slice(2, 12);
     importCache.set(token, { header: header.map(String), rows, source, kind, at: monoMs() });
@@ -204,7 +238,7 @@ export function createImport(core) {
     return { token, duplicates, spool_lines, source, kind, kind_label, required, header: header.map(String), sample: rows.slice(0, 8),
       rows: rows.length, mapping,
       labels: IMPORT_KINDS[kind].labels, count: items.length, skipped: skipped.length, skipped_lines: shownSkipped(skipped, 10), bad_dates, today_dates,
-      notes: importNotes({ kind, header: header.map(String), rows, map: mapping, items, leftOut, costs: expenseRows }),
+      notes: importNotes({ kind, header: header.map(String), rows, map: mapping, items, leftOut, costs: expenseRows, printerIdOf: importPrinterId }),
       view: items.slice(0, 8).map((x) => viewOf(kind, x)) };
   }
   /**
@@ -254,7 +288,7 @@ export function createImport(core) {
     printers: (x) => {
       const mdl = importModelOf(x.model);
       const notes = [x.notes, x.model && !mdl ? `Modell: ${x.model}` : ''].filter(Boolean).join(' · ') || null;
-      return Number(db.prepare('INSERT INTO printers (name, price, purchase_date, lifetime_hours, power_w, notes, model, iface, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)')
+      return Number(db.prepare(IMPORT_PRINTER_SQL)
         .run(x.name, x.price, x.purchase_date, x.lifetime_hours, x.power_w, notes, mdl, importIfaceFor(mdl)).lastInsertRowid);
     },
   };
@@ -292,15 +326,15 @@ export function createImport(core) {
     const kind = c.kind || 'spools';
     const { items, skipped, duplicates, bad_dates, today_dates, spool_lines, leftOut } = convert(kind, c.rows, mapping, convertOptions(body));
     if (body.dry) return { count: items.length, duplicates, spool_lines, skipped: skipped.length, skipped_lines: shownSkipped(skipped, 10), bad_dates, today_dates,
-      notes: importNotes({ kind, header: c.header, rows: c.rows, map: mapping, items, leftOut, costs: expenseRows }),
+      notes: importNotes({ kind, header: c.header, rows: c.rows, map: mapping, items, leftOut, costs: expenseRows, printerIdOf: importPrinterId }),
       view: items.slice(0, 8).map((x) => viewOf(kind, x)) };
     if (!items.length) throw new HttpError(400, nothingToImportText(skipped, duplicates, leftOut.length, requiredNames(kind)));
     const other = kind !== 'spools';
     /** @type {Made} */
-    const made = { sorts: [], plates: [], projects: [], locations: [] };
-    const { sorts, plates, projects, locations } = made;
+    const made = { sorts: [], plates: [], projects: [], locations: [], own_kinds: [] };
+    const { sorts, plates, projects, locations, own_kinds: kinds } = made;
     if (kind === 'prints') markOwnExport(items, c, mapping);
-    const ids = other ? importOther(kind, items, { plates, projects }) : importSpools(items, sorts, locations);
+    const ids = other ? importOther(kind, items, { plates, projects }) : importSpools(items, sorts, locations, kinds);
     importCache.delete(String(body.token));
     // remember for undo (for spools without a "kind" – this is how imports of older versions look too)
     const at = new Date().toISOString();
@@ -328,10 +362,12 @@ export function createImport(core) {
   const UNDO_IMPORTED = {
     costs: (id) => (db.prepare('DELETE FROM expenses WHERE id = ?').run(id).changes ? 'removed' : null),
     /** Undo an imported print including its filament items (for the type see UNDO_IMPORTED). */
-    prints: (id) => {
-      db.prepare('DELETE FROM print_items WHERE print_id = ?').run(id);
-      return db.prepare('DELETE FROM prints WHERE id = ?').run(id).changes ? 'removed' : null;
-    },
+    prints: (id) => transaction(() => {
+      if (!getRow('prints', id)) return null;
+      reprintWithdraw(core, id);
+      removePrintRows(db, id, () => carryPrintStock(db, [id])); // removed for good: the finished stock keeps its pieces
+      return 'removed';
+    }),
     printers: undoImportedPrinter,
   };
   /**
@@ -397,15 +433,14 @@ export function createImport(core) {
   }
   /** Export as CSV: stock, costs or prints (otherwise error 404). @param {string} kind @returns {string} */
   function exportCsv(kind) {
-    if (kind === 'stock') return toCsv(db.prepare('SELECT * FROM spools ORDER BY sortkey(material), sortkey(manufacturer), sortkey(color), purchase_date').all(),
-      STOCK_CSV_COLUMNS);
+    if (kind === 'stock') return toCsv(db.prepare(`SELECT s.*, k.name AS own_kind FROM spools s LEFT JOIN own_kinds k ON k.id = s.custom_kind
+      ORDER BY sortkey(s.material), sortkey(s.manufacturer), sortkey(s.color), s.purchase_date`).all(), STOCK_CSV_COLUMNS);
     if (kind === 'costs') {
-      return toCsv(allCosts(), [['Datum', (r) => r.date], ['Kategorie', (r) => r.category], ['Beschreibung', (r) => r.description],
-        ['Shop', (r) => r.shop], ['Betrag €', (r) => csvNum(r.amount, true)], ['Bestellnummer', (r) => r.order_no || ''], ['Garantie bis', (r) => r.warranty_until || ''],
-        ['Notiz', (r) => r.notes || '']]);
+      const printers = new Map(db.prepare('SELECT id, name FROM printers').all().map((p) => [Number(p.id), String(p.name)]));
+      return toCsv(allCosts(), costCsvColumns(printers));
     }
     if (kind === 'prints') {
-      return toCsv(listPrints(), PRINT_CSV_COLUMNS);
+      return toCsv(listPrints(), isOn(getSettings(), 'waste') ? [...PRINT_CSV_COLUMNS, ...WASTE_CSV_COLUMNS] : PRINT_CSV_COLUMNS);
     }
     throw new HttpError(404, 'Unbekannter Export');
   }

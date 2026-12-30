@@ -83,7 +83,7 @@
  * @property {LiveNozzle[]} [nozzles]
  * @property {LivePrintState|null} [print]
  * @property {string[]} [hms]
- * @property {{code: string, text?: string|null, source?: string|null}[]} [hms_info]  source: own | bambu | supplement
+ * @property {{code: string, text?: string|null, source?: string|null, url?: string|null}[]} [hms_info]  source: own | bambu | supplement
  * @property {boolean|null} [track_switch]
  * @property {{ok: boolean, w: number|null, on?: boolean|null, error?: string|null}|null} [power]
  * @property {{cur: number|null, tgt?: number}} [bed]
@@ -157,6 +157,7 @@
  * @property {number} appG
  * @property {number} prG
  * @property {number} pct
+ * @property {AmsUnitWithSlots[]} [units] app units of this printer (printerHtml)
  * @property {string} where
  */
 /**
@@ -211,11 +212,14 @@
  * @property {boolean} [silent] connected, but the printer sends nothing (Bambu, wrong serial number)
  * @property {number} id
  * @property {string} name
+ * @property {string|null} [model]
  * @property {boolean} [main]
  * @property {boolean} configured
  * @property {boolean} connected
  * @property {string} [state]
  * @property {number|null} [percent]
+ * @property {string} [error] code of the print error the connected printer reports
+ * @property {string[]} [messages] codes of the messages the connected printer reports
  * @property {string[]} [control]
  * @property {{reason: string, by: string, at: string}|null} [locked] locked by a person (function „printer_lock“)
  */
@@ -254,6 +258,7 @@
  * @property {string} plateCol
  * @property {string} objCol
  * @property {number} pct
+ * @property {AmsUnitWithSlots[]} [units] app units of this printer (printerHtml)
  */
 /**
  * Hotend from /api/hotends
@@ -393,6 +398,9 @@
  * @property {{grams: number}[]} items
  * @property {{part_id: number, qty: number, name: string}[]} part_items
  * @property {object} rates
+ * @property {string} [settings_note]  unreadable stored numbers that count as their default
+ * @property {number} [power_price]  EUR per kWh of the print (only with a tariff)
+ * @property {string} [power_price_basis]  base or time
  */
 /**
  * Print from /api/prints (fields of the prints page)
@@ -468,13 +476,15 @@
  * @typedef {object} QuoteBase
  * @property {{count: number, cost: number, grams: number, hours: number}} printed
  * @property {{count: number, cost: number, grams: number, hours: number}} planned
+ * @property {{cost: number, planned: number}} [stock] finished pieces taken or reserved for the project
  * @property {{margin_pct: number, hourly_rate: number, vat_pct: number}} defaults
- * @property {{printer?: string|null}} rates printer the estimate was calculated with, only if another one would give another figure
+ * @property {{printer?: string|null, power_note?: string}} rates printer the estimate was calculated with, only if another one would give another figure
  */
 /**
  * Result of projectQuoteCalculate()
  * @typedef {object} QuoteCalc
  * @property {boolean} usePrinted
+ * @property {number} stock finished pieces from the stock (€)
  * @property {number} base
  * @property {number} qty
  * @property {number} margin
@@ -516,6 +526,7 @@
  * @property {number} need_g
  * @property {number} have_g
  * @property {number} missing_g
+ * @property {string[]} [unknown_rest] rolls of this kind with unknown rest, if the weighed ones are not enough
  * @property {string[]} [no_code] spools of this material that have no colour code and no known colour name
  * @property {boolean} known  matching type in stock
  */
@@ -703,6 +714,7 @@
  * power/stats
  * @typedef {object} PowerStats
  * @property {number} price
+ * @property {{ mode: string, price_now: number, source: string }|null} [tariff] price by time or from Home Assistant
  * @property {{ label: string, where: string, w: number|null, wh: number|null, measured?: boolean }[]} meters
  * @property {PowerDay[]} daily
  * @property {PowerDay[]} monthly
@@ -721,12 +733,13 @@
  */
 const pagesFmtDur = (seconds) => {
   const minutes = Math.round((seconds || 0) / 60);
-  return minutes < PAGES_MIN_PER_H ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+  // no-break spaces: a figure never stands on another line than its unit
+  return minutes < PAGES_MIN_PER_H ? `${minutes}\u00a0min` : `${Math.floor(minutes / 60)}\u00a0h ${String(minutes % 60).padStart(2, '0')}\u00a0min`;
 };
 /** A remainder of the print costs below this is rounding of the parts. */
 const PAGES_ROUNDING_EUR = 0.1;
 /** Parts of the print costs: key in the server answer → name. */
-const PAGES_COST_PARTS = [['material', 'Filament'], ['power', 'Strom'], ['depreciation', 'Abschreibung Drucker'], ['consumables', 'Verbrauchsmaterial'],
+const PAGES_COST_PARTS = [['material', 'Filament'], ['power', 'Strom'], ['depreciation', 'Anteil Druckerpreis'], ['consumables', 'Verbrauchsmaterial'],
   ['parts', 'Kleinteile'], ['markup', 'Fehldruck-Aufschlag']];
 /**
  * The parts that add up to the print costs: filament and power always, the others only if there are any. What the parts do not explain
@@ -844,6 +857,23 @@ function pagesPagedList(opts) {
 }
 /** What an empty list says: nothing there, or nothing that matches. @param {PagedPageOptions} opts @param {Record<string, string>} query @returns {string} */
 const pagesEmptyHtml = (opts, query) => (opts.noMatch?.active(query) ? pagesNoMatchHtml(opts.noMatch.text) : `<div class="empty">${esc(opts.empty)}</div>`);
+/** The words typed into a search field, kept for this tab across a reload of the page. @param {string} key @returns {string} */
+const pagesTyped = (key) => sessionStorage.getItem(key) || '';
+/** Remember what was typed. @param {string} key @param {string} value @returns {void} */
+const pagesTypedSet = (key, value) => sessionStorage.setItem(key, value);
+/**
+ * Draw a page again without taking the cursor out of its search field.
+ * @param {() => void} draw
+ * @returns {void}
+ */
+function pagesKeepTyping(draw) {
+  const field = /** @type {HTMLInputElement|null} */ (document.activeElement);
+  const id = field?.type === 'search' ? field.id : '', from = id ? field.selectionStart : 0, to = id ? field.selectionEnd : 0;
+  draw();
+  const now = id ? /** @type {HTMLInputElement|null} */ (document.getElementById(id)) : null;
+  now?.focus({ preventScroll: true });
+  now?.setSelectionRange(from, to);
+}
 /** Empty result of a search or filter, with the way back. @param {string} text @returns {string} HTML */
 const pagesNoMatchHtml = (text) => `<div class="empty">${esc(text)}<br>` +
   '<button type="button" class="btn sm" data-resetfilter data-css="margin-top:8px">Filter zurücksetzen</button></div>';

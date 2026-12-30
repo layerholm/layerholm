@@ -1,5 +1,5 @@
 // Guest data in the app (M9: guests exist only through the gateway): deleting ALL data of a guest (guestDataRemove, details in lib/guests/guest-workshop.js;
-// counterpart in the notice: DELETE_TEXT) and the frame of the disclosure (infoFrame).
+// counterpart in the notice: gateway/public/privacy-text.js) and the frame of the disclosure (infoFrame).
 // Entry: createGuestData({ db, DATA_DIR, places }) → { deleteGuestData, deleteOldRemnants }.
 import { DELETED_NAME, guestNamesRemove } from '../gateway/gateway-guest-delete.js';
 import { namesInLogDelete, wishesRemove } from './guest-workshop.js';
@@ -33,26 +33,6 @@ export function timeMs(value) {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-/**
- * What is dropped when a guest account is deleted and what stays – exactly as guestDataRemove does it (log: lib/util/log.js, 90 days).
- * @type {string}
- */
-export const DELETE_TEXT = 'Beim Löschen löscht die Werkstatt alles von dir: dein Konto, deine Sitzungen und Einladungen, '
-  + 'alle Wünsche (auch angenommene) mit Nachrichten, Links, Terminen '
-  + 'und Abholung, Fotos, Dateien, noch nicht gedruckte Aufträge in der Warteschlange, Protokollzeilen mit deinem Namen und das Anmeldeprotokoll. '
-  + 'Druckaufträge, die die Werkstatt schon gedruckt hat, bleiben in ihrer eigenen Übersicht ohne deinen Namen und ohne deine Dateien (nur Datum, Dauer, Kosten, Verbrauch). '
-  + 'Steht dein Name auf einer Rechnung, bleibt er dort (Geschäftsunterlage). Schon verschickte Meldungen lassen sich nicht zurückholen. '
-  + 'Was die Werkstatt selbst von Hand unter deinem Namen angelegt hat, bleibt stehen, weil die App es nicht mit deinem Konto verbindet. '
-  + 'Das Protokoll der App enthält Adressen nur gekürzt und bleibt bis zu 90 Tage. Alte Sicherungen enthalten deine Daten bis zum Ende ihrer Aufbewahrungsfrist '
-  + '(nach den Vorgaben rund 13 Monate, die Kopie auf dem NAS eingeschlossen). Ein Zurückspielen einer Sicherung holt gelöschte Gäste und ihre Daten nicht zurück: '
-  + 'Die App löscht sie danach erneut (die Löschliste merkt sich dafür nur eine Nummer und einen verschlüsselten Abdruck des Namens, nie den Namen; '
-  + 'eine Löschung, die kurz warten muss, trägt ihn bis zur Ausführung). '
-  + 'Läuft dein Zugang über die Gast-Pforte, löscht die App zuerst dort dein Konto, deine Wünsche, Nachrichten, Dateien, Fotos und Sitzungen samt Anmeldeprotokoll '
-  + '(Adressen) und danach in der App. Die Pforte speichert deine Internetadresse zum Schutz der Anmeldung und löscht sie nach 7 Tagen. '
-  + 'Ist die Gast-Pforte gerade nicht erreichbar, holt die App die Löschung dort nach, sobald sie wieder antwortet; '
-  + 'bis dahin besteht dein Konto in der Pforte noch. '
-  + 'Das Löschprotokoll der App hält nur Zeit und Anzahlen fest, nie deinen Namen. ';
-
 /** Text used when no contact for privacy questions is set (setting guest_privacy_contact) */
 const CONTACT_MISSING = 'Kein Kontakt für Datenschutzfragen eingetragen. Frage die Person, die dich eingeladen hat.';
 
@@ -63,18 +43,18 @@ const CONTACT_MISSING = 'Kein Kontakt für Datenschutzfragen eingetragen. Frage 
  */
 function accountDeadline(gatewayDays) {
   const end = '(ein dauerhaftes Konto läuft nicht ab, lässt sich aber jederzeit löschen)';
-  return { what: 'Konto (Gast-Pforte)', deadline: 'Das Konto gilt so lange, wie bei der Einladung oder beim Verlängern festgelegt, gerechnet ab dem Einlösen der Einladung. '
-    + `Läuft es ab, löscht die Pforte es ${gatewayDays} ${plural(gatewayDays, 'Tag', 'Tage')} nach Ablauf samt abgeschlossenen Wünschen ${end}` };
+  return { what: 'Konto (Gast-Zugang)', deadline: 'Das Konto gilt so lange, wie bei der Einladung oder beim Verlängern festgelegt, gerechnet ab dem Einlösen der Einladung. '
+    + `Läuft es ab, löscht der Gast-Zugang es ${gatewayDays} ${plural(gatewayDays, 'Tag', 'Tage')} nach Ablauf samt abgeschlossenen Wünschen ${end}` };
 }
 
 /** Purposes of processing for the disclosure */
 const INFO_PURPOSES = Object.freeze(['Deine Druckwünsche bearbeiten und dir den Stand zeigen', 'Dein Konto verwalten (Anmeldung, Fristen, Sperre)',
-  'Die Pforte vor Missbrauch schützen (Internetadresse, Fehlversuche)']);
+  'Den Gast-Zugang vor Missbrauch schützen (Internetadresse, Fehlversuche)']);
 /** Recipients for the disclosure, with the services between guest and gateway for access from outside */
 const INFO_RECIPIENT = 'Die Werkstatt. Keine Werbung, kein Verkauf. Hat sie Meldungen über Telegram, ntfy, E-Mail oder Webhooks eingeschaltet, sehen diese '
   + 'Dienste den Text der Meldung. Darin kann der Titel eines Wunschs vorkommen, deinen Namen setzt die App nicht ein. '
-  + 'Bei Zugang von außen sehen Dienste dazwischen Daten: der Vermittler vor der Pforte beim Betreiber (Reverse-Proxy), der Anbieter, der den Namen der Adresse '
-  + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine) und die Stelle, die das Zertifikat für die '
+  + 'Bei Zugang von außen sehen Dienste dazwischen Daten: der Vermittler vor dem Gast-Zugang beim Betreiber (Reverse-Proxy), der Anbieter, der den Namen der Adresse '
+  + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine), und die Stelle, die das Zertifikat für die '
   + 'verschlüsselte Verbindung ausstellt (Zertifizierungsstelle, z. B. Let\'s Encrypt; sie sieht den Namen der Adresse, Zertifikate sind öffentlich protokolliert).';
 
 /**
@@ -95,15 +75,15 @@ export function infoFrame(who, place = {}) {
     recipients: INFO_RECIPIENT,
     retention_periods: [
       account,
-      { what: 'Anmeldungen in der Gast-Pforte', deadline: 'Sitzungen höchstens 12 Stunden von außen, 7 Tage im Heimnetz; abgeschlossene Wünsche löscht die Pforte '
+      { what: 'Anmeldungen beim Gast-Zugang', deadline: 'Sitzungen höchstens 12 Stunden von außen, 7 Tage im Heimnetz; abgeschlossene Wünsche löscht der Gast-Zugang '
         + `${gatewayDays} ${plural(gatewayDays, 'Tag', 'Tage')} nach dem Abschluss` },
-      { what: 'Internetadressen in der Gast-Pforte', deadline: 'Zum Schutz der Anmeldung gespeichert, nach 7 Tagen gelöscht '
+      { what: 'Internetadressen beim Gast-Zugang', deadline: 'Zum Schutz der Anmeldung gespeichert, nach 7 Tagen gelöscht '
         + '(gekürzt auch im Journal des Rechners, dessen Dauer der Betreiber bestimmt)' },
       { what: 'Dateien', deadline: 'Lose Dateien 24 Stunden, nicht abgeholte 7 Tage' },
-      { what: 'Ereignisse der Gast-Pforte', deadline: '30 Tage nach der Übernahme durch die App, ohne Namen' },
+      { what: 'Ereignisse beim Gast-Zugang', deadline: '30 Tage nach der Übernahme durch die App, ohne Namen' },
       { what: 'Protokoll der App (Adressen nur gekürzt)', deadline: '90 Tage; Zeilen mit deinem Namen löscht die Werkstatt mit deinem Konto' },
       { what: 'Löschprotokoll', deadline: 'Ein Jahr, nur Zeit und Anzahlen, nie dein Name' },
-      { what: 'Löschliste', deadline: 'Dauerhaft, nur Nummer und verschlüsselter Abdruck deines Namens. Ein Zurückspielen einer Sicherung holt gelöschte Gäste nicht zurück.' },
+      { what: 'Löschliste', deadline: 'Dauerhaft, nur Nummer und Prüfwert deines Namens. Ein Zurückspielen einer Sicherung holt gelöschte Gäste nicht zurück.' },
       { what: 'Sicherungen (auch auf dem NAS)', deadline: `${span.regular}, ${span.copies}. Sie enthalten deine Daten, solange sie liegen.` },
     ],
     rights: 'Du kannst Auskunft verlangen (diese Datei), Berichtigung und Löschung, und dich bei der zuständigen Datenschutz-Aufsichtsbehörde beschweren (Beschwerderecht).',
@@ -127,7 +107,7 @@ function guestNames(db, userId) {
 /**
  * Remove all data of a deleted guest: all their wishes (accepted ones too) with history, photo, file, preview, library copy and open entries
  * of the queue; projects, prints and finished entries of the workshop lose name, wish and guest files and remain as history; sessions and
- * rows with the name in the log are gone (details: lib/guests/guest-workshop.js). Counterpart in the notice: DELETE_TEXT.
+ * rows with the name in the log are gone (details: lib/guests/guest-workshop.js). Counterpart in the notice: gateway/public/privacy-text.js.
  * @param {import('../core/types.js').Db} db
  * @param {string|import('./guest-workshop.js').Places} places data folder or the places of the workshop (with dataDir)
  * @param {number} userId account

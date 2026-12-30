@@ -53,7 +53,7 @@ async function assistant() {
   await click('#liability-dlg button[type=submit]');
   ok(await page.waitFor("!!document.querySelector('#vat-dlg[open]')"), 'Einrichtung: die Frage nach dem Steuersatz kommt');
   ok(await run("document.querySelectorAll('#vat-dlg input[name=vat]:checked').length === 0"), 'nichts ist vorgewählt');
-  ok(await run("/Einstellungen › Druckkosten/.test(document.querySelector('#vat-dlg').textContent) && /Steuerberatung/.test(document.querySelector('#vat-dlg').textContent)"),
+  ok(await run("['Einstellungen › Preise für die Berechnung', 'Steuerberatung'].every((w) => document.querySelector('#vat-dlg').textContent.includes(w))"),
     'mit Menüpfad und Hinweis auf die Steuerberatung');
   await click('#vat-dlg button[type=submit]');
   ok(await open('vat-dlg') && (await stored()).usage_type !== 'selling', 'ohne Antwort geht es nicht weiter');
@@ -81,6 +81,8 @@ async function ownRate() {
 /** Open Settings › Printing for others. @returns {Promise<void>} */
 async function usageSettings() {
   await page.open('#settings?g=others', "!!document.querySelector('#usage-choice input') && typeof usageSwitch === 'function'");
+  await page.waitFor("!!document.querySelector('.jump-target')");
+  await run('jumpRelease()'); // as a touch does: the page no longer follows the place it led to, a click hits what was measured
   await page.settled();
 }
 /** Away from „Ich verkaufe“ and back: no second question. @returns {Promise<void>} */

@@ -5,15 +5,18 @@
 // its open entries, and "Abgeholt" on the wish hands over the linked project (board: "Abgeholt / verschickt", closed).
 // Syncing happens when the wishes are read – so every path reaches the goal without touching each print route.
 import { nowIso } from '../core/input-values.js';
+import { pickupTakeBack } from '../gateway/gateway-pickup.js';
 import { progressFrom } from '../billing/sales.js';
-import { partsFollow, partsAllDone, partsDoneForPrinted } from './wish-parts.js';
+import { partsFollow, partsAllDone, partsDoneForPrinted, deletedCovered, NOTHING_PRINTED_SQL, partsLoad } from './wish-parts.js';
+import { givenSettle } from './wish-given.js';
+import { linkTarget } from './wish-parts-queue.js';
 
 /** at most this many entries (plates) can be linked to a wish at once */
 const MAX_LINK = 20;
 /** Order of the states – the sync never resets */
 const RANG = { accepted: 0, printed: 1, collected: 2 };
 /** Condition: no row of the parts list is open (without the table or without rows: true) */
-const noOpenRow = 'NOT EXISTS (SELECT 1 FROM wish_parts r WHERE r.wish_id = wishes.id AND r.done_qty < r.qty)';
+const noOpenRow = 'NOT EXISTS (SELECT 1 FROM wish_parts r WHERE r.wish_id = wishes.id AND r.done_qty < r.qty - r.given_up)';
 /** Project stages that a printed wish does not move (already at "fertig" or beyond; a closed project stays too). Any other value counts as "anfrage" like on the board. */
 const FINISHED_STAGES = ['finished', 'delivered'];
 /** State of the project (progressFrom) → state of the wish */
@@ -71,14 +74,22 @@ function hasInvoice(db, projectId) {
  *   statusChanged: (wishId: number, from: string, to: string|undefined) => void }}
  */
 export function createWishState({ db, HttpError, transaction }) {
+  /** Is there such a row? false without the table (partial database). @param {string} sql @param {number} wishId @returns {boolean} */
+  const present = (sql, wishId) => {
+    try { return Boolean(db.prepare(sql).get(wishId)); } catch { return false; /* no table */ }
+  };
   /**
-   * Has the wish a row that the workshop added after the print (reprint) and that is still open? Then a printed project does not close the wish again.
+   * Has the wish a reprint that is still open: a row the workshop added after the print, or missing parts queued again (lib/printing/reprint.js)?
+   * Then a printed project does not close the wish again.
    * @param {number} wishId
    * @returns {boolean}
    */
-  function reprintOpen(wishId) {
-    try { return Boolean(db.prepare('SELECT 1 FROM wish_parts WHERE wish_id = ? AND reprint = 1 AND done_qty < qty').get(wishId)); } catch { return false; /* no table */ }
-  }
+  const reprintOpen = (wishId) => present('SELECT 1 FROM wish_parts WHERE wish_id = ? AND reprint = 1 AND done_qty < qty - given_up', wishId)
+    || present(`SELECT 1 FROM planned_prints e JOIN print_reprints r ON r.planned_id = e.id AND r.planned_created = e.created_at
+      WHERE e.wish_id = ? AND e.done = 0 AND r.again = 1`, wishId)
+    || present(`SELECT 1 FROM print_reprints r JOIN wish_parts t ON t.id = r.planned_id AND r.again = 2
+      WHERE t.wish_id = ? AND t.done_qty < t.qty - t.given_up`, wishId)
+    || present(`SELECT 1 FROM wishes WHERE id = ? AND ${NOTHING_PRINTED_SQL}`, wishId);
   /**
    * Let wishes with a project follow the project's state (forward only).
    * @param {string} t point in time
@@ -100,12 +111,13 @@ export function createWishState({ db, HttpError, transaction }) {
     partsFollow(db);
     // a row of the parts list that is not printed yet keeps the wish open, even if the queue entries are all done (the workshop adds rows later)
     const done = `status = 'accepted' AND EXISTS (SELECT 1 FROM planned_prints p WHERE p.wish_id = wishes.id)
-      AND NOT EXISTS (SELECT 1 FROM planned_prints p WHERE p.wish_id = wishes.id AND COALESCE(p.done, 0) = 0) AND ${hasParts() ? noOpenRow : '1'}`;
+      AND NOT EXISTS (SELECT 1 FROM planned_prints p WHERE p.wish_id = wishes.id AND COALESCE(p.done, 0) = 0) AND ${
+      hasParts() ? `${noOpenRow} AND NOT ${NOTHING_PRINTED_SQL}` : '1'}`;
     const ids = db.prepare(`SELECT id FROM wishes WHERE ${done}`).all().map((r) => Number(r.id));
     db.prepare(`UPDATE wishes SET status = 'printed', updated_at = ? WHERE ${done}`).run(t);
     for (const id of ids) projectFinish(db, id);
     projectsSync(t);
-    partsDoneForPrinted(db);
+    partsDoneForPrinted(db); givenSettle(db);
   }
   /**
    * "Gedruckt" on the wish (e.g. printed directly without the queue): tick off its open queue entries.
@@ -142,6 +154,8 @@ export function createWishState({ db, HttpError, transaction }) {
     if (to === 'printed') entriesDone(wishId, from !== 'printed');
     else if (to === 'collected') projectHandOver(wishId);
     else if (to === 'accepted' && from === 'printed') projectReopen(db, wishId);
+    // back from "printed" or "picked up": no longer ready for pickup
+    if (to && ['printed', 'collected'].includes(from) && !['printed', 'collected'].includes(to)) pickupTakeBack(db, db.prepare('SELECT * FROM wishes WHERE id = ?').get(wishId));
   }
   /**
    * Check the chosen entries: present, open, with a sliced file, not assigned to another wish.
@@ -160,7 +174,7 @@ export function createWishState({ db, HttpError, transaction }) {
     return ids;
   }
   /**
-   * Move the small parts of a placeholder onto the new entry, then delete the placeholder.
+   * Move what belongs to a reminder (small parts, the note of a reprint) onto the new entry, then delete the reminder.
    * @param {number} old placeholder
    * @param {number} fresh entry with a file
    * @returns {void}
@@ -170,27 +184,41 @@ export function createWishState({ db, HttpError, transaction }) {
       db.prepare('INSERT OR IGNORE INTO planned_parts (planned_id, part_id, qty) SELECT ?, part_id, qty FROM planned_parts WHERE planned_id = ?').run(fresh, old);
       db.prepare('DELETE FROM planned_parts WHERE planned_id = ?').run(old);
     } catch { /* table missing (older database) – then there is nothing to move either */ }
+    try {
+      db.prepare(`UPDATE print_reprints SET planned_id = ?, planned_created = (SELECT created_at FROM planned_prints WHERE id = ?)
+        WHERE planned_id = ? AND planned_created = (SELECT created_at FROM planned_prints WHERE id = ?)`).run(fresh, fresh, old, old);
+    } catch { /* no table (partial database) */ }
     db.prepare('DELETE FROM planned_prints WHERE id = ?').run(old);
   }
   /**
-   * Link sliced file(s) from the queue with the wish; the placeholder without file is dropped for that.
+   * Link sliced file(s) from the queue with the wish; only the reminder of the chosen row is dropped for that, its row and open pieces go to the file.
    * @param {Record<string, any>} wish
-   * @param {Record<string, any>} body { planned_ids: number[] }
+   * @param {Record<string, any>} body { planned_ids: number[], note_id?: number }
    * @returns {void}
    */
   function printFileLink(wish, body) {
     const ids = entriesCheck(wish, body.planned_ids);
     transaction(() => {
-      const note = db.prepare('SELECT id FROM planned_prints WHERE wish_id = ? AND file IS NULL').all(wish.id).map((r) => r.id).filter((id) => !ids.includes(id));
-      // an entry counts the copies it still has to print: a file entry with quantity 1 for a wish of 3 would show "2 of 3" before the first print (f12d3-7)
-      const copies = Math.max(1, Number(wish.qty) || 1);
-      for (const id of ids) {
-        db.prepare('UPDATE planned_prints SET wish_id = ?, model_id = COALESCE(model_id, ?), qty = MAX(COALESCE(qty, 1), ?) WHERE id = ?')
-          .run(wish.id, wish.model_id || null, copies, id);
-      }
-      for (const old of note) noteResolve(old, ids[0]);
+      const target = linkTarget(db, wish, body.note_id, ids, HttpError);
+      for (const id of ids) entryLink(wish, id, target);
+      deletedCovered(db, target.partId ?? partsLoad(db, wish)[0].id);
+      if (target.note) noteResolve(target.note.id, ids[0]);
       db.prepare('UPDATE wishes SET planned_id = ?, guest_hint = NULL, updated_at = ? WHERE id = ?').run(ids[0], nowIso(), wish.id);
     });
+  }
+  /**
+   * One entry with a file takes over row and pieces. It counts the copies it still has to print: a file entry with quantity 1 for a wish of 3 would show
+   * "2 of 3" before the first print (f12d3-7). With several rows it is exactly the open pieces of its row.
+   * @param {Record<string, any>} wish
+   * @param {number} id
+   * @param {ReturnType<typeof linkTarget>} target
+   * @returns {void}
+   */
+  function entryLink(wish, id, target) {
+    const qty = target.exact ? '?' : 'MAX(COALESCE(qty, 1), ?)';
+    db.prepare(`UPDATE planned_prints SET wish_id = ?, model_id = COALESCE(model_id, ?), qty = ${qty} WHERE id = ?`).run(wish.id, wish.model_id || null, target.qty, id);
+    if (target.partId) db.prepare('UPDATE planned_prints SET wish_part_id = ? WHERE id = ?').run(target.partId, id);
+    if (target.note?.ticked_qty) db.prepare('UPDATE planned_prints SET ticked_qty = ? WHERE id = ?').run(target.note.ticked_qty, id);
   }
   return { reconcile: sync, entriesDone, projectHandedOver: projectHandOver, linkPrintFile: printFileLink,
     statusChanged };

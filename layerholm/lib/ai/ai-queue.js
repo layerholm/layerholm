@@ -388,7 +388,7 @@ export function createAiQueue(ctx) {
    * @returns {{ ok: true }}
    */
   function deleteJob(id) {
-    const j = mustExist(db.prepare('SELECT status FROM ai_jobs WHERE id = ?').get(id), 'Nicht gefunden');
+    mustExist(db.prepare('SELECT status FROM ai_jobs WHERE id = ?').get(id), 'Nicht gefunden');
     if (state.running && state.running.id === id && state.running.child) state.running.child.kill('SIGKILL');
     db.prepare('DELETE FROM ai_jobs WHERE id = ?').run(id);
     return { ok: true };

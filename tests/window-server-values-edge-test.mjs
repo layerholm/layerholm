@@ -61,7 +61,7 @@ async function limits() {
   await open('#calendar', "!!document.querySelector('#calendar-lim')");
   await api('PUT', 'settings', { cal_max_orders: 5 });
   await page.inPage('renderCalendar()');
-  ok(await until("document.querySelector('#calendar-lim') && document.body.innerText.includes('5 Aufträge')"), 'Kalender zeigt 5');
+  ok(await until("document.querySelector('#calendar-lim') && document.body.innerText.includes('5 Projekte')"), 'Kalender zeigt 5');
   await page.inPage("document.querySelector('#calendar-lim').click()");
   await until("!!document.querySelector('#modal[open] [name=cal_max_orders]')");
   await page.inPage("document.querySelector('#modal [name=cal_max_orders]').value = '7'");

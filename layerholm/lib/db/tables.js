@@ -32,6 +32,7 @@ export const TABLES = {
       airtight_since: 'date', airtight_days: 'days', airtight_base: 'date', lot: 'text', lent_to: 'text', lent_at: 'date', lent_until: 'date',
       refill: 'bool', // refill without its own spool (empty-spool reconciliation in lib/inventory/stock-care.js)
       extra: 'extra', // custom extra fields (lib/core/extra-fields.js)
+      custom_kind: 'int', // own kind for „Nur für“ (table own_kinds)
     },
     order: 'sortkey(material), sortkey(color), sortkey(manufacturer), purchase_date, id',
   },
@@ -68,9 +69,14 @@ export const TABLES = {
   locations: {
     // capacity = max. rolls (empty = no limit); parent_id = "is located in"; parent_slots = occupied places in the parent location
     // only_accessories = 1: location only for accessories and spare parts, never filament (lib/inventory/storage-location-kind.js)
-    // only_status = '' | 'new' | 'opened' | 'refill_new'; materials = comma list (empty = all); rules for the placement suggestion
+    // only_status = comma list of 'new', 'opened', 'refill_new', 'sample'; materials = comma list (empty = all); rules for the placement suggestion
     fields: { name: 'text!', sort: 'int', is_dry: 'dry', capacity: 'int', parent_id: 'int', parent_slots: 'int',
-      only_status: 'text', materials: 'text', only_accessories: 'bool' },
+      only_status: 'text', materials: 'text', only_accessories: 'bool', product_store: 'int', custom_kinds: 'text' },
+    order: 'position IS NULL, position, sortkey(name)', // by name until somebody sorts by hand (lib/inventory/location-order.js)
+  },
+  // own kinds under „Nur für“ (lib/inventory/own-kinds.js): spools.custom_kind and locations.custom_kinds point here by id
+  own_kinds: {
+    fields: { name: 'text!' },
     order: 'sortkey(name)',
   },
   printers: {
@@ -209,7 +215,7 @@ function cleanCustomerKind(value) {
 // Serial number of a hotend: as the printer reports it, form unknown, so only visible ASCII characters, at most 64
 const HOTEND_SERIAL_RE = /^[!-~]{1,64}$/;
 /**
- * Check and normalize the serial number of a hotend (uppercase, without spaces/hyphens like seriesNorm in lib/printers/hotend-detection.js).
+ * Check and normalize the serial number of a hotend (uppercase, without spaces/hyphens like seriesNorm in lib/printers/hotend-slot.js).
  * @param {*} value Input value
  * @returns {string|null} null if empty
  * @throws {HttpError} 400 on an invalid serial number
@@ -240,7 +246,7 @@ function parseMoney(v, field) {
 }
 
 /**
- * Booking out: keep "status|remaining weight" so that "restore" brings both back. "done" and the date of a stocktaking belong to the
+ * Booking out: keep "status|remaining weight|airtight since" (the last only if packed) so that "restore" brings them back. "done" and the date of a stocktaking belong to the
  * booking out before: a spool that was opened again and is emptied now starts afresh.
  * @param {DbRow} rec Change (is adjusted)
  * @param {DbRow} existing Previous record ({} on create)
@@ -249,8 +255,15 @@ function parseMoney(v, field) {
 function rememberBeforeEmpty(rec, existing) {
   if (!existing.status) return; // a new or imported record keeps what it brings
   if (existing.status === 'empty') { delete rec.missing_prev; delete rec.missing_at; return; }
-  rec.missing_prev = `${existing.status}|${existing.remaining_g ?? ''}`;
+  rec.missing_prev = `${existing.status}|${existing.remaining_g ?? ''}${existing.airtight_since ? `|${existing.airtight_since}` : ''}`;
   if (!('missing_at' in rec)) rec.missing_at = null;
+  if (!rec.missing_at) forgetInventoryNote(rec, existing); // used up for real: the note of an earlier stocktaking would call it lost
+}
+
+/** @param {DbRow} rec Change (is adjusted) @param {DbRow} existing Previous record */
+function forgetInventoryNote(rec, existing) {
+  const notes = String(('notes' in rec ? rec.notes : existing.notes) || '');
+  if (INV_NOTE.test(notes)) rec.notes = notes.replace(INV_NOTE, '').trim() || null;
 }
 
 /**
@@ -262,8 +275,7 @@ function rememberBeforeEmpty(rec, existing) {
 function forgetBookingOut(rec, existing) {
   if (!('missing_prev' in rec)) rec.missing_prev = null;
   if (!('missing_at' in rec)) rec.missing_at = null;
-  const notes = String(('notes' in rec ? rec.notes : existing.notes) || '');
-  if (INV_NOTE.test(notes)) rec.notes = notes.replace(INV_NOTE, '').trim() || null;
+  forgetInventoryNote(rec, existing);
 }
 
 /**

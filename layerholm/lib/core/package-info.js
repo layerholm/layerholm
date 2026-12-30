@@ -6,7 +6,7 @@
 // backup can also be restored via `Umzugspaket einspielen` (restore migration package) and the other way round.
 // Writing and reading happen in chunks (streams), large files are never held in memory as a whole.
 import fs from 'node:fs';
-import { errorText, jsonOr, TZ } from '../util/util.js';
+import { errorText, jsonOr, noDatabaseText, TZ } from '../util/util.js';
 import { zoneParts } from '../util/local-time.js';
 import path from 'node:path';
 import { DELETE_LIST_FILE, deleteListRead, deleteListMerge } from '../db/delete-list.js';
@@ -20,8 +20,8 @@ import { oldSettingName } from '../db/names-migration.js';
 import { dataNameNew } from './data-names.js';
 import { encryptFailure, removeSure, copyWhole, closeStream } from './write-failure.js';
 import { NAMES_MARKS, OPEN_MARK, OPEN_MARKS, spaceCheck, stateMarks } from '../db/names-before.js';
-import { OLD_KIND_FIELD, beforeOld, BEFORE_PREFIX, UPDATE_PREFIX, ROLLBACK_RE, UPDATE_RE, PRE_RE, INFO_NAMES, NIGHT_STEMS, COMPLETE_WORDS, packNote } from './package-names.js';
-
+import { OLD_KIND_FIELD, beforeOld, BEFORE_PREFIX, UPDATE_PREFIX, ROLLBACK_RE, UPDATE_RE, PRE_RE, INFO_NAMES, NIGHT_STEMS, COMPLETE_WORDS } from './package-names.js';
+import { ONLY_FILES, packNote } from './package-names.js';
 /** Folders in the migration package ('Einstellungen › Datensicherung › Umziehen'); clips and time-lapses go only into the complete backup */
 /** Files for print wishes: photos (lib/guests/wish-photo.js) and uploaded models of the guests (lib/guests/wish-files.js, folder
  *  quarantine) – they belong to the wish in the database. The models grow over the years (easily > 40 GB in 5 years), so
@@ -715,7 +715,7 @@ function createTarEntries(deps) {
    * @returns {{ size: number, type: string, name: string }}
    */
   function parseTarHeader(header) {
-    if (header.toString('latin1', 257, 262) !== 'ustar') throw new HttpError(400, 'Kein Umzugspaket (kein tar)');
+    if (header.toString('latin1', 257, 262) !== 'ustar') throw new HttpError(400, noDatabaseText(0));
     const size = tarSize(header, HttpError);
     const type = String.fromCharCode(header[TAR_TYPE_PLACE] || 48); // empty type field (old tar) = 48 = '0' = normal file
     const name = cString(header, 'utf8', 0, 100);
@@ -850,7 +850,7 @@ export function createPackageReader({ HttpError }) {
     const fh = await fs.promises.open(file, 'r');
     let result;
     try { result = await extractEntries(tarReader(fh), dbOut, stage, dbOnly); } finally { await fh.close(); }
-    if (needDb && !result.gotDb) throw new HttpError(400, 'Im Paket fehlt die Datenbank (layerholm.db)');
+    if (needDb && !result.gotDb) throw new HttpError(400, result.files ? ONLY_FILES : noDatabaseText(0));
     return result.files;
   }
 
@@ -864,7 +864,7 @@ export function createPackageReader({ HttpError }) {
     const fh = await fs.promises.open(file, 'r');
     try {
       const r = tarReader(fh), res = await extractEntries(r, dbOut, path.dirname(dbOut), true);
-      if (!res.gotDb) throw new HttpError(400, 'Im Paket fehlt die Datenbank (layerholm.db)');
+      if (!res.gotDb) throw new HttpError(400, noDatabaseText(res.files));
       return { files: res.files, complete: !r.eof };
     } finally { await fh.close(); }
   }
@@ -951,7 +951,7 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
     }
     if (encrypted) { gatewayFilesPutBack(stage, DATA_DIR, moveFile); return { gatewayIgnored: false }; }
     const ignored = GATEWAY_FILES.some((n) => fs.existsSync(path.join(stage, '_files', n)));
-    if (ignored) console.log('Paket ohne Verschlüsselung: Kapseln und Schlüssel der Gast-Pforte darin wurden nicht übernommen');
+    if (ignored) console.log('Paket ohne Verschlüsselung: Kapseln und Schlüssel des Gast-Zugangs darin wurden nicht übernommen');
     return { gatewayIgnored: ignored };
   }
   /**
@@ -1039,7 +1039,7 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
       const moved = files ? await moveInto(stage, false, isEncrypted(source)) : { gatewayIgnored: false };
       const r = trash.restoreBackup(dbFile, { keepCredentials: typeof accessesKeep === 'function' ? accessesKeep() : accessesKeep });
       const notes = { ...(moved.gatewayIgnored ? { gatewayIgnored: true } : {}), ...(r.test_notice ? { testNotice: r.test_notice } : {}) };
-      const packageLeftOut = packNote(info, info?.only || packageKind(info), files, opt.photos);
+      const packageLeftOut = packNote(info?.only || packageKind(info), files, opt.photos);
       return { tables: r.tables, files, before, receiptsMissing: receiptsWithoutFile(db, DATA_DIR), packageLeftOut, ...notes };
     } finally {
       for (const file of [clear, dbFile]) fs.rmSync(file, { force: true });

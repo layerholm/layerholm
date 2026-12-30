@@ -19,7 +19,7 @@
  * @property {'new'|'opened'|'empty'} status
  * @property {number} [weight_g]     filament of a full spool (g)
  * @property {number|null} [weigh_g] grams no longer booked (empty according to the app, printer kept pulling) → „bitte wiegen“
- * @property {string|null} [missing_prev] "status|remaining weight" before "used up"
+ * @property {string|null} [missing_prev] "status|remaining weight|airtight since" (the last only if packed) before "used up"
  * @property {string|null} [missing_at]
  * @property {boolean} [takeBack] only in the app: saving the remainder brings a used-up spool back
  * @property {number|null} [remaining_g]  remaining weight without spool (g)
@@ -51,6 +51,7 @@
  * @property {string|null} [rfid]  linked Bambu chip
  * @property {object|string|null} [extra]  own custom fields (JSON, see extra-fields.js)
  * @property {number} [here]  only in the chip assignment: 0 = according to the app it sits in this slot
+ * @property {number|null} [custom_kind]  id of an own kind („Nur für“)
  */
 /*
  * Shared record types for all scripts in public/ (JSDoc applies across files, so they are defined only here).
@@ -84,12 +85,15 @@
  * @property {string} name
  * @property {number|null} [capacity]
  * @property {number|null} [sort]
+ * @property {number|null} [position] own order set by hand; empty = by name
  * @property {number|null} [parent_id]
  * @property {number} [parent_slots]  occupied slots in the parent location (default 1)
  * @property {number} [is_dry]
- * @property {string|null} [only_status] '' | 'new' | 'opened' | 'refill_new' (rule for the slot suggestion)
+ * @property {string|null} [only_status] comma list of 'new', 'opened', 'refill_new', 'sample'; '' = all (rule for the slot suggestion)
  * @property {string|null} [materials] comma list of allowed materials (empty = all)
+ * @property {string|null} [custom_kinds] comma list of ids of own kinds ticked under „Nur für“
  * @property {number} [only_accessories] 1 = location only for accessories and spare parts (no filament); lives in state.accessoryLocations, not in state.locations
+ * @property {number|null} [product_store] 1 = only finished products (lives in state.productLocations), 2 = filament and finished products
  */
 /**
  * Project/order from /api/projects
@@ -97,6 +101,7 @@
  * @property {number} id
  * @property {string} name
  * @property {boolean} [wish_withdrawn] the guest withdrew the wish of this project
+ * @property {{done:number,total:number}|null} [slip] job slip count (feature job_slip)
  * @property {boolean} [invoice_next] new order made from „Neue Rechnung“: „Rechnung stellen“ follows
  * @property {number|null} [customer_id]
  * @property {string|null} [stage]
@@ -110,6 +115,9 @@
  * @property {number} [sale_cost]  cost of the sale prints (€)
  * @property {number} [margin_used]  applied margin (%)
  * @property {number} [price_suggestion]  price suggestion (€)
+ * @property {number} [stock_cost]  finished pieces taken from the stock (€, part of cost)
+ * @property {number} [stock_planned]  reserved finished pieces (€, not yet in cost)
+ * @property {boolean} [stock_margin]  the pieces count as sold in the price suggestion
  * @property {number|null} [quote_qty]  quote: quantity
  * @property {'auto'|'printed'|'planned'|null} [quote_basis]
  * @property {number|null} [quote_labor_h]  own labor in total (h)
@@ -150,8 +158,9 @@
  */
 /**
  * Field definition from FIELDS
- * @typedef {{ k: string, l: string, type?: string, list?: string, req?: boolean, full?: boolean, hint?: string, feat?: string, weights?: boolean, accessories?: boolean, options?:
- * Object<string,string>, placeholder?: string, colorName?: string }} AppField
+ * @typedef {{ k: string, l: string, type?: string, list?: string, req?: boolean, full?: boolean, hint?: string, feat?: string,
+ * below?: boolean, weights?: boolean, accessories?: boolean,
+ * options?: Object<string,string>, placeholder?: string, colorName?: string }} AppField
  */
 /**
  * Remaining weight of a spool (stockRemainingInfo)
@@ -187,7 +196,7 @@
  */
 /**
  * Drawing context of the stock list
- * @typedef {{ presentCount: Map<string, number>, autoOpen: boolean, filtered: boolean }} AppStockCtx
+ * @typedef {{ presentCount: Map<string, number>, autoOpen: boolean, filtered: boolean, exact: Spool[] }} AppStockCtx exact = hits by number, shown above the groups
  */
 /**
  * State of the remaining weight window
@@ -243,6 +252,7 @@
  * @property {string} [location]
  * @property {boolean} [is_sample]
  * @property {boolean} [refill]
+ * @property {number|string} [custom_kind]  own kind of the spool („Nur für“)
  * @property {boolean} [sealed]
  * @property {boolean} [arrived]  incoming: fully arrived
  * @property {number} [arrived_qty]  incoming: arrived of it
@@ -258,6 +268,7 @@
  * @property {string} shop
  * @property {string|number} shipping  input text (number if taken over from the order email)
  * @property {boolean} distribute_shipping
+ * @property {string} [extra_shipping]  input text: shipping charged on top for this part delivery
  * @property {string} notes
  * @property {string} [order_no]
  * @property {AppReceiptLine[]} items
@@ -490,7 +501,7 @@
 /**
  * Item from /api/costs
  * @typedef {object} AppCostEntry
- * @property {string} kind  'expense', 'hotends' or filament/shipping item
+ * @property {string} kind  'expense', 'plate', 'hotends' or filament/shipping item
  * @property {number} [id]
  * @property {number} [purchase_id]
  * @property {string} description
@@ -574,6 +585,7 @@
  * @property {number} consumables_per_h  wear parts (€/h)
  * @property {{ name: string, depreciation_per_h: number, power_per_h: number }[]} [per_printer] with several printers
  * @property {string} consumables_source  where the wear rate comes from
+ * @property {string} [power_note]  sentence about the price an estimate used (only with a tariff)
  * @property {number} [consumables_sum]  total of the wear parts (€)
  * @property {number} [consumables_hours]  print hours over which they are spread
  */
@@ -589,6 +601,7 @@
  * @property {{printers: AppPrinterCost[], unassigned_expenses: number}} [by_printer]
  * @property {Array<{month: string, kg: number}>} months
  * @property {string|null} [usage_since]
+ * @property {{spools: number, g: number, cost: number}|null} [shortfall] what the stocktakings could not find
  * @property {Array<{material: string, kg: number, cost: number}>} [use_by_material]
  * @property {Array<{material: string, color: string, color_hex: string, manufacturer: string, kg: number}>} [use_by_color]
  * @property {Array<{name: string, closed: number, prints: number, grams: number, hours: number, cost: number}>} [top_projects]

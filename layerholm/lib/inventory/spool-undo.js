@@ -2,6 +2,7 @@
 // is as that change left it. A booking made meanwhile by another device, the printer, the bot or the scale stays.
 import { followPlaceNames, withPlaceNumbers } from '../db/location-names.js';
 import { HttpError } from '../http/http-error.js';
+import { knownKind } from './own-kinds.js';
 import { columnsOf, fitColumn } from '../util/stored-value.js';
 import { spoolLabel } from '../util/util.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -14,7 +15,7 @@ const STATE = ['status', 'opened_at', 'emptied_at', 'remaining_g', 'sealed', 'un
   'missing_at', 'missing_prev'];
 const LOAN = ['lent_to', 'lent_at', 'lent_until'];
 const PLACE = ['location', 'prev_location', 'ams_unit_id', 'ams_slot', ...LOAN];
-const FIELDS = [...STATE, ...PLACE, 'notes', 'dried_at'];
+const FIELDS = [...STATE, ...PLACE, 'notes', 'dried_at', 'custom_kind'];
 const MAX_ITEMS = 1000;
 const MAX_LINES = 50;
 /** Sources of the usage log that a change by hand writes */
@@ -102,11 +103,12 @@ export function refuseOtherStatus(row, status) {
  * Which parts of a change can be taken back without losing anything done since.
  * @param {SpoolChange} item
  * @param {Snap} cur the spool now
- * @returns {{ state: boolean, place: boolean, dried: boolean, notes: boolean, blocked: boolean, loaded: boolean }}
+ * @returns {{ state: boolean, place: boolean, dried: boolean, notes: boolean, kind: boolean, blocked: boolean, loaded: boolean }}
  */
 function plan({ was, now }, cur) {
   const used = cur.mark !== now.mark;
-  const touched = { state: differs(was, now, STATE), place: differs(was, now, PLACE), dried: differs(was, now, ['dried_at']), notes: differs(was, now, ['notes']) };
+  const touched = { state: differs(was, now, STATE), place: differs(was, now, PLACE), dried: differs(was, now, ['dried_at']), notes: differs(was, now, ['notes']),
+    kind: differs(was, now, ['custom_kind']) };
   // a spool put into a slot since then stays opened and unpacked: "new" or shrink-wrapped cannot lie in the printer
   const loaded = touched.state && !!cur.ams_unit_id && differs(cur, now, PLACE) && differs(was, cur, ['ams_unit_id', 'ams_slot'])
     && ((was.status === 'new' && cur.status !== 'new') || (!!was.sealed && !cur.sealed));
@@ -114,18 +116,18 @@ function plan({ was, now }, cur) {
   // a spool the printer printed from since stays where it is, as far as a slot is involved
   const printedThere = used && (was.ams_unit_id || now.ams_unit_id);
   const free = { state: !stateLost, place: !stateLost && !printedThere && !differs(cur, now, PLACE), dried: !differs(cur, now, ['dried_at']),
-    notes: !stateLost && !differs(cur, now, ['notes']) };
-  const keys = /** @type {('state'|'place'|'dried'|'notes')[]} */ (Object.keys(touched));
-  const taken = /** @type {Record<'state'|'place'|'dried'|'notes', boolean>} */ (Object.fromEntries(keys.map((k) => [k, touched[k] && free[k]])));
+    notes: !stateLost && !differs(cur, now, ['notes']), kind: !differs(cur, now, ['custom_kind']) };
+  const keys = /** @type {('state'|'place'|'dried'|'notes'|'kind')[]} */ (Object.keys(touched));
+  const taken = /** @type {Record<'state'|'place'|'dried'|'notes'|'kind', boolean>} */ (Object.fromEntries(keys.map((k) => [k, touched[k] && free[k]])));
   return { ...taken, blocked: keys.some((k) => touched[k] && !free[k]), loaded };
 }
 
 /** A stored text from the request. @param {unknown} v @returns {string|null} */
 const text = (v) => (v === null || v === undefined ? null : cutText(String(v), MAX_TEXT));
 
-/** The values of state, drying and note to write back. @param {Snap} was @param {ReturnType<typeof plan>} p @returns {Snap} */
+/** The values of state, drying, note and own kind to write back. @param {Snap} was @param {ReturnType<typeof plan>} p @returns {Snap} */
 function oldValues(was, p) {
-  const fields = [...(p.state ? STATE : []), ...(p.dried ? ['dried_at'] : []), ...(p.notes ? ['notes'] : [])];
+  const fields = [...(p.state ? STATE : []), ...(p.dried ? ['dried_at'] : []), ...(p.notes ? ['notes'] : []), ...(p.kind ? ['custom_kind'] : [])];
   return Object.fromEntries(fields.map((f) => [f, was[f] ?? null]));
 }
 
@@ -192,6 +194,7 @@ function stateBack(/** @type {Db} */ db, /** @type {SpoolChange} */ { id, was })
 function writeBack({ db, updateRecord }, { item, p }) {
   const values = oldValues(item.was, p);
   if (!Object.keys(values).length) return;
+  if (values.custom_kind) values.custom_kind = knownKind(db, values.custom_kind); // deleted meanwhile: none
   const lines = /** @type {Snap[]} */ (db.prepare(HAND_SQL).all(item.id));
   updateRecord('spools', item.id, { ...values, _drylog: true });
   if (p.state) stateBack(db, item);
@@ -222,7 +225,7 @@ function readItems(db, items) {
  * @returns {{ restored: number, kept: { label: string, why: 'changed'|'loaded'|'slot'|'unit'|'gone' }[] }}
  */
 export function undoSpools(deps, items) {
-  const { db, core, updateRecord, getRow } = deps;
+  const { db, core, getRow } = deps;
   const entries = readItems(db, items), todo = /** @type {UndoEntry[]} */ (entries.filter((e) => e.p));
   /** Name of a spool for the notice. @param {{ item: SpoolChange, cur: Snap|null }} e @param {'changed'|'loaded'|'slot'|'unit'|'gone'} why */
   const keep = (e, why) => ({ label: e.cur ? spoolLabel(getRow('spools', e.item.id)) : `#${e.item.id}`, why });
@@ -234,7 +237,7 @@ export function undoSpools(deps, items) {
     const why = putBack(deps, { ...e, cur: /** @type {Snap} */ (snapshot(db, e.item.id)) });
     if (why) kept.push(keep(e, why));
   }
-  return { restored: todo.filter((e) => e.p.state || e.p.place || e.p.dried || e.p.notes).length, kept };
+  return { restored: todo.filter((e) => e.p.state || e.p.place || e.p.dried || e.p.notes || e.p.kind).length, kept };
 }
 
 /**

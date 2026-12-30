@@ -43,7 +43,7 @@ function trackingHtml(d, shop) {
   if (!feat('shipments')) return '';
   const list = Array.isArray(d && d.tracking) ? d.tracking.filter((t) => t && t.no) : [];
   if (!list.length) return '';
-  return `<div class="small" data-css="margin-top:2px">📦 ${list.map((t) => trackingLinkHtml(t, shop)).join(' · ')}</div>`;
+  return `<div class="small" data-css="margin-top:2px">${iconHtml('truck')} ${list.map((t) => trackingLinkHtml(t, shop)).join(' · ')}</div>`;
 }
 /**
  * One link to the carrier's tracking page.

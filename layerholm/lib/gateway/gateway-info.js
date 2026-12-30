@@ -15,9 +15,9 @@ const PLAIN_LINES = 50;
 const PLAIN_KEY = 20;
 const KEY_FORM = /^[a-z_]{1,40}$/;
 /** Note of the app in the gateway part (the text of the gateway is not taken over) */
-const GATEWAY_HINT = 'Dein Passwort selbst (die Pforte kennt nur einen Prüfwert davon), der Schlüssel der Zwei-Faktor-Anmeldung, die Ersatzcodes und die Sitzungsschlüssel '
+const GATEWAY_HINT = 'Dein Passwort selbst (der Gast-Zugang kennt nur einen Prüfwert davon), der Schlüssel der Zwei-Faktor-Anmeldung, die Ersatzcodes und die Sitzungsschlüssel '
   + 'werden nicht ausgegeben; Datei- und Foto-Bytes auch nicht. '
-  + 'Fehlgeschlagene Anmeldungen stehen nur als Zahl da, ohne Adresse. Die App übernimmt nur die bekannten Felder der Pforte, unbekannte Angaben werden verworfen.';
+  + 'Fehlgeschlagene Anmeldungen stehen nur als Zahl da, ohne Adresse. Die App übernimmt nur die bekannten Felder des Gast-Zugangs, unbekannte Angaben werden verworfen.';
 /** Fields of the top level that the app takes from the answer of the gateway */
 const TOP_LEVEL_FIELDS = ['account', 'invitations', 'sessions', 'wishes', 'loose_files', 'loose_photos', 'login_log', 'failed_attempts_counted', 'open_events', 'notice'];
 /** Fields with a time in Unix seconds: for the disclosure as date with time (ISO, UTC) */
@@ -122,7 +122,7 @@ function wishFrom(w) {
  */
 function unknownText(a) {
   const n = Object.keys(a).filter((k) => !TOP_LEVEL_FIELDS.includes(k)).length;
-  return n ? ` Die Pforte hat ${n} Angabe${n === 1 ? '' : 'n'} mitgeschickt, die die App nicht kennt und nicht übernommen hat.` : '';
+  return n ? ` Der Gast-Zugang hat ${n} Angabe${n === 1 ? '' : 'n'} mitgeschickt, die die App nicht kennt und nicht übernommen hat.` : '';
 }
 
 /**
@@ -142,8 +142,8 @@ export function infoCheck(raw) {
 }
 
 /** Note in the disclosure when the gateway does not answer */
-const NOT_REACHABLE = 'Die Gast-Pforte war bei dieser Auskunft nicht erreichbar. Der Teil der Pforte (Konto, Wünsche, Nachrichten, Dateien, Anmeldeprotokoll) '
-  + 'fehlt noch und wird ergänzt, sobald sie wieder antwortet: Auskunft dann erneut herunterladen.';
+const NOT_REACHABLE = 'Der Gast-Zugang war bei dieser Auskunft nicht erreichbar. Der Teil des Gast-Zugangs (Konto, Wünsche, Nachrichten, Dateien, Anmeldeprotokoll) '
+  + 'fehlt noch und wird ergänzt, sobald er wieder antwortet: Auskunft dann erneut herunterladen.';
 
 /**
  * Where does which kind of data lie? Key = kind of data in the disclosure, value = places.
@@ -152,18 +152,18 @@ const NOT_REACHABLE = 'Die Gast-Pforte war bei dieser Auskunft nicht erreichbar.
  * @returns {Record<string, string[]>}
  */
 export function placesFrom(inGateway, backupMonths = BACKUP_MONTHS_DEFAULT) {
-  const both = inGateway ? ['App', 'Gast-Pforte'] : ['App'];
+  const both = inGateway ? ['App', 'Gast-Zugang'] : ['App'];
   const span = backupSpan(backupMonths);
   return {
     account: both, invitation: both, wishes: both, messages: both, files: both, photos: both,
-    sessions: inGateway ? ['Gast-Pforte'] : ['App'], login_log: inGateway ? ['Gast-Pforte'] : [],
+    sessions: inGateway ? ['Gast-Zugang'] : ['App'], login_log: inGateway ? ['Gast-Zugang'] : [],
     backups: [`App (Sicherungen, auch auf dem NAS: ${span.regular[0].toLowerCase()}${span.regular.slice(1)}; ${span.copies})`],
-    logs: inGateway ? ['App (90 Tage)', 'Gast-Pforte (Journal des Rechners, gekürzte Adresse und Kontonummer)'] : ['App (90 Tage)'],
-    deletion_list: ['App (nur Nummer und verschlüsselter Abdruck des Namens; ein Zurückspielen einer Sicherung holt gelöschte Gäste nicht zurück)'],
+    logs: inGateway ? ['App (90 Tage)', 'Gast-Zugang (Journal des Rechners, gekürzte Adresse und Kontonummer)'] : ['App (90 Tage)'],
+    deletion_list: ['App (nur Nummer und Prüfwert des Namens; ein Zurückspielen einer Sicherung holt gelöschte Gäste nicht zurück)'],
     ...(inGateway ? { intermediate_services: ['Bei Zugang von außen: Reverse-Proxy beim Betreiber (Internetadresse), DynDNS-Anbieter (öffentliche Adresse der Werkstatt), '
       + 'Zertifizierungsstelle (Name der Adresse)'] } : {}),
-    events: inGateway ? ['Gast-Pforte (30 Tage, ohne Namen)', 'App (Kapsel mit Name, bis zur Löschung)'] : ['App'],
-    passwords_and_keys: inGateway ? ['App (Prüfwert)', 'Gast-Pforte (Prüfwert)', 'Gast-Pforte (verschlüsselte Kapsel der App)'] : ['App (Prüfwert)'],
+    events: inGateway ? ['Gast-Zugang (30 Tage, ohne Namen)', 'App (Kapsel mit Name, bis zur Löschung)'] : ['App'],
+    passwords_and_keys: inGateway ? ['App (Prüfwert)', 'Gast-Zugang (Prüfwert)', 'Gast-Zugang (verschlüsselte Kapsel der App)'] : ['App (Prüfwert)'],
   };
 }
 
@@ -194,7 +194,7 @@ export function createGatewayInfo({ db, gateway, featOn, log = () => {}, now = (
     if (!featOn('guest_gateway') || !isGatewayGuest(userId)) return { state: 'off', places: placesFrom(false, months()) };
     const p = gateway();
     if (!p) {
-      reserve(userId, 'Pforte nicht gestartet');
+      reserve(userId, 'Gast-Zugang nicht gestartet');
       return { state: 'unreachable', places: placesFrom(true, months()), notice: NOT_REACHABLE };
     }
     try {
@@ -203,7 +203,7 @@ export function createGatewayInfo({ db, gateway, featOn, log = () => {}, now = (
       return { state: 'retrieved', data: infoCheck(data), places: placesFrom(true, months()) };
     } catch (e) {
       const status = /** @type {any} */ (e)?.status;
-      if (status === 404) return { state: 'not_present', places: placesFrom(false, months()), notice: 'Die Gast-Pforte hat zu diesem Konto keine Daten (mehr).' };
+      if (status === 404) return { state: 'not_present', places: placesFrom(false, months()), notice: 'Der Gast-Zugang hat zu diesem Konto keine Daten (mehr).' };
       reserve(userId, cutText(String(/** @type {any} */ (e)?.message || e), 200));
       return { state: 'unreachable', places: placesFrom(true, months()), notice: NOT_REACHABLE };
     }
@@ -226,7 +226,7 @@ export function createGatewayInfo({ db, gateway, featOn, log = () => {}, now = (
       const r = await fetchInfo(f.account_no);
       if (r.state === 'unreachable') break;
       db.prepare('DELETE FROM gateway_inquiry_open WHERE ext_id = ?').run(f.account_no);
-      log(`Auskunft für Gast-Konto ${f.account_no}: Die Gast-Pforte ist wieder erreichbar, die Auskunft lässt sich jetzt vollständig herunterladen.`);
+      log(`Auskunft für Gast-Konto ${f.account_no}: Der Gast-Zugang ist wieder erreichbar, die Auskunft lässt sich jetzt vollständig herunterladen.`);
       n += 1;
     }
     return n;

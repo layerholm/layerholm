@@ -11,7 +11,8 @@ const FORM_CHANGES_NOT_FOUND = 404;
 const FORM_CHANGES_GONE = 'Diesen Eintrag gibt es nicht mehr, jemand hat ihn inzwischen gelöscht. Deine Eingaben stehen noch im Fenster. Schau im Papierkorb nach.';
 /** Names for fields the server knows under another name than the window */
 const FORM_CHANGES_NAMES = { extra: 'Eigene Felder', duration_s: 'Druckzeit', result: 'Ergebnis', lifetime_hours: 'Lebensdauer', closed: 'Abgeschlossen',
-  stage: 'Stand des Auftrags', hotend_ids: 'Hotends', is_dry: 'Trockenlager', is_default: 'Eingesetzt', show_board: 'Auf der Tafel zeigen', sale: 'Verkauf' };
+  custom_kinds: 'Eigene Arten',
+  stage: 'Stand des Projekts', hotend_ids: 'Hotends', is_dry: 'Trockenlager', is_default: 'Eingesetzt', show_board: 'Auf der Tafel zeigen', sale: 'Verkauf' };
 
 /** Value of a field as it can be compared and put back: the tick of a checkbox or choice, otherwise the text. @param {any} el @returns {any} */
 const formChangesValue = (el) => (el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value);
@@ -81,7 +82,14 @@ function formChangesShown(form, key, v) {
   const option = [...(el?.options || [])].find((o) => o.value === String(v));
   if (option) return `„${option.textContent.trim()}“`;
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return fmtDate(String(v));
-  return typeof v === 'number' ? String(v).replace('.', ',') : `„${v}“`;
+  return typeof v === 'number' ? String(v).replace('.', ',') : `„${formChangesShort(String(v))}“`;
+}
+/** Characters of a value that the question names: a long note would fill the screen of a phone. */
+const FORM_CHANGES_SHOWN_MAX = 60;
+/** A long text cut at the end, without line breaks. @param {string} text @returns {string} */
+function formChangesShort(text) {
+  const chars = [...text.replace(/\s+/g, ' ').trim()];
+  return chars.length > FORM_CHANGES_SHOWN_MAX ? `${chars.slice(0, FORM_CHANGES_SHOWN_MAX).join('').trimEnd()} …` : chars.join('');
 }
 /** The record as the server holds it now; throws if it is gone, null if it cannot be read (offline: saving reports that). */
 async function formChangesCurrent(form, load) {
@@ -174,7 +182,8 @@ async function formChangesCheck(form, { build, seen, load, force }) {
  * @returns {Promise<boolean>} true = saved
  */
 async function formChangesSettings(form, build, seen) {
-  const edit = await formChangesCheck(form, { build, seen, load: () => api('GET', 'settings') });
+  const force = state.settings.unreadable_settings; // an unchanged default replaces the unreadable value too
+  const edit = await formChangesCheck(form, { build, seen, load: () => api('GET', 'settings'), force });
   if (!edit) return false;
   if (!Object.keys(edit.body).length) { toast('Nichts geändert'); return false; }
   state.settings = await api('PUT', 'settings', edit.body);

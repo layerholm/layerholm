@@ -15,9 +15,13 @@ const LAYOUT_SETTING = 'glance_layout';
  * @type {Array<{ id: string, feats: string[], also?: string[], area: string, method?: string }>}
  */
 export const GLANCE_TILES = [
+  // POST: only for those who can settle something
+  { id: 'waiting', feats: ['waiting_list'], area: 'waiting', method: 'POST' },
   { id: 'printers', feats: ['printing'], area: 'printer' },
+  { id: 'next_print', feats: ['next_print'], also: ['queue'], area: 'queue' },
   { id: 'low_spools', feats: [], area: 'spools' },
   { id: 'reorders', feats: ['shopping'], area: 'order' },
+  { id: 'finished_low', feats: ['product_stock'], area: 'products' },
   { id: 'maintenance', feats: ['maintenance'], area: 'maintenance' },
   { id: 'wishes', feats: ['wishes'], area: 'wishes' },
   { id: 'appointments', feats: ['delivery_date'], also: ['projects'], area: 'projects' },
@@ -69,7 +73,7 @@ export function createGlance({ db, HttpError, send, readBody, featOn, sources })
   }
   /** Data of one tile; a failing source leaves the tile empty instead of breaking the page. @param {string} id @returns {any} */
   function tileData(id, me) {
-    if (id === 'what_costs') return {};
+    if (id === 'what_costs' || id === 'next_print') return {}; // the page fills these itself
     try { return loaders[id](me); } catch (e) { return { error: cutText(String(e && /** @type {Error} */ (e).message || e), 120) }; }
   }
   /** List of known tile ids from the body, without duplicates. @param {any} list @param {string[]} available @returns {string[]} */

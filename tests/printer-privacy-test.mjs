@@ -16,7 +16,7 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'printer-privacy-pas
   const S = s;
   const api = peer();
   const PW = randomBytes(9).toString('hex');
-  const IP = '10.77.66.55', SERIAL = '01P00A000000042';
+  const IP = '10.77.66.55', SERIAL = '01P00A000000042', FOUND = '10.77.66.56', BEFORE = '10.77.66.54';
   try {
     for (const [name, role, who] of [['nurlesen', 'view', 'v'], ['halle', 'workshop', 'w']]) {
       await api('POST', 'users', { name, password: PW, role });
@@ -28,7 +28,10 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'printer-privacy-pas
     const db = new DatabaseSync(path.join(S.data, 'layerholm.db'));
     const put = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
     put.run('printer_ip', JSON.stringify(IP)); put.run('printer_serial', JSON.stringify(SERIAL));
+    // a printer that was looked for and found under another address
+    db.prepare('UPDATE printers SET ip_found = ?, ip_before = ? WHERE id = ?').run(FOUND, BEFORE, printer.id);
     db.close();
+    await setFeatures(api, { printer_relocate: true });
     /**
      * Which responses contain the IP or serial number?
      * @param {string} who account
@@ -38,7 +41,7 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'printer-privacy-pas
       const out = [];
       for (const p of ['settings', 'printer/config', 'printers', 'printer/list', 'printer/live', 'printer/raw']) {
         const r = await api('GET', p, undefined, who);
-        if (r.text.includes(IP) || r.text.includes(SERIAL)) out.push(p);
+        if ([IP, SERIAL, FOUND, BEFORE].some((x) => r.text.includes(x))) out.push(p);
       }
       return out;
     }
@@ -48,6 +51,7 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'printer-privacy-pas
     ok(admin.text.includes(IP) && admin.text.includes(SERIAL), 'Gegenprobe: Admin sieht die alten Werte in den Einstellungen');
     ok((await api('GET', 'printer/config')).text.includes(IP), 'Gegenprobe: Admin sieht die IP unter printer/config');
     ok((await api('GET', 'settings', undefined, 'w')).status === 200, 'Werkstatt liest die Einstellungen weiter');
+    ok((await leaks('w')).includes('printer/list'), 'Gegenprobe: Werkstatt sieht den Hinweis auf die neue Adresse');
     ok((await leaks('w')).includes('printers'), 'Gegenprobe: Werkstatt (Druckerrechte) sieht die Druckerliste mit Adresse wie bisher');
   } catch (e) {
     ok(false, `Abbruch: ${e.stack}`);

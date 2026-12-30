@@ -79,14 +79,14 @@ test('startOutageAlarm: Meldung über die Meldungsart „pforte“ und Ereignisp
     assert.equal(reported[0][0], 'gateway');
     assert.equal(reported[0][1], null, 'ohne Schlüssel: ein späterer zweiter Ausfall wird nicht unterdrückt');
     assert.equal(reported[0][2].urgent, true);
-    assert.match(log[0], /^warn:Gast-Pforte: .*seit über 11 Minuten/);
+    assert.match(log[0], /^warn:Gast-Zugang:.*seit über 11 Minuten/);
   } finally { a.stop(); }
 });
 
 // source guard: the label of the switchable message kind is a fixed text
 test('the message kind "gateway" is among the notifications, so it can be switched off alone', () => {
   const kind = fs.readFileSync(new URL('../../layerholm/lib/mail/notifications.js', import.meta.url), 'utf8');
-  assert.match(kind, /^ {2}gateway: 'Gast-Pforte seit über 10 Minuten/m);
+  assert.match(kind, /^ {2}gateway: 'Gast-Zugang seit über 10 Minuten/m);
 });
 
 /** Preload for the app: the 30 s check of the alarm runs every 100 ms and each run lets three minutes pass. */

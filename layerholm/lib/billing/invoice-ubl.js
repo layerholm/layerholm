@@ -2,7 +2,7 @@
 // WARNING: approved by the KoSIT validator. Do not "improve" the order of the elements without checking again.
 // Long building blocks are joined via ${…} – the generated XML is identical character for character.
 import { germanDay } from '../util/util.js';
-import { xmlText, xmlAmount } from './invoice-cii.js';
+import { xmlText, xmlAmount, dueText, prepaidOf } from './invoice-cii.js';
 import { TYPES, VAT_ID_RE, isTaxFree } from './invoice-basics.js';
 
 /**
@@ -161,7 +161,7 @@ function ublPaymentMeans(u) {
 // CreditNote has no due date, so a text (as in the CII version)
 /** Payment terms of the XRechnung (credit note: amount is transferred). @param {UblContext} u @returns {string} */
 const ublPaymentTerms = (u) => `<cac:PaymentTerms><cbc:Note>${u.credit ? 'Der Betrag wird verrechnet bzw. erstattet.'
-  : u.d.paid_on ? `Betrag erhalten am ${germanDay(u.d.paid_on)}.` : `Zahlbar bis ${germanDay(u.d.due_date)} ohne Abzug.`}</cbc:Note></cac:PaymentTerms>`;
+  : u.d.paid_on ? `Betrag erhalten am ${germanDay(u.d.paid_on)}.` : dueText(u.d)}</cbc:Note></cac:PaymentTerms>`;
 /**
  * Returns the line items.
  * @param {UblContext} u
@@ -188,10 +188,10 @@ function ublTotals(u) {
   const { d } = u;
   const taxTotal = `<cac:TaxTotal>${ublEuro('TaxAmount', d.tax)}<cac:TaxSubtotal>${ublEuro('TaxableAmount', d.net)}${ublEuro('TaxAmount', d.tax)}`
     + `${ublTaxCategory(u, 'TaxCategory')}</cac:TaxSubtotal></cac:TaxTotal>`;
-  // already paid: the whole amount is prepaid, nothing is due (BR-CO-16, BR-CO-25)
-  const paid = d.paid_on ? ublEuro('PrepaidAmount', d.total) : '';
+  // money received already is prepaid, only the rest is due (BR-CO-16, BR-CO-25)
+  const paid = prepaidOf(d) ? ublEuro('PrepaidAmount', prepaidOf(d)) : '';
   const monetary = `<cac:LegalMonetaryTotal>${ublEuro('LineExtensionAmount', d.net)}${ublEuro('TaxExclusiveAmount', d.net)}`
-    + `${ublEuro('TaxInclusiveAmount', d.total)}${paid}${ublEuro('PayableAmount', d.paid_on ? 0 : d.total)}</cac:LegalMonetaryTotal>`;
+    + `${ublEuro('TaxInclusiveAmount', d.total)}${paid}${ublEuro('PayableAmount', d.total - prepaidOf(d))}</cac:LegalMonetaryTotal>`;
   return `${taxTotal}\n${monetary}`;
 }
 /**

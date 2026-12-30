@@ -1,7 +1,7 @@
 // Suggestion and slot history: which spool fits, which one the printer really used, and how a chain of spools shares a print (pure functions).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankSpools, pickSpools, sameSort } from '../../layerholm/lib/printing/spool-pick.js';
+import { rankSpools, pickSpools, sameSort, unsureSpool } from '../../layerholm/lib/printing/spool-pick.js';
 import { readHistory, shares, takeovers, wrongSpools, twinOrder } from '../../layerholm/lib/printing/tray-usage.js';
 
 const want = { color: '#ff0000', word: 'red' };
@@ -93,4 +93,31 @@ test('an empty roll comes behind all others, unless the printer prints from it',
   assert.equal(best([empty, full]).best, 2);
   assert.equal(best([empty, full], new Set([1])).best, 1);
   assert.equal(rankSpools([empty, away(3, 500), shelf(2, 900)], want, new Set(), 6).at(-1).spool.id, 1);
+});
+
+const BLUE = { color: '#0000ff', word: '' };
+/** @param {any[]} list @param {any} [wanted] @param {Set<number>} [reported] */
+const pickFor = (list, wanted = BLUE, reported = new Set()) => pickSpools([{ ranked: rankSpools(list, wanted, reported, 6), want: wanted }], reported, 6)[0].best;
+
+test('a spool of another known colour is never picked, unless the printer names it', () => {
+  const red = rated(spool(1), 800);
+  assert.equal(pickFor([red]), null);
+  assert.equal(pickFor([red], BLUE, new Set([1])), 1);
+  const named = rated(spool(2, { color: 'Rot', color_hex: null }), 800);
+  assert.equal(pickFor([named]), null, 'the name alone says the colour');
+  const blue = rated(spool(3, { color: 'Blau', color_hex: '#0000ff' }), 800, { slot: false, score: 6 });
+  assert.equal(pickFor([red, blue]), 3, 'the fitting one is picked although it has fewer points');
+  assert.equal(pickFor([rated(spool(4, { color: 'Fantasie', color_hex: null }), 800)]), 4, 'unknown colour: a suggestion as before');
+  assert.equal(pickFor([rated(spool(5, { color: '', color_hex: null }), 800)]), 5, 'no colour at all: as before');
+});
+
+test('two filaments that nothing fits in colour: a named spool is neither of them for certain', () => {
+  const reported = new Set([1]);
+  const plate = [BLUE, { color: '#00ff00', word: '' }].map((w) => ({ ranked: rankSpools([rated(spool(1), 800)], w, reported, 6), want: w }));
+  assert.deepEqual(pickSpools(plate, reported, 6).map((p) => p.best), [null, null]);
+});
+
+test('the reason for an unsure spool never names one of another colour', () => {
+  const list = [{ label: 'Rot', other_color: true }];
+  assert.deepEqual(unsureSpool(list), { here: [], away: 0, detail: '' });
 });

@@ -22,9 +22,11 @@ const FIRST_VERSION = `accessory_stock ai_alias ai_jobs alert_state ams_units ap
   printfile_archived prints projects purchase_receipt_devices purchase_receipt_docs purchases receipt_archive_files repair_log repairs scale_log
   sessions settings shop_groups shop_links shop_shipping shopping sort_codes sort_tags sorts spool_tare spool_tare_size spools trash usage_log users
   webhooks wish_messages wishes`;
-/** Later tables that stay as they are today: the guest portal, issued numbers, the test mode (follows the invoices), and links of deleted wishes. */
+/** Later tables that stay as they are today: the guest portal, issued numbers, the test mode (follows the invoices), links of deleted wishes, and
+ *  own kinds (a backup without them has nothing that points to one). */
 const LATER_STAYS = `gateway_block_pending gateway_delete_pending gateway_delete_times gateway_deleted gateway_deletion gateway_deletion_log gateway_files
-  gateway_guests gateway_inquiry_open gateway_reset_links gateway_wish_ref invoice_numbers_issued test_project_state wish_traces`;
+  gateway_guests gateway_inquiry_open gateway_reset_links gateway_wish_ref invoice_numbers_issued own_kinds power_price_log product_parts
+  product_variants products test_project_state wish_traces`;
 /** The words of a list. */
 const words = (text) => text.split(/\s+/).filter(Boolean);
 
@@ -72,6 +74,7 @@ function backupOf(live, sql) {
   return file;
 }
 const OLD = 'DROP TABLE spool_photos; DROP TABLE quote_photos; DROP TABLE wish_images; DROP TABLE wish_parts; DROP TABLE gateway_files';
+const OLD_STOCK = 'DROP TABLE products; DROP TABLE product_variants; DROP TABLE product_parts; DROP TABLE print_products; DROP TABLE product_moves';
 /** Rows of a table. @param {DatabaseSync} db @param {string} table */
 const count = (db, table) => Number(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n);
 /** Restore a backup into the running installation. @param {DatabaseSync} db @param {string} file @param {boolean} [move] */
@@ -96,4 +99,14 @@ test('a move: marks of the package for invoices and payments are dropped, its ot
   const file = backupOf(live, "INSERT INTO demo_rows VALUES ('invoices', 1), ('payments', 1), ('projects', 2)");
   restore(live, file, true);
   assert.deepEqual(live.prepare('SELECT tbl, rid FROM demo_rows').all().map((r) => `${r.tbl}:${r.rid}`), ['projects:2']);
+});
+
+test('a backup without the stock of finished products: bookings and assignments go, the products stay', () => {
+  const db = liveDb();
+  db.exec(`INSERT INTO products (name, created_at) VALUES ('Box', 't');
+    INSERT INTO product_variants (product_id, name) VALUES (1, '');
+    INSERT INTO print_products (print_id, variant_id, qty) VALUES (1, 1, 2);
+    INSERT INTO product_moves (variant_id, kind, qty, date, created_at) VALUES (1, 'opening', 3, '2026-12-01', 't')`);
+  restore(db, backupOf(db, OLD_STOCK));
+  assert.deepEqual(['products', 'product_variants', 'print_products', 'product_moves'].map((t) => count(db, t)), [1, 1, 0, 0]);
 });

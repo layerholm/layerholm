@@ -2,7 +2,8 @@
 // signers" of ssh-keygen) and the small signed file that goes with a release.
 //   layerholm-release.txt      release name, SHA-256 and size of layerholm.tar.gz
 //   layerholm-release.txt.sig  Ed25519 signature of that file (ssh-keygen -Y sign, namespace layerholm-release)
-// The helper reads exactly these four lines (layerholm/helper/update-helper.sh, manifest_read).
+// The helper reads exactly these four lines (layerholm/helper/update-helper.sh, manifest_read). The Windows setup has a
+// file of its own (tools/windows/update-helper/setup-manifest.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

@@ -245,7 +245,7 @@ test('gateway: a file in the place of the data folder or of files/tmp is named i
     fs.writeFileSync(path.join(folder, sub), 'x');
     const r = gateway(folder);
     assert.equal(r.status, 1, `${sub}: ${r.out}`);
-    assert.match(r.out, /„[^“]+“ ist eine Datei\. Benenne sie um oder verschiebe sie und starte die Pforte neu/, sub);
+    assert.match(r.out, /„[^“]+“ ist eine Datei\. Benenne sie um oder verschiebe sie und starte den Gast-Zugang neu/, sub);
     assert.doesNotMatch(r.out, /EEXIST|ENOTDIR/, sub);
   }
 });

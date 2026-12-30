@@ -15,7 +15,7 @@ import { BASH } from './shell-probe.helpers.mjs';
 
 // ---------- install table ----------
 // Unit test R30 and R31: The table of what install.sh changes on the machine is the same in SECURITY.md and
-// layerholm/INSTALLATION.md, and every
+// layerholm/OPERATION.md, and every
 // path in it appears in install.sh. The permissions table in SECURITY.md matches lib/core/operating-hints.js (path and highest mode).
 // Control check: a made-up path in the table is reported as missing.
 
@@ -23,7 +23,7 @@ import { BASH } from './shell-probe.helpers.mjs';
 const read = (/** @type {string} */ p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const INSTALL = read('layerholm/install.sh');
 const SECURITY = read('SECURITY.md');
-const GUIDE = read('layerholm/INSTALLATION.md');
+const GUIDE = read('layerholm/OPERATION.md');
 
 /**
  * Rows of the first table under a heading.
@@ -61,7 +61,7 @@ function missingPaths(paths, script) {
 }
 
 // source guard: two documented tables and every path in them against install.sh; the script installs a whole machine and cannot run here
-test('R30: gleiche Tabelle in SECURITY.md und INSTALLATION.md, jeder Pfad kommt in install.sh vor', () => {
+test('R30: gleiche Tabelle in SECURITY.md und OPERATION.md, jeder Pfad kommt in install.sh vor', () => {
   const a = table(SECURITY, 'Was install.sh auf dem Rechner ändert');
   const b = table(GUIDE, 'Was install.sh auf dem Rechner ändert');
   assert.ok(a.length >= 10, `zu wenige Zeilen (${a.length})`);
@@ -96,7 +96,7 @@ test('R31: Rechte-Tabelle in SECURITY.md stimmt mit der Prüfung in der App übe
     const z = lines.find((r) => firstPath(r[1]) === slash(e.file));
     assert.ok(z, `Zeile fehlt: ${slash(e.file)}`);
     assert.ok(z[2].includes(`0${e.max.toString(8)}`), `${e.file}: Tabelle nennt ${z[2]}, Prüfung erlaubt 0${e.max.toString(8)}`);
-    assert.match(z[4], /Status warnt/, `${e.file}: Spalte „Prüfung“ nennt die Warnung`);
+    assert.match(z[4], /Status & Updates warnt/, `${e.file}: Spalte „Prüfung“ nennt die Warnung`);
   }
   assert.ok(lines.some((r) => /sync-key\.json/.test(r[1]) && r[2].startsWith('0600')));
   assert.ok(lines.some((r) => /account\.conf/.test(r[1])));
@@ -115,12 +115,12 @@ test('R31: install.sh zieht die Einstellungsdatei auf höchstens 0640 zu und leg
 });
 
 // ---------- installation tables ----------
-// Audit run 12 (m12-3, f12-5): The switch tables in layerholm/INSTALLATION.md (API paths, setting keys, tables, columns,
+// Audit run 12 (m12-3, f12-5): The switch tables in layerholm/LEGACY-NAMES.md (API paths, setting keys, tables, columns,
 // environment variables) are hand copies. This test compares each with its source in the code and reports what is missing or extra.
 // Control check: a changed row and a missing row are noticed.
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const DOC = fs.readFileSync(`${ROOT}layerholm/INSTALLATION.md`, 'utf8').replace(/\r\n/g, '\n');
+const DOC = fs.readFileSync(`${ROOT}layerholm/LEGACY-NAMES.md`, 'utf8').replace(/\r\n/g, '\n');
 
 /**
  * Rows of a Markdown table whose header row starts with `header`, as cells without backticks.
@@ -161,19 +161,19 @@ function tableOf(title) {
   return new Map(tableRows(DOC.slice(at), '| Alter Name').map((r) => [r[0], r[1]]));
 }
 
-// source guard: the table in INSTALLATION.md is a hand copy of the migration list
+// source guard: the table in LEGACY-NAMES.md is a hand copy of the migration list
 test('Einstellungsschlüssel: die Tabelle nennt alle alten Schlüssel der Migration (f12-5)', () => {
   assert.deepEqual(mapDiff(pairs('| Alter Schlüssel'), new Map(Object.entries(SETTING_RENAMES))), []);
 });
 
-// source guard: the tables in INSTALLATION.md are hand copies of the migration lists
+// source guard: the tables in LEGACY-NAMES.md are hand copies of the migration lists
 test('Tabellen und Spalten der Datenbank: die Tabellen stimmen mit der Migration überein', () => {
   assert.deepEqual(mapDiff(tableOf('Tabellen.'), new Map(Object.entries(TABLE_RENAMES))), []);
   const columns = new Map(Object.entries(COLUMN_RENAMES).flatMap(([t, cols]) => Object.entries(cols).map(([o, n]) => [`${t}.${o}`, `${t}.${n}`])));
   assert.deepEqual(mapDiff(pairs('| Alte Spalte'), columns), []);
 });
 
-// source guard: the table in INSTALLATION.md is a hand copy of legacy-env.tsv
+// source guard: the table in LEGACY-NAMES.md is a hand copy of legacy-env.tsv
 test('Umgebungsvariablen: die Tabelle stimmt mit legacy-env.tsv überein', () => {
   const tsv = fs.readFileSync(`${ROOT}layerholm/shared/legacy-env.tsv`, 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
   const code = new Map(tsv.map((l) => l.split('\t')).map(([old, now]) => [old, now]));
@@ -185,7 +185,7 @@ const bare = (path) => path.replace('/api/', '');
 /** Subpaths as "old → new, …". @param {Map<string, string>} m @returns {string} */
 const words = (m) => [...m].map(([a, b]) => `${a} → ${b}`).join(', ');
 
-// source guard: the table in INSTALLATION.md is a hand copy of the API aliases
+// source guard: the table in LEGACY-NAMES.md is a hand copy of the API aliases
 test('API-Pfade: die Tabelle stimmt mit api-aliases.tsv überein, auch Unterpfade und „Dauerhaft“ (m12-3)', () => {
   const doc = new Map(tableRows(DOC, '| Alter Bereich')
     .map(([old, area, words, lasting]) => [bare(old), `${bare(area)}|${words === '–' ? '' : words}|${lasting}`]));
@@ -234,14 +234,14 @@ test('no switch set: nothing is added; other values are refused', SKIP, () => {
   }
 });
 
-// source guard: texts and contract. INSTALLATION.md names exactly the switches the Proxmox script passes on, and install.sh reads each of them
+// source guard: texts and contract. OPERATION.md names exactly the switches the Proxmox script passes on, and install.sh reads each of them
 test('the documentation names exactly the passed switches, and install.sh reads each of them', () => {
   const names = SCRIPT.match(/^PASSED_SWITCHES="([^"]+)"/m)[1].split(' ');
-  const doc = fs.readFileSync(new URL('../../layerholm/INSTALLATION.md', import.meta.url), 'utf8');
+  const doc = fs.readFileSync(new URL('../../layerholm/OPERATION.md', import.meta.url), 'utf8');
   const line = doc.split('\n').find((l) => l.includes('(jeweils 0 oder 1) an `install.sh` weiter'));
   const install = fs.readFileSync(new URL('../../layerholm/install.sh', import.meta.url), 'utf8');
   for (const n of names) {
-    assert.ok(line.includes(`\`${n}\``), `INSTALLATION.md names ${n}`);
+    assert.ok(line.includes(`\`${n}\``), `OPERATION.md names ${n}`);
     assert.ok(install.includes(`\${${n}:-0}`), `install.sh reads ${n}`);
   }
 });

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, setFeatures } from './helpers.mjs';
 import { guestDataRemove } from '../layerholm/lib/guests/guest-data.js';
+import { shareCopyNote } from '../layerholm/lib/guests/share-copy.js';
 import { nameKeyRegister } from '../layerholm/lib/util/name-key.js';
 
 const app = await startServer({ keepData: true });
@@ -31,6 +32,7 @@ try {
   /** Like core.library.fileOf. */
   const modelOf = (id) => (size(id) ? stored(id) : null);
   fs.copyFileSync(stored(mine).full, path.join(printfiles, size(mine).file));
+  shareCopyNote(db, printfiles, { file: size(mine).file, present: false }); // as "put in share" notes it
   fs.writeFileSync(path.join(printfiles, 'own.stl'), 'other content');
   const wish = db.prepare("INSERT INTO wishes (user_id, user_name, title, model_id, model_from_wish, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 'x', 'x')");
   wish.run(70, 'Anna', 'Vase', mine);

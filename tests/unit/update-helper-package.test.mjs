@@ -39,6 +39,13 @@ function fileBeside(root) {
   fs.writeFileSync(path.join(root, 'evil.sh'), 'x');
   return ['layerholm', 'evil.sh'];
 }
+/** A file next to the folder, first in a list longer than a pipe holds: the check must not stop reading early. @param {string} root */
+function fileBesideLongList(root) {
+  fs.writeFileSync(path.join(root, 'evil.sh'), 'x');
+  for (let i = 0; i < 1600; i++) fs.writeFileSync(path.join(root, 'layerholm', `${'n'.repeat(90)}-${i}`), '');
+  return ['evil.sh', 'layerholm'];
+}
 refused('Paket mit Verknüpfung', (w) => signedWith(w, linkInside), 'package');
 refused('Paket mit Pfad nach außen', (w) => signedWith(w, pathOutside), 'package');
 refused('Paket mit Datei neben dem Ordner', (w) => signedWith(w, fileBeside), 'package');
+refused('großes Paket mit Datei neben dem Ordner', (w) => signedWith(w, fileBesideLongList), 'package');

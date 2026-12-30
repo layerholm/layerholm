@@ -15,6 +15,7 @@ const STORED = ['new', 'finished', 'opened', 'empty', 'stock', 'installed', 'ret
 // keys whose value is a stored value or a form field name, not a label
 const VALUE_KEYS = new Set(['status', 'state', 'stage', 'role', 'source', 'type', 'kind', 'k']);
 VALUE_KEYS.add('capMode'); // which part of the QR window is shown
+VALUE_KEYS.add('icon'); // name of a drawing (public/icons.js)
 VALUE_KEYS.add('_if_status'); // API parameter: the status the server must still find
 // keys of page names, help topics and settings groups: their value may be 'stock' (the page) and is no stored value
 const PAGE_KEYS = new Set(['id', 'tab', 'group']);
@@ -31,7 +32,9 @@ export function englishLabels(text) {
   const echo = new RegExp(`=== '(${STORED.join('|')})' \\? '\\1'`, 'g');
   const lastArg = new RegExp(`\\.length, '(${STORED.join('|')})'\\)`, 'g');
   const entry = new RegExp(`([A-Za-z_äöü]+): *'(${STORED.join('|')})'`, 'g');
-  text.split('\n').forEach((line, i) => {
+  // maps from a key to the name of a drawing (public/icons.js) hold no label: blank them, the line numbers stay
+  const labels = text.replace(/const \w+_(ICONS?|DRAWING) = \{[^;]*\};/g, (map) => map.replace(/[^\n]/g, ''));
+  labels.split('\n').forEach((line, i) => {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
     for (const [, key, value] of line.matchAll(entry)) if (key !== value && !VALUE_KEYS.has(key) && !PAGE_KEYS.has(key)) found.push(`${i + 1}: ${key} -> ${value}`);
     // [key, label, test] lists: the label is the second entry

@@ -47,7 +47,7 @@ function humiditySensorHtml(sensor) {
   const limit = sensor.max_rh != null ? `Grenze ${fmtNum(sensor.max_rh, 0)} %` : 'ohne Grenze';
   const time = sensor.at ? ` · ${new Date(sensor.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '';
   const error = sensor.error ? `<div class="small bad-txt">${esc(sensor.error)}</div>` : '';
-  return `<div class="card card-pad" data-css="margin-bottom:10px"><div class="row" data-css="gap:10px;align-items:center">
+  return `<div class="card card-pad" data-hloc="${esc(sensor.location)}" data-css="margin-bottom:10px"><div class="row" data-css="gap:10px;align-items:center">
         <span data-css="font-size:2rem;font-weight:800;color:${cssCol(humidityColor(sensor))}">${value}</span>
         <span class="grow"><b>${esc(sensor.location)}</b><div class="small muted">${temperature}${limit} · <code>${esc(sensor.entity)}</code>${time}</div>${error}</span></div>
         ${humidityWeekHtml(sensor)}</div>`;

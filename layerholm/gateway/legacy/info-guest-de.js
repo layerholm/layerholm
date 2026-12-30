@@ -71,7 +71,7 @@ export function guestInfo({ roh: raw, werkstatt: workshop, kontakt: contact, del
       + 'Hat die Werkstatt Meldungen über Telegram, ntfy, E-Mail oder Webhooks eingeschaltet, sehen diese Dienste den Text der Meldung. Darin kann der Titel eines '
       + 'Wunschs vorkommen, deinen Namen setzt die App nicht ein. '
       + 'Bei Zugang von außen sehen Dienste dazwischen Daten: der Vermittler vor der Pforte beim Betreiber (Reverse-Proxy), der Anbieter, der den Namen der Adresse '
-      + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine) und die Stelle, die das Zertifikat für die '
+      + 'in die Internetadresse der Werkstatt übersetzt (DynDNS-Anbieter; er sieht die Adresse der Werkstatt, nicht deine), und die Stelle, die das Zertifikat für die '
       + 'verschlüsselte Verbindung ausstellt (Zertifizierungsstelle, z. B. Let\'s Encrypt; sie sieht den Namen der Adresse, Zertifikate sind öffentlich protokolliert).',
     fristen: deadlinesText(deleteDays, ipDays),
     rechte: 'Du kannst Auskunft verlangen (das ist diese Datei), falsche Angaben berichtigen lassen, die Löschung oder Einschränkung verlangen, widersprechen '

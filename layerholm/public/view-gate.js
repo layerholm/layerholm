@@ -13,24 +13,30 @@
 const GATE_READ = [
   // navigation, dialogs, notices
   '[data-close]', '[data-sn]', '[data-tab]', 'header button', '.toast button', '[data-dismiss]', '[data-snooze]', '[data-storage-later]', '#more-logout',
+  // the guided tour only leads
+  '#tour-start', '[data-tour]',
   // lists, filters, views
   '[data-sf]', '[data-gid]', '[data-cat]', '[data-pr]', '[data-g]', '[data-zubcat]', '[data-ptcat]', '[data-fm]', '[data-fpk]', '[data-pf]', '[data-pnz]',
   '[data-psn]', '[data-pt]', '[data-pdiff]', '[data-nozzle]', '[data-lfold]:not([data-lfold="__new"])', '[data-ltag]', '[data-dfilter]', '[data-lgl]',
   '[data-boardfilter]', '[data-tv]', '[data-py]', '[data-full]', '[data-ch-kind]', '[data-av]', '[data-ppick]', '[data-ucollapse]', '[data-dt]', '[data-dv]',
   '[data-ddr]', '[data-pjg]', '[data-wexpand]', '[data-older]', '[data-smore]', '[data-shist]', '[data-gtoggle]', '[data-purchasetab]', '[data-statsmodel]',
   '[data-pfreload]', '[data-kv]', '[data-kn]', '[data-goday]', '[data-kp]', '[data-tt]', '.swatch[data-k]', '[data-mp]', '[data-statstab]', '[data-statsprinter]',
-  '[data-mrm]', '[data-df]', '[data-lpt]',
+  '[data-mrm]', '[data-df]', '[data-lpt]', '[data-dby]',
   // opening something to read it
   '[data-act="card"]', '[data-lu]', '[data-card="usage"]', '[data-card="prices"]', '[data-card="sort"]', '[data-open-sp]', '[data-pick]', '[data-shelf]',
   '#accessories-costs', '#salesboard-open',
   '[data-customerid]', '[data-pid]', '[data-pj]', '[data-pd-hid]', '[data-rep]', '[data-pl]', '[data-wview]', '[data-labelkind]', '[data-mlt]', '[data-qt]',
-  '#n-dry', '#n-seal', '#n-under', '#n-shelf', '#b-space', '#b-mix', '#due-next', '#st-news', '#pd-trace', '#variety-copy', '#sort-usage',
+  '#n-dry', '#n-seal', '#n-under', '#n-shelf', '#b-tools', '#b-space', '#b-mix', '#due-next', '#st-news', '#pd-trace', '#variety-copy', '#sort-usage',
   '#stats-models-more', '#lib-loadmore', '#lib-reset', '#pj-more', '#calc-more', '#customer-more', '#arch-more', '#d-more', '#lg-more',
   // export, copy, print
   '#x-csv', '#x-json', '#x-png', '#f-swatch', '#f-pall', '#f-pend', '#f-col-remove', '#fp-col-remove', '#f-reset', '#tr-copy', '#st-update-copy',
   '#what-costs-copy', '#what-costs-share', '#nfc-copy', '#live-refresh', '[data-prcam]', '[data-prcam-big]',
   '#st-again', '#label-all', '#label-none', '[data-qdl]', '[data-mrsave]',
   '#cmix-go', '#label-print', '#label-image', '#nfw-copy', '#wall-full', '#tab-full', '#tab-cam', '#tab-logout', '[data-skget]',
+  // narrow window next to the slicer: it reads and copies only
+  '#companion-open', '.companion-row', '.companion-value',
+  '[data-psticker]', '#psticker-print', '#psticker-copy', // sticker of a printer: show, print, copy the address
+  '[data-slipopen]', '[data-slipmany]', '[data-slippick]', '#slip-print', '#slip-project', '#slip-print-go', // job slips: read and print
   // own account and device
   '#glance-edit', '#glance-done', '[data-glance-move]', '[data-glance-show]', '[data-dev]', '#acc-logout', '#bar-std', '[data-lup]', '[data-ldown]',
 ].join(',');

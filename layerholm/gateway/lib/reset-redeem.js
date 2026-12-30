@@ -102,7 +102,7 @@ export function createResetRedeem({ db, nowSec, sessions, throttle, log, gate, i
       applyReset(db, now, w, { passHash, strong: !defects.length, factor });
       throttle.success(String(w.account.name), address);
       logIp('access_reset', address, { ext_id: w.account.ext_id, outside: outside ? 1 : 0, second_factor: factor ? 1 : 0,
-        created_by: w.link.created_by, created_at: w.link.created_at, redeemed_at: now });
+        created_at: w.link.created_at, redeemed_at: now }); // no account name in the journal
       return { name: String(w.account.name), recovery: factor ? factor.recovery : null, token: sessions.create(String(w.account.id), outside, Boolean(factor)) };
     },
   };

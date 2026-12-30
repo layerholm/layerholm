@@ -42,6 +42,7 @@ const UPD_NO_TYPING = new Set(['button', 'submit', 'reset', 'checkbox', 'radio',
  * @property {string} from
  * @property {string} to
  * @property {boolean} rolled_back
+ * @property {string} [system] linux | windows
  */
 
 let updStarted = false, updWaiting = false, updTyped = 0;
@@ -188,7 +189,7 @@ const updDockerHtml = () => `<p>Sichere zuerst den Datenordner und merk dir die 
   ${updCommandHtml('docker tag ghcr.io/layerholm/layerholm:latest layerholm:vorige', 1)}
   <p>Dann das Update:</p>${updCommandHtml('docker compose pull && docker compose up -d', 2)}
   <p class="small">Baust du selbst? Entpacke das neue Paket über den alten Ordner (den Datenordner lässt du) und nimm <code>docker compose up -d --build</code>.</p>
-  <p class="small">Den Rückweg findest du in <code>INSTALLATION.md</code> unter „Update einspielen“.</p>`;
+  <p class="small">Den Rückweg findest du in <code>INSTALLATION.md</code> unter „Zurück zur vorigen Fassung“.</p>`;
 /** Steps for the Home Assistant add-on. @param {UpdData} data @returns {string} HTML */
 const updHaHtml = (data) => `<p>Lass Home Assistant zuerst eine Sicherung anlegen. Dann:</p>
   <ol data-css="padding-left:20px"><li>Öffne <i>Einstellungen › Apps</i> (früher <i>Add-ons</i>) und dort den Store.</li>
@@ -234,6 +235,10 @@ function updOfferHtml(data) {
     return '<p class="small" id="upd-offer">Der Update-Helfer ist schon eingerichtet. Schalte unter <i>Einstellungen › Funktionen</i> '
       + '<i>Updates auf Klick einspielen</i> ein, dann geht es künftig mit einem Klick.</p>';
   }
+  if (helper === 'no_helper' && data.install.kind === 'windows') {
+    return '<p class="small" id="upd-offer"><b>Künftig mit einem Klick?</b> Kreuze im Setup <i>Update-Helfer einrichten</i> an. '
+      + 'Das schaltet <i>Updates auf Klick einspielen</i> in der App gleich mit ein.</p>';
+  }
   if (!command) return '';
   return `<div class="section-title"><span>Künftig mit einem Klick?</span></div>
     <p class="small" id="upd-offer">Nimm statt des Befehls oben diesen. Er spielt das Update ein und richtet den Update-Helfer ein. Danach schaltest du unter
@@ -241,14 +246,16 @@ function updOfferHtml(data) {
     ${updCommandHtml(command, UPD_OFFER_NR)}`;
 }
 
+/** Where this way has been checked. */
+const UPD_CHECKED_LINUX = 'Geprüft haben wir das in einem Proxmox-Container, noch nicht auf einem Raspberry Pi. Sichere deshalb vorher den Rechner, in Proxmox den Container.';
+const UPD_CHECKED_WINDOWS = 'Geprüft haben wir das bisher nur in einer virtuellen Maschine mit Windows. Sichere deshalb vorher deinen Rechner.';
 /** „Jetzt installieren“ with the helper: one clear question before anything happens. @param {UpdData} data @returns {void} */
 function updInstallHelper(data) {
   formOpenModal({ title: `${data.tag} jetzt installieren?`, submitLabel: 'Update starten', cancelLabel: 'Abbrechen',
     body: `${updPrintingHtml(data)}<p data-css="margin-top:0">Du hast ${esc(data.current || '?')}, neu ist <b>${esc(data.tag || '')}</b>. So läuft es:</p>
       <ol data-css="padding-left:20px"><li>Layerholm sichert die Datenbank.</li><li>Der Update-Helfer lädt die neue Version und prüft, ob sie vom Entwickler stammt.</li>
       <li>Er spielt sie ein. Die App ist dabei ein paar Minuten weg. Schalte den Rechner nicht aus.</li></ol>
-      <p class="small">Startet die neue Version nicht, läuft danach wieder die alte. Dieser Weg ist in einem Proxmox-Container geprüft, noch nicht auf einem Raspberry Pi,
-      darum sichere vorher den Rechner, in Proxmox den Container.</p>
+      <p class="small">Startet die neue Version nicht, läuft danach wieder die alte. ${data.install.kind === 'windows' ? UPD_CHECKED_WINDOWS : UPD_CHECKED_LINUX}</p>
       <p class="small"><button type="button" class="btn sm" id="upd-manual">Lieber von Hand</button></p>`,
     /** Ask the server to start; a refusal keeps the window open. @returns {Promise<boolean>} */
     async onSubmit() {
@@ -272,14 +279,21 @@ function updRunHtml(run, data) {
 }
 /** A failed run: the reason, what happened to the app, and the way by hand. @param {UpdRun} run @param {UpdData} data @returns {string} HTML */
 function updFailedHtml(run, data) {
-  const command = data.install?.command;
   const left = run.rolled_back ? 'Die alte Version läuft weiter.'
     : run.code === 'install' || run.code === 'interrupted' ? 'Sieh nach, ob alles noch läuft.' : 'Es wurde nichts geändert.';
   return `<div class="notice warn" id="upd-failed"><b>Das Update hat nicht geklappt.</b> ${esc(run.reason)} ${left}</div>
-    ${command ? `<p>So geht es von Hand. Sichere vorher und gib den Befehl auf dem Rechner ein, auf dem Layerholm läuft:</p>${updCommandHtml(command, 1)}`
+    ${run.system === 'windows' ? updByHandWindowsHtml(data) : updByHandLinuxHtml(data)}`;
+}
+/** After a failed run on Linux: the way by hand and where the log is. @param {UpdData} data @returns {string} HTML */
+function updByHandLinuxHtml(data) {
+  const command = data.install?.command;
+  return `${command ? `<p>So geht es von Hand. Sichere vorher und gib den Befehl auf dem Rechner ein, auf dem Layerholm läuft:</p>${updCommandHtml(command, 1)}`
     : '<p>So geht es von Hand: Lade das Paket von der Projektseite und starte <code>bash layerholm/install.sh</code>.</p>'}
     <p class="small muted">Mehr steht auf dem Rechner in <code>/var/log/layerholm-update.log</code>.</p>`;
 }
+/** After a failed run on Windows. @param {UpdData} data @returns {string} HTML */
+const updByHandWindowsHtml = (data) => `<p>So geht es von Hand: Lade ${updPageHtml(data, 'das neue Setup von der Projektseite')} und starte es. Deine Daten bleiben.</p>
+  <p class="small muted">Mehr steht auf dem Rechner im Programmordner von Layerholm unter <code>update-state\\update.log</code>.</p>`;
 /** Has the run come to an end? @param {UpdRun} run @returns {boolean} */
 const updRunEnded = (run) => run.state === 'ok' || run.state === 'failed';
 

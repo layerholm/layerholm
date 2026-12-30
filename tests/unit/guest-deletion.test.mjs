@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { guestDataRemove, timeMs, infoFrame, DELETE_TEXT } from '../../layerholm/lib/guests/guest-data.js';
+import { guestDataRemove, timeMs, infoFrame } from '../../layerholm/lib/guests/guest-data.js';
 import { DELETED_NAME } from '../../layerholm/lib/gateway/gateway-guest-delete.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 import { NEUTRAL_PRINT, NEUTRAL_ENTRY, NEUTRAL_PROJECT, namesInLogDelete } from '../../layerholm/lib/guests/guest-workshop.js';
@@ -117,8 +117,7 @@ test('Löschen eines Gasts: auch der angenommene Wunsch ist ganz weg (Entscheidu
   fs.rmSync(data, { recursive: true, force: true });
 });
 
-test('Löschtext und Rahmen der Auskunft: Frist der Pforte, Kontakt, keine Fristen der App mehr', () => {
-  assert.ok(DELETE_TEXT.length > 100);
+test('Rahmen der Auskunft: Frist der Pforte, Kontakt, keine Fristen der App mehr', () => {
   const without = infoFrame({ workshop: '', contact: '' });
   assert.match(without.privacy_contact, /Frage die Person, die dich eingeladen hat/);
   const withValue = infoFrame({ workshop: 'Werkstatt Beispiel', contact: 'Erika Beispiel' }, { gatewayDeleteDays: 45 });

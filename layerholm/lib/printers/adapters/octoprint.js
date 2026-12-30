@@ -39,10 +39,10 @@ function moreTools(temp, read) {
 
 /**
  * OctoPrint connection (read only) with polling loop, file fetch and camera image.
- * @param {{ getConfig: () => object, onReport?: Function, getSpool?: Function, log?: Console }} deps
+ * @param {{ getConfig: () => object, onReport?: Function, getSpool?: Function, feat?: (name: string) => boolean, log?: Console }} deps
  * @returns {object} Connection (start, stop, restart, live, raw, fetchFile, snapshot)
  */
-export function createOctoPrint({ getConfig, onReport, getSpool, log = console }) {
+export function createOctoPrint({ getConfig, onReport, getSpool, feat, log = console }) {
   const base = () => baseUrl(getConfig().ip, PRINTER_TYPES.octoprint.port);
   const http = httpClient(base, () => ({ apiKey: getConfig().code }));
   let lastJob = null;
@@ -88,7 +88,7 @@ export function createOctoPrint({ getConfig, onReport, getSpool, log = console }
       if (!f) throw new Error(`Keine Druckdatei für „${job.name}“ in OctoPrint gefunden`);
       if (f.origin === 'sdcard') throw new Error('Datei liegt auf der SD-Karte des Druckers. OctoPrint kann sie nicht herunterladen');
       const r = await http.request(`/downloads/files/${f.origin}/${encPath(f.path)}`, { raw: true, timeout: DOWNLOAD_TIMEOUT_MS, accept: '*/*' });
-      return downloadSlim(r, f.name, dir);
+      return downloadSlim(r, f.name, dir, { waste: feat?.('waste') });
     },
     /**
      * Fetches a camera image; address from the OctoPrint settings, otherwise the default address.

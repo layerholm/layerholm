@@ -77,7 +77,7 @@ test('a finished print reports nothing about a switched-off queue', () => {
   const messages = (queue) => {
     const sent = [], core = /** @type {any} */ ({ db, getRow: () => ({ state: 'RUNNING', printer_id: 1 }),
       queueFit: () => [{ name: 'Teil', qty: 1, printers: [{ id: 1, fits: true }] }],
-      late: { prTag: () => '', functionAn: (key) => key !== 'queue' || queue, notify: (type, key, msg) => sent.push(msg.title) } });
+      late: { prTag: () => '', functionAn: (key) => key !== 'queue' || queue, notify: (type, key, msg) => sent.push(msg.title), nextPrintAfter: () => false } });
     createOrderSync(core);
     core.queueHintAfter(1);
     return sent;

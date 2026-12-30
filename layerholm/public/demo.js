@@ -55,10 +55,12 @@ async function demoSeed(btn) {
  */
 function demoMetricsSectionHtml(s, url) {
   return `<div class="card card-pad">
-    <p class="small" data-css="margin-top:0">Prometheus holt Lager-, Druck- und Druckerwerte (Rollen je Zustand, Filament je Material, Drucke, Druckzeit, Kosten,
+    <p class="small" data-css="margin-top:0">Prometheus, ein Programm für Messwerte, holt Lager-, Druck- und Druckerwerte (Rollen je Zustand, Filament je Material,
+      Drucke, Druckzeit, Kosten,
       Drucker verbunden/druckt, Fortschritt, Temperaturen) unter <code>${esc(url)}</code>: nur lesen, nur aus dem Heimnetz, nur mit Schlüssel.</p>
-    <p class="small">${s.set ? '🔑 Ein Schlüssel ist gesetzt.' : 'Noch kein Schlüssel. Ohne Schlüssel liefert die App keine Werte.'}</p>
-    <div class="btn-row"><button type="button" class="btn sm" id="mt-new">${s.set ? '🔁 Neuen Schlüssel erzeugen' : '🔑 Schlüssel erzeugen'}</button>${s.set
+    <p class="small">${s.set ? 'Ein Schlüssel ist gesetzt.' : 'Noch kein Schlüssel. Ohne Schlüssel liefert die App keine Werte.'}</p>
+    <div class="btn-row"><button type="button" class="btn sm" id="mt-new">${s.set ? iconHtml('reuse') + ' Neuen Schlüssel erzeugen' : iconHtml('key') +
+      ' Schlüssel erzeugen'}</button>${s.set
       ? '<button type="button" class="btn sm" id="mt-del">Schlüssel löschen</button>' : ''}</div>
     <div id="mt-out"></div></div>`;
 }
@@ -126,10 +128,11 @@ async function demoMetricsSettingsSection(box) {
  */
 function demoActiveHtml(s) {
   const when = fmtDateTime(s.at);
-  return `<p data-css="margin-top:0">🧪 <b>Beispieldaten sind eingespielt</b>${when ? ` (${esc(when)} Uhr)` : ''}: ${s.rows} ${plural(s.rows, 'Eintrag', 'Einträge')}.</p>
+  return `<p data-css="margin-top:0">${iconHtml('flask')} <b>Beispieldaten sind eingespielt</b>${when ? ` (${esc(when)} Uhr)` : ''}: ${s.rows} ${plural(s.rows, 'Eintrag',
+    'Einträge')}.</p>
       <p class="muted small">„Beispieldaten entfernen“ löscht diese Einträge und stellt die Einstellungen zurück, die dabei gesetzt wurden (sofern du sie nicht selbst
         geändert hast). <b>Deine eigenen Einträge bleiben.</b></p>
-      <div class="btn-row"><button type="button" class="btn primary" id="demo-rm">🧹 Beispieldaten entfernen</button></div>`;
+      <div class="btn-row"><button type="button" class="btn primary" id="demo-rm">${iconHtml('broom')} Beispieldaten entfernen</button></div>`;
 }
 /**
  * Offer to install sample data (with a warning for own entries).
@@ -138,11 +141,12 @@ function demoActiveHtml(s) {
  */
 function demoInactiveHtml(s) {
   const ownAny = s.own.spools + s.own.prints + s.own.projects + s.own.customers + (s.own.wishes || 0) > 0;
-  return `<p data-css="margin-top:0">Zum Ausprobieren legt die App <b>erfundene</b> Daten an: drei Drucker als Attrappen, Rollen, Drucke, Projekte, Kunden, Kosten und Druckwünsche.
+  return `<p data-css="margin-top:0">Zum Ausprobieren legt die App <b>erfundene</b> Daten an: drei Drucker als Attrappen, Rollen, Drucke, Projekte,
+    Kunden, Ausgaben und Druckwünsche.
     Die Drucker haben keine Verbindung, die App verschickt keine Nachrichten. Mit einem Klick entfernst du alles wieder. Deine eigenen Einträge bleiben.</p>
       ${ownAny ? '<p class="small warn-txt"><b>Du hast schon eigene Einträge.</b> Die Beispiele mischen sich dazwischen, die App fragt vorher nach. ' +
         'Viele Beispiele erkennst du am Wort „Beispiel“ im Namen oder in der Notiz.</p>' : ''}
-      <div class="btn-row"><button type="button" class="btn" id="demo-seed">🧪 Beispieldaten laden</button></div>`;
+      <div class="btn-row"><button type="button" class="btn" id="demo-seed">${iconHtml('flask')} Beispieldaten laden</button></div>`;
 }
 /**
  * Section sample data and “reset everything”.
@@ -154,11 +158,11 @@ function demoSectionHtml(s) {
     ${s.active ? demoActiveHtml(s) : demoInactiveHtml(s)}
     <hr data-css="margin:14px 0;border:0;border-top:1px solid var(--line)">
     <p data-css="margin:0"><b>Alles zurücksetzen</b></p>
-    <p class="muted small">Löscht alle Rollen, Drucke, Projekte, Kunden, Rechnungen, Kosten, Einkaufszettel … und stellt den Zustand einer Neuinstallation her.
+    <p class="muted small">Löscht alle Rollen, Drucke, Projekte, Kunden, Rechnungen, Ausgaben, Einkaufszettel … und stellt den Zustand einer Neuinstallation her.
       <b>Bleibt:</b> die Benutzerkonten, die Drucker (samt Zugang), die Modell-Bibliothek und, wenn du willst, die Einstellungen. Der
       <b>Werkszustand</b> (optional) löscht auch Konten und Drucker. Vorher legt die App automatisch eine Sicherung an („Stand vorher“ oben in der Liste),
       mit der du das rückgängig machst.</p>
-    <div class="btn-row"><button type="button" class="btn danger" id="demo-reset">⚠ Alles zurücksetzen …</button></div>
+    <div class="btn-row"><button type="button" class="btn danger" id="demo-reset">${iconHtml('alert')} Alles zurücksetzen …</button></div>
   </div>`;
 }
 /** Confirmation before removing the sample data. @param {DemoStatus} s @returns {void} */
@@ -194,7 +198,7 @@ function demoResetBodyHtml(s) {
       <label class="check"><input type="checkbox" name="delete_accounts"> <span><b>Werkszustand:</b> auch alle Benutzerkonten, Drucker und Einstellungen löschen</span></label>
       ${s.encryption
         ? `<label class="check"><input type="checkbox" name="encryption_off"> <span><b>Verschlüsselung der Sicherungen ausschalten</b>: nur nötig, wenn die ` +
-          `Einstellungen nicht behalten werden. Danach entstehen alle Sicherungen <b>unverschlüsselt</b> (Kundendaten und Passwort-Hashes im Klartext).</span></label>` : ''}
+          `Einstellungen nicht behalten werden. Danach entstehen alle Sicherungen <b>unverschlüsselt</b> (Kundendaten und Passwort-Prüfwerte im Klartext).</span></label>` : ''}
       <div class="ki-privacy" id="reset-acc-warn" hidden data-css="margin:8px 0"><span>⚠ Danach ist <b>niemand mehr angemeldet</b>` +
         `, auch du nicht. Die App startet mit der Einrichtung wie frisch installiert, das erste neue Konto wird Admin. Die App schaltet den Zugriff von außen aus.
         <label class="field full" data-css="margin-top:6px"><span>Zur Bestätigung <b>KONTEN LÖSCHEN</b> eintippen</span>` +
@@ -233,7 +237,7 @@ function demoWireFactoryToggle() {
 }
 /** “Reset everything” dialog. @param {DemoStatus} s @returns {void} */
 function demoResetDialog(s) {
-  formOpenModal({ title: '⚠ Alles zurücksetzen', submitLabel: 'Endgültig zurücksetzen', body: demoResetBodyHtml(s), onSubmit: demoSubmitReset });
+  formOpenModal({ title: 'Alles zurücksetzen', submitLabel: 'Endgültig zurücksetzen', body: demoResetBodyHtml(s), onSubmit: demoSubmitReset });
   demoWireFactoryToggle();
 }
 /**

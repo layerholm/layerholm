@@ -25,6 +25,11 @@ import { createAmsOccupancy, createAmsDrying } from '../inventory/ams-occupancy.
 import { createPrintFiles, createPrintFileRoutes } from '../printing/print-files.js';
 import { createQueueFiles, createQueueSend, createOrderSync } from '../printing/queue.js';
 import { createSchedule, createPrinterFit } from './schedule.js';
+import { createNextPrint } from '../printing/next-print.js';
+import { createTimeline } from '../printing/timeline.js';
+import { createReprint } from '../printing/reprint.js';
+import { createPickup } from '../guests/pickup.js';
+import { createLicenseHint } from '../library/license-hint.js';
 import { createEvaluations, createYearReview } from '../billing/evaluations.js';
 import { createMonthReview } from '../billing/month-review.js';
 import { createBadges } from '../billing/badges.js';
@@ -42,6 +47,7 @@ import { createSpooltagRoutes } from '../http/routes-spooltags.js';
 import { createSpoolPhotoRoutes } from '../inventory/spool-photo.js';
 import { createQuotePhotoRoutes } from '../billing/quote-photos.js';
 import { createStatusLightRoutes } from '../printers/status-light.js';
+import { createPrintWaste } from '../printing/waste.js';
 import { createColorMixerRoutes } from '../inventory/color-mixer.js';
 import { createPrinterRoutes, createPrintRoutes } from '../http/routes-printer.js';
 import { createMailRoutes } from '../mail/routes-mail.js';
@@ -100,6 +106,7 @@ import { createApiEntry } from '../http/routes-table.js';
  * @property {number|null} id
  * @property {string} name
  * @property {string} model
+ * @property {string} [own_model] model as chosen, empty = none chosen (model then holds the drawing default)
  * @property {string} iface Interface (bambu, moonraker, octoprint, prusalink, creality)
  * @property {string} login
  * @property {string} ip
@@ -246,13 +253,15 @@ import { createApiEntry } from '../http/routes-table.js';
  *   import('../printing/prints-list.js').CoreProjectOverview
  *   & import('../printing/queue.js').CoreQueueFiles & import('../printing/queue.js').CoreQueueSend
  *   & import('./schedule.js').CoreSchedule & import('./schedule.js').CorePrinterFit
- *   & import('../printing/queue.js').CoreOrderMatching} CoreAreaPrints
+ *   & import('../printing/queue.js').CoreOrderMatching & import('../printing/next-print.js').CoreNextPrint
+ *   & import('../printing/timeline.js').CoreTimeline & import('../printing/reprint.js').CoreReprint
+ *   & import('../guests/pickup.js').CorePickup & import('../library/license-hint.js').CoreLicenseHint} CoreAreaPrints
  */
 /**
  * Area costs: print costs, calculation, reports, year review.
  * @typedef {import('../printing/print-costs.js').CorePrintCosts & import('../printing/print-costs.js').CoreCalculation
  *   & import('../billing/evaluations.js').CoreEvaluations & import('../billing/evaluations.js').CoreYearReview
- *   & import('../billing/month-review.js').CoreMonthReview & import('../billing/badges.js').CoreBadges} CoreAreaCosts
+ *   & import('../billing/month-review.js').CoreMonthReview & import('../billing/badges.js').CoreBadges & import('../printing/waste.js').CorePrintWaste} CoreAreaCosts
  */
 /**
  * Area purchasing: price history, shopping list, shop search, order suggestion.
@@ -382,14 +391,14 @@ function checkNames(core, read, asked) {
 const PARTS = [
   createBasics, createPriceHistory, createHelpers, createSettings, createDevicesModule, createConsumptionLog, createImageSize,
   createPrintCosts, createAmsOccupancy, createPrintFiles, createPrintCapture, createPrintArchive, createQueueFiles,
-  createQueueSend, createSchedule, createPrinterFit, createOrderSync, createPrintList, createPrintRebooking,
-  createProjectOverview, createCalculation, createShoppingList, createPriceCheck, createShopSearch, createOrderSuggestion,
+  createQueueSend, createSchedule, createPrinterFit, createOrderSync, createNextPrint, createTimeline, createReprint, createPickup, createPrintList, createPrintRebooking,
+  createProjectOverview, createLicenseHint, createCalculation, createShoppingList, createPriceCheck, createShopSearch, createOrderSuggestion,
   createSettingsForBrowser, createEvaluations, createBackups, createYearReview, createMonthReview, createBadges,
   createDryingAndEmptySpools, createImport, createVarietiesProfile, createStocktaking, createEmptySpoolsWeight, createPrinterConnections,
   createMessages, createAmsDrying, createPrinterSync, createPowerAndOrders, createPrinterSettings, createExtraModules, createStatus,
   createStatusSecurity, createTelegramButtons,
   createLabelsRoutes, createSalesRoutes, createFilamentDataRoutes, createSpooltagRoutes, createSpoolPhotoRoutes, createQuotePhotoRoutes,
-  createStatusLightRoutes, createColorMixerRoutes,
+  createStatusLightRoutes, createColorMixerRoutes, createPrintWaste,
   createPrinterRoutes, createPrintRoutes, createMailRoutes, createTracebackRoutes, createVarietiesRoutes, createUiRoutes,
   createPrintFileRoutes, createConsumptionHistory, createPurchasingRoutes, createBackupRoutes, createEmptySpoolsRoutes, createImportRoutes,
   createFriends,

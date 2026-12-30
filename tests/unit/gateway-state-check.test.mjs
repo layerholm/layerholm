@@ -65,7 +65,7 @@ function setup(guests, answer, { deleted = [], on = true } = {}) {
   const accountState = async () => { calls.push(['read']); return gateway.state; };
   const connection = { client: { accountState, runCommand: command('run') },
     commands: { block: command('block'), permanent: command('permanent'), extend: command('extend'), blockInvitation: command('invitation'),
-      accessResetRevoke: command('reset') } };
+      accessResetRevoke: command('reset'), sessionsEnd: command('sessions') } };
   const db = appDb(guests);
   const check = createStateCheck({ db, gateway: () => ({ connection, status: () => ({ errors: gateway.errors }) }), featOn: () => on, getSettings: () => ({}),
     deleteList: { guestIds: () => deleted }, remove: { reserve: (id) => calls.push(['reserve', id]), catchUp: async () => 0 }, turn: createTurns(),
@@ -89,9 +89,9 @@ test('Abgleich: eine Abweichung wird gesperrt, der Bericht und das Protokoll nen
   const s = setup([row({ status: 'blocked' })], { accounts: [account({})] });
   const report = { deviations: [] };
   await s.check.run(report);
-  assert.deepEqual(s.commands(), [['block', 1]]);
-  assert.match(report.deviations[0], /^Konto Nr\. 1: In der Pforte war es noch freigegeben/);
-  assert.match(s.log[0], /^Gast-Pforte: Konto 1: /);
+  assert.deepEqual(s.commands(), [['block', 1], ['sessions', 1]]); // a lifted block means the gateway was put back: signed out there
+  assert.match(report.deviations[0], /^Konto Nr\. 1: Im Gast-Zugang war es noch freigegeben/);
+  assert.match(s.log[0], /^Gast-Zugang: Konto 1: /);
 });
 
 test('Abgleich: wartende Sperren und Löschungen bleiben unberührt, Gelöschtes geht in die Löschliste', async () => {
@@ -192,4 +192,25 @@ test('Pforte: die Abfrage des Stands enthält keine Geheimnisse und keine Namen'
   assert.equal(stateOut(answer).accounts.length, 1);
   assert.ok(commands.capsule(new URL('http://x/sync/accounts-capsule')).accounts[0].pass_hash, 'ohne die Abfrage wie bisher die Kapseln');
   db.close();
+});
+
+test('Put-back gateway: numbers that went down sign all guests out once, and the log asks to reset the access', async () => {
+  const s = setup([row({}), row({ user_id: 2 })], { accounts: [account({}), account({ ext_id: 2 }), account({ ext_id: 9 })] });
+  s.check.due({ rolledBack: true });
+  await s.check.tick();
+  assert.deepEqual(s.commands(), [['sessions', 1], ['sessions', 2]], 'an account the app does not know stays alone');
+  assert.match(s.log.at(-1), /älteren Stand.*Zugang zurücksetzen/);
+  await s.check.run();
+  assert.equal(s.commands().length, 2, 'once');
+});
+
+test('Gateway stricter than the app: the log says so once, the report every time', async () => {
+  const s = setup([row({})], { accounts: [account({ status: 'blocked' })] });
+  const report = { deviations: [] };
+  await s.check.run(report);
+  await s.check.run(report);
+  assert.equal(s.log.length, 1);
+  assert.match(s.log[0], /^Gast-Zugang: Konto Nr\. 1: Im Gast-Zugang ist es strenger.*sperren und wieder freigeben/);
+  assert.equal(report.deviations.length, 2);
+  assert.deepEqual(s.commands(), []);
 });

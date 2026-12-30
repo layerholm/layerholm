@@ -55,16 +55,35 @@ function listLocationMatch(s, loc, locSet) {
   if (loc.startsWith('ams:')) return s.ams_unit_id === Number(loc.slice(4));
   return !s.ams_unit_id && locSet.has(s.location);
 }
+/** A search for a spool number as the labels print it: "255", "#255", with the label's word before it or not. */
+const LIST_NUMBER_QUERY = /^(?:(\p{L}+)\s*)?#?\s*(\d+)$/u;
+/** The words the labels print before a number: before the spool number, before the lid number. */
+const LIST_NUMBER_WORDS = { id: 'Rolle', cap_no: 'Deckel' };
 /**
- * Does the spool contain all search words (manufacturer, material, color, location, shop, note, extra fields)?
+ * Is this the spool with exactly the number that was searched?
+ * @param {Spool} s
+ * @param {string} q search in lower case
+ * @returns {boolean}
+ */
+function listNumberMatch(s, q) {
+  const [, word, digits] = LIST_NUMBER_QUERY.exec(q) || [];
+  return !!digits && Object.entries(LIST_NUMBER_WORDS).some(([field, label]) => (!word || word === label.toLowerCase()) && Number(s[field]) === Number(digits));
+}
+/**
+ * The spools with the searched number, above the groups and each with its sort.
+ * @param {Spool[]} spools
+ * @returns {string} HTML
+ */
+const listNumberHtml = (spools) => (spools.length ? `<div class="section-title"><span>Gesuchte Nummer</span></div><div class="card">${
+  spools.map((s) => `<div class="muted small" data-css="padding:8px 12px 0"><b>${esc(stockSpoolTitle(s))}</b></div>${spoolRowHtml(s)}`).join('')}</div>` : '');
+/**
+ * Does the spool contain all search words? The same search as in every list of spools (spool-picker.js), here also in shop, note and extra fields.
  * @param {Spool} s
  * @param {string} q search in lower case
  * @returns {boolean}
  */
 function listSearchMatch(s, q) {
-  if (!q) return true;
-  const hay = [s.manufacturer, s.material, s.color, s.location, s.shop, s.notes, xfText('spool', s.extra)].join(' ').toLowerCase();
-  return q.split(/\s+/).every((w) => hay.includes(w));
+  return !q || spoolPickHit(s, q, s.shop, s.notes, xfText('spool', s.extra));
 }
 /**
  * Spools after the filters above (status, material, trait, storage location, search)
@@ -78,6 +97,7 @@ function listFilteredSpools(q) {
     && (!stockUi.mat || s.material === stockUi.mat)
     && (!stockUi.trait || !listTraitsOn() || listSpoolTraits(s).includes(stockUi.trait))
     && (!stockUi.prof || !!profGap(stockSortInfo(s)))
+    && (!stockUi.kind || String(s.custom_kind) === stockUi.kind)
     && listLocationMatch(s, loc, locSet)
     && listSearchMatch(s, q));
 }
@@ -88,13 +108,13 @@ function listDrawEmpty(box) {
   const where = byRole('legst du unter Einstellungen › Lager an', 'legt ein Admin unter Einstellungen › Lager an');
   const firstItem = state.spools.length || viewerOnly() ? '' : `<div id="stock-first-block"><p>So fängst du an:</p><div class="btn-row" data-css="justify-content:center">
       <button type="button" class="btn primary" id="stock-first">+ Erste Rolle anlegen</button>${
-        routeOff('goods-receipt') ? '' : '<a class="btn" href="#goods-receipt">Wareneingang buchen (mehrere Rollen)</a>'}</div>
+        routeOff('goods-receipt') ? '' : '<a class="btn" href="#goods-receipt">Ware einbuchen (mehrere Rollen)</a>'}</div>
       <p class="muted small">Lagerorte (Regal, Box …) ${where}, sobald du sie brauchst.</p></div>`;
   box.innerHTML = `<div class="empty">${state.spools.length ? 'Nichts gefunden.' : '<b>Dein Lager ist noch leer.</b>'}
       ${firstItem}${tryDemo ? `<p class="muted small">Zum Ausprobieren legt die App erfundene Drucker (Attrappen), Rollen, Drucke, Projekte und Wünsche an.
         Du entfernst sie mit einem Klick unter
         <a href="#settings?g=backup&amp;f=demo-settings">Einstellungen › Datensicherung &amp; Export</a>.</p>
-      <button type="button" class="btn" id="stock-demo">🧪 Beispieldaten laden</button>` : ''}</div>`;
+      <button type="button" class="btn" id="stock-demo">${iconHtml('flask')} Beispieldaten laden</button>` : ''}</div>`;
   $('#stock-first', box)?.addEventListener('click', () => $('#add-single')?.click());
   $('#stock-demo', box)?.addEventListener('click', (e) => demoSeed(/** @type {HTMLButtonElement} */ (e.target)));
 }
@@ -152,7 +172,7 @@ const listSpoolOrder = (a, b) => SPOOL_STATUS_ORDER[a.status] - SPOOL_STATUS_ORD
   || ((a.remaining_g ?? 1e9) - (b.remaining_g ?? 1e9))
   || (a.purchase_date || '').localeCompare(b.purchase_date || '');
 /**
- * Counter on the right: total in stock (samples: samples of this sort) – with a storage location filter additionally the count here
+ * Counter on the right: total in stock (samples: samples of this sort) – when a search or filter shows only part of it, "here von total"
  * @param {Spool[]} spools
  * @param {boolean} isP sample section
  * @param {AppSort|null} so
@@ -162,7 +182,8 @@ const listSpoolOrder = (a, b) => SPOOL_STATUS_ORDER[a.status] - SPOOL_STATUS_ORD
 function listGroupCountHtml(spools, isP, so, ctx) {
   const first = spools[0];
   const present = ctx.presentCount.get(`${isP ? 1 : 0}\u0001${stockSortKeyOf(first)}`) || 0;
-  const here = spools.filter((x) => x.status !== 'empty').length;
+  // a hit by number stands above the groups and still belongs to its sort
+  const here = [...spools, ...ctx.exact.filter((x) => listGroupIdOf(x) === listGroupIdOf(first))].filter((x) => x.status !== 'empty').length;
   const showHere = ctx.filtered && stockUi.status !== 'empty' && here !== present;
   return `<span class="count-wrap"><span class="count ${isP ? 'amp-ok' : stockTrafficLightClass(present, so)}" title="${
     showHere ? `${here} hier · ` : ''}${present} ${isP ? 'Proben' : 'im Lager'}${
@@ -176,7 +197,7 @@ function listGroupCountHtml(spools, isP, so, ctx) {
  * @returns {string} HTML
  */
 const listWeighHtml = (spools) => (spools.some((x) => Number(x.weigh_g) > 0 && x.status !== 'empty')
-  ? ' <span title="Rolle wiegen: Bestand stimmt nicht">⚖</span>' : '');
+  ? ' <span title="Rolle wiegen: Bestand stimmt nicht" role="img" aria-label="Rolle wiegen: Bestand stimmt nicht">' + iconHtml('balance') + '</span>' : '');
 /**
  * one group (manufacturer + color) with a header row; expanded with all spools
  * @param {Spool[]} spools
@@ -191,17 +212,19 @@ function listGroupHtml(spools, isP, ctx) {
         <div class="card group">
           <button class="group-head" data-gid="${esc(gid)}" aria-expanded="${isOpen}">
             ${dot(first.color, '', hex)}
-            <span class="grow"><div class="name">${esc(title)}${wet ? ' <span title="sollte getrocknet werden">💧</span>' : ''}${listWeighHtml(spools)}${
+            <span class="grow"><div class="name">${esc(title)}${wet ? ' <span title="sollte getrocknet werden" role="img" aria-label="sollte getrocknet werden">' +
+            iconHtml('drop') + '</span>' : ''}${listWeighHtml(spools)}${
               profGapHtml(so)}${so
-              && (so.nozzle_temp || so.studio_profile || so.notes) ? ' <span class="muted small" title="Steckbrief vorhanden">📋</span>' : ''}</div>
+              && (so.nozzle_temp || so.studio_profile || so.notes) ? ' <span class="muted small" title="Steckbrief vorhanden" role="img" aria-label="Steckbrief vorhanden">' +
+            iconHtml('clipboard') + '</span>' : ''}</div>
               <div class="sub">${esc(sub)}</div>${rests.length
                 ? stockRemainingBar(rests[0], true) : ''}</span>
             ${listGroupCountHtml(spools, isP, so, ctx)}
           </button>
           ${isOpen ? `<div class="items">
             <div class="group-tools">
-              <button class="linkbtn" data-gsort="${esc(gid)}">📋 Steckbrief & Mindestbestand</button>
-              <button class="linkbtn" data-gshop="${esc(gid)}">🛒 Auf Einkaufszettel</button>
+              <button class="linkbtn" data-gsort="${esc(gid)}">${iconHtml('clipboard')} Steckbrief & Mindestbestand</button>
+              <button class="linkbtn" data-gshop="${esc(gid)}">${iconHtml('purchase')} Auf Einkaufszettel</button>
             </div>
             ${spools.map(spoolRowHtml).join('')}</div>` : ''}
         </div>`;
@@ -217,7 +240,7 @@ function listAppGroupInfo(spools, isP, ctx) {
   const first = spools[0];
   const hex = (spools.find((s) => s.color_hex) || {}).color_hex;
   const opened = spools.filter((s) => s.status === 'opened').length;
-  const locs = [...new Set(spools.map((s) => s.location).filter(Boolean))].sort(sortAZ);
+  const locs = [...new Set(spools.map((s) => stockPlaceName(s)).filter(Boolean))].sort(sortAZ);
   const gid = listGroupIdOf(first);
   const isOpen = ctx.autoOpen || stockSelMode || !!stockUi.open[gid];
   const so = stockSortInfo(first);
@@ -297,11 +320,13 @@ function listDraw() {
   const box = $('#stock-list');
   const filtered = listFilteredSpools(q);
   if (!filtered.length) { listDrawEmpty(box); return; }
-  const { list, hiddenEmpty } = listLimitEmpty(filtered, q);
-  const ctx = { presentCount: listStockCounts(), autoOpen: stockUi.status === 'opened' || stockUi.status === 'empty', filtered: !!stockUi.loc };
+  const exact = filtered.filter((s) => listNumberMatch(s, q));
+  const { list, hiddenEmpty } = listLimitEmpty(filtered.filter((s) => !exact.includes(s)), q);
+  const ctx = { presentCount: listStockCounts(), autoOpen: stockUi.status === 'opened' || stockUi.status === 'empty', filtered: stockFilterActive(), exact };
   let html = hiddenEmpty ? `<div class="muted small">Die neuesten ${list.length} von ${list.length + hiddenEmpty} verbrauchten Rollen. Ältere zeigt der Knopf unten.</div>` : '';
+  html += listNumberHtml(exact);
   html += [...listGroupSpools(list).entries()].sort((a, b) => sortAZ(a[0], b[0])).map(([mat, groups]) => listSectionHtml(mat, groups, ctx)).join('');
   if (hiddenEmpty) html += `<button type="button" class="btn block" id="stock-all-empty">Ältere verbrauchte Rollen zeigen (${hiddenEmpty} weitere)</button>`;
   box.innerHTML = html;
-  listWire(box, list, ctx.autoOpen);
+  listWire(box, filtered, ctx.autoOpen);
 }

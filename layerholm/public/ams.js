@@ -3,7 +3,7 @@
    static AMS list with slot icons and the slot dialogs (load/swap/remove spool, find spool,
    put a spool into an AMS slot).
    Provides: renderAms, amsUi, amsView, amsCurPrinter, amsSlotSvg, amsSlotMenu, amsPickSpool, amsAskOldSpool, amsPlaceIn,
-   amsMatchesSearch, amsIsBigSpool, amsIsExternUnit …
+   amsIsBigSpool, amsIsExternUnit …
    Depends on: basics.js, pages.js; at runtime printer.js (printerHtml, printerControlBarHtml, printerNav …),
    ams-graphic.js (lvLiveAmsHtml), feature-switches.js.
    Classic script: all top-level names are global (other scripts use them) – do not rename. */
@@ -69,6 +69,28 @@ if (typeof window !== 'undefined') {
   });
 }
 /**
+ * What the button of a printer says: state in words, dot and mark. An aborted print or an open message only of a connected printer.
+ * @param {PrinterListItem} p
+ * @returns {{ text: string, dot: string, mark: ''|'bad'|'warn' }}
+ */
+function amsPrinterState(p) {
+  const run = PRINTER_PRINT_BUSY_STATES.includes(p.state);
+  const off = !p.configured ? 'nicht eingerichtet' : p.silent ? 'keine Daten' : !p.connected ? 'nicht verbunden' : '';
+  const warns = !off && printerWarns(p), mark = off ? '' : p.state === 'FAILED' ? 'bad' : warns ? 'warn' : '';
+  const word = off || `${AMS_PR_STATE[p.state] || 'bereit'}${run && p.percent != null ? ` ${p.percent} %` : ''}${warns ? ' · Meldung' : ''}`;
+  const calm = run ? (p.state === 'PAUSE' ? 'warn' : 'run') : p.connected ? 'ok' : 'off';
+  return { text: word, dot: mark || calm, mark };
+}
+/** Button of one printer. @param {PrinterListItem} p @param {boolean} on shown right now @returns {string} HTML */
+function amsPrinterChipHtml(p, on) {
+  const { text, dot, mark } = amsPrinterState(p);
+  const words = p.locked ? `${iconHtml('lock')} gesperrt: ${esc(p.locked.reason)}` : esc(text);
+  return `<button type="button" class="chip${on ? ' on' : ''}${mark ? ` pr-${mark}` : ''}" data-ppick="${p.id}"><i class="pr-state ${dot}"></i><span
+    class="pr-who">${esc(p.name)}<small class="${mark === 'bad' ? 'bad-txt' : mark === 'warn' ? 'warn-txt' : ''}">${words}</small></span></button>`;
+}
+/** From this many printers on the buttons form a grid of two columns on a phone */
+const AMS_PR_GRID_FROM = 5;
+/**
  * Switcher between several printers with short status (only from two printers on).
  * @param {PrinterListItem[]} list
  * @param {number|null} pid printer shown
@@ -76,13 +98,8 @@ if (typeof window !== 'undefined') {
  */
 function amsPrinterPickHtml(list, pid) {
   if (!list || list.length < 2) return '';
-  return `<div class="chips pr-pick" data-css="margin-bottom:10px">${list.map((p) => {
-    const run = PRINTER_PRINT_BUSY_STATES.includes(p.state);
-    const off = !p.configured ? 'nicht eingerichtet' : p.silent ? 'keine Daten' : !p.connected ? 'getrennt' : '';
-    const st = off || `${AMS_PR_STATE[p.state] || 'bereit'}${run && p.percent != null ? ` ${p.percent} %` : ''}`;
-    return `<button type="button" class="chip${p.id === pid ? ' on' : ''}" data-ppick="${p.id}"><i class="pr-state ${run ? (p.state === 'PAUSE' ? 'warn' : 'run') : p.connected
-      ? 'ok' : 'off'}"></i>${esc(p.name)}<small>${p.locked ? `🔒 gesperrt: ${esc(p.locked.reason)}` : esc(st)}</small></button>`;
-  }).join('')}</div>`;
+  return `<div class="chips pr-pick${list.length >= AMS_PR_GRID_FROM ? ' pr-grid' : ''}" data-css="margin-bottom:10px">${
+    list.map((p) => amsPrinterChipHtml(p, p.id === pid)).join('')}</div>`;
 }
 /**
  * AMS page (live graphic or list), or in the "Printer" tab only the printer live (without AMS switch).
@@ -101,16 +118,26 @@ async function renderAms(printerMode = false) {
   state.spools = page.spools;
   const total = units.reduce((s, u) => s + u.slots, 0);
   const filled = units.reduce((s, u) => s + u.slot_list.filter((x) => x.spool).length, 0);
-  routerSetTopinfo(printerMode ? '' : `${filled} von ${total} ${plural(total, 'Fach', 'Fächern')} belegt`);
-  const boxHtml = (l) => (viewMode === 'printer' ? printerHtml(l, plates) + printerJobEventsHtml(l && l.print && l.print.events, 'Dieser Druck') : lvLiveAmsHtml(l, units));
+  const none = !plist.length && !units.length;
+  routerSetTopinfo(printerMode || !total ? '' : `${filled} von ${total} ${plural(total, 'Fach', 'Fächern')} belegt`);
+  const printer = none ? undefined : plist.find((p) => p.id === pid);
+  const boxHtml = amsBoxHtml({ none, viewMode, plates, units });
   const seg = printerMode ? '' : `<div class="seg block-seg" data-css="margin-bottom:10px">${[['live', 'Live'], ['static', 'Liste']]
     .map(([k, t]) => `<button type="button" data-av="${k}" class="${viewMode === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  view.innerHTML = `${amsPrinterPickHtml(plist, pid)}${seg}
-    ${viewMode !== 'static' ? amsLiveSectionHtml(boxHtml(live), printerMode, plist.find((p) => p.id === pid), live) : amsStaticSectionHtml(units)}
-    ${printerMode ? amsPrinterAddHtml(plist) : ''}`;
+  view.innerHTML = `${amsPrinterPickHtml(plist, pid)}${amsMisfitHtml(units, plist.find((p) => p.id === pid))}${seg}${printerMode ? '<div data-np-box></div>' : ''}
+    ${viewMode !== 'static' ? amsLiveSectionHtml(boxHtml(live), printerMode, printer, live, plist.length) : amsStaticSectionHtml(units, plist.length > 1 ? printer?.name : '')}
+    ${printerMode || none ? amsPrinterAddHtml(plist) : ''}`;
   amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml });
   if (printerMode) ppowWire(plist.find((p) => p.id === pid), again); // switch the outlet by hand (printer-power.js)
+  nextPrintMount($('[data-np-box]', view), { printerId: pid, after: again }); // next-print.js
 }
+/** Draws the live box, or the note that no printer is set up. */
+const amsBoxHtml = ({ none, viewMode, plates, units }) => (/** @type {PrinterLive} */ l) => {
+  if (none) return AMS_NO_PRINTER_HTML;
+  return viewMode === 'printer' ? printerHtml(l, plates, { units }) + printerJobEventsHtml(l?.print?.events, 'Dieser Druck') : lvLiveAmsHtml(l, units);
+};
+const AMS_NO_PRINTER_HTML = `<div class="card card-pad"><b>Noch kein Drucker eingerichtet.</b>
+  <p class="small muted" data-css="margin:6px 0 0">Trag deinen Drucker ein, dann siehst du hier, was er gerade macht. Drucke erfasst du auch ohne ihn.</p></div>`;
 /**
  * "Add printer" or "+ Add printer" button below the printer (audit run 6, Lb6-1: there was only a small link into the
  * settings) – jumps to the button in Settings › Printer & AMS. Not for "view only".
@@ -120,8 +147,11 @@ async function renderAms(printerMode = false) {
 function amsPrinterAddHtml(plist) {
   if (viewerOnly()) return '';
   const none = !plist || !plist.some((p) => p.configured);
-  return `<a class="btn block" href="${none ? jumpTarget('printer') : jumpTarget('printer', 'prn-add')}" data-css="margin-top:12px">${none
-    ? 'Drucker eintragen' : '+ Drucker hinzufügen'}</a>`;
+  // entered but never connected: the button leads to that card
+  const open = none && (plist?.find((p) => p.id === amsCurPrinter) || plist?.[0]);
+  const [text, to] = open ? ['Drucker verbinden', jumpTarget('printer', '', open.id)]
+    : none ? ['Drucker eintragen', jumpTarget('printer')] : ['+ Drucker hinzufügen', jumpTarget('printer', 'prn-add')];
+  return `<a class="btn block pc-cap" href="${to}" data-css="margin-top:12px">${text}</a>`;
 }
 /**
  * Bind the events of the AMS/printer page and start the live loop while the connection is up.
@@ -130,7 +160,7 @@ function amsPrinterAddHtml(plist) {
  * @returns {void}
  */
 function amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml }) {
-  if (printerMode) printerNav();
+  if (printerMode) { printerNav(); nozzlesWireSwap(view, again); }
   printerWireControlBar(pid, again);
   amsWireEmergencyOff();
   $$('[data-av]', view).forEach((b) => b.addEventListener('click', () => {
@@ -152,6 +182,7 @@ function amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml }
   amsOpenCheck(again); // follow-up questions from the printer (spool removed / foreign spool), feature "ams_import"
   repWireButtons(view, again); // „Defekt melden“ on printer and AMS (repair.js)
   plockWire(view, again); // „Drucker sperren“ (printer-lock.js)
+  pnoteWire(view, again); pstickerWire(view); // note slip (printer-notices.js), QR/NFC sticker (printer-sticker.js)
 }
 /**
  * Does something on the page change by itself? With a live connection yes; without one the outlet of the printer still does (printer-power.js).
@@ -165,16 +196,20 @@ const amsLiveChanges = (live) => !!live && ((live.enabled && legacyValue('printe
  * @returns {Promise<{ plist: PrinterListItem[], pid: number|null, units: AmsUnitWithSlots[], spools: Spool[], live: PrinterLive|null, plates: BuildPlate[] }>}
  */
 async function amsLoadPage(viewMode) {
-  const plist = await api('GET', 'printer/list').catch(() => []);
-  if (!plist.some((p) => p.id === amsCurPrinter)) amsCurPrinter = (plist.find((p) => p.main) || plist[0] || {}).id || null;
+  const [all, allUnits] = await Promise.all([api('GET', 'printer/list'), api('GET', 'ams')]);
+  const plist = printersReal(all);
+  if (!plist.some((p) => p.id === amsCurPrinter)) amsCurPrinter = (plist.find((p) => p.main) || plist[0])?.id || null;
   const pid = amsCurPrinter;
   // purchase receipts only in the list; open repairs for the "Report defect" buttons (repair.js) in list and printer tab
-  const [allUnits, spools, live, plates] = await Promise.all([api('GET', 'ams'), api('GET', 'spools'),
+  const [spools, live, plates, hotends] = await Promise.all([api('GET', 'spools'),
     api('GET', `printer/live${pid ? `?id=${pid}` : ''}`).catch(() => null), // printer unreachable: page without live data
-    viewMode === 'printer' ? api('GET', 'plates') : [], viewMode === 'static' ? purchaseReceiptLoad() : null, viewMode === 'live' ? null : repLoadOpen()]);
+    viewMode === 'printer' ? api('GET', 'plates') : [],
+    viewMode === 'printer' && !routeOff('nozzles') ? api('GET', 'hotends').catch(() => []) : [], // nozzle tile (nozzles.js)
+    viewMode === 'static' ? purchaseReceiptLoad() : null, viewMode === 'live' ? null : repLoadOpen()]);
   // with several printers only the AMS units of this printer
   const mainId = (plist.find((p) => p.main) || {}).id;
   const units = plist.length > 1 ? allUnits.filter((u) => (u.printer_id ?? mainId) === pid) : allUnits;
+  if (viewMode === 'printer') state.hotends = hotends;
   return { plist, pid, units, spools, live, plates };
 }
 /**
@@ -183,17 +218,19 @@ async function amsLoadPage(viewMode) {
  * @param {boolean} printerMode tab „Drucker“
  * @param {PrinterListItem|undefined} printer
  * @param {PrinterLive|null} live
+ * @param {number} [printers] number of printers
  * @returns {string} HTML
  */
-function amsLiveSectionHtml(boxContent, printerMode, printer, live) {
-  return `<div id="ams-live-box">${boxContent}</div>
+function amsLiveSectionHtml(boxContent, printerMode, printer, live, printers = 1) {
+  return `<div id="ams-live-box">${boxContent}</div>${printerMode ? nozzlesTileHtml(printer, printers) : ''}<div class="pc-cap">
       ${printerMode ? printerControlBarHtml(printer, live) : routeOff('printer') ? ''
-        : '<a class="btn primary block" href="#printer?t=record" data-css="margin-top:12px">🖨 Druck erfassen</a>'}
+        : '<a class="btn primary block" href="#printer?t=record" data-css="margin-top:12px">' + iconHtml('printer') + ' Druck erfassen</a>'}
       ${printerMode && printer ? amsPrinterRepairHtml(printer.id) : ''}
-      ${printerMode ? plockButtonHtml(printer) + ppowBoxHtml(printer, live) : ''}
+      ${printerMode && printer ? psenseBoxHtml(printer.id) : ''}
+      ${printerMode ? pnoteTileHtml(printer) + plockButtonHtml(printer) + pstickerButtonHtml(printer)+ ppowBoxHtml(printer, live) : ''}
       ${printerMode && feat('emergency_stop') && !viewerOnly()
-        ? `<button type="button" class="btn danger block" id="b-emergency-stop" data-css="margin-top:12px" disabled>⛔ Notfall: alle Drucker
-          ausschalten</button><div class="muted small" id="b-emergency-stop-hint" data-css="margin:4px 2px 0"></div>` : ''}`;
+        ? `<button type="button" class="btn danger block" id="b-emergency-stop" data-css="margin-top:12px" disabled>${iconHtml('stop')} Notfall: alle Drucker
+          ausschalten</button><div class="muted small" id="b-emergency-stop-hint" data-css="margin:4px 2px 0"></div>` : ''}</div>`;
 }
 /**
  * "Report defect" or "Repair open" button below the printer card (outside the live box, which redraws constantly).
@@ -205,15 +242,27 @@ function amsPrinterRepairHtml(printerId) {
   return button ? `<div class="btn-row" data-css="margin-top:10px">${button}</div>` : '';
 }
 /**
+ * Units that cannot sit on this printer model (an old version created them): what is wrong and the way straight to the entry.
+ * @param {AmsUnitWithSlots[]} units units of the shown printer
+ * @param {PrinterListItem|undefined} printer
+ * @returns {string} HTML, empty if everything fits or the person may only look
+ */
+function amsMisfitHtml(units, printer) {
+  if (!printer || viewerOnly()) return '';
+  return units.filter((u) => !prnSetUnitFits(u.type, printer)).map((u) => `<div class="notice small" data-misfit-notice="${u.id}">⚠ <b>${esc(u.name)}</b> (${
+    esc(u.type)}) passt nicht zu deinem ${esc(printer.model || printer.name)}. Lösche den Eintrag oder ordne ihn dem richtigen Drucker zu.
+    <a class="btn sm" href="${jumpTarget('printer', `ams-${u.id}`, printer.id)}">Zum Eintrag →</a></div>`).join('');
+}
+/**
  * List view: cards of all AMS units with legend.
  * @param {AmsUnitWithSlots[]} units
  * @returns {string} HTML
  */
-function amsStaticSectionHtml(units) {
+function amsStaticSectionHtml(units, printerName = '') {
   // "manage" jumps to the card of the shown printer under Settings › Printer & AMS
   const manage = amsCurPrinter ? jumpTarget('printer', `ams-p${amsCurPrinter}`, amsCurPrinter) : jumpTarget('printer');
   return `
-    ${units.map(amsUnitCardHtml).join('')}
+    ${units.map((u) => amsUnitCardHtml(u, printerName)).join('')}
     <div class="legend small muted">Ring = Restmenge: <span class="amp-green">●</span> über 25 % · <span class="amp-yellow">●</span> bis 25 % · <span class="amp-red">●</span>
       bis 10 % · gestrichelt = Rest unbekannt</div>
     <a class="btn block" href="${manage}" data-css="margin-top:12px">${terms('Mehrfarb-Einheiten')} verwalten (Seriennummer, Kaufbeleg)</a>`;
@@ -222,14 +271,15 @@ const AMS_MAX_SLOT_COLUMNS = 4;
 /**
  * Card of an AMS unit (collapsed only color dots).
  * @param {AmsUnitWithSlots} u
+ * @param {string} [printerName] the printer of the unit, with several printers
  * @returns {string} HTML
  */
-function amsUnitCardHtml(u) {
+function amsUnitCardHtml(u, printerName = '') {
   const closed = !!amsUi.closed[u.id];
   const used = u.slot_list.filter((x) => x.spool).length;
   return `<div class="card ams-unit">
         <button class="ams-head" data-ucollapse="${u.id}">
-          <span class="grow"><b>${esc(u.name)}</b> <span class="muted small">${esc(u.type)}</span></span>
+          <span class="grow"><b>${esc(u.name)}</b> <span class="muted small">${esc([u.type, printerName].filter(Boolean).join(' · '))}</span></span>
           ${closed ? `<span class="mini-dots">${u.slot_list.map((x) => x.spool ? `<i data-css="background:${cssCol(pagesSolidColor(x.spool))}"></i>` :
             '<i class="empty"></i>').join(
             '')}</span>` : ''}
@@ -443,7 +493,7 @@ function amsWireUnitList(units) {
 }
 
 /** Display name of a slot ("AMS 1 · Fach 2", for a single slot the name of the unit). @param {AmsUnitWithSlots} u @param {number} slot @returns {string} */
-const amsSlotName = (u, slot) => (u.slots > 1 ? `${u.name} · Fach ${slot}` : u.name);
+const amsSlotName = (u, slot) => (u.slots > 1 ? `${stockUnitTitle(u)} · Fach ${slot}` : stockUnitTitle(u));
 
 // Large spools (over 1 kg, e.g. 3 kg or 5 kg) do not fit into the AMS – only as external spool / spool on the printer
 const AMS_MAX_SPOOL_G = 1000;
@@ -583,12 +633,12 @@ function amsSlotMenuHtml(s, twins, weigh) {
         <br><span class="muted small">${fmtItemPrice(s.price)} · gekauft ${fmtDate(s.purchase_date)}${s.prev_location
           ? ` · vorher: ${esc(s.prev_location)}` : ''}</span></span></div>
       <div class="menu-list">
-        ${twins.map((o) => `<button type="button" class="btn block primary" data-twin="${o.id}">🔁 Rolle aus ${esc(o.location
+        ${twins.map((o) => `<button type="button" class="btn block primary" data-twin="${o.id}">${iconHtml('reuse')} Rolle aus ${esc(o.location
           || 'anderem Fach')} hierher umlegen</button>`).join('')}
-        <button type="button" class="btn block" data-m="swap">🔄 Rolle wechseln</button>
-        <button type="button" class="btn block" data-m="rest">⚖ Restgewicht anpassen</button>
+        <button type="button" class="btn block" data-m="swap">${iconHtml('compare')} Rolle wechseln</button>
+        <button type="button" class="btn block" data-m="rest">${iconHtml('balance')} Restgewicht anpassen</button>
         ${scaleRemainingButtonHtml(weigh)}
-        <button type="button" class="btn block" data-m="out">⏏ Herausnehmen</button>
+        <button type="button" class="btn block" data-m="out">${iconHtml('eject')} Herausnehmen</button>
         <button type="button" class="btn block" data-m="edit">✎ Rolle bearbeiten</button>
       </div>${twins.length
         ? `<p class="muted small" data-css="margin:8px 0 0">Die gleiche Sorte steckt schon in einem anderen Fach. Legst du sie um, kommt die alte Rolle hier ins
@@ -632,13 +682,13 @@ async function amsStockWeighOn() {
  * @returns {string} HTML
  */
 function amsAskOldHtml(s, offerNext, weigh) {
-  const suggestion = locationsSuggestions(s.material, 'opened', !!s.refill, { probe: !!s.is_sample });
+  const suggestion = locationsSuggestions(s.material, 'opened', !!s.refill, { probe: !!s.is_sample, kind: s.custom_kind });
   const preselect = locationsPreselect(suggestion, s.prev_location || '');
   /** A checkbox in the dialog. @param {string} name field name @param {boolean} on pre-checked @param {string} text label @returns {string} HTML */
   const check = (name, on, text) => `<label class="check" data-css="margin-top:10px"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> ${text}</label>`;
   return `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>
       <p data-css="margin:0 0 10px">Wohin kommt die Rolle?</p>
-      <label class="field">Lagerort<select name="loc" data-place-target="ams">${locationOptions(preselect)}</select></label>
+      <label class="field">Lagerort${locPickWrap(`<select name="loc" data-place-target="ams">${locationOptions(preselect)}</select>`)}</label>
       ${locationsSuggestionHtml(suggestion, 'ams', preselect)}
       ${offerNext ? check('next', true, 'Danach gleich eine neue Rolle in dieses Fach legen') : ''}
       ${weigh ? check('weigh', false, 'Wiegen: Die Waage wartet auf diese Rolle und trägt das Gewicht ein') : ''}
@@ -691,6 +741,30 @@ async function amsAskOldSpool(s, title, done, offerNext = false) {
 
 /** Printer queries already shown in this session (key slot|kind|spool) – whoever chooses "Later" is not asked constantly */
 const amsOpenAsked = new Set();
+/** The question named in the address (?ask=…), used once. @returns {string|null} */
+function amsOpenLinked() {
+  const [page, query] = location.hash.split('?'), params = new URLSearchParams(query || ''), key = params.get('ask');
+  if (!key) return null;
+  params.delete('ask');
+  const rest = params.toString();
+  history.replaceState(null, '', rest ? `${page}?${rest}` : page);
+  return key;
+}
+/** A follow-up question had to wait for the tour or the setup wizard. */
+let amsOpenHeld = false;
+/** Does the guided tour or the setup wizard have the screen? Then note that a question waits. @returns {boolean} */
+function amsOpenHoldBack() {
+  const busy = 'touring' in document.documentElement.dataset || sessionStorage.getItem('setupWizard') === '1';
+  if (busy) amsOpenHeld = true;
+  return busy;
+}
+/** Tour or setup wizard is over: ask what had to wait, after a window that is still open. @returns {void} */
+function amsOpenResume() {
+  if (!amsOpenHeld) return;
+  amsOpenHeld = false;
+  amsOpenAfterClose(() => route());
+}
+window.addEventListener('screenfree', amsOpenResume); // tour.js, setup.js
 /**
  * Asks the server for follow-up questions about the assignment (spool removed per printer / foreign spool in slot) and shows the first one not yet shown.
  * Nothing of this is assigned without an answer (feature "ams_import"; if it is off, nothing comes).
@@ -698,12 +772,15 @@ const amsOpenAsked = new Set();
  * @returns {Promise<void>}
  */
 async function amsOpenCheck(again) {
-  if (viewerOnly() || formModal.open) return;
+  if (viewerOnly() || formModal.open || amsOpenHoldBack()) return;
   let list = [];
   try { list = await api('GET', 'printer/ams-open'); } catch { return; } // printer/feature not there: no follow-up question
-  const next = list.find((o) => !amsOpenAsked.has(`${o.key}|${o.kind}|${o.spool ? o.spool.id : o.type}`));
-  if (!next || formModal.open) return;
-  amsOpenAsked.add(`${next.key}|${next.kind}|${next.spool ? next.spool.id : next.type}`);
+  /** Mark of one question. @param {any} o */
+  const mark = (o) => `${o.key}|${o.kind}|${o.spool ? o.spool.id : o.type}`;
+  const asked = amsOpenLinked(); // a link to one question shows it again, even after „Später“
+  const next = list.find((o) => o.key === asked) || list.find((o) => !amsOpenAsked.has(mark(o)));
+  if (!next || formModal.open || amsOpenHoldBack()) return; // the tour may have started while the server answered
+  amsOpenAsked.add(mark(next));
   if (legacyValue('amsAdoptKind', next.kind) === 'out') amsOpenOut(next, again); else amsOpenNew(next, again);
 }
 /**
@@ -832,13 +909,6 @@ function amsOpenNewHtml(o) {
 const AMS_PICK_SPOOL_MAX_SHOWN = 80;
 const AMS_SEARCH_FOCUS_DELAY_MS = 150; // focus only after the dialog has opened (otherwise the keyboard does not pop up)
 const AMS_PICK_STATUS_ORDER = { opened: 0, new: 1 };
-/**
- * Does the spool match all search words (manufacturer, material, colour, storage place)?
- * @param {Spool} s
- * @param {string} query lower case, empty = everything
- * @returns {boolean}
- */
-const amsMatchesSearch = (s, query) => !query || query.split(/\s+/).every((w) => [s.manufacturer, s.material, s.color, s.location].join(' ').toLowerCase().includes(w));
 /** Buttons of the drawn hit list. @param {AmsUnitWithSlots} u @param {number} slot @param {Spool[]} candidates @param {Spool|null} current @returns {void} */
 function amsPickListWire(u, slot, candidates, current) {
   amsStockEmptyWire();
@@ -860,7 +930,7 @@ function amsPickSpool(u, slot, current) {
     || AMS_PICK_STATUS_ORDER[a.status] - AMS_PICK_STATUS_ORDER[b.status] || ((a.remaining_g ?? 1e9) - (b.remaining_g ?? 1e9)));
   formOpenModal({
     title: `Rolle für ${amsSlotName(u, slot)}`,
-    body: `<input type="search" id="pick-q" placeholder="Suchen: Farbe, Material, Hersteller …" data-css="margin-bottom:8px">
+    body: `<input type="search" id="pick-q" placeholder="Suchen: Farbe, Material, Hersteller, Nummer …" data-css="margin-bottom:8px">
       <div class="card pick-list" id="pick-list"></div>`,
     submitLabel: 'Schließen', cancelLabel: 'Abbrechen', onSubmit() {},
   });
@@ -868,7 +938,7 @@ function amsPickSpool(u, slot, current) {
   /** Draw the hit list of spools for the search term. */
   const draw = () => {
     const query = inputValue('#pick-q').trim().toLowerCase();
-    const list = candidates.filter((s) => amsMatchesSearch(s, query)).slice(0, AMS_PICK_SPOOL_MAX_SHOWN);
+    const list = candidates.filter((s) => spoolPickHit(s, query)).slice(0, AMS_PICK_SPOOL_MAX_SHOWN);
     $('#pick-list').innerHTML = amsPickListHtml(list, current, inStock);
     amsPickListWire(u, slot, candidates, current);
   };
@@ -954,7 +1024,7 @@ function amsPickSpoolItemHtml(s, current) {
  */
 async function amsPlaceIn(s, opt = {}) {
   let units, printers;
-  try { [units, printers] = await Promise.all([api('GET', 'ams'), api('GET', 'printer/list').catch(() => [])]); } catch (e) {
+  try { [units, printers] = await Promise.all([api('GET', 'ams'), api('GET', 'printer/list')]); } catch (e) {
     fail(e);
     return;
   }
@@ -962,6 +1032,7 @@ async function amsPlaceIn(s, opt = {}) {
   if (!units.length && opt.offered) return; // the app asked by itself: without a unit there is nothing to offer, the notice before stays
   if (!units.length) { toast('Noch ' + terms('keine Mehrfarb-Einheiten') + ' angelegt' +
     byRole(' (Einstellungen › Drucker & ' + terms('Mehrfarb-Einheiten') + ')', '. Das macht ein Admin')); return; }
+  printers = printersShown(printers);
   const mainId = (printers.find((p) => p.main) || printers[0] || {}).id;
   const groups = printers.length > 1
     ? printers.map((p) => ({ name: p.name, units: units.filter((u) => (u.printer_id ?? mainId) === p.id) })).filter((g) => g.units.length)
@@ -1019,7 +1090,7 @@ function amsPlaceInHtml(s, groups) {
     warn-txt">${fmtNum(s.weight_g / 1000,
       1)}-kg-Rolle, passt nicht in ein Fach. Wähle am besten „Externe Spule“ bzw. „Spule am Drucker“.</span>` : ''}</span></div>
       <p class="muted small" data-css="margin:0 0 8px">Fach antippen. Ist es belegt, fragt die App, wohin die alte Rolle kommt.</p>
-      ${groups.map((g) => `${g.name ? `<div class="section-title" data-css="margin-top:6px"><span>🖨 ${esc(g.name)}</span></div>` : ''}
+      ${groups.map((g) => `${g.name ? `<div class="section-title" data-css="margin-top:6px"><span>${iconHtml('printer')} ${esc(g.name)}</span></div>` : ''}
         ${g.units.map((u) => `<div class="small" data-css="margin:6px 0 4px"><b>${esc(u.name)}</b>${u.type && u.type !== u.name ? ` <span class="muted">${esc(
           u.type)}</span>` : ''}</div>
           <div class="ams-place-grid">${u.slot_list.map((x) => amsPlaceSlotButtonHtml(s, u, x)).join('')}</div>`).join('')}`).join('')}`;

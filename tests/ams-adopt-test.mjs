@@ -41,11 +41,15 @@ try {
   await fresh({ manufacturer: 'Sunlu', color: 'Rot', color_hex: '#ff0000' }); // does not match slot 3 by color
 
   // ----- spool out -----
+  const unitName = (await api('GET', 'ams_units')).body.find((u) => u.id === uid).name;
+  const second = (await api('POST', 'printers', { name: 'Zweiter', model: 'P1S' })).body;
+  await api('POST', 'ams_units', { name: unitName, type: 'AMS 2 Pro', slots: 4, printer_id: second.id });
   await api('POST', 'ams/load', { unit_id: uid, slot: 2, spool_id: X.id, old_action: 'stock' }); // app: X in slot 2, printer: slot 2 empty
   ok(await waitUntil(async () => (await amsOpen()).some((o) => o.kind === 'out'), 15000), 'Fach 2 laut Drucker leer: Rückfrage „Rolle raus“');
   const out = (await amsOpen()).find((o) => o.kind === 'out');
   ok(out && out.spool.id === X.id && out.spool.manufacturer === 'eSun' && out.spool.material === 'PLA' && out.spool.color === 'Schwarz'
     && out.spool.remaining_g === 1000 && /2/.test(out.where), `Rückfrage nennt Hersteller, Material, Farbe, Rest, Fach: ${JSON.stringify(out)}`);
+  ok(out.where.startsWith(`Attrappe · ${unitName}`), `zwei Einheiten heißen gleich, die Frage nennt den Drucker: ${out.where}`);
   ok((await spool(X.id)).ams_slot === 2, 'bis zur Antwort bleibt X im Fach 2 (nichts still geändert)');
   ok(!(await amsOpen()).some((o) => o.slot === 1), 'Bambu-Rolle mit Chip in Fach 1: keine Rückfrage');
   // Permissions: "Nur ansehen" (view only) and read keys must not answer (general rule viewerAllowed in lib/auth/auth.js: GET/HEAD only)

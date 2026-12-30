@@ -64,7 +64,7 @@ export function createAssist(deps) {
     rfidSync: rfid.rfidSync, rfidState: rfid.rfidState, rfidCandidates: rfid.rfidCandidates, rfidLink: rfid.rfidLink, rfidCreate: rfid.rfidCreate,
     autoBook: booking.autoBook, openBookReasons: booking.openBookReasons, finalizeJob: booking.finalizeJob, rateButtons: booking.rateButtons, ratePrint: booking.ratePrint,
     photoPath: booking.photoPath, bookButtons: booking.bookButtons, bookJob: booking.bookJob,
-    checkJobStart: startCheck.checkJobStart, spareFor: startCheck.spareFor, shortages: startCheck.shortages, photo: shared.photo,
+    checkJobStart: startCheck.checkJobStart, spareFor: startCheck.spareFor, shortages: startCheck.shortages, unweighed: startCheck.unweighed, photo: shared.photo,
     hmsInfo: hms.hmsInfo, setOwnHmsText: hms.setOwnHmsText, refreshHms: hms.refreshHms, onReport: reports.onReport, onJobDone: reports.onJobDone,
     switchPrinter: idle.switchPrinter, offBlocked: idle.offBlocked, idleConfig: idle.idleConfig, heatCheck: heat.heatCheck,
     dryAdvice: drying.dryAdvice, timeFactor: () => timeFactor(deps.db), plannedList: planned.plannedList, progressByProject: planned.progressByProject,

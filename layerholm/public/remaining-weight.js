@@ -35,7 +35,7 @@ function remainingEditHtml(s, { r, tare, current, full }) {
   return `
       <div class="info-box">${dot(s.color, '', s.color_hex)}
         <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}${s.location
-            ? `<br><span class="muted small">📍 ${esc(s.location)}</span>` : ''}
+            ? `<br><span class="muted small">${iconHtml('pin')} ${esc(stockPlaceName(s))}</span>` : ''}
           ${r ? `${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${fmtNum(r.g, 0)} g · ${r.pct} %</span>` : '<br><span class="muted small">Noch kein Messwert</span>'}
         </span></div>
       <div class="form-grid">
@@ -125,6 +125,18 @@ async function remainingGramsFromForm(s, d, ctx) {
 const remainingSavedText = (g, status) => (g === null ? 'Messwert gelöscht' : status === 'empty' ? 'Als verbraucht markiert' : `Rest: ${fmtNum(g, 0)} g${status === 'opened'
   ? ' · angebrochen' : ''}`);
 /**
+ * A measured value (or emptying all fields) replaces whatever was booked while the window was open: ask first.
+ * @param {Object<string, string>} d Form values
+ * @param {number|null} shown remainder the window was opened with
+ * @param {{ g: number }|null|undefined} now remainder of now
+ * @returns {boolean} false = keep the window open
+ */
+function remainingMeasuredStands(d, shown, now) {
+  const measured = parseNum(d.gross) > 0 || !(parseNum(d.used) > 0);
+  if (!measured || shown === null || !now || now.g === shown) return true;
+  return confirm(`Der Rest hat sich inzwischen anderswo geändert, er steht jetzt bei ${fmtNum(now.g, 0)} g. Deinen Wert trotzdem speichern?`);
+}
+/**
  * Read the spool again before saving: a consumption is taken off the remainder of now, not off the one the window was opened with.
  * @param {Spool} s takes over what the server holds now
  * @param {Object<string, string>} d Form values
@@ -141,6 +153,7 @@ async function remainingFresh(s, d, ctx) {
     return false;
   }
   if (usedUp && !confirm('Die Rolle ist inzwischen als verbraucht gebucht. Mit deinem Restgewicht zurück ins Lager?')) return false;
+  if (!usedUp && !remainingMeasuredStands(d, ctx.current, r)) return false;
   if (ctx.current !== null) ctx.current = r ? r.g : null;
   Object.assign(s, now);
   return true;
@@ -289,14 +302,14 @@ async function remainingReorderEmptySpools(s) {
  * @returns {string} HTML
  */
 function remainingReorderEmptyBoxHtml(s, empties, booked) {
-  if (s.reel_id > 0) return '<div class="small muted" data-css="margin-top:10px">🧺 Die Spule der Probe ist zurück im Leerspulen-Lager.</div>';
-  if (booked) return '<div class="small muted" data-css="margin-top:10px">🧺 Die leere Spule ist schon bei den Leerspulen gebucht.</div>';
+  if (s.reel_id > 0) return '<div class="small muted" data-css="margin-top:10px">' + iconHtml('empty-spool') + ' Die Spule der Probe ist zurück im Leerspulen-Lager.</div>';
+  if (booked) return '<div class="small muted" data-css="margin-top:10px">' + iconHtml('empty-spool') + ' Die leere Spule ist schon bei den Leerspulen gebucht.</div>';
   if (!empties) return '';
   const size = s.weight_g || DEFAULT_SPOOL_G;
   const fitting = empties.filter((e) => fdbLooseKey(e.manufacturer) === fdbLooseKey(s.manufacturer) && e.size_g === size);
-  return `<div class="card card-pad small" data-css="margin-top:10px" id="es-box"><b>🧺 Leere Spule zu den Leerspulen buchen?</b>
-      <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap"><select id="es-sort">${fitting.map((e) => `<option value="${e.id}">${esc(e.manufacturer)} · ${esc(
-        e.name)} (${e.count} da)</option>`).join('')}
+  return `<div class="card card-pad small" data-css="margin-top:10px" id="es-box"><b>${iconHtml('empty-spool')} Leere Spule zu den Leerspulen buchen?</b>
+      <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap"><select id="es-sort">${fitting.map((e) => `<option value="${e.id}">${e.count} da · ${esc(e.manufacturer)} · ${
+        esc(e.name)}</option>`).join('')}
         <option value="">neu: ${esc(s.manufacturer)} · Leerspule ${fmtWeight(size)}</option>
         ${empties.filter((e) => !fitting.includes(e)).map((e) => `<option value="${e.id}">${esc(e.manufacturer)} · ${esc(e.name)} (${fmtWeight(
           e.size_g)})</option>`).join('')}</select>
@@ -310,7 +323,8 @@ function remainingReorderEmptyBoxHtml(s, empties, booked) {
 function remainingReorderTareLearnHtml(s) {
   if (!feat('learn_empty_weight') || isSampleSize(s.weight_g)) return '';
   const t = tareOf(s);
-  return `<div class="card card-pad small" data-css="margin-top:10px"><b>⚖ Leere Spule wiegen?</b> <span class="muted">Dann kennt die App das Leergewicht für ${esc(
+  return `<div class="card card-pad small" data-css="margin-top:10px"><b>${
+    iconHtml('balance')} Leere Spule wiegen?</b> <span class="muted">Dann kennt die App das Leergewicht für ${esc(
     s.manufacturer)} ${fmtWeight(s.weight_g || DEFAULT_SPOOL_G)}${t ? ` (bisher ${fmtNum(t.g)} g, ${esc(t.src)})` : ''}.</span>
         <div class="btn-row" data-css="margin-top:6px"><input type="text" inputmode="numeric" id="tare-learn" placeholder="Gramm" data-css="width:7em">` +
           `<button type="button" class="btn sm" id="tare-learn-save">Merken</button></div></div>`;
@@ -370,6 +384,7 @@ function remainingWireReorder(s) {
  * @returns {Promise<void>}
  */
 async function remainingAskReorder(s) {
+  for (const x of state.spools) if (x.id === s.id) x.status = 'empty'; // the list may be older than the answer to "used up?"
   const same = (x) => x.manufacturer === s.manufacturer && x.material === s.material && (x.color || '') === (s.color || '');
   const left = state.spools.filter((x) => stockIsStock(x) && same(x)).length;
   const onList = await remainingReorderShoppingEntry(s);

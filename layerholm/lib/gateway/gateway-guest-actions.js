@@ -18,7 +18,7 @@ export function createGuestActions({ db, HttpError, runCommand: command, extendD
   async function run(f, field) {
     const r = await command(f);
     const n = r && r.result ? Number(r.result[field]) : 1;
-    if (n === 0) throw new HttpError(409, 'Die Pforte kennt dieses Konto nicht (neu aufgebaut?). Lade den Gast neu ein');
+    if (n === 0) throw new HttpError(409, 'Der Gast-Zugang kennt dieses Konto nicht (neu aufgebaut?). Lade den Gast neu ein');
   }
   /**
    * Set the account's term anew: extend from the later of now and the current expiry; "time-limit" takes "permanent" back and counts from now.

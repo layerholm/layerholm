@@ -6,7 +6,7 @@
 import { usedHotends, hotendShort, changerCompartments, shelfHeads, changeRunning } from './bambu-nozzles.js';
 import { jsonLimited, PROTOTYPE_KEY } from '../http/json-limits.js';
 import { numberOrNull } from '../util/util.js';
-import { SLOT_KIND_TYPES, amsLetter } from '../core/terms.js';
+import { SLOT_KIND_TYPES, amsLetter, largeUnitOf } from '../core/terms.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // ---------- Merge state (the printer mostly sends only changes) ----------
@@ -175,6 +175,7 @@ const hex8 = (n) => (n >>> 0).toString(16).toUpperCase().padStart(8, '0');
 
 const AMS_HT_FIRST_ID = 128;      // AMS HT report with id 128, 129 …
 const EXTERNAL_FIRST_ID = 254;    // external spool(s): 254/255
+const EXTERNAL_LOW_ID = 247;      // P3C/H3C report the slot being printed from as 247 … 255 (not checked on a device); AMS ids end far below
 const TRAY_NOW_NONE = 255;        // older models: ams.tray_now = 255 → nothing loaded
 const SNOW_NONE = 0xffff;         // H2 models: extruder.info[].snow = 0xFFFF → nothing loaded
 const SLOTS_STANDARD_AMS = 4;
@@ -260,11 +261,11 @@ function externalSpools(p) {
 
 /**
  * Location of a loaded spool from AMS number and slot.
- * @param {number} amsId AMS number (254 and up: external)
+ * @param {number} amsId AMS number (247 and up: external)
  * @param {number} slot slot from 0
  * @returns {{ ams: number, slot: number, ext: boolean }}
  */
-const loadedAt = (amsId, slot) => (amsId >= EXTERNAL_FIRST_ID ? { ams: amsId, slot: 1, ext: true } : { ams: amsId, slot: slot + 1, ext: false });
+const loadedAt = (amsId, slot) => (amsId >= EXTERNAL_LOW_ID ?{ ams: amsId, slot: 1, ext: true } : { ams: amsId, slot: slot + 1, ext: false });
 
 /**
  * Which nozzle has which spool loaded, which nozzle is printing right now?
@@ -452,26 +453,57 @@ function printJob(p) {
 }
 
 /**
+ * The large AMS as the model carries it: its name, and at least its number of slots (more reported ones stay).
+ * @param {Record<string, any>} a reported large unit
+ * @param {{ type: string, slots: number }} large the one of the model
+ * @returns {Record<string, any>}
+ */
+const asLargeOfModel = (a, large) => ({ ...a, name: large.type,
+  trays: Array.from({ length: Math.max(large.slots, a.trays.length) }, (_, i) => a.trays[i] || trayInfo(undefined, i + 1)) });
+/**
+ * A model that cannot carry the large AMS (3H, 3P) shows none of it: such data belongs to another printer. A nozzle fed from it counts as empty,
+ * so nothing is shown or booked from that unit. A model that carries one gets it under its own name (H3C: 3H, P3C: 3P).
+ * @param {Record<string, any>[]} units reported units
+ * @param {Record<string, any>[]} nozzles nozzles with `loaded` (changed in place)
+ * @param {string|undefined} model unknown model = everything stays as reported
+ * @returns {Record<string, any>[]}
+ */
+function fittingAms(units, nozzles, model) {
+  const large = largeUnitOf(model);
+  if (large === undefined) return units;
+  if (large) return units.map((a) => (a.big ? asLargeOfModel(a, large) : a));
+  const gone = new Set(units.filter((a) => a.big).map((a) => a.id));
+  for (const z of nozzles) if (z.loaded && !z.loaded.ext && gone.has(z.loaded.ams)) z.loaded = null;
+  return units.filter((a) => !a.big);
+}
+
+// These Bambu models have no chamber temperature sensor and report a fixed number (tester: 5 °C on a P1S). Source: feature list for the
+// chamber temperature of the Home Assistant integration greghesp/ha-bambulab (pybambu/models.py), read 29.12.2026.
+const NO_CHAMBER_SENSOR = new Set(['A1M', 'A1', 'A2L', 'P1P', 'P1S']);
+
+/**
  * Convert raw printer data (merged MQTT messages) into a uniform overview.
  * @param {object} raw
  * @param {string} [model] printer model of the settings (decides whether there is a nozzle changer or a shelf with print heads)
+ * @param {string} [amsModel] model that decides about the large AMS: the chosen one, not the drawing default (default: model)
  * @returns {{ nozzles: object[], bed: object|null, chamber: object|null, hms: string[], track_switch: boolean|null,
  *   print: object|null, ams: object[], ext: object[], changer: object[], heads: object[],
  *   change_running: boolean }}
  */
-export function summarize(raw, model) {
+export function summarize(raw, model, amsModel = model) {
   const p = (raw && raw.print) || {};
   const amsList = (p.ams && Array.isArray(p.ams.ams)) ? p.ams.ams : [];
-  const ams = amsList.map(amsUnit).sort((a, b) => a.id - b.id);
+  const reported = amsList.map(amsUnit).sort((a, b) => a.id - b.id);
   const ext = externalSpools(p);
   const extruder = p.device && p.device.extruder;
   const infos = extruder && Array.isArray(extruder.info) ? extruder.info : [];
   const nozzles = nozzleLoadout(p, infos);
+  const ams = fittingAms(reported, nozzles, amsModel);
   assignAmsExtruders(ams, amsList, nozzles);
   addNozzleDetails(nozzles, infos, p);
   const dev = p.device || {};
   const bed = tempPair(dev.bed && dev.bed.info && dev.bed.info.temp, p.bed_temper, p.bed_target_temper);
-  const chamber = tempPair(dev.ctc && dev.ctc.info && dev.ctc.info.temp, p.chamber_temper, null);
+  const chamber = NO_CHAMBER_SENSOR.has(String(model)) ? null : tempPair(dev.ctc && dev.ctc.info && dev.ctc.info.temp, p.chamber_temper, null);
   // Nozzle changer (H2C): slots 1–6 with hotend or empty/at the head, empty for printers without a changer; heads = print heads of a tool changer (H3C, P3C)
   return { nozzles, bed, chamber, ...connectionHeaters(p), hms: hmsCodes(p), track_switch: trackSwitch(dev), print: printJob(p), ams, ext,
     changer: changerCompartments(dev.nozzle, model), heads: shelfHeads(dev.nozzle, model), change_running: changeRunning(dev.nozzle, dev.holder) };

@@ -6,6 +6,7 @@ import { unitPrinters } from '../printing/spool-pick.js';
 import { MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { sendSuffixes } from '../printers/printer-types.js';
 import { readScope } from '../util/read-scope.js';
+import { zoneInstant } from '../util/local-time.js';
 
 /**
  * What createSchedule adds to the core (areas see core in lib/core/core.js).
@@ -58,6 +59,9 @@ function avoidQuiet(start, dur, wins) {
   return next - start > QUIET_SEARCH_MS ? start : next;
 }
 
+/** Time of a print that lies in the windows (ms). @param {Array<[number, number]>} wins @param {number} start @param {number} dur @returns {number} */
+const sunTime = (wins, start, dur) => wins.reduce((s, [a, b]) => s + Math.max(0, Math.min(start + dur, b) - Math.max(start, a)), 0);
+
 /**
  * Queue schedule: which printer has the filament loaded, when is it free, quiet hours and PV windows,
  * swapping of AMS slots.
@@ -65,7 +69,7 @@ function avoidQuiet(start, dur, wins) {
  * @returns {void}
  */
 export function createSchedule(core) {
-  const { db, effRemaining, spoolLabel, getSettings } = core;
+  const { db, getSettings } = core;
   // Parts that are created later: looked up at call time (modules and values are returned by the call without arguments)
   const { queueRows, bambuLive, functionAn, ACTIVE: getActive, assist: getAssist, runtimes: getRuntimes } = core.late;
 
@@ -83,9 +87,7 @@ export function createSchedule(core) {
    */
   const localMs = (ymd, hm) => {
     const [y, mo, d] = ymd.split('-').map(Number), [h, mi] = hm.split(':').map(Number);
-    const guess = Date.UTC(y, mo - 1, d, h, mi);
-    const asLocal = new Date(guess).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T');
-    return guess - (Date.parse(`${asLocal}Z`) - guess);
+    return zoneInstant(TZ, y, mo, d, h, mi).getTime();
   };
   /**
    * A time window ("HH:MM" to "HH:MM") on every day from yesterday up to `days` days ahead.
@@ -124,12 +126,12 @@ export function createSchedule(core) {
     return out.sort((x, y) => x[0] - y[0]);
   }
   /**
-   * Quiet time of the printer (its own, otherwise the one for all).
+   * Quiet time of the printer (its own, otherwise the one for all). Read without a copy: asked in every comparison.
    * @param {number} pid
    * @returns {string} e.g. „22:00-07:00“, empty = none
    */
-  const quietFor = (pid) => { const q = getSettings().quiet_hours || {}; return String(q[pid] ?? q.all ?? '').trim(); };
-  // Queue schedule: plan at most this many copies per entry; pause for clearing between two prints
+  const quietFor = (pid) => { const q = (core.settingsView ?? getSettings)().quiet_hours || {}; return String(q[pid] ?? q.all ?? '').trim(); };
+  // Schedule: at most this many copies per entry, a pause to clear between two prints
   const QUEUE_PLAN_MAX_COPIES = 20;
   const QUEUE_CLEAR_BED_MS = 5 * MS_PER_MINUTE;
   // PV window: only evaluate prints from 2 hours; below 50 % in the sun hours, suggest a better start
@@ -150,7 +152,7 @@ export function createSchedule(core) {
    * @returns {Map<number, number>} printer ID → free from (ms)
    */
   function printerFreeTimes(printers, lives, now) {
-    const connected = printers.filter((p) => { const l = lives.get(p.id); return l && l.status === 'connected'; });
+    const connected = printers.filter((p) => { const l = lives.get(p.id); return l && l.status === 'connected' && !l.silent; }); // silent: state unknown
     return new Map(connected.map((p) => {
       const l = lives.get(p.id);
       return [p.id, isBusy(l) ? now + Math.max(0, Number(l.print.remaining_min) || 0) * MS_PER_MINUTE : now];
@@ -166,13 +168,13 @@ export function createSchedule(core) {
    */
   function addPvHint(entry, start, dur, now) {
     if (!(functionAn('solar_printing') && dur >= PV_PLAN_MIN_MS)) return;
-    const end = start + dur;
     const wins = windowsOf(getSettings().pv_window || PV_WINDOW_DEFAULT, now);
-    const inside = wins.reduce((s, [a, b]) => s + Math.max(0, Math.min(end, b) - Math.max(start, a)), 0);
+    const inside = sunTime(wins, start, dur);
     entry.pv_pct = Math.round((inside / dur) * 100);
     if (entry.pv_pct >= PV_PLAN_GOOD_PCT) return;
-    const w = wins.find(([a, b]) => b > start && b - a >= Math.min(dur, b - a));
-    if (w) entry.pv_start = new Date(Math.max(w[0], now)).toISOString();
+    // only a later start that brings more of the print into the sun: the printer is not free before the planned one
+    const better = wins.map(([a]) => Math.max(a, start)).find((at) => sunTime(wins, at, dur) > inside);
+    if (better !== undefined) entry.pv_start = new Date(better).toISOString();
   }
   /**
    * Schedule one copy: a matching printer (colors loaded) preferred, otherwise the earliest with the hint „Filament wechseln“.
@@ -182,7 +184,7 @@ export function createSchedule(core) {
    * @returns {object|null} plan entry or null if no printer is free or the duration is missing
    */
   function planOneCopy(q, free, now) {
-    const cands = q.printers.filter((p) => free.has(p.id) && !p.locked && !p.fault); // a locked or failing printer gets no plan entry
+    const cands = q.printers.filter((p) => free.has(p.id) && !p.locked && !p.fault && !p.defect); // locked, failing or defective: no plan entry
     if (!cands.length || !q.duration_s) return null;
     const fit = cands.filter((p) => p.fits);
     const dur = q.duration_s * 1000;
@@ -205,7 +207,7 @@ export function createSchedule(core) {
     return entry;
   }
   /**
-   * Schedule all still open copies of an entry (a copy that is running right now does not count).
+   * Schedule all still open copies of an entry (the copies that are running right now do not count).
    * @param {object} q queue row
    * @param {Map<number, number>} free printer ID → free from (ms)
    * @param {number} now now (ms)
@@ -213,7 +215,7 @@ export function createSchedule(core) {
    */
   function planCopies(q, free, now) {
     const plan = [];
-    const copies = q.printers.some((p) => p.running) ? Math.max(0, q.qty - 1) : q.qty;
+    const copies = Math.max(0, q.qty - q.printers.filter((p) => p.running).length);
     for (let i = 0; i < copies && i < QUEUE_PLAN_MAX_COPIES; i++) {
       const entry = planOneCopy(q, free, now);
       if (!entry) break;
@@ -261,6 +263,17 @@ const swapStock = (reads, lentOn) => reads.once('swap stock', () => reads.prepar
   + 'AND COALESCE(is_sample, 0) = 0').all().filter((s) => !(lentOn && s.lent_to)));
 
 /**
+ * Entries another printer can still run: an entry runs on as many printers as it has copies.
+ * @param {Record<string, any>[]} items open entries
+ * @param {Map<number, number>} runningId printer ID → entry ID so far
+ * @returns {Record<string, any>[]}
+ */
+function stillFree(items, runningId) {
+  const taken = [...runningId.values()];
+  return items.filter((i) => taken.filter((id) => id === i.id).length < (i.qty || 1));
+}
+
+/**
  * Printer choice for a queue entry: filament loaded, nozzle, defective, currently running, spool swap.
  * Reads typeFits and isBusy from createSchedule.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -297,7 +310,7 @@ export function createPrinterFit(core) {
       // Estimate the total duration from progress and remaining time (only from 3 %, before that the remaining time is too imprecise)
       const pct = Number(l.print.percent) || 0, rem = Number(l.print.remaining_min);
       const est = pct >= 3 && pct < 100 && Number.isFinite(rem) ? (rem * 60) / (1 - pct / 100) : null;
-      const hit = matchJob(cur, items.filter((i) => ![...runningId.values()].includes(i.id)), est);
+      const hit = matchJob(cur, stillFree(items, runningId), est);
       if (hit) runningId.set(p.id, hit.id);
     }
     return runningId;
@@ -349,10 +362,15 @@ export function createPrinterFit(core) {
    * @param {object} it queue entry
    * @param {number} pid printer
    * @param {import('../util/read-scope.js').ReadScope} reads scope of this request
-   * @returns {object[]} scarce filaments; empty if the check fails (is logged)
+   * @returns {{ short: object[], unweighed: string[], rest_unchecked?: true }} scarce filaments, rolls with an unknown rest; the mark if the check failed (is logged)
    */
-  function shortagesFor(it, pid, reads) {
-    try { return getAssist().shortages(it.filaments, pid, reads); } catch (e) { console.error('Restgewicht prüfen:', errorText(e)); return []; }
+  function restCheck(it, pid, reads) {
+    try {
+      return { short: getAssist().shortages(it.filaments, pid, reads), unweighed: getAssist().unweighed(it.filaments, pid, reads) };
+    } catch (e) {
+      console.error('Restgewicht prüfen:', errorText(e));
+      return { short: [], unweighed: [], rest_unchecked: true };
+    }
   }
   /**
    * The slots of a printer: what its last report said; without a report the rolls the app has put into its units (known = false).
@@ -372,7 +390,7 @@ export function createPrinterFit(core) {
   /**
    * Does this entry fit this printer? Filament loaded, nozzle, defective, currently running, with a swap suggestion.
    * @param {object} it queue entry
-   * @param {object} p printer
+   * @param {Record<string, any>} p printer
    * @param {{items: object[], lives: Map<number, object>, runningId: Map<number, number>, defectSet: Set<number>,
    *   lockMap?: Map<number, import('../printers/printer-lock.js').PrinterLock>, reads?: import('../util/read-scope.js').ReadScope}} qc shared data
    * @returns {object}
@@ -386,7 +404,8 @@ export function createPrinterFit(core) {
     const busy = l && l.print && getActive().has(l.print.state);
     const running = !!busy && runningId.get(p.id) === it.id, fault = l?.status === 'connected' && !!l.error; // fault: the printer says so
     // not for the print that is running right now
-    const short = !unmatched.length && !running && functionAn('spool_enough') ? shortagesFor(it, p.id, reads) : [];
+    const check = !unmatched.length && !running && functionAn('spool_enough');
+    const rest = check ? restCheck(it, p.id, reads) : { short: [], unweighed: [] };
     const swap = missing.length && !running && l && Array.isArray(l.ams) && functionAn('spool_swap') ? swapPlan(it, items, l, missing, reads) : [];
     // Nozzle (feature „printer_pick“): does the diameter from the file fit what is in the printer?
     const noz = nozzleCheck(it, p.id, l, reads);
@@ -399,7 +418,7 @@ export function createPrinterFit(core) {
       silent: !!l?.silent, busy: !!busy, running, paused: l?.print?.state === 'PAUSE', fault, unknown,
       progress: running ? l.print.percent : null,
       fits: !unmatched.length && noz.ok && !defect && !locked && !fault, defect, locked, missing: missing.map((f) => ({ type: f.type, color: f.color })),
-      nozzle: noz, short, swap };
+      nozzle: noz, ...rest, swap };
   }
 
   Object.assign(core, /** @satisfies {CorePrinterFit} */ ({ runningEntries, printerFitFor }));

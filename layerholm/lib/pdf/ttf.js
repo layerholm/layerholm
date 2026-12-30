@@ -357,6 +357,17 @@ export function resolveGlyph(glyphOf, cp) {
 }
 
 /**
+ * The text as it is drawn: a line of nothing but emojis would leave no trace (a recipient without a name), so it shows as "?".
+ * @param {(cp: number) => ResolvedGlyph} resolve
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function drawnText(resolve, text) {
+  const whole = String(text);
+  return whole.trim() && [...whole].every((ch) => /\s/u.test(ch) || !resolve(Number(ch.codePointAt(0))).g) ? '?' : whole;
+}
+
+/**
   * Width of a text in points at font size size (omitted characters do not count).
  * @param {string} text
  * @param {number} size
@@ -367,7 +378,7 @@ export function resolveGlyph(glyphOf, cp) {
  */
 function textWidth(text, size, resolve, advance, unitsPerEm) {
   let units = 0;
-  for (const ch of String(text)) { const r = resolve(ch.codePointAt(0)); if (r.g) units += advance(r.g); }
+  for (const ch of drawnText(resolve, text)) { const r = resolve(ch.codePointAt(0)); if (r.g) units += advance(r.g); }
   return (units * size) / unitsPerEm;
 }
 

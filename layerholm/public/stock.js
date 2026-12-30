@@ -264,7 +264,7 @@ function stockStatsHtml({ active, samples }) {
       ${tile('new', active.filter((s) => s.status === 'new').length, 'neu')}
       ${tile('opened', active.filter((s) => s.status === 'opened').length, 'angebrochen')}
       ${samples.length ? tile('samples', samples.length, samples.length === 1 ? 'Probe' : 'Proben') : ''}
-      ${active.some((s) => s.refill) ? tile('refills', active.filter((s) => s.refill).length, '♻ Refills') : ''}
+      ${active.some((s) => s.refill) ? tile('refills', active.filter((s) => s.refill).length, 'Refills') : ''}
     `;
 }
 /**
@@ -275,9 +275,9 @@ function stockStatsHtml({ active, samples }) {
 function stockNoticesHtml({ under, dry, undecided }) {
   return `${under.length ? `<button class="notice warn" id="n-under">⚠ ${under.length} ${under.length === 1
     ? 'Sorte' : 'Sorten'} unter Mindestbestand<span>anzeigen ›</span></button>` : ''}
-    ${dry.length ? `<button class="notice info" id="n-dry">💧 ${dry.length} offene ${dry.length === 1
+    ${dry.length ? `<button class="notice info" id="n-dry">${iconHtml('drop')} ${dry.length} offene ${dry.length === 1
       ? 'Rolle sollte' : 'Rollen sollten'} getrocknet werden<span>anzeigen ›</span></button>` : ''}
-    ${undecided.length ? `<button class="notice info" id="n-seal">🔒 ${undecided.length} neue ${undecided.length === 1
+    ${undecided.length ? `<button class="notice info" id="n-seal">${iconHtml('lock')} ${undecided.length} neue ${undecided.length === 1
       ? 'Rolle' : 'Rollen'}: noch eingeschweißt?<span>auf einmal festlegen ›</span></button>` : ''}`;
 }
 /**
@@ -287,20 +287,27 @@ function stockNoticesHtml({ under, dry, undecided }) {
  */
 function stockFiltersHtml({ mats, locOpts, traits }) {
   return `
-      <input class="search" type="search" id="f-q" placeholder="Suchen: Farbe, Hersteller, Material …" value="${esc(stockUi.q)}">
+      <input class="search" type="search" id="f-q" placeholder="Suchen: Farbe, Hersteller …" value="${esc(stockUi.q)}">
       <select id="f-mat" aria-label="Material">
         <option value="">Alle Materialien</option>${mats.map((m) => `<option${m === stockUi.mat ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
       <select id="f-loc" aria-label="Lagerort"><option value="">Alle Lagerorte</option>
         <option value="__ams"${stockUi.loc === '__ams' ? ' selected' : ''}>${terms('In Mehrfarb-Einheiten')} (alle)</option>
-        ${state.amsUnits.map((u) => `<option value="ams:${u.id}"${stockUi.loc === `ams:${u.id}` ? ' selected' : ''}>${esc(u.name)}</option>`).join('')}
+        ${state.amsUnits.map((u) => `<option value="ams:${u.id}"${stockUi.loc === `ams:${u.id}` ? ' selected' : ''}>${esc(stockUnitTitle(u))}</option>`).join('')}
         ${locOpts.map((o) => `<option value="${esc(o.v)}"${o.v === stockUi.loc ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}
         <option value="__none"${stockUi.loc === '__none' ? ' selected' : ''}>ohne Lagerort</option></select>
       ${traits.length ? `<select id="f-trait" aria-label="Merkmal"><option value="">Alle Merkmale</option>${traits.map((k) => `<option value="${esc(k)}"${k === stockUi.trait
         ? ' selected' : ''}>${esc(listTraitLabel(k))}</option>`).join('')}</select>` : ''}
+      ${stockKindFilterHtml()}
       ${stockProfFilterHtml()}
       ${stockColorFilterHtml()}
       ${stockFilterActive() ? '<button type="button" class="btn sm" id="f-reset">✕ Alle Filter löschen</button>' : ''}
+      ${foldBtnHtml(STOCK_FILTERS, stockFiltersSet())}
     `;
+}
+/** Filter for an own kind, only while there is one. @returns {string} HTML */
+function stockKindFilterHtml() {
+  if (!ownKindsOn() || !state.ownKinds.some((k) => String(k.id) === stockUi.kind)) stockUi.kind = '';
+  return ownKindsOn() ? `<select id="f-kind" aria-label="Eigene Art">${ownKindsOptionsHtml(stockUi.kind, 'Alle eigenen Arten')}</select>` : '';
 }
 /**
  * Filter for missing profiles (feature profile_gaps, only once profiles are imported).
@@ -319,14 +326,20 @@ function stockProfFilterHtml() {
 function stockColorFilterHtml() {
   if (!feat('color_search') || !state.spools.length) return ''; // without spools there is nothing to filter (l12-13)
   const picker = `<input type="color" id="f-col" value="${esc(stockUi.col || '#d32f2f')}" aria-label="Farbe wählen"
-    data-css="width:28px;height:22px;border:0;padding:0;margin-left:6px;background:none">`;
+    class="col-pick${stockUi.col ? '' : ' col-idle'}">`;
   // active: the color clear button removes the filter like the other filter buttons; the picker next to it changes the color
   if (stockUi.col) return `<span class="btn-row" data-css="display:inline-flex;gap:2px;align-items:center"><button type="button" class="btn sm primary" id="f-col-off"
-    title="Farbfilter löschen">🎨 Farbe ✕</button>${picker}</span>`;
-  return `<label class="btn sm" title="Rollen nach Farbe suchen (Farbcode)">🎨 Farbe${picker}</label>`;
+    title="Farbfilter löschen">${iconHtml('colors')} Farbe ✕</button>${picker}</span>`;
+  return `<label class="btn sm" title="Rollen nach Farbe suchen (Farbcode)">${iconHtml('colors')} Farbe${picker}</label>`;
 }
 /** Is any filter set (search, material, location, attribute, color or a status other than the default "all present")? @returns {boolean} */
-const stockFilterActive = () => !!(stockUi.q || stockUi.mat || stockUi.loc || stockUi.trait || stockUi.col || stockUi.prof || (stockUi.status && stockUi.status !== 'present'));
+const stockFilterActive = () => !!(stockUi.q || stockUi.mat || stockUi.loc || stockUi.trait || stockUi.col || stockUi.prof || stockUi.kind
+  || (stockUi.status && stockUi.status !== 'present'));
+/** Name of the block with the filters (folds.js). */
+const STOCK_FILTERS = 'stock-filters';
+/** How many filters behind the button are set; the search field stays in sight and does not count. @returns {number} */
+const stockFiltersSet = () => [stockUi.mat, stockUi.loc, stockUi.trait, stockUi.col, stockUi.prof, stockUi.kind,
+  stockUi.status === 'present' ? '' : stockUi.status].filter(Boolean).length;
 /** Frame in which the color matches are redrawn (0 = none scheduled) */
 let stockColorRaf = 0;
 /** Redraw color matches at most once per frame (the picker reports very often while dragging). @returns {void} */
@@ -342,7 +355,7 @@ function stockColorHit() {
   if (!target) { box.innerHTML = ''; return; }
   const hits = state.spools.filter((x) => x.status !== 'empty' && colorRgb(spoolHex(x)))
     .map((x) => ({ s: x, d: colorDistancePerceived(target, colorRgb(spoolHex(x))) })).sort((a, b) => a.d - b.d).slice(0, STOCK_TOOL_COLOR_HITS);
-  box.innerHTML = `<div class="section-title"><span>🎨 Ähnlichste Farben zu ${dot('', 'sm', stockUi.col)} ${esc(stockUi.col)}</span>
+  box.innerHTML = `<div class="section-title"><span>${iconHtml('colors')} Ähnlichste Farben zu ${dot('', 'sm', stockUi.col)} ${esc(stockUi.col)}</span>
     <button type="button" class="linkbtn" id="f-col-remove">✕ Farbe aus</button></div>
     <div class="card">${hits.map(stockToolColorHitHtml).join('') || '<div class="empty">Keine Rollen mit Farbcode im Lager.</div>'}</div>`;
   $$('[data-lpcard]', box).forEach((b) => b.addEventListener('click', () => {
@@ -351,6 +364,63 @@ function stockColorHit() {
   }));
   $('#f-col-remove', box).addEventListener('click', () => { stockUi.col = ''; store.set('stockUi', stockUi); renderStock(); });
 }
+/** The tools behind „Werkzeuge ▾“ stay open over a redraw of the page. */
+let stockMenuOpen = false;
+/**
+ * Tools of the roll list that an address can start („#stock?do=…“, used by the search and by „Lager-Werkzeuge“):
+ * [value of do, button, label, may this account use it].
+ * @type {[string, string, string, () => boolean][]}
+ */
+const STOCK_LIST_TOOLS = [
+  ['space', '#b-space', 'Platz', () => true],
+  ['caps', '#b-caps', 'QR-Codes', () => !viewerOnly()],
+  ['mix', '#b-mix', 'Farbmischer', () => feat('color_mixer')],
+  ['select', '#b-sel', 'Auswählen', () => feat('bulk_actions') && !viewerOnly()],
+];
+/** Buttons above the list: the two ways to add a roll, everything else behind „Werkzeuge ▾“. @returns {string} HTML */
+function stockActionsHtml() {
+  return `
+    <div class="btn-row" data-css="margin-bottom:10px">
+      ${routeOff('goods-receipt') ? ''
+        : '<a class="btn primary btn-two" href="#goods-receipt">+ Ware einbuchen<span class="btn-sub">ganze Bestellung</span></a>'}
+      <button class="btn btn-two" id="add-single">+ Einzelne Rolle<span class="btn-sub">ohne Bestellung</span></button>
+      <button type="button" class="btn" id="b-tools" aria-expanded="${stockMenuOpen}" aria-controls="stock-tool-row">Werkzeuge ▾</button>
+    </div>
+    <div class="btn-row" id="stock-tool-row" data-css="margin-bottom:10px"${stockMenuOpen ? '' : ' hidden'}>
+      ${routeOff('stocktaking') ? '' : '<a class="btn" href="#stocktaking">' + iconHtml('stocktaking') + ' Inventur</a>'}
+      <button class="btn" id="b-space">${iconHtml('drawers')} Platz</button>
+      <button class="btn" id="b-caps">${iconHtml('qr')} QR-Codes</button>
+      ${feat('companion') ? '<button type="button" class="btn" id="companion-open">' + iconHtml('companion') + ' Schmales Fenster öffnen</button>' : ''}
+      ${feat('color_mixer') ? '<button class="btn" id="b-mix">' + iconHtml('colors') + ' Farbmischer</button>' : ''}
+      ${feat('bulk_actions') ? `<button class="btn${stockSelMode ? ' primary' : ''}" id="b-sel">${iconHtml('checkbox')} Auswählen</button>` : ''}
+    </div>`;
+}
+/** Open or close the tools. @param {boolean} open @returns {void} */
+function stockShowMenu(open) {
+  stockMenuOpen = open;
+  // a hidden tool cannot keep the focus, and its window would give it back to the page: the switch of the tools takes it (art A5)
+  if (!open && $('#stock-tool-row').contains(document.activeElement)) $('#b-tools').focus();
+  $('#stock-tool-row').hidden = !open;
+  $('#b-tools').setAttribute('aria-expanded', String(open));
+}
+/** „Werkzeuge ▾“ opens and closes; a chosen tool closes it. @returns {void} */
+function stockWireMenu() {
+  $('#b-tools').addEventListener('click', () => stockShowMenu(!stockMenuOpen));
+  $$('#stock-tool-row > *').forEach((b) => b.addEventListener('click', () => stockShowMenu(false)));
+}
+/** Start the tool an address names, once. @param {URLSearchParams|null} [qs] @returns {void} */
+function stockRunTool(qs) {
+  const tool = STOCK_LIST_TOOLS.find(([key]) => key === qs?.get?.('do'));
+  if (!tool) return;
+  history.replaceState(null, '', '#stock');
+  const [key, button, , may] = tool;
+  if (may() && !(key === 'select' && stockSelMode)) $(button)?.click();
+}
+/** Links from another page to the tools of the roll list. @returns {string} HTML */
+function stockToolLinksHtml() {
+  const links = STOCK_LIST_TOOLS.filter(([, , , may]) => may()).map(([key, , label]) => `<a class="btn sm" href="#stock?do=${key}">${label}</a>`);
+  return `<div class="section-title"><span>Bei der Rollenliste</span></div><div class="btn-row">${links.join('')}</div>`;
+}
 /**
  * Skeleton of the stock page: buttons, tiles, hints, filters and room for the list.
  * @param {AppStockPageData} d
@@ -358,30 +428,25 @@ function stockColorHit() {
  */
 function stockPageHtml(d) {
   return `
-    <div class="btn-row" data-css="margin-bottom:10px">
-      ${routeOff('goods-receipt') ? '' : '<a class="btn primary" href="#goods-receipt">+ Eingang</a>'}
-      <button class="btn" id="add-single">+ Einzelne Rolle</button>
-      ${routeOff('stocktaking') ? '' : '<a class="btn" href="#stocktaking">☑ Inventur</a>'}
-      <button class="btn" id="b-space">▦ Platz</button>
-      <button class="btn" id="b-caps">▣ QR-Codes</button>
-      ${feat('color_mixer') ? '<button class="btn" id="b-mix">🎨 Farbmischer</button>' : ''}
-      ${feat('bulk_actions') ? `<button class="btn${stockSelMode ? ' primary' : ''}" id="b-sel">☑ Auswählen</button>` : ''}
+    ${stockActionsHtml()}
+    <div class="stats-row stock-stats">${stockStatsHtml(d)}</div>
+    <div class="stock-notes">${stockNoticesHtml(d)}
+      <div id="n-shelf-slot"></div>
+      <div id="n-dryer-slot"></div>
+      <div id="n-merge-slot"></div>
     </div>
-    <div class="stats-row">${stockStatsHtml(d)}</div>
-    ${stockNoticesHtml(d)}
-    <div id="n-shelf-slot"></div>
-    <div id="n-dryer-slot"></div>
-    <div id="n-merge-slot"></div>
-    <div class="chips wrap" id="f-status">${Object.entries(STOCK_STATUS_FILTER).map(([k, l]) => `<button class="chip${stockUi.status === k
-      ? ' on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
-    <div class="filters">${stockFiltersHtml(d)}</div>
+    <div class="${foldClass(STOCK_FILTERS)}" id="${STOCK_FILTERS}">
+      <div class="chips wrap" id="f-status">${Object.entries(STOCK_STATUS_FILTER).map(([k, l]) => `<button class="chip${stockUi.status === k
+        ? ' on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
+      <div class="filters filt-search">${stockFiltersHtml(d)}</div>
+    </div>
     <div id="f-colhits"></div>
     <div id="stock-list"></div>
     <div id="n-late"></div>`;
 }
 /** Wire up the stock page filters; every change is remembered and redraws the list. @returns {void} */
 function stockWireFilters() {
-  const rerender = () => { store.set('stockUi', stockUi); listDraw(); };
+  const rerender = () => { store.set('stockUi', stockUi); foldCount(STOCK_FILTERS, stockFiltersSet()); listDraw(); };
   $$('[data-sf]', view).forEach((b) => b.addEventListener('click', () => {
     // clicking the active filter again → back to the default "all present" (consistent with all filter tiles)
     stockUi.status = stockUi.status === b.dataset.sf ? 'present' : b.dataset.sf;
@@ -405,8 +470,12 @@ function stockWireFilters() {
   $('#f-prof')?.addEventListener('change', (e) => { stockUi.prof = /** @type {HTMLSelectElement} */ (e.target).value; rerender(); });
   stockWireColorAndReset();
 }
-/** Wire up the color picker and the clear-all-filters button; show color matches right away. @returns {void} */
+/** Wire up the own kind filter, the color picker and the clear-all-filters button; show color matches right away. @returns {void} */
 function stockWireColorAndReset() {
+  $('#f-kind')?.addEventListener('change', (e) => {
+    stockUi.kind = /** @type {HTMLSelectElement} */ (e.target).value; store.set('stockUi', stockUi);
+    foldCount(STOCK_FILTERS, stockFiltersSet()); listDraw();
+  });
   const picker = /** @type {HTMLInputElement|null} */ ($('#f-col'));
   // show matches right away while moving in the picker (only the match box, the page stays – otherwise the picker would close)
   picker?.addEventListener('input', () => { stockUi.col = picker.value; stockColorHitSoon(); });
@@ -414,15 +483,17 @@ function stockWireColorAndReset() {
   picker?.addEventListener('change', () => { stockUi.col = picker.value; store.set('stockUi', stockUi); renderStock(); });
   $('#f-col-off')?.addEventListener('click', () => { stockUi.col = ''; store.set('stockUi', stockUi); renderStock(); });
   $('#f-reset')?.addEventListener('click', () => {
-    Object.assign(stockUi, { q: '', mat: '', loc: '', trait: '', col: '', prof: '', status: 'present' });
+    Object.assign(stockUi, { q: '', mat: '', loc: '', trait: '', col: '', prof: '', kind: '', status: 'present' });
     store.set('stockUi', stockUi);
     renderStock();
   });
   stockColorHit();
+  foldWire(STOCK_FILTERS);
 }
 /** Wire up the buttons and hints of the stock page. @param {AppStockPageData} options @returns {void} */
 function stockWireButtons({ under, dry, undecided }) {
   $('#add-single').addEventListener('click', () => formEditRecord('spools', { status: 'new', weight_g: DEFAULT_SPOOL_G, purchase_date: today() }, stockRefresh));
+  stockWireMenu();
   $('#b-space').addEventListener('click', locationsShowSpace);
   $('#b-caps').addEventListener('click', qrPrintCaps); $('#b-mix')?.addEventListener('click', cmixOpen);
   $('#b-sel')?.addEventListener('click', () => {
@@ -439,7 +510,7 @@ function stockWireButtons({ under, dry, undecided }) {
 function stockShelfNotice(slot) {
   return api('GET', 'shelfwarmers').then((sw) => {
     if (!sw.spools.length) return;
-    slot.innerHTML = `<button class="notice info" id="n-shelf">📦 ${sw.spools.length} angebrochene ${sw.spools.length === 1
+    slot.innerHTML = `<button class="notice info" id="n-shelf">${iconHtml('stock')} ${sw.spools.length} angebrochene ${sw.spools.length === 1
       ? 'Rolle liegt' : 'Rollen liegen'} seit über ${sw.days} ${plural(sw.days, 'Tag', 'Tagen')} unbenutzt<span>anzeigen ›</span></button>`;
     $('#n-shelf', slot).addEventListener('click', () => stockShowShelf(sw));
   }).catch(() => { /* the hint is only an extra – the stock page works the same without it */ });
@@ -469,8 +540,8 @@ function stockPlaceNotices(notes) {
     if (done) place.replaceWith(slot); else { place.remove(); $('#n-late').appendChild(slot); }
   }
 }
-/** Stock page (spools): reloads the spools and renders header, hints, filters and list. @returns {Promise<void>} */
-async function renderStock() {
+/** Stock page: reloads the spools, draws it and starts the tool the address names. @param {URLSearchParams|null} [qs] @returns {Promise<void>} */
+async function renderStock(qs) {
   routerSetTitle('Lager');
   routerSetTopinfo('');
   const notes = stockAskNotices();
@@ -478,12 +549,13 @@ async function renderStock() {
   spoolsAt = Date.now();
   await stockFilterFollow();
   const pageData = stockPageData(state.spools);
-  view.innerHTML = stockPageHtml(pageData);
+  pagesKeepTyping(() => { view.innerHTML = stockPageHtml(pageData); });
   stockPlaceNotices(notes);
   stockWireFilters();
   stockWireButtons(pageData);
   listDraw();
   authShortcutSpoolOpen(); // first user: right to „Neu: Rolle“ (auth-ui.js)
+  stockRunTool(qs);
 }
 
 /** The location filter follows a renamed storage location. @returns {Promise<void>} */
@@ -500,12 +572,12 @@ async function stockFilterFollow() {
  */
 function stockSealManyBodyHtml(list) {
   return `<p class="muted small" data-css="margin-top:0">` +
-      `Angehakt = steckt noch in der Folie (🔒, keine Trocknen-Hinweise). Ohne Haken = ausgepackt, ab heute zählt die Zeit fürs Trocknen.</p>
+      `Angehakt = steckt noch in der Folie (${iconHtml('lock')}, keine Trocknen-Hinweise). Ohne Haken = ausgepackt, ab heute zählt die Zeit fürs Trocknen.</p>
       <div class="btn-row" data-css="margin:0 0 8px"><button type="button" class="btn sm" data-all="1">Alle anhaken</button>` +
         `<button type="button" class="btn sm" data-all="0">Keine</button></div>
       <div class="card">${list.map((s) => `
       <label class="item" data-css="cursor:pointer"><input type="checkbox" data-seal="${s.id}" checked>${dot(s.color, 'sm', s.color_hex)}
-        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(s.location || 'ohne Lagerort')}${s.purchase_date ? ` · gekauft ${fmtDate(
+        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockPlaceName(s) || 'ohne Lagerort')}${s.purchase_date ? ` · gekauft ${fmtDate(
           s.purchase_date)}` : ''}</div></span>
       </label>`).join('')}</div>`;
 }
@@ -542,7 +614,7 @@ function stockShowShelf(sw) {
   formOpenModal({
     title: 'Ladenhüter',
     body: `<p class="muted small" data-css="margin-top:0">Angebrochen und seit über ${sw.days} ${plural(sw.days,
-        'Tag', 'Tagen')} nicht benutzt${byRole(' (einstellbar unter Einstellungen › Druckkosten › Trocknen)', '')}.
+        'Tag', 'Tagen')} nicht benutzt${byRole(' (einstellbar unter Einstellungen › Preise für die Berechnung › Trocknen)', '')}.
       Aufbrauchen (z. B. für Testdrucke, Halter, Deckel) oder trocknen und gut verpackt lagern.</p>
       <div class="card">${sw.spools.map((s) => `
       <button type="button" class="item pick" data-shelf="${s.id}">${dot(s.color, 'sm', s.color_hex)}
@@ -620,7 +692,7 @@ function stockShowDrying(list) {
           0, 'Woche', 'Wochen')} nicht getrocknet.</p>
       <div class="card">${list.map((s) => `
       <div class="item">${dot(s.color, 'sm', s.color_hex)}
-        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(s.location || 'ohne Lagerort')} · getrocknet: ${s.dried_at ? fmtDate(
+        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockPlaceName(s) || 'ohne Lagerort')} · getrocknet: ${s.dried_at ? fmtDate(
           s.dried_at) : 'nie'}</div></span>
         <button type="button" class="btn sm" data-dried="${s.id}">Heute getrocknet</button>
       </div>`).join('')}</div>`,
@@ -643,8 +715,10 @@ const stockSpoolTitle = (s) => [s.manufacturer, s.material, s.color].filter(Bool
 // Bulk actions (feature bulk_actions): tick spools, a bar with actions appears at the bottom
 const stockSel = new Set();
 let stockSelMode = false;
+/** Is the roll list the page shown (not „Inventur“ or „Lager-Werkzeuge“, whose addresses start the same)? @returns {boolean} */
+const stockShown = () => /^#?(stock)?(\?|$)/.test(location.hash);
 window.addEventListener('hashchange', () => {
-  if (!location.hash.startsWith('#stock') && stockSelMode) {
+  if (!stockShown() && stockSelMode) {
     stockSelMode = false;
     stockSel.clear();
     stockDrawSelBar();
@@ -655,21 +729,21 @@ function stockDrawSelBar() {
   let bar = $('#sel-bar');
   if (!stockSelMode) { if (bar) bar.remove(); return; }
   if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'sel-bar';
-    bar.className = 'sel-bar card';
+    bar = Object.assign(document.createElement('div'), { id: 'sel-bar', className: 'sel-bar card' });
     document.body.appendChild(bar);
   }
   const n = stockSel.size;
-  bar.innerHTML = `<div class="small" data-css="margin-bottom:6px"><b>${n}</b> ${n === 1
+  bar.innerHTML = `<div class="sel-head small"><span><b>${n}</b> ${n === 1
     ? 'Rolle' : 'Rollen'} ausgewählt <button type="button" class="linkbtn" data-sa="all">alle sichtbaren</button> · <button type="button" class="linkbtn" data-sa="none">` +
-      `keine</button> · <button type="button" class="linkbtn" data-sa="end">fertig</button></div>
+      `keine</button></span>
+    <button type="button" class="btn sm primary" data-sa="end">✕ Auswählen beenden</button></div>
     <div class="btn-row" data-css="flex-wrap:wrap">
-      <button type="button" class="btn sm" data-sa="move"${n ? '' : ' disabled'}>📍 Umlagern</button>
-      <button type="button" class="btn sm" data-sa="dry"${n ? '' : ' disabled'}>💧 Heute getrocknet</button>
-      ${feat('dryer') ? `<button type="button" class="btn sm" data-sa="dryer"${n ? '' : ' disabled'}>🔌 In den Trockner</button>` : ''}
-      ${feat('airtight') ? `<button type="button" class="btn sm" data-sa="air"${n ? '' : ' disabled'}>🔐 Luftdicht</button>` : ''}
-      <button type="button" class="btn sm" data-sa="shop"${n ? '' : ' disabled'}>🛒 Einkaufszettel</button>
+      <button type="button" class="btn sm" data-sa="move"${n ? '' : ' disabled'}>${iconHtml('pin')} Umlagern</button>
+      <button type="button" class="btn sm" data-sa="dry"${n ? '' : ' disabled'}>${iconHtml('drop')} Heute getrocknet</button>
+      ${feat('dryer') ? `<button type="button" class="btn sm" data-sa="dryer"${n ? '' : ' disabled'}>${iconHtml('plug')} In den Trockner</button>` : ''}
+      ${feat('airtight') ? `<button type="button" class="btn sm" data-sa="air"${n ? '' : ' disabled'}>${iconHtml('airtight')} Luftdicht</button>` : ''}
+      ${ownKindsOn() ? `<button type="button" class="btn sm" data-sa="kind"${n ? '' : ' disabled'}>${iconHtml('labels')} Eigene Art</button>` : ''}
+      <button type="button" class="btn sm" data-sa="shop"${n ? '' : ' disabled'}>${iconHtml('purchase')} Einkaufszettel</button>
       <button type="button" class="btn sm danger" data-sa="empty"${n ? '' : ' disabled'}>Verbraucht</button>
     </div>`;
   $$('[data-sa]', bar).forEach((b) => b.addEventListener('click',
@@ -725,7 +799,7 @@ function stockEditWireWarning(s) {
 function stockSelMove(chosen) {
   formOpenModal({
     title: `${chosen.length} ${stockSpoolsWord(chosen.length)} umlagern`,
-    body: `<label class="field full">Neuer Lagerort<select name="loc">${locationOptions('')}</select></label>
+    body: `<label class="field full">Neuer Lagerort${locPickWrap(`<select name="loc">${locationOptions('')}</select>`)}</label>
           <p class="small warn-txt" id="move-warn" role="alert"></p>
           <p class="muted small">Rollen ${terms('in einer Mehrfarb-Einheit')} werden dabei herausgenommen.</p>`,
     submitLabel: 'Umlagern',
@@ -760,10 +834,12 @@ const STOCK_SEL_ACTIONS = {
   dry: (chosen) => stockBulkUpdate(chosen, { dried_at: today() }, `${chosen.length} als getrocknet markiert`),
   dryer: (chosen) => { stockToolDryerDialog(chosen); },
   air: stockSelAirtight,
+  /** Own kind for the chosen spools. */
+  kind: (chosen) => { ownKindsBulk(chosen); },
   shop: stockSelShopping,
   empty: stockSelEmpty,
 };
-/** Button in the selection bar. @param {'all'|'none'|'end'|'move'|'dry'|'dryer'|'air'|'shop'|'empty'} a @returns {Promise<void>} */
+/** Button in the selection bar. @param {'all'|'none'|'end'|'move'|'dry'|'dryer'|'air'|'kind'|'shop'|'empty'} a @returns {Promise<void>} */
 async function stockSelAction(a) {
   if (a === 'all') {
     $$('#stock-list [data-sel]').forEach((c) => stockSel.add(Number(c.dataset.sel)));

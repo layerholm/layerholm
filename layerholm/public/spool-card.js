@@ -21,9 +21,9 @@ const cardDateOnly = (v) => fmtDate(String(v).slice(0, 10));
  * @returns {string} empty if there is nothing to say
  */
 function cardPackText(s) {
-  if (stockIsAirtight(s)) return `🔐 luftdicht seit ${cardDateOnly(s.airtight_since)}`;
+  if (stockIsAirtight(s)) return `luftdicht seit ${cardDateOnly(s.airtight_since)}`;
   if (s.status !== 'new' || !feat('sealed')) return '';
-  return s.sealed ? '🔒 eingeschweißt' : s.unpacked_at ? `ausgepackt ${cardDateOnly(s.unpacked_at)}` : '';
+  return s.sealed ? 'eingeschweißt' : s.unpacked_at ? `ausgepackt ${cardDateOnly(s.unpacked_at)}` : '';
 }
 /**
  * What a sample sits on: nothing, a spool from the empty spools or a core of its own weight.
@@ -46,7 +46,7 @@ function cardFactsHtml(s) {
   /** @type {Partial<AppSort>} */
   const so = stockSortInfo(s) || {};
   return [
-    cardCardKv('Wo', esc(unit ? `${unit.name}${unit.slots > 1 ? ` · Fach ${s.ams_slot}` : ''}` : s.location ? locPath(s.location) : 'ohne Lagerort')),
+    cardCardKv('Wo', esc(unit ? `${stockUnitTitle(unit)}${unit.slots > 1 ? ` · Fach ${s.ams_slot}` : ''}` : s.location ? locPath(s.location) : 'ohne Lagerort')),
     cardCardKv('Deckel', s.cap_no ? `Nr. ${esc(s.cap_no)}` : ''),
     cardCardKv('Rollengewicht', s.weight_g ? `${fmtNum(s.weight_g, 0)} g` : ''),
     cardCardKv('Spule', cardReelText(s)),
@@ -79,9 +79,10 @@ function cardWeighedKv(w) {
  */
 function cardPackButtonsHtml(s) {
   return `${s.status === 'new' && feat('sealed') ? `<button type="button" class="btn" data-card="${s.sealed ? 'unpack' : 'seal'}">${s.sealed
-          ? '📦 Ausgepackt' : '🔒 Ist eingeschweißt'}</button>` : ''}
+          ? iconHtml('goods-receipt') + ' Ausgepackt' : iconHtml('lock') + ' Ist eingeschweißt'}</button>` : ''}
         ${stockCanAirtight(s) ? `<button type="button" class="btn" data-card="${s.airtight_since
-          ? 'airout' : 'airin'}" title="Vakuumbeutel oder dichte Box mit Trockenmittel">${s.airtight_since ? '📤 Ausgepackt' : '🔐 Luftdicht verpackt'}</button>` : ''}`;
+          ? 'airout' : 'airin'}" title="Vakuumbeutel oder dichte Box mit Trockenmittel">${s.airtight_since ? iconHtml('upload') + ' Ausgepackt' : iconHtml('airtight') +
+            ' Luftdicht verpackt'}</button>` : ''}`;
 }
 /**
  * Action buttons of the spool card; disabled features are left out.
@@ -92,26 +93,53 @@ function cardButtonsHtml(s) {
   const next = SPOOL_NEXT_ACTION[s.status];
   const inUse = s.status !== 'empty';
   return `<div class="btn-row" data-css="flex-wrap:wrap">
-        ${inUse ? `<button type="button" class="btn primary" data-card="rest">${ICON.scale} Wiegen</button>` : ''}
         <button type="button" class="btn" data-card="${next[0]}">${next[1]}</button>
         ${cardPackButtonsHtml(s)}
-        ${inUse ? `<button type="button" class="btn" data-card="ams">🧩 ${s.ams_unit_id ? 'Anderes Fach' : terms('In die Mehrfarb-Einheit') + ' legen'}</button>` : ''}
+        ${inUse ? `<button type="button" class="btn" data-card="ams">${iconHtml('ams')} ${s.ams_unit_id ? 'Anderes Fach' : terms('In die Mehrfarb-Einheit') +
+          ' legen'}</button>` : ''}
         <button type="button" class="btn" data-card="edit">${ICON.edit} Bearbeiten</button>
-        ${spoolReelPossible(s) ? '<button type="button" class="btn" data-card="reel">🧺 Auf Leerspule?</button>' : ''}
+        ${spoolReelPossible(s) ? '<button type="button" class="btn" data-card="reel">' + iconHtml('empty-spool') + ' Auf Leerspule?</button>' : ''}
         ${s.cap_no ? '<button type="button" class="btn" data-card="uncap">Deckel abnehmen</button>'
           : inUse ? '<button type="button" class="btn" data-card="cap">Deckel zuordnen</button>' : ''}
-        <button type="button" class="btn" data-card="label">🏷 Etikett</button>
-        <button type="button" class="btn" data-card="nfc">📶 NFC</button>
-        <button type="button" class="btn" data-card="sort">📋 Steckbrief & Profil</button>
-        <button type="button" class="btn" data-card="usage">🕘 Verbrauch</button>
-        ${feat('calibration') ? '<button type="button" class="btn" data-card="calib">🎯 Kalibrierung</button>' : ''}
-        ${feat('drying_log') ? `<button type="button" class="btn" data-card="drylog">💧 Trocknen${s.dried_at ? ` <small class="muted">${fmtDate(
+        <button type="button" class="btn" data-card="label">${iconHtml('labels')} Etikett</button> <button type="button" class="btn" data-card="nfc">${iconHtml('nfc')} NFC</button>
+        <button type="button" class="btn" data-card="sort">${iconHtml('clipboard')} Steckbrief & Profil</button>
+        <button type="button" class="btn" data-card="usage">${iconHtml('clock')} Verbrauch</button>
+        ${feat('calibration') ? '<button type="button" class="btn" data-card="calib">' + iconHtml('target') + ' Kalibrierung</button>' : ''}
+        ${feat('drying_log') ? `<button type="button" class="btn" data-card="drylog">${iconHtml('drop')} Trocknen${s.dried_at ? ` <small class="muted">${fmtDate(
           s.dried_at)}</small>` : ''}</button>` : ''}
-        ${feat('dryer') && inUse ? '<button type="button" class="btn" data-card="dryer">🔌 In den Trockner</button>' : ''}
-        ${feat('lent') && inUse ? `<button type="button" class="btn" data-card="${s.lent_to ? 'lendback' : 'lend'}">🤝 ${s.lent_to
+        ${feat('dryer') && inUse ? '<button type="button" class="btn" data-card="dryer">' + iconHtml('plug') + ' In den Trockner</button>' : ''}
+        ${feat('lent') && inUse ? `<button type="button" class="btn" data-card="${s.lent_to ? 'lendback' : 'lend'}">${iconHtml('lend')} ${s.lent_to
           ? 'Zurückbekommen' : 'Verleihen'}</button>` : ''}
-        ${feat('price_history') ? '<button type="button" class="btn" data-card="prices">📈 Preise</button>' : ''}
+        ${feat('price_history') ? '<button type="button" class="btn" data-card="prices">' + iconHtml('trend') + ' Preise</button>' : ''}
+        ${viewerOnly() ? '' : '<button type="button" class="btn danger" data-card="delete">Löschen</button>'}
       </div>`;
+}
+/**
+ * What is asked for most often, right under the head of the card: remaining weight and storage location.
+ * @param {Spool} s
+ * @returns {string} HTML, empty for a used-up spool
+ */
+function cardQuickHtml(s) {
+  if (s.status === 'empty') return '';
+  const place = s.ams_unit_id ? '' : '<button type="button" class="btn" data-card="place">' + iconHtml('pin') + ' Lagerort</button>'; // in a unit the slot says where
+  return `<div class="btn-row card-quick"><button type="button" class="btn primary" data-card="rest">${ICON.scale} Wiegen</button>${place}</div>`;
+}
+/** Window with just the storage location of a spool. @param {Spool} s @returns {void} */
+function cardPlaceDialog(s) {
+  formOpenModal({
+    title: 'Lagerort',
+    body: `<label class="field">Lagerort${locPickWrap(`<select name="location">${locationOptions(s.location)}</select>`)}</label>`,
+    onSubmit: (data) => cardSavePlace(s, String(/** @type {any} */ (data).location) || null),
+  });
+}
+/** Store the location; asks first if it was changed elsewhere meanwhile. @param {Spool} s @param {string|null} location @returns {Promise<void>} */
+async function cardSavePlace(s, location) {
+  try {
+    if (!await spoolStill(s, null, ['location'])) return;
+    await api('PUT', `spools/${s.id}`, { location });
+    toast('Lagerort gespeichert');
+    await stockRefresh();
+  } catch (e) { fail(e); }
 }
 /**
  * Content of the spool card: header, facts, the places of the extras and buttons.
@@ -121,19 +149,21 @@ function cardButtonsHtml(s) {
  */
 function cardHtml(s, extras = {}) {
   const r = stockRemainingInfo(s);
-  const info = [s.location ? locPath(s.location) : 'ohne Lagerort', s.purchase_date ? `gekauft ${fmtDate(s.purchase_date)}` : '', s.shop].filter(Boolean).join(' · ');
+  const info = [stockPlaceName(s) ? locPath(stockPlaceName(s)) : 'ohne Lagerort', s.purchase_date ? `gekauft ${fmtDate(s.purchase_date)}` : '', s.shop].filter(Boolean).join(' · ');
   return `
       <div class="info-box">${dot(s.color, '', s.color_hex)}
         <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}<br>
-          ${pill(s.status, SPOOL_STATUS)} <span class="muted small">${esc(info)}</span>
+          ${spoolPill(s)} <span class="muted small">${esc(info)}</span>
           ${r ? `<br>${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${spoolRemainingText(s, r)}</span>` : ''}
         </span></div>
+      ${cardQuickHtml(s)}
       <div class="card-facts">${cardFactsHtml(s)}<div id="card-fc">${extras['card-fc'] || ''}</div><div id="card-wg">${extras['card-wg'] || ''}</div></div>
       ${s.notes ? `<p class="small" data-css="margin:6px 0"><i>${esc(s.notes)}</i></p>` : ''}
       <div id="card-calib">${extras['card-calib'] || ''}</div>
       <div id="card-usage">${extras['card-usage'] || ''}</div>
       <div id="card-photo" data-css="margin:6px 0">${extras['card-photo'] || ''}</div>
-      ${cardButtonsHtml(s)}${s.rfid ? '<p class="muted small" data-css="margin:8px 0 0">🔖 Bambu-Chip verknüpft. Die App erkennt die Rolle im AMS selbst.</p>' : ''}
+      ${cardButtonsHtml(s)}${s.rfid ? '<p class="muted small" data-css="margin:8px 0 0">' + iconHtml('labels') +
+        ' Bambu-Chip verknüpft. Die App erkennt die Rolle im AMS selbst.</p>' : ''}
       <div id="card-late"><div class="card-facts"></div></div>`;
 }
 // Extras of the card: calibration values per nozzle, empty prediction, last weighing, latest prints and the photo (all extras only –
@@ -143,7 +173,7 @@ async function cardCalibHtml(s) {
   if (!feat('calibration')) return '';
   const c = await api('GET', `calib?spool=${s.id}`);
   const l = [...c.spool.map((x) => ({ ...x, w: 'diese Rolle' })), ...c.variety.map((x) => ({ ...x, w: 'Sorte' }))];
-  return l.length ? `<div class="section-title"><span>🎯 Kalibrierung</span></div><div class="card card-pad small">${l.map((x) => `<div>Düse <b>${esc(x.nozzle
+  return l.length ? `<div class="section-title"><span>${iconHtml('target')} Kalibrierung</span></div><div class="card card-pad small">${l.map((x) => `<div>Düse <b>${esc(x.nozzle
     || 'alle')}</b> <span class="muted">(${x.w})</span>: ${[x.k != null && `K ${fmtNum(x.k, 3)}`, x.flow != null && `Flow ${fmtNum(x.flow, 3)}`, x.temp != null && `${fmtNum(
       x.temp, 0)} °C`].filter(Boolean).join(' · ') || '–'}</div>`).join('')}</div>` : '';
 }
@@ -159,7 +189,7 @@ function cardRecentHtml(s, d) {
   const prints = (d.rows || []).filter((x) => x.kind === 'print' && x.spool_id === s.id);
   if (!prints.length) return '';
   const g = prints.reduce((a, x) => a + (x.grams || 0), 0);
-  return `<div class="section-title"><span>🕘 Zuletzt gedruckt</span><span>${prints.length} · ${fmtNum(g, 1)} g</span></div><div class="card">${prints.slice(0,
+  return `<div class="section-title"><span>${iconHtml('clock')} Zuletzt gedruckt</span><span>${prints.length} · ${fmtNum(g, 1)} g</span></div><div class="card">${prints.slice(0,
     CARD_RECENT_PRINTS).map((x) => `<div class="item"><span class="grow"><b>${esc(x.name)}</b><div class="line2">${fmtDate(x.date)}</div></span><b>${fmtNum(x.grams,
       0)} g</b></div>`).join('')}</div>`;
 }
@@ -213,6 +243,7 @@ async function cardUpdateSpoolFromCard(s, body, msg) {
 // Buttons of the spool card; what is missing here (weighing, status, editing) is handled by spoolAction
 const CARD_ACTIONS = {
   label: (s) => cardPrintLabels([s.id]),
+  place: (s) => cardPlaceDialog(s),
   nfc: (s) => cardShowNfc(s),
   sort: (s) => varietyEdit(s),
   usage: (s) => cardShowSpoolUsage(s, false, () => cardShow(s)),
@@ -244,6 +275,10 @@ const CARD_ACTIONS = {
   /** Detach the lid from the spool. @param {any} s spool @returns {Promise<boolean>} */
   uncap: (s) => spoolUncap(s),
 };
+/** Delete the spool; it asks first, and with „no“ the card stays as it was. @param {Spool} s @returns {Promise<void>} */
+async function cardDelete(s) {
+  try { if (await formDeleteRecord('spools', s, stockRefresh)) formModal.close(); } catch (e) { fail(e); }
+}
 /**
  * Executes a button of the spool card; passes unknown ones on to spoolAction.
  * @param {Spool} s
@@ -251,6 +286,7 @@ const CARD_ACTIONS = {
  * @returns {Promise<void>}
  */
 async function cardAction(s, act) {
+  if (act === 'delete') return cardDelete(s);
   formModal.close();
   const handler = CARD_ACTIONS[act];
   if (handler) { await handler(s); return; }
@@ -320,7 +356,7 @@ function cardSpoolUsageRowHtml(x, ctx) {
   if (x.kind === 'print') {
     return `<div class="item"><span class="grow"><b>${esc(x.name)}</b>
       ${x.unrated ? ' <span class="pill opened">noch nicht bewertet</span>' : x.success ? '' : ' <span class="pill bad">fehlgeschlagen</span>'}
-        <div class="line2">${fmtDate(x.date)}${x.project ? ` · 📁 ${esc(x.project)}` : ''}${which}</div></span>
+        <div class="line2">${fmtDate(x.date)}${x.project ? ` · ${iconHtml('projects')} ${esc(x.project)}` : ''}${which}</div></span>
         <span data-css="text-align:right"><b>${fmtNum(x.grams, 1)} g</b>${x.cost ? `<div class="small muted">${fmtEur(x.cost)}</div>` : ''}</span></div>`;
   }
   return `<div class="item"><span class="grow muted">${x.kind === 'empty' ? 'Als leer markiert' : 'Gewogen / korrigiert'}
@@ -439,10 +475,11 @@ function cardAppNfcBodyHtml(s, link) {
         <li>Link einfügen, <i>Schreiben</i> antippen, Handy an den Aufkleber halten.</li>
         <li><b>Kein</b> „Schreibschutz/Lock“ wählen: Sonst lässt sich der Aufkleber nie wieder ändern.</li>
       </ol>
-      ${nfcAvailable() ? '<button type="button" class="btn primary block" id="nfc-write" data-css="margin-bottom:8px">📶 Direkt beschreiben</button>' : ''}
+      ${nfcAvailable() ? '<button type="button" class="btn primary block" id="nfc-write" data-css="margin-bottom:8px">' + iconHtml('nfc') + ' Direkt beschreiben</button>' : ''}
       <p class="muted small">Danach öffnet das Antippen mit dem Handy diese Rolle. NTAG213/215 reichen; für heiß getrocknete Rollen hitzefeste Tags nehmen.</p>
-      ${nfcAvailable() ? `<button type="button" class="btn block" id="nfc-opt">🏷 Als OpenPrintTag beschreiben (Filamentdaten)</button>
-        <button type="button" class="btn block" id="nfc-osp" data-css="margin-top:6px">🏷 Als OpenSpool beschreiben (Material, Farbe, Temperatur)</button>` : ''}`;
+      ${nfcAvailable() ? `<button type="button" class="btn block" id="nfc-opt">${iconHtml('labels')} Als OpenPrintTag beschreiben (Filamentdaten)</button>
+        <button type="button" class="btn block" id="nfc-osp" data-css="margin-top:6px">${iconHtml('labels')} Als OpenSpool beschreiben (Material, Farbe, Temperatur)</button>` :
+          ''}`;
 }
 /** Attach buttons in the NFC window: write directly, OpenPrintTag/OpenSpool, copy link. @param {Spool} s @param {string} link @returns {void} */
 function cardAppWireNfc(s, link) {
@@ -569,7 +606,8 @@ async function cardOpenCap(no) {
 function cardPickSpoolForCap(no, last = null) {
   const cand = state.spools.filter((s) => s.status !== 'empty').sort((a, b) => Number(!!a.cap_no) - Number(!!b.cap_no) || sortAZ(stockSpoolTitle(a), stockSpoolTitle(b)));
   /** Option entry of a spool. */
-  const row = (s) => `<button type="button" class="item pick" data-pick="${s.id}" data-q="${esc([s.manufacturer, s.material, s.color, s.location].join(' ').toLowerCase())}">${dot(
+  const row = (s) => `<button type="button" class="item pick" data-pick="${s.id}" data-q="${
+    esc(spoolPickText(s))}">${dot(
     s.color, 'sm', s.color_hex)}
       <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc([SPOOL_STATUS[s.status], pfSpoolWhere(s), s.cap_no ? `hat Deckel ${s.cap_no}` :
         ''].filter(Boolean).join(

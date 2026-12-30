@@ -3,4 +3,4 @@ import { windowRun } from './window-walk.mjs';
 
 await windowRun('buying', [
   'Bestellvorschlag', 'Handyhalter fürs Auto (Beispiel)', 'Namensschilder für den Verein (Beispiel)', 'Neu: Filament', 'Neu: Zubehör / Sonstiges',
-  'Neues Einkaufsprojekt', 'Shops suchen: Bambu Lab PLA Basic Schwarz', 'Wunsch ablehnen?', '🙋 Druckwunsch']);
+  'Neues Einkaufsprojekt', 'Shops suchen: Bambu Lab PLA Basic Schwarz', 'Wunsch ablehnen?', 'Druckwunsch']);

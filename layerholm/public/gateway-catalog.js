@@ -71,7 +71,7 @@ function catalogHtml() {
     <div class="row wrap"><button type="button" class="btn sm" data-catalog-question-new>+ Frage</button>
       <button type="button" class="btn sm primary" data-catalog-save>Speichern</button>
       <button type="button" class="btn sm" data-catalog-default>Vorgabe wiederherstellen</button></div>
-    <div class="card"><b class="small">Ausprobieren</b><div class="row wrap">${sample}<button type="button" class="btn sm" data-catalog-try>Vorschlag zeigen</button></div>
+    <div class="card card-pad"><b class="small">Ausprobieren</b><div class="row wrap">${sample}<button type="button" class="btn sm" data-catalog-try>Vorschlag zeigen</button></div>
     <div class="small" id="catalog-result" aria-live="polite"></div></div>`;
 }
 
@@ -126,7 +126,7 @@ async function catalogSave(box, preset) {
   const now = preset ? drawn : await api('GET', 'gateway/catalog').then((x) => JSON.stringify(x.catalog), () => drawn); // unreadable: saving reports it
   if (now !== drawn && !formChangesConfirm(['• Der Materialkatalog'])) return;
   catalogState.data = preset ? await api('DELETE', 'gateway/catalog') : await api('PUT', 'gateway/catalog', { catalog: catalogState.catalog });
-  toast('Katalog gespeichert. Die Pforte bekommt ihn mit der nächsten Abfrage.');
+  toast('Katalog gespeichert. Der Gast-Zugang bekommt ihn mit der nächsten Abfrage.');
   await catalogArea(box);
 }
 

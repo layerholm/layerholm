@@ -7,15 +7,19 @@ import { hexFor } from '../inventory/color-tables.js';
 import { lineForView } from '../core/view-visibility.js';
 import { countryTyped } from '../billing/invoice-basics.js';
 import { DEFAULT_SPOOL_G, round2, today } from '../util/util.js';
+import { dropLostBadge } from '../billing/badges.js';
 import { checkExpenseDates, checkPastDates } from './expense-dates.js';
 import { airtightClose } from '../inventory/airtight.js';
-import { handEntryLift } from '../inventory/spool-booking.js';
-import { slotLabel, refuseSlotPlaceName } from './slot-place.js';
+import { handEntryLift, markHandOpened, countedWithoutEmpty } from '../inventory/spool-booking.js';
+import { slotLabel, refuseSlotPlaceName, checkLargeAms } from './slot-place.js';
+import { LARGE_UNITS } from '../core/terms.js';
 import { renamePlaceCopies } from './location-names.js';
 import { addToShoppingEntry, newLinkPack } from '../inventory/purchasing.js';
 import { lendingCheck } from '../inventory/lent-slot.js';
 import { checkHotendPlace, checkHotendSerialNumber } from '../printers/hotend-slot.js';
 import { claimSlot } from '../printers/hotend-place.js';
+import { activePrinters } from '../printers/empty-record.js';
+import { forgetMemoStamp } from '../printers/printer-memo.js';
 import { settingSet } from '../core/setting-save.js';
 import { customerMarks, writeTracked } from '../billing/test-data.js';
 
@@ -133,14 +137,13 @@ export function createTablesChecks({ db, fetchCore: getCore, featOn }) {
    * @throws {HttpError} 400 if the printer is missing and there are several active printers
    */
   function requirePlatePrinter(rec) {
-    const activePrinters = db.prepare('SELECT COUNT(*) AS n FROM printers WHERE active = 1').get().n;
-    if (activePrinters > 1 && !rec.printer_id) throw new HttpError(400, 'Bei mehreren Druckern angeben, zu welchem Drucker die Platte gehört');
+    if (activePrinters(db).length > 1 && !rec.printer_id) throw new HttpError(400, 'Bei mehreren Druckern angeben, zu welchem Drucker die Platte gehört');
   }
   // Detect refill from the name if not stated explicitly (name patterns: see REFILL_RE)
   const REFILL_RE = /refill|nachfüll|ohne spule|spulenlos|masterspool|master spool/i;
   // new storage locations/AMS units get a sort value with a gap, so that something can be inserted between later
   const SORT_STEP = 10;
-  const PRINTER_DEFAULTS = { lifetime_hours: 5000, power_w: 150, price: 0 };
+  const PRINTER_DEFAULTS = { lifetime_hours: 5000, power_w: 150, price: 0, added_by_user: 1 };
   const DEFAULT_AMS_TYPE = 'AMS 2 Pro';
   const AMS_MIN_SLOTS = 1;
   const AMS_MAX_SLOTS = 12;
@@ -312,9 +315,8 @@ export function createTablesCreate({
    * @returns {number} Number of places
    */
   function defaultAmsSlots(type) {
-    if (/3H/i.test(type)) return 9;
-    if (/HT|extern/i.test(type)) return 1;
-    return 4;
+    const large = Object.values(LARGE_UNITS).find((l) => l.type === type);
+    return large?.slots ?? (/HT|extern/i.test(type) ? 1 : 4);
   }
 
   /**
@@ -426,7 +428,7 @@ export function createTablesCreate({
       if (merged) return merged;
     }
     if (table === 'printers') applyPrinterDefaults(rec, body);
-    if (table === 'ams_units') applyAmsDefaults(rec);
+    if (table === 'ams_units') { applyAmsDefaults(rec); checkLargeAms(db, rec); }
     return null;
   }
 
@@ -450,6 +452,7 @@ export function createTablesCreate({
     }
     const id = table === 'hotends' ? transaction(() => { claimSlot(db, rec, {}, body.occupant_to); return insert(table, rec); }) : insert(table, rec);
     if (table === 'plates' && rec.is_default) clearOtherDefaultPlates(id);
+    if (table === 'spools' && rec.status === 'opened') markHandOpened(db, id, today());
     return getRow(table, id);
   }
 
@@ -538,8 +541,7 @@ function airtightUpdate(existing, rec) {
  * @returns {void}
  */
 function unknownRestUsed(db, core, spool) {
-  const booked = -db.prepare('SELECT COALESCE(SUM(delta_g), 0) AS g FROM usage_log WHERE spool_id = ?').get(spool.id).g;
-  const rest = round2((spool.weight_g || DEFAULT_SPOOL_G) - booked);
+  const rest = round2((spool.weight_g || DEFAULT_SPOOL_G) - countedWithoutEmpty(db, spool.id));
   if (rest > 0) core.logUsage(spool.id, today(), -rest, null, 'empty');
 }
 
@@ -561,11 +563,20 @@ function unknownRestBack(db, id) {
  */
 function logHandChange(db, core, id, existing, updated, justEmptied) {
   const before = core.effRemaining(existing), after = core.effRemaining(updated);
+  if (existing.status === 'new' && updated.status === 'opened') markHandOpened(db, id, today());
   if (before === null && justEmptied) return unknownRestUsed(db, core, updated);
   if (after === null && existing.status === 'empty') return unknownRestBack(db, id);
-  if (before === null || after === null || before === after) return;
+  if (after === null || before === after) return;
+  // the first weighing of a roll without a known remainder is a line too: what the printer reported before it is then weighed in (job-use.js)
+  if (before === null) return core.logUsage(id, today(), 0, after, 'manual');
   const delta = after > before ? handEntryLift(db, id, after - before) : after - before;
   if (delta || existing.status !== 'empty') core.logUsage(id, today(), delta, after, justEmptied ? 'empty' : 'manual');
+}
+
+/** A used-up spool is in use again; a lost one takes the badge it alone had earned with it. @param {any} db @param {any} core @param {any} spool before */
+function spoolRevived(db, core, spool) {
+  dropLostBadge(db, spool);
+  core.onSpoolRevived(spool.id);
 }
 
 /**
@@ -724,7 +735,7 @@ export function createTablesChange({
     if (updated.dried_at && updated.dried_at !== existing.dried_at && !body._drylog) getCore().onSpoolDried(id, updated.dried_at);
     // Used up → the empty spool goes into the stock (_empty_ask: the app asks itself); in use again → it leaves
     if (justEmptied && !body._empty_ask && !updated.missing_at) getCore().onSpoolEmptied(updated); // missing_at: nobody has its spool
-    if (existing.status === 'empty' && updated.status !== 'empty') getCore().onSpoolRevived(id);
+    if (existing.status === 'empty' && updated.status !== 'empty') spoolRevived(db, getCore(), existing);
   }
 
   /**
@@ -757,7 +768,8 @@ export function createTablesChange({
     if ((table === 'locations' || table === 'ams_units') && rec.sort === null) delete rec.sort;
     if (table === 'locations') { refuseSlotPlaceName(rec.name, existing.name); checkLocationParent(id, rec); }
     if (table === 'spools') prepareSpoolUpdate(existing, rec);
-    if (table === 'ams_units' && 'slots' in rec) checkAmsSlotCount(id, rec);
+    if (table === 'ams_units') { checkLargeAms(db, rec, existing); if ('slots' in rec) checkAmsSlotCount(id, rec); }
+    if (table === 'printers') { forgetMemoStamp(existing, rec); if (Object.keys(rec).length) rec.added_by_user = 1; }
   }
 
   /**

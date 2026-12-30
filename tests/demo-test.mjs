@@ -49,6 +49,7 @@ try {
   const printers = (await call('GET', 'printers')).body;
   const demoPrinters = printers.filter((p) => /\(Beispiel\)/.test(p.name));
   ok(sd.body.printers === 3 && demoPrinters.length === 3 && demoPrinters.every((p) => !p.ip), `3 Attrappen-Drucker ohne Adresse: ${demoPrinters.map((p) => p.name)}`);
+  ok(demoPrinters.every((p) => !p.notes), 'Attrappen haben keinen Notizzettel zum Abhaken'); // printers.notes is the note slip
   // f13n-3: the dummies keep their model; suggestions of a Prusa and of a printer nobody set up have nothing Bambu in them
   const models = [];
   for (const p of demoPrinters) models.push((await call('GET', `printer/config?id=${p.id}`)).body.model);

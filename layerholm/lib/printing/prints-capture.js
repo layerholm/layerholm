@@ -12,11 +12,16 @@ import { plateThumb } from '../util/zip3mf.js';
 import { gcodeThumb, gcodeEnds } from './gcode-meta.js';
 import { errorText, parseAmount } from '../util/util.js';
 import { spoolCharge } from '../inventory/spool-booking.js';
-import { takeJobUse } from '../inventory/job-use.js'; // Spoolman deductions of the job go back first, the booking takes the whole print
-import { addDays, SECONDS_PER_HOUR } from '../util/time-units.js';
+import { takeJobUse, returnStrayUse, strayReports } from '../inventory/job-use.js'; // Spoolman deductions of the job go back first, the booking takes the whole print
+import { autoAssign } from '../inventory/product-assign.js';
+import { savePlate } from '../util/print-plate.js';
+import { activePrinters } from '../printers/empty-record.js';
+import { addDays } from '../util/time-units.js';
 import { acceptValue } from '../core/legacy-values.js';
 import { fieldLabel } from '../util/field-labels.js';
 import { cutText } from '../../shared/cut-text.js';
+import { wasteColumns } from './waste-items.js';
+import { wishCountStart } from '../guests/wish-counted.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow */
 /** @typedef {import('../core/core.js').Core} Core */
@@ -34,7 +39,7 @@ const MAX_SMALL_PARTS = 10000;
  * @returns {never}
  */
 function orderMissing(HttpError) {
-  throw new HttpError(404, 'Druckauftrag nicht gefunden');
+  throw new HttpError(404, 'Druck vom Drucker nicht gefunden');
 }
 /**
  * Read and check the item amounts (audit run 9, F9e-02/03/06): read like amounts ("1.000" = 1000 g as with the spool,
@@ -180,11 +185,39 @@ function checkEnergyInput(body, HttpError) {
 function shareSpools(split, jobId, printId) {
   try { split(jobId, printId); } catch (e) { console.error('Ersatzrolle:', errorText(e)); }
 }
+/**
+ * What the printer reported during this job on spools the input does not name.
+ * @param {{ db: any, getRow: Function, spoolLabel: Function }} deps
+ * @param {any} body input of the preview: job_id, items
+ * @returns {Array<{ spool_id: number, grams: number, label: string }>}
+ */
+export function strayUseOf({ db, getRow, spoolLabel }, body) {
+  const named = (body.items || []).filter((i) => i && i.spool_id && (Number(i.grams) || 0) > 0).map((i) => Number(i.spool_id));
+  if (!body.job_id || !named.length) return [];
+  return strayReports(db, Number(body.job_id), named).map((r) => {
+    const s = getRow('spools', r.spool_id);
+    return s ? { ...r, label: spoolLabel(s) } : null;
+  }).filter(Boolean);
+}
 
 /** Input of a change: reason and part counts that were not sent stay as stored, a sent empty value empties. @param {any} body @param {any} prev */
 const withStored = (body, prev) => (prev ? { fail_reason: prev.fail_reason, parts_ok: prev.parts_ok, parts_total: prev.parts_total, ...body } : body);
 /** from this many missing grams a spool counts as "please weigh" (small rounding remainders do not) */
 const WEIGH_THRESHOLD_G = 1;
+/** Stand-in where the capture is built without the waste part (some tests): no print file is read. */
+const NO_WASTE = () => {};
+/** Was a stored failed print "partly good"? @param {Record<string, any>} prev @returns {boolean} */
+const wasPartial = (prev) => Boolean(prev.parts_total && prev.parts_ok != null) || (prev.waste_pct > 0 && prev.waste_pct < 100);
+/**
+ * Parts on the plate of a print that is good or failed as a whole: parts_total without parts_ok. A print that counts on a wish keeps the number
+ * when it is rated anew.
+ * @param {string} result
+ * @param {Record<string, any>} body input
+ * @param {number} total
+ * @param {Record<string, any>|null} prev previous print
+ * @returns {number|null}
+ */
+const plateParts = (result, body, total, prev) => (result !== 'partial' && total > 0 && (prev?.wish_part_id || (body.parts_ok ?? '') === '') ? total : null);
 /**
  * Capture prints: result (good/failed), preview image, project, book items per spool, link the order.
  * The printed file then goes into the print archive (queueArchive, lib/printing/prints-archive.js).
@@ -194,10 +227,10 @@ const WEIGH_THRESHOLD_G = 1;
 export function createPrintCapture(core) {
   const {
     ctx, parseNumber, HttpError, DATA_DIR, PRINTFILES_DIR, db, round2, getRow, today, transaction, storage, effRemaining, spoolLabel, deductedNow, logUsage,
-    computeCost, safeName, isGcode, deleteFile,
+    computeCost, safeName, isGcode, deleteFile, getSettings,
   } = core;
   // Parts that are created only later (queueArchive: createPrintArchive right after): looked up at call time
-  const { stockTick, applyBackupSplit, queueArchive } = core.late;
+  const { stockTick, applyBackupSplit, queueArchive, wasteAfterPrint = NO_WASTE } = core.late;
 
   // ---------- Prints ----------
   // Result of a print: good, with flaws (usable), partially good (x of y parts) or failed print
@@ -213,7 +246,7 @@ export function createPrintCapture(core) {
     let result = acceptValue('print.result', body.result);
     if (!result) {
       if ('success' in body) result = body.success === false || body.success === 0 || body.success === '0' ? 'failed' : 'good';
-      else if (prev) result = prev.success ? (prev.flawed ? 'flawed' : 'good') : (prev.parts_total || (prev.waste_pct > 0 && prev.waste_pct < 100) ? 'partial' : 'failed');
+      else if (prev) result = prev.success ? (prev.flawed ? 'flawed' : 'good') : (wasPartial(prev) ? 'partial' : 'failed');
       else result = 'good';
     }
     return RESULTS.includes(result) ? result : 'good';
@@ -227,13 +260,11 @@ export function createPrintCapture(core) {
    */
   function resultFields(input, prev = null) {
     const body = withStored(input, prev), result = resultOf(body, prev);
-    if (result === 'flawed') {
-      const reason = body.fail_reason ? cutText(String(body.fail_reason), 60) : null;
-      return { success: 1, flawed: 1, waste_pct: 0, parts_ok: null, parts_total: null, fail_reason: reason };
-    }
     const total = strictNumber(body.parts_total, 'Anzahl Teile', { min: 0, whole: true }) ?? 0;
     let ok = strictNumber(body.parts_ok, 'Gute Teile', { min: 0, whole: true }) ?? 0;
-    let waste = 0, pOk = null, pTotal = null;
+    let waste = 0, pOk = null, pTotal = plateParts(result, body, total, prev);
+    const given = body.fail_reason ? cutText(String(body.fail_reason), 60) : null;
+    if (result === 'flawed') return { success: 1, flawed: 1, waste_pct: 0, parts_ok: null, parts_total: pTotal, fail_reason: given };
     if (result === 'failed') waste = 100;
     if (result === 'partial') {
       if (!total) throw new HttpError(400, 'Bei „Teilweise gut“ die Anzahl der Teile angeben');
@@ -242,7 +273,7 @@ export function createPrintCapture(core) {
       pOk = ok; pTotal = total;
       waste = Math.round(((total - ok) / total) * 1000) / 10;
     }
-    const reason = result === 'good' ? null : (REASONS.includes(body.fail_reason) ? body.fail_reason : (body.fail_reason ? cutText(String(body.fail_reason), 60) : null));
+    const reason = result === 'good' ? null : (REASONS.includes(body.fail_reason) ? body.fail_reason : given);
     return { success: result === 'good' ? 1 : 0, flawed: 0, waste_pct: waste, parts_ok: pOk, parts_total: pTotal, fail_reason: reason };
   }
 
@@ -305,7 +336,7 @@ export function createPrintCapture(core) {
       cost_parts = ? WHERE id = ?`)
       .run(rf.waste_pct, rf.parts_ok, rf.parts_total, rf.fail_reason, rf.flawed, isSale(body.sale), cost.energy_wh, cost.grid_wh, planned > 0 && body.job_id ? planned :
       null, cost.parts || null, id);
-    return id;
+    return autoAssign(db, getSettings(), savePlate(db, id, body, name, getRow), body.file_name);
   }
   /**
    * Mark the printer's job as captured.
@@ -327,7 +358,7 @@ export function createPrintCapture(core) {
     // the spool would be charged several times. Runs inside the transaction of savePrint: the error rolls back the new print.
     // A deleted print (trash) releases the job again.
     const linked = db.prepare('SELECT p.id FROM printer_jobs j JOIN prints p ON p.id = j.print_id WHERE j.id = ?').get(Number(body.job_id));
-    if (linked) throw new HttpError(409, `Dieser Druckauftrag ist schon als Druck #${linked.id} erfasst`);
+    if (linked) throw new HttpError(409, `Dieser Druck ist schon als Druck #${linked.id} erfasst`);
     db.prepare('UPDATE printer_jobs SET print_id = ? WHERE id = ?').run(printId, Number(body.job_id));
     const job = getRow('printer_jobs', Number(body.job_id));
     return job && job.ended_at ? job.id : null;
@@ -335,7 +366,7 @@ export function createPrintCapture(core) {
   /**
    * Deduct a position's filament from the spool (create item, remaining weight, status, usage log).
    * @param {number} printId print
-   * @param {{spool_id: number, grams: number, cost: number}} it item
+   * @param {{spool_id: number, grams: number, cost: number, flush_g?: number, tower_g?: number}} it item
    * @param {string} date print date
    * @param {{emptied: object[], unknown: object[]}} out collects emptied spools / spools with unknown remainder
    * @returns {void}
@@ -345,8 +376,8 @@ export function createPrintCapture(core) {
     if (!s) return;
     const before = effRemaining(s);
     const after = spoolCharge(db, s, it.grams, before, date);
-    db.prepare('INSERT INTO print_items (print_id, spool_id, label, grams, cost, deducted_g) VALUES (?, ?, ?, ?, ?, ?)').run(printId, s.id, spoolLabel(s), it.grams,
-      it.cost, deductedNow(before, after, it.grams));
+    db.prepare('INSERT INTO print_items (print_id, spool_id, label, grams, cost, deducted_g, flush_g, tower_g, waste_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(printId, s.id, spoolLabel(s), it.grams, it.cost, deductedNow(before, after, it.grams), ...wasteColumns(it));
     logUsage(s.id, date, -it.grams, after, 'print', printId);
     // according to the app the spool is not enough, but the printer did print: remember the shortfall (hint "please weigh")
     if (before !== null && it.grams - before > WEIGH_THRESHOLD_G) {
@@ -357,7 +388,7 @@ export function createPrintCapture(core) {
   }
   /**
    * After capturing: save the preview image, archive the file and take it out of the share.
-   * @param {object} body file_name, job_id, plate_index, delete_file
+   * @param {Record<string, any>} body file_name, job_id, plate_index, delete_file, items (with filament numbers of the file)
    * @param {number} printId print
    * @returns {void}
    */
@@ -369,9 +400,9 @@ export function createPrintCapture(core) {
     // print file into the archive (for reprinting) before it disappears from the share, in the background: copying a large 3MF
     // to a share takes time, the answer to "capture print" should not wait for it
     const fileName = body.file_name;
-    queueArchive(fileName, body.delete_file === false ? null : () => {
+    wasteAfterPrint(printId, body, queueArchive(fileName, body.delete_file === false ? null : () => {
       try { deleteFile(fileName); } catch { /* file already gone, nothing left to do */ }
-    });
+    }));
   }
   /**
    * Everything the capture writes, in one transaction: print, job, items, what belongs to the booking, share of a replacement spool.
@@ -386,9 +417,10 @@ export function createPrintCapture(core) {
       const id = insertPrintRow(body, row);
       const ended = linkPrintJob(body, id), settle = takeJobUse(db, id, row.cost.items);
       for (const it of row.cost.items) bookPrintItem(id, it, row.date, booked);
+      wishCountStart(db, id, body); // after the job is linked: a print of the printer is counted by the queue
       alongside?.(id); // before the split: it reads what the app booked on its own
       if (ended) shareSpools(applyBackupSplit, ended, id);
-      return settle(), id;
+      return returnStrayUse(db, id, body.return_reported), settle(), id; // first the reports the person calls wrong (asked before saving, strayUseOf)
     });
   }
   /**
@@ -403,7 +435,7 @@ export function createPrintCapture(core) {
     const items = (body.items || []).filter((i) => i && i.spool_id && (Number(i.grams) || 0) > 0);
     const name = cutText(String(body.name || '').trim(), MAX_PRINT_NAME) || 'Druck'; // length was unbounded and filled the database (F9e-06)
     const duration = Math.max(0, Math.round(parseNumber(body.duration_s) || 0));
-    const printer = db.prepare('SELECT * FROM printers WHERE active = 1 ORDER BY id LIMIT 1').get();
+    const printer = activePrinters(db)[0];
     const jobRow = body.job_id ? getRow('printer_jobs', Number(body.job_id)) || orderMissing(HttpError) : null; // invented job_id bypassed the lock (F9e-01)
     // printer: given, otherwise the job's (several printers), otherwise the first
     const printerId = Number(body.printer_id) || (jobRow && jobRow.printer_id) || (printer && printer.id);

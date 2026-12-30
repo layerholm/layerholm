@@ -3,7 +3,7 @@
 // A module of its own to keep the core lean; lib/core/extra-modules.js (createMessages) creates and wires it.
 import { varietyGroupKey } from '../inventory/varieties.js';
 import { sendMail, EMAIL_RE } from './mail.js';
-import { errorText, hourInTimeZone, TZ, lowLimit, plural, hasLogin, LOGIN_TEXT, brokenAddress, germanDay, schemeMissing, schemeMissingText } from '../util/util.js';
+import { errorText, hourInTimeZone, TZ, lowLimit, plural, hasLogin, LOGIN_TEXT, brokenAddress, germanDay, schemeMissing, schemeMissingText, formatEuro } from '../util/util.js';
 import { readQuantity } from '../core/input-values.js';
 import { sendNtfy, sendTelegram, telegramFindChat } from './notify.js';
 import { isOn } from '../core/features.js';
@@ -16,6 +16,7 @@ import { enqueueMessage, enqueueOwn, dropTwin, waitingMessages, dropWaiting, kee
   QUEUE_MAX_DAYS, QUEUE_MAX_DAYS_URGENT, DAY_MS } from './notify-queue.js';
 import { paceOf, paceDue, paceFailed, paceReset, paceHeld, isDue, nextTry, droppedAdd, droppedClear, droppedText, CONTENT_TRIES } from './retry-pace.js';
 import { allOrNothing } from '../db/all-or-nothing.js';
+import { placeWithPrinter } from '../db/slot-place.js';
 
 /** Message types (each can be switched off individually) with labels for the settings */
 const NOTIFY_TYPES = {
@@ -40,15 +41,18 @@ const NOTIFY_TYPES = {
   storage: 'Speicherplatz knapp / voll',
   backup: 'Sicherung: fehlgeschlagen, beschädigt, wieder in Ordnung oder Verschlüsselung geändert',
   wish: 'Druckwünsche: neu, geändert, Nachricht oder Abholtermin',
+  pickup: 'Fertiges liegt noch da (Funktion „An Abholung erinnern“)',
   guest_deleted: 'Gäste: Konto gelöscht oder alte App-Gäste entfernt',
-  gateway: 'Gast-Pforte seit über 10 Minuten nicht erreichbar (und wieder erreichbar)',
-  gateway_security: 'Gast-Pforte: Sicherheit (Anmeldeversuche, Virenfund, viele Abrufe, Programmdateien geändert; auch in der Ruhezeit)',
+  gateway: 'Gast-Zugang seit über 10 Minuten nicht erreichbar (und wieder erreichbar)',
+  gateway_security: 'Gast-Zugang: Sicherheit (Anmeldeversuche, Virenfund, viele Abrufe, Programmdateien geändert; auch in der Ruhezeit)',
   certificate: 'Drucker-Zertifikat weicht ab (möglicherweise ein fremdes Gerät im Netz)',
+  printer_address: 'Bambu-Drucker unter neuer IP-Adresse (Funktion „Bambu nach neuer IP wiederfinden“)',
   humid: 'Lager zu feucht (Hygrometer über Home Assistant)',
   virus: 'Virensignaturen veraltet (Prüfung der Gast-Uploads)',
   update: 'Neue Version von Layerholm erschienen (Funktion „Update-Prüfung“)',
+  next: 'Vorschlag für den nächsten Druck (Funktion „Nächsten Druck vorschlagen“)',
   report: 'Monatsbericht (am 1. jedes Monats)',
-  lent: 'Verliehene Rolle: überfällig oder noch im Drucker', due: 'Liefertermin eines Auftrags naht / überfällig',
+  lent: 'Verliehene Rolle: überfällig oder noch im Drucker', due: 'Liefertermin eines Projekts naht / überfällig',
   power: 'Steckdosen: neu erkannt, neue IP-Adresse oder Zuordnung offen',
   dunning: 'Rechnung überfällig, nächste Mahnstufe fällig', receipt_archive: 'Belegarchiv: Belege/Kundendaten nicht abgelegt oder Datei mit anderem Inhalt' };
 /** Public ntfy server, if none is entered */
@@ -252,12 +256,6 @@ const sortKeyOf = varietyGroupKey;
  */
 const inStock = (spool) => !spool.is_sample;
 /**
- * Amount with comma and two decimals, without € sign.
- * @param {number} n amount
- * @returns {string} e.g. "12,50"
- */
-const euro = (n) => n.toFixed(2).replace('.', ',');
-/**
  * What the settings page shows about the additional mail.
  * @param {any} settings stored settings
  * @param {{ email_extra: boolean }} config notification settings
@@ -433,9 +431,10 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
       const spare = spools.filter((x) => x.id !== spool.id && !x.ams_unit_id && inStock(x) && sortKeyOf(x) === sortKeyOf(spool)).length;
       const none = `Keine weitere Rolle im Lager.${featOn('shopping') ? ' Du kannst sie auf den Einkaufszettel setzen.' : ''}`;
       const spareText = spare ? `Im Lager: ${spare} ${spare === 1 ? 'Rolle' : 'Rollen'}.` : none;
+      const unit = placeWithPrinter(db, spool.ams_unit_id, units.get(spool.ams_unit_id) || multicolorNameNow());
       await notify('low', `low:${spool.id}`, {
         title: '🧵 Rolle fast leer', tags: ['warning'], hash: featOn('ams') ? '#ams' : '#stock',
-        text: `${spoolLabel(spool)} (${units.get(spool.ams_unit_id) || multicolorNameNow()}, Fach ${spool.ams_slot}) hat nur noch ${Math.round(remaining)} g. ${spareText}`,
+        text: `${spoolLabel(spool)} (${unit}, Fach ${spool.ams_slot}) hat nur noch ${Math.round(remaining)} g. ${spareText}`,
       });
     }
   }
@@ -475,18 +474,18 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
     const where = item.best_host ? ` bei ${item.best_host}` : '';
     if (item.target_hit) {
       await notify('price', `price:t:${item.id}:${price.toFixed(2)}`, { title: '💶 Wunschpreis erreicht', hash: '#purchase', tags: ['moneybag'],
-        text: `${name}: ${euro(price)} €${where} (Wunsch ${euro(Number(item.target_price))} €)` });
+        text: `${name}: ${formatEuro(price)}${where} (Wunsch ${formatEuro(Number(item.target_price))})` });
     }
     const prevRow = getAlertValue.get(`n:plast:${item.id}`);
     const prev = prevRow ? Number(prevRow.value) : null;
     if (prev !== null && price <= prev * PRICE_DROP_FACTOR - PRICE_EPSILON && !item.target_hit) {
       await notify('price', `price:d:${item.id}:${price.toFixed(2)}`, { title: '📉 Günstiger geworden', hash: '#purchase',
-        text: `${name}: ${euro(prev)} € → ${euro(price)} €${where}` });
+        text: `${name}: ${formatEuro(prev)} → ${formatEuro(price)}${where}` });
     }
     setAlertValue.run(`n:plast:${item.id}`, String(price));
     const back = item.back_link; // any shop link of the entry, not only the first one
     if (back) {
-      const text = `${name}${back.host ? ` bei ${back.host}` : ''}: ${euro(back.price ?? price)} €`;
+      const text = `${name}${back.host ? ` bei ${back.host}` : ''}: ${formatEuro(back.price ?? price)}`;
       await notify('price', `price:b:${item.id}:${today()}`, { title: '✅ Wieder lieferbar', hash: '#purchase', text });
     }
   }
@@ -511,7 +510,7 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
  * @param {import('../core/types.js').Db} deps.db
  * @param {(key: string) => boolean} deps.featOn
  * @param {(type: string, key: string|null, msg: any) => Promise<boolean>} deps.notify send a message
- * @returns {{ startDailyReminders: (modules: { dunning: object, stockTools: object, assist: object }) => void }}
+ * @returns {{ startDailyReminders: (modules: { dunning: object, stockTools: object, assist: object, pickupDue: () => any[] }) => void }}
  */
 function createReminders({ db, featOn, notify }) {
   /** Report invoices whose next dunning level is due (once a day per invoice and level). @param {any} dunning @returns {void} */
@@ -520,7 +519,7 @@ function createReminders({ db, featOn, notify }) {
     try {
       for (const x of dunning.dueReminders()) {
         notify('dunning', `dun:${x.id}:${x.next_level}`, { title: `🧾 ${x.next_title} für Rechnung ${x.no}?`, hash: '#dunnings',
-          text: `${daysText(x.days_overdue)} überfällig · offen ${euro(x.total_due)} €${x.fees_open ? ' mit Mahngebühr' : ''}. An wen, steht in der App` }); // no names (K5-10)
+          text: `${daysText(x.days_overdue)} überfällig · offen ${formatEuro(x.total_due)}${x.fees_open ? ' mit Mahngebühr' : ''}. An wen, steht in der App` }); // no names (K5-10)
       }
     } catch (e) { console.error('Mahnwesen:', errorText(e)); }
   }
@@ -565,13 +564,21 @@ function createReminders({ db, featOn, notify }) {
     const projects = db.prepare("SELECT id, name, due_date FROM projects WHERE closed = 0 AND COALESCE(due_date, '') <> ''").all();
     for (const project of projects) remindDueProject(assist, project, day);
   }
+  /** Report finished things that lie around, once each and again only after „Später erinnern“; no names. @param {() => any[]} pickupDue @returns {void} */
+  function remindPickup(pickupDue) {
+    for (const x of pickupDue()) {
+      notify('pickup', `pickup:${x.key}:${x.later || ''}`, { title: '📦 Noch nicht abgeholt', hash: x.kind === 'wish' ? '#wishes' : '#projects',
+        text: `${x.kind === 'wish' ? 'Ein Druckwunsch' : 'Ein Projekt'} ist seit ${x.waited} ${plural(x.waited, 'Tag', 'Tagen')} fertig und noch da. `
+          + 'Welcher, steht in der App.' });
+    }
+  }
   /**
-   * Daily reminders (lent spools, dunning levels, delivery dates) – checked hourly, reported at 10 o'clock.
+   * Daily reminders (lent spools, dunning levels, delivery dates, pickup) – checked hourly, reported at 10 o'clock.
    * Call only once dunning, storage tools and assist have been created.
-   * @param {{ dunning: object, stockTools: object, assist: object }} modules
+   * @param {{ dunning: object, stockTools: object, assist: object, pickupDue: () => any[] }} modules
    * @returns {void}
    */
-  function startDailyReminders({ dunning, stockTools, assist }) {
+  function startDailyReminders({ dunning, stockTools, assist, pickupDue }) {
     setInterval(() => {
       try {
         const now = new Date();
@@ -580,6 +587,7 @@ function createReminders({ db, featOn, notify }) {
         remindDunning(dunning);
         remindLent(stockTools, day);
         remindDueDates(assist, day);
+        remindPickup(pickupDue);
       } catch (e) { console.error('Erinnerungen:', errorText(e)); }
     }, REMINDER_CHECK_MS).unref();
   }
@@ -916,7 +924,7 @@ export function createNotifications({ db, HttpError, today, getRow, readBody, re
   async function notify(type, key, given) {
     const msg = type === SAFETY_KIND ? asSafety(given) : given;
     // record everything concerning a print on the job too – regardless of whether anything is reported
-    try { eventFromNotify(type, key, msg); } catch (e) { console.error('Auftrags-Ereignis:', errorText(e)); }
+    try { eventFromNotify(type, key, msg); } catch (e) { console.error('Druck-Ereignis:', errorText(e)); }
     // Webhooks (feature "api_keys"): independent of Telegram/ntfy and their quiet hours
     try {
       const iface = /** @type {any} */ (getInterface());
@@ -1004,7 +1012,7 @@ export function createNotifications({ db, HttpError, today, getRow, readBody, re
   function jobDonePreview(url) {
     const id = queryId(url) || (db.prepare('SELECT id FROM printer_jobs WHERE ended_at IS NOT NULL ORDER BY ended_at DESC LIMIT 1').get() || {}).id;
     const job = /** @type {any} */ (id ? getRow('printer_jobs', id) : undefined);
-    if (!id || !job || !job.ended_at) throw new HttpError(404, 'Kein beendeter Auftrag');
+    if (!id || !job || !job.ended_at) throw new HttpError(404, 'Kein beendeter Druck');
     return buildJobDoneMsg(id);
   }
   /**
