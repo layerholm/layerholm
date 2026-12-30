@@ -7,7 +7,7 @@
 #     Home Assistant then builds from the Dockerfile next to it.
 name: Layerholm
 image: ghcr.io/layerholm/layerholm
-version: "2026.12.27-2"
+version: "2026.12.29"
 slug: layerholm
 description: "Werkstatt-App für 3D-Drucker: Filamentlager, Drucker und AMS live, Kosten, Wartung, Warteschlange"
 arch:
