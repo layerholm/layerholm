@@ -59,7 +59,7 @@ function checkWorkflow(w, compose) {
 }
 
 /**
- * Findings about the push: only a tag "v*" pushes, never a pull request.
+ * Findings about the push: only a tag "v*" pushes, or a manual start on main that names one; never a pull request.
  * @param {string} w Text of the workflow
  * @returns {string[]}
  */
@@ -69,7 +69,8 @@ function checkPush(w) {
   if (!/^ {2}push:\n {4}tags: \['v\*'\]$/m.test(w)) problems.push('Auslöser push ist nicht auf Tags v* beschränkt');
   if (!/^ {2}workflow_dispatch:/m.test(w)) problems.push('workflow_dispatch fehlt');
   const push = w.match(/^ {2}PUSH_IMAGE: \$\{\{ (.+) \}\}$/m)?.[1] || '';
-  const ok = /github\.event_name == 'push'/.test(push) && /startsWith\(github\.ref, 'refs\/tags\/v'\)/.test(push) && / && /.test(push);
+  const ok = push === "(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))"
+    + " || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.tag, 'v'))";
   if (!ok) problems.push('PUSH_IMAGE verlangt nicht Push-Ereignis und Tag v*');
   if (!/^\s+push: \$\{\{ env\.PUSH_IMAGE == 'true' \}\}$/m.test(w)) problems.push('push hängt nicht an PUSH_IMAGE');
   if (/^\s+push: (true|\$\{\{ true)/m.test(w)) problems.push('push ist fest an');
@@ -281,9 +282,25 @@ test('Workflow Docker-Abbild: a second release of one day gets the name of year 
   const line = WORKFLOW.match(/^ +(echo "YEAR_MONTH=.+ >> "\$GITHUB_ENV")$/m)?.[1];
   assert.ok(line, 'line not found');
   for (const tag of ['v2026.12.24', 'v2026.12.24-2']) {
-    const r = spawnSync(SH, ['-c', line.replace('>> "$GITHUB_ENV"', '')], { timeout: 300000, env: { ...process.env, GITHUB_REF_NAME: tag }, encoding: 'utf8' });
+    const r = spawnSync(SH, ['-c', line.replace('>> "$GITHUB_ENV"', '')], { timeout: 300000, env: { ...process.env, RELEASE_TAG: tag }, encoding: 'utf8' });
     assert.equal(r.stdout.trim(), 'YEAR_MONTH=2026.12', r.stderr);
   }
   // source guard: the rule runs only on GitHub Actions; it must give the name for a second release of a day and only when pushing
-  assert.match(WORKFLOW, /type=raw,value=\$\{\{ env\.YEAR_MONTH \}\},enable=\$\{\{ env\.PUSH_IMAGE == 'true' && env\.SAME_DAY == 'true' \}\}/);
+  assert.match(WORKFLOW, /type=raw,value=\$\{\{ env\.YEAR_MONTH \}\},enable=\$\{\{ env\.PUSH_IMAGE == 'true' && env\.NEWEST_RELEASE == 'true' \}\}/);
+});
+
+const NO_SHELL = !fs.existsSync(SH) && process.platform === 'win32';
+// source guard: the workflow runs only on GitHub Actions; its lines are taken from it and really executed here
+test('Workflow Docker-Abbild: a January release keeps its zeros, latest belongs to the newest release', { skip: !fs.existsSync(SH) && process.platform === 'win32' }, () => {
+  /** Run shell text with a release tag. @param {string} script @param {string} tag */
+  const run = (script, tag) => spawnSync(SH, ['-c', script], { timeout: 300000, env: { ...process.env, RELEASE_TAG: tag }, encoding: 'utf8' });
+  const rule = WORKFLOW.match(/echo "\$RELEASE_TAG" \| grep -Eq '[^']+'/)[0];
+  for (const tag of ['v2027.01.01', 'v2026.12.24-2', 'v2026.12.24']) assert.equal(run(rule, tag).status, 0, tag);
+  for (const tag of ['v1', 'main', 'v2027.1.1', 'v2027.01.01;x']) assert.notEqual(run(rule, tag).status, 0, tag);
+  const name = WORKFLOW.match(/^ +(echo "IMAGE_NAME=.+) >> "\$GITHUB_ENV"$/m)[1];
+  assert.equal(run(name, 'v2027.01.01').stdout.trim(), 'IMAGE_NAME=2027.01.01');
+  const newest = WORKFLOW.match(/NEWEST=\$\(git ls-remote [^|]+\| (.+)\)$/m)[1];
+  const tags = ['v2026.12.29', 'v2027.01.01', 'v2026.12.27-2', 'v2027.02.01-rc1'].map((t) => `abc\trefs/tags/${t}`).join('\\n');
+  assert.equal(run(`printf '${tags}\\n' | ${newest}`, '').stdout.trim(), 'v2027.01.01');
+  assert.doesNotMatch(WORKFLOW, /type=semver/); // refuses a leading zero
 });

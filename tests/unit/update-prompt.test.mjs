@@ -151,11 +151,11 @@ test('Paketbau und Docker-Workflow schreiben die Version mit tools/version-text.
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   assert.match(read('tools/build-packages.mjs'), /const version = versionLine\(\);/);
   const workflow = read('.github/workflows/docker-image.yml');
-  assert.match(workflow, /node tools\/version-text\.mjs "\$GITHUB_REF_NAME" > layerholm\/VERSION/);
-  assert.match(workflow, /type=raw,value=latest,enable=\$\{\{ env\.PUSH_IMAGE == 'true' && env\.SAME_DAY == 'true' \}\}/);
-  const same = new RegExp(workflow.match(/grep -Eq '(\^v\[0-9\]\+[^']+-\[0-9\]\+\$)'/)[1]);
+  assert.match(workflow, /node tools\/version-text\.mjs "\$RELEASE_TAG" > layerholm\/VERSION/);
+  assert.match(workflow, /type=raw,value=latest,enable=\$\{\{ env\.PUSH_IMAGE == 'true' && env\.NEWEST_RELEASE == 'true' \}\}/);
+  const same = new RegExp(workflow.match(/grep -E '(\^v\[0-9\]\+[^']+-\[0-9\]\+\)\?\$)'/)[1]);
   assert.ok(same.test('v2026.12.24-2'));
-  assert.ok(!same.test('v2026.12.24') && !same.test('v2026.12.24-rc1'));
+  assert.ok(same.test('v2026.12.24') && !same.test('v2026.12.24-rc1'));
 });
 
 // ---------- update by hand ----------

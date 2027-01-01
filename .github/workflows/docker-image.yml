@@ -1,6 +1,7 @@
 # Docker image of Layerholm: build (Intel/AMD and ARM 64 bit) and, for a release, push to ghcr.io/layerholm/layerholm.
 # Release = a tag that starts with "v" (for example v2026.12.22). A tag starts exactly one run, with push (names: 2026.12.22 and latest).
-# A manual start only builds and never pushes. The build context is the folder layerholm-paket/: the same content as in the package layerholm.tar.gz
+# A manual start on main with the name of an existing release tag builds and pushes that release again (for a run that failed); without a
+# name it only builds. „latest“ always stays with the newest release tag. The build context is the folder layerholm-paket/: the same content as in the package layerholm.tar.gz
 # (Dockerfile, program, gateway/, scale-kit/), put together with tools/package-contents.mjs. The clone has no scale-kit/.
 # The image contains packages under GPL (samba-client, clamav, ffmpeg, wget, BusyBox). So the Dockerfile writes the list of all packages
 # with license and source offer into the image at build time (/usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md). Whoever prefers to build it themselves:
@@ -10,7 +11,12 @@ name: Docker-Abbild
 on:
   push:
     tags: ['v*']
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release-Tag, dessen Abbild gebaut und geschoben wird (leer = nur bauen)'
+        required: false
+        default: ''
 
 # Read only, plus write access to packages (ghcr). No other right.
 permissions:
@@ -18,12 +24,13 @@ permissions:
   packages: write
 
 concurrency:
-  group: docker-image-${{ github.ref }}
+  group: docker-image-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 env:
-  # Only a tag "v*" pushes. A manual start only builds.
-  PUSH_IMAGE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+  # Only a release pushes: a pushed tag "v*", or a manual start on main that names an existing one.
+  PUSH_IMAGE: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && startsWith(inputs.tag, 'v')) }}
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   image:
@@ -32,22 +39,27 @@ jobs:
     steps:
       - name: Quellen holen
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
-      # A tag that metadata-action does not read as a version would give an image without version names. Better to stop.
+      # Year, month and day, month and day with two digits (v2027.01.01). Anything else would give an image with a wrong name. Better to stop.
       - name: Tag prüfen
         if: env.PUSH_IMAGE == 'true'
         run: |
-          echo "$GITHUB_REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' \
-            || { echo "Tag $GITHUB_REF_NAME ist kein Release-Tag (erwartet: v2026.12.22)"; exit 1; }
+          echo "$RELEASE_TAG" | grep -Eq '^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}(-[0-9A-Za-z.-]+)?$' \
+            || { echo "Tag $RELEASE_TAG ist kein Release-Tag (erwartet: v2026.12.22)"; exit 1; }
 
       # As in the package build (tools/build-packages.mjs): release date, number of the day and commit. The app compares it with the newest release.
-      # A second release on one day (v2026.12.24-2) is a normal release, but by the rules of metadata-action a pre-release: give it "latest"
-      # and the name of year and month (2026.12) anyway.
+      # The names of the image are worked out here, not by the version rules of metadata-action: those refuse a leading zero (2027.01.01) and take a
+      # second release on one day (v2026.12.24-2) for a pre-release. "latest" and the name of year and month belong to the newest release only.
       - name: Fassung eintragen
         run: |
-          if [ "$PUSH_IMAGE" = 'true' ]; then node tools/version-text.mjs "$GITHUB_REF_NAME" > layerholm/VERSION; else node tools/version-text.mjs > layerholm/VERSION; fi
-          if echo "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then echo 'SAME_DAY=true' >> "$GITHUB_ENV"; fi
-          echo "YEAR_MONTH=$(echo "$GITHUB_REF_NAME" | sed 's/^v\([0-9]*\.[0-9]*\).*/\1/')" >> "$GITHUB_ENV"
+          if [ "$PUSH_IMAGE" = 'true' ]; then node tools/version-text.mjs "$RELEASE_TAG" > layerholm/VERSION; else node tools/version-text.mjs > layerholm/VERSION; fi
+          NEWEST=$(git ls-remote --tags --refs origin 'v*' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$' | sort -V | tail -n 1)
+          if [ "$RELEASE_TAG" = "$NEWEST" ]; then echo 'NEWEST_RELEASE=true' >> "$GITHUB_ENV"; fi
+          echo "IMAGE_NAME=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
+          echo "YEAR_MONTH=$(echo "$RELEASE_TAG" | sed 's/^v\([0-9]*\.[0-9]*\).*/\1/')" >> "$GITHUB_ENV"
+          echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       # The clone does not contain everything the package has (scale files from scale/). So put the build context together like the package (positive list, without data folder).
       - name: Bau-Kontext wie im Paket zusammenstellen
@@ -72,14 +84,15 @@ jobs:
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/layerholm/layerholm
-          flavor: latest=auto
+          flavor: latest=false
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ env.PUSH_IMAGE == 'true' && env.SAME_DAY == 'true' }}
-            type=raw,value=${{ env.YEAR_MONTH }},enable=${{ env.PUSH_IMAGE == 'true' && env.SAME_DAY == 'true' }}
+            type=raw,value=${{ env.IMAGE_NAME }},enable=${{ env.PUSH_IMAGE == 'true' }}
+            type=raw,value=latest,enable=${{ env.PUSH_IMAGE == 'true' && env.NEWEST_RELEASE == 'true' }}
+            type=raw,value=${{ env.YEAR_MONTH }},enable=${{ env.PUSH_IMAGE == 'true' && env.NEWEST_RELEASE == 'true' }}
             type=raw,value=probe,enable=${{ env.PUSH_IMAGE != 'true' }}
           labels: |
+            org.opencontainers.image.version=${{ env.IMAGE_NAME }}
+            org.opencontainers.image.revision=${{ env.REVISION }}
             org.opencontainers.image.source=https://github.com/layerholm/layerholm
             org.opencontainers.image.title=Layerholm
             org.opencontainers.image.description=Werkstatt-App für 3D-Drucker: Filament, Düsen und Kosten
@@ -105,7 +118,7 @@ jobs:
         run: |
           {
             echo "### Abbild geschoben"
-            echo "Namen: \`ghcr.io/layerholm/layerholm:${GITHUB_REF_NAME#v}\` und \`latest\`"
+            echo "Namen: \`ghcr.io/layerholm/layerholm:${RELEASE_TAG#v}\`, beim neuesten Release auch \`latest\`"
             echo "- Das Paket beim ersten Mal öffentlich stellen (GitHub: Paketeinstellungen), sonst kann niemand ohne Anmeldung ziehen."
-            echo "- Jetzt \`version: \"${GITHUB_REF_NAME#v}\"\` in homeassistant/layerholm/config.yaml eintragen, damit das Add-on dieses Abbild holt."
+            echo "- Jetzt \`version: \"${RELEASE_TAG#v}\"\` in homeassistant/layerholm/config.yaml eintragen, damit das Add-on dieses Abbild holt."
           } >> "$GITHUB_STEP_SUMMARY"
