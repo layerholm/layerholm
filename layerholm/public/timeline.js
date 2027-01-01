@@ -15,8 +15,6 @@ const TIMELINE_PX_PER_HOUR = 16;
 const TIMELINE_MIN_HOURS = 6;
 /** Up to this span the axis has a mark every 3 hours, above it every 6 */
 const TIMELINE_FINE_HOURS = 48;
-/** From this many lines on the list under the bars is folded (the bars show the same) */
-const TIMELINE_LIST_FOLD_FROM = 10;
 /** How long an opened card stays marked */
 const TIMELINE_MARK_MS = 2000;
 /** Hours between two marks of the axis: short span and long span */
@@ -72,13 +70,15 @@ function timelineAxisHtml(scale) {
 /**
  * One bar.
  * @param {{from: number, to: number}} scale
- * @param {{ start: number, end: number, css: string, text: string, id: number|null }} bar
+ * @param {{ start: number, end: number, css: string, mark: string, name: string, id: number|null }} bar
  * @returns {string} HTML
  */
 function timelineBarHtml(scale, bar) {
   const left = timelinePercent(scale, bar.start), width = Math.max(0, timelinePercent(scale, bar.end) - left);
   const open = bar.id == null ? '' : ` data-tl-open="${bar.id}"`;
-  return `<span class="tl-seg ${bar.css}"${open} data-css="left:${left}%;width:${width}%">${esc(bar.text)}</span>`;
+  // the number is shown whole or not at all, the name of a planned one only in a wide bar (style.css)
+  return `<span class="tl-seg ${bar.css}"${open} title="${esc(`${bar.mark} ${bar.name}`)}" data-css="left:${left}%;width:${width}%"><span class="tl-mark">${
+    bar.mark}</span><span class="tl-label">${esc(bar.name)}</span></span>`;
 }
 
 /**
@@ -102,9 +102,9 @@ function timelineDueMarksHtml(scale, items) {
  */
 function timelineTrackHtml(scale, lane, now) {
   const run = lane.running?.end
-    ? timelineBarHtml(scale, { start: now, end: Date.parse(lane.running.end), css: 'run', text: `▶ ${lane.running.name}`, id: lane.running.entry_id }) : '';
+    ? timelineBarHtml(scale, { start: now, end: Date.parse(lane.running.end), css: 'run', mark: '▶', name: lane.running.name, id: lane.running.entry_id }) : '';
   const planned = lane.items.map((i, n) => timelineBarHtml(scale, { start: Date.parse(i.start), end: Date.parse(i.end), id: i.entry_id,
-    css: `plan${i.due?.state === 'late' ? ' late' : ''}`, text: `${n + 1} ${i.name}` })).join('');
+    css: `plan${i.due?.state === 'late' ? ' late' : ''}`, mark: String(n + 1), name: i.name })).join('');
   return `<div class="tl-name">${esc(lane.name)}</div><div class="tl-track">${run}${planned}${timelineDueMarksHtml(scale, lane.items)}<span class="tl-now"
     data-css="left:${timelinePercent(scale, now)}%"></span></div>`;
 }
@@ -119,14 +119,14 @@ function timelineChartHtml(lanes, now) {
   const scale = timelineScale(lanes, now);
   const width = Math.round(((scale.to - scale.from) / TIMELINE_MS_PER_HOUR) * TIMELINE_PX_PER_HOUR);
   return `<div class="tl-scroll" tabindex="0" role="region" data-tl-key="scroll" aria-label="Balken der Zeitleiste, mit den Pfeiltasten seitlich rollen.
-    Alle Angaben stehen auch in der Liste darunter."><div aria-hidden="true" data-css="width:max(100%, ${width}px);position:relative">
+    Alle Angaben stehen auch in der Liste darunter."><div aria-hidden="true" class="tl-plot" data-css="width:max(100%, calc(${width}px + 3.5rem))">
     ${timelineAxisHtml(scale)}${lanes.map((l) => timelineTrackHtml(scale, l, now)).join('')}</div></div>
     <p class="small muted tl-legend">▶ läuft · gestrichelt: vorgeschlagen · ◆ Termin · rot: Termin passt nicht</p>`;
 }
 
 /** When the printer is free, in words. @param {Record<string, any>} lane @returns {string} */
 function timelineFreeText(lane) {
-  if (lane.offline) return lane.offline.silent ? 'keine Daten' : 'nicht verbunden';
+  if (lane.offline) return printerLinkWord(lane.offline);
   if (lane.block) return 'nimmt nichts an';
   if (!lane.free_at) return 'frei: Ende unbekannt';
   if (!lane.running && !lane.items.length) return 'jetzt frei';
@@ -136,7 +136,7 @@ function timelineFreeText(lane) {
 
 /** Last known state of a printer the app cannot reach. @param {Record<string, any>} off @returns {string} */
 function timelineOfflineText(off) {
-  const why = off.silent ? 'Der Drucker sendet keine Daten. Prüfe die Seriennummer.' : 'Der Drucker ist nicht verbunden.';
+  const why = off.silent && off.ready !== false ? 'Der Drucker sendet keine Daten. Prüfe die Seriennummer.' : `Der Drucker ist ${printerLinkWord(off)}.`;
   if (!off.seen) return `${why} Die App hat noch keinen Stand von ihm.`;
   if (!off.printing) return `${why} Letzter Stand ${off.seen}: Er druckte nicht.`;
   const percent = off.percent == null ? '' : `, ${off.percent} %`;
@@ -147,11 +147,23 @@ function timelineOfflineText(off) {
 /** Warnings and notes of one printer. @param {Record<string, any>} lane @returns {string} HTML */
 function timelineNotesHtml(lane) {
   const run = lane.running;
-  const notes = [lane.offline ? timelineOfflineText(lane.offline) : '', lane.block,
-    run?.paused ? 'Der Druck ist pausiert. Das Ende verschiebt sich.' : '',
+  const notes = [run?.paused ? 'Der Druck ist pausiert. Das Ende verschiebt sich.' : '',
     run && !run.end ? 'Der Drucker nennt keine Restzeit. Der Plan rechnet ab jetzt.' : '',
     lane.maintenance_due ? `Wartung fällig: ${lane.maintenance_due}. Der Plan verschiebt sich dafür nicht.` : ''];
   return notes.filter(Boolean).map((t) => `<p class="small warn-txt tl-note">⚠ ${esc(t)}</p>`).join('');
+}
+
+/**
+ * A printer that is away or blocked is named below the folded list, never only inside it. Printers with the same words share a line.
+ * @param {Record<string, any>[]} lanes
+ * @returns {string} HTML
+ */
+function timelineAlarmHtml(lanes) {
+  const names = new Map();
+  for (const l of lanes) {
+    for (const text of [l.offline ? timelineOfflineText(l.offline) : '', l.block].filter(Boolean)) names.set(text, [...(names.get(text) || []), l.name]);
+  }
+  return [...names].map(([text, list]) => `<p class="small warn-txt tl-note">⚠ ${esc(list.join(', '))}: ${esc(text)}</p>`).join('');
 }
 
 /** The date of an entry in words. @param {Record<string, any>|null} due @returns {string} */
@@ -192,14 +204,14 @@ function timelineLaneHtml(lane) {
     ${timelineNotesHtml(lane)}${lines ? `<ul>${lines}</ul>` : '<p class="small muted tl-note">Nichts geplant.</p>'}</section>`;
 }
 
-/** The same plan as text, folded when it is long. @param {Record<string, any>[]} lanes @returns {string} HTML */
-function timelineListHtml(lanes) {
-  const list = lanes.map(timelineLaneHtml).join('');
+/** The same plan as text, folded: the bars show it. @param {Record<string, any>[]} lanes @param {Record<string, any>[]} unplanned @returns {string} HTML */
+function timelineListHtml(lanes, unplanned) {
+  const list = lanes.map(timelineLaneHtml).join('') + timelineUnplannedHtml(unplanned);
   const prints = lanes.reduce((n, l) => n + l.items.length + (l.running ? 1 : 0), 0);
-  if (prints < TIMELINE_LIST_FOLD_FROM) return list;
+  const count = prints ? `: ${prints} ${plural(prints, 'Druck', 'Drucke')} auf ${lanes.length} ${plural(lanes.length, 'Drucker', 'Druckern')}` : '';
   const notes = list.split('tl-note">⚠').length - 1;
   const hints = notes ? ` · ⚠ ${notes} ${plural(notes, 'Hinweis', 'Hinweise')}` : '';
-  return foldKeptHtml('timeline', `Als Liste: ${prints} ${plural(prints, 'Druck', 'Drucke')} auf ${lanes.length} ${plural(lanes.length, 'Drucker', 'Druckern')}${hints}`, list);
+  return foldBarHtml('timeline', `Plan als Liste${count}${hints}`, list);
 }
 
 /** Entries the plan leaves out. @param {Record<string, any>[]} list @returns {string} HTML */
@@ -208,6 +220,16 @@ function timelineUnplannedHtml(list) {
   const lines = list.map((u) => timelineLineHtml(u.entry_id, `open-${u.entry_id}`, [u.name, u.count > 1 ? `${u.count} Stück` : '', u.reason,
     timelineDueText(u.due)])).join('');
   return `<section class="tl-lane"><h3>Nicht eingeplant</h3><ul>${lines}</ul></section>`;
+}
+
+/** A date that does not work stands on the card of its entry, not only in the folded list. @param {Element} root @param {Record<string, any>} data @returns {void} */
+function timelineDueCards(root, data) {
+  const items = [...(data.printers || []).flatMap((/** @type {Record<string, any>} */ l) => l.items), ...(data.unplanned || [])];
+  const bad = new Map(items.filter((i) => i.due && i.due.state !== 'ok').map((i) => [String(i.entry_id), timelineDueText(i.due)]));
+  root.querySelectorAll('[data-qdue]').forEach((el) => {
+    const text = data.enabled ? bad.get(el.getAttribute('data-qdue') || '') : '';
+    el.innerHTML = text ? `<div class="small warn-txt">${esc(text)}</div>` : '';
+  });
 }
 
 /** The card folded to its heading: no printer can be planned, so the queue with its upload button stays on top. @param {string} more @returns {string} HTML */
@@ -224,8 +246,8 @@ function timelineHtml(data) {
   if (!data.enabled) return '';
   const now = Date.now();
   if (!data.printers.length) return timelineFoldedHtml(timelineUnplannedHtml(data.unplanned));
-  const body = timelineChartHtml(data.printers, now) + timelineListHtml(data.printers);
-  return `<div class="card card-pad tl-card"><h2>Zeitleiste je Drucker</h2>${body}${timelineUnplannedHtml(data.unplanned)}</div>`;
+  const body = timelineChartHtml(data.printers, now) + timelineListHtml(data.printers, data.unplanned) + timelineAlarmHtml(data.printers);
+  return `<div class="card card-pad tl-card"><h2>Zeitleiste je Drucker</h2>${body}</div>`;
 }
 
 /** Show the card of an entry below; a new entry has none yet, then the queue is drawn again. @param {Element} root @param {string} id @returns {void} */
@@ -259,10 +281,17 @@ function timelineFill(box, html) {
   if (key) /** @type {HTMLElement|null} */ (box.querySelector(`[data-tl-key="${key}"]`))?.focus({ preventScroll: true });
 }
 
-/** Ask for the timeline and draw it; a failed refresh keeps the last picture and says so. @param {HTMLElement} box @returns {Promise<void>} */
-async function timelineDraw(box) {
+/**
+ * Ask for the timeline and draw it; a failed refresh keeps the last picture and says so.
+ * @param {HTMLElement} box
+ * @param {Element} root the queue
+ * @returns {Promise<void>}
+ */
+async function timelineDraw(box, root) {
   try {
-    timelineFill(box, timelineHtml(await api('GET', 'queue/timeline')));
+    const data = await api('GET', 'queue/timeline');
+    timelineFill(box, timelineHtml(data));
+    timelineDueCards(root, data);
     box.querySelector('.tl-stale')?.remove();
   } catch {
     if (!box.querySelector('.tl-stale')) box.insertAdjacentHTML('afterbegin', '<p class="small warn-txt tl-stale">⚠ Zeitleiste gerade nicht erreichbar.</p>');
@@ -281,9 +310,9 @@ function timelineMount(box, root) {
     const hit = /** @type {Element} */ (e.target).closest('[data-tl-open]');
     if (hit) timelineOpen(root, hit.getAttribute('data-tl-open') || '');
   });
-  void timelineDraw(box);
+  void timelineDraw(box, root);
   const timer = setInterval(() => {
     if (!box.isConnected) clearInterval(timer);
-    else if (!document.hidden && !formModal.open) void timelineDraw(box);
+    else if (!document.hidden && !formModal.open) void timelineDraw(box, root);
   }, TIMELINE_REFRESH_MS);
 }

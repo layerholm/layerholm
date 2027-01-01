@@ -62,20 +62,6 @@ test('consumables: below the minimum hours the flat rate applies, from it on the
   assert.deepEqual([reached.consumables_per_h, reached.consumables_source], [0.5, 'real']);
 });
 
-test('old expenses are marked once by their description, when the column is new', () => {
-  const db = database();
-  db.exec('ALTER TABLE expenses DROP COLUMN counts_for_print');
-  const add = db.prepare("INSERT INTO expenses (category, description, date, price) VALUES ('x', ?, '2026-01-01', 1)");
-  for (const description of ['Super Lube', 'Isopropanol 1 l', 'Mikrofasertuch', 'Schraubendreher']) add.run(description);
-  setupSchema(db);
-  /** Marks of the expenses in order. @returns {number[]} */
-  const marks = () => db.prepare('SELECT counts_for_print AS c FROM expenses ORDER BY id').all().map((r) => r.c);
-  assert.deepEqual(marks(), [1, 1, 1, 0]);
-  db.exec('UPDATE expenses SET counts_for_print = 0');
-  setupSchema(db);
-  assert.deepEqual(marks(), [0, 0, 0, 0], 'a second start keeps what the user chose');
-});
-
 test('each sign of a real document locks the test mode on its own, test numbers do not', () => {
   const signs = {
     'a number counter above zero': "INSERT INTO settings (key, value) VALUES ('invoice_seq_2026', '1')",

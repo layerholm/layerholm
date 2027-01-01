@@ -4,8 +4,7 @@
 // signature), nonce last, so a wrongly signed request uses up no nonce (the store cannot be filled).
 // The nonces live in memory; the start time protects across a restart (see createNonceStorage). The answer to the outside is always the same (401).
 import crypto from 'node:crypto';
-import { HEADERS_BY_DIALECT, PROTOCOL_OLDEST } from './protocol.js';
-import { headerCase } from './sync-names.js';
+import { HEADERS, PROTOCOL_LATEST } from './protocol.js';
 
 const MS_PER_SECOND = 1000;
 const NONCE_BYTES = 16;
@@ -41,30 +40,22 @@ export function sign(key, a) {
   return crypto.createHmac('sha256', key).update(canonical(a)).digest('hex');
 }
 
-/**
- * Header names of a dialect in the usual capital form (x-time becomes X-Time).
- * @param {9|10|11} dialect
- * @returns {{ time: string, nonce: string, signature: string, protocol: string }}
- */
-function headerLabels(dialect) {
-  const names = HEADERS_BY_DIALECT[dialect] || HEADERS_BY_DIALECT[PROTOCOL_OLDEST];
-  return { time: headerCase(names.time), nonce: headerCase(names.nonce), signature: headerCase(names.signature), protocol: headerCase(names.protocol) };
-}
+/** Header name in the usual capital form (x-time becomes X-Time). @param {string} name @returns {string} */
+const capital = (name) => name.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('-');
 
 /**
- * Headers of a signed request (protocol 9: German names; protocols 10 and 11: X-Time, X-Nonce, X-Signature, X-Gateway-Protocol).
- * The signature covers the path as it is sent: in the English dialects that is the English path.
+ * Headers of a signed request: X-Time, X-Nonce, X-Signature, X-Gateway-Protocol. The signature covers the path as it is sent.
  * @param {Buffer} key
- * @param {{ httpMethod: string, path: string, payload?: Buffer|string, now?: number, nonce?: string, dialect?: 9|10|11 }} a now in seconds; dialect 9 (default), 10 or 11
+ * @param {{ httpMethod: string, path: string, payload?: Buffer|string, now?: number, nonce?: string, protocol?: number }} a now in seconds; protocol: only tests claim another one
  * @returns {Record<string, string>}
  */
 export function signedHeaders(key, a) {
-  const dialect = a.dialect || PROTOCOL_OLDEST;
-  const names = headerLabels(dialect);
   const time = String(a.now ?? Math.floor(Date.now() / MS_PER_SECOND));
   const nonce = a.nonce || crypto.randomBytes(NONCE_BYTES).toString('hex');
   const signature = sign(key, { httpMethod: a.httpMethod, path: a.path, time, nonce, payload: a.payload });
-  return { [names.time]: time, [names.nonce]: nonce, [names.signature]: signature, [names.protocol]: String(dialect) };
+  const protocol = String(a.protocol ?? PROTOCOL_LATEST);
+  return Object.fromEntries([[HEADERS.time, time], [HEADERS.nonce, nonce], [HEADERS.signature, signature], [HEADERS.protocol, protocol]]
+    .map(([name, value]) => [capital(name), value]));
 }
 
 /**
@@ -115,10 +106,10 @@ function signatureMatches(key, a, signature) {
  * @param {Record<string, string|string[]|undefined>} head headers of the request (lower case)
  * @param {number} nowSec
  * @param {number} windowSec
- * @param {{ time: string, nonce: string, signature: string }} names header names in the dialect of the request
  * @returns {{ time: string, nonce: string, signature: string } | { reason: string }}
  */
-function headCheck(head, nowSec, windowSec, names) {
+function headCheck(head, nowSec, windowSec) {
+  const names = HEADERS;
   const time = String(head[names.time] ?? '');
   const nonce = String(head[names.nonce] ?? '');
   const signature = String(head[names.signature] ?? '');
@@ -130,21 +121,17 @@ function headCheck(head, nowSec, windowSec, names) {
 /**
  * Check a request of the app.
  * @param {{ key: Buffer, nonces: ReturnType<typeof createNonceStorage>, windowSec: number, nowSec: number }} ctx
- * @param {{ httpMethod: string, path: string, payload: Buffer, headers: Record<string, string|string[]|undefined>, dialect?: 9|10|11 }} request
- *   path with ?query as it was sent;
- *   dialect: dialect of the request (9 = German, default; 10 and 11 = English); it decides the header names and the expected protocol number
+ * @param {{ httpMethod: string, path: string, payload: Buffer, headers: Record<string, string|string[]|undefined> }} request
+ *   path with ?query as it was sent
  * @returns {{ ok: boolean, reason?: 'protocol'|'headers'|'time'|'signature'|'replayed' }} reason only for the log, never for the caller of the gateway
  */
 export function checkRequest(ctx, request) {
-  const dialect = request.dialect || PROTOCOL_OLDEST;
-  const names = HEADERS_BY_DIALECT[dialect] || HEADERS_BY_DIALECT[PROTOCOL_OLDEST];
-  const t = headCheck(request.headers, ctx.nowSec, ctx.windowSec, names);
+  const t = headCheck(request.headers, ctx.nowSec, ctx.windowSec);
   if ('reason' in t) return { ok: false, reason: /** @type {'headers'|'time'} */ (t.reason) };
   const text = { httpMethod: request.httpMethod, path: request.path, time: t.time, nonce: t.nonce, payload: request.payload };
   if (!signatureMatches(ctx.key, text, t.signature)) return { ok: false, reason: 'signature' };
   // Protocol only after a valid signature: only who knows the key may learn that the version is the problem (update window, M5); the nonce stays unused.
-  // The dialect comes from the signed path (and, for 10 against 11, from the claimed number); the number in the header must match it.
-  if (String(request.headers[names.protocol]) !== String(dialect)) return { ok: false, reason: 'protocol' };
+  if (String(request.headers[HEADERS.protocol]) !== String(PROTOCOL_LATEST)) return { ok: false, reason: 'protocol' };
   if (!ctx.nonces.consume(t.nonce, ctx.nowSec, Number(t.time))) return { ok: false, reason: 'replayed' };
   return { ok: true };
 }

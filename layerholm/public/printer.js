@@ -39,11 +39,11 @@ const PRINTER_STATUS_SHOWN = { off: 'aus', error: 'fehler', rejected: 'abgelehnt
  */
 function printerStatusHtml(l) {
   if (l.silent) return '<span class="warn-txt">● verbunden, aber keine Daten. Prüf die Seriennummer</span>';
-  if (legacyValue('printerStatus', l.status) === 'connected') return `<span class="good-txt">● verbunden</span>${printerLvLastMessageHtml(l.last_msg_at)}`;
-  if (legacyValue('printerStatus', l.status) === 'connecting') return '<span class="warn-txt">● verbinde …</span>';
+  if (l.status === 'connected') return `<span class="good-txt">● verbunden</span>${printerLvLastMessageHtml(l.last_msg_at)}`;
+  if (l.status === 'connecting') return '<span class="warn-txt">● verbinde …</span>';
+  if (l.configured === false) return `<span class="muted">● nicht eingerichtet${l.error ? `. ${esc(errorText(l.error))}` : ''}</span>`;
   if (!l.enabled) return '<span class="muted">● aus</span>';
-  if (!l.configured) return `<span class="muted">● ${esc(errorText(l.error || 'Zugangscode fehlt'))}</span>`;
-  return `<span class="bad-txt">● ${esc(errorText(l.error || PRINTER_STATUS_SHOWN[legacyValue('printerStatus', l.status)] || l.status))}</span>`;
+  return `<span class="bad-txt">● ${esc(errorText(l.error || PRINTER_STATUS_SHOWN[l.status] || l.status))}</span>`;
 }
 /**
  * Addition to the connection status: how long ago the printer's last message was.
@@ -116,7 +116,7 @@ function printerCtrlFits(action, l) {
   return states.includes(print.state);
 }
 /** Printer connected and the command fits its state? @param {string} action @param {PrinterLive|null} l @returns {boolean} */
-const printerCtrlUsable = (action, l) => !!l && legacyValue('printerStatus', l.status) === 'connected' && printerCtrlFits(action, l);
+const printerCtrlUsable = (action, l) => !!l && l.status === 'connected' && printerCtrlFits(action, l);
 /** Bring the control buttons up to date after new live data (not one whose command is on its way). @param {PrinterLive} l @returns {void} */
 function printerControlSync(l) {
   for (const b of /** @type {HTMLButtonElement[]} */ ($$('[data-ctrl]'))) if (!b.dataset.sending) b.disabled = !printerCtrlUsable(b.dataset.ctrl, l);
@@ -132,9 +132,9 @@ const PRINTER_CTRL_REFRESH_MS = 1500;
 function printerControlBarHtml(pr, l) {
   const caps = (pr && pr.control) || [];
   if (!caps.length || !feat('live_control') || viewerOnly()) return ''; // "Nur ansehen" sends no command
-  const on = l && legacyValue('printerStatus', l.status) === 'connected';
+  const on = l && l.status === 'connected';
   return `<div class="card card-pad" data-css="margin-top:12px"><div class="small" data-css="margin-bottom:6px"><b>Steuerung</b> <span class="muted">· ${on
-    ? 'jeder Befehl fragt vorher nach' : 'Drucker ist nicht verbunden'}</span></div>
+    ? 'jeder Befehl fragt vorher nach' : `Drucker ist ${printerLinkWord({ ready: l?.configured, connected: false })}`}</span></div>
     <p class="warn-txt small" data-css="margin:0 0 8px">⚠ Auf eigene Gefahr: Befehle gehen direkt an den Drucker. Nur nutzen, wenn du ihn siehst oder weißt,
       dass nichts im Weg ist. Für Schäden übernimmt Layerholm keine Haftung.</p>
     ${on ? '<p class="muted small" data-css="margin:0 0 8px">Grau heißt: Der Befehl passt gerade nicht zum Stand des Druckers.</p>' : ''}
@@ -192,7 +192,7 @@ function printerPlatesForPrinter(plates, printerId) {
   const active = plates.filter((plate) => !plate.retired);
   const printerCount = printersReal(state.printers).length; // printer/list returns only active printers
   if (!printerId || printerCount < 2) return active;
-  const own = active.filter((plate) => plate.printer_id === printerId);
+  const own = active.filter((plate) => plateShareFits(plate, printerId));
   return own.length ? own : active.filter((plate) => !plate.printer_id);
 }
 // “Open live image” button for printers whose camera only works as live video (Creality K2): ask the server at most every 5 minutes
@@ -245,22 +245,22 @@ const PRINTER_GRILLE_SLOTS = 9;
  * Printer view (front graphic, progress, temperatures, messages, plate choice).
  * @param {PrinterLive} l Live-Stand
  * @param {BuildPlate[]} plates all plates
- * @param {{compact?: boolean, units?: AmsUnitWithSlots[]}} [opt] compact: without plate selection (workshop tablet shows several printers side by side)
+ * @param {{compact?: boolean, units?: AmsUnitWithSlots[], overdue?: string[]}} [opt] compact: without plate selection (workshop tablet shows several printers
+ *   side by side); overdue: titles of due maintenance of this printer (printer page)
  * @returns {string} HTML
  */
 function printerHtml(l, plates, opt = {}) {
   if (l && opt.compact) l = { ...l, look_only: true };
-  if (!l || !l.enabled || legacyValue('printerStatus', l.status) !== 'connected') return lvLiveAmsHtml(l, []);
+  if (!l || !l.enabled || l.status !== 'connected') return lvLiveAmsHtml(l, []) + printerDueHtml(opt.overdue);
   const pv = { ...printerViewContext(l, plates), units: opt.units || [] };
   const useType = gfxOn();
   const drawing = useType ? printerTypeSvg(pv) : printerFrontSvg(pv), svg = opt.compact ? drawing : pcamInDrawing(drawing, l);
-  const cssClass = opt.compact ? '' : ' pr-live'; // pr-live: on PC drawing left, values right (style.css)
-  return `<div class="card card-pad ams-live${cssClass}">${lvHead0(l)}<div class="lv-gfx" data-sig="${lvSvgSignature(svg)}">${svg}</div>${
-    opt.compact ? '' : pcamHtml(l)}${printerProgressHtml(pv)}${
-    printerTilesHtml(pv)}${
-    printerChangerHtml(l)}${printerLiveLinkHtml(l.printer && l.printer.id)}${opt.compact ? '' : (l.hotend_questions || []).map(nozzlesQuestionHtml).join('')}${
-    printerHmsHtml(
-    l)}${opt.compact ? '' : printerPlateSelectHtml(pv) + printerAmsMiniHtml(l, pv.units)}</div>`;
+  const gfx = `<div class="lv-gfx" data-sig="${lvSvgSignature(svg)}">${svg}</div>`;
+  if (opt.compact) return printerCompactHtml(pv, gfx);
+  // pr-live: on PC drawing left, values right (style.css)
+  return `<div class="card card-pad ams-live pr-live">${lvHead0(l)}${printerHeadProgressHtml(pv)}${printerDueHtml(opt.overdue)}${gfx}${pcamHtml(l)}${
+    printerTilesHtml(pv)}${printerLiveLinkHtml(l.printer && l.printer.id)}${(l.hotend_questions || []).map(nozzlesQuestionHtml).join('')}${printerHmsHtml(l)}${
+    printerAmsMiniHtml(l, pv.units)}${printerToolsHtml(pv)}</div>`;
 }
 /**
  * Everything for the printer view: matching plates, active nozzle, loaded slots, colors, progress.
@@ -273,7 +273,7 @@ function printerViewContext(l, allPlates) {
   // with several printers: plates of this printer and those without assignment
   const pidNow = l.printer && l.printer.id;
   const plates = printerPlatesForPrinter(allPlates, pidNow);
-  const plate = plates.find((x) => x.is_default && x.printer_id === pidNow) || plates.find((x) => x.is_default) || null;
+  const plate = plates.find((x) => x.is_default && x.printer_id === pidNow) || plates.find((x) => plateShareHere(x, pidNow)) || null;
   const nozzles = printerLvNozzles(l);
   // loaded spool per nozzle (color/type) from the AMS data
   /** Loaded slot of a nozzle from the AMS data (or null). */
@@ -382,7 +382,8 @@ function printerTypeSvg(pv) {
   // H3C/P3C: draw only the large AMS on top (3H/3P) – additionally connected AMS units are on the AMS page
   const blocks = lvBlocksWithAppUnits(l, pv.units).filter((b) => !b.ext);
   const bigAms = blocks.find((a) => a.big);
-  const amsTrays = (bigAms ? [bigAms] : blocks).flatMap((a) => a.trays.map((t) => ({ color: t.color || '#888', empty: t.empty, pct: printerTrayPct(a, t),
+  const amsTrays = (bigAms ? [bigAms] : blocks).flatMap((a) => a.trays.map((t) => ({ color: t.color || '#888', 
+    paint: spoolPaint(t.color || '#888', printerSlotSpool(a, t)?.more_colors), empty: t.empty, pct: printerTrayPct(a, t),
     run: !!(printing && actLoad && !actLoad.ext && actLoad.ams === a.id && actLoad.slot === t.slot) })));
   return printerType({ model: l.printer && l.printer.model, plateCol: pv.plateCol, nozzles: pv.nozzles, trayOf: pv.trayOf, printing, paused: p && p.state === 'PAUSE', finished: p
     && p.state === 'FINISH', pct: pv.pct, colorLog: p && p.color_log, objCol: pv.objCol, amsTrays,
@@ -395,19 +396,19 @@ function printerTrayPct(b, t) {
   return lvPrinterRest(t, spool, rest) ? t.remain : rest ? rest.pct : null;
 }
 /**
- * Progress below the printer graphic: file, state, bar, layer, remaining time.
+ * Progress of the print: file, state, bar, layer, remaining time.
  * @param {PrinterView} pv
+ * @param {boolean} [time] false = the remaining time stands elsewhere (printer page)
  * @returns {string} HTML
  */
-function printerProgressHtml(pv) {
+function printerProgressHtml(pv, time = true) {
   const { p, printing, pct } = pv;
   if (!p) return '';
-  const endAt = p.remaining_min ? new Date(Date.now() + p.remaining_min * 60000).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
+  const left = time && p.remaining_min != null ? `noch ${pagesFmtDur(p.remaining_min * 60)}${printerEndText(p)}` : '';
   return `<div class="pr-prog">
       <div class="pr-prog-top"><b>${esc(p.title || p.file || 'Druck')}</b><span>${esc(p.state_label)}</span></div>
       ${printing || p.state === 'PAUSE' ? `<div class="pr-bar"><i data-css="width:${pct}%;background:${cssCol(pv.objCol)}"></i></div>
-      <div class="pr-prog-sub"><span><b>${pct} %</b>${p.layer != null ? ` · Schicht ${p.layer}/${p.total_layers ?? '?'}` : ''}</span><span>${p.remaining_min != null
-        ? `noch ${pagesFmtDur(p.remaining_min * 60)}${endAt ? ` · fertig ~${endAt}` : ''}` : ''}</span></div>` : ''}
+      <div class="pr-prog-sub"><span><b>${fmtPct(pct)}</b>${p.layer != null ? ` · Schicht ${p.layer}/${p.total_layers ?? '?'}` : ''}</span><span>${left}</span></div>` : ''}
     </div>`;
 }
 /**
@@ -418,6 +419,13 @@ function printerProgressHtml(pv) {
  * @returns {string} HTML
  */
 const printerTile = (label, t, extra = '') => `<div class="pr-tile"><span class="muted small">${label}</span><b>${printerTmpTxt(t)}</b>${extra}</div>`;
+/** The roll the app has where this nozzle takes its filament from. @param {PrinterView} pv @param {LiveNozzle} z */
+function printerLoadedSpool(pv, z) {
+  const at = z.loaded;
+  if (!at) return null;
+  const block = lvBlocksWithAppUnits(pv.l, pv.units || []).find((b) => (at.ext ? b.ext : !b.ext && b.id === at.ams));
+  return block ? printerSlotSpool(block, /** @type {any} */ (at.ext ? block.trays[0] : at)) : null;
+}
 /**
  * Tile of a nozzle with temperature and loaded filament.
  * @param {PrinterView} pv
@@ -428,7 +436,8 @@ function printerNozzleTile(pv, z) {
   const t = pv.trayOf(z);
   const label = `${pv.two ? (z.id === 1 ? 'Düse links' : 'Düse rechts') : 'Düse'}${z.active && pv.printing ? ' <span class="good-txt">● druckt</span>' : ''}`;
   return printerTile(label, z.temp,
-    `<span class="small">${t ? `<i class="pr-dot" data-css="background:${cssCol(t.color || '#888')}"></i>${esc(t.type)} <span class="muted">${esc(printerAmsName(pv.l,
+    `<span class="small">${t ? `<i class="pr-dot" data-css="background:${
+    colorFill(t.color || '#888', printerLoadedSpool(pv, z)?.more_colors)}"></i>${esc(t.type)} <span class="muted">${esc(printerAmsName(pv.l,
       z))}</span>` : '<span class="muted">nichts geladen</span>'}</span>${printerHotendRowHtml(pv.l, z.hotend)}`);
 }
 
@@ -604,11 +613,12 @@ function printerTilesHtml(pv) {
  * @returns {string} HTML
  */
 function printerPlateSelectHtml(pv) {
-  const { plates, plate } = pv;
+  const { plates, plate } = pv, pid = pv.l.printer?.id;
   return `<label class="field" data-css="margin-top:10px">Druckplatte im Drucker
-      <select id="pr-plate">${plates.filter((x) => !x.retired || x.id === plate?.id).map((x) => `<option value="${x.id}"${plate && plate.id === x.id
-        ? ' selected' : ''}>${esc(x.name)}</option>`).join(
-        '')}${plate ? '' : '<option value="" selected>Platte wählen</option>'}</select></label>`;
+      <select id="pr-plate" data-pid="${pid || ''}">${plate ? '' : '<option value="" selected>Platte wählen</option>'}${plates.filter((x) =>
+    !x.retired || x.id === plate?.id).map((x) =>
+    `<option value="${x.id}"${plate && plate.id === x.id ? ' selected' : ''}>${esc([x.name, x.type, x.size].filter(Boolean).join(' · ')
+      + plateShareAway(x, pid))}</option>`).join('')}</select></label>`;
 }
 /**
  * Printer messages: one row per message with plain text (if known), code and help link – must not overflow the box
@@ -654,7 +664,7 @@ function printerHmsVisible(l, list) {
   if (!feat('hide_hms') || !l.printer) return list;
   const pid = String(l.printer.id), all = printerHmsHideRead();
   const soFar = Array.isArray(all[pid]) ? all[pid] : [];
-  const stays = legacyValue('printerStatus', l.status) === 'connected' ? soFar.filter((c) => list.some((h) => h.code === c)) : soFar;
+  const stays = l.status === 'connected' ? soFar.filter((c) => list.some((h) => h.code === c)) : soFar;
   if (stays.length !== soFar.length) store.set(PRINTER_HMS_HIDE_KEY, { ...all, [pid]: stays });
   return list.filter((h) => !stays.includes(h.code));
 }
@@ -700,11 +710,11 @@ document.addEventListener('click', (e) => {
  * @returns {string} HTML
  */
 function printerHmsOwnHtml(h) {
-  const mark = legacyValue('textSource', h.source) === 'own' ? ' <span class="muted">(eigener Text)</span>' : '';
-  if (viewerOnly() || (h.text && legacyValue('textSource', h.source) !== 'own')) return mark;
-  const label = legacyValue('textSource', h.source) === 'own' ? 'ändern' : 'Text vom Display eintragen';
+  const mark = h.source === 'own' ? ' <span class="muted">(eigener Text)</span>' : '';
+  if (viewerOnly() || (h.text && h.source !== 'own')) return mark;
+  const label = h.source === 'own' ? 'ändern' : 'Text vom Display eintragen';
   return `${mark} <button type="button" class="linkbtn small" data-hms-own="${esc(h.code)}" data-text="${esc(
-    legacyValue('textSource', h.source) === 'own' ? h.text : '')}">✎ ${label}</button>`;
+    h.source === 'own' ? h.text : '')}">✎ ${label}</button>`;
 }
 // Dialog “enter text from display”: custom text for a code without Bambu text (saving empty = delete)
 const PRINTER_HMS_TEXT_MAX = 200;
@@ -778,8 +788,8 @@ const printerPrintStartFree = (hash) => location.hash === hash && !formModal.ope
  * @returns {string} HTML
  */
 function printerJobStateHtml(j) {
-  if (j.running) return `<span class="pill opened">läuft${j.percent != null ? ` ${Math.round(j.percent)} %` : ''}</span>`;
-  if (j.state === 'FAILED') return `<span class="pill empty">abgebrochen${j.percent != null ? ` bei ${Math.round(j.percent)} %` : ''}</span>`;
+  if (j.running) return `<span class="pill opened">läuft${j.percent != null ? ` ${fmtPct(Math.round(j.percent))}` : ''}</span>`;
+  if (j.state === 'FAILED') return `<span class="pill empty">abgebrochen${j.percent != null ? ` bei ${fmtPct(Math.round(j.percent))}` : ''}</span>`;
   if (j.state === 'UNKNOWN') return '<span class="pill empty">Ende nicht gesehen</span>';
   return '<span class="pill new">fertig</span>';
 }
@@ -815,8 +825,8 @@ const printerJobReasonRow = (g) => `<li>${g.color ? `<span class="file-dots"><i 
 function printerJobReasonHtml(j) {
   const reasons = j.auto_reasons || [];
   if (!reasons.length) return '';
-  const fileOnly = j.running && !j.file_error && reasons.every((g) => legacyValue('bookReason', g.code) === 'file');
-  const heading = reasons.every((g) => legacyValue('bookReason', g.code) === 'resolved') ? 'Von Hand erfassen' : fileOnly ? 'Noch nicht gebucht' : 'Nicht automatisch gebucht';
+  const fileOnly = j.running && !j.file_error && reasons.every((g) => g.code === 'file');
+  const heading = reasons.every((g) => g.code === 'resolved') ? 'Von Hand erfassen' : fileOnly ? 'Noch nicht gebucht' : 'Nicht automatisch gebucht';
   return `<div class="job-reason small"><b>${heading}:</b><ul>${reasons.map(printerJobReasonRow).join('')}</ul></div>`;
 }
 /**
@@ -837,7 +847,7 @@ function printerJobCardHtml(j) {
       ${plates.map((p) => printerPlatePickHtml({ fileName: j.file_name, plate: p, showIndex: plates.length > 1, jobId: j.id, buttonClass: ' primary', buttonLabel:
         'Erfassen' })).join('')}
       ${!j.file_name || !plates.length ? `<div class="item"><span class="grow">${j.file_name
-        ? '<small class="muted">In der Datei findet die App keine passende Platte.</small>' : ''}</span>${j.file_name || j.fetching
+        ? '<small class="muted">In der Datei findet die App keine passende Platte.</small>' : ''}</span>${j.file_name || j.fetching || !j.can_fetch
         ? '' : `<button class="btn sm" data-jfetch="${j.id}">↻ Datei holen</button>`}<button class="btn sm" data-jmanual="${j.id}">${
         j.file_name ? 'Von Hand erfassen' : 'Ohne Datei erfassen'}</button></div>` : ''}
       ${j.events && j.events.length ? `<details class="job-ev"><summary class="small muted">${iconHtml('clock')} Verlauf (${j.events.length})${hasIssues
@@ -1024,12 +1034,14 @@ function printerTabFromLink(qs) {
   return tab;
 }
 /** The tabs this account gets: recording a print writes, so "Nur ansehen" has no tab for it. @returns {string[][]} */
-const printerShownTabs = () => printerTabs().filter(([k]) => k !== 'record' || !viewerOnly());
+const printerShownTabs = () => printerTabs().filter(([k]) => k !== 'record' || !(viewerOnly() || areaOff('prints')));
 /** “Printer” area: selects tab (t=…) or printer (p=…) and draws the subpage. @param {URLSearchParams|undefined} qs @returns {Promise<void>} */
 async function renderPrinter(qs) {
   const t = printerTabFromLink(qs);
   if (t && printerShownTabs().some(([k]) => k === t)) printerTab = t;
   if (!printerShownTabs().some(([k]) => k === printerTab)) printerTab = 'live';
+  // a scanned printer sticker: the person stands at the printer (operator.js)
+  if (qs?.get('at') === 'device' && qs.get('p') && operatorOn()) return void location.replace(`#tablet?p=${Number(qs.get('p'))}`);
   // link from a message (#printer?p=2): show this printer
   if (qs && qs.get('p')) {
     amsCurPrinter = Number(qs.get('p')) || null;

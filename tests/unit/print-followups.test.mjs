@@ -12,7 +12,8 @@ import { client, startServer } from '../helpers.mjs';
 import { loadScripts, pluralSource, source } from './browser-source.mjs';
 
 /** Page globals the scripts under test expect. @returns {Record<string, any>} */
-const page = () => ({ esc: String, fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }), fmtEur: (n) => `${n} €`, fmtKg: (n) => `${n} kg` });
+const page = () => ({ fmtPct: (n) => `${n} %`, esc: String,
+   fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }), fmtEur: (n) => `${n} €`, fmtKg: (n) => `${n} kg` });
 /** A page script with plural() of basics.js. @param {string} file @param {Record<string, any>} [more] @returns {any} */
 function script(file, more = {}) {
   const ctx = vm.createContext({ URLSearchParams, ...page(), ...more });
@@ -45,7 +46,8 @@ test('the rating removes the request to check an unseen print, an own note stays
 test('unseen end: the form preselects no result and does not save without one', () => {
   const toasts = [];
   const form = script('print-form.js', { printerPlatesForPrinter: () => [], localIsoDate: () => '2026-12-20', today: () => '2026-12-26', toast: (m) => toasts.push(m),
-    confirm: () => true, PRINTS_RESULTS: [['good', 'Gut', 'Gut'], ['failed', 'Fehldruck', 'Fehldruck']], pfWishFieldHtml: () => '', prodaBoxHtml: () => '', pfOpenWishes: [] });
+    confirm: () => true, PRINTS_RESULTS: [['good', 'Gut', 'Gut'], ['failed', 'Fehldruck', 'Fehldruck']], pfWishFieldHtml: () => '', prodaBoxHtml: () => '', pfOpenWishes: [],
+    printGramsMarkHtml: () => '' });
   form.pfPlateOptionsHtml = () => ''; form.pfHotendFieldHtml = () => '';
   const options = { plates: [], hotends: [], chosen: null };
   /** Start values for a job in this state. @param {string} state */

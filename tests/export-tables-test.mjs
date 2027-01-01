@@ -12,17 +12,19 @@ import { niceName, rawTableHeads } from '../layerholm/lib/backup/data-export.js'
 const EXPORTED = `accessory_stock ai_alias ams_units calib customers dry_log dunnings empty_spool_log empty_spools expenses filament_profiles gateway_block_pending
   gateway_delete_pending gateway_delete_times gateway_deleted gateway_deletion gateway_deletion_log gateway_files gateway_guests gateway_inquiry_open
   hotends humidity_log incoming inventories invoice_logos invoice_numbers_issued invoices label_prints loc_sensors locations maint_log
-  maint_tasks model_parts model_profiles models nfc_tags overhead_contributions own_kinds parts parts_log payments planned_parts planned_prints plates price_history
-  print_items print_products print_reprints printer_jobs printers prints product_moves product_parts product_transfers product_variants products project_slips projects queue_ticks
+  maint_tasks model_parts model_profiles models nfc_tags overhead_contributions own_kinds parts passkeys parts_log payments planned_parts planned_prints plates price_history
+  print_items print_products print_reprints printer_jobs printers prints product_moves product_parts product_transfers product_variants products
+  market_items markets project_offers project_slips project_work_steps projects queue_ticks
   purchase_receipt_devices purchase_receipt_docs purchases repair_log repairs shop_groups shop_links
-  shop_shipping shopping slip_steps sort_codes sort_tags sorts spool_tare spool_tare_size spools usage_log webhooks wish_images wish_messages
+  shop_shipping shopping slip_steps sort_codes sort_tags sorts spool_moves spool_tare spool_tare_size spools usage_log webhooks wish_images wish_messages
   wish_parts wishes`;
 /** Credentials, private content, large measurement series */
-const PRIVATE = `ai_jobs alert_state api_keys app_log job_events label_map lib_sources notify_queue power_log power_log_rev power_price_log power_meter printfile_archived
+const PRIVATE = `ai_jobs alert_state api_keys app_log auth_assistant_clients
+  auth_assistant_grants auth_assistant_spent job_events label_map lib_sources notify_queue power_log power_log_rev power_price_log power_meter printfile_archived
   quote_photos scale_log sessions settings spool_photos trash users`;
 /** Bookkeeping of the app */
-const BOOKKEEPING = `demo_meta demo_rows gateway_reset_links gateway_wish_ref receipt_archive_files spoolman_job_use test_project_state
-  wish_traces`;
+const BOOKKEEPING = `demo_meta demo_rows gateway_reset_links gateway_wish_ref receipt_archive_files shop_item_map shop_orders spoolman_job_use test_project_state
+  vat_undo wish_traces`;
 /** The unpacked text of every file in a ZIP (local headers as lib/util/zip.js writes them). @param {Buffer} zip @returns {string} */
 function unpacked(zip) {
   let text = '';

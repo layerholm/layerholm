@@ -1,6 +1,6 @@
 // Shared engine of the guest information (Art. 15): makes the raw data of the gateway readable (times as ISO text plus a readable text,
-// understandable keys, words for values) and prints it as text. The format (key names, words, suffix) comes from the caller:
-// lib/info-guest.js (English keys) and legacy/info-guest-de.js (German keys for old pages).
+// understandable keys, words for values) and prints it as text. The format (key names, words, suffix) comes from the caller
+// (lib/info-guest.js).
 
 export const MS_PER_SEC = 1000;
 

@@ -2,6 +2,9 @@
 // the quotation per project and the cost overview.
 // At the top the pure calculation functions (without a database, easy to test), used by all places that calculate
 // costs: new print (computeCost), changed print duration (durationCosts), rebooked spool and quotation.
+import { platePrinterIds, plateShare } from './plate-printers.js';
+import { MAIN_SQL } from '../db/slot-place.js';
+import { priceSql, usedRow, vatConfig, vatFields } from '../inventory/vat-price.js';
 import { DEFAULT_SPOOL_G, germanDecimal, round2, sellingPrice, NORMAL_SPOOL_SQL, plural, categoryNow } from '../util/util.js';
 import { DEFAULT_SETTINGS } from '../db/schema.js';
 import { SECONDS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
@@ -71,6 +74,18 @@ export const COST_KINDS_SQL = `COALESCE(SUM(cost_depreciation), 0) AS depreciati
   COALESCE(SUM(cost_parts), 0) AS parts, COALESCE(SUM(cost_markup), 0) AS markup`;
 /** The same sums, rounded. @param {Record<string, any>} sums a row with COST_KINDS_SQL @returns {{ depreciation: number, consumables: number, parts: number, markup: number }} */
 export const costKinds = (sums) => ({ depreciation: round2(sums.depreciation), consumables: round2(sums.consumables), parts: round2(sums.parts), markup: round2(sums.markup) });
+// Filaments that wear a nozzle faster (carbon and glass fibre, glow, metal, marble); the same words as PAGES_ABRASIVE_RE in public/pages.js
+export const ABRASIVE_RE = /(^|[\s-])(CF|GF)(\s|$|-)|carbon|glas|glow|metal|marmor|marble/i;
+/**
+ * How much faster the wear counts for a print with these spools; {} = as always (feature off or nothing abrasive).
+ * @param {Record<string, any>} st settings
+ * @param {(Record<string, any>|null|undefined)[]} spools
+ * @returns {{ cost?: number, maint?: number }}
+ */
+export function wearFactors(st, spools) {
+  if (!spools.some((s) => s && ABRASIVE_RE.test(`${s.material} ${s.color}`))) return {};
+  return { cost: Number(st.abrasive_wear_cost) || 1, maint: Number(st.abrasive_wear_maint) || 1 };
+}
 /**
  * Failed-print surcharge and total.
  * @param {number} subtotal sum of all costs (unrounded, see costsSum)
@@ -85,13 +100,13 @@ export function withSurcharge(subtotal, surchargePercent) {
 /**
  * Costs that depend on the print duration, including surcharge and total, recomputed, for a captured print with a changed duration
  * (lib/printing/prints-rebooking.js). Material and small parts stay, measured power too (does not depend on the duration).
- * @param {Record<string, any>} p print (cost_material, cost_parts, energy_wh, cost_power)
+ * @param {Record<string, any>} p print (cost_material, cost_parts, energy_wh, cost_power, wear_cost)
  * @param {number} durationS new duration in seconds
  * @param {{ depreciation_per_h: number, consumables_per_h: number, power_per_h: number, markup_pct: number }} rates cost rates of the printer (costRates)
  * @returns {{ cost_depreciation: number, cost_consumables: number, cost_power: number, cost_markup: number, cost_total: number }}
  */
 export function durationCosts(p, durationS, rates) {
-  const { depreciation, consumables, powerFlat } = hoursCosts(hoursOf(durationS), rates);
+  const { depreciation, consumables, powerFlat } = hoursCosts(hoursOf(durationS), { ...rates, depreciation_per_h: rates.depreciation_per_h * (p.wear_cost || 1) });
   const power = p.energy_wh > 0 ? p.cost_power : powerFlat;
   const { markup, total } = withSurcharge(costsSum([p.cost_material, depreciation, consumables, power, p.cost_parts || 0]), rates.markup_pct);
   return { cost_depreciation: depreciation, cost_consumables: consumables, cost_power: power, cost_markup: markup, cost_total: total };
@@ -121,7 +136,7 @@ function lastYearSums(db) {
   const sum = (sql) => db.prepare(sql).get()?.s;
   return keptUntilChange(db, () => String(db.prepare("SELECT date('now', local_offset()) AS d").get()?.d), () => ({
     hours: hoursOf(sum(`SELECT COALESCE(SUM(duration_s),0) AS s FROM prints WHERE ${since}`)),
-    flagged: sum(`SELECT COALESCE(SUM(price),0) AS s FROM expenses WHERE counts_for_print = 1 AND ${since}`),
+    flagged: sum(`SELECT COALESCE(SUM(${priceSql(vatConfig(db).net)}),0) AS s FROM expenses WHERE counts_for_print = 1 AND ${since}`),
   }));
 }
 
@@ -160,13 +175,13 @@ export function createPrintCosts(core) {
     const printer = (printerId && getRow('printers', printerId)) || activePrinters(db)[0];
     // no printer yet: the power of a new entry counts, otherwise a print would look cheaper than it is
     const watts = printer ? printer.power_w : NEW_PRINTER_WATTS;
-    const dep = printer && printer.lifetime_hours > 0 ? printer.price / printer.lifetime_hours : 0;
+    const bought = usedRow(db, printer)?.price, dep = printer && printer.lifetime_hours > 0 ? bought / printer.lifetime_hours : 0;
     const power = (watts / WATT_PER_KW) * Number(price ?? (st.power_price || 0));
     const { hours, flagged } = lastYear();
     const real = hours >= Number(st.consumables_min_hours || DEFAULT_SETTINGS.consumables_min_hours) && hours > 0;
     return {
       // only what the cost calculation needs: the row also contains IP, serial number and access code
-      printer: printer ? { id: printer.id, name: printer.name, model: printer.model, price: printer.price, lifetime_hours: printer.lifetime_hours,
+      printer: printer ? { id: printer.id, name: printer.name, model: printer.model, price: bought, lifetime_hours: printer.lifetime_hours,
         power_w: printer.power_w } : null,
       depreciation_per_h: roundCostRate(dep),
       power_per_h: roundCostRate(power),
@@ -202,7 +217,7 @@ export function createPrintCosts(core) {
     const grams = strictNumber(it.grams, 'Gramm', { min: 0 }) || 0;
     let perG = 0, label = it.label || '';
     const spool = it.spool_id ? getRow('spools', Number(it.spool_id)) : null;
-    if (spool) { perG = pricePerGram(spool); label = spoolLabel(spool); }
+    if (spool) { perG = pricePerGram(usedRow(db, spool)); label = spoolLabel(spool); }
     // EUR/kg: "1.234" = 1234 EUR; the thousands dot used to count as a comma, so 1.234 EUR (F9c-07)
     if (!it.spool_id) perG = (strictNumber(it.price_per_kg, 'Preis pro kg (€)', { min: 0 }) || 0) / GRAMS_PER_KG;
     return { spool_id: it.spool_id ? Number(it.spool_id) : null, grams, label, cost: round2(grams * perG), ...handWaste(it, grams, core.HttpError) };
@@ -232,7 +247,8 @@ export function createPrintCosts(core) {
     const hours = hoursOf(duration);
     const items = (Array.isArray(body.items) ? body.items : []).map(costItem);
     const material = round2(costsSum(items.map((i) => i.cost)));
-    const { depreciation, consumables, powerFlat } = hoursCosts(hours, r);
+    const wear = core.featOn?.('abrasive_wear') ? wearFactors(getSettings(), items.map((i) => (i.spool_id ? getRow('spools', i.spool_id) : null))) : {};
+    const { depreciation, consumables, powerFlat } = hoursCosts(hours, { ...r, depreciation_per_h: r.depreciation_per_h * (wear.cost || 1) });
     // Power: measured (Shelly, job from the printer), otherwise flat rate from the printer's watt figure
     // PV: of that from the grid (grid_wh) at the power price, the rest at the feed-in tariff
     const { energyWh, gridWh } = measuredEnergy(body);
@@ -242,7 +258,7 @@ export function createPrintCosts(core) {
     const parts = round2(costsSum(partItems.map((p) => p.cost)));
     const { markup, total } = withSurcharge(costsSum([material, depreciation, consumables, power, parts]), r.markup_pct);
     return { items, material, depreciation, consumables, power, parts, part_items: partItems, energy_wh: energyWh, grid_wh: gridWh, markup, total,
-      hours: round2(hours), rates: r, ...priceUsed(price), ...storedHint(core) };
+      hours: round2(hours), rates: r, wear, ...priceUsed(price), ...storedHint(core) };
   }
   /** Which price a preview or booking used, only with a tariff. @param {number|null} price null = base price @returns {object} */
   function priceUsed(price) {
@@ -274,7 +290,7 @@ export function createPrintCosts(core) {
    * @returns {Record<string, any>|null} row with name, unit, price and costs; null if the part does not exist
    */
   function partCost(line) {
-    const part = db.prepare('SELECT name, unit, price FROM parts WHERE id = ?').get(line.part_id);
+    const part = usedRow(db, db.prepare('SELECT * FROM parts WHERE id = ?').get(line.part_id));
     if (!part) return null;
     return { part_id: line.part_id, name: part.name, unit: part.unit, qty: line.qty, price: part.price || 0, cost: round2((part.price || 0) * line.qty) };
   }
@@ -303,6 +319,23 @@ export function createPrintCosts(core) {
  */
 // Costs per printer: purchase (printer and AMS), assigned accessories/spare parts/hotends, prints with costs and power
 /**
+ * The plates that fit a printer, each with this printer's share of the price.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} printerId
+ * @returns {any[]}
+ */
+function plateItems(db, printerId) {
+  const known = printerIdSet(db);
+  return db.prepare('SELECT id, purchase_date AS date, name, type, price, printer_id, other_printers FROM plates WHERE printer_id IS NOT NULL').all().flatMap((x) => {
+    const ids = platePrinterIds(x).filter((/** @type {number} */ id) => known.has(id));
+    if (!ids.includes(printerId)) return [];
+    const label = [x.name, x.type, ids.length > 1 ? `Anteil bei ${ids.length} Druckern` : ''].filter(Boolean).join(' · ');
+    return [{ kind: 'plate', id: x.id, date: x.date, label, cat: 'Druckplatten', price: x.price && plateShare(x.price, ids, printerId) }];
+  });
+}
+/** @param {import('../core/types.js').Db} db @returns {Set<number>} ids of all printers */
+const printerIdSet = (db) => new Set(db.prepare('SELECT id FROM printers').all().map((p) => Number(p.id)));
+/**
  * Assigned items of a printer (expenses, build plates, maintenance with costs, hotends), newest first.
  * @param {import('../core/types.js').Db} db
  * @param {number} printerId
@@ -313,8 +346,7 @@ function printerItems(db, printerId) {
   const hot = db.prepare(`SELECT id, purchase_date AS date, name, size, nozzle_type, price FROM hotends WHERE printer_id = ?
     ORDER BY purchase_date DESC, id DESC`).all(printerId);
   return exp.map((e) => ({ kind: 'expense', id: e.id, date: e.date, label: e.description, cat: categoryNow(e.category), price: e.price }))
-    .concat(db.prepare('SELECT id, purchase_date AS date, name, type, price FROM plates WHERE printer_id = ?').all(printerId).map((x) => ({ kind: 'plate', id: x.id,
-    date: x.date, label: [x.name, x.type].filter(Boolean).join(' · '), cat: 'Druckplatten', price: x.price })))
+    .concat(plateItems(db, printerId))
     .concat(db.prepare('SELECT id, done_at AS date, title, note, cost FROM maint_log WHERE printer_id = ? AND cost > 0').all(printerId).map((x) => ({ kind: 'maint',
     id: x.id, date: x.date, label: [x.title, x.note].filter(Boolean).join(' · '), cat: 'Wartung', price: x.cost })))
     .concat(hot.map((h) => ({ kind: 'hotend', id: h.id, date: h.date, label: `${h.name} ${germanDecimal(h.size)} mm ${h.nozzle_type || ''}`.replace(/\s+/g, ' ').trim(),
@@ -331,7 +363,7 @@ function printerItems(db, printerId) {
 function amsPurchasePrice(db, printerId, period) {
   const range = periodCondition(period, 'd.purchase_date');
   return round2(db.prepare(`SELECT COALESCE(SUM(g.amount), 0) AS s FROM purchase_receipt_devices g JOIN ams_units u ON u.id = g.ref_id
-    LEFT JOIN purchase_receipt_docs d ON d.id = g.receipt_id WHERE g.kind = 'ams' AND u.printer_id = ? AND ${range.sql}`).get(printerId, ...range.args).s);
+    LEFT JOIN purchase_receipt_docs d ON d.id = g.receipt_id WHERE g.kind = 'ams' AND COALESCE(u.printer_id, (${MAIN_SQL})) = ? AND ${range.sql}`).get(printerId, ...range.args).s);
 }
 
 /**
@@ -343,9 +375,21 @@ const ratesDiffer = (r) => new Set(r.per_printer.map((/** @type {Record<string, 
 /** The printer the estimate took (only if they differ) and the note on the price of power. @param {Record<string, any>} r ratesOverview() @returns {object} */
 const ratesExtra = (r) => ({ ...(ratesDiffer(r) && { printer: r.printer.name }), ...(r.power_note && { power_note: r.power_note }) });
 
+/**
+ * A shared plate says what each printer carries of it (for the printer filter).
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} p plate
+ * @returns {{ amount_shares?: Record<number, number> }}
+ */
+function plateRowShares(db, p) {
+  const known = printerIdSet(db), ids = platePrinterIds(p).filter((id) => known.has(id));
+  return ids.length > 1 ? { amount_shares: Object.fromEntries(ids.map((id) => [id, plateShare(p.price, ids, id)])) } : {};
+}
+
 /** Build plates with a price as rows of the cost overview. @param {import('../core/types.js').Db} db @returns {Record<string, any>[]} */
 const plateCostRows = (db) => db.prepare('SELECT * FROM plates WHERE price > 0 ORDER BY id').all().map((p) => ({ kind: 'plate', id: p.id, date: p.purchase_date,
-  category: 'Druckplatten', description: [p.name, p.type].filter(Boolean).join(' · '), amount: p.price, shop: p.shop, notes: p.notes, printer_id: p.printer_id }));
+  category: 'Druckplatten', description: [p.name, p.type].filter(Boolean).join(' · '), amount: p.price, shop: p.shop, notes: p.notes, printer_id: p.printer_id,
+  ...plateRowShares(db, p) }));
 
 /** Maintenance with costs as rows of the cost overview. @param {import('../core/types.js').Db} db @returns {Record<string, any>[]} */
 const maintenanceCostRows = (db) => db.prepare('SELECT * FROM maint_log WHERE cost > 0 ORDER BY id').all().map((m) => ({ kind: 'maint', id: m.id, date: m.done_at,
@@ -393,7 +437,7 @@ export function createCalculation(core) {
     let g = 0, mat = 0;
     for (const f of sug) {
       const grams = (Number(f.used_g) || 0) * qty;
-      const best = f.best ? getRow('spools', f.best) : null;
+      const best = f.best ? usedRow(db, getRow('spools', f.best)) : null;
       const sameMaterial = stock.filter((x) => String(x.material).toUpperCase().includes(String(f.type || '').toUpperCase()));
       const perG = best && best.price > 0 && best.weight_g > 0 ? pricePerGram(best) : sameMaterial.length ? avgPerGram(sameMaterial) : avgAll;
       g += grams; mat += grams * perG;
@@ -433,7 +477,7 @@ export function createCalculation(core) {
     const st = getSettings();
     const pr = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(cost_total),0) AS cost, COALESCE(SUM(grams),0) AS g, COALESCE(SUM(duration_s),0) AS s,
       COALESCE(SUM(parts_ok),0) AS ok FROM prints WHERE project_id = ?`).get(id);
-    const stock = db.prepare(`SELECT price, weight_g, material FROM spools WHERE price > 0 AND weight_g > 0 AND ${NORMAL_SPOOL_SQL}`).all();
+    const stock = db.prepare(`SELECT ${priceSql(vatConfig(db).net)} AS price, weight_g, material FROM spools WHERE price > 0 AND weight_g > 0 AND ${NORMAL_SPOOL_SQL}`).all();
     const avgAll = avgPerGram(stock);
     const r = ratesOverview(); // the first active printer: a planned print has none
     const perH = r.depreciation_per_h + r.consumables_per_h + r.power_per_h;
@@ -482,8 +526,8 @@ export function createCalculation(core) {
    */
   function expenseCostRows() {
     return db.prepare('SELECT e.*, p.notes AS purchase_notes FROM expenses e LEFT JOIN purchases p ON p.id = e.purchase_id ORDER BY e.date DESC, e.id DESC').all()
-      .map((e) => ({ kind: 'expense', id: e.id, date: e.date, category: categoryNow(e.category), description: e.description, amount: e.price, shop: e.shop,
-        notes: e.notes, counts_for_print: e.counts_for_print, warranty_until: e.warranty_until, order_no: e.order_no, purchase_id: e.purchase_id, printer_id: e.printer_id }));
+      .map((e) => ({ kind: 'expense', id: e.id, date: e.date, category: categoryNow(e.category), description: e.description, amount: e.price, shop: e.shop, notes: e.notes,
+        counts_for_print: e.counts_for_print, warranty_until: e.warranty_until, order_no: e.order_no, purchase_id: e.purchase_id, printer_id: e.printer_id, ...vatFields(e) }));
   }
   /**
    * Group the rows of a table by purchase; without a purchase every row is its own group ("single-<id>").
@@ -509,7 +553,7 @@ export function createCalculation(core) {
   function purchaseChild(table, r, p) {
     const date = (p && p.date) || r.purchase_date, shop = r.shop || (p && p.shop) || '';
     if (table === 'spools') {
-      return { label: spoolLabel(r), price: r.price, list_price: r.list_price, status: r.status, color_hex: r.color_hex, color: r.color,
+      return { label: spoolLabel(r), price: r.price, list_price: r.list_price, status: r.status, color_hex: r.color_hex, more_colors: r.more_colors, color: r.color,
         manufacturer: r.manufacturer || '', sort: [r.manufacturer, r.material].filter(Boolean).join(' ') || 'Ohne Angabe', date, shop };
     }
     return { label: `${r.name} ${germanDecimal(r.size)} mm ${r.nozzle_type || ''} ${r.flow || ''}`.replace(/\s+/g, ' ').trim(), price: r.price, status: r.status,

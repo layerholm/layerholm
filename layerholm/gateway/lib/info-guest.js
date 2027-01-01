@@ -1,7 +1,6 @@
 // The guest's information about their data in the gateway, made readable (Art. 15 GDPR): times as ISO text plus German text, understandable keys, and the frame the
 // app adds to its own information (purposes, recipients, deadlines per kind of data, rights, right to complain). The raw data comes from lib/info.js and never
-// contains check values or secrets. The keys are English, the texts are German (the guest reads them). Guests whose page does not send X-Guest-Dialect get the
-// German keys from gateway/legacy/info-guest-de.js.
+// contains check values or secrets. The keys are English, the texts are German (the guest reads them).
 // Entry: guestInfo({ raw, workshop, contact, deleteDays, ipDays, zone, nowSec }) -> object; infoText(object) -> readable text for ?format=text.
 
 import { MS_PER_SEC, makeReadableBy, readable, textLines } from './info-readable.js';

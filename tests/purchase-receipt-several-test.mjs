@@ -1,5 +1,5 @@
 // Test purchase receipts for several devices and repair with ticket (28.11.2026):
-//  1. existing 1:1 receipts (old table 'kaufbelege', old file names) are taken over at start
+//  1. receipts of one device each, already in the data folder, are shown with file, price and warranty
 //  2. one receipt for printer + AMS ("im Lieferumfang" (included in delivery) 0 €), warranty applies to both
 //  3. invoice with several items (e-invoice): item "AMS HT" instead of the total amount
 //  4. edit a receipt afterwards (without a new file), reassign/detach devices, delete – costs never twice
@@ -8,7 +8,7 @@
 // Made-up test data only, own server with an empty temp data folder on 127.0.0.1.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { OLD_RECEIPT_TABLE, OLD_RECEIPT_FIELDS } from './legacy/german-data.mjs';
+import { OLD_RECEIPT_FIELDS } from './legacy/german-data.mjs';
 import { APP_URL, ok, startServer, client, tempDir } from './helpers.mjs';
 import { localDay } from './local-day.mjs';
 
@@ -20,24 +20,23 @@ const PRINTER_DAY = localDay(-290), AMS_DAY = localDay(-225), AMS_DAY_EDITED = l
 /** End of the warranty, as the app counts it. @param {string} day @param {number} months @returns {string} */
 const until = (day, months) => addMonths(day, months);
 
-// ---------- 1. prepare a data folder with the "old" state ----------
+// ---------- 1. prepare a data folder with two receipts ----------
 const data = tempDir('lh-receipts-several-');
 const oldFile = `printer-1-${'a1'.repeat(8)}.pdf`;
 const oldPdf = Buffer.concat([Buffer.from('%PDF-1.4\n% alter Testbeleg\n'), crypto.randomBytes(300)]);
 {
   const db = new DatabaseSync(path.join(data, 'layerholm.db'));
   setupSchema(db);
-  db.exec('DROP TABLE purchase_receipt_devices; DROP TABLE purchase_receipt_docs;'); // state before the conversion
-  db.exec(`CREATE TABLE ${OLD_RECEIPT_TABLE} (kind TEXT NOT NULL, ref_id INTEGER NOT NULL, shop TEXT, price REAL, purchase_date TEXT,
-    warranty_months INTEGER, file TEXT, file_name TEXT, file_type TEXT, file_size INTEGER, updated_at TEXT, receipt_no TEXT, PRIMARY KEY (kind, ref_id))`);
   db.prepare("INSERT INTO printers (id, name, model, price, purchase_date) VALUES (1, 'H2C Test', 'H2C', 1549, ?)").run(PRINTER_DAY);
   db.prepare("INSERT INTO ams_units (id, name, type, slots, sort, printer_id) VALUES (11, 'AMS links', 'AMS 2 Pro', 4, 1, 1), (12, 'AMS HighTemp', 'AMS HT', 1, 2, 1)").run();
-  db.prepare(`INSERT INTO ${OLD_RECEIPT_TABLE} (kind, ref_id, shop, price, warranty_months, file, file_name, file_type, file_size, receipt_no)
-    VALUES ('printer', 1, 'Testshop GmbH', NULL, 24, ?, 'Rechnung H2C.pdf', 'application/pdf', ?, 'RE-1001')`).run(oldFile, oldPdf.length);
-  db.prepare(`INSERT INTO ${OLD_RECEIPT_TABLE} (kind, ref_id, shop, price, purchase_date, warranty_months) VALUES ('ams', 12, 'Testshop GmbH', 389.97, ?, 24)`).run(AMS_DAY);
+  const doc = db.prepare(`INSERT INTO purchase_receipt_docs (id, shop, receipt_no, purchase_date, warranty_months, total, file, file_name, file_type, file_size)
+    VALUES (?, 'Testshop GmbH', ?, ?, 24, ?, ?, ?, ?, ?)`);
+  doc.run(1, 'RE-1001', PRINTER_DAY, 1549, oldFile, 'Rechnung H2C.pdf', 'application/pdf', oldPdf.length);
+  doc.run(2, null, AMS_DAY, 389.97, null, null, null, null);
+  db.exec("INSERT INTO purchase_receipt_devices (receipt_id, kind, ref_id, amount) VALUES (1, 'printer', 1, 1549), (2, 'ams', 12, 389.97)");
   db.close();
-  fs.mkdirSync(path.join(data, OLD_RECEIPT_TABLE));
-  fs.writeFileSync(path.join(data, OLD_RECEIPT_TABLE, oldFile), oldPdf);
+  fs.mkdirSync(path.join(data, 'purchase-receipts'));
+  fs.writeFileSync(path.join(data, 'purchase-receipts', oldFile), oldPdf);
 }
 
 const S = await startServer({ data });
@@ -73,16 +72,16 @@ try {
   const ui = st.ui || {}; ui.features = { ...(ui.features || {}), purchase_receipts: true, repairs: true };
   await call('admin', 'PUT', 'settings', { ui });
 
-  // ---------- 1. Taking over the existing receipts ----------
+  // ---------- 1. The existing receipts ----------
   const p1 = (await call('admin', 'GET', 'purchase-receipts/printer/1')).j;
   ok(p1.receipt_id && p1.shop === 'Testshop GmbH' && p1.receipt_no === 'RE-1001' && p1.price === 1549 && p1.purchase_date === PRINTER_DAY,
-    `Übernahme Drucker: Beleg mit Händler, Nummer, Preis aus printers.price (${p1.price}), Kaufdatum`);
-  ok(p1.file && p1.file.name === 'Rechnung H2C.pdf', 'Übernahme Drucker: Datei bleibt zugeordnet');
+    `Drucker: Beleg mit Händler, Nummer, Preis (${p1.price}), Kaufdatum`);
+  ok(p1.file && p1.file.name === 'Rechnung H2C.pdf', 'Drucker: Datei ist zugeordnet');
   const dlOld = await call('work', 'GET', 'purchase-receipts/printer/1/file');
-  ok(dlOld.s === 200 && Buffer.compare(dlOld.j, oldPdf) === 0, 'alte Datei (alter Dateiname) lässt sich weiter laden');
+  ok(dlOld.s === 200 && Buffer.compare(dlOld.j, oldPdf) === 0, 'die Datei lässt sich laden');
   const a12 = (await call('admin', 'GET', 'purchase-receipts/ams/12')).j;
   ok(a12.receipt_id && a12.receipt_id !== p1.receipt_id && a12.price === 389.97 && a12.total === 389.97 && a12.warranty_until === until(AMS_DAY, 24),
-    `Übernahme AMS: eigener Beleg mit bisherigem Betrag ${a12.price}`);
+    `AMS: eigener Beleg mit Betrag ${a12.price}`);
   const a11 = (await call('admin', 'GET', 'purchase-receipts/ams/11')).j;
   ok(a11.receipt_id === null && a11.purchase_date === null, 'AMS ohne bisherigen Beleg: kein Beleg');
   const k0 = await costsH2C();

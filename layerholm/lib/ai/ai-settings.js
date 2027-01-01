@@ -1,10 +1,7 @@
 // Settings of the AI for order mails: local AI (Ollama) or AI on the internet (OpenAI-compatible or similar).
 // Stored in the settings table under keys with the prefix "ai_" (values as JSON).
 import { llmConfig, llmOn, llmLabel, PROVIDERS, API_DEFAULTS } from './llm.js';
-import { providerWord } from './ai-words.js';
 import { settingSet, settingDelete } from '../core/setting-save.js';
-import { SETTING_RENAMES } from '../db/names-migration.js';
-import { legacyUseNote } from '../core/legacy-use.js';
 import { allOrNothing } from '../db/all-or-nothing.js';
 import { brokenAddress } from '../util/util.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -31,27 +28,16 @@ const BODY_KEYS = new Set(['ai_provider', 'ai_api_url', 'ai_api_model', 'ai_api_
   'ai_threads', 'ai_timeout']);
 
 /**
- * Body of PUT ai/settings: an old ki_* name is translated to its ai_* name (and counted as an old name), an unknown key is refused like in PUT settings
- * (f12d3-4: the answer was 200 and nothing was saved). The new name wins when both are sent.
+ * Body of PUT ai/settings: an unknown key is refused like in PUT settings (f12d3-4: the answer was 200 and nothing was saved).
  * @param {import('../core/types.js').HttpErrorClass} HttpError error class
  * @param {Record<string, any>} body fields from the request
- * @returns {Record<string, any>} fields under their ai_* names
+ * @returns {Record<string, any>} the fields
  */
-function bodyNormalize(HttpError, body) {
-  const renames = /** @type {Record<string, string>} */ (SETTING_RENAMES);
-  /** @type {Record<string, any>} */
-  const out = {};
-  /** @type {Record<string, any>} */
-  const old = {};
-  /** @type {string[]} */
-  const unknown = [];
-  for (const [key, value] of Object.entries(body && typeof body === 'object' ? body : {})) {
-    const now = Object.hasOwn(renames, key) ? renames[key] : '';
-    if (BODY_KEYS.has(key)) out[key] = value;
-    else if (BODY_KEYS.has(now)) { old[now] = value; legacyUseNote('api_path', `Einstellung ${key}`, now); } else unknown.push(now ? `${key} (heißt jetzt ${now})` : key);
-  }
+function bodyChecked(HttpError, body) {
+  const fields = body && typeof body === 'object' ? body : {};
+  const unknown = Object.keys(fields).filter((key) => !BODY_KEYS.has(key));
   if (unknown.length) throw new HttpError(400, `Unbekannte Einstellung: ${unknown.join(', ')}`);
-  return { ...old, ...out };
+  return fields;
 }
 
 /**
@@ -125,7 +111,7 @@ export function createAiSettings(ctx) {
    */
   function saveApiSettings(body) {
     if ('ai_provider' in body) {
-      const provider = providerWord(body.ai_provider); // a script or an older browser may still send the old word
+      const provider = body.ai_provider;
       if (!PROVIDERS.includes(/** @type {string} */ (provider))) throw new HttpError(400, 'Unbekannter KI-Anbieter');
       upsertSetting('ai_provider', provider);
     }
@@ -183,11 +169,11 @@ export function createAiSettings(ctx) {
   /**
    * Store settings (only the fields sent along): all of them or, if one is refused, none. The order matches the form,
    * so that the message names the first field the user sees.
-   * @param {Record<string, any>} raw form fields (old ki_* names are translated, unknown ones rejected)
+   * @param {Record<string, any>} raw form fields (unknown ones are rejected)
    * @returns {object} the new public settings
    */
   function saveSettings(raw) {
-    const body = bodyNormalize(HttpError, raw);
+    const body = bodyChecked(HttpError, raw);
     allOrNothing(db, () => {
       saveApiSettings(body);
       saveOllamaAddress(body);

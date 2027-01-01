@@ -182,7 +182,8 @@ test('docs, help and app texts name menu entries that exist', () => {
  */
 const SCRIPT_PATHS = [
   ['Einstellungen › Benachrichtigungen & E-Mail › Adresse der App', [['settings.js', "'Benachrichtigungen & E-Mail'"], ['settings.js', '>Adresse der App ']]],
-  ['Einstellungen › Lager › QR-Codes und NFC', [['settings.js', "'Lager', 'Lagerorte, QR-Codes und NFC"], ['qr-print.js', 'QR-Codes und NFC']]],
+  ['Einstellungen › Lager › QR-Codes und NFC', [['settings.js', "'Lager', 'Lagerorte, QR-Codes"], ['settings.js', '<span>QR-Codes und NFC</span>'],
+    ['qr-print.js', 'QR-Codes und NFC']]],
   ['Einstellungen › Datensicherung & Export (Verschlüsselung', [['settings.js', "'Datensicherung & Export'"]]],
   ['Einstellungen › Datensicherung & Export › Stand vorher', [['settings.js', "'Datensicherung & Export'"], ['settings-events.js', 'Stand vorher']]],
   ['Einstellungen › Datensicherung & Export › Umziehen › Umzugspaket herunterladen', [['settings.js', "'Datensicherung & Export'"], ['settings.js', '<span>Umziehen ('],

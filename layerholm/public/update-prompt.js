@@ -57,6 +57,40 @@ const UPD_STEP_WORDS = {
   install: 'Installiert und startet neu. Das dauert ein paar Minuten …',
 };
 
+/** A newer release exists: the quiet mark stays until the update is in */
+let updAvailable = false;
+/** Where the mark leads: Status & Updates, at the search for new versions */
+const UPD_PLACE = '#status?t=updates&f=st-updates';
+/**
+ * Draw the mark „Update da“: in the menu on the left (PC), on the tab „Mehr“ and above the tiles of „Mehr“ (phone, tablet).
+ * Only for admins and only while the search for updates is on. Called again whenever the menu or „Mehr“ is built anew.
+ * @returns {void}
+ */
+function updMarkDraw() {
+  const on = updAvailable && isAdmin() && feat('update_check');
+  /** Put the mark in place or take it away. @param {string} mark its class @param {Element|null} next place @param {InsertPosition} where @param {string} html */
+  const put = (mark, next, where, html) => {
+    const old = document.querySelector(`.${mark}`);
+    if (!on) old?.remove();
+    else if (!old) next?.insertAdjacentHTML(where, html);
+  };
+  put('side-update', document.querySelector('.tabbar .side-brand'), 'afterend',
+    `<a class="side-update" href="${UPD_PLACE}">${iconHtml('download')}<span>Update da</span></a>`);
+  put('update-mark', document.querySelector('.tabbar a[data-tab="more"]'), 'beforeend', '<i class="update-mark">Update da</i>');
+  put('update-line', document.querySelector('#more-menu'), 'afterbegin',
+    `<a class="update-line card card-pad" href="${UPD_PLACE}">${iconHtml('download')}<span><b>Update da</b> · Status &amp; Updates</span></a>`);
+}
+/** @param {boolean} available the server knows a newer release */
+function updMark(available) {
+  updAvailable = available;
+  updMarkDraw();
+}
+/** Ask the own server only for the mark (the window has its own rules for when it may show). @returns {Promise<void>} */
+async function updMarkRefresh() {
+  if (!isAdmin() || !feat('update_check')) return updMark(false);
+  try { updMark((await api('GET', 'update')).available); } catch { /* offline: the next round asks again */ }
+}
+
 /** May this screen show the window at all? @returns {boolean} */
 function updScreenAllows() {
   const root = document.documentElement.dataset;
@@ -91,6 +125,7 @@ async function updTick() {
   if (updWaiting || !updScreenAllows() || updBlocked()) return;
   let data;
   try { data = /** @type {UpdData} */ (await api('GET', 'update')); } catch { return; /* offline: the next round asks again */ }
+  updMark(data.available);
   if (updWaiting || !updScreenAllows() || updBlocked()) return;
   if (data.run_show && data.run && data.run.tag !== updHidden) updProgress(data.run, data);
   else if (data.show) updShow(data);

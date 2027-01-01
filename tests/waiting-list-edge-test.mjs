@@ -83,6 +83,20 @@ function sample() {
   sql("INSERT INTO humidity_log (location, ts, rh, temp) VALUES ('Regal 1', '2026-12-26T08:00:00.000Z', 45, 21)");
 }
 
+/** What one sees of the snooze button: its size, the clock, whether the words show and where it stands. */
+const LATER_LOOK = `(() => { const b = document.querySelector('[data-wsnooze]'), box = b.getBoundingClientRect();
+  const link = b.parentElement.querySelector('.waiting-link').getBoundingClientRect(), words = b.querySelector('span').getBoundingClientRect();
+  return { w: box.width, h: box.height, clock: b.querySelector('svg').getBoundingClientRect().width > 10, words: words.width > 10,
+    beside: box.left >= link.right - 1 && box.top < link.bottom, name: b.getAttribute('aria-label'), title: b.title }; })()`;
+
+/** A clock beside the sentence on a phone, the words on a wide screen. @param {{ tag: string, width: number }} screen */
+async function laterLooks({ tag, width }) {
+  const look = await page.inPage(LATER_LOOK);
+  ok(look.name === 'Später erinnern' && look.title === 'Später erinnern', `${tag}: der Knopf heißt „Später erinnern“ (Vorlesehilfe und Tooltip)`);
+  if (width < 700) ok(look.clock && !look.words && look.w >= 44 && look.h >= 44 && look.beside, `${tag}: Uhr rechts neben dem Satz, 44 px (${JSON.stringify(look)})`);
+  else ok(look.words && !look.clock, `${tag}: am PC steht der Text (${JSON.stringify(look)})`);
+}
+
 /** The page with its number and „Später erinnern“. @param {{ tag: string, width: number }} screen @param {number} count */
 async function pageOnScreen({ tag, width }, count) {
   const file = tag.replace(/ /g, '-');
@@ -91,6 +105,7 @@ async function pageOnScreen({ tag, width }, count) {
   ok(await page.inPage("!document.querySelector('.waiting-row [data-wsnooze^=\"printer:\"]') && !!document.querySelector('[data-wsnooze]')"),
     `${tag}: „Später erinnern“ überall außer beim Druckerfehler`);
   await page.check(tag, 'Wartet auf dich', width);
+  await laterLooks({ tag, width });
   await page.shot(`wartet-${file}`);
   await page.inPage("document.querySelector('[data-wsnooze]').click()");
   ok(await page.waitFor(`document.querySelectorAll('.waiting-row').length === ${count - 1} && !!document.querySelector('#waiting-all')`), `${tag}: verschoben`);
@@ -115,6 +130,40 @@ async function onScreen(screen) {
   await page.shot(`mehr-${file}`);
   state.gcode = 'IDLE';
   await waitUntil(async () => !(await entries('#printer?p=')).length, 8000);
+}
+
+/** A finished print: „Erledigt“ takes it off the list. @param {{ tag: string, width: number }} screen */
+async function clearedScreen({ tag, width }) {
+  state.gcode = 'RUNNING';
+  await waitUntil(async () => (await api('GET', 'printer')).body.state === 'RUNNING', 8000);
+  state.gcode = 'FINISH';
+  await waitUntil(async () => (await entries('#printer?p=')).length === 1, 8000);
+  ok(await page.open('#waiting', `${APP_STARTED} && !!document.querySelector('[data-wclear]')`), `${tag}: finished print with a button`);
+  await page.check(tag, 'Druck fertig', width);
+  await page.shot(`wartet-fertig-${tag.replace(/ /g, '-')}`);
+  await page.inPage("document.querySelector('[data-wclear]').click()");
+  ok(await page.waitFor("!document.querySelector('[data-wclear]')") && !(await entries('#printer?p=')).length, `${tag}: ticked off, gone`);
+  state.gcode = 'IDLE';
+}
+
+/** „Nicht mehr bestellen“ in the list and in the suggestion, each with the way back. @param {{ tag: string, width: number }} screen */
+async function stoppedScreen({ tag, width }) {
+  const row = "document.querySelector('[data-wstop]')", tick = "document.querySelector('[data-osel]')";
+  ok(await page.open('#waiting', `${APP_STARTED} && !!${row}`), `${tag}: reorder entry with the button`);
+  await page.check(tag, 'Nachbestellen', width);
+  await page.shot(`nicht-bestellen-${tag.replace(/ /g, '-')}`);
+  await page.inPage(`${row}.click()`);
+  ok(await page.waitFor(`!${row} && !!document.querySelector('#toast .toast-undo')`), `${tag}: gone, with a way back`);
+  await page.inPage("document.querySelector('#toast .toast-undo').click()");
+  ok(await page.waitFor(`!!${row}`), `${tag}: „Rückgängig“ brings it back`);
+  await page.open('#purchase?suggest=Extrudr', `${APP_STARTED} && !!${tick}`);
+  await page.shot(`vorschlag-${tag.replace(/ /g, '-')}`);
+  await page.inPage("document.querySelector('[data-ostop]').click()");
+  ok(await page.waitFor(`!${tick} && !!document.querySelector('#modal [data-oback]')`), `${tag}: suggestion lists it as stopped`);
+  await page.check(tag, 'Bestellvorschlag', width);
+  await page.shot(`gestoppt-${tag.replace(/ /g, '-')}`);
+  await page.inPage("document.querySelector('#modal [data-oback]').click()");
+  ok(await page.waitFor(`!!${tick}?.checked && !document.querySelector('#modal [data-oback]')`), `${tag}: „Wieder vorschlagen“ brings it back`);
 }
 
 /** Nothing waiting: the friendly sentence. @param {{ tag: string, width: number }} screen */
@@ -147,6 +196,9 @@ try {
       await fromDatesAndRepairs();
       sample();
       await eachScreen(edge, onScreen);
+      await eachScreen(edge, clearedScreen);
+      await api('PUT', 'sorts', { manufacturer: 'Extrudr', material: 'ASA', color: 'Weiß', min_stock: 9 }); // the shopping list covers less
+      await eachScreen(edge, stoppedScreen);
     } finally {
       bench.db.close(); // the server's folder is deleted when the session ends
     }

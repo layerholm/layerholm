@@ -6,6 +6,8 @@ import { expensePieces } from './pack-price.js';
 import { partStockReturn, partPool } from './small-part-list.js';
 import { columnsOf, fitColumn } from '../util/stored-value.js';
 import { DEFAULT_SPOOL_G, round2 } from '../util/util.js';
+import { asTyped } from './receipt-vat.js';
+import { vatConfig } from './vat-price.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow record as SQLite returns it */
 /** @typedef {import('../core/types.js').Db} Db */
@@ -42,6 +44,20 @@ export function carriedFields(table, row, purchase) {
     line[field] = value;
   }
   return line;
+}
+
+/**
+ * Price of a line with what it says about VAT, as it would be typed again (lib/inventory/receipt-vat.js).
+ * @param {Db} db
+ * @param {(v: unknown) => string} germanDecimal
+ * @param {DbRow} row booked piece
+ * @param {{ paid: number|null|undefined, net: number|null|undefined }} amounts of this line
+ * @returns {{ price: string, vat_mode?: string, vat_pct?: number }}
+ */
+function linePrice(db, germanDecimal, row, { paid, net }) {
+  if (paid === null || paid === undefined) return { price: germanDecimal('') };
+  const { typed, mode, pct } = asTyped(vatConfig(db), paid, { mode: row.vat_mode, pct: row.vat_pct, net });
+  return { price: germanDecimal(typed), ...(mode && { vat_mode: mode, vat_pct: Number(pct) }) };
 }
 
 /** History rows of a spool, without their own id and the spool's. @param {Db} db @param {number} spoolId @returns {Record<string, DbRow[]>} */
@@ -141,20 +157,25 @@ function warrantyMonthsOf(expense) {
   return Math.max(1, Math.round(durationMs / AVERAGE_MONTH_MS));
 }
 
+/** Mark of a piece whose price holds its shipping: booked again it takes no second share. @param {DbRow} purchase @returns {{ shipping_in?: true }} */
+const shippingIn = (purchase) => (purchase.shipping_distributed && purchase.shipping ? { shipping_in: true } : {});
+
 /**
  * The line of the pieces that leave an expense: its details, its share of the price and where they lay.
  * @param {LineDeps} deps
  * @param {DbRow} expense expense row with name and qty
- * @param {{ moveQty: number, price: number }} share pieces that leave and their share of the price
+ * @param {{ moveQty: number, price: number, net: number|null }} share pieces that leave and their share of the price, paid and without VAT
  * @param {DbRow} purchase goods receipt
  * @returns {Record<string, any>}
  */
-function expenseLine({ db, germanDecimal }, expense, { moveQty, price }, purchase) {
+function expenseLine({ db, germanDecimal }, expense, { moveQty, price, net }, purchase) {
   const partId = partStockReturn(db, expense, moveQty); // a booked small part leaves the stock, the line keeps it for the next booking
   const keep = { ...(expense.stock_into && { stock_into: expense.stock_into }), stock: takeStored(db, expense, moveQty) };
   return {
-    ...carriedFields('expenses', expense, purchase), warranty_until: undefined, kind: 'expense', description: expense.name, category: expense.category, qty: moveQty,
-    price: germanDecimal(price), price_mode: 'total', notes: expense.notes || '', warranty_months: warrantyMonthsOf(expense), ...(partId && { part_id: partId }), keep,
+    ...carriedFields('expenses', expense, purchase), warranty_until: undefined, kind: 'expense', ...shippingIn(purchase),
+    description: expense.name, category: expense.category, qty: moveQty,
+    ...linePrice(db, germanDecimal, expense, { paid: price, net }),
+    price_mode: 'total', notes: expense.notes || '', warranty_months: warrantyMonthsOf(expense), ...(partId && { part_id: partId }), keep,
   };
 }
 
@@ -179,10 +200,13 @@ export function moveExpensesOut(deps, expenses, expenseQty, purchase) {
     const moveQty = Math.min(expense.qty, Math.max(0, expenseQty[expense.id] || 0));
     if (!moveQty) continue;
     const restQty = expense.qty - moveQty, restPrice = round2((expense.price || 0) * restQty / expense.qty);
-    lines.push(expenseLine(deps, expense, { moveQty, price: round2((expense.price || 0) - restPrice) }, purchase));
+    const restNet = expense.price_net === null || expense.price_net === undefined ? null : round2(expense.price_net * restQty / expense.qty);
+    const net = restNet === null ? null : round2(expense.price_net - restNet);
+    lines.push(expenseLine(deps, expense, { moveQty, price: round2((expense.price || 0) - restPrice), net }, purchase));
     const restName = restQty > 1 ? `${expense.name} (${restQty} Stück)` : expense.name;
-    if (restQty > 0) db.prepare('UPDATE expenses SET description = ?, price = ?, pack_qty = ? WHERE id = ?').run(restName, restPrice, restQty, expense.id);
-    else dropExpense(db, expense);
+    if (restQty > 0) {
+      db.prepare('UPDATE expenses SET description = ?, price = ?, price_net = ?, pack_qty = ? WHERE id = ?').run(restName, restPrice, restNet, restQty, expense.id);
+    } else dropExpense(db, expense);
   }
   return lines;
 }
@@ -195,8 +219,10 @@ export function moveExpensesOut(deps, expenses, expenseQty, purchase) {
  * @returns {Record<string, any>}
  */
 export const spoolLine = ({ db, germanDecimal }, s, purchase) => ({
-  ...carriedFields('spools', s, purchase), kind: 'spool', manufacturer: s.manufacturer, material: s.material, color: s.color || '', color_hex: s.color_hex || '',
-  weight_g: s.weight_g || DEFAULT_SPOOL_G, price: germanDecimal(s.price ?? ''), price_mode: 'unit', location: s.location || '', list_price: s.list_price ?? '',
+  ...carriedFields('spools', s, purchase), ...shippingIn(purchase), kind: 'spool',
+  manufacturer: s.manufacturer, material: s.material, color: s.color || '', color_hex: s.color_hex || '', more_colors: s.more_colors || '',
+  weight_g: s.weight_g || DEFAULT_SPOOL_G, ...linePrice(db, germanDecimal, s, { paid: s.price, net: s.price_net }),
+  price_mode: 'unit', location: s.location || '', list_price: s.list_price ?? '',
   is_sample: s.is_sample ? 1 : 0, sealed: !!s.sealed, notes: s.notes || '', photo_ref: s.photo_ref, ...keptPart(db, 'spools', s),
 });
 
@@ -208,8 +234,9 @@ export const spoolLine = ({ db, germanDecimal }, s, purchase) => ({
  * @returns {Record<string, any>}
  */
 export const hotendLine = ({ db, germanDecimal }, h, purchase) => ({
-  ...carriedFields('hotends', h, purchase), kind: 'hotend', manufacturer: h.manufacturer || '', name: h.name, size: h.size ?? '', nozzle_type: h.nozzle_type || '',
-  flow: h.flow || '', price: germanDecimal(h.price ?? ''), price_mode: 'unit', location: h.location || '', ...keptPart(db, 'hotends', h),
+  ...carriedFields('hotends', h, purchase), ...shippingIn(purchase), kind: 'hotend',
+  manufacturer: h.manufacturer || '', name: h.name, size: h.size ?? '', nozzle_type: h.nozzle_type || '',
+  flow: h.flow || '', ...linePrice(db, germanDecimal, h, { paid: h.price, net: h.price_net }), price_mode: 'unit', location: h.location || '', ...keptPart(db, 'hotends', h),
 });
 
 /**

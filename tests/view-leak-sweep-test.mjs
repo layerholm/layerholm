@@ -1,47 +1,13 @@
 // No guest or customer data for "Nur ansehen" and API read keys (audit run 13, s13a-1). Every guest and customer field carries a marker word;
 // then every GET address the source knows (first part × second × third, with ids; the live view is one of them) and every MCP tool are read.
-import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, ok, startServer, client, setFeatures, guestCreate } from './helpers.mjs';
+import { ok, startServer, client, setFeatures, guestCreate } from './helpers.mjs';
+import { routeWords, routeHeads, inParallel } from './route-words.mjs';
 
 const MARK = 'zyxmarke';
 const PW = crypto.randomBytes(9).toString('hex');
-
-/** Text of every script under lib. @returns {string[]} */
-function libSources() {
-  return fs.readdirSync(path.join(APP, 'lib'), { recursive: true }).map(String).filter((f) => f.endsWith('.js'))
-    .map((f) => fs.readFileSync(path.join(APP, 'lib', f), 'utf8'));
-}
-
-/** Add the path words of one source line. @param {string} line @param {Set<string>} words */
-function addWords(line, words) {
-  if (/(sub|action|resource|param|parts\[\d\]|p\[\d\]|second|third|what|area|kind)\s*[!=]==\s*'/.test(line)) {
-    for (const m of line.matchAll(/'([a-z][\w.-]{0,30})'/g)) words.add(m[1]);
-  }
-  const key = /^\s{2,}'?([a-z][\w.-]{0,30})'?: (\{ ?(GET|'')|\{$|ok200|\[|async|\(\))/.exec(line);
-  if (key) words.add(key[1]);
-  const inline = /(?:GET|'GET) ([a-z][\w.-]*)/.exec(line);
-  if (inline) words.add(inline[1]);
-  for (const m of line.matchAll(/'?([a-z][\w.-]{0,30})'?: \{ ?'?\*?'?:? ?\{? ?GET\b/g)) words.add(m[1]);
-}
-
-/** Every word that the source compares a path part with, or uses as a route key. @returns {string[]} */
-function routeWords() {
-  const words = new Set();
-  for (const line of libSources().flatMap((t) => t.split('\n'))) addWords(line, words);
-  return [...words];
-}
-
-/** First parts the source names: keys of the route tables and comparisons with the resource. @returns {string[]} */
-function routeHeads() {
-  const table = fs.readFileSync(path.join(APP, 'lib', 'http', 'routes-table.js'), 'utf8');
-  const heads = new Set([...table.matchAll(/^ {4}'?([a-z][\w-]*)'?:/gm)].map((m) => m[1]));
-  const compared = libSources().flatMap((t) => [...t.matchAll(/(?:resource|parts\[0\]|p\[0\]) ?[!=]== '([a-z][\w-]*)'/g)]);
-  for (const m of compared) heads.add(m[1]);
-  return [...heads];
-}
 
 /** Write the marker into the columns of a row (column name in the value, so a find names its source). */
 function mark(db, table, id, columns) {
@@ -52,12 +18,6 @@ function mark(db, table, id, columns) {
   }
 }
 
-/** Run jobs a few at a time. */
-async function inParallel(jobs, width, run) {
-  let next = 0;
-  await Promise.all(Array.from({ length: width }, async () => { while (next < jobs.length) await run(jobs[next++]); }));
-}
-
 const s = await startServer();
 const call = client(s.H);
 try {
@@ -66,6 +26,11 @@ try {
     customers: true, invoicing: true, quotes: true, delivery_date: true, wish_dates: true, repairs: true, maintenance: true, scale: true, nfc: true });
   await call('POST', 'users', { name: 'reader', password: PW, role: 'view' });
   await call('POST', 'auth/login', { name: 'reader', password: PW }, 'v');
+  // areas of an account (lib/auth/rights.js): no customers for the workshop, "view only" with the stock
+  for (const [name, role, areas, who] of [['blind', 'workshop', { customers: false }, 'n'], ['stocker', 'view', { stock: true }, 't']]) {
+    await call('POST', 'users', { name, password: PW, role, areas });
+    await call('POST', 'auth/login', { name, password: PW }, who);
+  }
   const key = (await call('POST', 'interface/keys', { name: 'dashboard', rights: 'read' })).body.key;
 
   // a guest with a wish that goes through queue, project and message
@@ -94,9 +59,9 @@ try {
   db.close();
   ok(JSON.stringify((await call('GET', 'wishes')).body).includes(MARK), 'control: the admin reads the marked fields');
 
-  /** GET as the view account. @param {string} p */
-  const asViewer = async (p) => {
-    const r = await call('GET', p, undefined, 'v');
+  /** GET as a signed-in account. @param {string} who tag of the cookie */
+  const asAccount = (who) => async (/** @type {string} */ p) => {
+    const r = await call('GET', p, undefined, who);
     return { status: r.status, text: typeof r.body === 'string' ? r.body : JSON.stringify(r.body) };
   };
   /** GET with the read key. @param {string} p */
@@ -104,12 +69,15 @@ try {
     const r = await fetch(`${s.H}/api/${p}`, { headers: { authorization: `Bearer ${key}` } });
     return { status: r.status, text: Buffer.from(await r.arrayBuffer()).toString('utf8') };
   };
-  const readers = { 'Nur ansehen': asViewer, 'API-Leseschlüssel': asKey };
+  const readers = { 'Nur ansehen': asAccount('v'), 'API-Leseschlüssel': asKey, 'Werkstatt ohne Kunden': asAccount('n'),
+    'Nur ansehen mit Lager': asAccount('t') };
   const words = routeWords();
   const ids = [...new Set([1, 2, wishId, customer.id, project.id, print.id, spool.id])];
   const marked = new RegExp(`${MARK}[\\w-]*`, 'gi');
-  /** every address that answered the first reader: the second one has the same rights for GET and reads exactly these */
+  /** every address that answered a discovering reader with an answer of its own: the other readers read exactly these */
   const answered = [];
+  /** answers already seen per first path part: thousands of addresses give the same one */
+  const seen = new Set();
   /** first parts under which some second part reads something: only those get a third part */
   const open = new Set();
   for (const [who, read] of Object.entries(readers)) {
@@ -120,7 +88,8 @@ try {
       const r = await read(p).catch(() => null); // an address that does not answer at all cannot leak
       if (!r || r.status !== 200) return false;
       count++;
-      if (who === 'Nur ansehen') answered.push(p);
+      const same = `${p.split('/')[0]} ${r.text}`;
+      if (!seen.has(same)) { seen.add(same); answered.push(p); }
       for (const hit of r.text.match(marked) || []) if (!found.has(hit)) found.set(hit, p);
       return true;
     };
@@ -130,7 +99,7 @@ try {
       await inParallel(heads.flatMap((f) => [...ids.map((i) => `${f}/${i}`), ...words.map((w) => `${f}/${w}`)]), 16,
         async (p) => { if (await look(p)) open.add(p.split('/')[0]); });
       await inParallel([...open].flatMap((f) => ids.flatMap((i) => words.map((w) => `${f}/${i}/${w}`))), 16, look);
-    } else await inParallel(answered, 16, look);
+    } else await inParallel([...answered, ...routeHeads()], 16, look);
     ok(count > 30, `${who}: the sweep reads the app (${count} answers)`);
     ok(!found.size, `${who}: no guest or customer field in any answer (${[...found].map(([hit, p]) => `${p}: ${hit}`).slice(0, 25).join(' | ')})`);
   }

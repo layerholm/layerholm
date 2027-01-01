@@ -28,8 +28,7 @@ import { createRebuild } from './rebuild.js';
 import { createWishSync } from './wish-sync.js';
 import { createNonceStorage, checkRequest } from './signature.js';
 import { RequestError, createSync } from './sync.js';
-import { DIALECT_ENGLISH, headerNames, keysToWire9 } from './sync-names.js';
-import { syncRoute, urlToInternal, bodyToInternal, prepareResponse, protocolMismatchBody } from './sync-dialect.js';
+import { PROTOCOL_LATEST } from './protocol.js';
 import { cutText } from './cut-text.js';
 
 const MS_PER_SECOND = 1000;
@@ -43,8 +42,10 @@ export const BODY_DEADLINE_MS = 10000;
 const HTTP_ERROR_AB = 400;
 /** Disk full: 507 "Insufficient Storage" instead of 500, so the cause is recognizable (bt11-2, bt11-13) */
 const HTTP_PLATE_FULL = 507;
-/** Body of the 404 before the dialect is known: German, as the versions before wrote it. */
-const UNKNOWN_BODY = /** @type {object} */ (keysToWire9({ error: 'nicht gefunden' }));
+/** Body of the 404 for a path the gateway does not have; an app from before the beta asks for such paths. */
+const UNKNOWN_BODY = Object.freeze({ error: 'Diesen Weg kennt der Gast-Zugang nicht. Ist die App älter als v2026.12.29, aktualisiere sie.' });
+/** Body of the 401 for a signed request with another protocol number: the app reads it as "update running". */
+const MISMATCH_BODY = Object.freeze({ error: 'nicht erlaubt', reason: 'protocol', gateway_protocol: PROTOCOL_LATEST });
 const UPLOAD_PATH = /^\/api\/(?:dateien|images|wishes\/[a-z0-9]{1,40}\/datei)$/;
 const PHOTO_PATH = '/sync/photo';
 /** The image of the workshop for a guest (PUT, raw bytes, ?ext_id=): the biggest body is what the gateway takes for an image */
@@ -190,9 +191,9 @@ export function createHandler(ctx) {
   };
 
   /** Check a signed request from the app; on rejection one line into the log (without details about the request). */
-  const checked = (/** @type {import('node:http').IncomingMessage} */ req, /** @type {Buffer} */ body, /** @type {9|10|11} */ dialect) => {
+  const checked = (/** @type {import('node:http').IncomingMessage} */ req, /** @type {Buffer} */ body) => {
     const result = checkRequest({ key: ctx.key, nonces: ctx.nonces, windowSec: ctx.config.windowSec, nowSec: nowSec() },
-      { httpMethod: req.method || '', path: req.url || '', payload: body, headers: req.headers, dialect });
+      { httpMethod: req.method || '', path: req.url || '', payload: body, headers: req.headers });
     if (!result.ok) log('sync_rejected', { reason: result.reason, address: req.socket.remoteAddress });
     return result;
   };
@@ -201,38 +202,36 @@ export function createHandler(ctx) {
   const internalRequest = async (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res) => {
     const z = splitPath(req.url);
     if (z && z.path === '/health' && (req.method === 'GET' || req.method === 'HEAD')) return health(res, req.method === 'HEAD');
-    // The dialect (protocol 9, 10 or 11) follows from the sent path; everything behind works with the English names (sync-dialect.js)
-    const route = z ? syncRoute(z.path, req.headers[headerNames(DIALECT_ENGLISH).protocol]) : null;
-    const path = route ? route.path : '';
+    const path = z ? z.path : '';
     const file = SYNC_FILE.exec(path);
     const infoPath = SYNC_INFO.exec(path);
     const imagePath = SYNC_IMAGE.exec(path);
-    if (!z || !route || (!syncPaths.has(path) && !file && !infoPath && !imagePath && !BYTES_PATHS.has(path))) return sendJson(res, 404, UNKNOWN_BODY);
-    prepareResponse(res, route.dialect, path);
+    if (!z || (!syncPaths.has(path) && !file && !infoPath && !imagePath && !BYTES_PATHS.has(path))) return sendJson(res, 404, UNKNOWN_BODY);
     const requestBody = await readBody(req, bodyLimit(images, ctx.config.maxBodyBytes, path));
-    // First the signature over path and body as they were sent; translation happens only afterwards, nothing unchecked reaches the routes
-    const result = checked(req, requestBody, route.dialect);
+    // First the signature over path and body as they were sent: nothing unchecked reaches the routes
+    const result = checked(req, requestBody);
     // Same answer for every reason - only with a valid signature and a wrong protocol version (update window) does the gateway name the reason and its version,
     // so the app recognizes it as "update running" and counts no error (M5)
-    if (!result.ok) return sendJson(res, 401, result.reason === 'protocol' ? protocolMismatchBody(route.dialect) : { error: 'nicht erlaubt' });
-    const { parse, url } = internalReaders(route.dialect, path, z.url);
+    if (!result.ok) return sendJson(res, 401, result.reason === 'protocol' ? MISMATCH_BODY : { error: 'nicht erlaubt' });
+    const parse = (/** @type {Buffer} */ buf) => jsonBody(buf);
+    const { url } = z;
     if (file) return fileRequest(req, res, file, requestBody, parse);
     if (imagePath) return req.method === 'GET' ? images.stream(imagePath[1], res) : sendJson(res, 405, { error: 'Methode nicht erlaubt' });
     if (infoPath) return req.method === 'GET' ? sendJson(res, 200, info.forAccount(infoPath[1])) : sendJson(res, 405, { error: 'Methode nicht erlaubt' });
     if (path === PHOTO_PATH) return photoRequest(req, res, url, requestBody);
     if (path === WISH_IMAGE_PATH) return wishImageRequest(images, req, res, url, requestBody);
-    return routeRequest(req, res, { path, url, payload: requestBody, parse, dialect: route.dialect });
+    return routeRequest(req, res, { path, url, payload: requestBody, parse });
   };
 
-  /** Run a route of the internal port with a JSON body (signature and dialect are already settled). */
+  /** Run a route of the internal port with a JSON body (the signature is already settled). */
   const routeRequest = (/** @type {import('node:http').IncomingMessage} */ req, /** @type {import('node:http').ServerResponse} */ res,
-    /** @type {{ path: string, url: URL, payload: Buffer, parse: (b: Buffer) => any, dialect: 9|10|11 }} */ r) => {
+    /** @type {{ path: string, url: URL, payload: Buffer, parse: (b: Buffer) => any }} */ r) => {
     const action = Object.hasOwn(routes, `${req.method} ${r.path}`) ? routes[/** @type {keyof typeof routes} */ (`${req.method} ${r.path}`)] : null;
     if (!action) return sendJson(res, 405, { error: 'Methode nicht erlaubt' });
     const body = req.method === 'POST' ? r.parse(r.payload) : {};
     const answer = /** @type {any} */ (stateLog(r.path, body, () => action(r.url, body)));
     if (r.path === '/sync/command') log('command', { kind: body && body.kind, repeated: answer && answer.repeated ? 1 : 0 });
-    if (r.path === '/sync/events') answer.protocol = r.dialect;
+    if (r.path === '/sync/events') answer.protocol = PROTOCOL_LATEST;
     return sendJson(res, 200, answer);
   };
 
@@ -292,17 +291,6 @@ function loggedState(log, path, body, run) {
     log('state_rejected', { ref, status: /** @type {any} */ (error)?.status });
     throw error;
   }
-}
-
-/**
- * Reader for a request in internal names, whatever dialect it came in: the body (JSON) and the address with translated query keys.
- * @param {9|10|11} dialect
- * @param {string} internalPath
- * @param {URL} url Address as it arrived
- * @returns {{ parse: (buf: Buffer) => any, url: URL }}
- */
-function internalReaders(dialect, internalPath, url) {
-  return { parse: (buf) => bodyToInternal(dialect, internalPath, jsonBody(buf)), url: urlToInternal(url, internalPath, dialect) };
 }
 
 /**

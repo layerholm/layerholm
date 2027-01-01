@@ -3,10 +3,10 @@
 //  K = intra-community supply to a company with a VAT ID in another EU country (§ 4 Nr. 1b, § 6a UStG)
 //  G = export supply to a country outside the EU (§ 4 Nr. 1a, § 6 UStG)
 // No tax advice.
+import fs from 'node:fs';
 import { splitAddress } from '../db/schema.js';
 import { round2, jsonOr } from '../util/util.js';
 import { netFromGrossRaw } from './money-rules.js';
-import { newValue, oldValue } from '../db/values-migration.js';
 import { cutText } from '../../shared/cut-text.js';
 import { legacyNamesOf } from '../library/library-legacy.js';
 
@@ -28,18 +28,27 @@ export const TYPES = { invoice: { title: 'Rechnung', code: '380' }, cancellation
  * @returns {unknown}
  */
 export const frozenField = (doc, name) => doc?.[name] ?? doc?.[legacyNamesOf('json-key', name)[0]];
+/** Words of frozen documents from before the beta -> the words of today */
+const FROZEN = JSON.parse(fs.readFileSync(new URL('./legacy/frozen-words.json', import.meta.url), 'utf8'));
 /**
- * Document type in the English words, also for a value or frozen document that still carries the old German word (read side of the migration).
+ * A word of a frozen document in today's form; any other value stays.
+ * @param {'type'|'customer_type'} kind
+ * @param {unknown} word stored word
+ * @returns {string}
+ */
+export const frozenWord = (kind, word) => String(Object.hasOwn(FROZEN[kind], String(word)) ? FROZEN[kind][String(word)] : word);
+/**
+ * Document type in the English words, also for a frozen document that still carries the German word.
  * @param {unknown} type stored type
  * @returns {string}
  */
-export const docType = (type) => String(newValue('invoices', 'type', type));
+export const docType = (type) => frozenWord('type', type);
 /**
  * The German word of a type, for output that keeps the German words (the information for the customer, Art. 15 GDPR).
  * @param {unknown} type stored type
  * @returns {string}
  */
-export const docTypeGerman = (type) => String(oldValue('invoices', 'type', docType(type)));
+export const docTypeGerman = (type) => Object.keys(FROZEN.type).find((old) => FROZEN.type[old] === docType(type)) ?? String(type);
 /**
  * A frozen receipt with its type in the English word (an old one carries the German word; the stored text is not changed).
  * @param {any} data receipt data, may be null

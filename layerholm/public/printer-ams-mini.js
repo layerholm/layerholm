@@ -1,7 +1,7 @@
 'use strict';
 /* Layerholm – small overview of the inserted spools on the printer page: every AMS and the external spool, tap a slot for its spool.
    Provides: printerAmsMiniHtml.
-   Depends on: basics.js (esc), feature-switches.js (feat), gfx.js (gfxAmsSpool), ams-graphic.js (lvBlocksWithAppUnits), printer.js (printerTrayPct).
+   Depends on: basics.js (esc), feature-switches.js (feat), gfx.js (gfxAmsSpool), ams-graphic.js (lvBlocksWithAppUnits, lvNightOn), printer.js (printerTrayPct).
    The slots are wired by amsWireLiveBox (ams.js) through data-lu / data-ls, like the slots of the AMS drawing. */
 // Prefix: printer (belongs to the printer page)
 
@@ -34,11 +34,21 @@ function printerMiniSlotHtml(l, b, t, uid, k) {
   const run = printerIsPrintRunning(l.print) && printerLvNozzles(l).some((z) => z.loaded && (b.ext ? z.loaded.ext : z.loaded.ams === b.id && z.loaded.slot === t.slot));
   const material = t.empty ? 'Leer' : t.type, pct = t.empty ? null : printerTrayPct(b, t);
   const label = `${b.ext ? 'Externe Spule' : `Fach ${t.slot}`}, ${material}${pct == null ? '' : `, ${Math.round(pct)} %`}`;
-  const inner = `${printerMiniSpoolSvg(uid, t.empty ? null : t.color || '#888', pct)}<span>${esc(material)}</span>`;
+  const inner = `${printerMiniSpoolSvg(uid, t.empty ? null : spoolPaint(t.color || '#888',
+   printerSlotSpool(b, t)?.more_colors), pct)}<span>${esc(material)}</span>${printerMiniNameHtml(b, t)}`;
   const cls = `pr-mini-slot${run ? ' on' : ''}`;
   if (!b.appU) return `<div class="${cls}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${inner}</div>`;
   return `<button type="button" class="${cls}" data-lu="${b.appU.id}" data-ls="${b.ext ? k + 1 : b.trays.length === 1 ? 1 : t.slot}" aria-label="${esc(label)}" title="${
     esc(label)}">${inner}</button>`;
+}
+
+/** The roll the app has in this slot. @param {LiveAmsBlock} b @param {Record<string, any>} t */
+function printerSlotSpool(b, t) { return b.appU?.slot_list?.find((s) => s.slot === (b.trays.length === 1 ? 1 : t.slot))?.spool; }
+
+/** Night mode dims the small spool: the colour of the roll the app has in this slot in words. @param {LiveAmsBlock} b @param {Record<string, any>} t */
+function printerMiniNameHtml(b, t) {
+  const spool = lvNightOn() && !t.empty && printerSlotSpool(b, t);
+  return spool && spool.color ? `<span class="muted">${esc(spool.color)}</span>` : '';
 }
 
 /** Small spool, drawn by the same function as in the AMS drawing. @param {string} uid @param {string|null} color @param {number|null} pct @returns {string} SVG */

@@ -4,19 +4,15 @@
 // Counterproof: a word that the server delivers but the page does not know is found (last test).
 // Run: node --test tests/unit/values-producer-reader-legacy.test.mjs
 import fs from 'node:fs';
-import vm from 'node:vm';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { source, loadScripts } from './browser-source.mjs';
+import { source } from './browser-source.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
 /** @param {string} rel file below layerholm/ @returns {string} */
 const server = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
-const ctx = loadScripts(['legacy/old-names.js']);
-/** @param {string} kind kind of word @param {string} word old or new word @returns {string} */
-const current = (kind, word) => vm.runInContext(`legacyValue(${JSON.stringify(kind)}, ${JSON.stringify(word)})`, ctx);
 
 /**
  * The quoted words of an array literal that follows a marker.
@@ -53,21 +49,11 @@ test('print results: every word of the server is known to the list of prints and
 });
 
 // source guard: contract of words between the server code (file check, scanner) and the wish page; old words are translated by running the table
-test('wish file states: every state the server writes is known to the wish page, and old stored words lead to them', () => {
+test('wish file states: every state the server writes is known to the wish page, and the page knows them all', () => {
   const written = [...new Set([...server('lib/guests/wish-files.js').matchAll(/state: '([a-z]+)'|file_state = '([a-z]+)'/g)].map((m) => m[1] || m[2]))];
   const scanned = [...server('lib/backup/virus-scan.js').matchAll(/state: '([a-z]+)'/g)].map((m) => m[1]);
   const delivered = [...new Set([...written, ...scanned, 'checking', 'clean', 'found', 'error', 'unchecked'])];
   assert.deepEqual(unknownTo(delivered, PAGE_FILE_STATES), [], 'wish page');
-  for (const [old, now] of [['pruefung', 'checking'], ['sauber', 'clean'], ['gefunden', 'found'], ['fehler', 'error'], ['ungeprueft', 'unchecked']]) {
-    assert.equal(current('wishFileState', old), now, `old word ${old}`);
-    assert.ok(PAGE_FILE_STATES.includes(now), `${now} is shown`);
-  }
-});
-
-test('old print result words lead to the new words (data of an older version)', () => {
-  for (const [old, now] of [['gut', 'good'], ['maengel', 'flawed'], ['fehl', 'failed'], ['teil', 'partial']]) {
-    assert.equal(current('printResult', old), now, `old word ${old}`);
-  }
 });
 
 // source guard: false hit. Counter-check of the comparison above, with the page lists and a made-up word

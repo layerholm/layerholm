@@ -40,7 +40,7 @@ const PURCHASE_RECEIPT_ACCEPT = 'application/pdf,image/jpeg,image/png,image/webp
 let purchaseReceiptItems = new Map();
 
 /**
- * Switches of the receipt reader (GET kaufbeleg/auslesen)
+ * Switches of the receipt reader (GET purchase-receipts/parse)
  * @typedef {object} PurchaseReceiptReader
  * @property {boolean} auto
  * @property {boolean} ocr
@@ -75,7 +75,7 @@ const PURCHASE_RECEIPT_GUESS_CLASS = 'ki-guess';
 const PURCHASE_RECEIPT_GUESS_TITLE = 'aus dem Beleg erkannt, prüfen';
 
 /** View-only role: sees warranty, but no vendor, price or receipt. @returns {boolean} */
-const purchaseReceiptIsViewer = () => !!me && me.role === 'view';
+const purchaseReceiptIsViewer = () => !!me && (me.areas?.prices === false || (me.role === 'view' && me.areas?.prices !== true));
 /**
  * May the account change purchase receipts?
  * @returns {boolean} may change receipts (admin)
@@ -84,7 +84,7 @@ const purchaseReceiptMayEdit = () => isAdmin();
 
 /** Load all receipts (none if the feature is off or on error). @returns {Promise<Map<string, PurchaseReceiptInfo>>} */
 async function purchaseReceiptLoad() {
-  if (!feat('purchase_receipts')) { purchaseReceiptItems = new Map(); return purchaseReceiptItems; }
+  if (!feat('purchase_receipts') || areaOff('prices')) { purchaseReceiptItems = new Map(); return purchaseReceiptItems; }
   try {
     const d = await api('GET', 'purchase-receipts');
     purchaseReceiptItems = new Map(d.items.map((/** @type {PurchaseReceiptInfo} */ b) => [`${b.kind}:${b.id}`, b]));
@@ -127,7 +127,9 @@ const purchaseReceiptFileLinkHtml = (b) => (b && b.file && !purchaseReceiptIsVie
 function purchaseReceiptBoughtHtml(b) {
   if (!b) return '';
   const amount = b.included ? 'im Lieferumfang' : b.price ? fmtEur(b.price) : '';
-  const withItems = b.other_devices && b.other_devices.length ? `mit ${b.other_devices.map((g) => g.name).join(', ')}` : '';
+  // "mit AMS A" read as if the unit were part of the amount: each other device stands with its own share
+  const others = (b.other_devices || []).map((g) => [g.name, g.amount ? fmtEur(g.amount) : ''].filter(Boolean).join(' '));
+  const withItems = others.length ? `auf demselben Beleg: ${others.join(', ')}` : '';
   const text = [b.shop, amount, withItems].filter(Boolean).join(' · ');
   return text ? `<span class="muted">${esc(text)}</span>` : '';
 }
@@ -146,7 +148,7 @@ function purchaseReceiptSummaryHtml(kind, id, withEdit = false) {
   const edit = withEdit && purchaseReceiptMayEdit() ? `<button type="button" class="linkbtn" data-receiptedit="${kind}:${id}">${iconHtml('invoices')} ${b && b.receipt_id
     ? 'Kaufbeleg bearbeiten' : 'Kaufbeleg eintragen'}</button>` : '';
   if (!parts.length && !edit) return '';
-  return `<div class="purchase-receipt-line small">${parts.join(' · ')}${edit ? `${parts.length ? ' · ' : ''}${edit}` : ''}</div>`;
+  return `<div class="purchase-receipt-line small">${parts.join(' · ')}${edit ? `${parts.length ? '<br>' : ''}${edit}` : ''}</div>`;
 }
 
 /**
@@ -216,11 +218,12 @@ function purchaseReceiptFormHtml(b, fileLink) {
       <label class="field">Händler<input type="text" name="shop" maxlength="80" list="dl-shop" value="${esc(b.shop || '')}"></label>
       <label class="field">Gesamtbetrag (€) <small class="muted">laut Beleg, alle Positionen</small>` +
         `<input type="text" inputmode="decimal" name="total" value="${esc(purchaseReceiptMoneyText(b.total))}"></label>
+      ${feat('purchase_vat') ? '<p class="muted small full" data-css="margin:0">Trag die Beträge so ein, wie du sie bezahlt hast (mit MwSt.).</p>' : ''}
       <label class="field">Garantie (Monate) <small class="muted">gilt für alle Geräte des Belegs</small>` +
         `<input type="number" name="warranty_months" min="0" max="240" value="${b.warranty_months ?? PURCHASE_RECEIPT_DEFAULT_MONTHS}"></label>
       <div class="small" id="purchase-receipt-until"></div>
       <div class="field full">Datei <small class="muted">PDF, Foto oder E-Rechnung (XML), höchstens 15 MB</small>${file}
-        <input type="file" id="purchase-receipt-file" accept="${PURCHASE_RECEIPT_ACCEPT}" data-css="margin-top:6px">
+        <input type="file" id="purchase-receipt-file" aria-label="Belegdatei" accept="${PURCHASE_RECEIPT_ACCEPT}" data-css="margin-top:6px">
         <div id="purchase-receipt-read" class="small" role="status" aria-live="polite"></div></div>
       <details class="full small" id="purchase-receipt-reader"><summary>Automatisch auslesen</summary><div id="purchase-receipt-reader-body" class="muted">…</div></details>
     </div>`;
@@ -322,7 +325,7 @@ function purchaseReceiptApplySuggestion(form, s) {
     if (!value || !(input instanceof HTMLInputElement) || (input.value.trim() && !input.classList.contains(PURCHASE_RECEIPT_GUESS_CLASS))) continue;
     input.value = value;
     purchaseReceiptMarkGuess(input);
-    filled.push(s.confidence && legacyValue('confidence', s.confidence[key]) === 'medium' ? `${label} (unsicher)` : label);
+    filled.push(s.confidence && s.confidence[key] === 'medium' ? `${label} (unsicher)` : label);
   }
   form.purchase_date.dispatchEvent(new Event('input')); // recalculate „Garantie bis“
   return filled;
@@ -337,7 +340,7 @@ function purchaseReceiptApplySuggestion(form, s) {
 function purchaseReceiptReadHint(s, filled) {
   if (s.off) return '';
   const pos = s.positions && s.positions.length ? ` · ${s.positions.length} Position${s.positions.length === 1 ? '' : 'en'} erkannt` : '';
-  const sourceName = PURCHASE_RECEIPT_SOURCE_NAMES[legacyValue('receiptSource', s.source)] || 'Beleg';
+  const sourceName = PURCHASE_RECEIPT_SOURCE_NAMES[s.source] || 'Beleg';
   // the note of the server (currency, credit note) stays visible, whatever else was filled in
   const note = s.message ? `<div class="ki-warn">⚠ ${esc(s.message)}</div>` : '';
   if (filled.length) return `<div class="ki-warn">${iconHtml('invoices')} Aus dem Beleg erkannt (${esc(sourceName)}). Prüfe: ${esc(filled.join(', '))}${pos}</div>${note}`;

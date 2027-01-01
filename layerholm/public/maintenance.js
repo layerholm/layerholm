@@ -31,11 +31,14 @@
  * @property {string} [last_done_at]
  * @property {number} [done_id] latest log entry of the task
  * @property {boolean} [never_done] no entry in the log yet
+ * @property {string} [today] today in the time zone of the app, the latest day of „Erledigt“
  * @property {string} [notes]
  * @property {string} [link] own instructions
  * @property {WsPart} [part] assigned spare part
  * @property {number} [part_id]
  * @property {number} [part_qty] quantity per maintenance
+ * @property {'maker'|'guide'|'own'} [source] where the intervals come from
+ * @property {{name: string, url: string, note?: string, every: Object<string, number|null>|null}|null} [maker] what the printer maker says
  */
 /**
  * Done entry in the maintenance log
@@ -68,6 +71,7 @@
  * @property {number} count how often printed
  * @property {number} ok of which successful
  * @property {number} [unrated] outcome still open
+ * @property {number} [marked] test prints and aborted on purpose
  * @property {string} last last printed
  * @property {number|null} [avg_g]
  * @property {number|null} [avg_cost]
@@ -122,6 +126,7 @@
  * @property {{ok: boolean, need: number, have: number[]}|null} [nozzle] nozzle check
  * @property {Array<{label: string, need_g: number, rem_g: number, spare?: WsQueueSpare|null}>} [short] spool is not enough
  * @property {string[]} [unweighed] rolls the print would take whose rest is unknown
+ * @property {Array<{type: string, ams: string, slot: number, need_g: number, rem_g: number|null, short: boolean}>} [slots] AMS slots a start from the app uses
  * @property {boolean} [rest_unchecked] the check whether the rolls are enough failed
  * @property {WsQueueSwap[]} [swap]
  * @property {{reason: string, by: string, at: string}|null} [locked] locked by a person (function „printer_lock“)
@@ -151,6 +156,7 @@
  * @property {Array<{pct: number, text: string}>} [hints] hints at x % progress (function „print_hints“)
  * @property {WsQueuePrinter[]} printers
  * @property {{id: number, name: string, why: string}|null} [best] recommended printer
+ * @property {{id: number, name: string, active: boolean, note: string, gone?: boolean}|null} [pinned] printer a person fixed the entry to
  * @property {WsQueuePlan[]} [plan]
  * @property {{id: number, link: string|null, withdrawn?: boolean}|null} [wish] print wish the entry belongs to (feature "wishes")
  */
@@ -188,6 +194,7 @@
 /**
  * Row in the order suggestion (GET order/suggest)
  * @typedef {object} WsOrderItem
+ * @property {string} key names the variety, for „Nicht mehr bestellen“
  * @property {string} [manufacturer]
  * @property {string} [material]
  * @property {string} [color]
@@ -344,15 +351,30 @@ function maintenanceTaskHtml(t, model) {
   return `
       <div class="item">
         <span class="grow"><b>${esc(t.title)}</b>
-          <div class="line2">${maintenanceEveryTxt(t)} · <span class="${maintenanceTextClass(t)}">${maintenanceLeftTxt(t)}</span></div>
+          <div class="line2">${maintenanceEveryTxt(t)}${maintenanceSourceTxt(t)} · <span class="${maintenanceTextClass(t)}">${maintenanceLeftTxt(t)}</span></div>
           ${maintenanceBarHtml(t)}
           ${t.hms_due ? `<div class="line2 small bad-txt">⚠ Drucker meldet (${fmtDate(t.hms_at)}): ${esc(t.hms_due)}</div>` : ''}
           <div class="line2 small muted">${t.never_done || !t.last_done_at ? 'noch nie erledigt' : `zuletzt ${fmtDate(t.last_done_at)}`}${t.notes ? ` · ${esc(t.notes)}` : ''}</div>
+          ${maintenanceMakerHtml(t)}
           ${feat('maintenance_links') ? maintenanceLinkHtml(t, model) : ''}
           ${feat('spare_parts') && t.part ? maintenancePartHtml(t) : ''}</span>
         <button type="button" class="btn sm${t.due ? ' primary' : ''}" data-mdone="${t.id}">✓ Erledigt</button>
         <button type="button" class="icon-btn" data-medit="${t.id}" aria-label="Bearbeiten">${ICON.edit}</button>
       </div>`;
+}
+/** Says behind the interval whether it is the maker's value or only the app's guide value. @param {WsMaintTask} t @returns {string} */
+const maintenanceSourceTxt = (t) => ({ maker: ` (laut ${esc(t.maker?.name)})`, guide: ' (Richtwert)', own: '' })[t.source || 'own'];
+/**
+ * What the maker says: its value with a button to take it over (nothing changes by itself), and its note.
+ * @param {WsMaintTask} t
+ * @returns {string} HTML
+ */
+function maintenanceMakerHtml(t) {
+  const maker = t.maker;
+  if (!maker) return '';
+  const offer = maker.every && t.source !== 'maker' ? `<div class="line2 small">${esc(maker.name)} nennt: ${maintenanceEveryTxt(maker.every)}.
+    <button type="button" class="linkbtn" data-madopt="${t.id}">Übernehmen</button></div>` : '';
+  return offer + (maker.note ? `<div class="line2 small muted">${esc(maker.note)}</div>` : '');
 }
 /**
  * Progress towards the due date (frac 1 = due), at most full width
@@ -361,14 +383,15 @@ function maintenanceTaskHtml(t, model) {
  */
 const maintenanceBarHtml = (t) => `<div class="mt-bar"><i class="${maintenanceLevel(t)}" data-css="width:${Math.min(100, Math.round(t.frac * 100))}%"></i></div>`;
 /**
- * Own instructions, otherwise a search on the manufacturer's help page
+ * Own instructions, otherwise the maker's article, otherwise a search on the manufacturer's help page
  * @param {WsMaintTask} t
  * @param {string|undefined} model printer model
  * @returns {string} HTML
  */
 function maintenanceLinkHtml(t, model) {
-  const link = t.link
-    ? `<a data-tap href="${esc(t.link)}" target="_blank" rel="noopener">${iconHtml('guide')} Anleitung</a>`
+  const url = t.link || t.maker?.url;
+  const link = url
+    ? `<a data-tap href="${esc(url)}" target="_blank" rel="noopener">${iconHtml('guide')} ${t.link ? 'Anleitung' : `Anleitung von ${esc(t.maker.name)} (englisch)`}</a>`
     : `<a data-tap href="${esc(maintenanceHelpUrl(model, t.title))}" target="_blank" rel="noopener">${iconHtml('search')} ${esc(maintenanceSearchLabel(model))}</a>`;
   return `<div class="line2 small">${link}</div>`;
 }
@@ -405,10 +428,8 @@ function maintenanceWire(cur) {
   $$('[data-mp]').forEach((b) => b.addEventListener('click', () => { maintenanceUi.printer = Number(b.dataset.mp); store.set('maintUi', maintenanceUi); renderMaintenance(); }));
   $$('[data-mdone]').forEach((b) => b.addEventListener('click', () => maintenanceDoneDialog(taskById(b.dataset.mdone))));
   $$('[data-medit]').forEach((b) => b.addEventListener('click', async () => { await maintenanceLoadParts(); maintenanceEditDialog(taskById(b.dataset.medit), cur.printer.id); }));
-  $('#m-add').addEventListener('click', async () => {
-    await maintenanceLoadParts();
-    maintenanceEditDialog({}, cur.printer.id);
-  });
+  $('#m-add').addEventListener('click', async () => { await maintenanceLoadParts(); maintenanceEditDialog({}, cur.printer.id); });
+  $$('[data-madopt]').forEach((b) => b.addEventListener('click', lockedClick(() => maintenanceAdopt(taskById(b.dataset.madopt)))));
   $$('[data-mshop]').forEach((b) => b.addEventListener('click', lockedClick(async () => { try {
     await api('POST', `parts/${b.dataset.mshop}/shop`);
     toast('Auf den Einkaufszettel gesetzt');
@@ -425,6 +446,14 @@ function maintenanceWire(cur) {
     } catch (e) { fail(e); }
   })));
 }
+/** Takes the maker's intervals into a task; its counter reading stays. @param {WsMaintTask} t @returns {Promise<void>} */
+async function maintenanceAdopt(t) {
+  try {
+    await api('PUT', `maintenance/${t.id}`, t.maker.every);
+    toast(`Übernommen: ${maintenanceEveryTxt(t.maker.every)}`);
+    renderMaintenance();
+  } catch (e) { fail(e); }
+}
 /** Small parts for the spare-part selection – once per page load @returns {Promise<void>} */
 async function maintenanceLoadParts() {
   if (!feat('spare_parts') || maintenancePartsCache) return;
@@ -435,7 +464,7 @@ async function maintenanceLoadParts() {
 function maintenanceDoneDialog(t) {
   formOpenModal({
     title: `Erledigt: ${t.title}`,
-    body: `<div class="form-grid"><label class="field">Datum<input type="date" name="date" value="${today()}"${dateAttrs()}></label>
+    body: `<div class="form-grid"><label class="field">Datum<input type="date" name="date" value="${t.today}"${dateAttrs(t.today)}></label>
         <label class="field">Kosten (€, optional)<input type="text" inputmode="decimal" name="cost" placeholder="z. B. 12,90"></label>
         <label class="field full">Notiz<input type="text" name="note" placeholder="z. B. Super Lube, neue Düse 0,4"></label>
         ${feat('spare_parts') && t.part ? `<label class="check full"><input type="checkbox" name="use_part" checked> ${fmtNum(t.part_qty || 1, 0)} ${esc(t.part.unit)} „${esc(
@@ -466,7 +495,9 @@ function maintenanceDoneDialog(t) {
 async function maintenancePartOff(t, now) {
   const part = now.part, qty = now.part_qty || 1;
   if (!part) { toast('Eingetragen, aber nichts abgebucht: Das Ersatzteil gibt es nicht mehr'); return false; }
-  try { await api('POST', `parts/${part.id}/move`, { delta: -qty, reason: `maintenance: ${t.title}` }); } catch (e) { fail(e); return false; }
+  const take = Math.min(qty, Math.max(0, part.stock)); // the server refuses to take more than is there
+  try { if (take) await api('POST', `parts/${part.id}/move`, { delta: -take, reason: `maintenance: ${t.title}` }); } catch (e) { fail(e); return false; }
+  if (take < qty) { toast(`Eingetragen. Von „${part.name}“ waren nur ${fmtNum(take, 2)} ${part.unit} da, mehr ist nicht abgebucht`); return false; }
   if (part.id === t.part?.id && qty === (t.part_qty || 1)) return true;
   toast(`Eingetragen. Das Ersatzteil hat sich geändert: ${fmtNum(qty, 0)} ${part.unit} „${part.name}“ abgebucht`);
   return false;

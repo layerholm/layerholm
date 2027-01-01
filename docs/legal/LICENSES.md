@@ -1,8 +1,10 @@
 # Lizenz-Inventar: Fremdbibliotheken und mitgelieferte Programme
 
-Was hier steht: die Liste aller fremden Bibliotheken und Programme, die Layerholm einbettet, mitliefert oder bei der Installation nachlädt. Was woanders steht: Marken und Datenquellen in [THIRD-PARTY.md](THIRD-PARTY.md), die eigene Lizenz in [LICENSE](../../LICENSE).
+Was hier steht: die Liste aller fremden Bibliotheken und Programme, die Layerholm einbettet, mitliefert oder bei der Installation nachlädt. Was woanders steht: Marken und Datenquellen in [THIRD-PARTY.md](THIRD-PARTY.md), die eigene Lizenz in [LICENSE](../../LICENSE) und [NOTICE](../../NOTICE).
 
-Stand: 23.12.2026. Die eigene Lizenz von Layerholm ist MIT.
+Stand: 30.12.2026. Die eigene Lizenz von Layerholm ist AGPL-3.0-only mit Zusatzbedingungen nach § 7 (`NOTICE`). Fassungen bis einschließlich v2026.12.29 sind unter MIT erschienen und bleiben es.
+
+**Verträglichkeit:** Apache-2.0 (jsQR, OpenSSL in Node.js) und MIT (Node.js, WinSW, SpoolmanDB) lassen sich mit der AGPL-3.0 verbinden. Die GPL-Pakete im Docker-Abbild sind eigene Programme neben Layerholm und behalten ihre Lizenz. Das ist eine Einschätzung der Autoren, keine Rechtsberatung.
 
 Wie die Liste entstanden ist: `package.json` hat **keine** Abhängigkeiten (kein `npm install`, kein `node_modules`).
 Gesucht wurde im Repository nach Lizenz- und Urheberhinweisen, eingebetteten Bibliotheken (`public/vendor`), Python-Importen
@@ -66,14 +68,14 @@ Stand 23.12.2026: Die Punkte 1 bis 5 sind entschieden oder erledigt. Offen ist d
 
 1. **Lizenzliste der Pakete:** erledigt. Das Abbild trägt die Lizenzliste (`THIRD-PARTY-IMAGE.md`), die Tabelle oben bleibt eine Übersicht „nicht geprüft“ und ersetzt sie nicht. Das Basisabbild `node:24-alpine` (Node.js, npm, Yarn) steht in dieser Datei in einem eigenen Abschnitt.
 2. **Quellcode-Angebot** für die GPL-Teile (`samba-client`, `clamav`, `ffmpeg`, `wget`, BusyBox): erledigt. Verweis auf `aports` mit der genauen Fassung und schriftliches Angebot stehen im Abbild und in `THIRD-PARTY.md`. Offen: derselbe Text in der Beschreibung des Pakets auf ghcr.io (von Hand, nach dem ersten Push).
-3. **Lizenztexte ins Abbild legen:** erledigt für `LICENSE`, `THIRD-PARTY.md` und `THIRD-PARTY-IMAGE.md`. `LICENSES.md` selbst liegt nicht im Abbild; die Datei im Abbild verweist darauf. Die Volltexte von GPL 2.0, GPL 3.0, LGPL 2.1 und LGPL 3.0 liegen im Abbild unter `/usr/share/doc/layerholm/licenses/` (Quelle im Projekt: `layerholm/licenses/`).
-4. **Label:** erledigt. `org.opencontainers.image.licenses` steht in Dockerfile und Workflow auf `MIT AND LicenseRef-THIRD-PARTY-IMAGE.md` (gültiger SPDX-Ausdruck): MIT für Layerholm, der Verweis für die Pakete im Abbild. Eine Aufzählung aller Paketlizenzen steht nicht im Label, weil sie erst beim Bau feststeht.
+3. **Lizenztexte ins Abbild legen:** erledigt für `LICENSE`, `NOTICE`, `THIRD-PARTY.md` und `THIRD-PARTY-IMAGE.md`. `LICENSES.md` selbst liegt nicht im Abbild; die Datei im Abbild verweist darauf. Die Volltexte von GPL 2.0, GPL 3.0, LGPL 2.1 und LGPL 3.0 liegen im Abbild unter `/usr/share/doc/layerholm/licenses/` (Quelle im Projekt: `layerholm/licenses/`).
+4. **Label:** erledigt. `org.opencontainers.image.licenses` steht in Dockerfile und Workflow auf `AGPL-3.0-only AND LicenseRef-THIRD-PARTY-IMAGE.md` (gültiger SPDX-Ausdruck): AGPL-3.0 für Layerholm, der Verweis für die Pakete im Abbild. Eine Aufzählung aller Paketlizenzen steht nicht im Label, weil sie erst beim Bau feststeht.
 5. **Verteilen:** Entscheidung des Inhabers vom 23.12.2026: Das Abbild mit den GPL-Paketen erscheint zur Beta und wird mit Lizenzliste und Quellcode-Angebot verteilt. Eine Rechtsberatung hat nicht stattgefunden. Die Dateien im Abbild sind eine Auskunft, keine Rechtsberatung.
 6. README und Handbuch nennen das Abbild als fertigen Weg. Fällt die Veröffentlichung doch weg, müssen auch Workflow und Verweise weg.
 
 ### Waage (ESPHome)
 
-Die Firmware der Waage (`scale/`) baust du selbst mit ESPHome. Layerholm liefert sie nicht als fertige Datei aus. ESPHome (Python-Teil MIT, C++-Laufzeit der Firmware GPL-3.0, nicht geprüft) und das Image `ghcr.io/esphome/esphome` (`scale/BUILD.md`) gehören nicht zu Layerholm. Gibst du eine selbst gebaute Firmware weiter, gelten die Pflichten aus der GPL-3.0 für ihre ESPHome-Teile (Quellcode anbieten). Im Label des Abbilds steht `MIT` nur für den Layerholm-Code (Punkt 4 oben).
+Die Firmware der Waage (`scale/`) baust du selbst mit ESPHome. Layerholm liefert sie nicht als fertige Datei aus. ESPHome (Python-Teil MIT, C++-Laufzeit der Firmware GPL-3.0, nicht geprüft) und das Image `ghcr.io/esphome/esphome` (`scale/BUILD.md`) gehören nicht zu Layerholm. Gibst du eine selbst gebaute Firmware weiter, gelten die Pflichten aus der GPL-3.0 für ihre ESPHome-Teile (Quellcode anbieten). Im Label des Abbilds steht `AGPL-3.0-only` nur für den Layerholm-Code (Punkt 4 oben).
 
 ## 4. Nur für die Entwicklung (nicht im Paket, nicht im Repository)
 

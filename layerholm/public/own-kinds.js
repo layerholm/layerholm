@@ -56,11 +56,14 @@ async function ownKindsOpen(id) {
   $('#own-kind-error').textContent = '';
   $('#own-kind-count').textContent = '';
   input.focus();
-  if (kind) $('#own-kind-count').textContent = ownKindsUseText(id, await api('GET', 'spools'));
+  if (!kind) return;
+  const text = ownKindsUseText(id, await api('GET', 'spools'));
+  const count = $('#own-kind-count'); if (count) count.textContent = text; // the window may be closed by now
 }
 /** After a change on the server: list, ticks and row. @param {number} [tick] @returns {Promise<void>} */
 async function ownKindsReload(tick) {
   state.ownKinds = await api('GET', 'own_kinds');
+  if (!$('#own-kind-box')) return; // the window was closed meanwhile
   ownKindsRedraw(tick);
   $('#own-kind-row').hidden = true;
 }
@@ -71,7 +74,10 @@ async function ownKindsSave() {
     const saved = id ? await api('PUT', `own_kinds/${id}`, { name }) : await api('POST', 'own_kinds', { name });
     await ownKindsReload(id ? 0 : saved.id);
     toast(id ? 'Umbenannt' : `Art „${saved.name}“ angelegt. Speichere den Lagerort, damit der Haken bleibt`);
-  } catch (e) { $('#own-kind-error').textContent = /** @type {Error} */ (e).message; }
+  } catch (e) {
+    const out = $('#own-kind-error');
+    if (out) out.textContent = /** @type {Error} */ (e).message; else fail(e);
+  }
 }
 /** Delete after asking, with the places and spools it is on. @returns {Promise<void>} */
 async function ownKindsDelete() {

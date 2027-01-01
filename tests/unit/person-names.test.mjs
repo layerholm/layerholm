@@ -52,16 +52,23 @@ const trashRows = (db, id) => JSON.parse(String(db.prepare('SELECT data FROM tra
 /** Values of a column. @param {DatabaseSync} db @param {string} table @param {string} column @returns {unknown[]} */
 const values = (db, table, column) => db.prepare(`SELECT "${column}" AS v FROM ${table} WHERE "${column}" IS NOT NULL ORDER BY rowid`).all().map((r) => r.v);
 
-test('deleting an account replaces its name in every column, live and in the trash; another name, receipts and log stay', async () => {
-  const db = database(), name = 'Konrad Ebereschke', other = `${name} Junior`;
-  const auth = createAuth({ db, HttpError, send: NOTHING, readBody: async () => ({}) });
+/** Name of the account that is deleted. */
+const KONRAD = 'Konrad Ebereschke';
+/** Database with this account beside an admin, and the deletion of the account. @param {string} name @returns {{ db: DatabaseSync, remove: () => Promise<any> }} */
+function withAccount(name) {
+  const db = database(), auth = createAuth({ db, HttpError, send: NOTHING, readBody: async () => ({}) });
   const id = insert(db, 'users', { name, pass: 'x', role: 'workshop' });
   insert(db, 'users', { name: 'boss', pass: 'x', role: 'admin' });
+  return { db, remove: async () => auth.handle({ method: 'DELETE', headers: {} }, {}, ['users', String(id)], { id: 999, role: 'admin' }) };
+}
+
+test('deleting an account replaces its name in every column, live and in the trash; another name, receipts and log stay', async () => {
+  const other = `${KONRAD} Junior`, name = KONRAD, { db, remove } = withAccount(name);
   const entries = [...ACCOUNT_NAME_COLUMNS, ...ACCOUNT_NAME_KEPT].map(([table, column], i) => {
     for (const [n, value] of [name, other].entries()) insert(db, table, { [column]: value, ...(table === 'gateway_reset_links' ? { user_id: 100 * (i + 1) + n } : {}) });
     return { table, column, trash: trashed(db, { [table]: [{ id: 1, [column]: name }, { id: 2, [column]: other }] }) };
   });
-  await auth.handle({ method: 'DELETE', headers: {} }, {}, ['users', String(id)], { id: 999, role: 'admin' });
+  await remove();
   for (const { table, column, trash } of entries) {
     const kept = ACCOUNT_NAME_KEPT.some(([t, c]) => t === table && c === column), now = kept ? name : DELETED_ACCOUNT;
     assert.deepEqual(values(db, table, column), [now, other], `${table}.${column}`);
@@ -117,4 +124,18 @@ test('anonymizing a customer: every column of the list and the booking notes are
   const made = projectWith(db, 'customer', { customer_id: customer });
   customerAnonymizeDb(/** @type {any} */ (db), (/** @type {Function} */ fn) => fn(), db.prepare('SELECT * FROM customers WHERE id = ?').get(customer));
   gone(db, 'customer', made);
+});
+
+test('deleting an account also takes its name out of the wish texts per piece, in the queue and in the trash', async () => {
+  const name = 'Kim', other = 'Kimberly', { db, remove } = withAccount(name);
+  const pieces = JSON.stringify([{ t: 'Mia', done_at: '2027-01-02', done_by: name }, { t: name, done_at: null, done_by: null },
+    { t: 'Ole', done_at: '2027-01-02', done_by: other }]);
+  insert(db, 'planned_prints', { piece_texts: pieces });
+  const trash = trashed(db, { planned_prints: [{ id: 1, piece_texts: pieces }] });
+  await remove();
+  for (const stored of [values(db, 'planned_prints', 'piece_texts')[0], trashRows(db, trash).planned_prints[0].piece_texts]) {
+    const now = JSON.parse(String(stored));
+    assert.deepEqual(now.map((/** @type {any} */ p) => p.done_by), [DELETED_ACCOUNT, null, other]);
+    assert.deepEqual(now.map((/** @type {any} */ p) => p.t), ['Mia', name, 'Ole'], 'the text itself stays');
+  }
 });

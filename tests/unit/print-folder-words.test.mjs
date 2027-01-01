@@ -51,6 +51,8 @@ test('a job can always be recorded: without a file, and with a file whose plate 
   /** Card of a job. @param {object} job @returns {string} */
   const card = (job) => run(`printerJobCardHtml(${JSON.stringify({ ...JOB, ...job })})`);
   assert.match(card({}), /data-jmanual="7">Ohne Datei erfassen</);
+  assert.match(card({ can_fetch: true }), /data-jfetch="7">↻ Datei holen</);
+  assert.doesNotMatch(card({ can_fetch: false }), /data-jfetch/);
   assert.match(card({ file_name: 'a.gcode.3mf' }), /data-jmanual="7">Von Hand erfassen</);
   assert.match(card({ file_name: 'a.gcode.3mf', plate: 3, plates: [PLATE] }), /data-jmanual="7">Von Hand erfassen</);
   const usable = card({ file_name: 'a.gcode.3mf', plate: 1, plates: [PLATE] });

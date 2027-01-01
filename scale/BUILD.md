@@ -102,11 +102,29 @@ Im Ordner `images/`:
 
 ## Firmware und App
 
-1. ESPHome installieren (2025.5 oder neuer) und den Ordner `firmware/` öffnen.
+1. ESPHome installieren (2026.11.3 oder neuer, ältere Fassungen haben Sicherheitslücken in der Einrichtungsseite) und den Ordner `firmware/` öffnen.
 2. In Layerholm unter *Einstellungen › Funktionen* die Waage einschalten.
 3. `secrets.example.yaml` als `secrets.yaml` kopieren und ausfüllen. Den Geräteschlüssel aus *Einstellungen › Waage* trägst du dort ein. Bei `app_url` steht die Adresse deiner App plus `/api/scale`. Die Datei bleibt bei dir und kommt nicht ins Git.
 4. Die Waage einmal per USB flashen: `esphome run layerholm-scale.yaml`. Spätere Updates gehen per WLAN.
 5. Kalibrieren: Am Gerät unter „Kalibrieren“ ein bekanntes Gewicht auflegen.
+
+### WLAN einrichten und wechseln
+
+Die Waage bekommt dein WLAN beim Flashen aus `secrets.yaml`. Findet sie es nicht, öffnet sie nach etwa zwei Minuten ihr eigenes WLAN „Waage-Einrichtung“. Dort trägst du ein neues WLAN ein. Die App hat dafür unter *Waage selbst bauen* eine Karte mit Schritten und QR-Code.
+
+Neuer Router oder neues Passwort (heißen Netz und Passwort wie vorher, ist nichts zu tun):
+
+1. Waage einschalten und etwa zwei Minuten warten.
+2. Handy mit „Waage-Einrichtung“ verbinden. Das Passwort ist `fallback_ap_password` aus `secrets.yaml`.
+3. Die Einrichtungsseite öffnet sich. Sonst im Browser `http://192.168.4.1/` öffnen und notfalls die mobilen Daten kurz ausschalten.
+4. WLAN wählen (nur 2,4 GHz), Passwort eintragen, speichern.
+5. Das neue WLAN auch in `secrets.yaml` eintragen. Sonst nimmt die Waage nach dem nächsten Firmware-Update wieder das alte.
+
+Hat die App eine neue Adresse bekommen, ändere `app_url` in `secrets.yaml` und flashe die Waage neu.
+
+Die Einrichtungsseite nimmt auch eine neue Firmware an, ohne das Update-Passwort zu fragen. Wer das Passwort des Waagen-WLANs kennt, kann also die Waage übernehmen und dein gespeichertes WLAN auslesen. Nimm ein langes eigenes Passwort, nie das Beispielwort aus der Vorlage.
+
+Ungeprüft: Diesen Weg hat noch niemand an einer echten Waage erprobt.
 
 ### Secrets-Schlüssel
 

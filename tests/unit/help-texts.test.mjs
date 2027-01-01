@@ -220,7 +220,7 @@ test('Hinweis: http im Heimnetz (IP oder Name) zeigt ihn, localhost und HTTPS ni
 
 /** Sign-in or setup form as the page renders it under this address. @param {string} protocol @param {boolean} setup @returns {string} */
 function form(protocol, setup) {
-  const page = loadScripts(['auth-ui.js'], { location: { protocol, hostname: '192.168.1.40' } });
+  const page = loadScripts(['auth-ui.js'], { location: { protocol, hostname: '192.168.1.40' }, sourceFootHtml: () => '' });
   return page.authLoginFormHtml(setup);
 }
 
@@ -267,4 +267,19 @@ test('"Zur Seite" and the page tiles of the search never lead back to the help i
   assert.deepEqual(goes.filter(([, go]) => /^#(help|more)(\?|$)/.test(go || '')).map(([title]) => title), []);
   // source guard: the page list of the search needs the whole browser to run; help-links-edge-test.mjs clicks its results
   assert.match(read('public/help.js'), /p\[0\] !== '#help'/);
+});
+
+test('the search for „nicht mehr bestellen“ leads with the answer about varieties, not about customer orders', () => {
+  const page = loadScripts(['search-words.js', 'terms.js', 'help-data.js', 'help-faq-1.js', 'help-faq-2.js', 'help.js'], {
+    MORE_GROUPS: [], MORE_PDFS: [], ROUTES: {}, document: { getElementById: () => null }, terms: (t) => t, termsTab: () => 'AMS', termsName: () => 'AMS',
+    feat: () => true, routeOff: () => false, esc: (t) => t,
+  });
+  assert.equal(vm.runInContext("helpSearch('nicht mehr bestellen').faq[0].q", page), 'Sorte nicht mehr bestellen: wie geht das?');
+});
+
+test('no help text shows a piece of program code (a string joined inside a template literal)', () => {
+  const code = /['"`]\s*\+\s*['"`]|\$\{|\bundefined\b|\[object /;
+  const help = loadHelp(FILES), shown = help.faq.flat().concat(help.topics.flatMap((t) => Object.values(t))).filter((text) => typeof text === 'string');
+  assert.ok(shown.length > 100, `${shown.length} texts read`);
+  assert.deepEqual(shown.filter((text) => code.test(text)).map((text) => text.slice(0, 80)), []);
 });

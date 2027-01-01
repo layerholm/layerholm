@@ -56,8 +56,10 @@ export const pluralSource = () => `${lineFrom(source('basics.js'), 'const plural
 export const lockSource = () => /^function focusReturn[\s\S]*?^const lockedSubmit[\s\S]*?^};\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
 /** textCut() of public/basics.js, for a vm context that runs other page scripts. @returns {string} */
 export const textCutSource = () => /^let textCutCharacters[\s\S]*?^function textCut[\s\S]*?^}\r?\n/m.exec(source('basics.js'))?.[0] ?? '';
-/** guestPlural() and guestEl() of the guest pages (guest-head.js is loaded before every other script there). @returns {string} */
+/** guestPlural(), guestEl() and guestFactorKey() of the guest pages (guest-head.js is loaded before every other script there). @returns {string} */
 export const guestHeadSource = () => {
   const head = source('../gateway/public/guest-head.js');
-  return `${lineFrom(head, 'const guestPlural =')}\n${/^function guestEl\([\s\S]*?^}\r?\n/m.exec(head)?.[0] ?? ''}`;
+  /** A whole function of guest-head.js. @param {string} name @returns {string} */
+  const whole = (name) => new RegExp(`^function ${name}\\([\\s\\S]*?^}\\r?\\n`, 'm').exec(head)?.[0] ?? '';
+  return `${lineFrom(head, 'const guestPlural =')}\n${lineFrom(head, 'const GUEST_SAVE_NOTE =')}\n${whole('guestEl')}${whole('guestFactorKey')}`;
 };

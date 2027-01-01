@@ -2,6 +2,7 @@
 // stock and price alerts, daily reminders and the routes /api/notify/….
 // A module of its own to keep the core lean; lib/core/extra-modules.js (createMessages) creates and wires it.
 import { varietyGroupKey } from '../inventory/varieties.js';
+import { isStopped, stoppedVarieties } from '../inventory/order-stopped.js';
 import { sendMail, EMAIL_RE } from './mail.js';
 import { errorText, hourInTimeZone, TZ, lowLimit, plural, hasLogin, LOGIN_TEXT, brokenAddress, germanDay, schemeMissing, schemeMissingText, formatEuro } from '../util/util.js';
 import { readQuantity } from '../core/input-values.js';
@@ -10,13 +11,15 @@ import { isOn } from '../core/features.js';
 import { settingInstruction, settingDelete } from '../core/setting-save.js';
 import { MS_PER_DAY } from '../util/time-units.js';
 import { multicolorNameNow, multicolorText } from '../core/terms.js';
-import { notifyKeysWord, notifyTypeWord, withoutButtonWording } from './notify-words.js';
+import { withoutButtonWording } from './notify-words.js';
 import { SAFETY_KIND, asSafety, configFor, storedWays, safetyReach } from './notify-safety.js';
 import { enqueueMessage, enqueueOwn, dropTwin, waitingMessages, dropWaiting, keepOwed, settleWaiting, dropKeyed, stillQueued,
   QUEUE_MAX_DAYS, QUEUE_MAX_DAYS_URGENT, DAY_MS } from './notify-queue.js';
+import { sampleIds } from '../db/sample-marks.js';
 import { paceOf, paceDue, paceFailed, paceReset, paceHeld, isDue, nextTry, droppedAdd, droppedClear, droppedText, CONTENT_TRIES } from './retry-pace.js';
 import { allOrNothing } from '../db/all-or-nothing.js';
 import { placeWithPrinter } from '../db/slot-place.js';
+import { plainMessage } from '../util/plain-error.js';
 
 /** Message types (each can be switched off individually) with labels for the settings */
 const NOTIFY_TYPES = {
@@ -42,6 +45,7 @@ const NOTIFY_TYPES = {
   backup: 'Sicherung: fehlgeschlagen, beschädigt, wieder in Ordnung oder Verschlüsselung geändert',
   wish: 'Druckwünsche: neu, geändert, Nachricht oder Abholtermin',
   pickup: 'Fertiges liegt noch da (Funktion „An Abholung erinnern“)',
+  offer: 'Angebot über den Link angenommen oder abgelehnt (Funktion „Angebot per Link annehmen“)',
   guest_deleted: 'Gäste: Konto gelöscht oder alte App-Gäste entfernt',
   gateway: 'Gast-Zugang seit über 10 Minuten nicht erreichbar (und wieder erreichbar)',
   gateway_security: 'Gast-Zugang: Sicherheit (Anmeldeversuche, Virenfund, viele Abrufe, Programmdateien geändert; auch in der Ruhezeit)',
@@ -375,8 +379,8 @@ function createReportSettings({ db, HttpError, getSettings, featOn, publicNotify
   function collectWrites(body, host, set) {
     saveChannelSettings(body, set);
     if (body.types && typeof body.types === 'object') {
-      // a script may still send the old words as keys; kinds that were not sent stay as they are
-      const types = { ...(/** @type {any} */ (getSettings())).notify_types, ...notifyKeysWord(body.types) };
+      // kinds that were not sent stay as they are
+      const types = { ...(/** @type {any} */ (getSettings())).notify_types, ...body.types };
       set('notify_types', Object.fromEntries(Object.keys(NOTIFY_TYPES).map((k) => [k, k === SAFETY_KIND || types[k] !== false])));
     }
     if ('low_g' in body) {
@@ -429,7 +433,8 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
       if (remaining > limit * LOW_CLEAR_FACTOR) clearNotify(`low:${spool.id}`);
       if (remaining > limit) continue;
       const spare = spools.filter((x) => x.id !== spool.id && !x.ams_unit_id && inStock(x) && sortKeyOf(x) === sortKeyOf(spool)).length;
-      const none = `Keine weitere Rolle im Lager.${featOn('shopping') ? ' Du kannst sie auf den Einkaufszettel setzen.' : ''}`;
+      const rebuy = featOn('shopping') && !isStopped(stoppedVarieties(db), spool);
+      const none = `Keine weitere Rolle im Lager.${rebuy ? ' Du kannst sie auf den Einkaufszettel setzen.' : ''}`;
       const spareText = spare ? `Im Lager: ${spare} ${spare === 1 ? 'Rolle' : 'Rollen'}.` : none;
       const unit = placeWithPrinter(db, spool.ams_unit_id, units.get(spool.ams_unit_id) || multicolorNameNow());
       await notify('low', `low:${spool.id}`, {
@@ -444,10 +449,11 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
    * @returns {Promise<void>}
    */
   async function checkMinStock(spools) {
+    const stopped = stoppedVarieties(db);
     for (const sort of db.prepare('SELECT * FROM sorts WHERE min_stock IS NOT NULL AND min_stock > 0').all()) {
       const key = sortKeyOf(sort);
       const available = spools.filter((x) => inStock(x) && sortKeyOf(x) === key).length;
-      if (available >= sort.min_stock) { clearNotify(`stock:${key}`); continue; }
+      if (available >= sort.min_stock || Object.hasOwn(stopped, key)) { clearNotify(`stock:${key}`); continue; }
       await notify('stock', `stock:${key}`, {
         title: '📦 Mindestbestand unterschritten', hash: featOn('shopping') ? '#purchase' : '#stock',
         text: `${[sort.manufacturer, sort.material, sort.color].filter(Boolean).join(' ')}: noch ${available} von mindestens ${sort.min_stock}.`,
@@ -457,7 +463,8 @@ function createStockHints({ db, today, effRemaining, spoolLabel, listShopping, n
   /** Check stock alerts (almost empty spools, minimum stock). @returns {Promise<void>} */
   async function checkStockAlerts() {
     const config = notifyConfig(); // no look at the channel: notify() also serves the webhooks
-    const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty'").all();
+    const samples = sampleIds(db, 'spools'); // invented rolls raise no message
+    const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty'").all().filter((s) => !samples.has(s.id));
     await checkLowSpools(config, spools);
     await checkMinStock(spools);
   }
@@ -517,7 +524,7 @@ function createReminders({ db, featOn, notify }) {
   function remindDunning(dunning) {
     if (!featOn('dunning') || !featOn('invoicing')) return;
     try {
-      for (const x of dunning.dueReminders()) {
+      for (const x of dunning.dueReminders().filter((/** @type {any} */ d) => !d.sample)) { // a sample invoice is shown, never reported
         notify('dunning', `dun:${x.id}:${x.next_level}`, { title: `🧾 ${x.next_title} für Rechnung ${x.no}?`, hash: '#dunnings',
           text: `${daysText(x.days_overdue)} überfällig · offen ${formatEuro(x.total_due)}${x.fees_open ? ' mit Mahngebühr' : ''}. An wen, steht in der App` }); // no names (K5-10)
       }
@@ -562,11 +569,13 @@ function createReminders({ db, featOn, notify }) {
   function remindDueDates(assist, day) {
     if (!featOn('delivery_date')) return;
     const projects = db.prepare("SELECT id, name, due_date FROM projects WHERE closed = 0 AND COALESCE(due_date, '') <> ''").all();
-    for (const project of projects) remindDueProject(assist, project, day);
+    const samples = sampleIds(db, 'projects');
+    for (const project of projects.filter((p) => !samples.has(Number(p.id)))) remindDueProject(assist, project, day);
   }
   /** Report finished things that lie around, once each and again only after „Später erinnern“; no names. @param {() => any[]} pickupDue @returns {void} */
   function remindPickup(pickupDue) {
-    for (const x of pickupDue()) {
+    const samples = { wish: sampleIds(db, 'wishes'), project: sampleIds(db, 'projects') };
+    for (const x of pickupDue().filter((d) => !samples[d.kind === 'wish' ? 'wish' : 'project'].has(Number(d.id)))) {
       notify('pickup', `pickup:${x.key}:${x.later || ''}`, { title: '📦 Noch nicht abgeholt', hash: x.kind === 'wish' ? '#wishes' : '#projects',
         text: `${x.kind === 'wish' ? 'Ein Druckwunsch' : 'Ein Projekt'} ist seit ${x.waited} ${plural(x.waited, 'Tag', 'Tagen')} fertig und noch da. `
           + 'Welcher, steht in der App.' });
@@ -922,7 +931,7 @@ export function createNotifications({ db, HttpError, today, getRow, readBody, re
    * @returns {Promise<boolean>} sent or collected
    */
   async function notify(type, key, given) {
-    const msg = type === SAFETY_KIND ? asSafety(given) : given;
+    const msg = plainMessage(type === SAFETY_KIND ? asSafety(given) : given);
     // record everything concerning a print on the job too – regardless of whether anything is reported
     try { eventFromNotify(type, key, msg); } catch (e) { console.error('Druck-Ereignis:', errorText(e)); }
     // Webhooks (feature "api_keys"): independent of Telegram/ntfy and their quiet hours
@@ -1032,7 +1041,7 @@ export function createNotifications({ db, HttpError, today, getRow, readBody, re
     } else if (method === 'DELETE') settingDelete(db, 'tg_group', 'tg_group_name', 'tg_group_pending');
     else if (method === 'PUT') {
       const body = /** @type {any} */ (await readBody(req));
-      setSettingValue('tg_group_types', (Array.isArray(body.types) ? body.types.map(notifyTypeWord) : []).filter((k) => Object.hasOwn(NOTIFY_TYPES, k)));
+      setSettingValue('tg_group_types', (Array.isArray(body.types) ? body.types : []).filter((k) => Object.hasOwn(NOTIFY_TYPES, k)));
     }
     return notifyConfigFor(req);
   }

@@ -1,8 +1,9 @@
 // Core › stock care: drying log, empty spool stock including routes /api/emptyspools/…, empty spool weight per manufacturer.
 // Core parts createDryingAndEmptySpools, createEmptySpoolsWeight, createEmptySpoolsRoutes (lib/core/core.js).
 // Variety profile: lib/inventory/variety-profile.js · stocktaking: lib/inventory/stocktaking.js.
-import { acceptValue } from '../core/legacy-values.js';
-import { nameKey } from '../util/name-key.js';
+import { TARE_DEFAULTS } from '../db/schema.js';
+import { makerKey } from './color-tables.js';
+import { spelledPlaces } from '../db/place-spelling.js';
 import { DEFAULT_SPOOL_G, round2, errorText, isSampleSize, SAMPLE_MAX_G, dayOrToday } from '../util/util.js';
 import { checkPastDates } from '../db/expense-dates.js';
 import { readQuantity, strictNumber } from '../core/input-values.js';
@@ -43,7 +44,6 @@ import { cutText } from '../../shared/cut-text.js';
  * @property {() => string} today
  * @property {(work: () => any) => any} transaction
  * @property {new (status: number, message: string) => Error} HttpError
- * @property {(s: DbRow) => DbRow|undefined} reelFor reusable variety for a refill
  */
 
 /**
@@ -60,14 +60,29 @@ function reelBook({ db, today }, emptyId, delta, { reason, spoolId }) {
 }
 
 /**
- * The spool a sample was wound on goes back into the stock (used up, taken off, deleted).
+ * The reusable spool a refill goes on: same maker (spelling aside, "BambuLab" = "Bambu Lab") and size, the variety with the most in stock.
+ * @param {import('../core/types.js').Db} db
+ * @param {DbRow} s roll
+ * @returns {DbRow|undefined} row from empty_spools
+ */
+export function reelFor(db, s) {
+  const maker = makerKey(s.manufacturer);
+  return db.prepare('SELECT * FROM empty_spools WHERE size_g = ? AND reusable = 1 ORDER BY count DESC, id').all(s.weight_g || DEFAULT_SPOOL_G)
+    .find((e) => makerKey(e.manufacturer) === maker);
+}
+
+/**
+ * The spool a sample or refill was on goes back into the stock (used up, taken off, deleted).
  * @param {ReelDeps} x
  * @param {DbRow} s roll (on_reel is set to 0 in the object too)
+ * @param {string} [reason] for the log
  * @returns {void}
  */
-function sampleReelBack(x, s) {
-  if (!s.on_reel || !s.reel_id) return;
-  if (x.getRow('empty_spools', s.reel_id)) reelBook(x, s.reel_id, 1, { reason: 'sample_freed', spoolId: s.id });
+function sampleReelBack(x, s, reason) {
+  const reel = s.reel_id || (s.refill ? reelFor(x.db, s)?.id : 0); // refills loaded before 31.12.2026 do not say which spool they are on
+  if (!s.on_reel || !reel) return;
+  const why = reason || (s.refill ? 'refill_used_up' : isSampleSize(s.weight_g) ? 'sample_freed' : 'refill_removed');
+  if (x.getRow('empty_spools', reel)) reelBook(x, reel, 1, { reason: why, spoolId: s.id });
   x.db.prepare('UPDATE spools SET on_reel = 0 WHERE id = ?').run(s.id);
   s.on_reel = 0;
 }
@@ -79,28 +94,50 @@ function syncSampleReels(x) {
   for (const s of x.db.prepare("SELECT * FROM spools WHERE reel_id > 0 AND on_reel = 0 AND status <> 'empty'").all()) {
     const e = x.getRow('empty_spools', s.reel_id);
     if (!e || e.count < 1) continue; // taken by someone else in the meantime: the list shows the true count
-    reelBook(x, e.id, -1, { reason: 'sample_wound', spoolId: s.id });
+    reelBook(x, e.id, -1, { reason: s.refill ? 'refill_loaded' : 'sample_wound', spoolId: s.id });
     x.db.prepare('UPDATE spools SET on_reel = 1 WHERE id = ?').run(s.id);
   }
   for (const s of x.db.prepare("SELECT * FROM spools WHERE reel_id > 0 AND on_reel = 1 AND status = 'empty'").all()) sampleReelBack(x, s);
 }
 
-// Refills: an opened refill occupies a free reusable spool (−1, on_reel = 1), a used-up one frees it again (+1, on_reel = 0).
-// Samples are left out, the user chooses their spool (syncSampleReels).
+// Refills: an opened refill occupies a free reusable spool (−1, on_reel = 1) and takes over its empty weight; reel_id says which one, the
+// user may choose another. From then on it is matched like a sample (syncSampleReels): used up, the same spool comes back.
 /** Match reusable spools with the refill spools. @param {ReelDeps} x @returns {void} */
 function syncRefills(x) {
   const free = x.db.prepare("SELECT * FROM spools WHERE refill = 1 AND on_reel = 0 AND status = 'opened' AND reel_id IS NULL AND COALESCE(weight_g, ?) > ?");
   for (const s of free.all(DEFAULT_SPOOL_G, SAMPLE_MAX_G)) {
-    const e = x.reelFor(s);
+    const e = reelFor(x.db, s);
     if (!e || e.count < 1) continue; // no free spool entered – hint in the empty spool list
     reelBook(x, e.id, -1, { reason: 'refill_loaded', spoolId: s.id });
-    x.db.prepare('UPDATE spools SET on_reel = 1 WHERE id = ?').run(s.id);
+    x.db.prepare('UPDATE spools SET on_reel = 1, reel_id = ?, tare_g = COALESCE(tare_g, ?) WHERE id = ?').run(e.id, e.tare_g ?? null, s.id);
   }
-  for (const s of x.db.prepare("SELECT * FROM spools WHERE refill = 1 AND on_reel = 1 AND status = 'empty' AND reel_id IS NULL").all()) {
-    const e = x.reelFor(s);
-    x.db.prepare('UPDATE spools SET on_reel = 0 WHERE id = ?').run(s.id);
-    if (e) reelBook(x, e.id, 1, { reason: 'refill_used_up', spoolId: s.id });
-  }
+  for (const s of x.db.prepare("SELECT * FROM spools WHERE refill = 1 AND on_reel = 1 AND status = 'empty' AND reel_id IS NULL").all()) sampleReelBack(x, s);
+}
+
+/**
+ * A new empty weight of a variety also counts for the rolls on it, unless they have one of their own.
+ * @param {import('../core/types.js').Db} db
+ * @param {DbRow} old variety before the change
+ * @param {number|null} tare
+ */
+function reelWeightChanged(db, old, tare) {
+  if (tare === null || tare === old.tare_g) return;
+  db.prepare('UPDATE spools SET tare_g = ? WHERE reel_id = ? AND on_reel = 1 AND (tare_g IS NULL OR tare_g = ?)').run(tare, old.id, old.tare_g ?? null);
+}
+
+/**
+ * The refill tick is taken away: the reusable spool it was on is free again, and its weight goes unless another one was typed.
+ * @param {ReelDeps} x
+ * @param {DbRow} existing roll before
+ * @param {Record<string, any>} rec change (is adjusted)
+ * @returns {void}
+ */
+function refillUnticked(x, existing, rec) {
+  const reel = existing.reel_id ? x.getRow('empty_spools', existing.reel_id) : existing.on_reel ? reelFor(x.db, existing) : null;
+  sampleReelBack(x, { ...existing }, 'refill_removed');
+  rec.reel_id = null;
+  const typed = 'tare_g' in rec && rec.tare_g !== existing.tare_g;
+  if (!typed && reel && existing.on_reel && existing.tare_g === reel.tare_g) rec.tare_g = null;
 }
 
 /**
@@ -112,6 +149,10 @@ function syncRefills(x) {
  * @throws {HttpError} 400 if the variety has no spool left or the empty weight is missing
  */
 function sampleReelCheck(x, existing, rec) {
+  // the refill tick goes; an API client may send the unchanged reel_id along
+  const unticked = 'refill' in rec && existing.refill && !Number(rec.refill) && (!('reel_id' in rec) || rec.reel_id === existing.reel_id);
+  if (unticked && existing.reel_id !== 0) return refillUnticked(x, existing, rec);
+  if (!('reel_id' in rec)) return;
   const wanted = Number(rec.reel_id) || 0, same = wanted === existing.reel_id && !!existing.on_reel;
   if (wanted > 0 && !same) {
     const e = mustExist(x.getRow('empty_spools', wanted), 'Leerspulen-Sorte nicht gefunden');
@@ -173,20 +214,28 @@ function createReels(x) {
   return { syncReels, reelGiveBack: (s) => sampleReelBack(x, s), checkReelChoice: (existing, rec) => sampleReelCheck(x, existing, rec) };
 }
 
+/** Heaviest empty spool in g */
+const TARE_MAX_G = 3000;
 /** Lines of an outflow of empty spools with a quantity; unreadable quantities are refused. @param {unknown} list */
 const outflowItems = (list) => (Array.isArray(list) ? list : []).map((x) => ({ id: Number(x.id), qty: strictNumber(x.qty, 'Anzahl', { min: 0, whole: true }) || 0 }))
   .filter((x) => x.id && x.qty > 0);
 
 /**
- * Size and count of an empty spool variety; an empty field keeps the stored value (new: 1000 g, none).
+ * Size, count and empty weight of an empty spool variety; an empty field keeps the stored value (new: 1000 g, none), an empty weight means unknown.
  * @param {JsonBody} body
  * @param {DbRow|null|undefined} old stored variety
- * @returns {{ size: number, count: number }}
+ * @returns {{ size: number, count: number, tare: number|null }}
  */
 function emptyNumbers(body, old) {
   const size = strictNumber(body.size_g, 'Spulengröße (g)', { min: 1 }) ?? old?.size_g ?? DEFAULT_SPOOL_G;
   const count = strictNumber(body.count, 'Anzahl', { min: 0, whole: true }) ?? old?.count ?? 0;
-  return { size: Math.round(size), count };
+  return { size: Math.round(size), count, tare: strictNumber(body.tare_g, 'Gewicht der leeren Spule (g)', { min: 1, max: TARE_MAX_G, whole: true }) };
+}
+/** Columns the empty spool tables got later. @param {import('../core/types.js').Db} db @returns {void} */
+function emptySpoolColumns(db) {
+  for (const [table, column] of [['empty_spool_log', 'amount'], ['empty_spools', 'tare_g']]) {
+    if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} REAL`);
+  }
 }
 
 /**
@@ -250,8 +299,7 @@ export function createDryingAndEmptySpools(core) {
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
   db.exec(`CREATE TABLE IF NOT EXISTS empty_spool_log (id INTEGER PRIMARY KEY AUTOINCREMENT, empty_id INTEGER NOT NULL, date TEXT NOT NULL, delta INTEGER NOT NULL,
     reason TEXT, spool_id INTEGER, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
-  try { if (!db.prepare('PRAGMA table_info(empty_spool_log)').all().some((c) =>
-    c.name === 'amount')) db.exec('ALTER TABLE empty_spool_log ADD COLUMN amount REAL'); } catch (e) { console.error('Empty spools:', errorText(e)); }
+  try { emptySpoolColumns(db); } catch (e) { console.error('Empty spools:', errorText(e)); }
   // Refill = filament without its own spool: checkbox "refill" on the spool or on the shopping list (lib/db/schema.js takes over
   // the old detection via the text on first start)
   /**
@@ -260,15 +308,7 @@ export function createDryingAndEmptySpools(core) {
    * @returns {boolean}
    */
   const isRefillRow = (s) => !!(s && s.refill);
-  // Reusable spool for a refill: same manufacturer and same size, reusable
-  /**
-   * Returns row from empty_spools.
-   * @param {DbRow} s spool
-   * @returns {DbRow|undefined} row from empty_spools
-   */
-  const reelFor = (s) => db.prepare('SELECT * FROM empty_spools WHERE namekey(manufacturer) = namekey(?) AND size_g = ? AND reusable = 1 ORDER BY count DESC, id LIMIT 1')
-    .get(s.manufacturer, s.weight_g || DEFAULT_SPOOL_G);
-  const { syncReels, reelGiveBack, checkReelChoice } = createReels({ db, getRow, today, transaction, HttpError, reelFor });
+  const { syncReels, reelGiveBack, checkReelChoice } = createReels({ db, getRow, today, transaction, HttpError });
   setInterval(syncReels, 5 * MS_PER_MINUTE).unref();
   setTimeout(syncReels, 30000).unref();
   /**
@@ -277,7 +317,7 @@ export function createDryingAndEmptySpools(core) {
    */
   function emptyList() {
     syncReels();
-    const rows = db.prepare('SELECT * FROM empty_spools ORDER BY sortkey(manufacturer), size_g, sortkey(name)').all();
+    const rows = spelledPlaces(db, db.prepare('SELECT * FROM empty_spools ORDER BY sortkey(manufacturer), size_g, sortkey(name)').all());
     // Refills: new in stock and on the shopping list (soon need a reusable spool), currently in use (on a
     // spool) and opened without a free spool (then a spool is missing in the stock)
     const refills = db.prepare("SELECT manufacturer, weight_g, status, on_reel FROM spools WHERE refill = 1 AND status <> 'empty'").all();
@@ -289,11 +329,11 @@ export function createDryingAndEmptySpools(core) {
        * @param {DbRow} x Refill
        * @returns {boolean}
        */
-      const m = (x) => nameKey(x.manufacturer) === nameKey(r.manufacturer) && (x.weight_g == null || (x.weight_g || DEFAULT_SPOOL_G) === r.size_g);
+      const m = (x) => makerKey(x.manufacturer) === makerKey(r.manufacturer) && (x.weight_g == null || (x.weight_g || DEFAULT_SPOOL_G) === r.size_g);
       const mine = refills.filter(m);
       return { ...r, refills_stock: mine.filter((x) => x.status === 'new').length, refills_in_use: mine.filter((x) => x.on_reel).length,
         refills_no_reel: r.reusable ? mine.filter((x) => x.status === 'opened' && !x.on_reel).length : 0,
-        refills_shopping: refShop.filter((x) => nameKey(x.manufacturer) === nameKey(r.manufacturer)).reduce((n, x) => n + (Number(x.qty) || 1), 0) };
+        refills_shopping: refShop.filter((x) => makerKey(x.manufacturer) === makerKey(r.manufacturer)).reduce((n, x) => n + (Number(x.qty) || 1), 0) };
     }), log, total: rows.reduce((n, r) => n + r.count, 0), reusable: rows.filter((r) => r.reusable).reduce((n, r) => n + r.count, 0),
     sold: db.prepare("SELECT COALESCE(-SUM(delta), 0) AS n, COALESCE(SUM(amount), 0) AS eur FROM empty_spool_log WHERE reason LIKE 'sold%'").get(),
     disposed: db.prepare("SELECT COALESCE(-SUM(delta), 0) AS n FROM empty_spool_log WHERE reason LIKE 'disposed%'").get().n };
@@ -305,7 +345,7 @@ export function createDryingAndEmptySpools(core) {
    * @returns {{ kind: string, count: number, amount: number|null }}
    */
   function emptyOut(body) {
-    const asked = acceptValue('empty.kind', body.kind), kind = ['sold', 'disposed'].includes(asked) ? asked : null;
+    const kind = ['sold', 'disposed'].includes(body.kind) ? body.kind : null;
     if (!kind) throw new HttpError(400, 'Verkauft oder entsorgt?');
     const items = outflowItems(body.items);
     if (!items.length) throw new HttpError(400, 'Bei mindestens einer Sorte eine Anzahl eintragen');
@@ -337,16 +377,17 @@ export function createDryingAndEmptySpools(core) {
     const old = id ? mustExist(getRow('empty_spools', id), 'Nicht gefunden') : null, body = { ...old, ...input }; // what was not sent stays
     const manufacturer = String(body.manufacturer || '').trim(), name = String(body.name || '').trim() || 'Leerspule';
     if (!manufacturer) throw new HttpError(400, 'Hersteller fehlt');
-    const { size, count } = emptyNumbers(body, old);
+    const { size, count, tare } = emptyNumbers(body, old);
     const vals = [cutText(manufacturer, 60), cutText(name, 80), size, body.reusable === false || body.reusable === 0 ? 0 : 1, String(body.location || '').trim() || null,
-      body.auto_count === false || body.auto_count === 0 ? 0 : 1, String(body.notes || '').trim() || null];
+      body.auto_count === false || body.auto_count === 0 ? 0 : 1, String(body.notes || '').trim() || null, tare];
     if (id) {
-      db.prepare('UPDATE empty_spools SET manufacturer = ?, name = ?, size_g = ?, reusable = ?, location = ?, auto_count = ?, notes = ?, count = ? WHERE id = ?')
+      db.prepare('UPDATE empty_spools SET manufacturer = ?, name = ?, size_g = ?, reusable = ?, location = ?, auto_count = ?, notes = ?, tare_g = ?, count = ? WHERE id = ?')
         .run(...vals, count, id);
+      reelWeightChanged(db, old, tare);
       if (count !== old.count) db.prepare('INSERT INTO empty_spool_log (empty_id, date, delta, reason) VALUES (?, ?, ?, ?)').run(id, today(), count - old.count, 'corrected');
       return getRow('empty_spools', id);
     }
-    const nid = Number(db.prepare('INSERT INTO empty_spools (manufacturer, name, size_g, reusable, location, auto_count, notes, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    const nid = Number(db.prepare('INSERT INTO empty_spools (manufacturer, name, size_g, reusable, location, auto_count, notes, tare_g, count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(...vals, count).lastInsertRowid);
     if (count) db.prepare('INSERT INTO empty_spool_log (empty_id, date, delta, reason) VALUES (?, ?, ?, ?)').run(nid, today(), count, 'recorded');
     return getRow('empty_spools', nid);
@@ -379,8 +420,8 @@ export function createDryingAndEmptySpools(core) {
   function onSpoolEmptied(s) {
     try {
       if (bookedSpool(db, s.id)) return; if (isRefillRow(s) || s.reel_id != null || isSampleSize(s.weight_g)) { syncReels(); return; } // no spool of its own
-      const e = db.prepare('SELECT * FROM empty_spools WHERE namekey(manufacturer) = namekey(?) AND size_g = ? AND auto_count = 1 ORDER BY reusable DESC, id LIMIT 1')
-        .get(s.manufacturer, s.weight_g || DEFAULT_SPOOL_G);
+      const e = db.prepare('SELECT * FROM empty_spools WHERE size_g = ? AND auto_count = 1 ORDER BY reusable DESC, id').all(s.weight_g || DEFAULT_SPOOL_G)
+        .find((v) => makerKey(v.manufacturer) === makerKey(s.manufacturer));
       if (!e) return;
       db.prepare('UPDATE empty_spools SET count = count + 1 WHERE id = ?').run(e.id);
       db.prepare('INSERT INTO empty_spool_log (empty_id, date, delta, reason, spool_id) VALUES (?, ?, 1, ?, ?)').run(e.id, today(), 'spool_used_up', s.id);
@@ -389,6 +430,53 @@ export function createDryingAndEmptySpools(core) {
   Object.assign(core, /** @satisfies {CoreDryingAndEmptySpools} */ ({
     dryLogAdd, dryLogSave, dryLogOf, emptyList, emptyOut, emptySave, emptyMove, onSpoolEmptied, ...createSpoolReturns(db, today),
     syncReels, reelGiveBack, checkReelChoice }));
+}
+
+/**
+ * Own empty-spool weights of one roll size, one per maker: "BambuLab" and "Bambu Lab" are the same maker. Where both spellings have a value,
+ * one that is not the preset wins (someone entered it), then the spelling "Bambu Lab".
+ * @param {import('../core/types.js').Db} db
+ * @param {number} size roll size in g (1000: table spool_tare)
+ * @returns {Map<string, { manufacturer: string, grams: number }>} by makerKey
+ */
+export function ownTares(db, size) {
+  const rows = size === DEFAULT_SPOOL_G ? db.prepare('SELECT manufacturer, grams FROM spool_tare').all()
+    : db.prepare('SELECT manufacturer, grams FROM spool_tare_size WHERE weight_g = ?').all(size);
+  /** @param {DbRow} r @returns {number} */
+  const rank = (r) => (size === DEFAULT_SPOOL_G && TARE_DEFAULTS.some(([start, , g]) => makerKey(r.manufacturer).startsWith(start) && g === r.grams) ? 0 : 2)
+    + (r.manufacturer === 'Bambu Lab' ? 1 : 0);
+  return new Map(rows.sort((a, b) => rank(a) - rank(b)).map((r) => [makerKey(r.manufacturer), { manufacturer: String(r.manufacturer), grams: Number(r.grams) }]));
+}
+
+/**
+ * The other spellings of this maker lose their own value for this size: the one just saved replaces them.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} name spelling that stays
+ * @param {number} size
+ * @returns {void}
+ */
+function dropOtherSpellings(db, name, size) {
+  const table = size === DEFAULT_SPOOL_G ? 'spool_tare' : 'spool_tare_size';
+  const where = size === DEFAULT_SPOOL_G ? '' : ' AND weight_g = ?';
+  const args = size === DEFAULT_SPOOL_G ? [] : [size];
+  for (const r of db.prepare(`SELECT manufacturer FROM ${table} WHERE 1${where}`).all(...args)) {
+    if (r.manufacturer !== name && makerKey(r.manufacturer) === makerKey(name)) db.prepare(`DELETE FROM ${table} WHERE manufacturer = ?${where}`).run(r.manufacturer, ...args);
+  }
+}
+
+/**
+ * The list of empty-spool weights needs one row per maker and size: the spelling "Bambu Lab" if anyone uses it, otherwise the one of the rolls.
+ * @param {DbRow[]} used makers of the rolls: manufacturer, w
+ * @param {DbRow[]} entered makers with an own value: manufacturer, weight_g
+ * @returns {Map<string, { manufacturer: string, weight_g: number }>} by makerKey|size
+ */
+function tareRows(used, entered) {
+  const rows = new Map();
+  for (const r of [...used, ...entered]) {
+    const weight_g = r.w ?? r.weight_g ?? DEFAULT_SPOOL_G, k = `${makerKey(r.manufacturer)}|${weight_g}`;
+    if (!rows.has(k) || r.manufacturer === 'Bambu Lab') rows.set(k, { manufacturer: r.manufacturer, weight_g });
+  }
+  return rows;
 }
 
 /**
@@ -410,8 +498,6 @@ export function createEmptySpoolsWeight(core) {
   // List of all manufacturers and spool sizes (from spools + entered values) with the weight of the empty spool.
   // 1 kg values are in spool_tare, other sizes (3 kg, 5 kg …) in spool_tare_size. If an own value is missing,
   // the most common value from the filament database (SpoolmanDB) applies for exactly this size.
-  /** Manufacturer for comparing (lowercase, only letters and digits). @param {any} s @returns {string} */
-  const tkey = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   /**
    * Empty spool weights per manufacturer and spool size (own value, otherwise filament database).
    * @returns {Record<string, any>[]} manufacturer, weight_g, own, db, grams, src, spools …
@@ -419,33 +505,21 @@ export function createEmptySpoolsWeight(core) {
   function listTare() {
     const own1 = db.prepare('SELECT manufacturer, grams FROM spool_tare').all();
     const ownS = db.prepare('SELECT manufacturer, weight_g, grams FROM spool_tare_size').all();
-    // an own value also applies to other spellings of the same manufacturer ("Bambu Lab" = "BambuLab")
-    const own = new Map();
-    for (const r of own1) own.set(`${tkey(r.manufacturer)}|${DEFAULT_SPOOL_G}`, r.grams);
-    for (const r of ownS) own.set(`${tkey(r.manufacturer)}|${r.weight_g}`, r.grams);
-    const rows = new Map();
-    /** Record the empty spool weight per manufacturer and spool size once. @type {(m: string, w: number) => void} */
-    const add = (m, w) => { const k = `${nameKey(m)}|${w}`; if (!rows.has(k)) rows.set(k, { manufacturer: m, weight_g: w }); };
-    for (const r of [...own1, ...ownS]) add(r.manufacturer, r.weight_g ?? DEFAULT_SPOOL_G); // own1 rows carry no size
-    for (const r of db.prepare(`SELECT DISTINCT manufacturer, COALESCE(weight_g, ${DEFAULT_SPOOL_G}) AS w FROM spools WHERE manufacturer <> '' AND (status <> 'empty' OR
-      COALESCE(weight_g, ${DEFAULT_SPOOL_G}) = ${DEFAULT_SPOOL_G}) AND COALESCE(is_sample, 0) = 0`).all()) add(r.manufacturer, r.w);
-    const counts = new Map(db.prepare(`SELECT namekey(manufacturer) AS k, COALESCE(weight_g, ${DEFAULT_SPOOL_G}) AS w, COUNT(*) AS n
-      FROM spools WHERE status <> 'empty' GROUP BY 1, 2`)
-      .all().map((x) => [`${x.k}|${x.w}`, x.n]));
-    return [...rows.values()].map((x) => {
-      const o = own.get(`${tkey(x.manufacturer)}|${x.weight_g}`) ?? null;
+    const used = db.prepare(`SELECT DISTINCT manufacturer, COALESCE(weight_g, ${DEFAULT_SPOOL_G}) AS w FROM spools WHERE manufacturer <> '' AND (status <> 'empty' OR
+      COALESCE(weight_g, ${DEFAULT_SPOOL_G}) = ${DEFAULT_SPOOL_G}) AND COALESCE(is_sample, 0) = 0`).all();
+    const counts = new Map();
+    for (const r of db.prepare(`SELECT manufacturer, COALESCE(weight_g, ${DEFAULT_SPOOL_G}) AS w, COUNT(*) AS n FROM spools WHERE status <> 'empty' GROUP BY 1, 2`).all()) {
+      const k = `${makerKey(r.manufacturer)}|${r.w}`;
+      counts.set(k, (counts.get(k) || 0) + Number(r.n));
+    }
+    return [...tareRows(used, [...own1, ...ownS]).values()].map((x) => {
+      const o = ownTares(db, x.weight_g).get(makerKey(x.manufacturer))?.grams ?? null;
       // a row with an own value (also the presets of a new installation) does not fetch the database
       const fdb = getFilamentDb().spoolWeight(x.manufacturer, x.weight_g, o == null);
       return { ...x, own: o, db: fdb ? fdb.grams : null, db_variants: fdb ? fdb.variants : 0,
         grams: o ?? (fdb ? fdb.grams : null), src: o != null ? 'own' : fdb ? 'db' : null,
-        spools: counts.get(`${nameKey(x.manufacturer)}|${x.weight_g}`) || 0 };
+        spools: counts.get(`${makerKey(x.manufacturer)}|${x.weight_g}`) || 0 };
     }).sort((p, q) => p.manufacturer.localeCompare(q.manufacturer, 'de', { sensitivity: 'base' }) || p.weight_g - q.weight_g);
-  }
-  /** The spelling under which this manufacturer has an own value, otherwise the given one. @param {string} typed @returns {string} */
-  function tareName(typed) {
-    const row = db.prepare(`SELECT manufacturer FROM (SELECT manufacturer FROM spool_tare UNION SELECT manufacturer FROM spool_tare_size)
-      WHERE namekey(manufacturer) = namekey(?1) ORDER BY manufacturer = ?1 DESC LIMIT 1`).get(typed);
-    return row ? String(row.manufacturer) : typed;
   }
   /**
    * Save empty spool weights (all or nothing).
@@ -474,11 +548,12 @@ export function createEmptySpoolsWeight(core) {
   function saveTareItem(it, { up, del, upS, delS }) {
     const typed = String(it.manufacturer || '').trim();
     if (!typed) return;
-    const name = tareName(typed);
-    const w = Math.round(strictNumber(it.weight_g, `Rollengewicht ${name}`) ?? DEFAULT_SPOOL_G);
-    if (w < 50 || w > 20000) throw new HttpError(400, `Rollengewicht ${name}: 50 bis 20000 g`);
+    const w = Math.round(strictNumber(it.weight_g, `Rollengewicht ${typed}`) ?? DEFAULT_SPOOL_G);
+    if (w < 50 || w > 20000) throw new HttpError(400, `Rollengewicht ${typed}: 50 bis 20000 g`);
+    const name = ownTares(db, w).get(makerKey(typed))?.manufacturer ?? typed; // the spelling that holds the value
     const g = it.grams === null || it.grams === '' || it.grams === undefined ? null : Math.round(readQuantity(it.grams) ?? NaN);
-    if (g !== null && (!Number.isFinite(g) || g < 0 || g > 3000)) throw new HttpError(400, `Leerspule ${name}: Gramm zwischen 0 und 3000`);
+    if (g !== null && (!Number.isFinite(g) || g < 0 || g > TARE_MAX_G)) throw new HttpError(400, `Leerspule ${name}: Gramm zwischen 0 und 3000`);
+    dropOtherSpellings(db, name, w);
     if (w === DEFAULT_SPOOL_G) {
       if (g === null) del.run(name); else up.run(name, g);
       return;

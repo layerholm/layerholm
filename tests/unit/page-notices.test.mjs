@@ -104,7 +104,7 @@ test('QR lids: a ticked hot spool with normal lids shows the warning, the button
   assert.equal(warn.hidden, false);
   handlers.fix();
   assert.ok(heat.checked && warn.hidden);
-  Object.assign(ctx, { esc, stockHotDry: () => true, dot: () => '', stockSpoolTitle: () => 'ASA', SPOOL_STATUS: {} });
+  Object.assign(ctx, { esc, stockHotDry: () => true, dot: () => '', spoolDot: () => '', stockSpoolTitle: () => 'ASA', stockSpoolNo: () => 'Rolle 1', SPOOL_STATUS: {} });
   vm.runInContext(functions('qr-print.js', 'qrCapsCandidateHtml'), ctx);
   assert.match(ctx.qrCapsCandidateHtml({ id: 1 }, ''), /data-hot/);
 });

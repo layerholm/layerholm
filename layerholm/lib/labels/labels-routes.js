@@ -130,9 +130,9 @@ export function createLabelRoutes(deps) {
 export function createLabelsRoutes(core) {
   const {
     HttpError, db, send, readBody, transaction, getRow, today, DATA_DIR, logEvent, spoolLabel, getSettings, qrBase, HEAT0, HOT_DRY_DEFAULT, capLast,
-    capHeatLast, assignCap, capHole: capGet, assist, functionAn,
+    capHeatLast, assignCap, capHole: capGet, assist, featOn,
   } = core;
-  const labelRoutes = createLabelRoutes({ db, HttpError, send, readBody, transaction, getRow, today, DATA_DIR, featOn: (k) => functionAn(k),
+  const labelRoutes = createLabelRoutes({ db, HttpError, send, readBody, transaction, getRow, today, DATA_DIR, featOn: (k) => featOn(k),
     getSettings: () => getSettings(), logEvent, assist, qrBase, spoolLabel, capLast, capHeatLast, assignCap, capHole: capGet, HEAT0, HOT_DRY_DEFAULT });
   Object.assign(core, /** @satisfies {CoreLabelRoutes} */ ({ labelRoutes }));
 }

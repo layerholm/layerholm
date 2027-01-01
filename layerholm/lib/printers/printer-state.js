@@ -13,7 +13,8 @@ import { cutText } from '../../shared/cut-text.js';
 const FORBIDDEN_KEYS = PROTOTYPE_KEY;
 // Lists the printer sends in full in every message (parent.key): replace completely instead of merging.
 // device.nozzle.info (H2C) contains only the occupied hotends per message – merged, removed ones would stay behind.
-const GANZ_REPLACE = new Set(['nozzle.info']);
+// print.mapping: an empty list would otherwise keep the slots chosen for the print before.
+const GANZ_REPLACE = new Set(['nozzle.info', 'print.mapping']);
 /** Lists whose entries all have an id (e.g. AMS, slots) are merged entry by entry. @param {any[]} list @returns {boolean} */
 const isIdList = (list) => list.every((x) => x && typeof x === 'object' && 'id' in x);
 
@@ -267,6 +268,22 @@ function externalSpools(p) {
  */
 const loadedAt = (amsId, slot) => (amsId >= EXTERNAL_LOW_ID ?{ ams: amsId, slot: 1, ext: true } : { ams: amsId, slot: slot + 1, ext: false });
 
+/** Location of a slot reported in one number: (AMS number << 8) | slot. @param {number} v */
+const loadedFrom = (v) => loadedAt(v >> 8, v & 0xff);
+
+/** More filaments than any project has: a longer list is not read */
+const MAPPING_MAX = 64;
+/**
+ * Slots chosen when the print was sent, by filament of the project: print.mapping holds (AMS number << 8) | slot, 0xFFFF = not used.
+ * Printers with older firmware do not report it.
+ * @param {Record<string, any>|undefined} p print part of the raw data
+ * @returns {Array<{ ams: number, slot: number, ext: boolean }|null>} empty = not reported
+ */
+export function chosenTrays(p) {
+  const list = Array.isArray(p?.mapping) && p.mapping.length <= MAPPING_MAX ? p.mapping : [];
+  return list.map((/** @type {any} */ v) => (Number.isInteger(v) && v >= 0 && v < SNOW_NONE ? loadedFrom(v) : null));
+}
+
 /**
  * Which nozzle has which spool loaded, which nozzle is printing right now?
  * H2 models: device.extruder.info[].snow = (AMS number << 8) | slot, 0xFFFF = nothing; state >> 4 = active nozzle.
@@ -281,7 +298,7 @@ function nozzleLoadout(p, infos) {
   const nozzles = infos.map((e) => {
     const snow = Number(e.snow);
     const has = Number.isFinite(snow) && snow >= 0 && snow !== SNOW_NONE;
-    return { id: Number(e.id), loaded: has ? loadedAt(snow >> 8, snow & 0xff) : null, active: activeExt !== null ? Number(e.id) === activeExt : infos.length === 1 };
+    return { id: Number(e.id), loaded: has ? loadedFrom(snow) : null, active: activeExt !== null ? Number(e.id) === activeExt : infos.length === 1 };
   });
   if (nozzles.length) return nozzles;
   const trayNow = numberOrNull(p.ams && p.ams.tray_now);

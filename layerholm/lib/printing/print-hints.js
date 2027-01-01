@@ -69,14 +69,14 @@ export function dueHints(hints, percent) {
 /**
  * Store the hints of a queue entry (feature print_hints must be on). An empty list removes them.
  * @param {import('../core/types.js').Db} db
- * @param {(key: string) => boolean} functionAn feature check
+ * @param {(key: string) => boolean} featOn feature check
  * @param {number} id Queue entry
  * @param {unknown} hints List of { pct, text } from the browser
  * @returns {void}
  * @throws {HttpError} 403 when the feature is off, 400 for wrong input
  */
-export function storeHints(db, functionAn, id, hints) {
-  if (!functionAn('print_hints')) throw new HttpError(403, 'Hinweise im Druck sind unter Einstellungen › Funktionen ausgeschaltet');
+export function storeHints(db, featOn, id, hints) {
+  if (!featOn('print_hints')) throw new HttpError(403, 'Hinweise im Druck sind unter Einstellungen › Funktionen ausgeschaltet');
   const clean = cleanHints(hints);
   db.prepare('UPDATE planned_prints SET hints = ? WHERE id = ?').run(clean.length ? JSON.stringify(clean) : null, id);
 }

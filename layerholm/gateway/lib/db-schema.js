@@ -1,5 +1,5 @@
-// Schema 6 of the gateway database: English table, column and value names. A new file gets exactly this schema; an older file is converted by
-// db-names.js (German names, schema 5) into the same tables. The values (states, kinds) are English; see `VALUES` in db-names.js for the old ones.
+// Schema 6 of the gateway database: English table, column and value names. A new file gets exactly this schema; an older file (German
+// names, before the beta) is refused (legacy/pre-beta.js). The values (states, kinds) are English.
 
 /** Schema that SCHEMA below creates (English names). The gateway before knows only up to 5 and refuses such a file (SchemaTooNew), so it never runs half on it. */
 export const BASE_SCHEMA = 6;
@@ -8,15 +8,14 @@ export const BASE_SCHEMA = 6;
 export const SCHEMA_VERSION = 6;
 
 /**
- * Version of the stored words after schema 6 (db-values.js): 1 = English keys of the hint counters (package logarten), 2 = English keys of the stored JSON texts
- * (namen2), 3 = English keys in the payload of the stored events and English words for the level of protection (names-p2).
- * The previous gateway has no such constant (0).
+ * Version of the stored words after schema 6: 3 = every key and word English. Must stay: the way back of v2026.12.26 to v2026.12.29 reads it from
+ * this file as text, and without it turns the words of the database back to German.
  */
 export const VALUES_VERSION = 3;
 
 /**
  * Tables and indexes of schema 6, frozen: a change goes into db-steps.js, otherwise existing files never get it (tests/unit/gateway-schema-steps).
- * `IF NOT EXISTS` is avoided on purpose: the conversion needs clean names.
+ * No `IF NOT EXISTS`: a new file gets every table exactly once.
  */
 export const SCHEMA = `
 CREATE TABLE events (

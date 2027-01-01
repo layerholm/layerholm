@@ -64,14 +64,6 @@ test('German parts in camelCase, PascalCase and SNAKE_CASE names, in JSDoc types
   assert.deepEqual(names("const label = 'Prusa-Drucker';"), [], 'visible capitalised text is not a header name');
 });
 
-test('the stored-value table counts as legacy only with its marker line, and only at its own path', () => {
-  const text = 'const wunsch = { gast: 1 };\n';
-  const marked = `// german-all: allow legacy names (old words are the data)\n${text}`;
-  assert.deepEqual(scanFile('layerholm/lib/db/values-migration.js', marked).hits, []);
-  assert.ok(scanFile('layerholm/lib/db/values-migration.js', text).hits.length, 'without the marker the file counts');
-  assert.ok(scanFile('layerholm/lib/db/other-file.js', marked).hits.length, 'the marker does not exempt other source files');
-});
-
 test('visible list: needs a reason, allows only the listed word in the listed file', () => {
   const list = parseVisible('hilfe\tlayerholm/public/help*.js\tshown in the address bar\n');
   assert.ok(visibleAllowed(list, 'layerholm/public/help-page.js', 'hilfe'));

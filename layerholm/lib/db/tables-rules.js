@@ -4,16 +4,18 @@
 // so they get getCore() and call it only when a request comes in.
 import { HttpError, mustExist } from '../http/http-error.js';
 import { hexFor } from '../inventory/color-tables.js';
-import { lineForView } from '../core/view-visibility.js';
+import { lineFor } from '../core/view-visibility.js';
 import { countryTyped } from '../billing/invoice-basics.js';
 import { DEFAULT_SPOOL_G, round2, today } from '../util/util.js';
 import { dropLostBadge } from '../billing/badges.js';
 import { checkExpenseDates, checkPastDates } from './expense-dates.js';
 import { airtightClose } from '../inventory/airtight.js';
+import { stopFollowsSpool } from '../inventory/order-stopped.js';
 import { handEntryLift, markHandOpened, countedWithoutEmpty } from '../inventory/spool-booking.js';
 import { slotLabel, refuseSlotPlaceName, checkLargeAms } from './slot-place.js';
 import { LARGE_UNITS } from '../core/terms.js';
 import { renamePlaceCopies } from './location-names.js';
+import { movingAs } from '../inventory/spool-moves.js';
 import { addToShoppingEntry, newLinkPack } from '../inventory/purchasing.js';
 import { lendingCheck } from '../inventory/lent-slot.js';
 import { checkHotendPlace, checkHotendSerialNumber } from '../printers/hotend-slot.js';
@@ -22,6 +24,8 @@ import { activePrinters } from '../printers/empty-record.js';
 import { forgetMemoStamp } from '../printers/printer-memo.js';
 import { settingSet } from '../core/setting-save.js';
 import { customerMarks, writeTracked } from '../billing/test-data.js';
+import { applyVat } from '../inventory/vat-price.js';
+import { preparePlatePrinters, withPlates } from '../printing/plate-printers.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow Record as SQLite returns it */
 /** @typedef {keyof typeof import('./tables.js').TABLES} TableName One of the tables in TABLES */
@@ -51,20 +55,21 @@ function createHexInheritance(deps) {
   }
 
   /**
-   * New rolls take the color code from identical rolls (manufacturer + material + color),
-   * otherwise from the manufacturer's color table (feature `color_charts`, lib/inventory/color-tables.js).
+   * New rolls take the colors from identical rolls (manufacturer + material + color),
+   * otherwise the first color code from the manufacturer's color table (feature `color_charts`, lib/inventory/color-tables.js).
    * @param {DbRow} rec New roll (is adjusted)
    * @returns {DbRow} The same rec
    */
   function inheritHex(rec) {
-    if (rec.color_hex) return rec;
-    const row = db.prepare(`SELECT color_hex FROM spools WHERE namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?)
+    const row = db.prepare(`SELECT color_hex, more_colors FROM spools WHERE namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?)
     AND namekey(COALESCE(color,'')) = namekey(?) AND color_hex IS NOT NULL ORDER BY id DESC LIMIT 1`)
       .get(String(rec.manufacturer || ''), String(rec.material || ''), String(rec.color || ''));
-    if (row) {
+    // further colors belong to the first one: they come along only where the first color is the same
+    if (row && (!rec.color_hex || rec.color_hex === row.color_hex)) {
       rec.color_hex = row.color_hex;
-      return rec;
+      rec.more_colors = rec.more_colors || row.more_colors;
     }
+    if (rec.color_hex) return rec;
     if (!featOn('color_charts')) return rec;
     const hex = hexFromColorTables(rec);
     if (hex) rec.color_hex = hex;
@@ -282,6 +287,10 @@ function createShoppingTick({ db, spoolItemKey, otherItemKey, itemQuantity }) {
   return { tickShopping };
 }
 
+/** What makes two filament entries the same; without an own kind any kind matches. @param {DbRow} rec @param {number} wish @param {number} groupId */
+const shoppingSpoolKey = (rec, wish, groupId) => [rec.manufacturer || '', rec.material || '', rec.color || '', wish, groupId,
+  Number(rec.custom_kind) || 0, Number(rec.custom_kind) || 0];
+
 /**
  * Create a record (prepareCreate, createRecord) including the shopping-list reconciliation after a booking (tickShopping).
  * @param {object} deps Dependencies from server.js
@@ -304,10 +313,11 @@ function createShoppingTick({ db, spoolItemKey, otherItemKey, itemQuantity }) {
  * @param {ReturnType<typeof createTablesChecks>['nextCustomerNo']} deps.nextCustomerNo from createTablesChecks
  * @param {ReturnType<typeof import('./tables.js').createTablesAccess>['clearOtherDefaultPlates']} deps.clearOtherDefaultPlates from createTablesAccess
  * @param {ReturnType<typeof import('./tables.js').createTablesAccess>['parseNumber']} deps.parseNumber from createTablesAccess
+ * @param {() => any} deps.fetchCore Returns the core (call only on requests)
  */
 export function createTablesCreate({
   db, checkLocationParent, nextSort, getRow, PRINTER_DEFAULTS, DEFAULT_AMS_TYPE, clampAmsSlots, REFILL_RE, requirePlatePrinter, cleanRecord,
-  fixShopFields, applyStatusRules, inheritHex, checkCustomer, transaction, insert, nextCustomerNo, clearOtherDefaultPlates, parseNumber,
+  fixShopFields, applyStatusRules, inheritHex, checkCustomer, transaction, insert, nextCustomerNo, clearOtherDefaultPlates, parseNumber, fetchCore,
 }) {
   /**
    * Number of places by AMS type: AMS 2 Pro/AMS: 4 places, AMS 3H: 9, AMS HT and external holders: 1.
@@ -354,8 +364,8 @@ export function createTablesCreate({
     const groupId = rec.group_id || 0;
     if (rec.kind === 'spool') {
       return db.prepare(`SELECT * FROM shopping WHERE kind = 'spool' AND namekey(COALESCE(manufacturer,'')) = namekey(?)
-          AND namekey(COALESCE(material,'')) = namekey(?) AND namekey(COALESCE(color,'')) = namekey(?) AND COALESCE(wish,0) = ? AND COALESCE(group_id,0) = ?`)
-        .get(rec.manufacturer || '', rec.material || '', rec.color || '', wish, groupId);
+          AND namekey(COALESCE(material,'')) = namekey(?) AND namekey(COALESCE(color,'')) = namekey(?) AND COALESCE(wish,0) = ? AND COALESCE(group_id,0) = ?
+          AND (? = 0 OR COALESCE(custom_kind,0) = ?) ORDER BY custom_kind IS NOT NULL, id`).get(...shoppingSpoolKey(rec, wish, groupId));
     }
     return db.prepare(`SELECT * FROM shopping WHERE kind = 'other' AND namekey(description) = namekey(?) AND COALESCE(wish,0) = ? AND COALESCE(group_id,0) = ?`)
       .get(rec.description, wish, groupId);
@@ -416,7 +426,7 @@ export function createTablesCreate({
    * @returns {DbRow|null} Existing record if nothing needs to be created (shopping-list duplicate), otherwise null
    */
   function prepareCreate(table, rec, body) {
-    if (table === 'plates') requirePlatePrinter(rec); else if (table === 'expenses') checkExpenseDates(rec);
+    if (table === 'plates') { requirePlatePrinter(rec); preparePlatePrinters(db, rec, {}, false); } else if (table === 'expenses') checkExpenseDates(rec);
     checkPastDates(rec); if (table === 'spools' || table === 'shopping') detectRefill(rec, body);
     if (table === 'spools') newSpoolDefaults(rec);
     if ((table === 'spools' || table === 'hotends') && !rec.purchase_date) rec.purchase_date = today();
@@ -439,7 +449,7 @@ export function createTablesCreate({
    * @returns {Record<string, any>} The new record (for the shopping list the merged one, with merged: true)
    */
   function createRecord(table, body) {
-    const rec = cleanRecord(table, body, false);
+    const rec = cleanRecord(table, body, false); applyVat({ db, table, body, rec });
     fixShopFields(table, rec, true);
     const existingRecord = prepareCreate(table, rec, body);
     if (existingRecord) return existingRecord;
@@ -450,9 +460,9 @@ export function createTablesCreate({
       checkCustomer(rec);
       return transaction(() => getRow('customers', insert('customers', { ...rec, ...customerMarks(db, nextCustomerNo) })));
     }
-    const id = table === 'hotends' ? transaction(() => { claimSlot(db, rec, {}, body.occupant_to); return insert(table, rec); }) : insert(table, rec);
+    const id = table === 'hotends' ? transaction(() => { claimSlot(db, rec, {}, body.occupant_to); return insert(table, rec); }) : withPlates(db, table, () => insert(table, rec));
     if (table === 'plates' && rec.is_default) clearOtherDefaultPlates(id);
-    if (table === 'spools' && rec.status === 'opened') markHandOpened(db, id, today());
+    if (table === 'spools' && rec.status === 'opened') { markHandOpened(db, id, today()); if (rec.refill) fetchCore().syncReels(); }
     return getRow(table, id);
   }
 
@@ -509,6 +519,9 @@ function reopenOnStageBack(existing, rec) {
   const delivered = existing.stage === 'delivered' || (!existing.stage && existing.closed);
   if (delivered && rec.stage && rec.stage !== 'delivered' && rec.closed === undefined) rec.closed = 0;
 }
+
+/** Opened refill that is not on a reusable spool yet. @param {Record<string, any>} s @returns {boolean} */
+const awaitsReel = (s) => !!s.refill && s.status === 'opened' && !s.on_reel && s.reel_id == null;
 
 /**
  * Weight if none was entered; the spool of a sample is asked about at its first use and never copied from another roll.
@@ -612,12 +625,8 @@ export function createTablesChange({
   clampAmsSlots, db, clearOtherDefaultPlates, fetchCore: getCore, requirePlatePrinter, checkCustomer, fixShopFields, applyStatusRules, checkLocationParent,
   getRow, cleanRecord, transaction, featOn,
 }) {
-  /**
-   * Returns the project without customer, business and personal data (lib/core/view-visibility.js; one rule for all paths).
-   * @param {DbRow} p Project
-   * @returns {DbRow}
-   */
-  function stripProjectForViewer(p) { return /** @type {DbRow} */ (lineForView(p)); }
+  /** The project as this account may read it (lib/core/view-visibility.js). @param {DbRow} p @param {any} me @returns {DbRow} */
+  function stripProjectForViewer(p, me) { return /** @type {DbRow} */ (lineFor(p, me)); }
   const INVOICE_LOCKED = ['name', 'customer_id', 'price_agreed', 'paid', 'margin_pct',
     'quote_qty', 'quote_labor_h', 'quote_rate', 'quote_extra', 'quote_vat', 'quote_round', 'quote_basis', 'quote_for', 'quote_channel', 'quote_packaging'];
   const NUMBER_TEXT_RE = /^-?\d+(\.\d+)?$/;
@@ -656,7 +665,7 @@ export function createTablesChange({
    * @returns {void}
    */
   function prepareSpoolUpdate(existing, rec) {
-    if ('reel_id' in rec) getCore().checkReelChoice(existing, rec);
+    if ('reel_id' in rec || 'refill' in rec) getCore().checkReelChoice(existing, rec);
     airtightUpdate(existing, rec);
     // Roll leaves the AMS when the storage location is changed by hand or it is used up
     const locationChanged = 'location' in rec && rec.location !== existing.location;
@@ -715,7 +724,7 @@ export function createTablesChange({
   function renameLocation(id, oldName, newName) {
     const duplicate = db.prepare('SELECT 1 FROM locations WHERE namekey(name) = namekey(?) AND id <> ?').get(newName, id);
     if (duplicate) throw new HttpError(409, 'Diesen Lagerort gibt es schon');
-    renamePlaceCopies(db, oldName, newName);
+    movingAs(null, () => renamePlaceCopies(db, oldName, newName)); // a new name moves no roll
   }
 
   /**
@@ -728,9 +737,9 @@ export function createTablesChange({
    */
   function afterSpoolUpdate(id, existing, updated, body) {
     const justEmptied = updated.status === 'empty' && existing.status !== 'empty';
-    logHandChange(db, getCore(), id, existing, updated, justEmptied);
+    logHandChange(db, getCore(), id, existing, updated, justEmptied); stopFollowsSpool(db, id, existing, updated);
     // Sample on a spool: take or return it (also when the app asks about the empty spool itself)
-    if (updated.reel_id > 0) getCore().syncReels();
+    if (updated.reel_id > 0 || awaitsReel(updated)) getCore().syncReels(); // a refill gets its reusable spool as soon as it is opened
     // Drying log: "dried on" set by hand
     if (updated.dried_at && updated.dried_at !== existing.dried_at && !body._drylog) getCore().onSpoolDried(id, updated.dried_at);
     // Used up → the empty spool goes into the stock (_empty_ask: the app asks itself); in use again → it leaves
@@ -739,14 +748,16 @@ export function createTablesChange({
   }
 
   /**
-   * Transfer the color code to all identical rolls (manufacturer + material + color).
-   * @param {DbRow} spool Roll with the new color code
+   * Transfer the changed colors to all identical rolls (manufacturer + material + color).
+   * @param {DbRow} spool Roll with the new colors
+   * @param {DbRow} rec the change: only the colors in it are transferred
    * @returns {void}
    */
-  function applyHexToGroup(spool) {
-    db.prepare(`UPDATE spools SET color_hex = ? WHERE namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?)
-        AND namekey(COALESCE(color,'')) = namekey(?)`)
-      .run(spool.color_hex, spool.manufacturer, spool.material, spool.color || '');
+  function applyHexToGroup(spool, rec) {
+    for (const column of ['color_hex', 'more_colors'].filter((c) => c in rec)) {
+      db.prepare(`UPDATE spools SET ${column} = ? WHERE namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?)
+          AND namekey(COALESCE(color,'')) = namekey(?)`).run(spool[column], spool.manufacturer, spool.material, spool.color || '');
+    }
   }
 
   /**
@@ -782,7 +793,9 @@ export function createTablesChange({
   function updateRecord(table, id, body) {
     const existing = mustExist(getRow(table, id), 'Nicht gefunden');
     const rec = cleanRecord(table, body, true, existing);
+    applyVat({ db, table, body, rec, existing });
     prepareUpdate(table, id, existing, rec); if (table === 'spools') lendingCheck({ db, featOn }, existing, rec, body.taken_out === true);
+    if (table === 'plates') preparePlatePrinters(db, rec, existing, body.take_anyway === true);
     const keys = Object.keys(rec);
     if (!keys.length) return existing;
     return transaction(() => {
@@ -792,7 +805,7 @@ export function createTablesChange({
       writeRow(db, { table, id, rec, existing, answer: body.occupant_to });
       const updated = getRow(table, id);
       if (table === 'spools') afterSpoolUpdate(id, existing, updated, body);
-      if (table === 'spools' && body.apply_to_group && 'color_hex' in rec) applyHexToGroup(updated);
+      if (table === 'spools' && body.apply_to_group) applyHexToGroup(updated, rec);
       return updated;
     });
   }

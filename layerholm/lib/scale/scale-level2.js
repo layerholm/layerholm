@@ -5,6 +5,7 @@
 // short name, color and link, plus empty-spool suggestions. Never customers, settings, the rest of the stock or addresses. The routes are listed
 // individually in lib/util/device-routes.js. Answers stay under 1 KB (the scale reads no more), names at most 32 characters.
 import { DEFAULT_SPOOL_G } from '../util/util.js';
+import { ownTares } from '../inventory/stock-care.js';
 import { short, bytes, NAME_MAX, ANSWER_MAX_BYTE } from './scale-text.js';
 import { createScaleWait } from './scale-wait.js';
 import { createScaleSelection } from './scale-selection.js';
@@ -55,8 +56,8 @@ export function createScaleLevel2(x) {
    */
   function tareSuggestions(spool) {
     const rollWeight = Math.round(Number(spool.weight_g) || DEFAULT_SPOOL_G);
-    const lines = rollWeight === DEFAULT_SPOOL_G ? db.prepare('SELECT manufacturer, grams FROM spool_tare ORDER BY grams, sortkey(manufacturer)').all()
-      : db.prepare('SELECT manufacturer, grams FROM spool_tare_size WHERE weight_g = ? ORDER BY grams, sortkey(manufacturer)').all(rollWeight);
+    const lines = [...ownTares(db, rollWeight).values()]
+      .sort((a, b) => a.grams - b.grams || a.manufacturer.localeCompare(b.manufacturer, 'de', { sensitivity: 'base' }));
     const grams = new Set();
     /** @type {{ name: string, grams: number }[]} */
     const list = [];

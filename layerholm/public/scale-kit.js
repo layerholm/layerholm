@@ -278,7 +278,7 @@ async function scaleKitDownload(button) {
  * @returns {string} HTML
  */
 function scaleKitSettingsGroupHtml() {
-  const open = grpOpen('scale-kit', 'balance', 'Waage selbst bauen', 'Bauanleitung, Stückliste, Druckteile und Firmware zum Herunterladen'); // without need: always visible
+  const open = grpOpen('scale-kit', 'balance', 'Waage selbst bauen', 'Anleitung, Teile und Firmware'); // without need: always visible
   return `${open}<p class="muted small" data-css="margin-top:0">Du hast noch keine Waage? Hier stehen Bauanleitung, Stückliste und Kauflinks.
     Die Druckteile (3MF und STL), den Lötplan
     und die Firmware lädst du hier herunter.</p><a class="btn" href="#scale-kit">Waage selbst bauen öffnen</a>${grpClose}`;
@@ -286,9 +286,10 @@ function scaleKitSettingsGroupHtml() {
 
 /**
  * Page „Waage selbst bauen“.
+ * @param {URLSearchParams|null} [query] ?g=wifi unfolds the WLAN card
  * @returns {Promise<void>}
  */
-async function renderScaleKit() {
+async function renderScaleKit(query) {
   routerSetTitle('Waage selbst bauen'); routerSetTopinfo('');
   let list;
   try { list = await api('GET', 'scale-kit'); } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
@@ -299,9 +300,11 @@ async function renderScaleKit() {
   const note = feat('scale') ? '' : `<p class="muted small sk-p">Die Funktion Waage ist noch aus. ${who} unter Einstellungen › Funktionen ein, wenn die Waage steht.</p>`;
   view.innerHTML = `<div class="card card-pad">${scaleKitMarkdown(scaleKitIntro(readme))
     || '<p class="small sk-p">Eine selbstgebaute Waage für Filamentrollen bis 1 kg.</p>'}${note}</div>
+    ${scaleWifiCardHtml(query?.get('g') === 'wifi')}
     ${list.available ? `${scaleKitFilesHtml(items, list.firmware_version)}<div class="section-title"><span>Bauanleitung</span></div>
       ${scaleKitMarkdown(scaleKitNotes(build))}${scaleKitBuildHtml(build)}
       ${scaleKitImagesHtml(items)}` : scaleKitMissingHtml()}`;
   $$('[data-skget]').forEach((b) => b.addEventListener('click', () => scaleKitDownload(b)));
+  scaleWifiWire();
 }
 ROUTES['scale-kit'] = renderScaleKit;

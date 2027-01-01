@@ -19,3 +19,15 @@ test('time cells are durations, numeric entities are characters', () => {
   const { items } = toRecords('prints', rows, guessMapping(header, 'prints'), { today: () => '2026-12-25' });
   assert.deepEqual(items.map((x) => [x.name, x.duration_s]), [['Tülle', 12600], ['Lang', 91800], ['Zahl', 9000]]);
 });
+
+/** An Excel file with these rows. @param {string} rows */
+const book = (rows) => zipFiles([['xl/worksheets/sheet1.xml', `<worksheet><sheetData>${rows}</sheetData></worksheet>`]]);
+
+test('a cell beyond the last column of Excel is refused, the last column is read', () => {
+  assert.equal(readTable(book(`<row>${text('XFD1', 'Rand')}</row>`), 'x.xlsx')[0].length, 16384);
+  for (const ref of ['XFE1', 'ZZZZZZ1']) assert.throws(() => readTable(book(`<row>${text(ref, 'x')}</row>`), 'x.xlsx'), /außerhalb der Tabelle/);
+});
+
+test('many rows with a cell far to the right are refused before they fill the memory', () => {
+  assert.throws(() => readTable(book(Array.from({ length: 200 }, (_, i) => `<row>${text(`XFD${i + 1}`, String(i))}</row>`).join('')), 'x.xlsx'), /zu groß/);
+});

@@ -126,6 +126,26 @@ async function receipt([scraps]) {
   ok(kindOf('H') === scraps.id && kindOf('I') === null, `Wareneingang: ${kindOf('H')}, ${kindOf('I')}`);
 }
 
+/** Shopping list: the wanted kind stays on the entry, is not mixed with another one, and goes with the kind (delete and restore). */
+async function shopping([scraps]) {
+  const other = await make('own_kinds', { name: 'Einkauf' });
+  const entry = { kind: 'spool', manufacturer: 'S', material: 'PLA', color: 'Rot', qty: 1 };
+  const first = await make('shopping', { ...entry, custom_kind: other.id });
+  const second = await make('shopping', { ...entry, custom_kind: scraps.id });
+  const third = await make('shopping', { ...entry, custom_kind: other.id });
+  /** The entry as stored. @param {number} id */
+  const wanted = (id) => db('SELECT custom_kind, qty FROM shopping WHERE id = ?', id)[0];
+  ok(first.custom_kind === other.id && second.id !== first.id, 'andere Art: eigene Zeile');
+  ok(third.id === first.id && wanted(first.id).qty === 2, `gleiche Art: Menge erhöht (${wanted(first.id).qty})`);
+  const plain = await make('shopping', entry);
+  ok(plain.merged === true, 'ohne Art: zählt auf eine vorhandene Zeile');
+  ok((await call('PUT', `shopping/${second.id}`, { custom_kind: 9999 })).status === 400, 'unbekannte Art abgelehnt');
+  const removed = (await call('DELETE', `own_kinds/${other.id}`)).body;
+  ok(wanted(first.id).custom_kind === null, 'Art gelöscht: Eintrag ohne Art');
+  await call('POST', `trash/${removed.trash_id}/restore`);
+  ok(wanted(first.id).custom_kind === other.id, 'Art zurück aus dem Papierkorb: Eintrag hat sie wieder');
+}
+
 /** Imports a CSV of spools. @param {string} text @returns {Promise<any>} */
 async function importCsv(text) {
   const preview = (await call('POST', 'import/file?name=x.csv&kind=spools', Buffer.from(text), 'a', 'application/octet-stream')).body;
@@ -135,7 +155,8 @@ async function importCsv(text) {
 /** CSV: the column goes out, comes in (missing kinds are created, fixed names are not), and undo takes the new kind back. */
 async function csvBothWays() {
   const csv = String((await call('GET', 'export/stock.csv')).body);
-  ok(/;Eigene Art;Probe\r\n/.test(csv) && /;Reste;(\r\n|$)/.test(csv), 'Export nennt die Art in der Spalte „Eigene Art“');
+  const [head, ...lines] = csv.trim().split('\r\n').map((line) => line.split(';'));
+  ok(head.includes('Eigene Art') && lines.some((cells) => cells[head.indexOf('Eigene Art')] === 'Reste'), 'Export nennt die Art in der Spalte „Eigene Art“');
   await importCsv('Hersteller;Material;Eigene Art\r\nD;PLA;reste\r\nE;PLA;Messe\r\nF;PLA;Proben\r\nG;PLA;\r\n');
   /** Kind name of the spool of this maker. @param {string} maker */
   const found = (maker) => db('SELECT k.name AS name FROM spools s LEFT JOIN own_kinds k ON k.id = s.custom_kind WHERE s.manufacturer = ?', maker)[0].name;
@@ -155,6 +176,7 @@ try {
   await bulkAndUndo(two, made);
   await csvBothWays();
   await receipt(two);
+  await shopping(two);
 } finally {
   await S.stop();
 }

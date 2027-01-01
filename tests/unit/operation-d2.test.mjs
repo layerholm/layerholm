@@ -131,7 +131,7 @@ test('l2d2-11: Tafel – „Abgeholt / verschickt“ fragt nach, bevor das Proje
 });
 
 test('l2d2-11: die Tafel erklärt, wie Anfrage, Fertig und Abgeholt zusammenhängen', () => {
-  const ctx = load(['sales.js'], { esc: alsText });
+  const ctx = load(['sales.js'], { esc: alsText, featUsageKind: o(() => 'selling') });
   assert.match(text(read(ctx, "salesBoardBarHtml({ projects: [] }, 'tafel')")), /Anfrage, Angebot, In Druck.*Fertig.*Abgeholt \/ verschickt/);
 });
 
@@ -142,7 +142,7 @@ test('l2d2-12: bei eigenem Wunsch keine „Nachricht an“ sich selbst', () => {
 });
 
 test('l2d2-14: Assistent Schritt 4 – Knöpfe sagen, was sie tun', () => {
-  const ctx = load(['folds.js', 'setup.js'], { feat: () => true }); // the update card reads the switch
+  const ctx = load(['folds.js', 'setup.js'], { esc: alsText, feat: () => true }); // the update card reads the switch
   const step = read(ctx, 'authWizardStepsFinish()')[4];
   assert.equal(step.next, 'Später entscheiden');
   assert.match(text(step.body), /Später entscheiden.*Assistent beenden/);

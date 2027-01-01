@@ -11,13 +11,14 @@ import { addDays } from '../util/time-units.js';
 import { requireObjectBody } from '../http/routes-helper.js';
 import { copyWhole } from '../core/write-failure.js';
 import { pickupTakeBack } from '../gateway/gateway-pickup.js';
-import { succeededSql } from '../db/open-print.js';
+import { printedSql } from '../db/open-print.js';
 import { projectReopen } from '../guests/wish-state.js';
 import { partsLoad, openOf } from '../guests/wish-parts.js';
 import { piecesLost } from '../guests/wish-parts-queue.js';
 import { givenShift, plateKey, countsByNumber } from '../guests/wish-given.js';
 import { errorText } from '../util/util.js';
 import { nameKey } from '../util/name-key.js';
+import { brandOfKind } from '../util/material-name.js';
 import { plateInName, platesOfFile, severalPlates } from '../util/print-plate.js';
 
 /** Older prints are not asked about any more. */
@@ -26,7 +27,7 @@ const ASK_DAYS = 14;
 /** Rated prints that lost parts, newest first; reprinted() takes out those that were printed again since. */
 const LOST_SQL = `SELECT p.id, p.name, p.date, p.project_id, p.file_name, p.parts_ok, p.parts_total, p.created_at,
     (SELECT missing FROM print_reprints WHERE print_id = p.id AND again = 2) AS gone FROM prints p
-  WHERE p.success = 0 AND COALESCE(p.flawed, 0) = 0 AND p.review = 0 AND COALESCE(p.open_outcome, 0) = 0
+  WHERE p.success = 0 AND COALESCE(p.flawed, 0) = 0 AND p.review = 0 AND COALESCE(p.open_outcome, 0) = 0 AND p.mark IS NULL
   AND (p.date >= ? OR EXISTS (SELECT 1 FROM print_reprints d WHERE d.print_id = p.id AND d.again IN (2, 3)))
     AND NOT EXISTS (SELECT 1 FROM print_reprints r WHERE r.print_id = p.id AND r.again <> 3 AND (r.again <> 2 OR NOT EXISTS (SELECT 1 FROM wish_parts t
       JOIN wishes w ON w.id = t.wish_id WHERE t.id = r.planned_id AND w.status = 'accepted' AND t.done_qty + t.given_up < t.qty)))
@@ -36,7 +37,7 @@ const LOST_SQL = `SELECT p.id, p.name, p.date, p.project_id, p.file_name, p.part
  * Later good prints of the same file that can be the reprint of a lost one. Not one that ran beside it on another printer, and not another copy from the queue: if the lost
  * job ticked off a copy, a later tick of an entry that was queued before the loss is one of the other copies.
  */
-const LATER_GOOD_SQL = `SELECT g.id FROM prints p JOIN prints g ON g.file_name = p.file_name AND g.id > p.id AND ${succeededSql('g')} AND g.review = 0
+const LATER_GOOD_SQL = `SELECT g.id FROM prints p JOIN prints g ON g.file_name = p.file_name AND g.id > p.id AND ${printedSql('g')} AND g.review = 0
   WHERE p.id = ?
     AND NOT EXISTS (SELECT 1 FROM printer_jobs pj JOIN printer_jobs gj ON gj.print_id = g.id
       WHERE pj.print_id = p.id AND gj.printer_id IS NOT pj.printer_id AND datetime(gj.started_at) < datetime(pj.ended_at))
@@ -79,7 +80,8 @@ function rowFits(core, p, entry) {
   const row = core.db.prepare('SELECT material, color FROM wish_parts WHERE id = ?').get(entry.wish_part_id);
   const used = core.db.prepare(USED_SQL).all(p.id);
   if (!used.length || !row?.color) return null;
-  return used.some((/** @type {any} */ u) => nameKey(u.color) === nameKey(row.color) && nameKey(u.material).startsWith(nameKey(row.material)));
+  return used.some((/** @type {any} */ u) => nameKey(u.color) === nameKey(row.color)
+    && (nameKey(u.material).startsWith(nameKey(row.material)) || brandOfKind(u.material, row.material)));
 }
 
 /**

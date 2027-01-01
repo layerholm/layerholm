@@ -18,7 +18,7 @@ const PART_OF_ANOTHER_PACKAGE = { main: [], homeassistant: [LINUX_ONLY], windows
 test('source tree: every fixed path exists', () => {
   const { checked, missing } = checkTree(APP);
   assert.deepEqual(missing, []);
-  for (const expected of ['ai/bridge.py', 'gateway/server.js', 'lib/core/data-names-cli.js', 'public', 'lib/backup/backup-worker.js']) {
+  for (const expected of ['ai/bridge.py', 'gateway/server.js', 'lib/core/data-names.js', 'public', 'lib/backup/backup-worker.js']) {
     assert.ok(checked.includes(expected), `the search no longer finds ${expected}`);
   }
   assert.ok(checked.length > 300, `only ${checked.length} paths found`);

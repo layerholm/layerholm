@@ -60,15 +60,16 @@ function analysisCategoriesHtml(st) {
 }
 /**
  * Waste of the failed prints; with open prints the text names the grams the percentage refers to and the open grams.
- * @param {{ failed_grams: number, unrated_g?: number }} p
+ * @param {{ failed_grams: number, unrated_g?: number, marked_g?: number }} p
  * @param {number} ratedGrams
  * @param {number} rate percent of the rated grams
  * @returns {string} HTML
  */
 function analysisWasteText(p, ratedGrams, rate) {
   const waste = `Ausschuss ${fmtNum(p.failed_grams, 1)} g`;
-  if (!p.unrated_g) return `${waste} Filament (${rate} %)`;
-  return `${waste} von ${fmtNum(ratedGrams, 1)} g bewertetem Filament (${rate} %) · ${fmtNum(p.unrated_g, 1)} g noch nicht bewertet`;
+  if (!p.unrated_g && !p.marked_g) return `${waste} Filament (${rate} %)`;
+  const open = p.unrated_g ? ` · ${fmtNum(p.unrated_g, 1)} g noch nicht bewertet` : '';
+  return `${waste} von ${fmtNum(ratedGrams, 1)} g bewertetem Filament (${rate} %)${open}`;
 }
 /**
  * Waste per material. With open prints the percentage stands next to the rated grams, the open grams have their own column.
@@ -80,7 +81,7 @@ function analysisFailMaterialHtml(rows) {
   /** Grams of prints nobody has rated yet. */
   const open = (m) => m.grams - m.rated_g, split = rows.some((m) => open(m) > 0);
   /** Lost grams and their share of the rated grams. */
-  const failed = (m) => (m.failed ? `${fmtNum(m.failed, 1)} g (${Math.round((m.failed / m.rated_g) * 100)} %)` : '–');
+  const failed = (m) => (m.failed ? `${fmtNum(m.failed, 1)} g (${fmtPct(Math.round((m.failed / m.rated_g) * 100))})` : '–');
   /** Table row of a material. */
   const row = (m) => `<tr><td>${esc(m.material || '–')}</td><td>${fmtNum(split ? m.rated_g : m.grams, 1)} g</td><td>${failed(m)}</td>${split
     ? `<td>${open(m) > 0 ? `${fmtNum(open(m), 1)} g` : '–'}</td>` : ''}</tr>`;
@@ -94,17 +95,12 @@ function analysisFailMaterialHtml(rows) {
  */
 function analysisPrintStatsHtml(ins) {
   const p = ins.prints;
-  const rated = p.count - (p.unrated || 0), ratedGrams = p.grams - (p.unrated_g || 0);
+  const rated = p.count - (p.unrated || 0) - (p.marked || 0), ratedGrams = p.grams - (p.unrated_g || 0) - (p.marked_g || 0);
   const failRate = rated ? Math.round((p.failed / rated) * 100) : 0;
   const failGramRate = ratedGrams > 0 ? Math.round((p.failed_grams / ratedGrams) * 100) : 0;
   return `
-      <div class="stats-row" data-css="margin-bottom:6px">
-        <div class="stat"><b>${p.count}</b><span>${plural(p.count, 'Druck', 'Drucke')}</span></div>
-        <div class="stat"><b>${pagesFmtHours(p.hours)}</b><span>Druckzeit</span></div>
-        <div class="stat"><b>${fmtEur(p.cost)}</b><span>Druckkosten</span></div>
-      </div>
-      <div class="small">Fehldrucke: <b class="${failRate > 10 ? 'bad-txt' : ''}">${p.failed} von ${rated} (${failRate} %)</b>
-        ${p.unrated ? ` · ${p.unrated} noch nicht bewertet` : ''}${p.partial
+      <div class="small">Fehldrucke: <b class="${failRate > 10 ? 'bad-txt' : ''}">${p.failed} von ${rated} (${fmtPct(failRate)})</b>
+        ${p.unrated ? ` · ${p.unrated} noch nicht bewertet` : ''}${p.marked ? ` · ${p.marked} Test oder Abbruch` : ''}${p.partial
         ? ` <span class="muted">(davon ${p.partial} teilweise)</span>` : ''} · ${analysisWasteText(p, ratedGrams, failGramRate)} · ${fmtEur(p.failed_cost)}</div>
       ${ins.fail_reasons && ins.fail_reasons.length ? `<div class="small muted" data-css="margin-top:4px">Gründe: ${ins.fail_reasons.map((r) => `${esc(r.reason)} ${r.n}×`).join(
         ' · ')}</div>` : ''}
@@ -113,7 +109,7 @@ function analysisPrintStatsHtml(ins) {
 }
 /** Costs per print hour; with several printers depreciation and power for each one. @param {CostRates} rates @returns {string} HTML */
 function analysisRatesHtml(rates) {
-  const source = legacyValue('consumablesSource', rates.consumables_source) === 'real' ? 'aus echten Kosten' : 'Pauschale';
+  const source = rates.consumables_source === 'real' ? 'aus echten Kosten' : 'Pauschale';
   const material = `Verbrauchsmaterial ${fmtEur(rates.consumables_per_h)} (${source})`;
   const note = rates.power_note ? `<br>${esc(rates.power_note)}` : '';
   if (!rates.per_printer?.length) return `Kosten pro Stunde: Anteil Druckerpreis ${fmtEur(rates.depreciation_per_h)} · ${material} · Strom ${fmtEur(rates.power_per_h)}${note}`;
@@ -242,7 +238,7 @@ function analysisColorsProjectsHtml(ins) {
     ${ins.use_by_color && ins.use_by_color.length ? `
     <div class="section-title"><span>Meistgenutzte Farben (${esc(title)})</span></div>
     <div class="card">${ins.use_by_color.map((u) => `
-      <div class="item">${dot(u.color, 'sm', u.color_hex)}<span class="grow"><b>${esc([u.material, u.color].filter(Boolean).join(' '))}</b><div class="line2">${esc(u.manufacturer
+      <div class="item">${spoolDot(u, 'sm')}<span class="grow"><b>${esc([u.material, u.color].filter(Boolean).join(' '))}</b><div class="line2">${esc(u.manufacturer
         || '')}</div></span><span class="small"><b>${fmtKg(u.kg, 2)}</b></span></div>`).join('')}</div>` : ''}
 
     ${ins.top_projects && ins.top_projects.length ? `
@@ -345,6 +341,31 @@ const analysisStockText = (st) => `Lager heute: ${counted(st.stock.count, 'Rolle
   + `${st.stock.opened ? ' (angebrochene Rollen mit vollem Kaufpreis)' : ''} · `
   + `${counted(st.used.count, 'Rolle', 'Rollen')} verbraucht (${fmtEur(st.used.value)})`;
 
+/** The large numbers of the period: spending first (not for `Nur ansehen`), then the prints. @param {any} st @param {AppInsights} ins @returns {string} */
+function analysisTopHtml(st, ins) {
+  const c = /** @type {PeriodCompare} */ (ins.compare);
+  const spent = st.total === undefined ? '' : periodTileHtml(fmtEur(st.total), 'Ausgaben', periodChange(st.total, st.previous?.total));
+  return `${periodTilesHtml(c, spent)}${periodNotesHtml(c, true)}<div class="muted small stats-notes">${analysisStockText(st)}</div>`;
+}
+/**
+ * Everything else, folded by subject; an opened part stays open (folds.js).
+ * @param {any} st
+ * @param {AppInsights} ins
+ * @param {AppPeriod} zr
+ * @returns {string} HTML
+ */
+function analysisFoldsHtml(st, ins, zr) {
+  const paid = st.total !== undefined;
+  /** @type {Array<[string, string, string]>} */
+  const folds = [['prints', 'Drucke und Fehldrucke', analysisPrintsHtml(ins) + wasteCardHtml(ins.waste, { scan: true })],
+    ['usage', 'Filament-Verbrauch', analysisUsageHtml(ins, zr) + analysisUseByMaterialHtml(ins) + analysisShortfallHtml(ins) + analysisColorsProjectsHtml(ins)],
+    ['reach', 'Reichweite', analysisReachHtml(ins)],
+    ['spend', 'Ausgaben', paid ? analysisCategoriesHtml(st) + analysisSpendingHtml(st, zr) : ''],
+    ['printers', 'Kosten je Drucker', analysisPrinterCostsHtml(ins)],
+    ['bought', 'Filament nach Material und Hersteller', analysisFilamentTablesHtml(st)],
+    ['warranty', 'Garantie', analysisWarrantiesHtml(ins)]];
+  return folds.filter(([, , html]) => html.trim()).map(([id, title, html]) => foldKeptHtml(`analysis-${id}`, title, html)).join('');
+}
 /**
  * Load and draw the overview for a period.
  * @param {string} key period (period.js)
@@ -356,21 +377,8 @@ async function analysisDraw(key) {
   const zr = /** @type {AppPeriod} */ (ins.period);
   view.innerHTML = `
     ${periodSelectionHtml(zr.key, zr.years)}
-    <div class="card card-pad">
-      ${st.total === undefined ? '' : `<div class="muted small">${zr.all ? 'Gesamtausgaben 3D-Druck' : `Ausgaben 3D-Druck · ${esc(periodText(zr))}`}</div>
-      <div class="big">${fmtEur(st.total)}</div>`}
-      <div class="muted small">${analysisStockText(st)}</div>
-    </div>
-    ${st.total === undefined ? '' : analysisCategoriesHtml(st)}
-    ${analysisPrintsHtml(ins)}${wasteCardHtml(ins.waste, { scan: true })}
-    ${analysisPrinterCostsHtml(ins)}
-    ${analysisUsageHtml(ins, zr)}
-    ${analysisUseByMaterialHtml(ins)}${analysisShortfallHtml(ins)}
-    ${analysisColorsProjectsHtml(ins)}
-    ${analysisReachHtml(ins)}
-    ${st.total === undefined ? '' : analysisSpendingHtml(st, zr)}
-    ${analysisFilamentTablesHtml(st)}
-    ${analysisWarrantiesHtml(ins)}
+    ${analysisTopHtml(st, ins)}
+    ${analysisFoldsHtml(st, ins, zr)}
     <p data-css="margin-top:18px"><a class="btn block" href="#settings">${iconHtml('gear')} Einstellungen${byRole(', Lagerorte, Backup & Export', '')}</a></p>
     <p><a class="btn block" href="#trash">${iconHtml('trash')} Papierkorb</a></p>`;
   analysisWire();

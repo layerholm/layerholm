@@ -41,7 +41,7 @@ async function librarySettingsSection(box) {
         ? ` · ${fmtBytes(settings.free)} frei von ${fmtBytes(settings.total)}` : ''}</div>
       <p class="muted small">Hier speichert die Bibliothek ihre Dateien (je Modell ein Ordner 1, 2, 3 …). Beim Ändern kopiert Layerholm alles an den neuen Ort,
         prüft die Kopie und löscht danach die alten Modell-Ordner.</p>
-      ${admin ? `<div class="row" data-css="gap:8px;flex-wrap:wrap"><input id="ls-dir" placeholder="${esc(
+      ${admin ? `<div class="row" data-css="gap:8px;flex-wrap:wrap"><input id="ls-dir" aria-label="Ordner der Bibliothek" placeholder="${esc(
         placeholder)}" data-css="flex:1;min-width:220px" spellcheck="false"><button type="button" class="btn" id="ls-move">Umziehen</button></div>` : ''}
     </div>
     ${settings.job ? libraryJobHtml(settings.job) : ''}

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { loadScripts } from './unit/browser-source.mjs';
 import { page, runParts, serverTools } from './money-helpers.mjs';
+import { localDay } from './local-day.mjs';
 
 const { feeFrame } = await import(`${APP_URL}/lib/billing/dunning-fees.js`);
 let s = await startServer();
@@ -256,7 +257,7 @@ async function customerRate() {
 async function monthlyReport() {
   const st = await call('GET', 'settings');
   await call('PUT', 'settings', { ui: { ...st.ui, features: { ...st.ui.features, monthly_report: true } } });
-  const month = new Date().toISOString().slice(0, 7);
+  const month = localDay().slice(0, 7);
   const before = await call('GET', `comfort/report?month=${month}`);
   const c = await customer('Frida Monat');
   await project('Bar im Monat', c.id, 107, { paid: true });

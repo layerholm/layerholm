@@ -61,6 +61,23 @@ function guestHeadBuild(shopName) {
   return head;
 }
 
+/** The one place with the address of the gateway's source code. A modified version puts the address of its own source here (NOTICE). */
+const GUEST_SOURCE_URL = 'https://github.com/layerholm/layerholm';
+
+/** Footer of every gateway page: "Layerholm · Quellcode" (AGPL-3.0 section 13); the name leads to the legal notice. @returns {HTMLElement} */
+function guestSourceFoot() {
+  const foot = guestEl('footer', '', 'legal-footer source-foot');
+  const links = [['Layerholm', '/notice'], ['Quellcode', GUEST_SOURCE_URL]].map(([text, href]) => {
+    const link = /** @type {HTMLAnchorElement} */ (guestEl('a', text));
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  });
+  foot.append(links[0], guestEl('span', '·'), links[1]);
+  return foot;
+}
+
 /** Fetch the workshop name, insert the header and adjust the tab title. @returns {Promise<void>} */
 async function guestHeadStart() {
   let shopName = '';
@@ -73,4 +90,32 @@ async function guestHeadStart() {
   if (shopName) document.title = `${shopName}: ${document.title.replace(/^Layerholm: /, '')}`;
 }
 
+/** Sentence below the button for the authenticator app: the phone can store the code in the password manager */
+const GUEST_SAVE_NOTE = 'Dein Handy speichert den Code in der App, die den Link öffnet. Das kann auch dein Passwort-Manager sein. Such später dort nach „Layerholm“.';
+
+/**
+ * A new key of the two-factor sign-in (invitation, reset link, "Mein Konto"): button to the authenticator app and the key to type.
+ * @param {string} uri otpauth address
+ * @param {string} secret
+ * @returns {HTMLElement[]}
+ */
+function guestFactorKey(uri, secret) {
+  const link = /** @type {HTMLAnchorElement} */ (guestEl('a', 'In der Authenticator-App öffnen', 'button-link'));
+  link.href = uri;
+  const key = guestEl('p', secret, 'secret'), copy = /** @type {HTMLButtonElement} */ (guestEl('button', 'Schlüssel kopieren', 'secondary'));
+  copy.type = 'button';
+  /** Without the clipboard of a secure address (plain http) the shown key is marked and copied the old way. */
+  copy.addEventListener('click', async () => {
+    let done = true;
+    try { await navigator.clipboard.writeText(secret.replace(/\s/g, '')); } catch {
+      getSelection()?.selectAllChildren(key);
+      done = document.execCommand('copy');
+    }
+    copy.textContent = done ? 'Schlüssel kopiert' : 'Schlüssel ist markiert, kopiere ihn';
+  });
+  return [link, guestEl('p', GUEST_SAVE_NOTE, 'hint'), guestEl('p', 'Klappt das nicht, trage diesen Schlüssel in der App ein:', 'hint'),
+    key, copy, guestEl('p', 'Danach den Code aus der App hier eintragen:', 'hint')];
+}
+
+document.body.append(guestSourceFoot());
 guestHeadStart();

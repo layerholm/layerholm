@@ -2,7 +2,7 @@
 // "at own risk", feature off → blocked; AMS slot command as a pure function.
 import crypto from 'node:crypto';
 import { APP_URL, ok, startServer, client } from './helpers.mjs';
-import { startFakeMoonraker, addFakePrinter, waitQueueFit, queueTestFile } from './fake-moonraker.mjs';
+import { startFakeMoonraker, addFakePrinter, waitQueueFit, queueTestFile , bedMark } from './fake-moonraker.mjs';
 const { amsFilamentCommand, materialKey } = await import(`${APP_URL}/lib/inventory/ams-slot.js`);
 
 // ---- Command for the AMS slot ----
@@ -55,12 +55,14 @@ try {
   // sending
   const s0 = await call('POST', `planned/${it.id}/send`, { printer_id: pB.id, start: true, bed_clear: true });
   ok(s0.status === 400 && /eigene Gefahr/.test(s0.body.error), `ohne „eigene Gefahr“ abgelehnt (${s0.status})`);
-  const s1 = await call('POST', `planned/${it.id}/send`, { printer_id: pB.id, start: true, bed_clear: true, own_risk: true });
+  const s1 = await call('POST', `planned/${it.id}/send`, { printer_id: pB.id, start: true, bed_clear: true, own_risk: true,
+    bed: await bedMark(call, it.id, pB.id) });
   ok(s1.status === 200 && s1.body.started === true && Bf.got.length === 1 && Bf.got[0].print === true, `an Voron B geschickt und gestartet (${JSON.stringify(s1.body)}, empfangen ${JSON.stringify(Bf.got)})`);
   const s2 = await call('POST', `planned/${it.id}/send`, { printer_id: pA.id, start: false });
   ok(s2.status === 200 && s2.body.started === false && A.got.length === 1 && A.got[0].print === false, 'nur hochladen geht ohne Bestätigungen');
   await setFeat('direct_send', false);
-  const s3 = await call('POST', `planned/${it.id}/send`, { printer_id: pB.id, start: true, bed_clear: true, own_risk: true });
+  const s3 = await call('POST', `planned/${it.id}/send`, { printer_id: pB.id, start: true, bed_clear: true, own_risk: true,
+    bed: await bedMark(call, it.id, pB.id) });
   ok(s3.status === 403 && Bf.got.length === 1, `Funktion „direktsenden“ aus: gesperrt (${s3.status})`);
   await setFeat('direct_send', true);
   // AMS slot via the app: feature off → 403, Klipper → 400

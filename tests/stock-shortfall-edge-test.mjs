@@ -1,7 +1,7 @@
 // The evaluations show what a stocktaking could not find as its own line "Fehlbestand", and no line without a shortfall.
 import './offline.mjs';
 import { ok } from './helpers.mjs';
-import { ownerServer, requireEdge, edgeSession } from './edge-page.mjs';
+import { ownerServer, requireEdge, edgeSession, OPEN_ANALYSIS } from './edge-page.mjs';
 import { edgeClean, eachScreen } from './edge-cdp.mjs';
 
 requireEdge();
@@ -17,6 +17,7 @@ await edgeSession('edge-shortfall-', S, call, async (page, edge) => {
   await page.open('#analysis', `document.querySelector('#view .card')`);
   await page.settled();
   ok(!/Fehlbestand/.test(await text(page)), 'no line without a shortfall');
+  await page.inPage(OPEN_ANALYSIS);
   await call('PUT', `spools/${lost.id}`, { status: 'empty', missing_at: today, missing_prev: 'opened|400' });
   await eachScreen(edge, async ({ tag, width }) => {
     await page.open('#stock', `document.querySelector('#view > *')`);

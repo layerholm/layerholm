@@ -1,12 +1,14 @@
 // Goods receipt: book a document (spools, hotends, costs, distribute shipping), import (CSV/Excel/consumption), list of
 // Goods receipts, deleting and "back to incoming", plus the routes /api/receipt, /api/import, /api/purchases.
+import { addShippingNet, asTyped, joinShipping, markUnits, paidAndNet, readVat, shippingColumns } from './receipt-vat.js';
+import { vatConfig } from './vat-price.js';
 import { today, round2, DEFAULT_SPOOL_G, errorText, parseAmount, germanDay } from '../util/util.js';
 import { addDays } from '../util/time-units.js';
 import { HttpError, mustExist } from '../http/http-error.js';
 import { HOTEND_STATUS } from '../db/tables.js';
 import { claimSlot } from '../printers/hotend-place.js';
 import { once, refuseBookedNumber } from '../db/duplicate-lock.js';
-import { trashPhotoRows } from '../db/trash.js';
+import { trashChildRows } from '../db/trash.js';
 import { bookSpoolPhoto, takeSpoolPhotos } from './incoming-photos.js';
 import { multicolorText } from '../core/terms.js';
 import { smallPartOfLine, partStockBook, partStockReturn } from './small-part-list.js';
@@ -76,8 +78,22 @@ const CENTS = 100;
  * @property {boolean} distribute distribute shipping over the pieces
  * @property {string|null} notes
  * @property {string|null} orderNo
+ * @property {ReturnType<typeof shippingColumns>} [columns] shipping as it is stored (paid, without VAT, kind, rate)
  */
-/** @typedef {{ kind: 'spools'|'hotends'|'expenses', rec: any, photoRef?: string, line?: any, occupantTo?: string, keep?: any }} ReceiptUnit one piece to be booked individually */
+/** @typedef {{ kind: 'spools'|'hotends'|'expenses', rec: any, photoRef?: string, line?: any, occupantTo?: string, keep?: any, shippingIn?: boolean }} ReceiptUnit
+ *   one piece to be booked individually */
+/** @typedef {{ cents: number, shippingIn?: boolean }} ShippingPiece price of a piece, and whether it holds its shipping already */
+
+/**
+ * Weights of a shipping split: a piece that holds its shipping already (back from a receipt, lib/inventory/receipt-carry.js) takes none,
+ * unless there is no other piece.
+ * @param {ShippingPiece[]} pieces
+ * @returns {number[]}
+ */
+export function shippingWeights(pieces) {
+  const all = pieces.every((p) => p.shippingIn);
+  return pieces.map((p) => (p.shippingIn && !all ? 0 : p.cents));
+}
 
 /**
  * Split shipping in cents proportionally by weights – largest remainder method: round down first, then the remaining cents
@@ -116,10 +132,11 @@ export function pieceCents(kind, qty, cents) {
 /**
  * Break the items of a goods receipt booking into units and distribute the shipping.
  * Returns: receiptUnits, distributeShipping.
- * @param {{ cleanRecord: any, applyStatusRules: any, toCents: any, itemQuantity: any, parseMoney: any }} deps what is needed from the main part
+ * @param {{ cleanRecord: any, applyStatusRules: any, toCents: any, itemQuantity: any, parseMoney: any,
+ *   config: () => ReturnType<typeof vatConfig> }} deps what is needed from the main part
  */
 function createReceiptUnits(deps) {
-  const { cleanRecord, applyStatusRules, toCents, itemQuantity, parseMoney } = deps;
+  const { cleanRecord, applyStatusRules, toCents, itemQuantity, parseMoney, config } = deps;
   /**
    * Accessories / other: one expense row per line.
    * @param {ReceiptItem & Record<string, any>} item Position
@@ -196,14 +213,17 @@ function createReceiptUnits(deps) {
    * @throws {HttpError} 400 for too large a quantity
    */
   function receiptUnits(items, head) {
-    const units = [];
+    const units = [], settings = config();
     items.forEach((item, idx) => {
       const qty = itemQuantity(positionCheck(item, idx));
       if (qty > MAX_RECEIPT_QTY) throw new HttpError(400, `Position ${idx + 1}: Menge zu groß`);
       const price = parseMoney(item.price) || 0;
-      const total = item.price_mode === 'total' ? price : price * qty;
-      if (item.kind === 'expense') units.push(expenseUnit(item, idx + 1, qty, total, head));
-      else units.push(...stockUnits(item, qty, total, head));
+      const vat = readVat(settings, (/** @type {any} */ (item)).vat_mode, (/** @type {any} */ (item)).vat_pct);
+      const typed = item.price_mode === 'total' ? price : price * qty;
+      const { total, net } = paidAndNet(typed, typed ? vat : null);
+      const made = item.kind === 'expense' ? [expenseUnit(item, idx + 1, qty, total, head)] : stockUnits(item, qty, total, head);
+      if (net !== null) markUnits(made, pieceCents(item.kind, qty, toCents(net)), /** @type {any} */ (vat));
+      units.push(...made.map((unit) => ({ ...unit, shippingIn: !!(/** @type {any} */ (item)).shipping_in })));
     });
     return units;
   }
@@ -211,11 +231,14 @@ function createReceiptUnits(deps) {
   /**
    * Distribute shipping proportionally to the price over the pieces (evenly without prices), exact to the cent and never negative.
    * @param {ReceiptUnit[]} units pieces (prices are increased)
-   * @param {number} shipping shipping costs in euros
+   * @param {{ shipping: number, shipping_net?: number|null }} shipping shipping costs in euros, paid and (if said) without VAT
    * @returns {void}
    */
   function distributeShipping(units, shipping) {
-    const shares = shippingShares(units.map((unit) => toCents(unit.rec.price)), toCents(shipping));
+    const weights = shippingWeights(units.map((unit) => ({ cents: toCents(unit.rec.price), shippingIn: unit.shippingIn })));
+    const shares = shippingShares(weights, toCents(shipping.shipping));
+    const net = shipping.shipping_net ?? null;
+    addShippingNet(units, shares, net === null ? null : shippingShares(weights, toCents(net)));
     units.forEach((unit, i) => { unit.rec.price = round2(unit.rec.price + shares[i] / CENTS); });
   }
 
@@ -261,7 +284,9 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
     };
   }
 
-  const { receiptUnits, distributeShipping } = createReceiptUnits({ cleanRecord, applyStatusRules, toCents, itemQuantity, parseMoney });
+  /** What the VAT switch and its settings say right now. */
+  const config = () => vatConfig(db);
+  const { receiptUnits, distributeShipping } = createReceiptUnits({ cleanRecord, applyStatusRules, toCents, itemQuantity, parseMoney, config });
 
   /**
    * Save the goods receipt and all pieces, then tick off the shopping list.
@@ -272,7 +297,7 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
    */
   function writeReceipt(head, units, items) {
     const purchaseId = insert('purchases', {
-      date: head.date, shop: head.shop, shipping: head.shipping, shipping_distributed: head.distribute ? 1 : 0, notes: head.notes, order_no: head.orderNo,
+      date: head.date, shop: head.shop, ...head.columns, shipping_distributed: head.distribute ? 1 : 0, notes: head.notes, order_no: head.orderNo,
     });
     const count = { spools: 0, hotends: 0, expenses: 0 };
     for (const unit of units) {
@@ -302,7 +327,7 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
    */
   function payDelivery(head, body, units, delivery) {
     const extra = cleanValue('price', body.extra_shipping, 'extra_shipping') || 0;
-    head.shipping = round2(delivery.share(units.map((unit) => toCents(unit.rec.price)), head.shipping || 0) + extra);
+    head.shipping = round2(delivery.share(units.map((unit) => ({ cents: toCents(unit.rec.price), shippingIn: unit.shippingIn })), head.shipping || 0) + extra);
     head.distribute = !!body.distribute_shipping && head.shipping > 0;
   }
 
@@ -319,7 +344,9 @@ export function createReceiptBooking({ db, cleanValue, cleanRecord, applyStatusR
     if (!items.length) throw new HttpError(400, 'Keine Positionen');
     const units = receiptUnits(items, head);
     if (delivery) payDelivery(head, body, units, delivery);
-    if (head.distribute) distributeShipping(units, head.shipping);
+    // after the share of an order was worked out on the typed amounts
+    head.columns = shippingColumns(head.shipping, readVat(config(), body.shipping_vat_mode, body.shipping_vat_pct));
+    if (head.distribute) distributeShipping(units, head.columns);
     const write = () => writeReceipt(head, units, items);
     return useTx ? transaction(write) : write();
   }
@@ -450,7 +477,7 @@ export function createGoodsReceiptList({ db, transaction, bookReceipt, insert, c
       detachExpenses(db, partsOf('expenses')); // before the rows are read for the trash
       for (const t of ['spools', 'hotends', 'expenses']) rows[t] = partsOf(t);
       rows.spools.forEach(reelGiveBack);
-      Object.assign(rows, trashPhotoRows(db, 'spools', rows.spools.map((s) => s.id)));
+      Object.assign(rows, trashChildRows(db, 'spools', rows.spools.map((s) => s.id)));
       const n = rows.spools.length + rows.hotends.length + rows.expenses.length;
       const trash_id = trash.put('purchase', `${p.shop || 'ohne Shop'} vom ${germanDate(p.date)} · ${n} Position${n === 1 ? '' : 'en'}`, rows);
       for (const expense of rows.expenses) partStockReturn(db, expense);
@@ -465,10 +492,15 @@ export function createGoodsReceiptList({ db, transaction, bookReceipt, insert, c
   return { importData, listPurchases, deletePurchase };
 }
 
-/** Sum of two shipping amounts of drafts (text with comma, '' = none). @param {string|number|undefined} a @param {string} b @returns {string|number} */
-function addShipping(a, b) {
-  if (!a || !b) return a || b;
-  return String(round2((parseAmount(a) || 0) + (parseAmount(b) || 0))).replace('.', ',');
+/** @typedef {{ shipping: string|number, shipping_vat_mode?: any, shipping_vat_pct?: any }} DraftShipping text with comma, '' = none */
+
+/** Sum of two shipping amounts of drafts. @param {{ on: boolean, pct: number }} config @param {DraftShipping} a @param {DraftShipping} b @returns {DraftShipping} */
+function addShipping(config, a, b) {
+  if (!a.shipping || !b.shipping) return a.shipping ? a : b;
+  /** As joinShipping takes it. @param {DraftShipping} x */
+  const part = (x) => ({ amount: parseAmount(x.shipping) || 0, mode: x.shipping_vat_mode, pct: x.shipping_vat_pct });
+  const { amount, mode, pct } = joinShipping(config, part(a), part(b));
+  return { shipping: String(amount).replace('.', ','), ...(mode && { shipping_vat_mode: mode, shipping_vat_pct: pct }) };
 }
 
 /**
@@ -478,16 +510,31 @@ function addShipping(a, b) {
  * @param {Record<string, any>|undefined} existing draft of the entry with the same order number
  * @param {Record<string, any>} purchase receipt
  * @param {object[]} items lines
- * @param {string} shipping shipping
+ * @param {{ config: { on: boolean, pct: number }, moved: DraftShipping }} shipping shipping that moves along
  * @param {number} partsLeft parts that stay booked
  * @returns {Record<string, any>}
  */
-function returnedDraft(existing, purchase, items, shipping, partsLeft) {
+function returnedDraft(existing, purchase, items, { config, moved }, partsLeft) {
   const part = partsLeft ? { shipping_done: true } : {};
-  if (existing) return { ...existing, ...part, items: existing.items.concat(items), shipping: addShipping(existing.shipping, shipping) };
-  const head = { date: purchase.date, shop: purchase.shop || '', shipping, distribute_shipping: false, notes: purchase.notes || '', order_no: purchase.order_no || '' };
+  if (existing) {
+    const before = /** @type {DraftShipping} */ ({ shipping: existing.shipping, shipping_vat_mode: existing.shipping_vat_mode, shipping_vat_pct: existing.shipping_vat_pct });
+    return { ...existing, ...part, items: existing.items.concat(items), ...addShipping(config, before, moved) };
+  }
+  const head = { date: purchase.date, shop: purchase.shop || '', ...moved, distribute_shipping: false, notes: purchase.notes || '', order_no: purchase.order_no || '' };
   return { ...head, ...part, items };
 }
+/**
+ * The shipping of a receipt as a draft holds it.
+ * @param {import('../core/types.js').Db} db
+ * @param {(v: unknown) => string} germanDecimal
+ * @param {DbRow} p purchase
+ * @returns {DraftShipping}
+ */
+function movedShipping(db, germanDecimal, p) {
+  const { typed, mode, pct } = asTyped(vatConfig(db), Number(p.shipping), { mode: p.shipping_vat_mode, pct: p.shipping_vat_pct, net: p.shipping_net });
+  return { shipping: germanDecimal(typed), ...(mode && { shipping_vat_mode: mode, shipping_vat_pct: pct }) };
+}
+
 /**
  * Lines of a goods receipt and "back to incoming" (only unused items).
  * @param {object} deps dependencies from server.js
@@ -573,11 +620,11 @@ export function createGoodsReceiptBack({ db, getRow, germanDecimal, germanDate, 
    * Receipt empty now? Then remove it; the shipping (if not distributed) moves along into incoming.
    * @param {number} id goods receipt
    * @param {DbRow} purchase goods receipt (read before moving)
-   * @returns {{ partsLeft: number, shipping: string }} remaining parts and shipping that moves along ('' = none)
+   * @returns {{ partsLeft: number, shipping: DraftShipping }} remaining parts and shipping that moves along ('' = none)
    */
   function removePurchaseIfEmpty(id, purchase) {
     const partsLeft = ['spools', 'hotends', 'expenses'].reduce((n, t) => n + db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE purchase_id = ?`).get(id).n, 0);
-    const shipping = !partsLeft && !purchase.shipping_distributed && purchase.shipping ? germanDecimal(purchase.shipping) : '';
+    const shipping = !partsLeft && !purchase.shipping_distributed && purchase.shipping ? movedShipping(db, germanDecimal, purchase) : { shipping: '' };
     if (!partsLeft) {
       db.prepare('DELETE FROM purchases WHERE id = ?').run(id);
       db.prepare('UPDATE ai_jobs SET purchase_id = NULL WHERE purchase_id = ?').run(id);
@@ -603,7 +650,7 @@ export function createGoodsReceiptBack({ db, getRow, germanDecimal, germanDate, 
    * Same order already in incoming → append there, otherwise a new incoming entry.
    * @param {DbRow} purchase goods receipt
    * @param {Record<string, any>[]} items incoming lines
-   * @param {string} shipping shipping that moves along ('' = none)
+   * @param {DraftShipping} shipping shipping that moves along ('' = none)
    * @param {string|null} note note
    * @param {Record<string, string>} photos images of the lines (lib/inventory/incoming-photos.js)
    * @param {number} partsLeft parts that stay booked (then the order number is booked already)
@@ -611,7 +658,7 @@ export function createGoodsReceiptBack({ db, getRow, germanDecimal, germanDate, 
    */
   function addToIncoming(purchase, items, shipping, note, photos, partsLeft) {
     const same = purchase.order_no ? listIncoming().find((x) => x.order_no === purchase.order_no && x.draft) : null;
-    const draft = returnedDraft(same?.draft, purchase, items, shipping, partsLeft);
+    const draft = returnedDraft(same?.draft, purchase, items, { config: vatConfig(db), moved: shipping }, partsLeft);
     return same ? saveIncoming({ draft }, same.id, photos) : saveIncoming({ draft, note }, null, photos);
   }
 

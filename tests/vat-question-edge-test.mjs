@@ -32,8 +32,7 @@ async function click(selector) {
 }
 /** Click the radio of a usage kind in a group. @param {string} name @param {string} kind @returns {Promise<void>} */
 async function choose(name, kind) {
-  const value = await run(`usageServerKey('${kind}')`);
-  await click(`input[name="${name}"][value="${value}"]`);
+  await click(`input[name="${name}"][value="${kind}"]`);
 }
 /** Stored settings. @returns {Promise<any>} */
 const stored = () => call('GET', 'settings');
@@ -59,7 +58,7 @@ async function assistant() {
   ok(await open('vat-dlg') && (await stored()).usage_type !== 'selling', 'ohne Antwort geht es nicht weiter');
   await click('#vat-dlg .m-foot button[data-close]');
   ok(await run(`!document.querySelector('#vat-dlg') && featUsageKind() === 'personal'
-    && document.querySelector('input[name="wz-usage_type"]:checked').value === usageServerKey('personal')`),
+    && document.querySelector('input[name="wz-usage_type"]:checked').value === 'personal'`),
     'Abbrechen: es bleibt bei „Nur für mich“');
   ok((await stored()).vat_answered === false, 'nichts beantwortet');
 }

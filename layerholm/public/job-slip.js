@@ -13,9 +13,9 @@
 /**
  * The slip of one project.
  * @typedef {{ project: { id: number, name: string, closed: boolean, stage: string|null, handover: string|null, delivered: boolean, due_date: string|null },
- *   parts: { name: string, total: number, ready: number|null, filaments: { text: string, hex: string }[] }[],
+ *   parts: { id: number, name: string, qty: number, total: number, ready: number|null, filaments: { text: string, hex: string }[], piece_texts?: PieceText[] }[],
  *   stock: { product: string, variant: string, qty: number, kind: string }[], steps: SlipStep[], done: number,
- *   shipping: { carrier?: string|null, tracking_no?: string|null, shipped_on: string|null }, customer?: string, note?: string }} Slip
+ *   shipping: { carrier?: string|null, tracking_no?: string|null, shipped_on: string|null }, customer?: string, note?: string, work?: string[] }} Slip
  */
 
 /** The slip on screen. @type {Slip|null} */
@@ -48,7 +48,7 @@ const slipColorsHtml = (filaments) => filaments.map((f) => `${f.hex ? `<span cla
 
 /** One part of the order. @param {Slip['parts'][number]} p @returns {string} */
 const slipPartHtml = (p) => `<li><div class="slip-line"><b>${esc(p.name)}</b><span>${p.ready === null ? `${p.total} Stück` : `${p.ready} von ${p.total} gedruckt`}</span></div>
-  ${p.filaments.length ? `<div class="muted small">${slipColorsHtml(p.filaments)}</div>` : ''}</li>`;
+  ${p.filaments.length ? `<div class="muted small">${slipColorsHtml(p.filaments)}</div>` : ''}${pieceLineHtml(p)}</li>`;
 
 /** Pieces from the stock of finished products. @param {Slip['stock'][number]} s @returns {string} */
 const slipStockHtml = (s) => `<li><div class="slip-line"><b>${esc([s.product, s.variant].filter(Boolean).join(' · '))}</b>
@@ -79,9 +79,11 @@ function slipStepHtml(s) {
 /** The steps with the count. @param {Slip} v @returns {string} */
 function slipStepsHtml(v) {
   const add = viewerOnly() ? '' : '<button type="button" class="btn" id="slip-add">＋ Schritt</button>';
+  const open = viewerOnly() ? [] : v.work ?? [];
+  const work = open.length ? `<button type="button" class="btn" id="slip-work" title="${esc(open.join(', '))}">Arbeitsschritte übernehmen (${open.length})</button>` : '';
   const defaults = isAdmin() ? '<button type="button" class="btn" data-slipdefaults>Vorgabe ändern</button>' : '';
   return `<div class="card card-pad"><h2>Schritte</h2><p class="muted small">${v.done} von ${v.steps.length} Schritten erledigt</p>
-    <ul class="slip-list">${v.steps.map(slipStepHtml).join('')}</ul><div class="btn-row">${add}${defaults}</div></div>`;
+    <ul class="slip-list">${v.steps.map(slipStepHtml).join('')}</ul><div class="btn-row">${add}${work}${defaults}</div></div>`;
 }
 
 /** Shipping details as a form; for “view only” just what is filled in. @param {Slip} v @returns {string} */
@@ -168,13 +170,20 @@ async function slipToggle(box) {
 function slipAddDialog() {
   const id = slipShown.project.id;
   formOpenModal({ title: 'Schritt ergänzen', submitLabel: 'Ergänzen',
-    body: '<label class="field"><span class="field-name">Name</span><input name="name" required maxlength="60" placeholder="z. B. Rechnung beilegen"></label>',
+    body: '<label class="field"><span class="field-name">Name</span><input name="name" required maxlength="60" placeholder="z. B. Rechnung beilegen" '
+      + `list="slip-suggest"></label>${slipSuggestHtml()}`,
     /** Store the step. @param {Record<string, any>} d */
     async onSubmit(d) {
       await api('POST', `slips/${id}/steps`, d);
       await slipReload();
     } });
 }
+
+/** Finishing work a workshop often has: offered while typing a step, anything else can be typed as before. */
+const SLIP_SUGGESTIONS = ['Stützen entfernen', 'Schleifen', 'Grundieren', 'Lackieren', 'Magnete einsetzen', 'Gewindeeinsätze setzen', 'Kleben', 'Verpacken'];
+
+/** The list the step fields point to. @returns {string} HTML */
+const slipSuggestHtml = () => `<datalist id="slip-suggest">${SLIP_SUGGESTIONS.map((name) => `<option value="${esc(name)}"></option>`).join('')}</datalist>`;
 
 /** Remove a step of this order. @param {number} stepId @returns {Promise<void>} */
 async function slipDrop(stepId) {
@@ -203,6 +212,10 @@ function slipWire() {
   $$('[data-slipstep]', view).forEach((b) => b.addEventListener('change', () => slipToggle(/** @type {HTMLInputElement} */ (b))));
   $$('[data-slipdrop]', view).forEach((b) => b.addEventListener('click', lockedClick(() => slipDrop(Number(b.dataset.slipdrop)))));
   $('#slip-add')?.addEventListener('click', slipAddDialog);
+  $('#slip-work')?.addEventListener('click', lockedClick(async () => {
+    try { await api('POST', `slips/${slipShown.project.id}/steps`, { work: true }); } catch (e) { fail(e); }
+    await slipReload();
+  }));
   $('#slip-shipping')?.addEventListener('submit', lockedSubmit(slipShippingSave));
   $('#slip-print')?.addEventListener('click', () => window.open(slipPrintUrl([slipShown.project.id])));
   $('#slip-project')?.addEventListener('click', () => salesOpenProject(slipShown.project.id, slipReload));
@@ -227,7 +240,8 @@ async function slipRender(params) {
 async function slipPrintDialog() {
   const open = (await api('GET', 'projectsummary')).filter((p) => !p.closed);
   if (!open.length) { toast('Kein offenes Projekt zum Drucken'); return; }
-  const rows = open.map((p) => `<label class="check full"><input type="checkbox" data-slippick name="p${p.id}" value="${p.id}" checked> ${esc(p.name)}</label>`).join('');
+  const rows = projectPickSorted(open).map((p) => `<label class="check full"><input type="checkbox" data-slippick name="p${p.id}"
+    value="${p.id}" checked> ${esc(p.name)}</label>`).join('');
   formOpenModal({ title: 'Auftragszettel drucken', submitLabel: 'Drucken', saves: false, body: rows,
     /** Open the print page; without a tick the window stays. @param {Record<string, any>} _d @param {HTMLFormElement} form */
     onSubmit(_d, form) {
@@ -236,6 +250,8 @@ async function slipPrintDialog() {
       window.open(slipPrintUrl(ids));
       return true;
     } });
+  projectPickFilter($$('[data-slippick]', formModal)
+    .map((tick) => /** @type {HTMLElement} */ (tick.closest('label'))));
   $('button[type="submit"]', formModal).id = 'slip-print-go'; // printing is reading: view-gate.js keeps it for "Nur ansehen"
 }
 

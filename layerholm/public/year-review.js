@@ -4,8 +4,6 @@
 
 /* ================= Year review ================= */
 let yearReviewYear = null;
-// Rough conversion weight → length for 1.75 mm filament (PLA)
-const YEAR_REVIEW_METERS_PER_KG = 330;
 
 /** Share in whole percent; 0 if the whole is 0. @param {number} part @param {number} whole @returns {number} */
 const yearReviewPercent = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
@@ -41,10 +39,12 @@ function yearReviewYearsHtml(r) {
  * @returns {string} HTML
  */
 function yearReviewTilesHtml(r) {
+  const meters = reviewPictureMeters(r);
   const tiles = [
-    yearReviewTile(fmtNum(r.prints, 0), plural(r.prints, 'Druck', 'Drucke'), yearReviewShare(r.ok, r.prints, r.unrated)),
-    yearReviewTile(fmtKg(r.kg), 'Filament verdruckt', `${fmtNum(r.kg * YEAR_REVIEW_METERS_PER_KG, 0)} m (ca.)`),
-    yearReviewTile(pagesFmtHours(r.hours), 'Druckzeit', `${countText(r.hours / 24, 1, 'Tag', 'Tage')} am Stück`),
+    yearReviewTile(fmtNum(r.prints, 0), plural(r.prints, 'Druck', 'Drucke'), yearReviewShare(r.ok, r.prints - (r.marked || 0), r.unrated)),
+    yearReviewTile(fmtKg(r.kg), 'Filament verdruckt'),
+    yearReviewTile(`ca. ${reviewPictureDistance(meters)}`, 'Strecke', reviewPictureCompare(meters)),
+    yearReviewTile(pagesFmtHours(r.hours, true), 'Druckzeit', `${countText(r.hours / 24, 1, 'Tag', 'Tage')} am Stück`),
     yearReviewTile(fmtEur(r.cost), 'Druckkosten', pagesCostParts(r).map(([name, eur]) => `${name} ${fmtEur(eur)}`).join('<br>')),
     yearReviewTile(fmtNum(r.bought.n, 0), plural(r.bought.n, 'Rolle gekauft', 'Rollen gekauft'),
       r.bought.eur === undefined ? fmtKg(r.bought.kg) : `${fmtKg(r.bought.kg)} · ${fmtEur(r.bought.eur)}`),
@@ -82,9 +82,9 @@ function yearReviewMonthsHtml(r) {
 function yearReviewColorsHtml(r) {
   const maxGrams = Math.max(1, ...r.colors.map((c) => c.g));
   /** Row of one color. */
-  const row = (c) => `<div class="ledger-row">${dot(c.color, 'sm', c.color_hex)}<span data-css="min-width:110px">${esc(c.color
-    || 'ohne Farbe')}</span><span class="bar"><i data-css="width:${Math.round((c.g / maxGrams) * 100)}%;background:${cssCol(c.color_hex
-      || 'var(--accent)')}"></i></span><span class="small muted" data-css="min-width:60px;text-align:right">${fmtNum(c.g, 1)} g</span></div>`;
+  const row = (c) => `<div class="ledger-row">${spoolDot(c, 'sm')}<span data-css="min-width:110px">${esc(c.color
+    || 'ohne Farbe')}</span><span class="bar"><i data-css="width:${Math.round((c.g / maxGrams) * 100)}%;background:${colorFill(c.color_hex
+      || 'var(--accent)', c.more_colors)}"></i></span><span class="small muted" data-css="min-width:60px;text-align:right">${fmtNum(c.g, 1)} g</span></div>`;
   return `<div class="card card-pad" data-css="margin-bottom:10px"><b>Lieblingsfarben</b>
       ${r.colors.map(row).join('') || '<div class="small muted">–</div>'}</div>`;
 }
@@ -123,7 +123,8 @@ function yearReviewPrintersHtml(r) {
   if (!r.printers.length) return '';
   /** One printer of the year. @param {any} p @returns {string} */
   const row = (p) => `<div class="ledger-row" data-css="flex-wrap:wrap"><span class="grow" data-css="flex:1 0 auto;max-width:100%"><b>${esc(p.name)}</b></span>
-    <span class="small">${p.n} ${plural(p.n, 'Druck', 'Drucke')} · ${pagesFmtHours(p.hours)} · ${fmtKg(p.kg)} · ${yearReviewShare(p.ok, p.n, p.unrated, true)}</span></div>`;
+    <span class="small">${p.n} ${plural(p.n, 'Druck', 'Drucke')} · ${pagesFmtHours(p.hours)} · ${fmtKg(p.kg)} · ${
+      yearReviewShare(p.ok, p.n - (p.marked || 0), p.unrated, true)}</span></div>`;
   return `<div class="card card-pad" data-css="margin-bottom:10px"><b>Drucker</b>
       ${r.printers.map(row).join('')}</div>`;
 }
@@ -155,7 +156,8 @@ function yearReviewRecordsHtml(r) {
  */
 function yearReviewHtml(r) {
   if (!r.prints) return `<div class="card card-pad"><b>Für ${r.year} sind noch keine Drucke erfasst.</b></div>`;
-  return [yearReviewTilesHtml(r), yearReviewMonthsHtml(r), r.waste ? wasteCardHtml(r.waste) : '', yearReviewColorsHtml(r), yearReviewMaterialsHtml(r),
+  return [reviewPictureHtml(r, `Jahr ${r.year}`), yearReviewTilesHtml(r), yearReviewMonthsHtml(r), r.waste ? wasteCardHtml(r.waste) : '',
+    yearReviewColorsHtml(r), yearReviewMaterialsHtml(r),
     yearReviewDesignsHtml(r), yearReviewPrintersHtml(r), yearReviewRecordsHtml(r)].join('\n    ');
 }
 
@@ -163,12 +165,14 @@ function yearReviewHtml(r) {
 async function renderYearReview() {
   routerSetTitle('Jahresrückblick');
   let review;
-  try { review = await api('GET', `review${yearReviewYear ? `?year=${yearReviewYear}` : ''}`); } catch (e) { view.innerHTML = `<div class="empty">${esc(
+  const address = `review${yearReviewYear ? `?year=${yearReviewYear}` : ''}`;
+  try { [review, state.sorts] = await Promise.all([api('GET', address), api('GET', 'sorts')]); } catch (e) { view.innerHTML = `<div class="empty">${esc(
     e.message)}</div>`; return; }
   routerSetTopinfo(review.year);
   view.innerHTML = `
     ${yearReviewYearsHtml(review)}
     ${yearReviewHtml(review)}`;
+  reviewPictureShow(review, `Jahr ${review.year}`, `layerholm-${review.year}`);
   $$('[data-ledgeryear]').forEach((b) => b.addEventListener('click', () => {
     yearReviewYear = b.dataset.ledgeryear;
     renderYearReview();

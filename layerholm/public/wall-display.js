@@ -51,7 +51,7 @@ document.addEventListener('visibilitychange', () => { if (document.documentEleme
  */
 function wallDuration(minutes) {
   const total = Math.max(0, Math.round(minutes));
-  return total >= WALL_MIN_PER_H ? `${Math.floor(total / WALL_MIN_PER_H)} h ${String(total % WALL_MIN_PER_H).padStart(2, '0')} min` : `${total} min`;
+  return total >= WALL_MIN_PER_H ? `${Math.floor(total / WALL_MIN_PER_H)}\u00a0h\u00a0${String(total % WALL_MIN_PER_H).padStart(2, '0')}\u00a0min` : `${total}\u00a0min`;
 }
 /** Clock time at which a print with this remaining time is done. @param {number} minutes @returns {string} */
 function wallEndTime(minutes) {
@@ -59,14 +59,15 @@ function wallEndTime(minutes) {
 }
 /**
  * State of a printer for display: word and color class.
- * @param {{ connected?: boolean }} printer
+ * @param {{ connected?: boolean, ready?: boolean }} printer
  * @param {PrinterLive|null} live
  * @returns {{ label: string, css: string }}
  */
 function wallState(printer, live) {
   const print = live && live.enabled ? live.print : null;
+  if (printer.ready === false) return { label: printerLinkWord(printer), css: 'wall-off' };
   if (live && live.enabled && /** @type {any} */ (live).silent) return { label: 'keine Daten, Seriennummer prüfen', css: 'wall-off' };
-  if (!live || !live.enabled || legacyValue('printerStatus', live.status) !== 'connected') return { label: printer.connected ? 'verbunden' : 'nicht verbunden', css: 'wall-off' };
+  if (!live || !live.enabled || live.status !== 'connected') return { label: printer.connected ? 'verbunden' : 'nicht verbunden', css: 'wall-off' };
   if (!print) return { label: 'bereit', css: 'wall-idle' };
   return { label: print.state_label || print.state, css: WALL_STATE_CLASS[print.state] || 'wall-idle' };
 }
@@ -131,7 +132,7 @@ function wallProgressHtml(print) {
   const left = min != null ? `<div class="wall-time">noch ${esc(wallDuration(min))} · fertig um ${esc(wallEndTime(min))}</div>` : '';
   return `<div class="wall-title">${esc(print.title || print.file || '')}</div>
     <div class="wall-bar" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><span data-css="width:${pct}%"></span></div>
-    <div class="wall-pct">${Math.round(pct)} %</div>${left}`;
+    <div class="wall-pct">${fmtPct(Math.round(pct))}</div>${left}`;
 }
 /**
  * Tile of one printer.
@@ -177,7 +178,7 @@ async function renderWall() {
   document.documentElement.dataset.wall = '1';
   view.innerHTML = `<div class="wall-top"><span class="wall-clock" id="wall-clock"></span>
     <button type="button" class="btn wall-full" id="wall-full" aria-label="Vollbild" title="Vollbild (Taste F)">⛶</button></div>
-    <div class="wall-grid" id="wall-grid" aria-live="off"><div class="wall-empty">Lädt …</div></div>`;
+    <div class="wall-grid" id="wall-grid" aria-live="off"><div class="wall-empty">Lädt …</div></div>${sourceFootHtml()}`;
   $('#wall-full').addEventListener('click', wallToggleFullscreen);
   await wallWakeOn();
   const body = $('#wall-grid');

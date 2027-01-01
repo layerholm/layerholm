@@ -3,7 +3,6 @@
 // gateway rebuild), empty field as before, photo, blocked and deleted guest, repetition with the same ID, log without content.
 // The "entered by the workshop" note survives the gateway rebuild (the app remembers it in wishes.entered_by_workshop
 // and resets it with the command wish_mark_workshop) and is added during the sync from the gateway (wishes from before the update).
-// Counter-check against the real old gateway: tests/wish-for-guest-legacy-test.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

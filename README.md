@@ -6,6 +6,25 @@ Was hier steht: was Layerholm ist, welche Funktionen es hat und wie du es auf de
 
 **Die Werkstatt-App für 3D-Drucker. Sie läuft bei dir zu Hause, ohne Cloud-Konto, gebaut von einem Maker für Maker.**
 
+### Filament ist nur ein Teil davon
+
+- **Kleinteile:** Schrauben, Magnete, Einschmelzmuttern und Kugellager mit Bestand und Mindestmenge. Braucht ein Druck vier Magnete, rechnet Layerholm sie in die Kosten ein und zeigt dir vorher, was fehlt.
+- **Düsen, Druckplatten und Ersatzteile:** Du siehst, was im Drucker steckt, was im Schrank liegt und was du nachkaufen musst.
+- **Wartung:** Layerholm erinnert dich nach Druckstunden und bucht das Ersatzteil ab.
+- **Was ein Druck wirklich kostet:** Filament, Strom, Verschleiß und Kleinteile in einer Zahl.
+- **Druckwünsche:** Freunde und Kunden tragen ihre Wünsche auf einer eigenen Seite ein. Zugang zu deiner App bekommen sie dabei nicht.
+- **Vom Angebot bis zur Rechnung:** für alle, die ihre Drucke verkaufen.
+
+Du brauchst nur das Rollenlager? Dann schalte den Rest aus.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="booklets/images/desk-small-parts.jpg" alt="Kleinteile mit Bestand und Mindestmenge" width="270"><br><sub><b>Kleinteile:</b> was da ist und was knapp wird</sub></td>
+    <td align="center" width="33%"><img src="booklets/images/desk-maintenance.jpg" alt="Wartung mit fälliger Aufgabe" width="270"><br><sub><b>Wartung:</b> was am Drucker fällig ist</sub></td>
+    <td align="center" width="33%"><img src="booklets/images/desk-wishes.jpg" alt="Druckwünsche mit Rückfrage und Antwort" width="270"><br><sub><b>Druckwünsche:</b> alles an einer Stelle</sub></td>
+  </tr>
+</table>
+
 > **Wie Layerholm entstanden ist**
 >
 > Am Anfang wollte ich wissen, welche Rollen im Regal liegen und wie viel noch drauf ist. Ich brauchte eine einfache
@@ -74,8 +93,9 @@ Du bedienst es als Web-App (PWA) auf PC und Handy. Installiert wird es in einem 
 - **Druckstatistik** (unter Auswertung): Blick auf 6 Monate, Galerie, Verlauf und Druckprofil je Modell, Drucker im Vergleich, Zeitraffer, QR-Etikett fürs fertige Teil, Stückliste und Liefertermin je Projekt
 - **Verkauf** (optional, erst im Testmodus ausprobierbar): Tafel, Kunden, Angebot (auf Wunsch mit Produktfotos, Verkaufskanal und Verpackung) und Rechnung als PDF, Verbrauch je Person, Einnahmen und Ausgaben als CSV. Gäste und Kunden, die Wünsche stellen, kommen über den Gast-Zugang (siehe unten).
 - **Komfort & Sicherheit:** wöchentlich geprüfte Sicherung, Monatsbericht, Export als Excel/CSV-ZIP, eigene Startseite, Werkstatt-Tablet, schmales Fenster neben dem Slicer (ab Werk aus), Tour durch die App, Fehler melden von jeder Seite, Offline lesen und Buchungen vormerken, Daten übernehmen (Schritt für Schritt), Telegram-Gruppe, Druckdatei per Telegram, Sendungsverfolgung, Notfall-Knopf und Rauchmelder über Home Assistant, Beispieldaten zum Ausprobieren, Maßstab-Rechner, Hinweisfenster bei neuen Versionen (ab Werk an, abschaltbar), unter Linux, Proxmox und Windows auf Wunsch Update auf Klick (ab Werk aus)
-- **Weitere Drucker:** Creality K1/K2 ohne Root und Raise3D Pro2 (beide nur lesen, ab Werk aus) sowie der Snapmaker U1 über Klipper. Der K2 ist teilweise an einem echten Gerät geprüft, die anderen nicht. MMU (Happy Hare), Toolchanger und Creality CFS verwaltet die App wie eine Mehrfarb-Einheit.
-- **Benutzer und Rollen:** *Admin* darf alles. *Werkstatt* arbeitet mit Lager, Drucken und Einkauf. Einstellungen, Benutzer, Sicherungen und Gäste bleiben dem Admin. *Nur ansehen* liest Lager, Drucker und Drucke und sieht keine Kunden- und Geschäftsdaten.
+- **Weitere Drucker:** Creality K1/K2 ohne Root, Raise3D Pro2, Elegoo Centauri Carbon und Flashforge Adventurer 5M/AD5X (alle nur lesen, ab Werk aus) sowie der Snapmaker U1 über Klipper. Diese Wege hat noch niemand an echten Geräten geprüft. Über Klipper ist der K2 teilweise geprüft. MMU (Happy Hare), Toolchanger und Creality CFS verwaltet die App wie eine Mehrfarb-Einheit.
+- **Anycubic wird nicht unterstützt:** Mit der Original-Firmware ist die lokale Schnittstelle verschlüsselt und nur für die Programme von Anycubic gedacht. Layerholm umgeht das nicht. Lager, Kosten und Projekte kannst du trotzdem nutzen und Drucke von Hand eintragen.
+- **Benutzer und Rollen:** *Admin* darf alles. *Werkstatt* arbeitet mit Lager, Drucken und Einkauf. Einstellungen, Benutzer, Sicherungen und Gäste bleiben dem Admin. *Nur ansehen* liest Lager, Drucker und Drucke und sieht keine Kunden- und Geschäftsdaten. Ein Admin kann je Konto unter **Rechte je Bereich** einzelne Bereiche erlauben oder sperren. Zusätzlich zum Passwort kannst du dich mit einem Passkey anmelden (Fingerabdruck, Gesicht oder PIN; nur über HTTPS oder localhost, mit echten Geräten noch nicht erprobt).
 
 Eine **Waage zum Selbstbauen** (ESP32, Wägezelle, NFC) mit Firmware, Bauanleitung, Lötplan und Druckteilen findest du im Ordner [scale/](scale/README.md). In der App steht sie unter *Mehr › Waage selbst bauen* (bei „Selten gebraucht“). Wiegen ohne Chip geht ab Firmware 2.8 und läuft so an der Waage des Entwicklers.
 
@@ -88,11 +108,11 @@ Layerholm läuft auf jedem Rechner in deinem Heimnetz, der immer an ist:
 | Proxmox | In der Shell des Knotens `bash proxmox-install.sh` (legt den Container an). Alternativ legst du einen Debian-Container (LXC) selbst an, kopierst das Paket hinein und startest `bash layerholm/install.sh`. |
 | Raspberry Pi (Raspberry Pi OS 64 Bit), Debian, Ubuntu | `sudo bash layerholm/install.sh`, oder Docker wie beim NAS (das Abbild gibt es auch für ARM 64 Bit) |
 | NAS (Synology, QNAP, Unraid, TrueNAS), Docker, Podman | [`layerholm/docker-compose.yml`](layerholm/docker-compose.yml) als Projekt starten (Synology: *Container Manager › Projekt*) oder im Ordner `layerholm` `docker compose pull` und `docker compose up -d` ausführen (fertiges Abbild), siehe Abschnitt Docker |
-| Home Assistant OS | Als App (früher Add-on) über die Repository-Adresse `https://github.com/layerholm/layerholm` (*Einstellungen › Apps › App installieren › ⋮ › Repositories*, in älteren Fassungen *Einstellungen › Add-ons › Add-on-Store*; Home Assistant holt das fertige Abbild; geprüft in einer Testinstallation) oder aus `layerholm-ha-addon.tar.gz` (Ordner `layerholm` nach `/addons/local`, baut auf dem Gerät). |
+| Home Assistant OS | Als App (früher Add-on) über die Repository-Adresse `https://github.com/layerholm/layerholm` (*Einstellungen › Apps › App installieren › ⋮ › Repositories*, in älteren Fassungen *Einstellungen › Add-ons › Add-on-Store*; kürzer: [In Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flayerholm%2Flayerholm), an keinem echten Gerät geprüft; Home Assistant holt das fertige Abbild; geprüft in einer Testinstallation) oder aus `layerholm-ha-addon.tar.gz` (Ordner `layerholm` nach `/addons/local`, baut auf dem Gerät). |
 | Windows | `Layerholm-Setup.exe`: läuft als Dienst mit dem PC, Node.js ist dabei |
 
 Danach erreichst du die App unter `http://<Name>.local:3000` oder `http://<IP>:3000`. Beim ersten Öffnen fragt sie nach dem
-Einrichtungscode. Er steht am Ende der Installation, beim Windows-Setup auf der letzten Seite, bei Docker im Protokoll (`docker compose logs layerholm`) und im Add-on im Reiter *Protokoll*. Einen Webserver davor (Adresse
+Einrichtungscode. Er steht am Ende der Installation, das Windows-Setup trägt ihn selbst ein, bei Docker im Protokoll (`docker compose logs layerholm`) und im Add-on im Reiter *Protokoll*. Einen Webserver davor (Adresse
 ohne `:3000`, mit HTTPS) richtet `install.sh` nur auf Wunsch ein: `WITH_PROXY=1` installiert Caddy. Einen vorhandenen
 Reverse-Proxy auf einem anderen Gerät (Nginx Proxy Manager, Traefik, NAS) kannst du genauso nutzen. Trag seine Adresse dann
 unter *Einstellungen › Konto & Benutzer › Zugriff von außen* ein. **Docker:** Gib Port 3000 nie direkt ins Internet frei.
@@ -157,7 +177,7 @@ die Bedienung im [Handbuch (PDF)](layerholm/public/handbuch.pdf).
 | Server | **Node.js 24**, JavaScript als ES-Module, **ohne zusätzliche npm-Pakete** |
 | Datenbank | **SQLite** über das eingebaute `node:sqlite` (eine Datei `layerholm.db`) |
 | Oberfläche | HTML, CSS und JavaScript ohne Framework, als installierbare Web-App (**PWA**, Service Worker, offline lesbar). Die Typprüfung läuft über JSDoc mit TypeScript, nur beim Entwickeln. |
-| Druckeranbindung | Bambu Lab LAN (**MQTT über TLS**, FTPS für Dateien), Klipper (**Moonraker-API**), **OctoPrint-API**, **PrusaLink-API**, Creality K1/K2 (WebSocket, Testphase) |
+| Druckeranbindung | Bambu Lab LAN (**MQTT über TLS**, FTPS für Dateien), Klipper (**Moonraker-API**), **OctoPrint-API**, **PrusaLink-API**, Creality K1/K2 (WebSocket, Testphase), Raise3D, Elegoo und Flashforge (nur lesen, Beta) |
 | Bestellmails | **Python 3** (Parser für bekannte Shops, sonst eine lokale KI über **Ollama**, eine OpenAI-kompatible Schnittstelle oder Claude, optional) |
 | Belege | eigene PDF-Erzeugung, E-Rechnung als **XRechnung (UBL)** und **ZUGFeRD (CII)** nach EN 16931 (36 erfundene Belege am 26.12.2026 mit dem amtlichen Prüfprogramm der KoSIT geprüft, alle angenommen) |
 | Anbindungen | Home Assistant (MQTT), ntfy, Telegram-Bot, E-Mail (SMTP), Spoolman-kompatible Schnittstelle, Mess-Steckdosen (Shelly, Tasmota, FRITZ!DECT) |
@@ -221,17 +241,19 @@ Code-Regeln und Checklisten es für typische Änderungen gibt.
 
 ## Lizenz
 
-[MIT-Lizenz](LICENSE). Hier die Kurzfassung (verbindlich ist der Lizenztext):
+Layerholm ist Open Source unter der [AGPL-3.0](LICENSE) mit Zusatzbedingungen nach § 7 ([NOTICE](NOTICE)). Hier die Kurzfassung (verbindlich ist der Lizenztext):
 
 - ✅ **Nutzen** darfst du Layerholm kostenlos: privat, im Verein, in der Schule und im **Gewerbe**. Die Autoren stellen es privat und ohne Geschäftstätigkeit bereit. Wer es gewerblich nutzt, handelt auf eigenes Risiko und verantwortet Rechnungen, Steuern, Datenschutz und verkaufte Teile selbst (kein Rechtsrat, Einzelheiten in [DISCLAIMER.md](docs/legal/DISCLAIMER.md)).
-- ✅ Du darfst es ändern, anpassen und weitergeben. Der Lizenzhinweis bleibt dabei erhalten.
+- ✅ Du darfst es ändern, anpassen und weitergeben. Verkaufen ist erlaubt, unter denselben Bedingungen.
+- ⚠️ Gibst du eine geänderte Fassung weiter oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten.
+- ✅ Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht.
 - ⚠️ **Ohne Gewähr:** Die Software wird bereitgestellt, wie sie ist. Lass 3D-Drucker nie unbeaufsichtigt laufen.
 
-Layerholm ist damit **Open Source** nach der Definition der OSI.
+Layerholm ist damit **Open Source** nach der Definition der OSI. Fassungen bis einschließlich v2026.12.29 bleiben unter der MIT-Lizenz.
 
 ## Haftungsausschluss und Sicherheit
 
-> **Privates Hobbyprojekt, ohne Gewähr.** Die Autoren betreiben Layerholm als private Hobbyarbeit, ohne Support-Zusage und ohne Spendenaufruf. Die Nutzung ist nicht beschränkt (Lizenz: MIT).
+> **Privates Hobbyprojekt, ohne Gewähr.** Die Autoren betreiben Layerholm als private Hobbyarbeit, ohne Support-Zusage und ohne Spendenaufruf. Die Nutzung ist nicht beschränkt (Lizenz: AGPL-3.0).
 > Die ausführlichen Hinweise stehen in **[DISCLAIMER.md](docs/legal/DISCLAIMER.md)**: Lass Drucker nie unbeaufsichtigt laufen,
 > prüfe Rechnungen und Steuern selbst und melde Sicherheitslücken vertraulich ([SECURITY.md](SECURITY.md)).
 

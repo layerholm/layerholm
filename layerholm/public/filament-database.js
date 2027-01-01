@@ -40,8 +40,8 @@ function fdbSetField(name, value) {
 function fdbItemHtml(f, i) {
   const details = [f.flow ? `Fluss ${fmtNum(f.flow, 3)}` : '', f.w ? `${f.w} g` : '', f.sw ? `Leerspule ${f.sw} g${f.st === 'cardboard' ? ' (Pappe)' : ''}` : '', f.et
     ? `Düse ${f.et[0]}–${f.et[1]} °C` : '', f.bt ? `Bett ${f.bt[0]}–${f.bt[1]} °C` : ''].filter(Boolean).join(' · ');
-  return `<button type="button" class="item pick" data-fdb="${i}">${dot('', 'sm', f.hex)}
-      <span class="grow">${f.own ? '<span class="pill new">Eigenes Profil</span> ' : ''}${legacyValue('filamentSource', f.src) === 'template'
+  return `<button type="button" class="item pick" data-fdb="${i}">${dot('', 'sm', f.hex, f.more)}
+      <span class="grow">${f.own ? '<span class="pill new">Eigenes Profil</span> ' : ''}${f.src === 'template'
         ? '<span class="pill" title="Aus dem Sortiment des Herstellers (ohne Farbcode)">Vorlage</span> ' : ''}<b>${esc(f.m)} ${esc(f.mat)}</b> · ${esc(
           f.n)}<div class="line2">${details}</div></span></button>`;
 }
@@ -65,12 +65,14 @@ function fdbApplyItem(f) {
   fdbSetField('manufacturer', fdbMakerName(f.m)); fdbSetField('material', f.mat);
   if (!f.own) fdbSetField('color', String(f.n).replace(/[™®]/g, '').trim()); // own profile: the name is not a color
   fdbSetField('color_hex', f.hex);
+  moreColorsSet($('#modal'), f.more || '');
   fdbSetField('weight_g', f.w); fdbSetField('tare_g', isSampleSize(f.w) ? '' : f.sw); // a sample has no spool
   /** @type {HTMLDetailsElement} */ ($('details.fdb')).open = false;
 }
 /** State of the search: fdb = { q: search field, items: hits, picking: just taken over, auto: searched automatically } @param {AppFdbState} fdb @returns {void} */
 function fdbDrawList(fdb) {
-  $('#fdb-list').innerHTML = fdb.items.map(fdbItemHtml).join('') || (fdb.q.value.trim() ? '<div class="empty">Nichts gefunden</div>' : '');
+  const list = $('#fdb-list'); if (!list) return; // the window was closed meanwhile
+  list.innerHTML = fdb.items.map(fdbItemHtml).join('') || (fdb.q.value.trim() ? '<div class="empty">Nichts gefunden</div>' : '');
   $$('#fdb-list [data-fdb]').forEach((b) => b.addEventListener('click', () => {
     const f = fdb.items[Number(b.dataset.fdb)];
     // picking: the fields that were set trigger "change" – that must not start a new automatic search
@@ -93,7 +95,7 @@ async function fdbRunSearch(fdb) {
     const r = await api('GET', `filamentdb?q=${encodeURIComponent(term)}`);
     fdb.items = r.items; fdbDrawList(fdb);
     // automatic search (while typing manufacturer/material/color): errors silent – only the manual search explains it in plain words (L7b-04)
-    if (r.error && !r.total && !fdb.auto) {
+    if (r.error && !r.total && !fdb.auto && $('#fdb-list')) {
       $('#fdb-list').innerHTML = `<div class="empty">${esc(r.error)} Du kannst die Felder auch selbst ausfüllen.</div>`;
     }
   } catch (e) { fail(e); }

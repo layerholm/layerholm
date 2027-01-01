@@ -11,7 +11,7 @@ import { backupDependencies, settingsImStorage, tarEntries } from './backup-stub
 
 const dir = tempDir('rec-');
 const SCHEMA = `CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE spools (id INTEGER PRIMARY KEY, n TEXT);
-  CREATE TABLE purchase_receipt_docs (id INTEGER PRIMARY KEY, file TEXT);`;
+  CREATE TABLE purchase_receipt_docs (id INTEGER PRIMARY KEY, file TEXT); PRAGMA user_version = 23;`;
 /** Data folder with an in-memory database. */
 function environment(name) {
   const D = path.join(dir, name), B = path.join(D, 'backups');

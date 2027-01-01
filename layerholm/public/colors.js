@@ -16,13 +16,14 @@ const COLOR_HIT = 15;
  * @property {string} manufacturer
  * @property {string} color
  * @property {string} hex
+ * @property {string} [more] further colors
  * @property {number} count spools of this color
  * @property {number} sid one spool (for color swatch)
  * @property {string} key
  */
 /** Color palette: all colors in stock per material, maintain hex values, export, print color swatches. @returns {Promise<void>} */
 async function renderColors() {
-  routerSetTitle('Farbpalette');
+  routerSetTitle('Sorten & Farben'); // as the menu calls the page; the tabs below name its parts
   const everything = await api('GET', 'spools');
   const colors = colorCollectColors(everything.filter((s) => s.status !== 'empty'));
   const missing = colors.filter((c) => !c.hex).length;
@@ -91,7 +92,9 @@ function colorCollectColors(spools) {
   for (const [mat, groups] of [...byMat.entries()].sort((a, b) => sortAZ(a[0], b[0]))) {
     for (const g of [...groups.values()].sort((a, b) => sortAZ(a[0].color, b[0].color))) {
       const s = g.find((x) => normHex(x.color_hex)) || g[0];
-      colors.push({ material: mat, manufacturer: s.manufacturer, color: s.color || '', hex: normHex(s.color_hex), count: g.length, sid: s.id,
+      colors.push({ material: mat, manufacturer: s.manufacturer, color: s.color || '', hex: normHex(s.color_hex), more: g.find((x) => x.more_colors)?.more_colors,
+        count: g.length,
+        sid: s.id,
         key: `${s.manufacturer}${COLOR_KEY_SEP}${mat}${COLOR_KEY_SEP}${s.color || ''}` });
     }
   }
@@ -104,13 +107,16 @@ const COLOR_HEX_WITH_ALPHA_LENGTH = 9; // #RRGGBBAA = transparent
  * @returns {string} HTML
  */
 function colorSwatchHtml(c) {
+  const guessed = !c.hex && !!spoolHex({ color: c.color }); // the dot shows the color the name says: no question mark then
+  const note = guessed ? 'Code fehlt, nach Name' : 'Farbcode fehlt';
   return `
           <button class="swatch${c.hex ? '' : ' nohex'}${colorUi.pick && colorUi.pick.has(c.key) ? ' picked' : ''}" data-k="${esc(c.key)}" data-m="${esc(
             c.manufacturer)}" data-mat="${esc(c.material)}" data-c="${esc(c.color)}" title="${esc([c.manufacturer, c.material, c.color].join(' '))}">
-            <span class="sw${c.hex.length === COLOR_HEX_WITH_ALPHA_LENGTH ? ' clear' : ''}" data-css="--c:${cssCol(c.hex || colorCss(c.color))}">${c.hex ? '' : '?'}</span>
+            <span class="sw${c.hex.length === COLOR_HEX_WITH_ALPHA_LENGTH ? ' clear' : ''}" data-css="--c:${cssCol(c.hex || colorCss(c.color))}${
+            c.more ? `;background:${colorFill(c.hex || colorCss(c.color), c.more)}` : ''}">${c.hex || guessed ? '' : '?'}</span>
             <span class="sw-l">${esc(c.color || 'ohne Farbe')}</span>
             <span class="sw-m muted">${esc(c.manufacturer)}</span>
-            <span class="sw-h ${c.hex ? 'muted' : 'warn-txt'}">${c.hex ? esc(c.hex.toUpperCase()) : 'Farbcode fehlt'}</span></button>`;
+            <span class="sw-h ${c.hex ? 'muted' : 'warn-txt'}">${c.hex ? esc(c.hex.toUpperCase()) : note}</span></button>`;
 }
 /**
  * Draws the palette per material (filter "without hex") and wires up the color fields.
@@ -183,7 +189,8 @@ function colorEditColor(c, everything) {
         <label class="field full">Farbname<input type="text" name="new_color" value="${esc(c.color)}" autocomplete="off"></label>
         <div class="field full">Farbe wählen oder Hex eintippen
           <span class="hexrow"><input type="color" data-hexpick value="${pickerValue(c.hex, c.color)}" aria-label="Farbe wählen" data-css="height:44px">
-          <input type="text" name="hex" data-hextext value="${esc(c.hex)}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" autocapitalize="off" spellcheck="false"></span>
+          <input type="text" name="hex" data-hextext aria-label="Farbcode" value="${esc(c.hex)}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" autocapitalize="off"
+        spellcheck="false"></span>
           <label class="check small" data-css="margin-top:6px"><input type="checkbox" data-hexclear${isClearHex(c.hex) ? ' checked' : ''}> klar / durchsichtig</label></div>
         <p class="full muted small" data-css="margin:0">Gilt für alle Rollen dieser Farbe (auch verbrauchte).</p>
         <a class="full small" href="#stock" id="c-show">Rollen im Lager zeigen ›</a>
@@ -191,10 +198,7 @@ function colorEditColor(c, everything) {
     onSubmit: (d) => colorSaveColor(c, d, everything),
   });
   $('#c-show').addEventListener('click', () => {
-    stockUi.mat = c.material;
-    stockUi.q = c.color;
-    stockUi.status = 'present';
-    stockUi.loc = '';
+    Object.assign(stockUi, { q: c.color, mats: [c.material], states: [], locs: [], only: '' });
     store.set('stockUi', stockUi); formModal.close();
   });
 }
@@ -427,6 +431,6 @@ function colorHitBox(colors, everything) {
  */
 function colorHitHtml({ c, d }) {
   const closeness = d < COLOR_SAME_DISTANCE ? 'fast gleich' : d < COLOR_SIMILAR_DISTANCE ? 'ähnlich' : 'entfernt';
-  return `<button class="item pick" data-fpk="${esc(c.key)}">${dot(c.color, '', c.hex)}<span class="grow"><b>${esc(c.color || 'ohne Farbe')}</b>
+  return `<button class="item pick" data-fpk="${esc(c.key)}">${dot(c.color, '', c.hex, c.more)}<span class="grow"><b>${esc(c.color || 'ohne Farbe')}</b>
       <div class="line2">${esc(c.manufacturer)} · ${esc(c.material)} · ${esc(c.hex.toUpperCase())}</div></span><span class="muted small">${closeness}</span></button>`;
 }

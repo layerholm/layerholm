@@ -651,3 +651,45 @@ starten	tools/windows/update-helper/update-task.ps1	Description of the scheduled
 ja	tests/unit/stock-csv-sample.test.mjs	The word users see in the sample column of the stock CSV
 angebrochen	tests/helpers-workshop.mjs	Cell word of the CSV import; users type it in their files
 neu	tests/helpers-workshop.mjs	Cell word of the CSV import; users type it in their files
+bestellnummer	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+artikelbezeichnung	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+anzahl	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+bestandseinheit	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+verkaufsprotokollnummer	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+verkaufsdatum	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+gesamtbetrag	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+zahlungsdatum	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+variantendetails	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+artikelnummer	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+storniert	layerholm/public/shop-orders.js	Shown label of an order state (pill)
+storniert	layerholm/lib/util/shop-orders.js	Word in the note of a project, which people read
+käufers	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+hinweis	layerholm/lib/util/shop-formats.js	Column name in the German order report of eBay, as the file has it
+farbe	layerholm/lib/util/shop-wishes.js	Name of a variation as German shops write it in their files
+breite	layerholm/lib/util/shop-wishes.js	Name of a variation as German shops write it in their files
+durchmesser	layerholm/lib/util/shop-wishes.js	Name of a variation as German shops write it in their files
+bitte-selbst-ausdenken	layerholm/public/scale-wifi.js	Example password of scale/firmware/secrets.example.yaml; users type it (or keep it) in secrets.yaml, the page refuses it
+unbekannt	layerholm/public/spool-card.js	Shown label or state text on screen
+voll	layerholm/public/spool-card.js	Shown label or state text on screen
+jetzt	layerholm/public/spool-card.js	Shown label or state text on screen
+heute	layerholm/public/history-chart.js	Shown label or state text on screen
+mehr	layerholm/public/period.js	Shown words of the comparison with the period before
+abbuchen	tests/telegram-booking-test.mjs	Text of the bot reply that users read
+hilfe	tests/telegram-booking-test.mjs	Telegram command word that users type
+leer	tests/telegram-booking-test.mjs	Text of the bot reply that users read
+ausgeschaltet	tests/telegram-booking-test.mjs	Text of the bot reply that users read
+verbrauch	tests/unit/bot-booking.test.mjs	Word users type to book consumption
+ohne	layerholm/lib/inventory/vat-price.js	Cell value of the column "MwSt.-Art" in the CSV export
+mit	layerholm/lib/inventory/vat-price.js	Cell value of the column "MwSt.-Art" in the CSV export
+netto	layerholm/lib/util/importer.js	Column header recognised in a CSV file a user imports
+anderer	layerholm/public/vat.js	Shown choice "anderer" in the VAT rate list
+adresse	layerholm/public/settings-printer.js	Visible field label in the server sentence the card reads
+seriennummer	layerholm/public/settings-printer.js	Visible field label in the server sentence the card reads
+fehlen	layerholm/public/settings-printer.js	Visible sentence: which fields are still empty
+fehlt	layerholm/public/settings-printer.js	Visible sentence: which field is still empty
+kaufbeleg	tests/unit/findability.test.mjs	Search word a user types
+verliehen	layerholm/public/print-form.js	Visible label of a lent spool; a view-only user gets this word from the server instead of the name
+verliehen	layerholm/public/spool-card.js	The masked value the server sends instead of the borrower (view-visibility.js)
+ja	layerholm/public/spool-card.js	Visible answer in the details of a lent spool
+verliehen	tests/unit/lent-spool-shown.test.mjs	Test of the visible label and the masked value
+knapp	tests/order-stopped-test.mjs	Telegram command word that users type (test of the command)

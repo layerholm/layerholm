@@ -139,7 +139,9 @@ test('channel off: price alerts, minimum stock and an almost empty spool still r
   const spool = { id: 1, manufacturer: 'M', material: 'PLA', color: 'rot', ams_unit_id: 1, ams_slot: 1, weight_g: 1000, status: 'open' };
   const item = { id: 7, kind: 'other', description: 'Düse', effective_price: 5, target_price: 6, target_hit: true };
   const w = world({ notify_channel: 'off' }, [], { effRemaining: () => 20, spoolLabel: () => 'Rolle', listShopping: () => [item], today: () => '2026-12-25' });
-  w.db.exec(`CREATE TABLE ams_units (id INTEGER, name TEXT); CREATE TABLE sorts (manufacturer TEXT, material TEXT, color TEXT, min_stock INTEGER);
+  w.db.exec(`CREATE TABLE ams_units (id INTEGER, name TEXT, printer_id INTEGER); CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE sorts (manufacturer TEXT, material TEXT, color TEXT, min_stock INTEGER);
+    CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT, ip TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE spools (id INTEGER, manufacturer TEXT, material TEXT, color TEXT, ams_unit_id INTEGER, ams_slot INTEGER, weight_g REAL, status TEXT);
     INSERT INTO sorts VALUES ('M', 'PETG', 'blau', 2)`);
   w.db.prepare('INSERT INTO spools VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(...Object.values(spool));

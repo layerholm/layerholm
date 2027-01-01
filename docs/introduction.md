@@ -15,10 +15,10 @@ Was hier steht: Die Werkstatt-App auf neun Seiten, zum Weitergeben an Freunde od
 # Deine 3D-Druck-Werkstatt, <em>sortiert.</em>
 
 <!--{div .sub tight}-->
-Layerholm hält Filament, Drucker, Druckwünsche und Kosten an einem Ort. Es läuft auf deinem eigenen Rechner im Heimnetz und braucht kein Cloud-Konto.
+Die Werkstatt-App für deine 3D-Drucker: Rollen, Kleinteile, Düsen, Wartung, Kosten und Druckwünsche an einem Ort. Sie läuft bei dir zu Hause, ohne Cloud-Konto.
 <!--{/div}-->
 
-<div class="chips"><span>Kostenlos</span><span>MIT-Lizenz</span><span>Selbst gehostet</span><span>Kein Abo</span><span>Für PC, Tablet und Handy</span></div>
+<div class="chips"><span>Kostenlos</span><span>Open Source (AGPL-3.0)</span><span>Selbst gehostet</span><span>Kein Abo</span><span>Für PC, Tablet und Handy</span></div>
 
 <!--{div .shot .image}-->
 
@@ -35,73 +35,89 @@ Layerholm hält Filament, Drucker, Druckwünsche und Kosten an einem Ort. Es lä
 <div class="stack"><i></i><i></i><i></i></div>
 
 <!--{div .status tight}-->
-Layerholm vorgestellt · Stand Dezember 2026 · Alle Bilder zeigen Beispieldaten und simulierte Drucker.
+Layerholm vorgestellt · Stand Januar 2027 · Alle Bilder zeigen Beispieldaten und simulierte Drucker.
 <!--{/div}-->
 
 <!--{/section}-->
 
-<!-- 2 · Für wen -->
+<!-- 2 · Mehr als Filament -->
 
 <!--{section .page #p2}-->
 
 <div class="layers"><i></i><i></i><i></i></div>
 
 <!--{div .kicker tight}-->
-Für wen und wofür
+Mehr als eine Filamentverwaltung
 <!--{/div}-->
 
-## Du druckst und verlierst irgendwann den Überblick.
+## Filament ist nur ein Teil davon.
 
-<!--{div .problem tight}-->
-Zwei Rollen PETG liegen im Regal, eine dritte steckt im AMS, und du weißt nicht mehr, wie viel davon übrig ist. Die Kosten des Vogelhaus-Drucks stehen auf einem Zettel. Ein Freund fragt zum dritten Mal per Chat nach seinem Wunsch.
-<!--{/div}-->
-
-<!--{div .cols-3}-->
+<!--{div .areas}-->
 
 <!--{div}-->
 
-### Du hast mehrere Rollen
+<div class="pic"><img src="../booklets/images/desk-small-parts.jpg" alt="Kleinteile mit Bestand und Mindestmenge" style="margin-top:-31.2mm"></div>
 
-Du willst wissen, was im Regal liegt, was im AMS steckt und wann etwas nachbestellt werden muss.
+### Kleinteile
 
-<!--{/div}-->
-
-<!--{div}-->
-
-### Du druckst für andere
-
-Freunde, Verein, Familie: Wünsche sollen an einer Stelle landen, nicht in fünf Chatverläufen.
+Schrauben, Magnete, Einschmelzmuttern und Kugellager mit Bestand und Mindestmenge. Braucht ein Druck vier Magnete, rechnet Layerholm sie in die Kosten ein und zeigt dir vorher, was fehlt.
 
 <!--{/div}-->
 
 <!--{div}-->
 
-### Du hostest selbst
+<div class="pic"><img src="../booklets/images/desk-hotends.jpg" alt="Düsen im Lager und im Drucker" style="margin-top:-20mm"></div>
 
-Du hast einen Proxmox-Container, ein NAS, einen Raspberry Pi oder einen Windows-PC, der durchläuft, und willst deine Daten zu Hause behalten.
+### Düsen, Druckplatten, Ersatzteile
+
+Du siehst, was im Drucker steckt, was im Schrank liegt und was du nachkaufen musst.
+
+<!--{/div}-->
+
+<!--{div}-->
+
+<div class="pic"><img src="../booklets/images/desk-maintenance.jpg" alt="Wartung mit fälliger Aufgabe" style="margin-top:-19.6mm"></div>
+
+### Wartung
+
+Layerholm erinnert dich nach Druckstunden und bucht das Ersatzteil ab.
+
+<!--{/div}-->
+
+<!--{div}-->
+
+<div class="pic"><img src="../booklets/images/desk-step-cost-breakdown.jpg" alt="Kosten eines Drucks mit Aufschlüsselung" style="margin-top:-0mm"></div>
+
+### Was ein Druck wirklich kostet
+
+Filament, Strom, Verschleiß und Kleinteile in einer Zahl.
+
+<!--{/div}-->
+
+<!--{div}-->
+
+<div class="pic"><img src="../booklets/images/desk-wishes.jpg" alt="Druckwünsche mit Rückfrage und Antwort" style="margin-top:-31mm"></div>
+
+### Druckwünsche
+
+Freunde und Kunden tragen ihre Wünsche auf einer eigenen Seite ein. Zugang zu deiner App bekommen sie dabei nicht.
+
+<!--{/div}-->
+
+<!--{div}-->
+
+<div class="pic"><img src="../booklets/images/desk-step-invoice-preview.jpg" alt="Vorschau einer Rechnung" style="margin-top:-38.5mm"></div>
+
+### Vom Angebot bis zur Rechnung
+
+Für alle, die ihre Drucke verkaufen. Zum Ausprobieren gibt es einen Testmodus.
 
 <!--{/div}-->
 
 <!--{/div}-->
 
-<!--{div .list}-->
-
-<div><span class="n">01</span><div><b>Filamentlager</b><p>Jede Rolle mit Rest, Lagerort, Preis. Dazu Kleinteile, Düsen, Druckplatten und Zubehör.</p></div></div>
-
-<div><span class="n">02</span><div><b>Drucker und AMS live</b><p>Fortschritt, Temperaturen, Belegung. Der Druck wird erkannt und vom Lager abgebucht.</p></div></div>
-
-<div><span class="n">03</span><div><b>Gast-Zugang</b><p>Freunde stellen Druckwünsche über eine abgetrennte Seite, nicht in deiner App.</p></div></div>
-
-<div><span class="n">04</span><div><b>Kosten je Druck</b><p>Filament, Strom, Verschleiß und Verbrauchsmaterial. Mit „Was kostet das?“ für Anfragen.</p></div></div>
-
-<div><span class="n">05</span><div><b>Warteschlange und Einkauf</b><p>Welcher Drucker passt, was fehlt, wo es gerade am günstigsten ist.</p></div></div>
-
-<div><span class="n">06</span><div><b>Wartung, Belege, Sicherung</b><p>Fällige Wartung, Kaufbelege mit Garantie, nächtliche Sicherung. Rechnungen sind optional, mit Testmodus zum Ausprobieren.</p></div></div>
-
-<!--{/div}-->
-
-<!--{div .problem style="margin-top:9mm; border-left-color: var(--orange);" tight}-->
-**Du musst nicht alles nutzen.** Wer nur das Filament verwalten will, schaltet den Rest unter Einstellungen › Funktionen ab, einzeln und jederzeit wieder an. Was aus ist, verschwindet aus dem Menü.
+<!--{div .problem style="margin-top:6mm; border-left-color: var(--orange);" tight}-->
+**Du brauchst nur das Rollenlager?** Dann schalte den Rest unter Einstellungen › Funktionen aus. Was aus ist, verschwindet aus dem Menü.
 <!--{/div}-->
 
 <div class="fuss"><span>Layerholm vorgestellt</span><span>2</span></div>
@@ -128,11 +144,21 @@ Filamentlager
 
 <!--{div .cols-2 style="grid-template-columns: 1fr 46mm; margin-top: 7mm;"}-->
 
+<!--{div}-->
+
 <!--{.points}-->
 - **Rest auf das Gramm.** Das AMS meldet, die App rechnet jeden Druck ab. Eine selbstgebaute ESP32-Waage liest das Restgewicht, wenn du die Rolle auflegst.
-- **Hinweise, bevor es knapp wird.** Mindestbestand, Trocknen offener Rollen, Einkaufszettel.
+- **Hinweise, bevor es knapp wird.** Mindestbestand, Trocknen offener Rollen, Einkaufszettel. Zur Inventur gehst du das Regal mit dem Handy durch.
 - **Lagerort und Etiketten.** QR-Deckel und Fachschilder druckst du selbst als 3MF. Die Aufkleber lassen sich per NFC beschreiben.
-- **Profile und Inventur.** Filamentprofile aus gängigen Slicern, Inventur mit Rückgängig.
+- **Druckwerte je Filament.** K-Wert, Flow-Ratio, Temperaturen und Tempo, je Düse gespeichert. Die App liest auch deine Filamentprofile aus Bambu Studio, OrcaSlicer, PrusaSlicer, SuperSlicer und Cura.
+
+<!--{div .shot .crop style="margin-top:4mm; aspect-ratio: 950 / 224;"}-->
+
+<img src="../booklets/images/desk-step-calibration.jpg" alt="Gespeicherte Druckwerte eines Filaments für zwei Düsen" style="width:100%; left:0; top:-50%;">
+
+<!--{/div}-->
+
+<!--{/div}-->
 
 <!--{div}-->
 
@@ -193,7 +219,7 @@ Drucker und AMS
 <!--{/div}-->
 
 <!--{div .status-box tight}-->
-**Was getestet ist:** Bambu Lab H2C, AMS HT und AMS 2 Pro liefen an echten Geräten, der Creality K2 teilweise. Andere Bambu-Modelle, Klipper, OctoPrint, PrusaLink, Creality K1 und Raise3D sind vorbereitet und ungeprüft.
+**Was getestet ist:** Bambu Lab H2C, AMS HT und AMS 2 Pro liefen an echten Geräten, der Creality K2 teilweise. Andere Bambu-Modelle, Klipper, OctoPrint, PrusaLink, Creality K1 und Raise3D sind vorbereitet und ungeprüft. Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X: Beta, nur lesen, ungeprüft.
 <!--{/div}-->
 
 <div class="fuss"><span>Layerholm vorgestellt</span><span>4</span></div>
@@ -344,10 +370,10 @@ Installation und Preis
 <!--{div .price}-->
 
 <!--{div .gross tight}-->
-0 €<small>MIT-Lizenz</small>
+0 €<small>Open Source, AGPL-3.0</small>
 <!--{/div}-->
 
-**Kein Konto, kein Abo, kein Spendenknopf.** Layerholm ist ein privates Hobbyprojekt und sendet keine Nutzungsdaten an die Autoren. Von selbst sucht eine neue Installation nur nach neuen Versionen (abschaltbar). Filament-Datenbank und Bambu-Fehlertexte lädt sie erst bei Bedarf. Alles andere, etwa Telegram, geht nur raus, wenn du es nutzt. Du darfst es ändern und weitergeben. Gewerbliche Nutzung geht ebenfalls, auf eigenes Risiko.
+**Kein Konto, kein Abo, kein Spendenknopf.** Layerholm ist ein privates Hobbyprojekt und sendet keine Nutzungsdaten an die Autoren. Von selbst sucht eine neue Installation nur nach neuen Versionen (abschaltbar). Filament-Datenbank und Bambu-Fehlertexte lädt sie erst bei Bedarf. Alles andere, etwa Telegram, geht nur raus, wenn du es nutzt. Du darfst es ändern und weitergeben, geänderte Fassungen nur mit offenem Quellcode. Gewerbliche Nutzung geht ebenfalls, auf eigenes Risiko.
 
 <!--{/div}-->
 
@@ -592,6 +618,7 @@ Grenzen
 - Andere Bambu-Modelle wie P1S
 - Klipper, OctoPrint, PrusaLink
 - Creality K1, Raise3D, Snapmaker U1
+- Elegoo Centauri Carbon, Flashforge AD5M, AD5M Pro, AD5X (Beta, nur lesen)
 - Datei senden, Pause, AMS-Fach vom Handy
 - Zeitleiste, Spülung, Preis-Sensor, HA-Sensoren
 - Etikettendrucker, nachgebaute Waage

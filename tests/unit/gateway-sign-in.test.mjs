@@ -13,7 +13,7 @@ import { createSessions, accountUsable, tokenHash } from '../../layerholm/gatewa
 import { codeNow, backupCodeRedeem, newBackupCodes, checkTotp } from '../../layerholm/gateway/lib/totp.js';
 import crypto from 'node:crypto';
 import { hashPassword, passwordMatches } from '../../layerholm/gateway/lib/password-hash.js';
-import { deviations, SHARED_FILES } from '../../layerholm/shared/sync-check.mjs';
+import { deviations, SHARED_FILES, sourceOf } from '../../layerholm/shared/sync-check.mjs';
 import { passwordDefects as appDefects } from '../../layerholm/shared/password.js';
 import { createAccounts } from '../../layerholm/gateway/lib/accounts.js';
 import { createLog } from '../../layerholm/gateway/lib/log.js';
@@ -193,10 +193,10 @@ test('Passwort-Regeln der Pforte entsprechen denen der App', () => {
 // source guard: contract: app and gateway ship their own copies of the shared files, which must be byte-equal
 test('gemeinsame Quellen: alle Dateien aus shared/ sind in App (shared/) und Pforte (lib/) bytegleich', () => {
   assert.deepEqual(SHARED_FILES, ['signature.js', 'protocol.js', 'password.js', 'totp.js', 'password-hash.js', 'material-choice.js', 'legacy/json-keys.js', 'ip-shorten.js',
-    'legacy-env.js', 'legacy-env.tsv', 'legacy-files.js', 'socket-guard.js', 'data-guard.js', 'port-open.js', 'sync-names.js', 'legacy/wire9.tsv', 'legacy/catalog-ids.js',
-    'cut-text.js']);
+    'legacy-env.js', 'legacy-env.tsv', 'legacy-files.js', 'socket-guard.js', 'data-guard.js', 'port-open.js', 'sync-names.js', 'legacy/wire9.tsv',
+    'cut-text.js', 'qr.js']);
   for (const n of SHARED_FILES) {
-    const a = fs.readFileSync(path.join(ROOT, 'layerholm', 'shared', n));
+    const a = fs.readFileSync(sourceOf(n));
     const p = fs.readFileSync(path.join(ROOT, 'layerholm', 'gateway', 'lib', n));
     assert.equal(a.equals(p), true, n);
   }
@@ -356,6 +356,16 @@ test('d1-n1: 20 falsche Passwörter verteilt auf vier Gäste sperren den fünfte
   assert.equal(typeof (await u.accounts.changePassword(five, STRONG, 'Noch-eine-lange-Passphrase-77!')).others, 'number', 'der fünfte Gast kann sein Passwort ändern');
   await u.accounts.deleteSelf(guests[5], STRONG);
   assert.equal(Number(u.db.prepare('SELECT COUNT(*) AS n FROM accounts').get().n), 5, 'der sechste konnte sein Konto löschen');
+});
+
+test('Passwort von unterwegs ändern: ohne Zwei-Faktor muss es stark bleiben, sonst sperrt der Gast sich aus; im Heimnetz darf er', async () => {
+  const u = layoutL11rAccount(), guest = await u.createWish('Unterwegs', 200);
+  for (const [key, value] of [['from_outside', '1'], ['protection', 'strong_password']]) {
+    u.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
+  }
+  await assert.rejects(async () => u.accounts.changePassword(guest, STRONG, 'nur kleine woerter', true), /von außen zu schwach/);
+  await u.accounts.changePassword(guest, STRONG, 'Noch-eine-lange-Passphrase-77!', true);
+  await u.accounts.changePassword(guest, 'Noch-eine-lange-Passphrase-77!', 'nur kleine woerter');
 });
 
 test('d1-n1: der Zähler der angemeldeten Konten sperrt auch die Anmeldung dieses Namens und Adresse nicht', async () => {

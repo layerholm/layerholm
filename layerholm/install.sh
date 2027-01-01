@@ -160,10 +160,7 @@ legacy_need() {   # legacy_need <variable> <kind> <new name>
 }
 legacy_need GW_NAME_OLD dir layerholm-gateway   # user and data folder of the gateway until R32 E1b (old name, valid until the version after next)
 legacy_need GW_SERVICE_OLD service layerholm-gateway   # service of the gateway until R32 E1a
-legacy_need GW_FOLDER_OLD dir gateway   # gateway folder in the program folder until R32 E1a
 legacy_need GW_ENV_OLD file gateway.env
-legacy_need GW_DB_OLD file gateway.db
-legacy_need GW_KEY_OLD file sync-key.json
 legacy_need GW_APP_KEY_OLD file gateway-key.json
 # Copy suffixes: new spelling and the old one (copies of older versions stay on disk; remove deletes both)
 SFX_RENAME=.before-rename; SFX_ROLLBACK=.before-rollback; SFX_REMOVE=.before-remove; SFX_PRINTFILES=.before-printfiles
@@ -171,93 +168,23 @@ legacy_need SFX_RENAME_OLD suffix "$SFX_RENAME"
 legacy_need SFX_ROLLBACK_OLD suffix "$SFX_ROLLBACK"
 legacy_need SFX_REMOVE_OLD suffix "$SFX_REMOVE"
 legacy_need SFX_PRINTFILES_OLD suffix "$SFX_PRINTFILES"
-# Files in the gateway folder, new:old (the companions of the database first, then the database)
-GW_FILES=""
-for GW_NEW_FILE in gateway.db-wal gateway.db-shm gateway.db sync-key.json separation.json files; do
-  legacy_need GW_OLD_FILE file "$GW_NEW_FILE"; GW_FILES="$GW_FILES $GW_NEW_FILE:$GW_OLD_FILE"
-done
-GW_FILES="${GW_FILES# }"
-: "${GATEWAY_NAME:=$GW_NAME_NEW}"   # user and data folder that fit the gateway in the program folder (gw_names_align sets them)
-# ---- Names of the gateway (R32 E1a): folder old name → gateway/, service old name → layerholm-gateway, file old settings name → gateway.env ----
-# A version up to 16.12. has the old gateway folder, user and settings file; the new one has gateway/, layerholm-gateway and gateway.env. At an update and at every
-# rollback gw_switch aligns service, service file and settings file with the folder found in the program folder (with a copy of the rename or rollback kind).
-# The user and data folders of the gateway keep the old name.
-# gw_folder: name of the gateway folder in the program folder (gateway or the old name), empty without a gateway
-gw_folder() { if [ -d "$APP_DIR/gateway" ]; then echo gateway; elif [ -d "$APP_DIR/$GW_FOLDER_OLD" ]; then echo "$GW_FOLDER_OLD"; fi; return 0; }
-# gw_service: service name that fits the program folder
-gw_service() { case "$(gw_folder)" in "$GW_FOLDER_OLD") echo "$GW_SERVICE_OLD" ;; *) echo "${GATEWAY_SERVICE:-layerholm-gateway}" ;; esac; }
-# gw_unit_path <service name>: path of the service file (the files are in the same folder)
-gw_unit_path() {
-  local d="${GATEWAY_UNIT:-$ROOT_DIR/etc/systemd/system/${GATEWAY_SERVICE:-layerholm-gateway}.service}"
-  case "$1" in "$GW_SERVICE_OLD") echo "${d%/*}/$1.service" ;; *) echo "$d" ;; esac
-}
-# gw_stop: stop both services (one of them not existing is fine)
+# Every version this one can follow or go back to (since v2026.12.26) has the gateway folder gateway/, the service layerholm-gateway and the files
+# gateway.env, gateway.db and sync-key.json; older data are refused (lib/core/legacy/pre-beta.js). The old names above are for --remove and stopping.
+# gw_folder: the gateway folder in the program folder, empty without a gateway
+gw_folder() { if [ -d "$APP_DIR/gateway" ]; then echo gateway; fi; return 0; }
+# gw_service: service name of the gateway
+gw_service() { echo "${GATEWAY_SERVICE:-layerholm-gateway}"; }
+# gw_unit_path: path of its service file
+gw_unit_path() { echo "${GATEWAY_UNIT:-$ROOT_DIR/etc/systemd/system/${GATEWAY_SERVICE:-layerholm-gateway}.service}"; }
+# gw_stop: stop the gateway, also a service under its old name (one of them not existing is fine)
 gw_stop() { systemctl stop "${GATEWAY_SERVICE:-layerholm-gateway}" 2>/dev/null || true; systemctl stop "$GW_SERVICE_OLD" 2>/dev/null || true; }
-# gw_service_remove <service name> <suffix of the copy>: stop and disable the service, put the service file aside with a copy. Sets GW_WAS_ON=1 if it was on.
-gw_service_remove() {
-  local unit
-  unit="$(gw_unit_path "$1")"
-  [ -f "$unit" ] || return 0
-  if systemctl is-enabled --quiet "$1" 2>/dev/null; then GW_WAS_ON=1; fi
-  systemctl stop "$1" 2>/dev/null || true
-  systemctl disable "$1" >/dev/null 2>&1 || true
-  if [ -e "$unit$2" ]; then rm -f "$unit"; else mv "$unit" "$unit$2"; fi   # a rename needs no space
-  systemctl daemon-reload 2>/dev/null || true
-  echo "    Dienst $1 abgeschaltet und entfernt (Kopie der Dienstdatei: $unit$2)"
-  if [ "$2" = "$SFX_RENAME" ]; then legacy_name_note "$1" "${GATEWAY_SERVICE:-layerholm-gateway}"; fi
-}
-# gw_dropins_carry <old service> <new service>: additions made by hand (systemctl edit, folder <service>.service.d) belong to the
-# service, not to the name. Without a move they would silently vanish at the rename (e.g. GATEWAY_FILES=1). If the new name has its own already, everything stays as it is.
-gw_dropins_carry() {
-  local from to
-  from="$(gw_unit_path "$1").d"; to="$(gw_unit_path "$2").d"
-  [ -d "$from" ] && [ ! -L "$from" ] || return 0
-  if [ -e "$to" ] || [ -L "$to" ]; then echo "    Hinweis: $from und $to gibt es beide; es gilt $to, $from bitte von Hand prüfen."; return 0; fi
-  mv "$from" "$to"
-  systemctl daemon-reload 2>/dev/null || true
-  echo "    Ergänzungen des Dienstes mitgenommen: $from → $to"
-}
-# ---- User, data folder and files of the gateway (R32 E1b): old user name → layerholm-gateway, old database name → gateway.db, old key file → sync-key.json ----
-# Which names count is told by the service file of the gateway in the program folder (User=): the new version names layerholm-gateway, the previous one the old name.
-# gw_names_align sets data folder, user (same number, only the name changes: usermod -l) and the files in it accordingly, in both directions
-# (update and rollback), with a copy of the file names in the log. The key copy of the app is called gateway-key.json (before: the old key copy name); the old one stays
-# in place so the rollback finds it.
-# gw_names_set <name>: set the variables for user, folder, settings file and key according to the names
-gw_names_set() {
-  GATEWAY_NAME="$1"
+# gw_paths_set: user, data folder, settings file and keys of the gateway (the key copy of the app lies in its data folder)
+gw_paths_set() {
+  GATEWAY_NAME="$GW_NAME_NEW"
   GATEWAY_DIR="$ROOT_DIR/var/lib/$GATEWAY_NAME"
-  GATEWAY_ENV_FILE="$GATEWAY_DIR/gateway.env"   # until R32 E1a: the old settings file name (gw_switch renames and leaves a copy)
-  if [ "$GATEWAY_NAME" = "$GW_NAME_OLD" ]; then GATEWAY_KEY_FILE="$GATEWAY_DIR/$GW_KEY_OLD"; GATEWAY_APP_KEY="$DATA_DIR/$GW_APP_KEY_OLD"
-  else GATEWAY_KEY_FILE="$GATEWAY_DIR/sync-key.json"; GATEWAY_APP_KEY="$DATA_DIR/gateway-key.json"; fi
-}
-# gw_name_present: name of the data folder that exists on this machine right now (only the old one there: the old one, otherwise the new one); so an update finds the settings
-# of the running gateway before the new state is aligned
-gw_name_present() {
-  if [ -d "$ROOT_DIR/var/lib/$GW_NAME_OLD" ] && [ ! -e "$ROOT_DIR/var/lib/$GW_NAME_NEW" ]; then echo "$GW_NAME_OLD"; else echo "$GW_NAME_NEW"; fi
-}
-# gw_name_target: user name the gateway in the program folder expects (User= in its service file; without a file the new name)
-gw_name_target() {
-  local folder f u
-  folder="$(gw_folder)"
-  for f in "$APP_DIR/$folder/${GATEWAY_SERVICE:-layerholm-gateway}.service" "$APP_DIR/$folder/$GW_SERVICE_OLD.service"; do
-    [ -f "$f" ] || continue
-    u="$(sed -n 's/^User=//p' "$f" | head -n 1 | tr -d '\r ')"
-    case "$u" in "$GW_NAME_NEW"|"$GW_NAME_OLD") echo "$u"; return 0 ;; esac
-  done
-  echo "$GW_NAME_NEW"
-}
-# gw_filenames <name>: the files in the gateway folder carry the names that belong to this name (only if the target name is missing; never a link)
-gw_filenames() {
-  local p new old from to
-  for p in $GW_FILES; do
-    new="${p%%:*}"; old="${p##*:}"
-    if [ "$1" = "$GW_NAME_OLD" ]; then from="$new"; to="$old"; else from="$old"; to="$new"; fi
-    [ -e "$GATEWAY_DIR/$from" ] && [ ! -L "$GATEWAY_DIR/$from" ] || continue
-    if [ -e "$GATEWAY_DIR/$to" ] || [ -L "$GATEWAY_DIR/$to" ]; then echo "    Hinweis: $GATEWAY_DIR/$from und $to gibt es beide; es gilt $to, $from bleibt unberührt."; continue; fi
-    mv "$GATEWAY_DIR/$from" "$GATEWAY_DIR/$to"
-    echo "    Gast-Zugang: $from heißt jetzt $to"
-    legacy_name_note "$from" "$to"
-  done
+  GATEWAY_ENV_FILE="$GATEWAY_DIR/gateway.env"
+  GATEWAY_KEY_FILE="$GATEWAY_DIR/sync-key.json"
+  GATEWAY_APP_KEY="$DATA_DIR/gateway-key.json"
 }
 # app_key_put <source> <target in the data folder>: copy a secret for the app. The folder belongs to the app: whatever it put at the target (a link, also
 # one to a folder, a folder, a pipe) is removed, never followed; -T keeps install from writing INTO a folder that shows up there.
@@ -265,91 +192,23 @@ app_key_put() {
   if [ -L "$2" ] || { [ -e "$2" ] && [ ! -f "$2" ]; }; then echo "    WARNUNG: $2 war keine gewöhnliche Datei und wurde entfernt."; rm -rf -- "$2"; fi
   cmp -s "$1" "$2" 2>/dev/null || install -T -m 600 -o "$NAME" -g "$NAME" "$1" "$2"
 }
-# gw_key_line <new path> <old path> <suffix of the copy>: switch the path of the key copy in the settings file of the app (only the line with exactly the expected value; a copy stays)
-gw_key_line() {
-  local f="${ENV_FILE:-}"
-  [ -f "$f" ] && [ ! -L "$f" ] && grep -qE "^(GATEWAY_KEY_FILE|PFORTE_SCHLUESSEL)=\"?$2\"?[[:space:]]*\$" "$f" || return 0
-  [ -e "$f$3" ] || cp -p "$f" "$f$3"
-  sed -i -E "s#^((GATEWAY_KEY_FILE|PFORTE_SCHLUESSEL)=\"?)$2(\"?)[[:space:]]*\$#\\1$1\\3#" "$f"
-  echo "    Hinweis: In $f zeigt GATEWAY_KEY_FILE jetzt auf $1 (Kopie: $f$3)."
-}
-# gw_names_align: align data folder, user, files and the key copy of the app with the gateway in the program folder (can be called repeatedly)
-gw_names_align() {
-  local target old lib="$ROOT_DIR/var/lib" copy
-  [ -n "$(gw_folder)" ] || return 0
-  # only the default folders: an own path (GATEWAY_DIR set by hand, practice environment) stays as it is
-  case "${GATEWAY_DIR:-}" in ""|"$ROOT_DIR/var/lib/$GW_NAME_NEW"|"$ROOT_DIR/var/lib/$GW_NAME_OLD") ;; *) return 0 ;; esac
-  target="$(gw_name_target)"
-  old="$GW_NAME_OLD"; [ "$target" = "$GW_NAME_OLD" ] && old="$GW_NAME_NEW"
-  if [ -d "$lib/$old" ] && [ ! -L "$lib/$old" ] && [ ! -e "$lib/$target" ] && [ ! -L "$lib/$target" ]; then
-    gw_stop
-    mv "$lib/$old" "$lib/$target"
-    echo "    Datenordner des Gast-Zugangs: $lib/$old heißt jetzt $lib/$target"
-    legacy_name_note "$lib/$old" "$lib/$target"
-  elif [ -d "$lib/$old" ] && [ -d "$lib/$target" ]; then
-    echo "    Hinweis: $lib/$old und $lib/$target gibt es beide; es gilt $lib/$target, $lib/$old bleibt unberührt (von Hand prüfen)."
-  fi
-  if id "$old" >/dev/null 2>&1 && ! id "$target" >/dev/null 2>&1; then
-    gw_stop
-    usermod -l "$target" "$old" && { groupmod -n "$target" "$old" 2>/dev/null || true; }
-    echo "    Benutzer des Gast-Zugangs: $old heißt jetzt $target (gleiche Nummer, die Dateien behalten ihren Besitzer)"
-    legacy_name_note "$old (Benutzer)" "$target"
-  fi
-  gw_names_set "$target"
-  [ -d "$GATEWAY_DIR" ] || return 0
-  gw_filenames "$target"
-  # key copy of the app under the name that fits this state (the other one stays for the rollback)
-  if [ "$target" = "$GW_NAME_OLD" ]; then copy="$DATA_DIR/gateway-key.json"; else copy="$DATA_DIR/$GW_APP_KEY_OLD"; fi
-  if [ -f "$GATEWAY_KEY_FILE" ] && [ ! -L "$GATEWAY_KEY_FILE" ] && [ -d "$DATA_DIR" ]; then
-    app_key_put "$GATEWAY_KEY_FILE" "$GATEWAY_APP_KEY" || return 0   # without the copy the settings keep the path they have
-    if [ "$target" = "$GW_NAME_OLD" ]; then gw_key_line "$GATEWAY_APP_KEY" "$copy" "$SFX_ROLLBACK"; else gw_key_line "$GATEWAY_APP_KEY" "$copy" "$SFX_RENAME"; fi
-  fi
-  return 0
-}
-# gw_switch: align service and settings file with the gateway folder (gateway/ → new names, old folder name → old names). Can run repeatedly without harm.
-GW_WAS_ON=0
-gw_switch() {
-  local folder env old
-  folder="$(gw_folder)"; [ -n "$folder" ] || return 0
-  gw_names_align
-  env="${GATEWAY_ENV_FILE:-}"; [ -n "$env" ] || return 0
-  old="${env%/*}/$GW_ENV_OLD"
-  if [ "$folder" = gateway ]; then
-    gw_service_remove "$GW_SERVICE_OLD" "$SFX_RENAME"
-    gw_dropins_carry "$GW_SERVICE_OLD" "${GATEWAY_SERVICE:-layerholm-gateway}"
-    if [ -f "$old" ] && [ ! -L "$old" ] && [ ! -e "$env" ] && [ ! -L "$env" ]; then
-      [ -e "$old$SFX_RENAME" ] || cp -p "$old" "$old$SFX_RENAME"
-      mv "$old" "$env"
-      echo "    Hinweis: Die Einstellungsdatei $GW_ENV_OLD heißt jetzt gateway.env (Kopie der alten: $old$SFX_RENAME)."
-      legacy_name_note "$GW_ENV_OLD" gateway.env
-    fi
-  else
-    gw_service_remove "${GATEWAY_SERVICE:-layerholm-gateway}" "$SFX_ROLLBACK"
-    gw_dropins_carry "${GATEWAY_SERVICE:-layerholm-gateway}" "$GW_SERVICE_OLD"
-    if [ -f "$env" ] && [ ! -L "$env" ] && [ ! -e "$old" ] && [ ! -L "$old" ]; then
-      [ -e "$env$SFX_ROLLBACK" ] || cp -p "$env" "$env$SFX_ROLLBACK"
-      mv "$env" "$old"
-      echo "    Hinweis: Die Einstellungsdatei gateway.env heißt für die vorige Fassung wieder $GW_ENV_OLD (Kopie: $env$SFX_ROLLBACK)."
-    fi
-  fi
-  return 0
+# gw_key_copy: give the app its copy of the key again, if there is a gateway in the program folder (after a way back, or with NO_GATEWAY=1).
+# The data folder is read here, at call time: --rollback takes over an own DATA_DIR only after the paths above were set.
+gw_key_copy() {
+  local key="${GATEWAY_DIR:-}/sync-key.json"
+  [ -n "$(gw_folder)" ] && [ -f "$key" ] && [ ! -L "$key" ] && [ -d "$DATA_DIR" ] || return 0
+  app_key_put "$key" "$DATA_DIR/gateway-key.json" || true
 }
 # An update counts as successful only when the new version really runs (service active, /health answers). Otherwise the
 # script brings the previous version back, starts it, reports the error and ends with return value 1. The previous version (.old) is
 # deleted only when the new one is healthy; after that it stays as the previous-version folder (for  bash install.sh --rollback).
 # Switch off the pre-check: NO_PROBE=1.  Change the wait time after the start: PROBE_SECONDS=120.
-# The folders used to be called by their old names (now shared and ai). Both spellings are in the list: an update from an
-# older version puts its old-named folders to the old-version folder, the rollback (--rollback, rolling back, rest of an update) brings them back.
-# counter_name gives the other name of a folder, so that after a rollback the folders of the discarded version do not stay behind.
-SWAP_ITEMS="server.js package.json public lib shared legacy gemeinsam ai ki LICENSE THIRD-PARTY.md CHANGELOG.md VERSION scale-kit $GW_FOLDER_OLD gateway"
+SWAP_ITEMS="server.js package.json public lib shared legacy ai LICENSE NOTICE THIRD-PARTY.md CHANGELOG.md VERSION scale-kit gateway"
 NO_VERSION_FILE="ohne Versionsdatei"
-OLD_PRINT_DIR="$(alias_old dir printfiles)"   # old folder names of the data folder (table, kind dir); empty without the table
-OLD_LIB_DIR="$(alias_old dir library)"
-counter_name() { local o; o="$(alias_old counter "$1")"; if [ -n "$o" ]; then echo "$o"; else o="$(alias_new counter "$1")"; [ "$o" = "$1" ] || echo "$o"; fi; return 0; }
-# old_restore <part>: $OLD_DIR/<part> to its place in $APP_DIR; what is there (also under the other name of the folder) is removed
+OLD_PRINT_DIR="$(alias_old dir printfiles)"   # old name of the print folder (table, kind dir); empty without the table
+# old_restore <part>: $OLD_DIR/<part> to its place in $APP_DIR; what is there is removed
 old_restore() {
-  local g; g="$(counter_name "$1")"
-  rm -rf "${APP_DIR:?}/$1"; [ -z "$g" ] || rm -rf "${APP_DIR:?}/$g"
+  rm -rf "${APP_DIR:?}/$1"
   mv "$OLD_DIR/$1" "$APP_DIR/"
 }
 NEW_DIR="$APP_DIR.new"; OLD_DIR="$APP_DIR.old"; PREVIOUS_DIR="$APP_DIR.previous"
@@ -428,64 +287,11 @@ undo_change() {
     echo "FEHLER beim Austausch der Programmdateien. Die bisherige Fassung wird zurückgeholt und gestartet."
     swap_new_out
     for PART in $SWAP_ITEMS; do if [ -e "$OLD_DIR/$PART" ]; then old_restore "$PART"; fi; done
-    previous_hand_back
   fi
   systemctl start "$NAME" 2>/dev/null || true
   if [ "$GATEWAY_RAN" = 1 ]; then systemctl start "$(gw_service)" 2>/dev/null || true; fi
 }
 # ---- End aborts ----
-
-# ---- Folder names next to the program folder ----
-# Older versions of this script used other suffixes for the folders above (table legacy, kind dir-suffix). This script reads them and never
-# writes them, with one exception: when a version that comes with such an older script is put back, its previous version gets the old name again.
-# folder_old_name <new path>: the path an older script used for it (empty without a row in the table)
-folder_old_name() {
-  local s
-  s="$(alias_old dir-suffix "${1#"$APP_DIR"}")"
-  if [ -n "$s" ]; then printf '%s\n' "$APP_DIR$s"; fi
-  return 0
-}
-# english_folders: does the version in the program folder come with a script that knows the folder names above?
-english_folders() { [ -f "$APP_DIR/shared/install-folders.txt" ]; }
-# folder_names_adopt: before an update, give what an older script left its current name. This script never writes the old names, so one that
-# exists is newer than what carries the current name.
-folder_names_adopt() {
-  local new old
-  # an older script updated after an interrupted update of this one: that leftover is older than its previous version
-  old="$(folder_old_name "$OLD_DIR")"
-  if [ -d "$(folder_old_name "$PREVIOUS_DIR")" ] && [ ! -e "$old" ] && [ -n "$(ls -A "$OLD_DIR" 2>/dev/null)" ]; then
-    rm -rf "${FAILED_DIR:?}"; mv "$OLD_DIR" "$FAILED_DIR"
-  fi
-  for new in "$OLD_DIR" "$PREVIOUS_DIR" "$FAILED_DIR" "$UNIT_OLD"; do
-    old="$(folder_old_name "$new")"
-    [ -n "$old" ] && [ -e "$old" ] || continue
-    if [ -d "$old" ] && [ -z "$(ls -A "$old")" ]; then rmdir "$old"; continue; fi
-    rm -rf "${new:?}"; mv "$old" "$new"
-    echo "    Hinweis: $old heißt jetzt $new."
-  done
-  old="$(folder_old_name "$NEW_DIR")"
-  [ -z "$old" ] || rm -rf "$old"
-}
-# previous_found: the folder that holds the previous version right now (the old name counts if it is there, see folder_names_adopt)
-previous_found() {
-  local old
-  old="$(folder_old_name "$PREVIOUS_DIR")"
-  if [ -n "$old" ] && [ -n "$(ls -A "$old" 2>/dev/null)" ]; then echo "$old"; else echo "$PREVIOUS_DIR"; fi
-}
-# previous_home: the name for the previous version folder; the version in the program folder decides which script will look for it
-previous_home() {
-  local old
-  old="$(folder_old_name "$PREVIOUS_DIR")"
-  if [ -n "$old" ] && ! english_folders; then echo "$old"; else echo "$PREVIOUS_DIR"; fi
-}
-# previous_hand_back: an update did not go through and an older version is in place again: its script looks under the old name
-previous_hand_back() {
-  local home
-  home="$(previous_home)"
-  [ "$home" != "$PREVIOUS_DIR" ] && [ -n "$(ls -A "$PREVIOUS_DIR" 2>/dev/null)" ] || return 0
-  rm -rf "${home:?}"; mv "$PREVIOUS_DIR" "$home"
-}
-# ---- End folder names ----
 
 # healthy <port> <seconds>: service active and /health returns 200, without interruption for another STABLE_SECONDS (30 s) after the
 # first hit. A crash in that time (new restart according to NRestarts, /health drops out) counts as not healthy – so
@@ -589,119 +395,34 @@ failure_snapshot_save() {
     journalctl -u "$NAME" -n 40 --no-pager 2>&1 || true; } | tee -a "$UPDATE_LOG" 2>/dev/null || true
 }
 
-# ---- Rollback and the new names (check run 12) ----
-# A previous version without lib/db/names-migration.js does not know the new names of the database, the folders and the environment variables. If it runs
-# on the moved data, it silently switches off the encryption of the backups and deletes gateway guests. So the rollback plays back
-# the state from before the update (lib/db/names-rollback.js; the running database stays as backups/<rollback copy>….db),
-# renames the folders back and restores the old names in the settings files.
-# names_back_check <previous version>: print a warning. Return 0 = playing back is needed, 1 = nothing needed, 2 = needed but not possible
-# names_tool <mode> <previous version> [more switches]: calls names-rollback.js. Mode: check, yes or auto. The tool of an older version knows only
-# the old switch names of --previous, --check and --yes (R32 E1c-b: now --previous, --check, --yes); the rollback must be able to run it too, so the file is read.
-names_tool() {
-  local mode="$1" previous="$2" tool="$APP_DIR/lib/db/names-rollback.js" flag_previous=--previous old_flag
-  shift 2
-  if grep -q -e '--previous' "$tool" 2>/dev/null; then mode="--$mode"
-  else
-    # the older tool knows the old switch names; they come from the table (kind flag)
-    old_flag="$(alias_old flag --previous)"; [ -z "$old_flag" ] || flag_previous="$old_flag"
-    old_flag="$(alias_old flag "--$mode")"; if [ -n "$old_flag" ]; then mode="$old_flag"; else mode="--$mode"; fi
-  fi
-  node --disable-warning=ExperimentalWarning "$tool" --data "$DATA_DIR" $flag_previous "$previous" "$mode" "$@"
+# ---- Way back ----
+# A previous version since v2026.12.26 (the beta) reads the data as they are. The one data step is the database of the guest gateway. A version from
+# before the beta is refused: it does not know the names of the data (lib/core/legacy/pre-beta.js).
+# since_beta <program folder>: 0 if it is a version since the beta (NAMES_VERSION 23 in lib/db/names-migration.js)
+since_beta() {
+  local n
+  n="$(sed -n 's/.*NAMES_VERSION *= *\([0-9][0-9]*\).*/\1/p' "$1/lib/db/names-migration.js" 2>/dev/null | head -n 1)"
+  [ "${n:-0}" -ge 23 ]
 }
-names_back_check() {
-  local rc=0
-  [ -f "$APP_DIR/lib/db/names-rollback.js" ] || return 1
-  names_tool check "$1" || rc=$?
-  case "$rc" in 0) return 0 ;; 3) return 1 ;; *) return 2 ;; esac
-}
-# names_back_run <previous version>: play back the state from before the update, rename folders back (asks at the terminal for the backup password)
-names_back_run() {
-  local no_prompt_arg=""
-  [ -t 0 ] || no_prompt_arg="--no-prompt"   # explicit switch: never ask without a terminal (the tool must not guess from isTTY)
-  names_tool yes "$1" --no-warning $no_prompt_arg
-}
-# values_back <previous version>: if the previous version knows the table names but not the English values of the database (state of 15.12.2026), the tool puts
-# the stored values back in place (one transaction, backup first, nothing is lost). It decides itself; if there is nothing to do, return 0.
-values_back() {
-  [ -f "$APP_DIR/lib/db/names-rollback.js" ] || return 0
-  node --disable-warning=ExperimentalWarning "$APP_DIR/lib/db/names-rollback.js" --data "$DATA_DIR" --previous "$1" --values-back
-}
-# gateway_names_back <previous version>: the gateway database carries schema 6 (English names). If the previous gateway does not know it, the NEW code
-# (gateway/server.js --names-back-for, as the gateway user) puts it back to schema 5 in place: one transaction, all data stays. The gateway is
-# stopped before (roll_back and restore_previous start it afterwards). Return 0: done or nothing needed, 1: error (the file is unchanged then).
+# gateway_names_back <previous version>: if the previous gateway knows an older schema, the NEW code (gateway/server.js --names-back-for, as the
+# gateway user) puts the database back in place: one transaction, all data stays. The gateway is stopped before (roll_back and restore_previous
+# start it afterwards). Return 0: done or nothing needed, 1: error (the file is unchanged then).
 gateway_names_back() {
-  local prev="" dir
-  [ -f "$APP_DIR/gateway/legacy/db-names.js" ] || return 0   # the running program folder has no rollback (old or no gateway): it did not switch anything either
-  for dir in gateway "$GW_FOLDER_OLD"; do if [ -f "$1/$dir/server.js" ]; then prev="$1/$dir"; break; fi; done
-  [ -n "$prev" ] || return 0   # the previous version has no gateway
-  [ -f "$GATEWAY_DIR/gateway.db" ] || return 0   # no database with the new name: nothing to switch
+  grep -q -e '--names-back-for' "$APP_DIR/gateway/server.js" 2>/dev/null || return 0
+  [ -f "$1/gateway/server.js" ] || return 0   # the previous version has no gateway
+  [ -f "$GATEWAY_DIR/gateway.db" ] || return 0
   gw_stop
-  as_gateway node --disable-warning=ExperimentalWarning "$APP_DIR/gateway/server.js" --names-back-for "$prev"
+  as_gateway node --disable-warning=ExperimentalWarning "$APP_DIR/gateway/server.js" --names-back-for "$1/gateway"
 }
-# env_file_back <file>: put new names in a settings file back to the old ones (counterpart of env_file_rewrite). The value stays.
-# If the old name is already there, the line stays. Before that a copy <file>.<rollback copy suffix> is made once. Links are never touched.
-env_file_back() {
-  local f="${1:-}" old new scope names tsv="${LEGACY_TSV:-}" changed=0
-  [ -f "$tsv" ] || tsv="$APP_DIR/shared/legacy-env.tsv"
-  [ -f "$tsv" ] || tsv="$APP_DIR/gemeinsam/legacy-env.tsv"   # after the rollback the previous version still has the old folder name
-  [ -n "$f" ] && [ -f "$f" ] && [ ! -L "$f" ] && [ -f "$tsv" ] || return 0
-  names=" $(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z0-9_]+)[[:space:]]*=.*/\2/p' "$f" | tr '\n' ' ' || true)"   # see env_file_rewrite
-  while IFS=$'\t' read -r old new scope || [ -n "$old" ]; do
-    case "$old" in ''|'#'*) continue ;; esac
-    case "$new" in *[!A-Za-z0-9_]*) ;; *) case "$names" in *" $new "*) ;; *) continue ;; esac ;; esac
-    grep -qE "^[[:space:]]*(export[[:space:]]+)?$new[[:space:]]*=" "$f" || continue
-    grep -qE "^[[:space:]]*(export[[:space:]]+)?$old[[:space:]]*=" "$f" && continue
-    [ -e "$f$SFX_ROLLBACK" ] || cp -p "$f" "$f$SFX_ROLLBACK"
-    sed -E -i "s/^([[:space:]]*(export[[:space:]]+)?)$new([[:space:]]*=)/\1$old\3/" "$f"
-    echo "    Hinweis: In $f heißt $new wieder $old (Wert unverändert)."; changed=1
-    names=" $(sed -nE 's/^[[:space:]]*(export[[:space:]]+)?([A-Za-z0-9_]+)[[:space:]]*=.*/\2/p' "$f" | tr '\n' ' ' || true)"
-  done < "$tsv"
-  [ "$changed" = 1 ] && echo "    Kopie der Datei vor dem Rückweg: $f$SFX_ROLLBACK"
-  return 0
-}
-# data_paths_back: paths of the folders in the settings file and the Samba share point to the old folder names again
-data_paths_back() {
-  local smb="${SMB_CONF:-}"
-  [ -n "$OLD_PRINT_DIR" ] && [ -n "$OLD_LIB_DIR" ] || return 0
-  if [ -f "${ENV_FILE:-}" ] && [ ! -L "$ENV_FILE" ]; then
-    sed -i -e "s#^\(PRINTFILES_DIR=\)\(\"\?\)$DATA_DIR/printfiles\(\"\?\)\$#\1\2$DATA_DIR/$OLD_PRINT_DIR\3#" \
-      -e "s#^\(LIBRARY_DIR=\)\(\"\?\)$DATA_DIR/library\(\"\?\)\$#\1\2$DATA_DIR/$OLD_LIB_DIR\3#" "$ENV_FILE" || true
-  fi
-  if [ -f "$smb" ] && grep -q "^[[:space:]]*path = $DATA_DIR/printfiles[[:space:]]*\$" "$smb" && [ -d "$DATA_DIR/$OLD_PRINT_DIR" ]; then
-    [ -e "$smb$SFX_ROLLBACK" ] || cp -p "$smb" "$smb$SFX_ROLLBACK"
-    sed -i "s#^\([[:space:]]*path = \)$DATA_DIR/printfiles\([[:space:]]*\)\$#\1$DATA_DIR/$OLD_PRINT_DIR\2#" "$smb"
-    echo "    Samba: Pfad der Freigabe steht wieder auf $DATA_DIR/$OLD_PRINT_DIR"
-    systemctl restart smbd 2>/dev/null || true
-  fi
-}
-# names_folder_back <previous version>: the database needs no playing back (it still carries the old names), but the folders may already
-# be renamed (update got as far as the rename, then aborted, f12d3-1): they get their old names back
-names_folder_back() {
-  [ -f "$APP_DIR/lib/db/names-rollback.js" ] || return 0
-  names_tool auto "$1" --no-warning || true
-}
-# names_back_auto <previous version>: rolling back after a failed update. Without asking (the data since the update is only seconds old).
-# If playing back does not work (encrypted copy, no password), everything stops: return 1, so the previous version does not
-# moved database starts.
-names_back_auto() {
-  local rc=0
-  if ! gateway_names_back "$1"; then
-    echo "FEHLER: Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen (Meldung oben); die Datei ist unverändert. Die vorige Fassung wird NICHT gestartet."
+# data_back <previous version>: may the previous version run on the data, and is the gateway database ready for it? Return 1 with a message if not.
+data_back() {
+  if ! since_beta "$1"; then
+    echo "FEHLER: Die vorige Fassung ist älter als der 26.12.2026. Sie liest die Daten nicht. Zurück geht es nur bis v2026.12.29."
+    echo "        Für eine ältere Fassung spiele eine Sicherung des Rechners zurück (unter Proxmox das Proxmox-Backup)."
     return 1
   fi
-  names_back_check "$1" || rc=$?
-  if [ "$rc" = 1 ]; then
-    names_folder_back "$1"
-    if values_back "$1"; then return 0; fi
-    echo "FEHLER: Die gespeicherten Werte der Datenbank ließen sich nicht zurücksetzen (Meldung oben); die Datenbank ist unverändert. Die vorige Fassung wird NICHT gestartet."
-    return 1
-  fi
-  [ "$rc" = 0 ] && names_back_run "$1" && return 0
-  echo "FEHLER: Die vorige Fassung braucht die Datenbank von vor dem Update, sie lässt sich aber nicht zurückspielen (Meldung oben, meist fehlt das Passwort der Sicherungen)."
-  echo "        Die vorige Fassung wird NICHT gestartet, damit sie auf der umgezogenen Datenbank keine Gäste löscht und die Verschlüsselung nicht abschaltet."
-  echo "        Die neue Fassung bleibt installiert. Behebe ihren Fehler (journalctl -u $NAME -n 50), spiele eine Sicherung des Rechners"
-  echo "        zurück (unter Proxmox das Proxmox-Backup) oder gehe mit dem Passwort der Sicherungen zur vorigen Fassung zurück:"
-  echo "          LAYERHOLM_BACKUP_PASSWORD='<Passwort>' bash layerholm/install.sh --rollback --yes"
+  gateway_names_back "$1" && return 0
+  echo "FEHLER: Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen (Meldung oben); die Datei ist unverändert."
   return 1
 }
 
@@ -720,22 +441,17 @@ unit_paths_carry() {
 roll_back() {
   recovery_begin
   if command -v data_dir_adopt >/dev/null 2>&1; then data_dir_adopt; fi   # the way back uses the data folder of the settings file
-  # n12d3-1: decide about the gateway NOW, while the settings file still has the names of the new version; after env_file_back the new name
-  # is gone and a lookup may come back empty (the old name is only found through the name table, which can be swapped away with the program files)
+  # n12d3-1: decide about the gateway NOW, before the program files are swapped
   GATEWAY_WANTED=0
   if [ -n "$(gw_folder)" ] && command -v gateway_on >/dev/null 2>&1 && gateway_on "$(gateway_value GATEWAY_ENABLED)"; then GATEWAY_WANTED=1; fi
   systemctl stop "$NAME" 2>/dev/null || true
-  if ! names_back_auto "$OLD_DIR"; then
+  if ! data_back "$OLD_DIR"; then
+    echo "        Die vorige Fassung wird NICHT gestartet; die neue bleibt installiert. Behebe ihren Fehler (journalctl -u $NAME -n 50)."
     systemctl start "$NAME" 2>/dev/null || true
     if [ "$GATEWAY_WANTED" = 1 ]; then systemctl start "$(gw_service)" 2>/dev/null || true; fi   # gateway_names_back stopped it
     trap - EXIT; UPDATE_RUNNING=0
     output_close
     exit 1
-  fi
-  # bt12d3-3: the previous version reads the old names (same rule as in restore_previous): settings files and paths go back before the swap,
-  # while the new version still carries the name table
-  if [ ! -f "$OLD_DIR/lib/db/names-migration.js" ]; then
-    env_file_back "${ENV_FILE:-}"; env_file_back "${GATEWAY_ENV_FILE:-}"; data_paths_back
   fi
   rm -rf "${FAILED_DIR:?}"; mkdir -p "$FAILED_DIR"
   for PART in $SWAP_ITEMS; do
@@ -757,9 +473,8 @@ roll_back() {
   systemctl restart "$NAME" 2>/dev/null || true
   # np-2: if the gateway is switched on, it is started (try-restart does not start a stopped service; the update may have stopped it)
   if [ -n "$(gw_folder)" ]; then
-    # R32 E1a: service and settings file follow the restored program (old program: layerholm-pforte and pforte.env, new one: layerholm-gateway and gateway.env)
-    gw_switch
-    # n12d3-1: the service file of the restored gateway goes back too (same as restore_previous): the new one sets GATEWAY_DATA_DIR, the old gateway reads PFORTE_DATA_DIR
+    gw_key_copy
+    # n12d3-1: the service file of the restored gateway goes back too (same as restore_previous)
     command -v gateway_service_file >/dev/null 2>&1 && { gateway_service_file || true; }
     if [ "$GATEWAY_WANTED" = 1 ]; then
       systemctl enable "$(gw_service)" >/dev/null 2>&1 || true
@@ -768,7 +483,6 @@ roll_back() {
       systemctl try-restart "$(gw_service)" 2>/dev/null || true
     fi
   fi
-  previous_hand_back
 }
 
 # abort_rollback: signal (SSH connection gone, kill) while the update does not count as successful yet → previous version back
@@ -854,29 +568,18 @@ after_start() {
   exit 1
 }
 
-# restore_previous <port> <yes>: swaps the running version for the previous one (bash install.sh --rollback [--yes]), without installing anything.
-# If the previous version does not know the new names, the data state from before the update goes back too; that needs --yes (or YES=1), because everything
-# since the update is lost (names_back_check prints the warning and the time).
+# restore_previous <port>: swaps the running version for the previous one (bash install.sh --rollback [--yes]), without installing anything.
+# The data stay as they are; a version from before the beta is refused (data_back).
 restore_previous() {
-  local port="${1:-3000}" tmp="$APP_DIR.swap" yes="${2:-0}" db_restore=0 old_names=0 rc=0 service found home
+  local port="${1:-3000}" tmp="$APP_DIR.swap" service
   # an update that was killed is still half done: the way back is the version in .old, not the one before it
   if [ -n "$(ls -A "$OLD_DIR" 2>/dev/null)" ]; then remnant_back "$port"; return 0; fi
-  found="$(previous_found)"
-  if [ -z "$(ls -A "$found" 2>/dev/null)" ]; then
+  if [ -z "$(ls -A "$PREVIOUS_DIR" 2>/dev/null)" ]; then
     echo "FEHLER: Es liegt keine vorige Fassung unter $PREVIOUS_DIR (sie entsteht bei jedem erfolgreichen Update)."
     echo "Dann das alte Paket erneut mit  bash layerholm/install.sh  einspielen."
     exit 1
   fi
-  [ -f "$found/lib/db/names-migration.js" ] || old_names=1  # same rule as names-rollback.js
-  names_back_check "$found" || rc=$?
-  if [ "$rc" = 2 ]; then echo "Es wurde nichts geändert."; exit 1; fi
-  if [ "$rc" = 0 ]; then
-    if [ "$yes" != 1 ] && [ "${YES:-0}" != 1 ]; then
-      echo "Es wurde nichts geändert. Zum Zurückgehen mit dem alten Datenstand:  bash layerholm/install.sh --rollback --yes"
-      exit 1
-    fi
-    db_restore=1
-  fi
+  if ! since_beta "$PREVIOUS_DIR"; then data_back "$PREVIOUS_DIR" || true; echo "Es wurde nichts geändert."; exit 1; fi
   # from here a started way back is finished (no signal stops it); if a line fails, the services are started again
   output_safe
   trap '' HUP INT TERM
@@ -886,33 +589,23 @@ restore_previous() {
   if [ -n "$(gw_folder)" ] && systemctl is-active --quiet "$(gw_service)" 2>/dev/null; then gateway_ran=1; fi
   [ -n "$(gw_folder)" ] && gw_stop
   systemctl stop "$NAME" 2>/dev/null || true
-  # Order: first the gateway (it switches itself when the new version starts), then the data state, then the values
-  local data_fail=""
-  gateway_names_back "$found" || data_fail="Die Datenbank des Gast-Zugangs ließ sich nicht auf das alte Schema zurückstellen"
-  if [ -z "$data_fail" ] && [ "$db_restore" = 1 ]; then names_back_run "$found" || data_fail="Der alte Datenstand ließ sich nicht zurückspielen"; fi
-  if [ -z "$data_fail" ]; then values_back "$found" || data_fail="Die gespeicherten Werte der Datenbank ließen sich nicht zurücksetzen"; fi
-  if [ -n "$data_fail" ]; then
-    echo "FEHLER: $data_fail (Meldung oben). Es wurde nichts geändert; die neue Fassung wird wieder gestartet."
+  if ! data_back "$PREVIOUS_DIR"; then
+    echo "Es wurde nichts geändert; die neue Fassung wird wieder gestartet."
     trap - EXIT
     systemctl start "$NAME" 2>/dev/null || true
     if [ "$gateway_ran" = 1 ]; then systemctl start "$(gw_service)" 2>/dev/null || true; fi
     exit 1
   fi
-  if [ "$db_restore" != 1 ] && [ "$old_names" = 1 ]; then names_folder_back "$found"; fi
-  # The previous version reads the old names (the table is still in the running version): put settings files (app and gateway) and paths back (bt12-7)
-  if [ "$old_names" = 1 ]; then env_file_back "$ENV_FILE"; env_file_back "${GATEWAY_ENV_FILE:-}"; fi
-  if [ "$db_restore" = 1 ]; then data_paths_back; fi
   rm -rf "${tmp:?}"; mkdir -p "$tmp"
   for PART in $SWAP_ITEMS; do if [ -e "$APP_DIR/$PART" ]; then mv "$APP_DIR/$PART" "$tmp/"; fi; done
-  for PART in $SWAP_ITEMS; do if [ -e "$found/$PART" ]; then mv "$found/$PART" "$APP_DIR/"; fi; done
-  home="$(previous_home)"
-  rm -rf "${found:?}" "${PREVIOUS_DIR:?}" "${home:?}"; mv "$tmp" "$home"
+  for PART in $SWAP_ITEMS; do if [ -e "$PREVIOUS_DIR/$PART" ]; then mv "$PREVIOUS_DIR/$PART" "$APP_DIR/"; fi; done
+  rm -rf "${PREVIOUS_DIR:?}"; mv "$tmp" "$PREVIOUS_DIR"
   data_owner_back
   trap - EXIT
   systemctl restart "$NAME" 2>/dev/null || true
   if [ -n "$(gw_folder)" ]; then
-    # Put back service, service file and settings file of the previous gateway (R32 E1a: old version = the old service and settings file names), then restart (bt11-9, a11c note)
-    gw_switch
+    # Put back the service file of the previous gateway, then restart (bt11-9, a11c note)
+    gw_key_copy
     command -v gateway_service_file >/dev/null 2>&1 && { gateway_service_file || true; }
     if [ "$gateway_ran" = 1 ]; then
       systemctl enable "$(gw_service)" >/dev/null 2>&1 || true
@@ -927,22 +620,14 @@ restore_previous() {
     done
   fi
   if healthy "$port" "$PROBE_SECONDS"; then
-    echo "Die vorige Fassung läuft wieder ($(cat "$APP_DIR/VERSION" 2>/dev/null || echo "$NO_VERSION_FILE"))."
-    if [ "$db_restore" = 1 ]; then
-      echo "Die Datenbank steht auf dem Stand von vor dem Update. Der Stand von eben liegt als vorher-rueckweg-….db in $DATA_DIR/backups (in der neuen Fassung zurückspielbar)."
-      echo "Rechnungen, Zahlungen, Mahnungen und vergebene Nummern sowie seit dem Update eingeladene Gast-Konten wurden übernommen."
-      echo "Löschfrist: Die vorige Fassung räumt \"vorher-rueckweg-….db\" und \"vorher-update-….db\" nicht selbst auf. Sie enthalten auch Daten von Gästen. Lösche sie nach 90 Tagen von Hand:"
-      echo "  find $DATA_DIR/backups -maxdepth 1 \\( -name 'vorher-update-*' -o -name 'vorher-rueckweg-*' \\) -mtime +90 -delete"
-      echo "Prüfe in der App: Einstellungen › Datensicherung & Export (Verschlüsselung) und Mehr › Status."
-    else
-      echo "Passt die Datenbank nicht dazu: Einstellungen › Datensicherung & Export › Stand vorher zurückspielen."
-    fi
+    echo "Getauscht. Jetzt läuft: $(cat "$APP_DIR/VERSION" 2>/dev/null || echo "$NO_VERSION_FILE")."
+    echo "Passt die Datenbank nicht dazu: Einstellungen › Datensicherung & Export › Stand vorher zurückspielen."
     # Check the gateway: a database with a newer schema keeps the previous gateway from starting (bt11-9)
     if [ -n "$(gw_folder)" ] && command -v gateway_on >/dev/null 2>&1 && gateway_on "$(gateway_value GATEWAY_ENABLED)"; then
       if gateway_healthy; then echo "Der Gast-Zugang läuft."; else echo "WARNUNG: Der Gast-Zugang läuft nach dem Rückweg nicht."; gateway_schema_hint; fi
     fi
   else
-    echo "FEHLER: Die vorige Fassung läuft nicht (journalctl -u $NAME -n 50). Die Fassung davor liegt unter $home."
+    echo "FEHLER: Die vorige Fassung läuft nicht (journalctl -u $NAME -n 50). Die Fassung davor liegt unter $PREVIOUS_DIR."
     exit 1
   fi
 }
@@ -961,7 +646,6 @@ remnant_back() {
     systemctl stop "$NAME" 2>/dev/null || true
     for PART in $SWAP_ITEMS; do if [ -e "$OLD_DIR/$PART" ]; then old_restore "$PART"; fi; done
     rm -rf "$OLD_DIR"
-    previous_hand_back
     systemctl restart "$NAME" 2>/dev/null || true
     if [ -n "$(gw_folder)" ] && command -v gateway_on >/dev/null 2>&1 && gateway_on "$(gateway_value GATEWAY_ENABLED)"; then systemctl start "$(gw_service)" 2>/dev/null || true; fi
   fi
@@ -988,7 +672,7 @@ stop_allowed() { [ -z "${LAYERHOLM_BEFORE_STOP:-}" ] || "$LAYERHOLM_BEFORE_STOP"
 
 # ---- Guest gateway (M5) ---------------------------------------------------------------------------------------------------------
 # The gateway (gateway/ in the package, second Node process for guests) is set up with every installation and every update: own service
-# layerholm-gateway (until R32 E1a the old name), own user, data folder 750, create the key and give it to the app, create gateway.env only the first time
+# layerholm-gateway, own user, data folder 750, create the key and give it to the app, create gateway.env only the first time
 # (afterwards missing entries are added, existing ones never changed). By default it is OFF (GATEWAY_ENABLED=0): WITH_GATEWAY=1 switches it on at the
 # first setup, later GATEWAY_ENABLED=1 in gateway.env. Order at an update: the app is stopped, the gateway is swapped and
 # started, then the app starts – so there is no time with an old gateway and a new app.
@@ -996,15 +680,14 @@ stop_allowed() { [ -z "${LAYERHOLM_BEFORE_STOP:-}" ] || "$LAYERHOLM_BEFORE_STOP"
 NO_GATEWAY="${NO_GATEWAY:-0}"
 WITH_GATEWAY="${WITH_GATEWAY:-0}"
 WITH_CLAMD="${WITH_CLAMD:-0}"
-gw_names_set "$(gw_name_present)"   # GATEWAY_DIR, GATEWAY_ENV_FILE (until R32 E1a the old name), GATEWAY_KEY_FILE and GATEWAY_APP_KEY depending on the names
+gw_paths_set
 GATEWAY_UNIT="${GATEWAY_UNIT:-$ROOT_DIR/etc/systemd/system/$GATEWAY_SERVICE.service}"
 GATEWAY_PROBE_SECONDS="${GATEWAY_PROBE_SECONDS:-30}"
 GATEWAY_ROLLED_BACK=0
 
-# gateway_value <name>: last value in gateway.env (if only the old settings file exists, it is there; quotes and white space are dropped), empty if not set
+# gateway_value <name>: last value in gateway.env (quotes and white space are dropped), empty if not set
 gateway_value() {
   local w="" name line l file="$GATEWAY_ENV_FILE"
-  [ -e "$file" ] || [ ! -e "${file%/*}/$GW_ENV_OLD" ] || file="${file%/*}/$GW_ENV_OLD"
   # the new name counts before the old one, even with an empty value (as in shared/legacy-env.js); old settings files still carry the old names
   for name in "$1" "$(legacy_old_name "$1")"; do
     [ -n "$name" ] || continue
@@ -1080,7 +763,6 @@ app_data_list() {
 # gateway_app_data: GATEWAY_APP_DATA names the data folder of the app after every run (the self test only checks what is listed)
 gateway_app_data() {
   local file="$GATEWAY_ENV_FILE" name=GATEWAY_APP_DATA old cur list
-  [ -e "$file" ] || file="${file%/*}/$GW_ENV_OLD"
   [ -f "$file" ] && [ ! -L "$file" ] || return 0
   old="$(legacy_old_name "$name")"
   if [ -n "$old" ] && grep -qE "^[[:space:]]*$old[[:space:]]*=" "$file" && ! grep -qE "^[[:space:]]*$name[[:space:]]*=" "$file"; then name="$old"; fi
@@ -1188,7 +870,7 @@ gateway_folder_backup() {
     echo "    WARNUNG: Im Ordner des Gast-Zugangs lagen Links. Sie werden entfernt (Verdacht auf einen übernommenen Gast-Zugang):"
     find "$GATEWAY_DIR" -xdev -type l -print -delete 2>/dev/null | sed 's/^/      /' || true
   fi
-  for f in "$GATEWAY_ENV_FILE" "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" "$GATEWAY_KEY_FILE"; do
+  for f in "$GATEWAY_ENV_FILE" "$GATEWAY_KEY_FILE"; do
     if [ -e "$f" ] && [ ! -f "$f" ]; then
       echo "    WARNUNG: $f ist keine gewöhnliche Datei, beiseite gelegt als $f.suspect"
       rm -rf "$f.suspect"; mv -f "$f" "$f.suspect"
@@ -1331,7 +1013,7 @@ gateway_hide_data() {
 gateway_service_file() {
   local folder service target src_unit tmp
   folder="$(gw_folder)"; [ -n "$folder" ] || return 1
-  service="$(gw_service)"; target="$(gw_unit_path "$service")"; src_unit="$APP_DIR/$folder/$service.service"
+  service="$(gw_service)"; target="$(gw_unit_path)"; src_unit="$APP_DIR/$folder/$service.service"
   [ -f "$src_unit" ] || return 1
   tmp="$(mktemp)"
   if [ -n "$ROOT_DIR" ]; then
@@ -1366,7 +1048,7 @@ gateway_healthy() {
   return 1
 }
 
-# gateway_schema_hint: the gateway does not start after a rollback. The most common reason is a database (old or new name) with a newer schema (the old gateway
+# gateway_schema_hint: the gateway does not start after a rollback. The most common reason is a database with a newer schema (the old gateway
 # refuses it and never overwrites). The hint names the way (bt11-9).
 gateway_schema_hint() {
   local service db
@@ -1374,7 +1056,7 @@ gateway_schema_hint() {
   if [ -n "$(journalctl -u "$service" -n 30 --no-pager 2>/dev/null | grep -iE 'schema')" ]; then
     echo "    Der Gast-Zugang lehnt seine Datenbank ab (neueres Schema). So geht es weiter:"
     echo "      systemctl stop $service"
-    db=gateway.db; [ "$GATEWAY_NAME" != "$GW_NAME_OLD" ] || db="$GW_DB_OLD"
+    db=gateway.db
     echo "      mv $GATEWAY_DIR/$db $GATEWAY_DIR/$db.new-state   (-wal und -shm daneben auch)"
     echo "      systemctl start $service"
     echo "    Danach in der App: Mehr › Gäste › Fristen und Löschungen › Gast-Zugang neu aufbauen (die App ist die Wahrheit, die Gäste kommen zurück)."
@@ -1406,7 +1088,7 @@ update_shared_back() {
 gateway_roll_back() {
   gw_stop
   GATEWAY_ROLLED_BACK=1
-  if [ -d "$OLD_DIR/$GW_FOLDER_OLD" ] || [ -d "$OLD_DIR/gateway" ]; then
+  if [ -d "$OLD_DIR/gateway" ]; then
     update_shared_back
   else
     echo "    Es gibt keinen vorigen Gast-Zugang; er bleibt aus (journalctl -u $GATEWAY_SERVICE -n 50)."
@@ -1458,9 +1140,9 @@ gateway_separation_check() {
 }
 # gateway_follow_only: NO_GATEWAY=1 sets nothing up, but what names the data folder still has to fit: service file, self test, key path of the app
 gateway_follow_only() {
-  [ -f "$GATEWAY_ENV_FILE" ] || [ -f "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" ] || return 0
+  [ -f "$GATEWAY_ENV_FILE" ] || return 0
   gw_stop
-  if [ -f "$(gw_unit_path "$(gw_service)")" ]; then gateway_service_file || true; fi
+  if [ -f "$(gw_unit_path)" ]; then gateway_service_file || true; fi
   gateway_app_data
   [ -f "$APP_DIR/gateway/server.js" ] && gateway_separation_check
   app_key_follow
@@ -1472,11 +1154,9 @@ gateway_setup() {
     echo "==> Gast-Zugang übersprungen (NO_GATEWAY=1)"
     # the update stopped a set-up gateway (file swap); start it again with the new files, otherwise it would stay off
     if [ -n "$(gw_folder)" ]; then
-      # R32 E1a: if the gateway ran under the old service name, it now gets the new service file and starts under the new name
-      GW_WAS_ON=0; gw_switch
+      gw_key_copy
       gateway_follow_only
-      if [ "$GW_WAS_ON" = 1 ] && gateway_service_file; then systemctl enable "$(gw_service)" >/dev/null 2>&1 || true; fi
-      if { [ -f "$GATEWAY_ENV_FILE" ] || [ -f "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" ]; } && systemctl is-enabled --quiet "$(gw_service)" 2>/dev/null; then
+      if [ -f "$GATEWAY_ENV_FILE" ] && systemctl is-enabled --quiet "$(gw_service)" 2>/dev/null; then
         systemctl restart "$(gw_service)" 2>/dev/null || echo "WARNUNG: Gast-Zugang startet nicht wieder: journalctl -u $(gw_service)"
       fi
     fi
@@ -1484,7 +1164,6 @@ gateway_setup() {
   fi
   if [ -z "$(gw_folder)" ]; then echo "==> Gast-Zugang: nicht im Paket, übersprungen"; return 0; fi
   echo "==> Gast-Zugang einrichten"
-  gw_switch
   gateway_folder_backup
   gateway_user
   gateway_config
@@ -1596,7 +1275,7 @@ remove_services() {
   rm -rf "${APP_DIR:?}" "$UPDATE_LOG" ${RUN_LOG:+"$RUN_LOG"}
   local folder older
   for folder in "$NEW_DIR" "$OLD_DIR" "$PREVIOUS_DIR" "$FAILED_DIR" "$APP_DIR.swap" "$UNIT_OLD"; do
-    older="$(folder_old_name "$folder")"
+    older="$(alias_old dir-suffix "${folder#"$APP_DIR"}")"; older="${older:+$APP_DIR$older}"
     rm -rf "${folder:?}" ${older:+"$older"}
   done
   echo "    Dienste $NAME und $GATEWAY_SERVICE angehalten, abgeschaltet und gelöscht; Programmordner $APP_DIR entfernt"
@@ -1785,6 +1464,8 @@ remove_rest() {
 remove_app() {
   local keep="$1" yes="$2" answer="" own=""
   data_dir_adopt
+  # a machine that still has only the old gateway folder: remove, keep and report that one
+  if [ ! -e "$GATEWAY_DIR" ] && [ -d "$ROOT_DIR/var/lib/$GW_NAME_OLD" ]; then GATEWAY_DIR="$ROOT_DIR/var/lib/$GW_NAME_OLD"; fi
   # folders moved by hand are not deleted, but named (read now: the settings file goes away with the data)
   local w p
   for w in PRINTFILES_DIR LIBRARY_DIR; do
@@ -1924,7 +1605,7 @@ set -- "${ARGS_NEW[@]+"${ARGS_NEW[@]}"}"
 if [ "${1:-}" = "--rollback" ]; then
   healthy_target_read
   data_dir_adopt
-  restore_previous "${HEALTH_PORT:-3000}" "$([ "${2:-}" = "--yes" ] && echo 1 || echo 0)"
+  restore_previous "${HEALTH_PORT:-3000}"   # --yes is accepted and has nothing to confirm any more
   output_close
   exit 0
 fi
@@ -1954,7 +1635,7 @@ case "$(uname -m)" in
   armv6l|armv7l) echo "32-Bit-System erkannt ($(uname -m)). Node.js 24 gibt es dafür nicht. Bitte Raspberry Pi OS (64 Bit) installieren (Raspberry Pi 3, 4, 5)."; exit 1 ;;
 esac
 data_dir_install
-gw_names_set "$GATEWAY_NAME"   # the key copy of the app lies in its data folder
+gw_paths_set   # again: the key copy of the app lies in its data folder
 
 echo "==> Pakete prüfen"
 apt-get update -qq
@@ -1975,50 +1656,40 @@ if [ "$NODE_MAJOR" -lt 24 ]; then
 fi
 echo "    Node $(node -v)"
 
+# Data from before the beta: stop here, before anything is renamed or swapped (lib/core/legacy/pre-beta.js)
+if [ -f "$SRC_DIR/lib/core/legacy/pre-beta.js" ]; then
+  PRE_BETA_RC=0
+  PRE_BETA_NOTE="$(node --disable-warning=ExperimentalWarning "$SRC_DIR/lib/core/legacy/pre-beta.js" "$DATA_DIR" 2>/dev/null)" || PRE_BETA_RC=$?
+  if [ "$PRE_BETA_RC" = 4 ]; then echo "FEHLER: $PRE_BETA_NOTE An Programm und Daten wurde nichts verändert."; exit 1; fi
+fi
+
 echo "==> Benutzer und Ordner"
 DATA_DIR_BEFORE="$(data_dir_before)"   # before the service file is written again
 id "$NAME" >/dev/null 2>&1 || useradd --system --home-dir "$DATA_DIR" --shell /usr/sbin/nologin "$NAME"
 # R32 stage 2: folders in the data folder have English names (old print files name → printfiles, old library name → library, …). The share and the
 # write paths of the service need the folder here already; the app renames the others at start (lib/core/data-names.js).
 # Only if the new name is missing (or holds only empty folders); if both are there, the old one stays and a warning is given.
-# data_dirs_rename <old> <new>: 0 = renamed or nothing to do, 1 = folder stays in use under the old name
-data_dirs_rename() {
-  local old="$DATA_DIR/$1" new="$DATA_DIR/$2"
-  [ -d "$old" ] && [ ! -L "$old" ] || return 0
-  # an empty new folder created beforehand (also with empty subfolders, like lib/core/data-names.js) gives way to the old one
-  if [ -d "$new" ] && [ ! -L "$new" ]; then find "$new" -depth -type d -empty -delete 2>/dev/null || true; fi
-  if [ -e "$new" ] || [ -L "$new" ]; then
-    echo "WARNUNG: $old und $new liegen beide da. Es gilt $2; $1 bleibt unberührt stehen (nicht gemischt). Prüfe von Hand, ob dort noch etwas fehlt."
-    return 0
-  fi
-  systemctl stop "$NAME" 2>/dev/null || true
-  if mv "$old" "$new" 2>/dev/null; then echo "    Datenordner: $1 heißt jetzt $2"; return 0; fi
-  echo "    Hinweis: $old lässt sich nicht umbenennen (eingehängt?). Er bleibt in Gebrauch; hänge ihn künftig als $new ein."
-  return 1
-}
-# ---- Rename data folders (f12d3-1 / bt12d3-1) ----
-# data_dirs_prepare: rename the data folders, create the print folder and follow the saved default path. It stops the service, so it runs only
-# after the trial start of the new version has passed (a failed trial must leave the running version untouched) and, in an update, after the
-# swap of the program files (a later rollback then goes through roll_back, which gives the folders their old names back).
+# ---- Data folders (f12d3-1 / bt12d3-1) ----
+# data_dirs_prepare: create the data folders and the print folder and follow the saved default path. In an update it runs after the swap of the
+# program files. The app renames no folders any more, and neither does this script.
 data_dirs_prepare() {
   PRINT_DIR="$DATA_DIR/printfiles"
-  if [ -n "$OLD_PRINT_DIR" ]; then data_dirs_rename "$OLD_PRINT_DIR" printfiles || PRINT_DIR="$DATA_DIR/$OLD_PRINT_DIR"; fi
-  if [ -n "$OLD_LIB_DIR" ]; then data_dirs_rename "$OLD_LIB_DIR" library || true; fi
+  # A mounted folder under the old name: v2026.12.26 to v2026.12.29 could not rename it and linked the new name to it. Share and write path stay on it.
+  if [ -n "$OLD_PRINT_DIR" ] && [ -L "$PRINT_DIR" ] && [ "$PRINT_DIR" -ef "$DATA_DIR/$OLD_PRINT_DIR" ]; then PRINT_DIR="$DATA_DIR/$OLD_PRINT_DIR"; fi
   mkdir -p "$DATA_DIR" "$PRINT_DIR" "$DATA_DIR/backups"
   # also move saved default paths in the settings file (exactly the old default only; own paths stay)
   if [ -n "$OLD_PRINT_DIR" ] && [ -f "$ENV_FILE" ] && [ "$PRINT_DIR" = "$DATA_DIR/printfiles" ]; then
     sed -i "s#^\(PRINTFILES_DIR=\)\(\"\?\)$DATA_DIR/$OLD_PRINT_DIR\(\"\?\)\$#\1\2$PRINT_DIR\3#" "$ENV_FILE" || true
   fi
 }
-# ---- End rename data folders ----
+# ---- End data folders ----
 mkdir -p "$APP_DIR" "$DATA_DIR"
 if [ "$SRC_DIR" != "$APP_DIR" ]; then
   # check run 9, BT9d-06: first copy completely to the new-version folder (source incomplete or disk full → abort, the old
   # version keeps running), then stop and swap. If the swap fails, the trap brings the old version back and starts it.
-  for PART in server.js package.json public lib ai shared legacy LICENSE THIRD-PARTY.md; do
+  for PART in server.js package.json public lib ai shared legacy LICENSE NOTICE THIRD-PARTY.md; do
     [ -e "$SRC_DIR/$PART" ] || { echo "FEHLER: $SRC_DIR/$PART fehlt. Update abgebrochen, die bisherige Fassung läuft weiter."; exit 1; }
   done
-  folder_names_adopt
   # rest of an aborted update (D2, bt2d2-01/a2bd2-8): if an .old is still there, it is the last good version. It is
   # brought back first and never deleted.
   if [ -n "$(ls -A "$OLD_DIR" 2>/dev/null)" ]; then
@@ -2032,7 +1703,7 @@ if [ "$SRC_DIR" != "$APP_DIR" ]; then
     for PART in $SWAP_ITEMS; do if [ -e "$OLD_DIR/$PART" ]; then old_restore "$PART"; fi; done
   fi
   # The package may come without a gateway (older packages): then the existing gateway stays untouched
-  [ -d "$SRC_DIR/$GW_FOLDER_OLD" ] || [ -d "$SRC_DIR/gateway" ] || SWAP_ITEMS="${SWAP_ITEMS% $GW_FOLDER_OLD gateway}"
+  [ -d "$SRC_DIR/gateway" ] || SWAP_ITEMS="${SWAP_ITEMS% gateway}"
   rm -rf "$NEW_DIR" "$OLD_DIR"
   # space first (bt13-3): the copy next to the program (with 30 MB to spare) and the backup of the database before the update (20 MB to spare).
   # A full disk would leave the running app unable to write (no login).
@@ -2044,33 +1715,31 @@ if [ "$SRC_DIR" != "$APP_DIR" ]; then
   need=$((20480 + $(du -sk "$live_data/layerholm.db" 2>/dev/null | cut -f1 || echo 0))); free="$(df -Pk "$live_data" 2>/dev/null | awk 'NR==2 {print $4}')" || free=""
   case "$free" in ''|*[!0-9]*) ;; *) [ "$free" -ge "$need" ] || no_space="in $live_data: $((free / 1024)) MB frei, gebraucht $((need / 1024)) MB" ;; esac
   if [ -n "$no_space" ] || ! { mkdir -p "$NEW_DIR" "$OLD_DIR" &&
-    cp -r "$SRC_DIR/server.js" "$SRC_DIR/package.json" "$SRC_DIR/public" "$SRC_DIR/lib" "$SRC_DIR/ai" "$SRC_DIR/shared" "$SRC_DIR/legacy" "$SRC_DIR/LICENSE" "$SRC_DIR/THIRD-PARTY.md" "$NEW_DIR/" &&
+    cp -r "$SRC_DIR/server.js" "$SRC_DIR/package.json" "$SRC_DIR/public" "$SRC_DIR/lib" "$SRC_DIR/ai" "$SRC_DIR/shared" "$SRC_DIR/legacy" "$SRC_DIR/LICENSE" "$SRC_DIR/NOTICE" "$SRC_DIR/THIRD-PARTY.md" "$NEW_DIR/" &&
     { [ ! -f "$SRC_DIR/CHANGELOG.md" ] || cp "$SRC_DIR/CHANGELOG.md" "$NEW_DIR/"; } &&
     # version: the file of the package, for a clone or source ZIP from Git or the content (lib/core/version.js)
     { if [ -f "$SRC_DIR/lib/core/version.js" ]; then node "$SRC_DIR/lib/core/version.js" "$SRC_DIR" > "$NEW_DIR/VERSION" || rm -f "$NEW_DIR/VERSION"
       else [ ! -f "$SRC_DIR/VERSION" ] || cp "$SRC_DIR/VERSION" "$NEW_DIR/"; fi; } &&
     { [ ! -d "$SRC_DIR/scale-kit" ] || cp -r "$SRC_DIR/scale-kit" "$NEW_DIR/"; } &&   # scale files (only in the package, not in the clone)
-    { [ ! -d "$SRC_DIR/$GW_FOLDER_OLD" ] || cp -r "$SRC_DIR/$GW_FOLDER_OLD" "$NEW_DIR/"; } &&
     { [ ! -d "$SRC_DIR/gateway" ] || cp -r "$SRC_DIR/gateway" "$NEW_DIR/"; }; }; then
-    rm -rf "$NEW_DIR" "$OLD_DIR"; previous_hand_back
+    rm -rf "$NEW_DIR" "$OLD_DIR"
     echo "FEHLER: Zu wenig Speicherplatz für das Update${no_space:+ ($no_space)}. Nichts wurde ausgetauscht, Layerholm läuft mit der bisherigen Fassung. Schaffe Platz und starte  bash layerholm/install.sh  erneut."
     exit 1
   fi
   # pre-check (BT10-03): the new version starts briefly on a free port, the current one keeps running meanwhile
   echo "==> Neue Fassung probeweise starten"
-  if ! preflight "$NEW_DIR" || { { [ -d "$NEW_DIR/gateway" ] || [ -d "$NEW_DIR/$GW_FOLDER_OLD" ]; } && [ "${NO_GATEWAY:-0}" != 1 ] && gateway_on "$(gateway_value GATEWAY_ENABLED)" && ! gateway_preflight "$NEW_DIR/$([ -d "$NEW_DIR/gateway" ] && echo gateway || echo "$GW_FOLDER_OLD")"; }; then
+  if ! preflight "$NEW_DIR" || { [ -d "$NEW_DIR/gateway" ] && [ "${NO_GATEWAY:-0}" != 1 ] && gateway_on "$(gateway_value GATEWAY_ENABLED)" && ! gateway_preflight "$NEW_DIR/gateway"; }; then
     if [ "${REST_FETCHED:-0}" = "1" ]; then
       echo "FEHLER: Die neue Fassung startet nicht. Update abgebrochen, die bisherige Fassung wird wieder gestartet."
     else
       echo "FEHLER: Die neue Fassung startet nicht. Update abgebrochen, die bisherige Fassung läuft weiter."
     fi
     rm -rf "$NEW_DIR" "$OLD_DIR"
-    previous_hand_back
     exit 1
   fi
   if [ "${REST_FETCHED:-0}" != 1 ] && ! stop_allowed; then
     echo "FEHLER: Layerholm lässt sich gerade nicht anhalten (Druck läuft oder keine Antwort). Nichts geändert."
-    rm -rf "$NEW_DIR" "$OLD_DIR"; previous_hand_back
+    rm -rf "$NEW_DIR" "$OLD_DIR"
     exit 3
   fi
   # stop: the old process loads modules at run time and would otherwise get half old, half new files (check run 9, BT9-09);
@@ -2092,7 +1761,7 @@ if [ "$SRC_DIR" != "$APP_DIR" ]; then
   data_dirs_prepare
 else
   if [ -n "$(gw_folder)" ] && systemctl is-active --quiet "$(gw_service)" 2>/dev/null; then GATEWAY_RAN=1; fi
-  change_begin start   # in place there is nothing to swap, but the folder renaming and the gateway stop services
+  change_begin start   # in place there is nothing to swap, but the gateway stops services
   data_dirs_prepare
 fi
 chown -R root:root "$APP_DIR"
@@ -2387,7 +2056,7 @@ if systemctl is-active --quiet "$NAME"; then
     echo "Ohne Portnummer: eigenen Reverse-Proxy davor setzen oder install.sh mit WITH_PROXY=1 erneut ausführen."
   fi
   echo "Daten liegen in: $DATA_DIR"
-  if [ -f "$GATEWAY_ENV_FILE" ] || [ -f "${GATEWAY_ENV_FILE%/*}/$GW_ENV_OLD" ]; then
+  if [ -f "$GATEWAY_ENV_FILE" ]; then
     if gateway_on "$(gateway_value GATEWAY_ENABLED)"; then GATEWAY_STATE=an; else GATEWAY_STATE="aus (GATEWAY_ENABLED=1 in $GATEWAY_ENV_FILE einschalten)"; fi
     GUEST_PORT="$(gateway_value GATEWAY_PORT)"; case "$GUEST_PORT" in ''|*[!0-9]*) GUEST_PORT=3100 ;; esac
     echo "Gast-Zugang: $GATEWAY_STATE; Ports $GUEST_PORT (Gäste) und $(port_check "$(gateway_value GATEWAY_SYNC_PORT)") (nur 127.0.0.1) nie im Router freigeben"
@@ -2414,6 +2083,9 @@ if systemctl is-active --quiet "$NAME"; then
     echo
     echo "Einrichtungscode für das erste Konto:  $(head -n 1 "$DATA_DIR/setup-code.txt")"
     if [ "$PROXY_OK" = "1" ]; then echo "   Adresse:  http://$(hostname).local  oder  http://$IP"; else echo "   Adresse:  http://$IP:${PORT:-3000}"; fi
+    # the same address with the code behind "#": the browser fills it in; only the characters of a code go into the link
+    LINK="http://$IP"; [ "$PROXY_OK" = "1" ] || LINK="$LINK:${PORT:-3000}"
+    echo "   Fertiger Link mit Einrichtungscode:  $LINK/#setup-code=$(head -n 1 "$DATA_DIR/setup-code.txt" | tr -cd 'A-Za-z0-9-')"
     echo "   Der Browser fragt ihn beim ersten Öffnen. Später nachlesen:  cat $DATA_DIR/setup-code.txt"
   fi
 else

@@ -35,7 +35,8 @@ function partRow(part) {
   const square = (hex) => (COLOR_RE.test(hex) ? `<i style="background:${hex}"></i>` : '');
   const colors = part.filaments.map((/** @type {{ text: string, hex: string }} */ f) => `${square(f.hex)}${escHtml(f.text)}`).join(', ');
   const count = part.ready === null ? `${part.total} Stück` : `${part.ready} von ${part.total} gedruckt`;
-  return `<tr><td>${box(false)}</td><td><b>${escHtml(part.name)}</b><span class="right">${count}</span><div class="sub">${colors}</div></td></tr>`;
+  const pieces = (part.piece_texts || []).map((/** @type {{ t: string }} */ p) => `<div class="sub">${box(false)} ${escHtml(p.t)}</div>`).join('');
+  return `<tr><td>${box(false)}</td><td><b>${escHtml(part.name)}</b><span class="right">${count}</span><div class="sub">${colors}</div>${pieces}</td></tr>`;
 }
 
 /** Pieces from the stock. @param {Record<string, any>} row @returns {string} */

@@ -56,7 +56,7 @@ function coreBuild(o = {}) {
   const live = { 1: { status: 'connected', ams: [compartment('PLA', ROT)] }, 2: { status: 'connected', ams: [compartment('PLA', BLUE)] }, ...(o.live || {}) };
   const an = new Set(o.an || []);
   const core = { db, getSettings: () => o.settings || {}, effRemaining: (s) => s.rest, spoolLabel: (s) => `Rolle ${s.id}` };
-  core.late = { bambuLive: (pid) => live[pid], functionAn: (k) => an.has(k), ACTIVE: () => new Set(['RUNNING']), runtimes: () => new Map([[1, {}], [2, {}]]),
+  core.late = { bambuLive: (pid) => live[pid], featOn: (k) => an.has(k), ACTIVE: () => new Set(['RUNNING']), runtimes: () => new Map([[1, {}], [2, {}]]),
     assist: () => ({ plannedList: () => ({ items: o.items || [] }), shortages: () => [] }), nozzleCheck: () => ({ ok: true }),
     matchJob: (cur, items) => items.find((i) => i.name === cur.name), printerConfig: () => ({ iface: 'bambu' }),
     queueRows: (items, printers, lives) => linesOfQueue(core, items, printers, lives), mainPrinterId: () => 1 };
@@ -74,6 +74,8 @@ test('Materialtyp: leer = egal, „PLA“ passt zu „PLA+“ und „PLA Basic�
   assert.equal(typeFits('PLA', 'PLA+'), true);
   assert.equal(typeFits('pla basic', 'PLA'), true);
   assert.equal(typeFits('', 'PETG'), true);
+  assert.equal(typeFits('PLA', 'PolyTerra PLA'), true, 'brand name in front of the kind');
+  assert.equal(typeFits('PLA', 'Hyper PLA-CF'), false);
   assert.equal(typeFits('PETG', 'PLA'), false);
   assert.equal(typeFits('ABS', 'ASA'), false);
 });

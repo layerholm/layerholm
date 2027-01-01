@@ -4,39 +4,31 @@ import assert from 'node:assert/strict';
 import { acceptValue, valuesOfScope } from '../../layerholm/lib/core/legacy-values.js';
 
 test('old spelling becomes the new one, new and unknown values stay', () => {
-  assert.equal(acceptValue('ams.action', 'zuordnen'), 'assign');
-  assert.equal(acceptValue('ams.action', 'assign'), 'assign');
-  assert.equal(acceptValue('ams.action', 'something'), 'something');
-  assert.equal(acceptValue('other.scope', 'zuordnen'), 'zuordnen');
-  assert.equal(acceptValue('ams.action', 5), 5);
-  assert.ok(valuesOfScope('ams.action').size >= 4);
+  assert.equal(acceptValue('label.kind', 'rolle'), 'spool');
+  assert.equal(acceptValue('label.kind', 'spool'), 'spool');
+  assert.equal(acceptValue('label.kind', 'something'), 'something');
+  assert.equal(acceptValue('other.scope', 'rolle'), 'rolle');
+  assert.equal(acceptValue('label.kind', 5), 5);
 });
 
-test('every old request value of the package has its new spelling', () => {
+test('only addresses of printed labels and Telegram buttons of old messages are still translated', () => {
   const expected = {
-    'ams.action': { bleibt: 'stays', lager: 'stock', leer: 'empty', zuordnen: 'assign' },
-    'scale.rest.path': { abbruch: 'cancel', bestaetigen: 'confirm' },
     'label.mount': { strebe: 'strut', stange: 'rod', griff: 'handle', flach: 'flat', klemm: 'clip', eigen: 'own' },
     'label.kind': { rolle: 'spool', teil: 'part', fach: 'compartment', deckel: 'lid' },
     'label.side': { rechts: 'right', links: 'left' },
     'label.placement': { buendig: 'flush', mittig: 'centered' },
-    'hotend.answer': { lager: 'stock', defekt: 'defective', entsorgt: 'discarded', spaeter: 'later' },
-    'calib.kind': { sorte: 'variety', rolle: 'spool' },
-    'print.result': { gut: 'good', maengel: 'flawed', teil: 'partial', fehl: 'failed' },
+    'label.fix': { klebe: 'adhesive', schraube: 'screw' },
     'bot.print_result': { gut: 'good', maengel: 'flawed', fehl: 'failed' },
-    'print.sale': { verkauf: 'selling' },
-    'printer.track_switch': { ja: 'yes', nein: 'no' },
   };
   for (const [scope, pairs] of Object.entries(expected)) {
     assert.deepEqual(Object.fromEntries(valuesOfScope(scope)), pairs, scope);
-    for (const [old, name] of Object.entries(pairs)) {
-      assert.equal(acceptValue(scope, old), name, `${scope}:${old}`);
-      assert.equal(acceptValue(scope, name), name, `${scope}:${name} stays`);
-    }
+    for (const [old, name] of Object.entries(pairs)) assert.equal(acceptValue(scope, old), name, `${scope}:${old}`);
   }
 });
 
-test('an old value of another scope is not touched', () => {
-  assert.equal(acceptValue('label.side', 'lager'), 'lager');
-  assert.equal(acceptValue('hotend.answer', 'rechts'), 'rechts');
+test('an old value that only our own browser or a script sent stays as it is', () => {
+  for (const [scope, old] of [['ams.action', 'zuordnen'], ['print.result', 'fehl'], ['print.sale', 'verkauf'], ['calib.kind', 'rolle'], ['scale.rest.path', 'abbruch'],
+    ['hotend.answer', 'lager'], ['printer.track_switch', 'ja'], ['empty.kind', 'verkauft'], ['parts.reason', 'entnommen']]) {
+    assert.equal(acceptValue(scope, old), old, `${scope}:${old}`);
+  }
 });

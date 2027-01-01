@@ -18,6 +18,8 @@ import { createPowerDrying, kwhText } from './power-drying.js';
 import { createScanCheck } from './power-scan.js';
 import { isOn } from '../core/features.js';
 import { OUTLET_NEEDS, needsMet } from '../core/feature-needs.js';
+import { plainError } from '../util/plain-error.js';
+import { sampleIds } from '../db/sample-marks.js';
 
 /** @typedef {{ ip: string, ch: number, w: number|null, wh: number|null, on: boolean, ts: number, mono?: number }} Outlet reading of an outlet; w, wh null = no measurement */
 
@@ -104,7 +106,8 @@ function createPowerRoutes(ctx, parts) {
    * @returns {Array<{ id: number, name: string, role: string }>}
    */
   function printerRoles(map) {
-    const all = db.prepare('SELECT id, name, active FROM printers ORDER BY id').all();
+    const samples = sampleIds(db, 'printers'); // invented: nothing to switch
+    const all = db.prepare('SELECT id, name, active FROM printers ORDER BY id').all().filter((p) => !samples.has(p.id));
     const empty = emptyRecords(db), used = Object.values(map);
     const list = all.filter((p) => (p.active && !empty.has(p.id)) || used.includes(roleOf(p.id))).map((p) => ({ id: p.id, name: p.name, role: roleOf(p.id) }));
     const gone = Object.values(map).filter((role) => /^printer:\d+$/.test(role) && !all.some((p) => roleOf(p.id) === role));
@@ -238,7 +241,7 @@ export function createPower(deps) {
       stripErr.delete(ip);
       if (multiCh(ip)) search.rememberMac(ip);
     } catch (e) {
-      stripErr.set(ip, e.name === 'TimeoutError' ? `${ip} antwortet nicht` : e.message);
+      stripErr.set(ip, e.name === 'TimeoutError' ? `${ip} antwortet nicht` : plainError(e.message));
       if (auto && multiCh(ip)) search.findMovedStrip(ip).catch((err) => console.error('Leiste suchen:', errorText(err)));
     }
   }

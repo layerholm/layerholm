@@ -16,8 +16,9 @@ function varietyPageHeaderHtml(variety) {
   const totalGrams = available.reduce((sum, x) => sum + varietyPageSpoolRemainingGrams(x), 0);
   const stock = available.length ? `${available.length} ${available.length === 1 ? 'Rolle' : 'Rollen'} da, zusammen ca. ${fmtNum(totalGrams,
     0)} g` : '<b class="bad-txt">keine Rolle mehr da</b>';
+  const more = variety.spools.find((x) => x.more_colors)?.more_colors;
   return `<div class="card card-pad" data-css="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-      <i data-css="width:46px;height:46px;border-radius:50%;background:${cssCol(variety.color_hex || '#888')};border:2px solid var(--dot-ring);flex:0 0 auto"></i>
+      <i data-css="width:46px;height:46px;border-radius:50%;background:${colorFill(variety.color_hex || '#888', more)};border:2px solid var(--dot-ring);flex:0 0 auto"></i>
       <span class="grow"><b data-css="font-size:1.1rem">${esc(variety.label)}</b><div class="small muted">Sorte T${variety.id} · ${stock}</div></span></div>`;
 }
 
@@ -92,6 +93,7 @@ function varietyPageWire(variety, qs) {
 async function renderVariety(qs) {
   routerSetTitle('Sorte');
   const id = Number(qs && qs.get('id'));
+  if (!id) { view.innerHTML = '<div class="empty">Keine Sorte gewählt.<br><a href="#stock">Zum Lager</a></div>'; return; }
   const variety = await calibLoadPage(() => api('GET', `sort-card/${id}`));
   if (!variety) return;
   routerSetTitle(variety.label || 'Sorte');

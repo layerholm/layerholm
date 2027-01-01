@@ -1,5 +1,6 @@
 // Write products, variants, parts and bookings (lib/inventory/product-routes.js). Removing a product or a variant puts it into the trash with
 // everything that counts for it; the print assignments stay in one piece with it.
+import { openMarketOf } from './market.js';
 import { nowIso } from '../core/input-values.js';
 import { HttpError, mustExist, mustChange } from '../http/http-error.js';
 
@@ -90,9 +91,16 @@ export function createProductEdit({ db, transaction, trash }) {
     });
   }
 
+  /** Packed pieces cannot lose their variant. @param {DbRow[]} variants @returns {void} */
+  function notPacked(variants) {
+    const name = variants.map((v) => openMarketOf(db, Number(v.id))).find(Boolean);
+    if (name) throw new HttpError(409, `Teile davon sind für den Markt „${name}“ eingepackt. Rechne den Markt erst ab oder pack sie aus`);
+  }
+
   /** Delete a product with all its variants, parts, bookings and assignments. @param {number} id @returns {number} trash id */
   function removeProduct(id) {
     const product = productOf(id), variants = rowsOf('product_variants', 'product_id', id);
+    notPacked(variants);
     return trashRows('products', String(product.name), { products: [product], product_variants: variants,
       product_parts: rowsOf('product_parts', 'product_id', id), ...countedRows(variants) });
   }
@@ -101,6 +109,7 @@ export function createProductEdit({ db, transaction, trash }) {
   function removeVariant(id) {
     const variant = mustExist(db.prepare('SELECT * FROM product_variants WHERE id = ?').get(id), 'Variante nicht gefunden');
     if (rowsOf('product_variants', 'product_id', Number(variant.product_id)).length < 2) throw new HttpError(400, 'Ein Produkt braucht mindestens eine Variante');
+    notPacked([variant]);
     const label = `${productOf(Number(variant.product_id)).name} · ${variant.name || 'Variante'}`;
     return trashRows('product_variants', label, { product_variants: [variant], ...countedRows([variant]) });
   }

@@ -26,7 +26,7 @@ import { readRawLimited, sendFileStream, MB } from '../http/routes-helper.js';
 import { attachmentHeader } from '../util/util.js';
 import { readReceipt, ocrStatus } from './receipt-reader.js';
 import { llmOn } from '../ai/llm.js';
-import { onlyView } from '../core/view-visibility.js';
+import { purchaseHidden } from '../core/view-visibility.js';
 import { aiOnHomeNetwork } from './receipt-redaction.js';
 import { looksLikeXml } from './receipt-reader/e-invoice.js';
 import { createPurchaseReceiptData, KINDS, DEFAULT_WARRANTY_MONTHS } from './purchase-receipt-data.js';
@@ -250,7 +250,7 @@ export function createPurchaseReceipt({ db, DATA_DIR, HttpError, send, readBody,
 
   const isAdmin = (req) => !!(req.me && req.me.role === 'admin');
   // without login (should never get here) the request counts as view-only – better to show too little
-  const isViewer = (req) => !req.me || onlyView(req.me);
+  const isViewer = (req) => !req.me || purchaseHidden(req.me);
   /** Throws 403 if no admin is logged in. @type {(req: import('../core/types.js').AppRequest) => void} */
   const requireAdmin = (req) => { if (!isAdmin(req)) throw new HttpError(403, 'Kaufbelege ändern darf nur ein Admin'); };
   /** Throws 403 for view-only users. @type {(req: import('../core/types.js').AppRequest) => void} */

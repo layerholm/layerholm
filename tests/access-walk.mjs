@@ -28,7 +28,7 @@ export const UNPRESSABLE = `(() => {
   const out = [], pointer = (e) => !!e && getComputedStyle(e).cursor === 'pointer';
   for (const el of document.body.querySelectorAll('*')) {
     const starts = pointer(el) && !pointer(el.parentElement), listens = window.__clicks.has(el) || !!el.onclick;
-    if (!(starts || listens) || !el.checkVisibility() || el.closest(CONTROL + ', [tabindex]:not([tabindex="-1"])')) continue;
+    if (!(starts || listens) || !el.checkVisibility({ visibilityProperty: true }) || el.closest(CONTROL + ', [tabindex]:not([tabindex="-1"])')) continue;
     // a chart shows the value of a tapped bar; all values also stand in the table „Als Tabelle“ below it. An empty box only hands clicks on
     if (el.closest('.ch-mark, .ch-hit') || (!starts && !el.textContent.trim()) || el.querySelector('input:disabled')) continue;
     // a box that only hands the clicks on to its controls is no control itself

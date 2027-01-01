@@ -1,4 +1,4 @@
-// Old spellings of request values that the browser or a script may still send (data: layerholm/legacy/aliases-p<N>.tsv, kind `value`).
+// Old spellings of values that addresses (label downloads) and Telegram buttons in old messages still carry (data: layerholm/legacy/aliases-p<N>.tsv, kind `value`).
 // A line reads: value <TAB> scope:old <TAB> new <TAB> note. The scope names the place that reads the value (for example `ams.action`).
 // Entry point: acceptValue(scope, value) returns the new spelling of an old value; a new or unknown value comes back unchanged.
 import { fileURLToPath } from 'node:url';
@@ -38,17 +38,4 @@ export function acceptValue(scope, value) {
  */
 export function valuesOfScope(scope) {
   return new Map([...load()].filter(([key]) => key.startsWith(`${scope}:`)).map(([key, name]) => [key.slice(scope.length + 1), name]));
-}
-
-/** @type {{ old: string, name: string }[]|null} response headers that had another name before (kind `header` of the alias files) */
-let headers = null;
-
-/**
- * Old names of a response header: a script that still reads the old name keeps working while the server also sends it.
- * @param {string} name new name of the header
- * @returns {string[]} old names (empty when there is none)
- */
-export function oldHeaderNames(name) {
-  headers ||= legacyAliases(fileURLToPath(new URL('../../legacy/', import.meta.url))).filter((a) => a.kind === 'header');
-  return headers.filter((h) => h.name.toLowerCase() === name.toLowerCase()).map((h) => h.old);
 }

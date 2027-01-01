@@ -5,7 +5,6 @@
 import http from 'node:http';
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { OLD_DIAG_SECONDS, OLD_DIAG_ANSWER_FIELDS } from './legacy/german-data-slice2.mjs';
 import { ok, skip, startServer, client, setFeatures, waitUntil } from './helpers.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -241,26 +240,6 @@ try {
   ok(ab.status === 200 && (await api('GET', `diagnosis/${ids.moonraker}`)).body.state === 'none' && (await api('GET', `diagnosis/${ids.moonraker}/file`)).status === 404,
     'Abbrechen: keine Aufzeichnung, keine Datei');
 
-  // ---- old request name `sekunden` (table lib/http/field-aliases.tsv, block B1): acts like `seconds`, is counted, response only with new names ----
-  const OLD_USE = 'Feld POST diagnosis/*/start: sekunden';
-  /** Number of uses of the old name on the status page. */
-  async function used() {
-    return (await api('GET', 'status')).body.legacy_use.api_paths.find((p) => p.old === OLD_USE)?.count ?? 0;
-  }
-  const use0 = await used();
-  const viaOld = await api('POST', `diagnosis/${ids.moonraker}/start`, { [OLD_DIAG_SECONDS]: 6 });
-  ok(viaOld.status === 200 && viaOld.body.seconds === 6 && viaOld.body.state === 'running',
-    `altes Feld (sekunden) wirkt wie seconds (${viaOld.status} ${JSON.stringify(viaOld.body)})`);
-  ok(!OLD_DIAG_ANSWER_FIELDS.some((k) => k in viaOld.body), 'Antwort trägt keinen alten Feldnamen');
-  ok(await used() === use0 + 1, `Status › Alte Namen zählt den alten Namen (${await used()})`);
-  await api('POST', `diagnosis/${ids.moonraker}/cancel`, {});
-  const both = await api('POST', `diagnosis/${ids.moonraker}/start`, { [OLD_DIAG_SECONDS]: 9, seconds: 7 });
-  ok(both.status === 200 && both.body.seconds === 7, `alt und neu zugleich: neu gilt (${JSON.stringify(both.body)})`);
-  await api('POST', `diagnosis/${ids.moonraker}/cancel`, {});
-  const direct = await api('POST', `diagnosis/${ids.moonraker}/start`, { seconds: 8 });
-  ok(direct.status === 200 && direct.body.seconds === 8 && await used() === use0 + 2, 'Gegenprobe: neues Feld allein geht und zählt nicht (2 Nutzungen des alten Namens bisher)');
-  await api('POST', `diagnosis/${ids.moonraker}/cancel`, {});
-
   // ---- not connected → message instead of recording ----
   const tot = await printer('Drucker aus', { iface: 'moonraker', ip: '127.0.0.1:9', model: 'VORON' });
   const nv = await api('POST', `diagnosis/${tot}/start`, {});
@@ -276,9 +255,7 @@ try {
     const g = await api('GET', `diagnosis/${ids.bambu}`, undefined, who);
     const p = await api('POST', `diagnosis/${ids.bambu}/start`, {}, who);
     const f = await api('GET', `diagnosis/${ids.bambu}/file`, undefined, who);
-    const o = await api('POST', `diagnosis/${ids.bambu}/start`, { [OLD_DIAG_SECONDS]: 6 }, who);
-    ok(g.status === 403 && p.status === 403 && f.status === 403 && o.status === 403, `${spool}: 403 (${g.status}/${p.status}/${f.status}/${o.status})`);
-    ok(await used() === use0 + 2, `${spool}: abgewiesene Anfrage mit altem Feld wird nicht gezählt`);
+    ok(g.status === 403 && p.status === 403 && f.status === 403, `${spool}: 403 (${g.status}/${p.status}/${f.status})`);
   }
 
   // ---- feature off → 404 ----

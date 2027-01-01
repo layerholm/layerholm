@@ -10,7 +10,6 @@
 import { monoMs } from '../util/clock.js';
 import { nameKey, userByName } from '../util/name-key.js';
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { isIP } from 'node:net';
 import { shortenAddress } from '../../shared/ip-shorten.js';
 import { hashPasswordAsync, passwordMatchesAsync } from '../../shared/password-hash.js';
@@ -28,6 +27,8 @@ import { startHintFields } from '../core/start-hints.js';
 import { jsonOr } from '../util/util.js';
 import { NO_SETUP_CODE, accountExists } from './setup-code.js';
 import { createReachRoute } from '../http/https-route.js';
+import { accessRemove, createPasskeys, ensurePasskeyTable, passkeysStorePassword, secondFactorsClear } from './passkeys.js';
+import { AREAS, allowedByAreas, storedRights, withRights } from './rights.js';
 
 const ROLES = { admin: 'Admin', workshop: 'Werkstatt', view: 'Nur ansehen' };
 /** Role of the shadow accounts of gateway guests: can never sign in, never appears in the user list */
@@ -39,6 +40,8 @@ const ROLE_GUEST = 'guest';
  * @property {string} name
  * @property {string} pass scrypt$salt$hash
  * @property {string} role key from ROLES
+ * @property {string|null} [rights] stored areas of the account (lib/auth/rights.js storedRights)
+ * @property {Record<string, boolean>} [areas] areas that differ from the role (withRights)
  * @property {string|null} totp_secret configured second factor (Base32)
  * @property {string|null} totp_pending second factor not yet confirmed
  * @property {number|null} totp_last last used time step (against reuse)
@@ -96,10 +99,6 @@ const MS_PER_MINUTE = 60000;
 const MS_PER_HOUR = 3600000;
 const SECONDS_PER_DAY = 86400;
 const COOKIE = 'layerholm_session';
-// Cookie name of earlier versions (data: lib/auth/legacy/session-cookie.json). It is still accepted and stays in place when the
-// session moves to the current name, so the way back to an earlier version keeps the browser signed in. A new sign-in and
-// signing out delete it. So a browser that holds both with different tokens signed in with an earlier version last, and its cookie counts first.
-const OLD_COOKIE = JSON.parse(fs.readFileSync(new URL('./legacy/session-cookie.json', import.meta.url), 'utf8')).name;
 const MAX_AGE = 365 * SECONDS_PER_DAY; // stay signed in for a year (seconds, as in the cookie)
 // write "last seen" at most hourly, not on every request
 const SESSION_TOUCH_MS = MS_PER_HOUR;
@@ -144,21 +143,19 @@ const LOGIN_WRONG = 'Name oder Passwort falsch.';
 const sha256Hex = (text) => crypto.createHash('sha256').update(text).digest('hex');
 /** Public view of a user (without password and keys). @param {any} user @returns {object|null} */
 const publicUser = (user) => (user ? { id: user.id, name: user.name, role: user.role, role_label: ROLES[user.role] || user.role,
-  last_login: user.last_login, totp: !!user.totp_secret, created_at: user.created_at || null } : null);
+  last_login: user.last_login, totp: !!user.totp_secret, created_at: user.created_at || null, ...(user.areas && { areas: user.areas }) } : null);
 /** Stored hashes of the backup codes; broken list = no backup codes. @param {any} user @returns {string[]} */
 const recoveryList = (user) => jsonOr(user.recovery || '[]', []);
 /** Number of remaining backup codes. @param {any} user @returns {number} */
 const recoveryLeft = (user) => recoveryList(user).length;
-/** Session tokens the browser sent, the one of the earlier name first (see OLD_COOKIE). @param {any} req @returns {string[]} */
-const tokensOf = (req) => [...new Set([cookieToken(req, OLD_COOKIE), cookieToken(req, COOKIE)])].filter((token) => token !== null);
+/** Session token the browser sent. @param {any} req @returns {string[]} */
+const tokensOf = (req) => [cookieToken(req, COOKIE)].filter((token) => token !== null);
 /** Hash of the session this request is signed in with (set by userOf; empty without one). @param {any} req @returns {string} */
 const ownTokenHash = (req) => req.sessionHash || '';
 /** Set-Cookie line that removes a cookie. @param {string} name @returns {string} */
 const removeCookie = (name) => `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 /** Set-Cookie line of the session. @param {any} req @param {string} token @returns {string} */
 const sessionCookie = (req, token) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${MAX_AGE}${secure(req) ? '; Secure' : ''}`;
-/** The removal line of the cookie of earlier versions, only when the browser has it. @param {any} req @returns {string[]} */
-const oldCookieGone = (req) => (cookieToken(req, OLD_COOKIE) ? [removeCookie(OLD_COOKIE)] : []);
 
 /** Create the users/sessions tables and add missing columns (two-factor, mfa). @param {import('../core/types.js').Db} db @returns {void} */
 function ensureAuthTables(db) {
@@ -170,11 +167,12 @@ function ensureAuthTables(db) {
   const userColumns = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
   // blocked_at, extended_at, permanent, password_strong: mirror of the gateway guests in their shadow account (lib/gateway/gateway-guests.js)
   for (const [column, type] of [['totp_secret', 'TEXT'], ['totp_pending', 'TEXT'], ['totp_last', 'INTEGER'], ['recovery', 'TEXT'],
-    ['blocked_at', 'TEXT'], ['extended_at', 'TEXT'], ['permanent', 'INTEGER NOT NULL DEFAULT 0'], ['password_strong', 'INTEGER']]) {
+    ['blocked_at', 'TEXT'], ['extended_at', 'TEXT'], ['permanent', 'INTEGER NOT NULL DEFAULT 0'], ['password_strong', 'INTEGER'], ['rights', 'TEXT']]) {
     if (!userColumns.includes(column)) db.exec(`ALTER TABLE users ADD COLUMN ${column} ${type}`);
   }
   const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name);
   if (!sessionColumns.includes('mfa')) db.exec('ALTER TABLE sessions ADD COLUMN mfa INTEGER NOT NULL DEFAULT 0'); // signed in with a second factor
+  ensurePasskeyTable(db);
 }
 
 // ---------- What may each role do? ----------
@@ -206,10 +204,12 @@ const ADMIN_ONLY = [
   (m, p) => p[0] === 'ui' && p[1] === 'image' && m !== 'GET', // own print graphic likewise (audit run 9, A9b-03)
   (m, p) => p[0] === 'library' && ['relocate', 'import', 'sources'].includes(p[1]) && m !== 'GET', // storage location, foreign folders
   (m, p) => p[0] === 'purchase-receipts' && m !== 'GET' && m !== 'HEAD', // purchase receipts: details, upload/delete file (lib/billing/purchase-receipt.js)
+  (m, p) => p[0] === 'vat-prices' && m !== 'GET', // converts the price of every entry at once (lib/inventory/vat-routes.js)
 ];
 /** admin only even for reading (contains keys or the whole database) @type {Array<(m: string, p: string[]) => boolean>} */
 const ADMIN_ALWAYS = [
   (m, p) => p[0] === 'users',
+  (m, p) => p[0] === 'oauth', // connecting and disconnecting AI assistants (lib/auth/assistant-consent.js)
   (m, p) => p[0] === 'update', // window „Update verfügbar“: only admins install updates
   (m, p) => p[0] === 'overhead_contributions', // overhead contributions: only for you (feature "expense_share")
   (m, p) => p[0] === 'gateway', // create, block, delete guest accounts of the guest gateway (lib/gateway/gateway-guests.js)
@@ -242,7 +242,8 @@ const API_NEVER = [
   (m, p) => p[0] === 'planned' && p[2] === 'send', // send a file to the printer and start it
   (m, p) => p[0] === 'label-printers' && m !== 'GET',
   (m, p) => ['gateway', 'waiting', 'reprints', 'pickup'].includes(p[0]) && m !== 'GET', // answers of a person in the app, never of a script
-  (m, p) => p[0] === 'queue' && p[1] === 'next' && m !== 'GET', // skip or hide the proposal of the next print: likewise
+  (m, p) => p[0] === 'sales' && p[1] === 'offer' && m !== 'GET', // releasing an offer shows prices to a customer: a person in the app
+  (m, p) => p[0] === 'queue' && ['next', 'batch'].includes(p[1]) && m !== 'GET', // next print proposal and batch start: likewise
   // own start page/bar belong to real users; "view" may change them only for that reason (viewerAllowed),
   // a key (even with read permission) must not be able to change the appearance of an account
   (m, p) => p[0] === 'comfort' && ['startpage', 'tabbar', 'charttypes', 'report-way'].includes(p[1]) && m !== 'GET' && m !== 'HEAD',
@@ -295,8 +296,11 @@ export function allowed(user, method, parts) {
   if (user.role === 'admin') return true;
   if (parts[0] === 'auth') return true; // own account (change password, sign out)
   if (ADMIN_ALWAYS.some((rule) => rule(method, parts))) return false;
-  if (user.role === 'view') return viewerAllowed(method, parts);
-  return !ADMIN_ONLY.some((rule) => rule(method, parts));
+  /** Only the admin may. */
+  const adminOnly = () => ADMIN_ONLY.some((rule) => rule(method, parts));
+  /** What the role alone says. */
+  const asUsual = () => (user.role === 'view' ? viewerAllowed(method, parts) : !adminOnly());
+  return user.areas ? allowedByAreas(user.areas, method, parts, { byRole: asUsual, adminOnly }) : asUsual();
 }
 
 // ---------- Throttle sign-in attempts ----------
@@ -549,8 +553,16 @@ function createUserAdmin({ db, HttpError, send, readBody, userById, checkedName,
     const name = checkedName(body.name);
     if (userByName(db, name)) throw new HttpError(409, 'Den Namen gibt es schon');
     const password = checkedPassword(body.password);
-    db.prepare('INSERT INTO users (name, pass, role) VALUES (?, ?, ?)').run(name, await hashPasswordAsync(password), checkedRole(body.role || 'workshop'));
+    const access = storedRights(checkedRole(body.role || 'workshop'), body.areas);
+    db.prepare('INSERT INTO users (name, pass, role, rights) VALUES (?, ?, ?, ?)').run(name, await hashPasswordAsync(password), access.role, access.rights);
     send(res, 201, { ok: true });
+  }
+  /** All accounts with their chosen role and areas. */
+  const listUsers = () => db.prepare(USERS_LIST_SQL).all().map((u) => publicUser(withRights(/** @type {any} */ (u))));
+  /** Store role and areas; a new role starts without areas of its own, unless the window sends them along. @param {number} id @param {string} role @param {any} areas */
+  function updateAccess(id, role, areas) {
+    const access = storedRights(role, areas);
+    db.prepare('UPDATE users SET role = ?, rights = ? WHERE id = ?').run(access.role, access.rights, id);
   }
   /** Change an account: role, new password, reset two-factor. @param {any} req @param {any} res @param {number} id @returns {Promise<void>} */
   async function updateUser(req, res, id) {
@@ -559,19 +571,19 @@ function createUserAdmin({ db, HttpError, send, readBody, userById, checkedName,
     // everything is checked (and the slow hash computed) before the first write: a refused value changes nothing
     const role = body.role && body.role !== user.role ? checkedRole(body.role) : null;
     const pass = body.password ? await hashPasswordAsync(checkedPassword(body.password)) : null;
-    if (role) {
-      rejectLastAdmin(user);
-      db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id);
-    }
+    if (role) rejectLastAdmin(user);
+    if (role || body.areas) updateAccess(id, role || user.role, body.areas);
     // new password or reset second factor: end all sessions of the user
     if (pass) {
       db.prepare('UPDATE users SET pass = ? WHERE id = ?').run(pass, id);
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      accessRemove(db, id); // a stranger with the old password may have added one
     }
     // phone lost: reset the two-factor sign-in of a user
     if (body.reset_2fa) {
       db.prepare(CLEAR_2FA_SQL).run(id);
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      accessRemove(db, id); // the lost phone held them
     }
     send(res, 200, { ok: true });
   }
@@ -597,7 +609,7 @@ function createUserAdmin({ db, HttpError, send, readBody, userById, checkedName,
     if (me.role !== 'admin') throw new HttpError(403, 'Nur für Admins');
     const method = req.method;
     const id = idPart && /^\d+$/.test(idPart) ? Number(idPart) : null;
-    if (method === 'GET' && !idPart) { send(res, 200, { roles: ROLES, users: db.prepare(USERS_LIST_SQL).all().map(publicUser) }); return true; }
+    if (method === 'GET' && !idPart) { send(res, 200, { roles: ROLES, areas: AREAS, users: listUsers() }); return true; }
     if (method === 'POST' && !idPart) { await createUser(req, res); return true; }
     if (method === 'PUT' && id) { await updateUser(req, res, id); return true; }
     if (method === 'DELETE' && id) { deleteUser(res, id, me); return true; }
@@ -781,7 +793,7 @@ function createSessions(db, userById) {
     db.prepare('INSERT INTO sessions (token, user_id, created_at, last_seen, agent, mfa) VALUES (?, ?, ?, ?, ?, ?)')
       .run(sha256Hex(token), user.id, now, now, String(req.headers['user-agent'] || '').slice(0, MAX_AGENT_LENGTH), mfa ? 1 : 0);
     db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(now, user.id);
-    res.setHeader('Set-Cookie', [sessionCookie(req, token), ...oldCookieGone(req)]);
+    res.setHeader('Set-Cookie', [sessionCookie(req, token)]);
   }
   return { userOf, startSession, forgetSession: (tokenHash) => { lastTouched.delete(tokenHash); } };
 }
@@ -803,15 +815,34 @@ async function passwordMatches(db, userId, password) {
  * tells a stranger that the password was right: the attempt therefore counts like a wrong one, and the owner finds it in the log.
  * @param {any} req
  * @param {Record<string, any>} user account (row from users)
- * @param {{ where: string, count: () => void, HttpError: import('../core/types.js').HttpErrorClass }} attempt origin for the log, the throttle, the error
+ * @param {{ where: string, count: () => void, HttpError: import('../core/types.js').HttpErrorClass, proof?: string }} attempt origin for the log, the
+ *   throttle, the error, and what was right (password or passkey)
  * @returns {void}
  * @throws {HttpError} 401, 429 once the address is blocked
  */
-function checkFromOutside(req, user, { where, count, HttpError }) {
+function checkFromOutside(req, user, { where, count, HttpError, proof = 'richtiges Passwort' }) {
   if (!req.isExternal || user.totp_secret) return;
-  console.warn(`Anmeldung: richtiges Passwort für „${user.name}“ ${where} abgelehnt (von außen ohne Zwei-Faktor-Anmeldung). Warst du das nicht, ändere das Passwort`);
+  console.warn(`Anmeldung: ${proof} für „${user.name}“ ${where} abgelehnt (von außen ohne Zwei-Faktor-Anmeldung). Warst du das nicht, ändere das Passwort und prüfe die Passkeys`);
   count();
   throw new HttpError(401, 'Von außen nur mit Zwei-Faktor-Anmeldung. Richte sie im Heimnetz unter Einstellungen › Konto & Benutzer bzw. Mein Konto ein.');
+}
+
+/**
+ * The end of every sign-in, once the proof was right (password with code, or passkey): rule from outside, throttle, log, session.
+ * @param {{ HttpError: any, send: any, succeeded: (req: any, name: string) => void, startSession: (req: any, res: any, user: any, mfa: boolean) => void,
+ *   failedAttempt: (req: any, name: string) => void }} deps
+ * @returns {(req: any, res: any, user: any, how: { loginName: string, passkey?: boolean }) => void} loginName: under which failed attempts are counted
+ */
+function createSignIn({ HttpError, send, succeeded, startSession, failedAttempt }) {
+  return (req, res, user, { loginName, passkey = false }) => {
+    checkFromOutside(req, user, { where: fromWhere(req), count: () => failedAttempt(req, loginName), HttpError, ...(passkey && { proof: 'richtiger Passkey' }) });
+    succeeded(req, loginName);
+    if (!req.isExternal) loginRemember(user.name, brakeAddressOf(req)); // only for the hint "devices through the same address"
+    const way = passkey ? ' mit Passkey' : (user.totp_secret ? ' mit Zwei-Faktor' : '');
+    console.log(`Anmeldung: ${user.name} angemeldet ${fromWhere(req)}${way}`);
+    startSession(req, res, user, !!user.totp_secret);
+    send(res, 200, { ok: true, user: publicUser(user) });
+  };
 }
 
 /**
@@ -831,7 +862,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
   /** Number of accounts. @returns {number} */
   const userCount = () => db.prepare('SELECT COUNT(*) AS n FROM users').get().n;
   /** Account by ID. @type {(id: number) => User|undefined} */
-  const userById = (id) => /** @type {User|undefined} */ (db.prepare('SELECT * FROM users WHERE id = ?').get(id));
+  const userById = (id) => /** @type {User|undefined} */ (withRights(/** @type {any} */ (db.prepare('SELECT * FROM users WHERE id = ?').get(id))));
   const { newRecovery, secondFactor } = createBackupCodes(db);
   /** Validate a new password (length). @type {(password: unknown) => string} */
   const checkedPassword = (password) => {
@@ -914,7 +945,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
     const body = await readBody(req);
     const loginName = String(body.name || '').trim();
     brake(req, loginName);
-    const found = userByName(db, loginName);
+    const found = withRights(/** @type {any} */ (userByName(db, loginName)));
     const user = found && found.role !== ROLE_GUEST ? found : undefined; // shadow accounts of the gateway guests count as an unknown name (M9)
     const passwordOk = await passwordMatchesAsync(String(body.password), user ? user.pass : await DUMMY);
     if (user && user.totp_secret) checkTwoFactorLogin(req, user, body, passwordOk);
@@ -924,13 +955,11 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
       console.warn(`Anmeldung: fehlgeschlagen für ${user ? `„${user.name}“ (falsches Passwort)` : 'einen unbekannten Namen'} ${fromWhere(req)}`);
       throw new HttpError(401, LOGIN_WRONG);
     }
-    checkFromOutside(req, user, { where: fromWhere(req), count: () => failedAttempt(req, loginName), HttpError });
-    succeeded(req, loginName);
-    if (!req.isExternal) loginRemember(user.name, brakeAddressOf(req)); // only for the hint "devices through the same address"
-    console.log(`Anmeldung: ${user.name} angemeldet ${fromWhere(req)}${user.totp_secret ? ' mit Zwei-Faktor' : ''}`);
-    startSession(req, res, user, !!user.totp_secret);
-    send(res, 200, { ok: true, user: publicUser(user) });
+    signIn(req, res, user, { loginName });
   }
+  const signIn = createSignIn({ HttpError, send, succeeded, startSession, failedAttempt });
+  const passkeys = createPasskeys({ db, HttpError, send, readBody, userById, requireOwnPassword, addressOf: brakeAddressOf,
+    login: { brake, failed: failedAttempt, signedIn: (req, res, user) => signIn(req, res, user, { loginName: user.name, passkey: true }) } });
   /**
    * Count a failed attempt (general throttle).
    * @param {any} req
@@ -946,7 +975,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
   /** Sign out: delete the session, clear the cookie. @param {any} req @param {any} res @returns {void} */
   function handleLogout(req, res) {
     for (const tokenHash of tokensOf(req).map(sha256Hex)) { db.prepare('DELETE FROM sessions WHERE token = ?').run(tokenHash); forgetSession(tokenHash); }
-    res.setHeader('Set-Cookie', [removeCookie(COOKIE), ...oldCookieGone(req)]);
+    res.setHeader('Set-Cookie', [removeCookie(COOKIE)]);
     send(res, 200, { ok: true });
   }
   /** Change the own password (old one required); sign out other devices. @param {any} req @param {any} res @param {any} me @returns {Promise<void>} */
@@ -954,7 +983,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
     const body = await readBody(req);
     await requireOwnPassword(req, me, body.old, 'Bisheriges Passwort stimmt nicht');
     const password = checkedPassword(body.password);
-    db.prepare('UPDATE users SET pass = ? WHERE id = ?').run(await hashPasswordAsync(password), me.id);
+    passkeysStorePassword(db, me.id, await hashPasswordAsync(password));
     // sign out other devices, this one stays signed in
     db.prepare('DELETE FROM sessions WHERE user_id = ? AND token <> ?').run(me.id, ownTokenHash(req));
     send(res, 200, { ok: true });
@@ -979,6 +1008,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
     if (action === 'setup-code' && method === 'POST') { setupCode.require(req); send(res, 200, { ok: true, required: setupCode.required() }); return true; }
     if (action === 'login' && method === 'POST') { await handleLogin(req, res); return true; }
     if (action === 'logout' && method === 'POST') { handleLogout(req, res); return true; }
+    if (action === 'passkey') return passkeys.handleLogin(req, res, subAction);
     // from here on signed in only
     if (!me) throw authRequired();
     if (action === 'me' && method === 'GET') { send(res, 200, publicUser(me)); return true; }
@@ -988,6 +1018,7 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
       return true;
     }
     if (action === '2fa' && await handle2fa(req, res, me, subAction)) return true;
+    if (action === 'passkeys') return passkeys.handleOwn(req, res, me, subAction);
     if (action === 'external') return handleExternal(req, res, me);
     return createReachRoute(action, { db, HttpError, send, readBody })(req, res, me);
   }
@@ -1021,10 +1052,10 @@ export function createAuth({ db, HttpError, send, readBody, setupCode = NO_SETUP
     return false;
   }
   /** Emergency: delete all accounts. @returns {void} */
-  function reset() { db.exec('DELETE FROM sessions; DELETE FROM users;'); }
+  function reset() { db.exec('DELETE FROM sessions; DELETE FROM passkeys; DELETE FROM users;'); }
   /** Emergency on the command line: two-factor off for everyone, access from outside off. @returns {void} */
   function reset2fa() {
-    db.exec('UPDATE users SET totp_secret = NULL, totp_pending = NULL, totp_last = NULL, recovery = NULL; UPDATE sessions SET mfa = 0');
+    secondFactorsClear(db);
     setExternalAccess({ enabled: false });
   }
   /** Check the password again (before far-reaching actions such as "reset everything"). @type {(userId: number, password: string) => Promise<boolean>} */

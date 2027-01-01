@@ -103,7 +103,6 @@ test('Admin-Formular „Wunsch eintragen“: dieselbe Einteilung wie die Gast-Se
   const stock = ['ASA', 'PETG', 'PLA', 'TPU'];
   const options = { materials: stock.map((material) => ({ material, colors: [], help: null })),
     purposes: ['outdoor', 'advice', 'soft'].map((key) => ({ key, text: key, materials: [], ...materialSelection(key, stock) })) };
-  ctx.legacyAnswer('wishes/options', options); // an answer with the new field names passes through unchanged
   let choice = ctx.wishMaterialChoice(options, 'outdoor', false);
   assert.deepEqual([...choice.primary, '|', ...choice.secondary, choice.hiddenCount, choice.recommended], ['ASA', 'PETG', '|', 2, 'ASA']);
   const html = ctx.wishMaterialOptionsHtml(options, choice, choice.recommended);

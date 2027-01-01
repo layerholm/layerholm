@@ -15,8 +15,9 @@ function helpFor(userRole, open = [{ status: 'new' }]) {
 }
 
 test('the explanation of the accept buttons is left out for "view only" and stays for the workshop', () => {
-  assert.doesNotMatch(helpFor('view'), /Merkposten/);
-  assert.match(helpFor('workshop'), /Merkposten/);
+  assert.doesNotMatch(helpFor('view'), /Annehmen/);
+  assert.match(helpFor('workshop'), /Annehmen<\/b> setzt den Wunsch in die Warteschlange, noch ohne Druckdatei/);
+  assert.doesNotMatch(helpFor('workshop'), /Merkposten/);
 });
 
 test('no explanation where no card offers both buttons', () => {

@@ -66,7 +66,7 @@ function watchQuiet() {
 }
 
 /** Fields a page stores itself and gets back unchanged: the server never names them. */
-const PAGE_OWN = /^\/api\/(settings\.ui\.|comfort\/charttypes\.types\.)|\.(wish_suggestion|invoice_next)$/; // the last two are set by the edit window
+const PAGE_OWN = /^\/api\/(settings\.ui\.|comfort\/charttypes\.types\.)|\.wish_suggestion$/; // the last one is set by the edit window
 /** Told to the page only once the secret is set, under a name built from it (`<name>_set`, lib/core/settings.js). */
 const UNSET_SECRETS = new Set(['fritz_pass_set', 'ha_token_set']);
 /** Every word of the server code: app, shared and gateway. */

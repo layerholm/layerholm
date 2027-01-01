@@ -9,7 +9,7 @@ import { BASE_SCHEMA } from './db-schema.js';
  * One step: `version` 7, 8, 9 … without a gap; SCHEMA_VERSION (db-schema.js) is the last one. `run` is repeatable: after the way back to a previous
  * gateway it runs again on the same file, so use addColumn and `IF NOT EXISTS`. Only additive steps need no `back`: the previous gateway ignores an extra
  * column or table. A new column is nullable or has a default (the previous gateway inserts without it). A new table has no foreign key to the existing
- * tables (--names-back renames them), see reset-links.js. A step that renames or removes something needs `back`.
+ * tables (a schema step would have to carry them), see reset-links.js. A step that renames or removes something needs `back`.
  * @typedef {{ version: number, run: (db: DatabaseSync) => void, back?: (db: DatabaseSync) => void }} SchemaStep
  */
 

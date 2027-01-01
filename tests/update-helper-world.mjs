@@ -1,6 +1,6 @@
 // Practice installation for the update helper (layerholm/helper/update-helper.sh): a root folder with program, settings, signing
 // key and request, a stand-in for GitHub and for the running app on 127.0.0.1, and a package with a stand-in install.sh. The
-// script runs for real in bash; only what needs a Linux machine (setpriv, flock, df, O_NOFOLLOW) is replaced through its test hooks.
+// script runs for real in bash; only what needs a Linux machine (setpriv, flock, df, opening without following links) is replaced through its test hooks.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';

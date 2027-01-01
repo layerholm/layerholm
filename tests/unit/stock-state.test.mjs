@@ -178,7 +178,7 @@ test('dialog "where does the spool go?": a sample is suggested as a sample', () 
   /** Stands in for the storage suggestion. */
   const locationsSuggestions = (...args) => { asked.push(args[3]); return []; };
   const ctx = vm.createContext({ locationsSuggestions, locationsPreselect: String, locationsSuggestionHtml: String, locationOptions: String,
-    locPickWrap: String, dot: String, esc: String,
+    locPickWrap: String, dot: String, spoolDot: String, esc: String,
     stockSpoolTitle: String });
   vm.runInContext(cut(ams, 'function amsAskOldHtml'), ctx);
   ctx.amsAskOldHtml({ material: 'PLA', is_sample: 1 }, false, false);

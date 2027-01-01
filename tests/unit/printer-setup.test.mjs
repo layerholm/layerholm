@@ -53,3 +53,12 @@ test('p14d N13: the user dialog explains every role and shows the minimum passwo
   assert.match(html, /Mindestens 8 Zeichen\.<\/small><\/label>/);
   for (const shown of ['Admin', 'Werkstatt', 'Nur ansehen']) assert.match(html, new RegExp(`<b>${shown}</b> [^<]+\\.`));
 });
+
+test('AMS page of an unreachable printer with units in the app shows their slots instead of contradicting the head line', () => {
+  Object.assign(ctx, { amsSlotName: (u, slot) => `${u.name} · Fach ${slot}`, stockRemainingInfo: () => null, stockSpoolTitle: (s) => s.color });
+  const units = JSON.stringify([{ id: 1, name: 'AMS A', slot_list: [{ slot: 1, spool: { color: 'Rot' } }, { slot: 2, spool: null }] }]);
+  const html = browser(`lvLiveAmsHtml({ enabled: true, status: "error", ams: [], configured: true, printer: { id: 1 } }, ${units}, null)`);
+  assert.match(html, /erreicht den Drucker gerade nicht\. In der App steht:/);
+  assert.match(html, /AMS A · Fach 1: Rot<\/button>/);
+  assert.doesNotMatch(html, /Die Fächer erscheinen/);
+});

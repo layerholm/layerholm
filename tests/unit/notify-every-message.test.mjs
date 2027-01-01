@@ -76,6 +76,7 @@ detected = Neu erkannt: Mehrfarb-Einheit oder Bambu-Rolle
 price = Preis-Hinweise (Wunschpreis, günstiger, wieder lieferbar)
 stock = Sorte oder Kleinteil unter Mindestbestand
 dry = Trocknen fertig oder Trockner ausgeschaltet
+offer = Angebot über den Link angenommen oder abgelehnt (Funktion „Angebot per Link annehmen“)
 dryrec = Trocknen empfohlen (lange offen, Mehrfarb-Einheit feucht)
 shelf = Ladenhüter: offene Rollen lange unbenutzt (montags)
 maint = Wartung fällig (je Drucker)
@@ -111,6 +112,7 @@ lib/auth/security.js | safety | 🔥 Jetzt auch ausgeschaltet | 5 | at once | #p
 lib/auth/security.js | safety | 🔥 Melder schlägt an | 5 | at once | #power |
 lib/auth/security.js | safety | 🔥 Melder schlägt an, Abschalten fehlgeschlagen! | 5 | at once | #power |
 lib/backup/backup-test.js | backup | ⚠ Sicherung beschädigt | 3 | at once | #settings?g=backup&f=backup-check |
+lib/billing/offer-release.js | offer | ✅ Angebot angenommen | 3 | waits | #projects?id=x |
 lib/backup/backup-test.js | backup | ✅ Neue Sicherung ist in Ordnung | 3 | waits | #settings?g=backup&f=backup-check |
 lib/backup/backup.js | backup | 💾 Fotos und Clips nicht gesichert | 4 | at once | #settings?g=backup&f=backup-list |
 lib/backup/backup.js | backup | 💾 Komplettsicherung fehlgeschlagen | 4 | at once | #settings?g=backup&f=backup-settings |

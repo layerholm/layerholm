@@ -19,16 +19,16 @@
  * @returns {void}
  */
 export function createSalesRoutes(core) {
-  const { HttpError, reply, invoiceMod, dunning, receiptArchive, sales, functionAn, testMode } = core;
+  const { HttpError, reply, invoiceMod, dunning, receiptArchive, sales, featOn, testMode } = core;
 
   // also lock disabled features on the server (do not merely hide them in the user interface)
   /** @type {Record<string, string>} sub-path -> feature key */
   const SALES_FEATURES = { board: 'board', customers: 'customers', people: 'per_person', 'year.csv': 'yearly_list', 'year-hint': 'yearly_list',
-    link: 'guest_link', gdpr: 'customers' };
+    link: 'guest_link', gdpr: 'customers', offer: 'offer_accept', steps: 'work_steps' };
   /** /api/sales/... (disabled features locked) @param {ApiRoute} route @returns {boolean|Promise<boolean>} */
   function salesRoutes({ req, res, url, method, action, sub }) {
     const feature = SALES_FEATURES[action];
-    if (feature && !functionAn(feature)) throw new HttpError(403, 'Diese Funktion ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (feature && !featOn(feature)) throw new HttpError(403, 'Diese Funktion ist unter Einstellungen › Funktionen ausgeschaltet');
     return sales.handle(action, sub, method, url, req, res);
   }
   const DUNNING_ACTIONS = ['reminder-list', 'reminders', 'reminder'];
@@ -62,14 +62,14 @@ export function createSalesRoutes(core) {
     const dunningRoute = DUNNING_ACTIONS.includes(action) || sub === 'reminder';
     // Run-out mode (usage type downgraded or feature off): reading and exporting old receipts keeps working, new ones do not -
     // but an admin may still book open invoices as paid and send reminders (runoutAllowed)
-    const runout = !functionAn('invoicing');
-    const exception = runout && runoutAllowed(req, method, action, sub, dunningRoute);
+    const runout = !featOn('invoicing');
+    const exception = runout && runoutAllowed(req, method, action === 'preview' && dunningRoute ? parts[3] : action, sub, dunningRoute); // preview: like the reminder
     if (runout && method !== 'GET' && !exception) throw new HttpError(404, 'Angebot und Rechnung sind unter Einstellungen › Funktionen abgeschaltet');
-    if (dunningRoute && !functionAn('dunning') && !exception) throw new HttpError(404, 'Das Mahnwesen ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (dunningRoute && !featOn('dunning') && !exception) throw new HttpError(404, 'Das Mahnwesen ist unter Einstellungen › Funktionen ausgeschaltet');
     const handled = (dunningRoute && await dunning.handle(req, res, parts)) || await invoiceMod.handle(req, res, action, sub, method, url);
     // new receipt (invoice, cancellation, credit note, reminder) -> receipt archive "after every new receipt"; only after the response,
     // so that a slow NAS does not hold up creation. An error during creation throws earlier - then no run.
-    if (handled && method === 'POST' && (action === 'project' || NEW_RECEIPT_SUBS.includes(sub))) receiptArchive.afterNewReceipt();
+    if (handled && method === 'POST' && action !== 'preview' && (action === 'project' || NEW_RECEIPT_SUBS.includes(sub))) receiptArchive.afterNewReceipt();
     return handled;
   }
 

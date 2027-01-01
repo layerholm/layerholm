@@ -14,9 +14,6 @@ import { startServer, tempDir as tempDirStart, APP } from '../helpers.mjs';
 import { Readable } from 'node:stream';
 import { requestInFile, PLACE_CHECK_ALL } from '../../layerholm/lib/http/routes-helper.js';
 import { HttpError } from '../../layerholm/lib/http/http-error.js';
-import { dataFoldersMigrate, filesUnknownTo, OLD_FOLDERS, OLD_FILES, DUAL_COPIES } from '../../layerholm/lib/core/data-names.js';
-import { main } from '../../layerholm/lib/db/names-rollback.js';
-import { writeFileDropOld, legacyNamesOf } from '../../layerholm/lib/library/library-legacy.js';
 import { HttpError as StubHttpError } from './http-fakes.mjs';
 
 // ---------- storage emergency ----------
@@ -364,7 +361,7 @@ test('A9d-05: PAX and GNU name prefix over 64 KB → 400, without reading it', a
 });
 
 test('normal sizes continue (negative check: no error up to the missing database)', async () => {
-  const r = await check(Buffer.concat([INFO, entry('fotos/a.txt', 'hello'), END]));
+  const r = await check(Buffer.concat([INFO, entry('photos/a.txt', 'hello'), END]));
   assert.notEqual(r, 'hangs');
   assert.notEqual(r, 'ok'); // without layerholm.db
   assert.equal(r, 400);
@@ -381,75 +378,4 @@ test('F9d-09: message after importing matches the dialog (existing account)', ()
   assert.ok(!src.includes('mit dem Konto aus der Sicherung anmelden'));
   assert.ok(src.includes('Konten, Passwörter, Zugangsschlüssel, Rechnungen, Papierkorb und Änderungsprotokoll bleiben wie jetzt'));
   assert.ok(src.includes('Melde dich mit deinem bisherigen Konto neu an'));
-});
-
-// ---------- data back fonts ----------
-// Way back to a previous version: every data folder and file with a name that version does not know gets its old name again (fonts,
-// library thumbnails). Producer (dataFoldersMigrate, the thumbnail writer) and reader (the previous version's names) are tested together.
-
-/** Swallows log output. */
-const quiet = () => {};
-
-/** Temporary folder that is removed after the test. */
-function rootMake(t) {
-  const root = tempDir('lh-back-');
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  return root;
-}
-
-/** A data folder with one font in the fonts folder under the given name. */
-function dataWithFont(root, folder) {
-  const data = path.join(root, 'data');
-  fs.mkdirSync(path.join(data, folder), { recursive: true });
-  fs.writeFileSync(path.join(data, folder, 'a.ttf'), 'ttf');
-  return data;
-}
-
-/** Previous version that knows every current name but fonts and the thumbnail name. */
-function previousMake(root) {
-  const previous = path.join(root, 'previous');
-  fs.mkdirSync(path.join(previous, 'lib', 'core'), { recursive: true });
-  fs.mkdirSync(path.join(previous, 'lib', 'db'), { recursive: true });
-  const known = [...Object.values(OLD_FOLDERS), ...Object.values(OLD_FILES)].filter((n) => n !== 'fonts');
-  fs.writeFileSync(path.join(previous, 'lib', 'core', 'data-names.js'), known.map((n) => `const x = '${n}';`).join('\n'));
-  fs.writeFileSync(path.join(previous, 'lib', 'db', 'names-migration.js'), 'export const NAMES_VERSION = 99;\n');
-  return previous;
-}
-
-test('the way back renames folders and thumbnails a previous version does not know, and only those', async (t) => {
-  const root = rootMake(t), previous = previousMake(root);
-  const [oldFonts] = Object.entries(OLD_FOLDERS).find(([, to]) => to === 'fonts');
-  const [oldPreview] = legacyNamesOf('file', 'preview.png');
-  const data = dataWithFont(root, oldFonts);
-  fs.mkdirSync(path.join(data, 'library', '1'), { recursive: true });
-  // the new version: start renames, a new thumbnail is written under the new name
-  dataFoldersMigrate(data, { log: quiet, env: {} });
-  await writeFileDropOld(path.join(data, 'library', '1'), 'preview.png', Buffer.from('png'));
-  assert.ok(fs.existsSync(path.join(data, 'fonts', 'a.ttf')));
-  assert.deepEqual(filesUnknownTo(previous), [oldFonts]);
-
-  assert.equal(await main(['--data', data, '--previous', previous]), 0);
-  assert.ok(fs.existsSync(path.join(data, oldFonts, 'a.ttf')), 'fonts folder has its old name');
-  assert.ok(!fs.existsSync(path.join(data, 'fonts')));
-  assert.ok(fs.existsSync(path.join(data, 'library', '1', oldPreview)), 'thumbnail has its old name');
-  assert.ok(fs.existsSync(path.join(data, 'library')), 'a known folder keeps its name');
-});
-
-test('--values-back (install.sh and rollback-windows.ps1) does the same', async (t) => {
-  const root = rootMake(t), previous = previousMake(root), data = dataWithFont(root, 'fonts');
-  assert.equal(await main(['--data', data, '--previous', previous, '--values-back']), 0);
-  assert.equal(fs.readdirSync(data).includes('fonts'), false);
-});
-
-test('--values-back with --names-version only (Docker) turns the fonts folder back below 20', async (t) => {
-  const data = dataWithFont(rootMake(t), 'fonts');
-  assert.equal(await main(['--data', data, '--names-version', '1', '--values-back']), 0);
-  assert.equal(fs.readdirSync(data).includes('fonts'), false);
-});
-
-test('a previous version that knows a name keeps it; dual copies are untouched by this rule', (t) => {
-  const previous = previousMake(rootMake(t));
-  fs.writeFileSync(path.join(previous, 'lib', 'core', 'data-names.js'),
-    [...Object.values(OLD_FOLDERS), ...Object.values(OLD_FILES), ...Object.values(DUAL_COPIES)].map((n) => `const x = '${n}';`).join('\n'));
-  assert.deepEqual(filesUnknownTo(previous), []);
 });

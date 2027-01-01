@@ -3,6 +3,7 @@ import { KEY_IN_TEXT } from './api-key-format.js';
 import { MS_PER_DAY as DAY_MS } from './time-units.js';
 import { shortenAddress } from '../../shared/ip-shorten.js';
 import { cutText } from '../../shared/cut-text.js';
+import { plainError } from './plain-error.js';
 // Log: what happened? Messages of the program (errors, warnings, notices) and changes made by users
 // (who changed what and when – no contents, only kind and target). Lives in the database (table app_log),
 // is included in backups and thinned out after 90 days or from 20 000 entries.
@@ -83,7 +84,7 @@ export function createLog({ db }) {
    */
   function event(level, area, text, user = null) {
     try {
-      const cleanText = cutText(scrub(text), MAX_TEXT);
+      const cleanText = cutText(scrub(level === 'change' ? text : plainError(text)), MAX_TEXT);
       // the same program message in quick succession (e.g. printer unreachable) only once per minute –
       // changes by users always (otherwise the second identical change by another user would be missing)
       const key = `${level}|${area}|${user}|${cleanText}`;

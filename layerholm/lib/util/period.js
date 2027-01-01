@@ -5,32 +5,17 @@
 //   YYYY-MM    one month (one bar per day)
 //   month / last_month   the current or the previous month (one bar per day)
 //   all   no date limit; bars start at the first data (not before PERIOD_FROM_YEAR), up to 24 months one bar per month, otherwise per year
-// The old German keywords of the address and the old bar units are still read (lib/util/legacy/period.json) and answered with the new words.
 // Years before PERIOD_FROM_YEAR and after the current year are rejected, so every bar list stays short (at most 31).
-import fs from 'node:fs';
 import { today } from './util.js';
 import { HttpError } from '../http/http-error.js';
 
 export const PERIOD_FROM_YEAR = 2000;
 const MONTHS_PER_MONTH_BARS = 24;   // keyword all: up to this many months get one bar per month, more get one bar per year
 const MONTHS_PER_YEAR = 12;
-/** Old words as data: keywords and bar units (old → new) */
-const OLD_WORDS = JSON.parse(fs.readFileSync(new URL('./legacy/period.json', import.meta.url), 'utf8'));
-/** @type {Record<string, string>} */
-const OLD_KEYS = OLD_WORDS.keys;
 const PERIOD_RE = /^(?:6m|12m|all|month|last_month|(\d{4})(?:-(\d{2}))?)$/;
 /** @type {Record<string, number>} */
 const MONTH_FAST = { month: 0, last_month: 1 }; // quick choice: this many months before the current one
 
-/**
- * The keyword in the new spelling (an old keyword becomes the new one, everything else stays).
- * @param {unknown} value value from the address
- * @returns {string}
- */
-export function periodKeyNormal(value) {
-  const text = String(value);
-  return Object.hasOwn(OLD_KEYS, text) ? OLD_KEYS[text] : text;
-}
 /** @type {Record<string, number>} */
 const LAST_MONTHS = { '6m': 6, '12m': 12 };
 const YEAR_CHARS = 4, MONTH_CHARS = 7, DAY_CHARS = 10; // YYYY, YYYY-MM, YYYY-MM-DD
@@ -85,7 +70,7 @@ function daysOfMonth(ym) {
  * @returns {boolean}
  */
 export function periodValid(value, todayIso = today()) {
-  const hit = PERIOD_RE.exec(periodKeyNormal(value));
+  const hit = PERIOD_RE.exec(value);
   if (!hit) return false;
   if (!hit[1]) return true;
   const year = Number(hit[1]), month = hit[2] ? Number(hit[2]) : 1;
@@ -130,13 +115,12 @@ function barsFrom(key, now, first, tomorrow) {
 
 /**
  * Compute a period (the value must be valid, see periodValid).
- * @param {string} key 6m, 12m, month, last_month, all (or the old German word), YYYY or YYYY-MM
+ * @param {string} key 6m, 12m, month, last_month, all , YYYY or YYYY-MM
  * @param {string} todayIso YYYY-MM-DD
  * @param {string|null} earliest first date with data (for the all-time keyword and the year list), null = no data
  * @returns {Period}
  */
 export function periodCompute(key, todayIso, earliest) {
-  key = periodKeyNormal(key);
   const now = yearMonth(todayIso), first = firstMonth(earliest, todayIso);
   const years = Array.from({ length: now.year - first.year + 1 }, (_, i) => String(now.year - i));
   const monthKey = Object.hasOwn(MONTH_FAST, key) ? firstDay(fromNumber(monthNumber(now) - MONTH_FAST[key])).slice(0, MONTH_CHARS) : key;

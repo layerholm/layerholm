@@ -24,7 +24,7 @@ export function dataFolder(root, name) {
   fs.writeFileSync(path.join(D, 'photos', 'f1.jpg'), 'x'.repeat(1000));
   fs.writeFileSync(path.join(D, 'purchase-receipts', 'k1.pdf'), 'receipt');
   const db = new DatabaseSync(path.join(D, 'layerholm.db'));
-  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE spools (id INTEGER); CREATE TABLE users (id INTEGER)');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE spools (id INTEGER); CREATE TABLE users (id INTEGER); PRAGMA user_version = 23');
   db.prepare('INSERT INTO settings VALUES (?, ?)').run('device_id', JSON.stringify('aaaabbbbccccdddd'));
   return { D, B, db };
 }

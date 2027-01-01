@@ -33,8 +33,14 @@ const ILLUSTRATIONS_DRY = `<svg class="il il-dry" viewBox="0 0 240 120" aria-hid
 const ILLUSTRATIONS_STACK = `<svg class="il-stack" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="il-layer" d="M12 54H52M17 42H47"/>
   <path class="il-layer il-fresh" d="M24 30H40"/><path class="il-nozzle" d="M26 6h12v8l-4 6h-4l-4-6z"/></svg>`;
 
-/** An empty list: the drawing and a sentence (HTML). Not tied to the feature "illustrations", which is about weighing and drying. @param {string} text @returns {string} */
-const illustrationsEmptyHtml = (text) => `<div class="empty">${ILLUSTRATIONS_STACK}<div>${text}</div></div>`;
+/**
+ * An empty list: the drawing and a sentence (HTML). Not tied to the feature "illustrations", which is about weighing and drying.
+ * page = a main page with nothing at all on it yet (the drawing is larger there); not for a filter without hits, a window or a small list.
+ * @param {string} text HTML, buttons allowed
+ * @param {boolean} [page]
+ * @returns {string}
+ */
+const illustrationsEmptyHtml = (text, page = false) => `<div class="empty${page ? ' start-empty' : ''}">${ILLUSTRATIONS_STACK}<div>${text}</div></div>`;
 
 /**
  * Small decorative drawing for a dialog; empty text when the function is switched off.

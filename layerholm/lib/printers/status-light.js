@@ -105,7 +105,7 @@ export async function sendToLamp(text, body) {
  * @returns {void}
  */
 export function createStatusLightRoutes(core) {
-  const { HttpError, getSettings, setSettingValue, readBody, reply, functionAn, logEvent } = core;
+  const { HttpError, getSettings, setSettingValue, readBody, reply, featOn, logEvent } = core;
   const state = { shown: '', error: '', holdUntil: 0 };
 
   /** Saved address. @returns {string} */
@@ -140,7 +140,7 @@ export function createStatusLightRoutes(core) {
 
   /** One timer step: show what the printers do. @returns {Promise<void>} */
   async function tick() {
-    if (!functionAn('status_light') || !savedHost() || monoMs() < state.holdUntil) return;
+    if (!featOn('status_light') || !savedHost() || monoMs() < state.holdUntil) return;
     const plan = lightPlan(printerStates());
     if (plan.name !== state.shown || state.error) await show(plan);
   }
@@ -148,12 +148,12 @@ export function createStatusLightRoutes(core) {
 
   /** Feature switch. @returns {void} */
   function mustBeOn() {
-    if (!functionAn('status_light')) throw new HttpError(HTTP.BAD_REQUEST, 'Das Statuslicht ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('status_light')) throw new HttpError(HTTP.BAD_REQUEST, 'Das Statuslicht ist unter Einstellungen › Funktionen ausgeschaltet');
   }
 
   /** Address and last state. @param {{ res: any }} route @returns {true} */
   function read({ res }) {
-    return reply(res, HTTP.OK, { host: savedHost(), on: functionAn('status_light'), shown: state.shown, error: state.error, ports: [...scanPorts()] });
+    return reply(res, HTTP.OK, { host: savedHost(), on: featOn('status_light'), shown: state.shown, error: state.error, ports: [...scanPorts()] });
   }
   /** Save the address (admin). @param {{ req: any, res: any }} route @returns {Promise<true>} */
   async function save({ req, res }) {

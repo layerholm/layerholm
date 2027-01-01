@@ -1,4 +1,0 @@
-{
- "note": "Old table of the schema that is taken over once and dropped (lib/db/schema.js addPurchaseReceiptAssignment).",
- "purchaseReceiptsTable": "kaufbelege"
-}

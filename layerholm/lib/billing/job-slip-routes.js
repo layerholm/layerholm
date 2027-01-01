@@ -4,14 +4,14 @@
 //   GET    slips/print.html?ids=1,2       print page
 //   GET    slips/<project>                the slip; opening it gives the project its own list (not for `Nur ansehen`)
 //   PUT    slips/<project>                { carrier, tracking_no, shipped_on }
-//   POST   slips/<project>/steps          { name } one more step for this order
+//   POST   slips/<project>/steps          { name } one more step for this order, or { work: true } the working steps of the quote
 //   PUT    slips/<project>/steps/<step>   { done }
 //   DELETE slips/<project>/steps/<step>   only a step of the own kind
 // The handover itself is a change of the project (PUT projects/<id>), with all its rules; the slip only notes who ticked it.
 import { slipView, projectOf } from './job-slip-view.js';
 import { slipPrintHtml } from './job-slip-print.js';
-import { allPrinted, defaultSteps, ensureSlip, saveDefaults, setMark, slipCounts, stepName, stepsOf, viewerStepName } from './job-slip.js';
-import { onlyView } from '../core/view-visibility.js';
+import { allPrinted, appendSteps, defaultSteps, ensureSlip, insertSteps, missingWork, saveDefaults, setMark, slipCounts, stepName, stepsOf, viewerStepName } from './job-slip.js';
+import { peopleHidden } from '../core/view-visibility.js';
 import { isRealDate } from '../util/util.js';
 import { mustExist, HttpError } from '../http/http-error.js';
 
@@ -64,7 +64,7 @@ export function createJobSlips(deps) {
     const ids = [...new Set(wanted)].filter((n) => Number.isInteger(n) && n > 0).slice(0, MAX_PRINTED)
       .filter((n) => db.prepare('SELECT 1 FROM projects WHERE id = ?').get(n));
     if (!ids.length) throw new HttpError(400, 'Kein Projekt ausgewählt');
-    const html = slipPrintHtml(ids.map((id) => slipView(deps, id, onlyView(req.me))), qrBase(req));
+    const html = slipPrintHtml(ids.map((id) => slipView(deps, id, peopleHidden(req.me))), qrBase(req));
     res.printPage = true;
     res.writeHead(OK, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(html);
@@ -88,20 +88,15 @@ export function createJobSlips(deps) {
 
   /** POST slips/<project>/steps: one more step of the own kind, before the handover. @param {any} req @param {any} res @param {number} id */
   async function addStep(req, res, id) {
-    const name = stepName((await readBody(req))?.name);
+    const body = await readBody(req), work = body?.work === true, name = work ? '' : stepName(body?.name);
     openSlip(id);
-    const steps = stepsOf(db, id), last = steps.findIndex((s) => s.kind === 'handover');
-    const position = last < 0 ? steps.length : last;
-    transaction(() => {
-      steps.forEach((s, i) => db.prepare('UPDATE slip_steps SET position = ? WHERE id = ?').run(i < position ? i : i + 1, s.id));
-      db.prepare("INSERT INTO slip_steps (project_id, position, kind, name) VALUES (?, ?, 'own', ?)").run(id, position, name);
-    });
+    transaction(() => (work ? appendSteps(db, getSettings(), id, missingWork(db, getSettings(), id)) : insertSteps(db, id, [name])));
     return reply(res, { ok: true }, CREATED);
   }
 
   /** GET and PUT slips/<project>. @param {any} req @param {any} res @param {number} id @returns {Promise<boolean>} */
   async function slipRoute(req, res, id) {
-    if (req.method === 'GET') return reply(res, slipView(deps, id, onlyView(req.me)));
+    if (req.method === 'GET') return reply(res, slipView(deps, id, peopleHidden(req.me)));
     if (req.method !== 'PUT') return false;
     const fields = shippingFields(await readBody(req));
     openSlip(id);
@@ -112,7 +107,7 @@ export function createJobSlips(deps) {
   /** The default list as this account may read it. @param {any} me */
   function defaultsFor(me) {
     const steps = defaultSteps(getSettings());
-    return onlyView(me) ? steps.map((s) => ({ ...s, name: viewerStepName(s.name) })) : steps;
+    return peopleHidden(me) ? steps.map((s) => ({ ...s, name: viewerStepName(s.name) })) : steps;
   }
 
   /** slips/defaults. @param {any} req @param {any} res @returns {Promise<boolean>} */

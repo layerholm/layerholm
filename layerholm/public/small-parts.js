@@ -82,7 +82,7 @@ function partsBoughtHtml(bought) {
 function partsPageHtml(data, lowCount) {
   return `<div class="btn-row" data-css="margin-bottom:8px"><button type="button" class="btn primary" id="pt-add">＋ Kleinteil</button>
       ${routeOff('labels') ? '' : '<a class="btn" href="#labels?kind=part">' + iconHtml('labels') + ' Etiketten</a>'}</div>
-    <input type="search" class="search" id="pt-q" placeholder="Suchen" value="${esc(partsUi.q)}" data-css="margin-bottom:8px">
+    <input type="search" class="search" id="pt-q" aria-label="Kleinteile suchen" placeholder="Suchen" value="${esc(partsUi.q)}" data-css="margin-bottom:8px">
     ${partsChipsHtml(data.categories, lowCount)}
     ${partsHintsHtml(data.items)}
     <div class="card" id="pt-list"></div>
@@ -116,10 +116,11 @@ function partsRowHtml(part) {
   const location = part.location ? `${iconHtml('pin')} ${esc(part.location)} · ` : '';
   const minimum = part.min != null ? `min. ${fmtNum(part.min, 2)}` : 'ohne Mindestmenge';
   const shopButton = part.low ? `<button type="button" class="btn sm" data-ptshop="${part.id}" title="Auf den Einkaufszettel"
-    aria-label="${esc(part.name)}: auf den Einkaufszettel">${iconHtml('purchase')}</button>` : '';
+    aria-label="${esc(part.name)}: auf den Einkaufszettel">${iconHtml('purchase')}</button>`
+    : `<span class="btn sm" aria-hidden="true" data-css="visibility:hidden">${iconHtml('purchase')}</span>`; // keeps − stock + in one column
   return `<div class="item"><span class="grow tap-row" data-ptedit="${part.id}" ${PRESSABLE}><span class="grow"><b>${esc(part.name)}</b>${lowPill}
         <div class="line2">${category}${location}${minimum}</div></span><span class="chev-r" aria-hidden="true">›</span></span>
-        <button type="button" class="btn sm" data-ptmv="${part.id}" data-d="-1" aria-label="${
+        <button type="button" class="btn sm" data-ptmv="${part.id}" data-d="-1"${part.stock > 0 ? '' : ' disabled'} aria-label="${
           esc(part.name)}: eins weniger">−</button><b data-css="min-width:3.5em;text-align:center">${calibFmtCount(
           part.stock)} <small class="muted">${esc(part.unit)}</small></b><button type="button" class="btn sm" data-ptmv="${part.id}" data-d="1" aria-label="${
             esc(part.name)}: eins mehr">＋</button>
@@ -250,7 +251,8 @@ function partsFormHtml(p, cats) {
       <label class="field">Mindestmenge<input name="min" inputmode="decimal" value="${String(p?.min ?? '').replace('.', ',')}" placeholder="leer = keine"></label>
       <label class="field">Lagerort<input name="location" value="${esc(p ? p.location || '' : '')}"
         list="dl-accessory_location" placeholder="z. B. Kasten 2" autocomplete="off"></label>
-      <label class="field">Preis je Einheit (€)<input name="price" inputmode="decimal" value="${numberText(p?.price)}"></label>
+      <label class="field">Preis je Einheit (€)<input name="price" inputmode="decimal" value="${numberText(p && vatTyped(p).price)}"></label>
+      ${feat('purchase_vat') ? vatFieldHtml(p || {}) : ''}
       <label class="field full">Link zum Nachkaufen<input name="url" value="${esc(p ? p.url || '' : '')}" placeholder="https://…"></label>
       <label class="field full">Notiz<input name="note" value="${esc(p ? p.note || '' : '')}"></label>
       ${p ? '<div class="btn-row field full"><button type="button" class="btn sm" id="pt-split" data-leave="ask" title="Sortiment in einzelne Teile zerlegen">' +
@@ -263,9 +265,9 @@ function partsFormHtml(p, cats) {
 async function partsSend(p, d, form) {
   if (!p) { await api('POST', 'parts', d); return true; }
   /** The part as the server holds it now. @returns {Promise<any>} */
-  const load = () => formChangesRow(api('GET', 'parts').then((r) => r.items), p.id);
-  const edit = await formChangesCheck(form, { build: (x) => x, seen: p, load });
-  if (edit && Object.keys(edit.body).length) await api('PUT', `parts/${p.id}`, formChangesMerged(d, edit));
+  const load = () => formChangesRow(api('GET', 'parts').then((r) => r.items), p.id).then(vatTyped);
+  const edit = await formChangesCheck(form, { build: (x) => x, seen: vatTyped(p), load });
+  if (edit && Object.keys(edit.body).length) await api('PUT', `parts/${p.id}`, formChangesMerged(d, { ...edit, body: vatTogether(edit.body, d) }));
   return !!edit;
 }
 /**
@@ -277,8 +279,8 @@ async function partsSend(p, d, form) {
 function partsDialog(p, cats) {
   /** Delete a small part after confirmation. */
   const deletePart = async () => {
-    if (!confirm(`„${p.name}“ löschen? Das geht nicht rückgängig.`)) return false;
-    await api('DELETE', `parts/${p.id}`);
+    if (!confirm(`„${p.name}“ löschen? Der Eintrag liegt 30 Tage im Papierkorb.`)) return false;
+    undoToast('Gelöscht', await api('DELETE', `parts/${p.id}`), renderSmallParts);
     renderSmallParts();
     return true;
   };
@@ -295,6 +297,7 @@ function partsDialog(p, cats) {
       toast('Gespeichert');
       renderSmallParts();
     } });
+  vatShowAll();
   $('#pt-split')?.addEventListener('click', () => partsSwitchDialog(partsSplitDialog, p));
   $('#pt-merge')?.addEventListener('click', () => partsSwitchDialog(partsMergeDialog, p));
 }
@@ -333,8 +336,8 @@ function partsSplitSumHtml(sum, set) {
  * @returns {string} HTML
  */
 const partsSplitRowHtml = (row, index) => `<div class="row" data-css="gap:6px;margin-bottom:6px;align-items:center;flex-wrap:wrap">
-      <input data-spn="${index}" value="${esc(row.name)}" placeholder="z. B. M3 × 8 Zylinderkopf" data-css="flex:1 1 14em;min-width:0">
-      <input data-spq="${index}" inputmode="numeric" value="${esc(numberText(row.qty))}" placeholder="Anzahl" data-css="width:5.5em">
+      <input data-spn="${index}" aria-label="Name des Teils" value="${esc(row.name)}" placeholder="z. B. M3 × 8 Zylinderkopf" data-css="flex:1 1 14em;min-width:0">
+      <input data-spq="${index}" aria-label="Anzahl" inputmode="numeric" value="${esc(numberText(row.qty))}" placeholder="Anzahl" data-css="width:5.5em">
       <button type="button" class="icon-btn" data-spd="${index}" aria-label="Zeile entfernen">${ICON.trash}</button></div>`;
 
 /**
@@ -477,9 +480,9 @@ function partsBomSectionHtml(bom) {
  * @returns {string} HTML
  */
 const partsBomRowHtml = (row, parts) =>
-  `<div class="row bom-row" data-css="gap:6px;margin-bottom:6px"><select class="bom-p" data-css="flex:1"><option value="">Teil wählen</option>${parts.map((p) =>
+  `<div class="row bom-row" data-css="gap:6px;margin-bottom:6px"><select class="bom-p" aria-label="Teil" data-css="flex:1"><option value="">Teil wählen</option>${parts.map((p) =>
     `<option value="${p.id}"${p.id === row.part_id ? ' selected' : ''}>${esc(p.name)}</option>`).join(
-      '')}</select><input class="bom-q" inputmode="decimal" value="${esc(numberText(row.qty))}" data-css="width:5em"></div>`;
+      '')}</select><input class="bom-q" aria-label="Menge je Druck" inputmode="decimal" value="${esc(numberText(row.qty))}" data-css="width:5em"></div>`;
 
 /**
  * Bill-of-materials editor with rows and a field for a new small part.
@@ -491,8 +494,10 @@ function partsBomEditorHtml(rows, parts) {
   return `<p class="small muted" data-css="margin:0 0 6px">` +
     `Menge je Druck. Fehlt ein Teil in der Liste: „＋ Neues Kleinteil“. Es landet im Kleinteile-Lager (Bestand 0 = fehlt, kann auf den Einkaufszettel).</p>` +
       `<div id="bom-rows">${rows.map((row) => partsBomRowHtml(row, parts)).join('')}</div>
-      <div class="row" id="bom-newrow" data-css="gap:6px;margin:6px 0" hidden><input id="bom-nname" placeholder="z. B. Magnet 6 × 3 mm" data-css="flex:1">` +
-        `<input id="bom-nstock" inputmode="decimal" placeholder="Bestand" data-css="width:5.5em"><button type="button" class="btn sm primary" id="bom-nok">Anlegen</button></div>
+      <div class="row" id="bom-newrow" data-css="gap:6px;margin:6px 0" hidden><input id="bom-nname" aria-label="Name des neuen Teils" placeholder="z. B. Magnet 6 × 3 mm"
+        data-css="flex:1">` +
+        `<input id="bom-nstock" aria-label="Bestand des neuen Teils" inputmode="decimal" placeholder="Bestand"
+        data-css="width:5.5em"><button type="button" class="btn sm primary" id="bom-nok">Anlegen</button></div>
       <div class="btn-row"><button type="button" class="btn sm" id="bom-more">＋ Zeile</button><button type="button" class="btn sm" id="bom-new">＋ Neues Kleinteil</button>` +
         `<button type="button" class="btn sm primary" id="bom-save">Speichern</button></div>`;
 }

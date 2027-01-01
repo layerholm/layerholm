@@ -12,6 +12,8 @@ const MAX32 = 0xffffffff;
 const MAX16 = 0xffff;
 /** smallest useful thumbnail in bytes – shorter entries are empty or broken */
 const MIN_THUMB_BYTES = 100;
+/** largest preview image that is unpacked; a 400 MB "image" stays in the archive (A9e-03) */
+export const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
 // The numbers in the read functions (e.g. off + 28) are fixed field positions per the ZIP specification (APPNOTE.TXT).
 const MAX_ENTRY = 512 * 1024 * 1024; // anything larger would not fit into a string anyway
 const MAX_TOTAL = 1536 * 1024 * 1024; // all entries read, combined
@@ -66,14 +68,21 @@ const METHOD_STORED = 0;
  */
 
 /**
- * Thumbnail of a plate (placed in the file by the slicer): Metadata/plate_<n>.png.
+ * Thumbnail of a plate (placed in the file by the slicer): Metadata/plate_<n>.png. Without it the one of plate 1, else the first other one;
+ * at most two pictures are unpacked.
  * @param {Buffer} buf 3MF file
  * @param {number} [plate] plate number (default 1)
  * @returns {Buffer|null} PNG or null
  */
 export function plateThumb(buf, plate = 1) {
-  const images = readZipEntries(buf, (n) => /^Metadata\/plate_\d+\.png$/i.test(n), true);
-  const img = images[`Metadata/plate_${plate}.png`] || images['Metadata/plate_1.png'] || Object.values(images)[0];
+  const names = [`Metadata/plate_${plate}.png`, 'Metadata/plate_1.png'];
+  /** @param {(name: string) => boolean} wanted @returns {Record<string, Buffer>} */
+  const read = (wanted) => readZipEntries(buf, (n, usize) => usize <= MAX_PREVIEW_BYTES && wanted(n), true);
+  const images = read((n) => names.includes(n));
+  let other = '';
+  /** Takes the first picture of any plate. @param {string} n @returns {boolean} */
+  const firstOther = (n) => /^Metadata\/plate_\d+\.png$/i.test(n) && (other ||= n) === n;
+  const img = images[names[0]] || images[names[1]] || Object.values(read(firstOther))[0];
   return img && img.length > MIN_THUMB_BYTES && img[0] === 0x89 ? img : null; // 0x89 = first byte of every PNG file
 }
 
@@ -221,14 +230,14 @@ function rejectImplausibleEntries(buf, headers) {
 }
 
 /**
- * All entries of the central directory, ZIP64 values applied and checked for plausibility. Every reader goes through here.
- * @param {Buffer} buf ZIP file
+ * The entries of a central directory, ZIP64 values applied, not checked for plausibility (lib/util/zip-file.js reads the file in pieces and
+ * checks the one entry it unpacks).
+ * @param {Buffer} buf ZIP file or only its central directory
  * @param {number} count number of entries
- * @param {number} start position of the directory
+ * @param {number} [start] position of the directory
  * @returns {CentralHeader[]}
- * @throws {Error} as rejectImplausibleEntries
  */
-function directoryHeaders(buf, count, start) {
+export function zipDirectory(buf, count, start = 0) {
   const out = [];
   let offset = start;
   for (let n = 0; n < count && offset + CENTRAL_HEADER_SIZE <= buf.length; n++) {
@@ -238,6 +247,19 @@ function directoryHeaders(buf, count, start) {
     offset += centralEntryLength(header);
     out.push(header);
   }
+  return out;
+}
+
+/**
+ * All entries of the central directory, ZIP64 values applied and checked for plausibility. Every reader goes through here.
+ * @param {Buffer} buf ZIP file
+ * @param {number} count number of entries
+ * @param {number} start position of the directory
+ * @returns {CentralHeader[]}
+ * @throws {Error} as rejectImplausibleEntries
+ */
+function directoryHeaders(buf, count, start) {
+  const out = zipDirectory(buf, count, start);
   rejectImplausibleEntries(buf, out);
   return out;
 }
@@ -479,6 +501,25 @@ function plateBlocks(text) {
     from = close + '</plate>'.length;
   }
   return out;
+}
+
+/** An object number must fit into the three colour bytes of the pick picture */
+const PICK_ID_LIMIT = 0x1000000;
+
+/**
+ * The labelled objects of one plate and the picture in which every object has the colour of its number (red + green × 256 + blue × 65536).
+ * This is what a Bambu printer needs to leave out single objects: `identify_id` is the number its command takes.
+ * @param {Buffer} buf sliced 3MF
+ * @param {number} plate
+ * @returns {{ labelled: boolean, objects: { id: number, name: string }[], pick: Buffer|null }}
+ */
+export function plateLabels(buf, plate) {
+  const config = readZipEntries(buf, (n) => n === 'Metadata/slice_info.config')['Metadata/slice_info.config'] || '';
+  const block = plateBlocks(config).find((xml) => Number(meta(xml, 'index')) === plate) || '';
+  const objects = tagsFrom(block, 'object').map((t) => attrs(t)).map((a) => ({ id: Number(a.identify_id), name: String(a.name || '') }));
+  const name = `Metadata/pick_${plate}.png`, picks = readZipEntries(buf, (n, usize) => usize <= MAX_PREVIEW_BYTES && n === name, true);
+  return { labelled: meta(block, 'label_object_enabled') === 'true', objects: objects.filter((o) => Number.isInteger(o.id) && o.id > 0 && o.id < PICK_ID_LIMIT),
+    pick: picks[name] || null };
 }
 
 /**

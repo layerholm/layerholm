@@ -1,5 +1,6 @@
 // Data for the tiles of the dashboard page (lib/core/glance.js). Every loader reads what the app already holds (database,
 // cached printer state); none of them asks a printer or any other device.
+import { usedPrice, vatConfig } from '../inventory/vat-price.js';
 import { decidesPickup, wishesWaiting } from '../guests/wish-attention.js';
 import { lowLimit } from '../util/util.js';
 import { openOutcomeSql } from '../db/open-print.js';
@@ -40,11 +41,12 @@ export function createTileLoaders(deps) {
     const limit = Number(notifyConfig().low_g) || DEFAULT_TIGHT_G;
     const all = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND IFNULL(is_sample, 0) = 0").all().map((s) => ({ s, rest: effRemaining(s) }));
     const low = all.filter((x) => x.rest !== null && x.rest <= lowLimit(x.s.weight_g, limit))
-      .sort((a, b) => (a.rest ?? 0) - (b.rest ?? 0)).map(({ s, rest }) => ({ id: s.id, label: spoolLabel(s), rest: Math.round(rest ?? 0), color_hex: s.color_hex || null }));
+      .sort((a, b) => (a.rest ?? 0) - (b.rest ?? 0)).map(({ s, rest }) => ({ id: s.id, label: spoolLabel(s), rest: Math.round(rest ?? 0), color_hex: s.color_hex || null,
+        more_colors: s.more_colors || null }));
     return { limit, count: low.length, items: low.slice(0, MAX_PER_TILE), unknown: all.filter((x) => x.rest === null).length };
   }
   /** Last print with its cost. @returns {Record<string, any>} */
-  const lastPrint = () => ({ print: db.prepare(`SELECT id, name, date, grams, duration_s, cost_total, success, ${openOutcomeSql('prints')} AS unrated FROM prints
+  const lastPrint = () => ({ print: db.prepare(`SELECT id, name, date, grams, duration_s, cost_total, success, mark, ${openOutcomeSql('prints')} AS unrated FROM prints
       ORDER BY date DESC, id DESC LIMIT 1`).get() || null });
   /** Due maintenance tasks over all printers. @returns {Record<string, any>} */
   function maintenance() {
@@ -89,7 +91,8 @@ function createStockLoaders(deps) {
   function stockTotal() {
     const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND IFNULL(is_sample, 0) = 0").all(); // samples are no stock
     const rest = spools.reduce((sum, s) => sum + (effRemaining(s) || 0), 0);
-    const value = spools.reduce((sum, s) => sum + (Number(s.price) || 0), 0);
+    const net = vatConfig(db).net;
+    const value = spools.reduce((sum, s) => sum + (Number(usedPrice(s, net)) || 0), 0);
     const unknown = spools.filter((s) => effRemaining(s) === null).length; // their weight is missing in rest_g
     return { count: spools.length, value: Math.round(value * CENTS) / CENTS, rest_g: Math.round(rest), unknown };
   }
@@ -111,9 +114,10 @@ function createStockLoaders(deps) {
   }
   /** Reorders that are due (minimum stock or reach). @returns {Record<string, any>} */
   function reorders() {
-    const items = deps.orderSuggest().items;
-    return { count: items.length, items: items.slice(0, MAX_PER_TILE).map((i) => ({ label: varietyLabel(i),
-      need: i.need, reason: (i.reasons || [])[0] || '', color_hex: i.color_hex || null })) };
+    const { items, used_up: usedUp = [] } = /** @type {Record<string, any>} */ (deps.orderSuggest());
+    return { used_up: usedUp.length, count: items.length, items: items.slice(0, MAX_PER_TILE).map((i) => ({ label: varietyLabel(i),
+      need: i.need, reason: (i.reasons || [])[0] || '', color_hex: i.color_hex || null,
+      more_colors: i.more_colors || null })) };
   }
   /** Finished products below their minimum (free pieces count). @returns {Record<string, any>} */
   function finishedLow() {

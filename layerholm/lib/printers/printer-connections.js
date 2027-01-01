@@ -6,14 +6,14 @@ import { cameraUrlCheck } from '../camera/extra-camera.js';
 import { certificateForgotten, certificateListBroken } from './printer-certificate.js';
 import { summarize as summarizePrinter } from './printer-state.js';
 import { createConnection, ifaceOf, isConfigured as printerReady, IFACES } from './adapters/index.js';
-import { PRINTER_MODELS, missingFields } from './printer-types.js';
+import { PRINTER_MODELS, missingFields, serialRow, keepSerialApart } from './printer-types.js';
 import { DEFAULT_SPOOL_G, TZ, escHtml, errorText, brokenAddress } from '../util/util.js';
 import { MS_PER_MINUTE, MS_PER_HOUR } from '../util/time-units.js';
 import { createPower } from '../power/power.js';
 import { watchOutletOwners } from '../power/outlet-owner.js';
 import { createOrders } from '../printing/orders.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { subscribeSocket } from './printer-listener.js';
+import { printerType } from './printer-types.js';
 import { toolPlaces } from './hotend-slot.js';
 import { lockedPrinters } from './printer-lock.js';
 import { overdueTasks } from './printer-hints.js';
@@ -24,6 +24,8 @@ import { inOneStep } from '../db/all-or-nothing.js';
 import { removeMisfitUnits } from '../db/slot-place.js';
 import { emptyRecords } from './empty-record.js';
 import { isStandardUnit } from '../core/terms.js';
+import { sampleConnection, SAMPLE_REFUSAL } from './sample-printer.js';
+import { isSample, sampleIds } from '../db/sample-marks.js';
 
 /**
  * What createPrinterConnections registers in the core (for the areas see the core in lib/core/core.js).
@@ -66,14 +68,39 @@ function pinUnits(db, units, main) {
   return units.map((u) => ({ ...u, printer_id: u.printer_id ?? main }));
 }
 
+/** Printers that get a connection: those with an address, and the sample printers (which get a stand-in). @param {any} db */
+function wantedPrinters(db) {
+  const samples = sampleIds(db, 'printers');
+  const rows = db.prepare('SELECT id, ip FROM printers WHERE active = 1').all();
+  return { samples, want: new Set(rows.filter((/** @type {any} */ p) => samples.has(p.id) || String(p.ip || '') !== '').map((p) => p.id)) };
+}
+/** Stand-in of a sample printer with the rolls the app has in its unit. @param {any} db @param {any} cfg */
+const sampleFakeConn = (db, cfg) => sampleConnection(cfg, () => db.prepare(`SELECT s.ams_slot AS slot, s.material, s.color_hex AS color FROM spools s
+  JOIN ams_units u ON u.id = s.ams_unit_id WHERE u.printer_id = ?`).all(cfg.id));
+/** Runtime of a sample printer: nothing is started. @param {any} rt @param {any} cfg @param {any} db */
+const sampleRuntime = (rt, cfg, db) => Object.assign(rt, { sample: true, conn: sampleFakeConn(db, cfg) });
+/** A sample printer gets no address or access data. @param {any} db @param {any} HttpError @param {number} pid @param {Record<string, any>} body */
+function refuseSampleAddress(db, HttpError, pid, body) {
+  if (isSample(db, 'printers', pid) && ['ip', 'serial', 'code', 'camera_url'].some((k) => String(body[k] ?? '').trim())) {
+    throw new HttpError(400, SAMPLE_REFUSAL);
+  }
+  return body;
+}
+/**
+ * Connection data of a sample printer: no address and no access data, whatever the row holds, so no path can reach a device.
+ * @param {PrinterCfg} cfg
+ * @returns {PrinterCfg}
+ */
+const sampleConfig = (cfg) => ({ ...cfg, ip: '', serial: '', code: '', login: '', camera_url: '', fetch: false, sample: true });
+
 /**
  * Connection data from a row of the table printers.
- * @param {DbRow} p row
+ * @param {DbRow} row
  * @param {boolean} camera feature "extra_camera" is on (otherwise no extra camera)
  * @returns {PrinterCfg}
  */
-function configOfRow(p, camera) {
-  const iface = ifaceOf(p);
+function configOfRow(row, camera) {
+  const p = serialRow(row), iface = ifaceOf(p);
   return { id: p.id, name: p.name, model: p.model || IFACES[iface].defaultModel, own_model: p.model || '', iface, login: String(p.login || '').trim(),
     ip: String(p.ip || '').trim(), serial: String(p.serial || '').trim(), code: String(p.code || '').trim(), enabled: !!p.live && !!p.active, fetch: !!p.fetch,
     track_switch: p.track_switch || '', camera_url: camera ? String(p.camera_url || '').trim() : '' };
@@ -88,7 +115,7 @@ function configOfRow(p, camera) {
 export function createPrinterConnections(core) {
   const { db, getRow, spoolLabel, getAms } = core;
   // Parts that are created later: looked up at call time (modules like assist return from the call without arguments)
-  const { trackDrying, trackJob, functionAn, assist: getAssist, timelapse: getTimelapse } = core.late;
+  const { trackDrying, trackJob, bedNote, featOn, assist: getAssist, timelapse: getTimelapse } = core.late;
 
   // ---------- Monitor printers (MQTT, read only), one or more printers, each with its own connection ----------
   // Main printer = first active printer with an IP: the default where no printer is named. Nothing stored may depend on it.
@@ -105,7 +132,8 @@ export function createPrinterConnections(core) {
    */
   const printerConfig = (pid = mainPrinterId()) => {
     const p = pid ? getRow('printers', pid) : null;
-    return p ? configOfRow(p, functionAn('extra_camera'))
+    if (p && isSample(db, 'printers', p.id)) return sampleConfig(configOfRow(p, false));
+    return p ? configOfRow(p, featOn('extra_camera'))
       : { id: null, name: '', model: 'H2C', iface: 'bambu', login: '', ip: '', serial: '', code: '', enabled: false, fetch: false, camera_url: '' };
   };
   // Printers without AMS (other makers): one slot for the printer spool per printer; the spool in it is shown by the live view
@@ -131,26 +159,27 @@ export function createPrinterConnections(core) {
   };
   // Power role of a printer outlet: always with the number, so it stays with its printer (lib/power/outlet-owner.js)
   /** Role of a printer's power outlet, empty without a printer. @param {number|null} pid @returns {string} */
-  const roleOf = (pid) => (pid ? `printer:${pid}` : '');
+  const roleOf = (pid) => (pid ? `${isSample(db, 'printers', pid) ? 'sample' : 'printer'}:${pid}` : ''); // no outlet for a sample printer
   /** Printer for a power role. @param {string} role @returns {number|null} */
   const pidOfRole = (role) => (/^printer:\d+$/.test(role || '') ? Number(role.slice(8)) : null);
   // printer ID → { pid, iface, conn, lastSeen, dryingSince, lastAms }; conn = connection from printer-adapters (Bambu, Moonraker, OctoPrint, PrusaLink)
   const runtimes = new Map();
   // Assign hotends by serial number (Bambu H2C, feature "hotend_detect"), asked on every message, writes only changes
-  const hotendDetection = createHotendDetection({ db, functionAn: (k) => functionAn(k) });
+  const hotendDetection = createHotendDetection({ db, featOn: (k) => featOn(k) });
   /** Adapt connections to the printer list: stop removed/changed ones, start new ones. @returns {void} */
   function syncPrinters() {
-    const want = new Set(db.prepare("SELECT id FROM printers WHERE active = 1 AND COALESCE(ip, '') <> ''").all().map((p) => p.id));
+    const { samples, want } = wantedPrinters(db);
     // stop removed printers and those with a changed interface
-    for (const [pid, rt] of runtimes) if (!want.has(pid) || rt.iface !== printerConfig(pid).iface) { rt.conn.stop(); runtimes.delete(pid); }
+    for (const [pid, rt] of runtimes) if (!want.has(pid) || rt.iface !== printerConfig(pid).iface || !!rt.sample !== samples.has(pid)) { rt.conn.stop(); runtimes.delete(pid); }
     for (const pid of want) {
       if (runtimes.has(pid)) continue;
       const cfg = printerConfig(pid);
       const rt = { pid, iface: cfg.iface, lastSeen: { state: null, name: null, key: null }, dryingSince: new Map(), lastAms: [] };
+      if (samples.has(pid)) { runtimes.set(pid, sampleRuntime(rt, cfg, db)); continue; }
       if (cfg.iface !== 'bambu') extUnitOf(pid);
       // Creality: WebSocket with a listener for diagnostics (lib/printers/printer-listener.js), the connection itself stays unchanged
       const WebSocketImpl = cfg.iface === 'creality' ? subscribeSocket(pid) : undefined;
-      rt.conn = createConnection(cfg, /** @type {ConnOpts} */ ({ getConfig: () => printerConfig(pid), getSpool: () => spoolAtPrinter(pid), feat: (k) => functionAn(k),
+      rt.conn = createConnection(cfg, /** @type {ConnOpts} */ ({ getConfig: () => printerConfig(pid), getSpool: () => spoolAtPrinter(pid), feat: (k) => featOn(k),
         ...(WebSocketImpl ? { WebSocketImpl } : {}),
         onReport: (/** @type {Record<string, any>} Report of the printer */ raw) => reportEvaluate(raw, rt, pid, cfg.iface) }));
       runtimes.set(pid, rt);
@@ -167,6 +196,7 @@ export function createPrinterConnections(core) {
    */
   function reportEvaluate(raw, rt, pid, iface) {
     trackJob(raw, rt);
+    bedNote(raw, pid);
     trackDrying(raw, rt);
     getAssist().onReport(raw, pid);
     if (iface === 'bambu') hotendDetection.report(pid, printerConfig(pid).model, raw);
@@ -179,8 +209,8 @@ export function createPrinterConnections(core) {
    * @param {number} pid
    * @returns {Record<string, any>} Connection (printer-adapters: start, stop, live, fetchFile, snapshot …)
    */
-  const connOf = (pid) => (runtimes.get(pid) || {}).conn || createConnection(printerConfig(pid), /** @type {ConnOpts} */ ({ getConfig: () => printerConfig(pid),
-    getSpool: () => spoolAtPrinter(pid), feat: (k) => functionAn(k), onReport: null }));
+  const connOf = (pid) => (runtimes.get(pid) || {}).conn || (isSample(db, 'printers', pid) ? sampleFakeConn(db, printerConfig(pid)) : createConnection(printerConfig(pid),
+    /** @type {ConnOpts} */ ({ getConfig: () => printerConfig(pid), getSpool: () => spoolAtPrinter(pid), feat: (k) => featOn(k), onReport: null })));
   /** Runtime of the main printer. @returns {PrinterRuntime|null} */
   const rtMain = () => runtimes.get(mainPrinterId()) || null;
   // Live state of a printer (without a connection: empty state with a hint)
@@ -243,7 +273,7 @@ export function createPrinterSync(core) {
 
   setTimeout(syncPrinters, 3000);
   // Bambu under a new address (lib/printers/printer-relocate.js)
-  startRelocate({ db: core.db, functionAn: (k) => core.functionAn(k), runtimes: core.runtimes, printerConfig: core.printerConfig, syncPrinters,
+  startRelocate({ db: core.db, featOn: (k) => core.featOn(k), runtimes: core.runtimes, printerConfig: core.printerConfig, syncPrinters,
     logEvent: (/** @type {any} */ level, /** @type {any} */ area, /** @type {any} */ text) => core.logEvent(level, area, text),
     notify: (/** @type {any} */ type, /** @type {any} */ key, /** @type {any} */ msg) => core.notify(type, key, msg) });
   // printer enabled/disabled → follow up connections; only report errors (e.g. database briefly locked),
@@ -289,7 +319,7 @@ export function createPowerAndOrders(core) {
     runtimes, connOf, rtMain, bambuLive, allLastAms, ACTIVE, jobByKey, prTag, unitsOf, amsToApp, notifications, notify, hotendDetection,
   } = core;
   // Parts that are created later: looked up at call time (modules like assist return from the call without arguments)
-  const { functionAn, assist: getAssist, timelapse: getTimelapse, repair: getRepair } = core.late;
+  const { featOn, assist: getAssist, timelapse: getTimelapse, repair: getRepair } = core.late;
 
   // ---------- Power: outlets, consumption, evaluation (lib/power/power.js) ----------
   const power = createPower({ db, HttpError, transaction: /** @type {(fn: Function) => any} as stated in lib/power/power.js */ (transaction), getRow, getSettings, readBody,
@@ -346,7 +376,7 @@ export function createPowerAndOrders(core) {
       model: cfg.model, iface: cfg.iface, track_switch: cfg.track_switch }, known_hotends: knownHotends(pid), hotend_questions: hotendDetection.questions(pid) };
   }
   /** Names for nozzles without a chip, see nozzlesWithNames. @param {Record<string, any>|null} l live state @param {{ id: number, model?: string }} cfg printer */
-  const namedNozzles = (l, cfg) => (l && Array.isArray(l.nozzles) && functionAn('hotend_detect')
+  const namedNozzles = (l, cfg) => (l && Array.isArray(l.nozzles) && featOn('hotend_detect')
     ? { nozzles: nozzlesWithNames(db, cfg, l.nozzles, l.changer || [], l.heads || []) } : {});
   /**
    * Hotends reported by the printer (inserted and in the changer) with their position and the registered hotend (id null = unknown,
@@ -356,7 +386,7 @@ export function createPowerAndOrders(core) {
    *   entered?: DbRow|null }>|null} serial number → assignment; entered = changed by hand, this one sits there according to the app (null = none)
    */
   function knownHotends(pid) {
-    if (!functionAn('hotend_detect')) return null;
+    if (!featOn('hotend_detect')) return null;
     const list = hotendDetection.reported().filter((h) => h.printer_id === pid);
     const known = hotendDetection.known(list.map((h) => h.sn)), entered = hotendDetection.entered(Number(pid));
     return Object.fromEntries(list.map((h) => [h.sn, { id: known[h.sn] ? known[h.sn].id : null, name: known[h.sn] ? known[h.sn].name : null,
@@ -373,22 +403,23 @@ export function createPowerAndOrders(core) {
   /** All active printers at a glance (connected, defective, state, progress, control). @returns {Record<string, any>[]} */
   function printersOverview() {
     // open repair cases: mark the printer as defective (tablet, queue, status)
-    const defect = functionAn('repairs') ? getRepair().defectPrinters() : new Set();
-    const locks = functionAn('printer_lock') ? lockedPrinters(db) : new Map(); // locked by a person with reason and name
-    const overdue = overdueTasks(functionAn, core.maintenance); // due maintenance, a hint on the tile (lib/printers/printer-hints.js)
-    const memos = functionAn('printer_memo'); // note slip per printer (lib/printers/printer-memo.js)
-    const relocate = functionAn('printer_relocate'); // Bambu under a new address (lib/printers/printer-relocate.js)
+    const defect = featOn('repairs') ? getRepair().defectPrinters() : new Set();
+    const locks = featOn('printer_lock') ? lockedPrinters(db) : new Map(); // locked by a person with reason and name
+    const overdue = overdueTasks(featOn, core.maintenance); // due maintenance, a hint on the tile (lib/printers/printer-hints.js)
+    const memos = featOn('printer_memo'); // note slip per printer (lib/printers/printer-memo.js)
+    const relocate = featOn('printer_relocate'); // Bambu under a new address (lib/printers/printer-relocate.js)
     const empty = emptyRecords(db);
     return db.prepare('SELECT * FROM printers ORDER BY id').all().filter((p) => p.active).map((p) => {
       const l = runtimes.has(p.id) ? runtimes.get(p.id).conn.live() : null;
       const c = printerConfig(p.id);
       return { id: p.id, name: p.name, model: c.model, iface: c.iface, connected: !!(l && l.status === 'connected' && !l.silent),
-        silent: !!l?.silent, configured: !!String(p.ip || '').trim(), empty: empty.has(p.id), printed: !!empty.get(p.id),
+        silent: !!l?.silent, ...(c.sample ? { sample: true } : {}), configured: c.sample || !!String(p.ip || '').trim(), ready: !!(c.sample || printerReady(c)),
+        empty: empty.has(p.id), printed: !!empty.get(p.id),
         defect: defect.has(p.id), locked: locks.get(p.id) || null, overdue: overdue.get(p.id) || [], memo: memos ? memoOf(p) : null,
         moved: relocate ? movedOf(p) : null,
         tools: toolPlaces(c.model, l, (db.prepare('SELECT MAX(tool_slot) AS m FROM hotends WHERE printer_id = ?').get(p.id).m ?? -1) + 1),
         state: l && l.print ? l.print.state : null, percent: l && l.print ? l.print.percent : null, main: p.id === mainPrinterId(), ...reports(l),
-        control: functionAn('live_control') ? controlCaps(c.iface) : [] };
+        control: featOn('live_control') && !c.sample ? controlCaps(c.iface) : [] };
     });
   }
 
@@ -398,7 +429,7 @@ export function createPowerAndOrders(core) {
     DEFAULT_SPOOL_G, deductedNow, logUsage, parseFile, deleteFile, suggestFor, queueHintAfter, queueHintDuring, rebookPrintItems, updatePrint, costsNewCompute,
     mainPrinterId,
     printerConfig, runtimes, rtMain, connOf, prTag, unitsOf, amsToApp, ACTIVE, jobByKey, fmtDur, escH: escHtml, notifications, power, roleOf,
-    getAssist: getAssist, getTimelapse, featOn: (k) => functionAn(k) });
+    getAssist: getAssist, getTimelapse, featOn: (k) => featOn(k) });
   const { eventFromNotify, jobEvents, applyBackupSplit, currentColorLog, trackJob, buildJobDoneMsg, fetchJobFile, listJobs, dismissJob } = orders;
 
   Object.assign(core, /** @satisfies {CorePowerAndJobs} */ ({
@@ -442,7 +473,7 @@ function refuseSharedSerial(db, pid, serial, before) {
  */
 export function createPrinterSettings(core) {
   const { HttpError, db, getRow, getSettings, mainPrinterId, printerConfig, runtimes, syncPrinters } = core;
-  const { functionAn } = core.late; // parts that are created later: looked up at call time
+  const { featOn } = core.late; // parts that are created later: looked up at call time
 
   // Save the connection of a printer (without id: main printer). The access code stays in the container and never goes back to the browser.
   // Models (drawing in the live view): PRINTER_MODELS in lib/printers/printer-types.js
@@ -458,7 +489,7 @@ export function createPrinterSettings(core) {
     if (!Object.hasOwn(IFACES, iface)) throw new HttpError(400, 'Unbekannte Schnittstelle');
     // type with its own feature switch (lib/printers/printer-types.js 'funktion', e.g. Creality): choosing it anew only if it is on
     const toggle = IFACES[iface].feature;
-    if (toggle && !functionAn(toggle) && printerConfig(pid).iface !== iface) throw new HttpError(400,
+    if (toggle && !featOn(toggle) && printerConfig(pid).iface !== iface) throw new HttpError(400,
       `${IFACES[iface].name} ist unter Einstellungen › Funktionen abgeschaltet`);
     return iface;
   }
@@ -485,7 +516,7 @@ export function createPrinterSettings(core) {
     const sets = { iface };
     if ('ip' in body) sets.ip = ip;
     if ('enabled' in body) sets.live = body.enabled ? 1 : 0;
-    if ('serial' in body) sets.serial = bambu ? serial : null;
+    if ('serial' in body) sets.serial = printerType(iface)?.fields.serial ? serial : null;
     return sets;
   }
   /**
@@ -502,10 +533,10 @@ export function createPrinterSettings(core) {
     if ('login' in body) { const lg = String(body.login || '').trim(); if (lg && !/^[\w.@-]{1,40}$/.test(lg)) throw new HttpError(400,
       'Benutzername ungültig'); sets.login = lg || null; }
     if ('fetch' in body) sets.fetch = body.fetch ? 1 : 0;
-    if ('track_switch' in body) { const ts = acceptValue('printer.track_switch', String(body.track_switch || '')); if (!['', 'yes', 'no'].includes(ts)) throw new HttpError(400,
+    if ('track_switch' in body) { const ts = String(body.track_switch || ''); if (!['', 'yes', 'no'].includes(ts)) throw new HttpError(400,
       'Filamentweiche: automatisch, ja oder nein'); sets.track_switch = ts || null; }
     if ('model' in body) { if (body.model && !PRINTER_MODELS.includes(body.model)) throw new HttpError(400, 'Unbekanntes Druckermodell'); sets.model = body.model || null; }
-    if ('camera_url' in body && functionAn('extra_camera')) sets.camera_url = extraCameraOut(body.camera_url, before?.camera_url);
+    if ('camera_url' in body && featOn('extra_camera')) sets.camera_url = extraCameraOut(body.camera_url, before?.camera_url);
     const code = String(body.code ?? '').trim();
     if (code === '-') { sets.code = null; return; }
     if (!code) return;
@@ -534,10 +565,10 @@ export function createPrinterSettings(core) {
     let pid = Number(body.id) || mainPrinterId();
     if (!pid) pid = Number(db.prepare("INSERT INTO printers (name) VALUES ('Drucker')").run().lastInsertRowid);
     if (!getRow('printers', pid)) throw new HttpError(404, 'Drucker nicht gefunden');
-    const iface = printerIfaceFrom(body, pid);
+    const iface = printerIfaceFrom(refuseSampleAddress(db, HttpError, pid, body), pid);
     const before = getRow('printers', pid);
     const sets = Object.assign(printerAddressSets(body, iface, before), { added_by_user: 1 });
-    printerOptionSets(body, iface === 'bambu', sets, before);
+    printerOptionSets(body, iface === 'bambu', sets, before); keepSerialApart(iface, sets);
     refuseSharedSerial(db, pid, sets.serial, before.serial);
     forgetMoveStamp(/** @type {Record<string, any>} */ (before), sets);
     const keys = Object.keys(sets), gone = removeMisfitUnits(core, before, sets);

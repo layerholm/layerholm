@@ -1,7 +1,7 @@
 'use strict';
 /* Layerholm – stock of finished products (page #products, Stock › Finished parts, feature “product_stock”, server: lib/inventory/product-routes.js):
    per product and colour what was printed, is in storage, reserved and handed over. The numbers come from the server; nothing is stored as a sum here.
-   On a phone every variant shows four numbers as 2×2, on a wide screen a table. Dialogs: product-dialogs.js.
+   On a phone every variant shows the free pieces large with „Buchen“ beside them, cost and history folded; on a wide screen a table. Dialogs: product-dialogs.js.
    Depends on: basics.js (api, esc, toast, fail, state, store, view), feature-switches.js (featUsageKind, feat), router.js (ROUTES, routerSetTopinfo). */
 // Prefix: prods (stock of products) – global names of this file are called prods… or PRODS_… (checked by tools/global-names.mjs)
 
@@ -9,7 +9,7 @@
  * Numbers of a variant as GET products answers them.
  * @typedef {{ id: number, name: string, color_hex: string|null, min_stock: number|null, sku: string|null, printed: number, stored: number, reserved: number,
  *   free: number, sold: number, own_use: number, gift: number, scrap: number, opening: number, correction: number, waiting: number, low: boolean,
- *   parts: { id: number, name: string, pieces: number }[], unit_cost: number|null, value: number, unknown_cost: number,
+ *   market: number, parts: { id: number, name: string, pieces: number }[], unit_cost: number|null, value: number, unknown_cost: number,
  *   plates: { pieces: number, per_piece: number }[], share_basis: 'grams'|'pieces'|null, places?: { id: number, name: string, qty: number }[],
  *   unplaced?: number }} ProdVariant
  */
@@ -32,6 +32,11 @@ const prodsVariantName = (v) => v.name || 'ohne Variante';
 const prodsDot = (v) => (v.color_hex ? `<span class="card-sw" data-css="background:${cssCol(v.color_hex)}"></span> ` : '');
 /** Red note when more left than there is. @param {ProdVariant} v @returns {string} */
 const prodsShortHtml = (v) => (v.stored < 0 || v.free < 0 ? '<span class="pill empty">Fehlbestand, bitte zählen</span>' : '');
+
+/** A longer product name keeps the whole width on a phone (style.css .prod-head.long). */
+const PRODS_LONG_NAME = 32;
+/** How many variants below their minimum the hint names before it folds the rest. */
+const PRODS_LOW_SHOWN = 3;
 
 /** How the cost of a plate with several products was split, as a sentence. @type {Record<string, string>} */
 const PRODS_SHARE_WORDS = { grams: 'Gemeinsame Platten sind nach Gramm geteilt.',
@@ -58,18 +63,24 @@ function prodsValueHtml() {
     <div>Gerechnet mit den Druckkosten fertiger Stücke, lose Teile zählen nicht mit. Keine Bewertung für die Steuer.</div></div></div>`;
 }
 
-/** Notes below a variant: cost, below minimum, waiting for rating, pieces of parts. @param {ProdVariant} v @returns {string} */
+/** Notes on the state of a variant: places, pieces of parts, waiting for rating, below minimum. @param {ProdVariant} v @returns {string} */
 function prodsNotesHtml(v) {
   const parts = v.parts.length ? `<div class="muted small">Teile gedruckt: ${v.parts.map((p) => `${esc(p.name)} ${p.pieces}`).join(', ')}</div>` : '';
   const what = v.parts.length ? counted(v.waiting, 'Teil wartet', 'Teile warten') : counted(v.waiting, 'Stück wartet', 'Stück warten');
   const waiting = v.waiting ? `<div class="muted small">${what} auf Bewertung</div>` : '';
   const low = v.low ? `<div class="small"><span class="pill opened">unter Mindestbestand ${v.min_stock}</span></div>` : '';
-  return `${prodsCostHtml(v)}${prodlPlacesHtml(v)}${parts}${waiting}${low}${prodsShortHtml(v) ? `<div>${prodsShortHtml(v)}</div>` : ''}`;
+  return `${prodlPlacesHtml(v)}${parts}${waiting}${low}${prodsShortHtml(v) ? `<div>${prodsShortHtml(v)}</div>` : ''}`;
 }
 
-/** Buttons of one variant. @param {Prod} p @param {ProdVariant} v @returns {string} */
-const prodsButtonsHtml = (p, v) => `${prodsMayEdit() ? `<button type="button" class="btn sm" data-prodbook="${p.id}:${v.id}">Buchen</button>` : ''}
-  <button type="button" class="btn sm" data-prodlog="${p.id}">Verlauf</button>${prodsMoveButtonHtml(p, v)}`;
+/** „Buchen“ of one variant. @param {Prod} p @param {ProdVariant} v @returns {string} */
+const prodsBookHtml = (p, v) => (prodsMayEdit() ? `<button type="button" class="btn sm" data-prodbook="${p.id}:${v.id}">Buchen</button>` : '');
+
+/** The other buttons of one variant. @param {Prod} p @param {ProdVariant} v @returns {string} */
+const prodsOtherHtml = (p, v) => `<button type="button" class="btn sm" data-prodlog="${p.id}">Verlauf</button>${prodsMoveButtonHtml(p, v)}`;
+
+/** Buttons of one variant in the table. @param {Prod} p @param {ProdVariant} v @returns {string} */
+const prodsButtonsHtml = (p, v) => `${prodsBookHtml(p, v)}
+  ${prodsOtherHtml(p, v)}`;
 
 /** „Umlagern“, only while there is a place for finished parts. @param {Prod} p @param {ProdVariant} v @returns {string} */
 const prodsMoveButtonHtml = (p, v) => (prodsMayEdit() && prodlTargets().length
@@ -81,27 +92,51 @@ function prodsMove(button) {
   if (p) prodlMoveDialog(p, p.variants.find((v) => v.id === variant), prodsRender);
 }
 
-/** The other numbers of a variant in one small line (phone). @param {ProdVariant} v @returns {string} */
-const prodsNumbersHtml = (v) => `<div class="prod-nums muted small">${[['Gedruckt', v.printed], ['Lagernd', v.stored], ['Reserviert', v.reserved],
-  [prodsSells() ? 'Verkauft' : 'Weggegeben', v.sold]].map(([word, value]) => `<span>${word} <b>${value}</b></span>`).join('')}</div>`;
+/**
+ * Pieces that left the shelf for someone: sold where the user sells; otherwise everything given away or used, so that no piece seems lost.
+ * @param {ProdVariant} v
+ * @returns {[string, number]} word and pieces
+ */
+const prodsGone = (v) => (prodsSells() ? ['Verkauft', v.sold] : ['Entnommen', v.sold + v.own_use + v.gift]);
 
-/** One variant on a phone: the free pieces large, the other numbers small. @param {Prod} p @param {ProdVariant} v @returns {string} */
+/** The other numbers of a variant in one small line (phone); a zero says nothing and is left out. @param {ProdVariant} v @returns {string} */
+function prodsNumbersHtml(v) {
+  const numbers = [['Gedruckt', v.printed], ['Lagernd', v.stored], ['Reserviert', v.reserved - v.market], ['Auf dem Markt', v.market], prodsGone(v)]
+    .filter(([, value]) => value);
+  return numbers.length ? `<div class="prod-nums muted small">${numbers.map(([word, value]) => `<span>${word} <b>${value}</b></span>`).join('')}</div>` : '';
+}
+
+/**
+ * Cost, value, history and moving on a phone: closed until asked for (folds.js keeps it open). The title names only what this account finds inside;
+ * „Nur ansehen“ has no buttons here, and without a cost line no fold at all.
+ * @param {Prod} p
+ * @param {ProdVariant} v
+ * @returns {string}
+ */
+function prodsMoreHtml(p, v) {
+  const cost = prodsCostHtml(v), read = viewerOnly(), move = read ? '' : prodsMoveButtonHtml(p, v);
+  const title = [cost ? 'Kosten, Wert' : '', read ? '' : 'Verlauf', move ? 'Umlagern' : ''].filter(Boolean).join(', ');
+  const buttons = read ? '' : `<div class="btn-row">${prodsOtherHtml(p, v)}</div>`;
+  return title ? foldKeptHtml(`prod-${v.id}`, title, `${cost}${buttons}`) : '';
+}
+
+/** One variant on a phone: the free pieces large, „Buchen“ beside them, the rest below. @param {Prod} p @param {ProdVariant} v @returns {string} */
 function prodsCardVariantHtml(p, v) {
   const head = p.variants.length > 1 || v.name ? `<div>${prodsDot(v)}<b>${esc(prodsVariantName(v))}</b></div>` : '';
   return `<div class="prod-variant">
     <div class="prod-shelf"><div class="prod-free${v.free < 0 ? ' bad-txt' : ''}"><b>${v.free}</b><span class="small muted">frei</span></div>
-      <div class="grow">${head}${prodsNumbersHtml(v)}</div></div>${prodsNotesHtml(v)}
-    <div class="btn-row">${prodsButtonsHtml(p, v)}</div></div>`;
+      <div class="grow">${head}${prodsNumbersHtml(v)}</div>${prodsBookHtml(p, v)}</div>${prodsNotesHtml(v)}${prodsMoreHtml(p, v)}</div>`;
 }
 
 /** One table row on a wide screen. @param {Prod} p @param {ProdVariant} v @returns {string} */
-const prodsRowHtml = (p, v) => `<tr${v.low ? ' class="prod-low"' : ''}><td>${prodsDot(v)}${esc(prodsVariantName(v))}${prodsNotesHtml(v)}</td>
-  <td>${v.printed}</td><td>${v.stored}</td><td>${v.reserved}</td><td><b>${v.free}</b></td><td>${v.sold}</td><td>${v.min_stock ?? '–'}</td>
+const prodsRowHtml = (p, v) => `<tr${v.low ? ' class="prod-low"' : ''}><td>${prodsDot(v)}${esc(prodsVariantName(v))}${prodsCostHtml(v)}${prodsNotesHtml(v)}</td>
+  <td>${v.printed}</td><td>${v.stored}</td><td>${v.reserved - v.market}${v.market
+  ? `<div class="muted small">Markt: ${v.market}</div>` : ''}</td><td><b>${v.free}</b></td><td>${prodsGone(v)[1]}</td><td>${v.min_stock ?? '–'}</td>
   <td><span class="prod-actions">${prodsButtonsHtml(p, v)}</span></td></tr>`;
 
 /** Table of the variants on a wide screen. @param {Prod} p @returns {string} */
 const prodsTableHtml = (p) => `<div class="tbl-wrap prod-wide"><table class="tbl"><tr><th>Variante</th><th>Gedruckt</th><th>Lagernd</th><th>Reserviert</th>
-  <th>Frei</th><th>${prodsSells() ? 'Verkauft' : 'Weggegeben'}</th><th>Minimum</th><th></th></tr>${p.variants.map((v) => prodsRowHtml(p, v)).join('')}</table></div>`;
+  <th>Frei</th><th>${prodsSells() ? 'Verkauft' : 'Entnommen'}</th><th>Minimum</th><th></th></tr>${p.variants.map((v) => prodsRowHtml(p, v)).join('')}</table></div>`;
 
 /** Preview image of the model, only with the library switched on. @param {Prod} p @returns {string} */
 const prodsImageHtml = (p) => (p.model_id && p.has_image && feat('library') ? `<img class="print-thumb" src="/api/library/${p.model_id}/thumb" alt="" loading="lazy">`
@@ -110,26 +145,30 @@ const prodsImageHtml = (p) => (p.model_id && p.has_image && feat('library') ? `<
 /** One product card. @param {Prod} p @returns {string} */
 function prodsProductHtml(p) {
   const edit = prodsMayEdit() ? `<button type="button" class="btn sm" data-prodedit="${p.id}">Bearbeiten</button>` : '';
-  return `<div class="card card-pad" data-prodid="${p.id}"><div class="prod-head">${prodsImageHtml(p)}<div class="grow"><b>${esc(p.name)}</b>
+  const head = p.name.length > PRODS_LONG_NAME ? 'prod-head long' : 'prod-head';
+  return `<div class="card card-pad" data-prodid="${p.id}"><div class="${head}">${prodsImageHtml(p)}<div class="grow"><b>${esc(p.name)}</b>
       ${p.note ? `<div class="muted small">${esc(p.note)}</div>` : ''}</div>${edit}</div>
     <div class="prod-phone">${p.variants.map((v) => prodsCardVariantHtml(p, v)).join('')}</div>${prodsTableHtml(p)}</div>`;
 }
 
-/** Hint about variants below their minimum. @returns {string} */
+/** Hint about variants below their minimum; with many of them the first ones show and a tap opens the rest. @returns {string} */
 function prodsLowHtml() {
   const low = prodsList.flatMap((p) => p.variants.filter((v) => v.low).map((v) => `${p.name}${v.name ? ` (${v.name})` : ''}: frei ${v.free}, Minimum ${v.min_stock}`));
-  return low.length ? `<div class="notice info stack" data-css="cursor:default">⚠ Nachdrucken: ${low.map(esc).join(' · ')}</div>` : '';
+  const rest = low.slice(PRODS_LOW_SHOWN).map(esc);
+  const more = rest.length ? foldKeptHtml('prod-low', `Noch ${rest.length} weitere`, `<div>${rest.join(' · ')}</div>`) : '';
+  return low.length ? `<div class="notice info stack" data-css="cursor:default">⚠ Nachdrucken: ${low.slice(0, PRODS_LOW_SHOWN).map(esc).join(' · ')}${more}</div>` : '';
 }
 
 /** Body of the page. @returns {string} */
 function prodsPageHtml() {
   const add = prodsMayEdit() ? '<div class="btn-row pc-cap" data-css="margin-bottom:8px"><button type="button" class="btn primary" id="prod-add">＋ Produkt</button></div>' : '';
-  const empty = `<div class="empty">Noch keine Produkte.<br>Lege an, was du auf Vorrat druckst. Danach wählst du beim Erfassen eines Drucks „Für den Vorrat“.</div>`;
-  return `${add}${prodsLowHtml()}${prodsList.length ? prodsList.map(prodsProductHtml).join('') + prodsValueHtml() : empty}`;
+  const empty = illustrationsEmptyHtml('<b>Noch keine Produkte.</b><br>Lege an, was du auf Vorrat druckst. Beim Erfassen eines Drucks wählst du dann „Für den Vorrat“.', true);
+  return `${add}${mktSectionHtml()}${prodsLowHtml()}${prodsList.length ? prodsList.map(prodsProductHtml).join('') + prodsValueHtml() : empty}`;
 }
 
 /** Wire the buttons of the page. @returns {void} */
 function prodsWire() {
+  mktWire();
   $('#prod-add')?.addEventListener('click', () => proddProductDialog(null));
   $$('[data-prodedit]', view).forEach((b) => b.addEventListener('click', () => proddProductDialog(prodsFind(Number(b.dataset.prodedit)))));
   $$('[data-prodbook]', view).forEach((b) => b.addEventListener('click', () => {
@@ -148,6 +187,7 @@ async function prodsRender() {
   routerSetTitle('Fertige Teile');
   locationsSet(await api('GET', 'locations'));
   prodsList = (await api('GET', 'products')).products;
+  await mktLoad();
   view.innerHTML = prodsPageHtml();
   prodsWire();
 }

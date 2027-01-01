@@ -13,8 +13,8 @@ import { mustExist, mustChange } from '../http/http-error.js';
 import { deviceMirror, mirroredId } from '../util/device-id.js';
 import { MS_PER_DAY as DAY_MS } from '../util/time-units.js';
 import { multicolorNameNow } from '../core/terms.js';
-import { oldTableName, oldColumnName, newTableName, newColumnName, settingsRename, ASIDE_SETTING } from './names-migration.js';
-import { newValue, valuesRename, defaultsRename } from './values-migration.js';
+import { ASIDE_SETTING } from './names-aside.js';
+import { trashEntryOld, OLD_ENTRY_TEXT } from './legacy/old-trash.js';
 import { migrateRestored } from './schema.js';
 import { smallPartsBack } from '../inventory/small-part-list.js';
 import { relinkKindList } from '../inventory/own-kinds.js';
@@ -45,12 +45,21 @@ const photoDef = (table) => Object.values(PHOTO_TABLES).find((p) => p.table === 
  */
 const rowKey = (table) => (photoDef(table) || { key: 'id' }).key;
 /**
- * A photo whose spool or project is gone has nothing to hang on.
- * @param {string} table table of the row
- * @param {Record<string, any>} record row to insert
- * @returns {boolean}
+ * Clear references to records that are gone by now.
+ * @param {any} db
+ * @param {string} table
+ * @param {Record<string, any>} record row to insert, changed in place
+ * @returns {boolean} false: the row went along with a record that is gone (ON DELETE CASCADE), there is nothing to hang it on
  */
-const orphanPhoto = (table, record) => { const photo = photoDef(table); return !!photo && record[photo.parent] === null; };
+function clearGoneReferences(db, table, record) {
+  for (const key of db.prepare(`PRAGMA foreign_key_list(${table})`).all()) {
+    const value = record[key.from];
+    if (value === null || value === undefined || db.prepare(`SELECT 1 FROM ${key.table} WHERE ${key.to || 'id'} = ?`).get(value)) continue;
+    if (key.on_delete === 'CASCADE') return false;
+    record[key.from] = null;
+  }
+  return true;
+}
 
 /** A reservation of a finished product that is gone by now would be booked on nothing. @param {any} db @param {string} table @param {any} record */
 const orphanReservation = (db, table, record) => table === 'product_moves' && record.kind === 'reserved'
@@ -59,13 +68,14 @@ const KIND_LABEL = {
   spools: 'Rolle', hotends: 'Hotend / Düse', expenses: 'Ausgabe', shopping: 'Einkaufszettel', locations: 'Lagerort',
   plates: 'Druckplatte', projects: 'Projekt', /** Name using the current name of the multi-color unit. @returns {string} */
   get ams_units() { return multicolorNameNow(); }, printers: 'Drucker', purchase: 'Eingebuchte Ware', print: 'Druck', incoming: 'Unterwegs',
-  shop_groups: 'Einkaufs-Projekt', products: 'Produkt', product_variants: 'Produkt-Variante', own_kinds: 'Eigene Art',
-  customers: 'Kunde', overhead_contributions: 'Unkostenbeitrag',
+  shop_groups: 'Einkaufs-Projekt', products: 'Produkt', product_variants: 'Produkt-Variante', markets: 'Markt', own_kinds: 'Eigene Art',
+  customers: 'Kunde', overhead_contributions: 'Unkostenbeitrag', parts: 'Kleinteil',
 };
 
 // Access data stays at the current state when restoring (owner decision 30.11., audit run 6 A1-01): otherwise
 // deleted accounts, old passwords and revoked API keys would apply again. Not for a move (there they come from the package).
-const ACCESS_TABLES = ['users', 'api_keys', 'webhooks'];
+// connected AI assistants stay like the keys: a restore must not bring back a connection that was ended since
+const ACCESS_TABLES = ['users', 'passkeys', 'api_keys', 'webhooks', 'auth_assistant_clients', 'auth_assistant_grants', 'auth_assistant_spent'];
 /**
  * State of the guest portal in the app (f3d3-3, f3d3-4): list of portal guests, blocks and deletions in the queue, the numbers of the requests
  * in the portal and the deletion log. It belongs with the
@@ -316,25 +326,6 @@ function invoiceFieldsSync(db, paid) {
   }
 }
 /**
- * Bring the row of a trash entry to the new names: entries from before the names migration carry old table and column names (k12-5).
- * @param {string} table Old or new table name
- * @param {Record<string, any>} row Row
- * @returns {{ table: string, row: Record<string, any> }}
- */
-function snapshotNew(table, row) {
-  const now = newTableName(table);
-  return { table: now, row: Object.fromEntries(Object.entries(row).map(([k, v]) => { const col = newColumnName(now, k); return [col, newValue(now, col, v)]; })) };
-}
-/**
- * Bring the reference of a trash entry to the new names.
- * @param {{ table: string, col: string }} link
- * @returns {{ table: string, col: string }}
- */
-function linkNew(link) {
-  const table = newTableName(link.table);
-  return { table, col: newColumnName(table, link.col) };
-}
-/**
  * The debits of a print entry. An entry of an older version names the filament of each position, not what the spool really got back (a full
  * spool takes nothing) nor the usage line after which a hand entry counts: both are made up here, one debit per spool.
  * @param {import('../core/types.js').Db} db
@@ -372,19 +363,22 @@ function checkAlreadyBack(rows, restored, HttpError) {
   }
 }
 /**
- * Photo rows of rows that are about to be deleted, to put them into the trash together with their parent. The database would delete them
- * with ON DELETE CASCADE, so a restored spool or project would come back without its photos. The image is stored as Base64 (JSON has no bytes).
+ * Rows the database deletes along with the given ones (ON DELETE CASCADE): photos, and the way of a roll. They go into the trash with
+ * their parent, otherwise a restored spool or project comes back without them. The image is stored as Base64 (JSON has no bytes).
+ * Working steps and offers of a project: takeOfferRows in lib/billing/work-steps.js. A new such table: tests/trash-children-test.mjs.
  * @param {import('../core/types.js').Db} db
- * @param {string} table parent table (spools or projects; any other table has no photos)
+ * @param {string} table parent table (spools or projects; any other table has none of these)
  * @param {number[]} ids IDs of the rows that are deleted
- * @returns {Record<string, any[]>} { photo table: rows }, empty when there is nothing to keep
+ * @returns {Record<string, any[]>} { child table: rows }, empty when there is nothing to keep
  */
-export function trashPhotoRows(db, table, ids) {
+export function trashChildRows(db, table, ids) {
   const photo = PHOTO_TABLES[table];
   if (!photo || !ids.length) return {};
-  const rows = /** @type {any[]} */ (db.prepare(`SELECT * FROM ${photo.table} WHERE ${photo.parent} IN (${ids.map(() => '?').join(',')})`).all(...ids))
-    .map((r) => ({ ...r, image: { [BLOB_KEY]: Buffer.from(r.image).toString('base64') } }));
-  return rows.length ? { [photo.table]: rows } : {};
+  /** @param {string} child @returns {any[]} */
+  const rowsOf = (child) => db.prepare(`SELECT * FROM ${child} WHERE ${photo.parent} IN (${ids.map(() => '?').join(',')}) ORDER BY rowid`).all(...ids);
+  const rows = rowsOf(photo.table).map((r) => ({ ...r, image: { [BLOB_KEY]: Buffer.from(r.image).toString('base64') } }));
+  const moves = table === 'spools' ? rowsOf('spool_moves') : [];
+  return { ...(rows.length && { [photo.table]: rows }), ...(moves.length && { spool_moves: moves }) };
 }
 /**
  * A photo the user deletes or replaces must not come back: restored entries stay hidden in the trash (a later backup restore can show
@@ -420,11 +414,11 @@ function restoreState(db, id, prev) {
   db.prepare('UPDATE spools SET location = prev_location, ams_unit_id = NULL, ams_slot = NULL WHERE id = ? AND ams_unit_id IS NOT NULL').run(id);
 }
 
-/** Put one cleared reference back: into a list (own kinds of a place), else only where the column is still empty. */
+/** Put one reference back: into a list (own kinds of a place), else only where the column still holds what the deletion left (link.from, usually nothing). */
 function relinkRow(db, link) {
   if (link.list) { relinkKindList(db, link); return; }
   /** The column, only where nobody else set it since. */
-  const attach = () => { db.prepare(`UPDATE ${link.table} SET ${link.col} = ? WHERE id = ? AND ${link.col} IS NULL`).run(link.value, link.id); };
+  const attach = () => { db.prepare(`UPDATE ${link.table} SET ${link.col} = ? WHERE id = ? AND ${link.col} IS ?`).run(link.value, link.id, link.from ?? null); };
   // a print back in its project: pieces already taken from the stock count anew
   if (link.table === 'prints' && link.col === 'project_id') recostAround(db, link.id, attach);
   else attach();
@@ -541,15 +535,10 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
    * @returns {boolean} true = inserted (false: table unknown or ID already taken)
    */
   function insertRow(table, row, notes) {
-    ({ table, row } = snapshotNew(table, row)); if (!realTable(table)) return false;
+    if (!realTable(table)) return false;
     if (db.prepare(`SELECT 1 FROM ${table} WHERE ${rowKey(table)} = ?`).get(row[rowKey(table)])) return false;
     const have = new Set(columnsOf(table)), record = Object.fromEntries(Object.entries(row).filter(([k]) => have.has(k)).map(([k, v]) => [k, blobBack(v)]));
-    for (const foreignKey of db.prepare(`PRAGMA foreign_key_list(${table})`).all()) {
-      const value = record[foreignKey.from];
-      if (value !== null && value !== undefined
-        && !db.prepare(`SELECT 1 FROM ${foreignKey.table} WHERE ${foreignKey.to || 'id'} = ?`).get(value)) record[foreignKey.from] = null;
-    }
-    if (orphanPhoto(table, record) || orphanReservation(db, table, record)) return false;
+    if (!clearGoneReferences(db, table, record) || orphanReservation(db, table, record)) return false;
     notes.push(...fitIn(db, table, record));
     const keys = Object.keys(record);
     db.prepare(`INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => record[k]));
@@ -593,13 +582,12 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
 
   /**
    * Storage location: re-attach sub-locations (only if not attached elsewhere in the meantime); an own kind also goes back into lists (link.list).
-   * @param {{ table: string, col: string, value: any, id: number, list?: boolean }[]} links References that were cleared on deletion
+   * @param {{ table: string, col: string, value: any, id: number, list?: boolean, from?: string|null }[]} links References that were cleared on deletion
    * @returns {void}
    */
   function relink(links) {
     for (const link of links) {
-      const { table, col } = linkNew(link); if (!realTable(table) || !columnsOf(table).includes(col)) continue;
-      relinkRow(db, { ...link, table, col });
+      if (realTable(link.table) && columnsOf(link.table).includes(link.col)) relinkRow(db, link);
     }
   }
 
@@ -640,6 +628,7 @@ export function createTrash({ db, HttpError, transaction, deviceId: device }) {
   function restore(id) {
     const entry = mustExist(db.prepare('SELECT * FROM trash WHERE id = ? AND restored_at IS NULL').get(id), 'Nicht mehr im Papierkorb');
     const data = JSON.parse(entry.data);
+    if (trashEntryOld(db, data)) throw new HttpError(409, OLD_ENTRY_TEXT);
     checkJobNotRecaptured(data);
     let restored = 0, spools = (data.debits || []).map((d) => d.spool_id), notes = /** @type {string[]} */ ([]);
     transaction(() => {
@@ -702,24 +691,23 @@ function createRestore({ db, HttpError, transaction, columnsOf, deviceId: device
   /**
    * Take over the content of all common tables from the attached backup `bk`.
    * @param {Set<string>} skip Tables that stay as they are
+   * @param {boolean} move a move to a new installation: the accounts come from the package
    * @returns {{ copied: number, lacking: Set<string> }} tables taken over; "table.column" of those the backup did not have
    */
-  function copyTablesFromBackup(skip) {
+  function copyTablesFromBackup(skip, move) {
+    if (move) passkeysDrop(); // the accounts come from the package: a passkey kept here would sit on another person
     const backupTables = new Set(tablesOf('bk')), lacking = /** @type {Set<string>} */ (new Set());
     let copied = 0;
     for (const table of tablesOf('main')) {
-      // Backups from before R32 carry the old German table and column names (lib/db/names-migration.js)
-      const from = backupTables.has(table) ? table : oldTableName(table);
-      if (skip.has(table) || !backupTables.has(from)) continue;
-      const backupCols = new Set(db.prepare(`PRAGMA bk.table_info("${from}")`).all().map((c) => c.name));
-      const wanted = columnsOf(table).map((c) => [c, backupCols.has(c) ? c : oldColumnName(table, c)]);
-      const pairs = wanted.filter(([, c]) => backupCols.has(c));
-      wanted.filter(([, c]) => !backupCols.has(c)).forEach(([c]) => lacking.add(`${table}.${c}`));
-      const into = pairs.map(([c]) => `"${c}"`).join(','), out = pairs.map(([, c]) => `"${c}"`).join(',');
+      if (skip.has(table) || !backupTables.has(table)) continue;
+      const backupCols = new Set(db.prepare(`PRAGMA bk.table_info("${table}")`).all().map((c) => c.name));
+      const wanted = columnsOf(table), pairs = wanted.filter((c) => backupCols.has(c));
+      wanted.filter((c) => !backupCols.has(c)).forEach((c) => lacking.add(`${table}.${c}`));
+      const into = pairs.map((c) => `"${c}"`).join(',');
       db.exec(`DELETE FROM main."${table}"`);
       // older backup with duplicate variants (differing only in case): merge when taking over instead of failing on UNIQUE
-      if (table === 'sorts') varietiesWrite(db, 'main.sorts', db.prepare(`SELECT ${out} FROM bk.sorts ORDER BY id`).all(), pairs.map(([c]) => c));
-      else db.exec(`INSERT INTO main."${table}" (${into}) SELECT ${out} FROM bk."${from}"`);
+      if (table === 'sorts') varietiesWrite(db, 'main.sorts', db.prepare(`SELECT ${into} FROM bk.sorts ORDER BY id`).all(), pairs);
+      else db.exec(`INSERT INTO main."${table}" (${into}) SELECT ${into} FROM bk."${table}"`);
       copied++;
     }
     if (db.prepare("SELECT 1 FROM bk.sqlite_master WHERE name = 'sqlite_sequence'").get()) {
@@ -728,6 +716,11 @@ function createRestore({ db, HttpError, transaction, columnsOf, deviceId: device
     return { copied, lacking };
   }
 
+  /** Remove the passkeys and assistant connections of this installation (tables made by the sign-in, lib/auth/). */
+  function passkeysDrop() {
+    if (db.prepare("SELECT 1 FROM main.sqlite_master WHERE name = 'passkeys'").get()) db.exec('DELETE FROM main.passkeys');
+    if (db.prepare("SELECT 1 FROM main.sqlite_master WHERE name = 'auth_assistant_grants'").get()) db.exec('DELETE FROM main.auth_assistant_grants');
+  }
   /**
    * Take over tables from the attached backup, then log everyone out and apply the deletion list.
    * @param {string} name File name of the backup (for the log)
@@ -744,7 +737,7 @@ function createRestore({ db, HttpError, transaction, columnsOf, deviceId: device
       const marks = marksBefore(db);
       const test = accessesKeep ? testBeforeRestore(db) : null; // the test mode follows the invoices, which stay current: first, the rest reads clean data
       const paid = accessesKeep ? paidPerInvoice(db) : new Map(), computed = accessesKeep ? computedRead(db) : [];
-      const taken = copyTablesFromBackup(skip); copied = taken.copied; settingsRename(db); valuesRename(db); defaultsRename(db); retrievedShow(db);
+      const taken = copyTablesFromBackup(skip, !accessesKeep); copied = taken.copied; retrievedShow(db);
       counterKeepUp(db, counter); idKeep(db, id); ownKeep(db, own); noticesKeep(db, notices, accessesKeep);
       migrateRestored(db, taken.lacking); // after the counters: new customer numbers must not repeat issued ones
       const customers = new Map(db.prepare('SELECT * FROM customers').all().map((c) => [Number(c.id), c])); // before computedBack: names of the backup
@@ -755,8 +748,8 @@ function createRestore({ db, HttpError, transaction, columnsOf, deviceId: device
       // Deletion list in the same transaction: if it fails (e.g. file unreadable), the restore is rolled back,
       // otherwise deleted guests and customers would come back (audit run 6)
       toRestore(customers);
+      db.exec('DELETE FROM sessions'); // log everyone out: the accounts are now those of the backup (on a move a number may be another person)
     });
-    db.exec('DELETE FROM sessions'); // log everyone out: the accounts are now those of the backup (on a move a number may be another person)
     console.log(`Sicherung zurückgespielt: ${name} (${copied} ${plural(copied, 'Tabelle', 'Tabellen')})`);
     return { tables: copied, cleared, emptied };
   }

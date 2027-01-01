@@ -6,13 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { COLLECT_INTERVAL_MS, createGatewayCollector, createGatewayClient } from './gateway-client.js';
 import { createGatewayLink } from './gateway-link.js';
-import { legacyUseNote } from '../core/legacy-use.js';
 import { oldNamesOf } from './gateway-legacy.js';
 import { timesText } from '../util/util.js';
 
 const INTERVAL_MIN_MS = 100;
-/** Protocol of the gateway with German names on the wire (before S1) */
-const OLD_PROTOCOL = 9;
 const KEY_HEX = /^[0-9a-f]{64}$/;
 const KEY_FILE_NAME = 'gateway-key.json';
 /** The same error message is written to the log again at most every 30 minutes (otherwise the same line every 20 seconds). */
@@ -23,18 +20,6 @@ const CHECK_MS = 1000;
 const RETRY_MS = 3000;
 /** ... but at most this many times in a row (then the normal tick applies again, so no constant load on a gateway that is really missing) */
 const RETRY_TRIES = 10;
-
-/**
-  * Message on a protocol change to the gateway; a change to protocol 9 (older gateway with German names on the wire) counts under More > Status > Old names.
-  * @param {9|10|11} protocol protocol the app now speaks
- * @param {string} why reason for the change
- * @param {(level: 'info'|'warn', text: string) => void} report message into the log
- * @returns {void}
- */
-export function protocolReport(protocol, why, report) {
-  report('info', `Gast-Zugang: ${why}`);
-  if (protocol === OLD_PROTOCOL) legacyUseNote('api_path', 'Gast-Zugang: Protokoll 9 (deutsche Namen)', 'Protokoll 10 (englische Namen)');
-}
 
 /**
   * One pass: pick up, then (if that worked) send the app's wishes to the gateway.
@@ -259,7 +244,7 @@ export function startGuestGateway({ event = () => {}, env, dataDir, featOn, inte
   if (!KEY_HEX.test(key)) throw new Error('GATEWAY_KEY_FILE: Schlüsseldatei ungültig');
   /** Report to the app log (console) and the event log. */
   const report = (/** @type {'info'|'warn'} */ level, /** @type {string} */ text) => { log(text); event(level, text); };
-  const client = createGatewayClient({ address: env.GATEWAY_URL, key: Buffer.from(key, 'hex'), onProtocol: (protocol, why) => protocolReport(protocol, why, report) });
+  const client = createGatewayClient({ address: env.GATEWAY_URL, key: Buffer.from(key, 'hex') });
   /** Report an invalid gateway event. */
   const reportInvalid = (/** @type {number} */ seq, /** @type {string} */ reason) => report('warn', `Gast-Zugang: Ereignis ${seq} übersprungen (${reason})`);
   const reportClock = clockReporter(report);

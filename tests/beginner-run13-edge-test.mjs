@@ -1,9 +1,9 @@
 // Beginner findings of test run 13 in Edge (headless, 127.0.0.1 only): typed input is kept when a button leaves the window, „Neue Rechnung“
-// creates an order by itself, a print without grams asks and can be completed later, samples count nowhere, small invoice and list points.
+// works without a project by itself, a print without grams asks and can be completed later, samples count nowhere, small invoice and list points.
 // Every check is made with the real buttons of the pages. Screens at 375 and 1280 px, light and dark. Without Edge: skipped.
 import crypto from 'node:crypto';
 import { waitUntil, ok, startServer, client, invoiceSetup } from './helpers.mjs';
-import { requireEdge, edgeSession, APP_STARTED } from './edge-page.mjs';
+import { requireEdge, edgeSession, APP_STARTED, userActions, runParts } from './edge-page.mjs';
 import { eachScreen } from './edge-cdp.mjs';
 
 requireEdge();
@@ -11,17 +11,7 @@ const S = await startServer();
 const call = client(S.H, { strictMode: true });
 let page, spool, project, receipt;
 
-/** Run code in the page and wait until the page is quiet again. @param {string} code @returns {Promise<any>} */
-async function run(code) {
-  const value = await page.inPage(code);
-  await page.settled();
-  return value;
-}
-/** Click the first element of a selector. @param {string} selector @returns {Promise<any>} */
-const click = (selector) => run(`document.querySelector('${selector}').click()`);
-/** Type into a field like a user (input and change). @param {string} selector @param {string} value @returns {Promise<any>} */
-const type = (selector, value) => run(`(() => { const e = document.querySelector('${selector}'); e.value = ${JSON.stringify(value)};
-  for (const kind of ['input', 'change']) e.dispatchEvent(new Event(kind, { bubbles: true })); })()`);
+const { run, click, type } = userActions(() => page);
 /** Open the edit window of a project. @param {number} id @returns {Promise<void>} */
 async function openProject(id) {
   // with the settings loaded: earlier the window would come without its documents part
@@ -64,22 +54,22 @@ async function asksElsewhere() {
   await click('#leave');
   ok(await run('window.__left === 1'), 'nach „OK“ wirkt der Knopf');
 }
-/** L13-2: „Neue Rechnung“ without a fitting order leads to an order with customer and price, then to the invoice. @returns {Promise<void>} */
+/** L13-2: „Neue Rechnung“ → „Rechnung ohne Projekt“: customer, what for and amount, then the invoice. @returns {Promise<void>} */
 async function firstInvoice() {
   await page.open('#invoices', "!!document.querySelector('#ledger-new')");
   await click('#ledger-new');
-  ok(await page.waitFor("!!document.querySelector('#ledger-new-order')"), 'Neue Rechnung: Knopf für einen neuen Auftrag');
-  await click('#ledger-new-order');
-  ok(await page.waitFor("!!document.querySelector('#modal [name=customer_id] option[value=new]')"), 'neuer Auftrag: Kunde und Preis im Fenster');
+  ok(await page.waitFor("!!document.querySelector('#ledger-direct')"), 'Neue Rechnung: Knopf „Rechnung ohne Projekt“');
+  await click('#ledger-direct');
+  ok(await page.waitFor("!!document.querySelector('#modal [name=customer_id] option[value=new]')"), 'kurzes Fenster: Kunde, Wofür und Betrag');
   await type('#modal [name=name]', 'Schild');
   await type('#modal [name=customer_id]', 'new');
   await type('#modal [name=cust_name]', 'Erika Beispiel');
   await click('#modal button[type=submit]');
-  ok(await run("/Preis/.test(document.querySelector('#modal').textContent) && !!document.querySelector('#modal [name=cust_name]')"), 'ohne Preis bleibt das Fenster offen');
+  ok(await run("!!document.querySelector('#modal [name=cust_name]')"), 'ohne Betrag bleibt das Fenster offen');
   await type('#modal [name=price_agreed]', '12,50');
   await click('#modal button[type=submit]');
   ok(await page.waitFor("/Rechnung stellen: Schild/.test(document.querySelector('#modal h2').textContent)"), 'danach kommt „Rechnung stellen“');
-  ok(await run("/12,50/.test(document.querySelector('#modal').textContent)"), 'mit dem eingetragenen Preis');
+  ok(await run("/12,50/.test(document.querySelector('#modal').textContent)"), 'mit dem eingetragenen Betrag');
   const customers = (await call('GET', 'customers')).filter((c) => c.name === 'Erika Beispiel');
   ok(customers.length === 1, `der neue Kunde ist genau einmal angelegt (${customers.length})`);
 }
@@ -187,14 +177,14 @@ async function screens(edge) {
     ok(Math.abs(colon) < 5, `${tag}: der Doppelpunkt steht hinter „Absender“, nicht in einer eigenen Zeile (${colon} px)`);
     await page.open('#invoices', "!!document.querySelector('#ledger-new')");
     await click('#ledger-new');
-    await page.waitFor("!!document.querySelector('#ledger-new-order')");
+    await page.waitFor("!!document.querySelector('#ledger-direct')");
     await page.check(tag, 'Neue Rechnung', width);
     await page.shot(`neue-rechnung-${file}`);
-    await click('#ledger-new-order');
+    await click('#ledger-direct');
     await page.waitFor("!!document.querySelector('#modal [name=customer_id]')");
     await type('#modal [name=customer_id]', 'new');
-    await page.check(tag, 'neuer Auftrag', width);
-    await page.shot(`neuer-auftrag-${file}`);
+    await page.check(tag, 'Rechnung ohne Projekt', width);
+    await page.shot(`rechnung-ohne-projekt-${file}`);
     await moreScreens(tag, width);
   });
 }
@@ -207,9 +197,7 @@ try {
   project = await call('POST', 'projects', { name: 'Halter', customer_id: buyer.id, stage: 'request' });
   await edgeSession('edge-run13-', S, call, async (p, edge) => {
     page = p;
-    for (const part of [keptInput, asksElsewhere, firstInvoice, customerCard, invoiceDetails, noZeroInvoice, printWithoutGrams, addedLater, countsAndList]) {
-      try { await part(); } catch (e) { ok(false, `${part.name}: ${e.message}`); }
-    }
+    await runParts([keptInput, asksElsewhere, firstInvoice, customerCard, invoiceDetails, noZeroInvoice, printWithoutGrams, addedLater, countsAndList]);
     await screens(edge);
   });
 } catch (e) {

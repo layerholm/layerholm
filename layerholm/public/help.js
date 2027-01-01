@@ -23,15 +23,18 @@ const HELP_FOR_ROUTE = {
     'analysis': 'analysis', 'print-statistics': 'analysis', 'calendar': 'analysis', repairs: 'maintenance', board: 'analysis',
   costs: 'analysis', 'calculator': 'analysis', power: 'power', settings: 'settings', trash: 'backup',
   invoices: 'sales', customers: 'sales', dunnings: 'sales', 'calculation': 'sales', wishes: 'others', guests: 'others', overhead: 'others', 'glance': 'others', waiting: 'others',
-  slip: 'jobslip',
+  slip: 'jobslip', 'shop-orders': 'shop-orders',
   'small-parts': 'stock', products: 'products', 'variety': 'stock', 'stock-tools': 'stock', 'profile': 'stock', 'calibration': 'stock', 'labels': 'stock', 'humidity': 'stock',
   accessories: 'purchase', 'nozzles': 'maintenance', 'plates': 'printer', wall: 'printer', tablet: 'printer', 'companion': 'stock', 'scale-kit': 'spool', scaling: 'library',
   'badges': 'empty-spools', 'monthreview': 'empty-spools', 'print': 'prints', 'print-tools': 'analysis', status: 'backup', log: 'backup',
-  help: 'start', report: 'start', more: 'start', pdfs: 'start', switchover: 'start', 'settings-list': 'settings',
+  'connect-assistant': 'backup', help: 'start', report: 'start', more: 'start', pdfs: 'start', switchover: 'start', 'settings-list': 'settings',
 };
 // pages of the app (for "go directly" hits)
+/** Pages without one switch of their own: the router knows whether they are there. */
+const HELP_PAGES_WITH_ROUTE = ['#scale-kit', '#stock-tools'];
 const HELP_PAGES = [
   ['#stock', 'stock', 'Lager', 'Alle Rollen, suchen, filtern', 'rollen bestand filament'],
+  ['#stock-tools', 'toolbox', 'Lager-Werkzeuge', 'Reste, Farbe suchen, Vergleichen, Aufräumen', 'lager werkzeuge'],
   ['#ams', 'ams', 'AMS/CFS', 'Was in welchem Fach steckt', 'fach slot ams cfs mehrfarb'], // helpName sets the title depending on the printer (AMS, CFS)
   ['#printer', 'printer', 'Drucker', 'Live, Druck erfassen, Verlauf', 'druck live verlauf erfassen'],
   ['#purchase', 'purchase', 'Einkauf', 'Einkaufs- und Wunschzettel', 'kaufen wunsch preis shop'],
@@ -72,15 +75,24 @@ function helpAllPages() {
   return [...HELP_PAGES, ...tilePages].filter((p, i, all) => p[0] !== '#help' && all.findIndex((q) => q[0] === p[0]) === i);
 }
 
+/** The explanations of the „More“ menu by address: its rows no longer show them, the search still finds their words. @returns {Record<string, string>} */
+function helpMenuWords() {
+  const words = /** @type {Record<string, string>} */ ({});
+  if (typeof MORE_MENU === 'undefined') return words; // the help loaded without the app (unit tests)
+  for (const [go, , , text] of [...MORE_TOP, ...MORE_MENU.flatMap(([, tiles]) => tiles)]) words[go] = `${text} ${MORE_SLIM_TEXTS[go]?.join(' ') || ''}`;
+  return words;
+}
+
 /** Build the search index once: t = title, k = search words/group, s = everything (normalized) @returns {HelpIndex} */
 function helpBuildIndex() {
   if (helpIndex && helpIndexName === termsTab() + termsName()) return helpIndex;
   helpIndexName = termsTab() + termsName();
+  const menuWords = helpMenuWords();
   helpIndex = {
     pages: helpAllPages().map(([go, icon, title0, sub0, kw, f]) => {
       const title = helpName(title0), sub = helpName(sub0);
       const known = SEARCH_WORDS[f || go.slice(1)] || ''; // also the names a page had before
-      return { go, icon, title, sub, f, t: searchHaystack(title), s: searchHaystack(`${title} ${sub} ${kw || ''} ${known}`) };
+      return { go, icon, title, sub, f, t: searchHaystack(title), s: searchHaystack(`${title} ${sub} ${kw || ''} ${known} ${helpName(menuWords[go] || '')}`) };
     }),
     // kw may be missing (older entries) – then empty, otherwise "undefined" would end up in the search index
     faq: HELP_DATA.faq.map(([g0, q0, a0, kw = '', go], i) => {
@@ -156,7 +168,8 @@ function helpRank(list, words, need) {
 function helpSearchWith(index, words, need) {
   return {
     words, loose: need < words.length,
-    pages: helpRank(index.pages.filter((p) => (!p.f || feat(p.f)) && !(p.go === '#scale-kit' && routeOff('scale-kit'))), words, need).slice(0, HELP_MAX_PAGE_HITS),
+    pages: helpRank(index.pages.filter((p) => (!p.f || feat(p.f)) && !(HELP_PAGES_WITH_ROUTE.includes(p.go) && routeOff(p.go.slice(1)))), words, need)
+      .slice(0, HELP_MAX_PAGE_HITS),
     faq: helpRank(index.faq, words, need).slice(0, HELP_MAX_FAQ_HITS),
     topics: helpRank(index.topics, words, need).slice(0, HELP_MAX_TOPIC_HITS),
   };
@@ -296,7 +309,8 @@ async function helpReportIssue(kind, printerType = '', page = '') {
 
 /** Routes without an entry of their own in the list of pages (detail pages, sub pages, the "Mehr" tab) */
 const HELP_UNLISTED_PAGES = { spool: 'Rolle', lid: 'QR-Deckel', compartment: 'Fach', variety: 'Sorte', more: 'Mehr', help: 'Hilfe', log: 'Protokoll',
-  'stock-tools': 'Lager-Werkzeuge', 'settings-list': 'Einstellungen', products: 'Fertige Teile', slip: 'Auftragszettel' };
+  'stock-tools': 'Lager-Werkzeuge', 'settings-list': 'Einstellungen', products: 'Fertige Teile', 'shop-orders': 'Shop-Bestellungen', slip: 'Auftragszettel',
+  'connect-assistant': 'Assistent verbinden' };
 /** Name of the page shown now, from the list of pages: the heading itself can hold the name of a customer or guest. @param {string} hash @returns {string} */
 function helpPageName(hash) {
   const route = hash.replace(/^#/, '').split(/[?/]/)[0] || 'stock';
@@ -469,15 +483,15 @@ function helpWireSearchInput(page) {
 /** Short liability and safety notice at the end of the help (in detail: docs/legal/DISCLAIMER.md in the project). */
 const HELP_HINT_HTML = `<div class="card card-pad" id="help-hint" data-css="margin:14px 0 0"><b>⚠ Wichtig zu wissen</b>
   <p class="small" data-css="margin:6px 0 0">Die Autoren betreiben Layerholm als privates Hobbyprojekt, ohne Gewähr und ohne Support-Zusage.
-  Die Nutzung ist nicht beschränkt (MIT). Lass 3D-Drucker nie unbeaufsichtigt laufen,
+  Die Nutzung ist nicht beschränkt (AGPL-3.0). Lass 3D-Drucker nie unbeaufsichtigt laufen,
   erst recht nicht, wenn du die Live-Steuerung eingeschaltet hast. Rechnungen, Beträge und Fristen prüfst du selbst; die App ersetzt keine Steuer- oder
   Rechtsberatung. Der ganze Hinweis steht in der Datei docs/legal/DISCLAIMER.md im Projekt.</p></div>`;
 /** Append the version and license line at the bottom as soon as the version is loaded. @returns {void} */
 function helpAppendVersionLine() {
   api('GET', 'version')
     .then((v) => { view.insertAdjacentHTML('beforeend', `<p class="muted small foot-links" data-css="text-align:center;margin:18px 0 6px">Layerholm · Version ${esc(
-      v.version)} · <a href="/license" target="_blank" rel="noopener">Lizenz (MIT, ohne
-        Gewähr)</a> · <a href="/third-party" target="_blank" rel="noopener">Fremde Inhalte & Marken</a></p>` + HELP_HINT_HTML); })
+      v.version)} · <a href="/notice" target="_blank" rel="noopener">Copyright 2026 Die Layerholm-Autoren</a> · <a href="/license" target="_blank" rel="noopener">Lizenz (AGPL-3.0,
+        ohne Gewähr)</a> · ${sourceLinkHtml()} · <a href="/third-party" target="_blank" rel="noopener">Fremde Inhalte & Marken</a></p>` + HELP_HINT_HTML); })
     .catch(() => { /* without version line – the help itself works anyway */ });
 }
 
@@ -495,7 +509,7 @@ async function renderHelp(qs) {
       <label class="help-q"><span aria-hidden="true">${
         iconHtml('search')}</span><input type="search" id="help-q" aria-label="Hilfe durchsuchen" placeholder="Suchbegriff, z. B. Einheit tauschen"
       value="${esc(
-        initialQuery)}" autocomplete="off" enterkeyhint="search"></label>
+        initialQuery)}" autocomplete="off" enterkeyhint="search">${quickHintHtml()}</label>
       <div class="muted small" id="help-hint">Sucht in häufigen Fragen, der Anleitung und allen Seiten der App.</div>
     </div>
     <button type="button" class="btn block" id="tour-start" data-css="margin-bottom:12px">${iconHtml('compass')} Tour starten</button>

@@ -9,7 +9,7 @@ import { setting, setSetting } from './helpers.js';
 import { RequestError } from './sync.js';
 import { DAY_SEC } from './time.js';
 
-/** Table of the reset links. No foreign key: the rename of the tables by db-names.js must not touch it. */
+/** Table of the reset links. No foreign key: the row stays on its own until the clean-up. */
 export const RESET_SCHEMA = `
 CREATE TABLE IF NOT EXISTS reset_links (
   token_hash TEXT PRIMARY KEY, ext_id INTEGER NOT NULL, valid_until INTEGER NOT NULL, created_at INTEGER NOT NULL, created_by TEXT NOT NULL DEFAULT '',

@@ -28,20 +28,30 @@ test('Alias: GATEWAY_ENABLED accepts the old switch word, the old add-on options
   assert.equal(value('PRINTFILES_PRIVATE', { PRINTFILES_PRIVATE: '' }), '');
 });
 
-// R32 E1b: data folder with the old file names ('pforte.db', 'sync-schluessel.json', 'trennung.json', 'dateien/') from an image with the user 'pforte'.
-// Counter-check: with --create-key only when the key is missing (old state of the function) the old name would stay and a second key would be created.
-test('Alter Datenordner: der Start benennt die Dateien um, behält den Schlüssel und legt keinen zweiten an', SKIP, () => {
+// A data folder of the gateway from before the beta (old file names): the gateway does not start, the log says why, and the files stay as they are.
+// Counter-check: without the case line in gateway_prepare the log speaks of a key that cannot be created.
+test('Alter Datenordner: der Gast-Zugang startet nicht, sagt warum und lässt die Dateien liegen', SKIP, () => {
   const u = environment();
   const dir = path.join(u.data, 'gateway');
   fs.mkdirSync(path.join(dir, 'dateien'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'sync-schluessel.json'), '{"version":1,"schluessel":"' + 'ab'.repeat(32) + '"}');
-  fs.writeFileSync(path.join(dir, 'pforte.db'), 'DB');
-  fs.writeFileSync(path.join(dir, 'dateien', 'x.bin'), 'X');
+  const files = { 'sync-schluessel.json': '{"version":1,"schluessel":"' + 'ab'.repeat(32) + '"}', 'pforte.db': 'DB', 'dateien/x.bin': 'X' };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   const r = run(u, 'gateway_prepare', { GATEWAY_ENABLED: '1' });
+  assert.equal(r.status, 4, r.stderr + r.stdout);
+  assert.match(r.stdout, /Warnung: .*vor dem 26\.12\.2026.*v2026\.12\.29/);
+  assert.doesNotMatch(r.stdout, /nicht anlegbar/);
+  for (const [name, text] of Object.entries(files)) assert.equal(read(path.join(dir, name)), text);
+  assert.ok(!fs.existsSync(path.join(dir, 'gateway.db')) && !fs.existsSync(path.join(dir, 'sync-key.json')));
+});
+
+/** gateway_only with a preparation that ends with this value; the start itself is only printed. @param {number} code */
+function only(code) {
+  return run(environment(), `id() { :; }; gateway_prepare() { return ${code}; }; gateway_selftest() { :; }; exec() { echo "START $*"; }\ngateway_only`, { GATEWAY_ENABLED: '1' });
+}
+
+test('GATEWAY_ONLY: data from before the beta still start the gateway, which stays idle; the container does not restart over and over', SKIP, () => {
+  const r = only(4);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  assert.ok(!fs.existsSync(path.join(dir, 'sync-schluessel.json'))
-    && !fs.existsSync(path.join(dir, 'pforte.db')) && !fs.existsSync(path.join(dir, 'dateien')), 'old names are gone');
-  assert.match(read(path.join(dir, 'sync-key.json')), /abababab/, 'derselbe Schlüssel unter dem neuen Namen');
-  assert.equal(read(path.join(dir, 'gateway.db')), 'DB');
-  assert.equal(read(path.join(dir, 'files', 'x.bin')), 'X');
+  assert.match(r.stdout, /^START su-exec gateway .*server\.js$/m);
+  assert.doesNotMatch(only(1).stdout, /START/, 'counter-check: any other failure ends the container as before');
 });

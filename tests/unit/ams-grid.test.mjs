@@ -19,6 +19,7 @@ const PUBLIC = process.env.LH_PUBLIC || path.join(path.dirname(fileURLToPath(imp
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
 const ctx = vm.createContext({
   esc, fmtNum: (n) => String(Math.round(n)), cssCol: (c) => c, state: { settings: { ui: {} } },
+  spoolSvgPaint: () => null,
   document: { addEventListener() {} }, Map, Math, String, Number, Array, Set, Object,
 });
 // as in the browser: first the shared color rules of the server (/gen/rules.js), then the scripts

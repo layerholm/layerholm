@@ -23,7 +23,7 @@ import { segments, codeOf } from '../../tools/js-segments.mjs';
 const KNOWN = new Set(['stock']);
 
 test('J9-09: unbekannte Schlüssel in allen drei Anführungszeichen', () => {
-  const src = ["featOn('lagr');", 'featOn("lagrb");', 'functionAn(`lagrc`);', "featOn('stock');"].join('\n');
+  const src = ["featOn('lagr');", 'featOn("lagrb");', 'featOn(`lagrc`);', "featOn('stock');"].join('\n');
   assert.deepEqual(fileCheck('public/x.js', src, KNOWN).unknown, ["public/x.js: 'lagr'", "public/x.js: 'lagrb'", "public/x.js: 'lagrc'"]);
 });
 
@@ -230,3 +230,9 @@ test('codeOf keeps positions and line breaks', () => {
   assert.equal(code.split('\n').length, src.split('\n').length);
 });
 
+
+test('word counter: the old name of the feature check counts as German, the new one does not', async () => {
+  const { germanKind } = await import('../../tools/german-all-words.mjs');
+  assert.equal(germanKind(['function', 'An'].join('')), 'word');
+  assert.equal(germanKind('featOn'), '');
+});

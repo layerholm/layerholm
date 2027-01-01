@@ -25,7 +25,7 @@ const R1 = SCRIPT.indexOf('# ---- End Samba check and removal');
 if (R0 < 0 || R1 < 0) throw new Error('install.sh: Bereich „Samba-Prüfung und Entfernen“ fehlt (R27, R28)');
 /** A function of install.sh. @param {string} name @returns {string} */
 const shellFunction = (name) => SCRIPT.match(new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?\\n\\}\\n`, 'm'))?.[0] ?? '';
-const REGION = shellFunction('alias_old') + shellFunction('folder_old_name') + shellFunction('env_value') + SCRIPT.slice(R0, R1);
+const REGION = shellFunction('alias_old') + shellFunction('env_value') + SCRIPT.slice(R0, R1);
 /** Program folder of the repository: the data-entries lists are read from there */
 const PROGRAM = fileURLToPath(new URL('../../layerholm', import.meta.url));
 /** Old and new folders next to the program folder: --remove takes both away */
@@ -42,7 +42,7 @@ ALIAS_TABLE='${slash(process.env.LEGACY_ALIAS_FILE)}'
 ROOT_DIR='${w}'
 SRC_DIR='${slash(PROGRAM)}'; OLD_PRINT_DIR=druckdateien
 NAME=layerholm; GATEWAY_NAME=layerholm-pforte; GW_NAME_NEW=layerholm-gateway; GW_NAME_OLD=layerholm-pforte; GW_SERVICE_OLD=layerholm-pforte; GATEWAY_SERVICE=layerholm-gateway
-GW_FOLDER_OLD=pforte; GW_ENV_OLD=pforte.env   # old names: install.sh reads them from legacy/aliases-p1.tsv
+GW_ENV_OLD=pforte.env   # old names: install.sh reads them from legacy/aliases-p1.tsv
 SFX_RENAME=.before-rename; SFX_ROLLBACK=.before-rollback; SFX_REMOVE=.before-remove; SFX_PRINTFILES=.before-printfiles
 SFX_RENAME_OLD=.vor-umbenennung; SFX_ROLLBACK_OLD=${OLD_SUFFIX_ROLLBACK}; SFX_REMOVE_OLD=.vor-entfernen; SFX_PRINTFILES_OLD=.vor-printfiles
 APP_DIR="$ROOT_DIR/opt/layerholm"; DATA_DIR="$ROOT_DIR/var/lib/layerholm"; ENV_FILE="$ROOT_DIR/etc/default/layerholm"

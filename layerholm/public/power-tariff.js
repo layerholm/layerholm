@@ -128,7 +128,8 @@ async function tariffTest(form, button) {
   await withBusy(button, async () => {
     try {
       const r = await api('POST', 'pv/price-test', tariffFormData(form));
-      $('#tariff-state').innerHTML = r.ok ? `<span class="good-txt">✓</span> ${esc(r.name)}: <b>${esc(tariffPriceText(r.price))}</b>`
+      const out = $('#tariff-state'); if (!out) return; // the page was left meanwhile
+      out.innerHTML = r.ok ? `<span class="good-txt">✓</span> ${esc(r.name)}: <b>${esc(tariffPriceText(r.price))}</b>`
         : `<span class="bad-txt">${esc(r.error)}</span>`;
     } catch (e) { fail(e); }
   });

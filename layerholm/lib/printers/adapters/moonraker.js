@@ -390,12 +390,12 @@ export function createMoonraker({ getConfig, onReport, getSpool, feat, log = con
     },
     /**
      * Loads the G-code file of the job from Moonraker – the one being printed, otherwise the newest with this name.
-     * @param {{ name: string }} job job
+     * @param {{ name: string, refetch?: boolean }} job job
      * @param {string} dir target folder
      * @returns {Promise<string>} file name in the target folder
      */
     async fetchFile(job, dir) {
-      const file = (poller.raw().print || {}).gcode_file || await findFile(job.name);
+      const file = (!job.refetch && (poller.raw().print || {}).gcode_file) || await findFile(job.name); // refetch: the printer holds another file now
       if (!file) throw new Error(`Keine Druckdatei für „${job.name}“ in Moonraker gefunden`);
       const r = await http.request(`/server/files/gcodes/${encPath(file)}`, { raw: true, timeout: DOWNLOAD_TIMEOUT_MS, accept: '*/*' });
       return downloadSlim(r, file, dir, { waste: feat?.('waste') });

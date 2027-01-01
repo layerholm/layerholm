@@ -33,6 +33,7 @@ async function queueScreen(tag, width) {
   ok(await inPage("document.querySelector('.q-order [data-dir=up]').disabled && !document.querySelector('.q-order [data-dir=down]').disabled"),
     `${tag}: Warteschlange: der erste Eintrag hat keinen Knopf nach oben`);
   await edgeShot(edge, SHOTS, `warteschlange-${tag.replace(/ /g, '-')}`);
+  await inPage("document.querySelectorAll('.q-card > .sub-fold:not([open]) > summary').forEach((s) => s.click())"); // the order stands behind the folding bar
   await inPage("document.querySelectorAll('.q-order [data-dir=down]')[0].focus()");
   await edge.dispatch('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
   await edge.dispatch('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
@@ -135,7 +136,8 @@ function wallFake() {
 async function wallScreen(tag, width) {
   ok(await edgeOpen(edge, `${S.H}/#wall`, "document.querySelectorAll('.wall-tile').length === 4"), `${tag}: Wandanzeige: vier Kacheln`);
   const text = await inPage("document.querySelector('#wall-grid').innerText");
-  ok(/Druckt/.test(text) && /42 %/.test(text) && /noch 1\sh 25\smin/.test(text) && /fertig um \d\d:\d\d/.test(text), `${tag}: Wandanzeige: Stand, Prozent, Restzeit und Endzeit`);
+  ok(/Druckt/.test(text) && /42\s%/.test(text) && /noch 1\sh\s25\smin/.test(text) && /fertig um \d\d:\d\d/.test(text),
+    `${tag}: Wandanzeige: Stand, Prozent, Restzeit und Endzeit (${JSON.stringify(text).slice(0, 300)})`);
   ok(/Pause/.test(text) && /bereit/.test(text) && /nicht verbunden/.test(text), `${tag}: Wandanzeige: Pause, bereit und nicht verbunden`);
   ok(await until("document.querySelectorAll('.wall-cam').length === 2"), `${tag}: Wandanzeige: Kamerabild nur bei laufenden und pausierten Drucken`);
   ok(await inPage("document.querySelectorAll('#wall-grid a, #wall-grid button, #wall-grid input, #wall-grid select').length === 0"),

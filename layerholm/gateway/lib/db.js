@@ -1,14 +1,13 @@
 // Database of the gateway (gateway.db, node:sqlite): open it and bring the schema up to date.
 // Entry: openDb(file), ':memory:' for tests. Content: event queue, nonces of the signature check, heartbeat of the app, settings, accounts, invitations,
 // sessions, seen commands, wishes and messages, files and daily counters, photos of the finished print, appointments, the catalog.
-// English names since schema 6; a file with the German names (schema 5) is converted at the start (db-names.js), `--names-back` converts it back.
+// A file from before the beta is refused and not touched (legacy/pre-beta.js).
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { BASE_SCHEMA, SCHEMA, SCHEMA_VERSION } from './db-schema.js';
 import { STEPS, stepsForward } from './db-steps.js';
-import { valuesForward } from '../legacy/db-values.js';
-import { namesForward } from '../legacy/db-names.js';
+import { PRE_BETA_TEXT, databaseBeforeBeta } from '../legacy/pre-beta.js';
 import { RESET_SCHEMA } from './reset-links.js';
 import { ENTERED_MARKS_SCHEMA } from './wish-for-guest.js';
 
@@ -31,9 +30,10 @@ class SchemaTooNew extends Error {}
  * @param {{ aside?: boolean, nowMs?: () => number, steps?: typeof STEPS }} [opt] aside=false: abort on a broken file instead of setting it aside;
  *   steps: other schema steps than db-steps.js (tests)
  * @returns {DatabaseSync}
- * @throws {Error} if the file comes from a newer gateway (no downgrade) or (with aside=false) is damaged
+ * @throws {Error} if the file comes from a newer gateway (no downgrade), from before the beta, or (with aside=false) is damaged
  */
 export function openDb(file, opt = {}) {
+  if (databaseBeforeBeta(file)) throw new Error(PRE_BETA_TEXT);
   try { return openRaw(file, opt.steps); } catch (e) {
     if (e instanceof SchemaTooNew || file === ':memory:' || opt.aside === false || !BROKEN_PATTERN.test(String(e && e.message))) throw e;
     const stamp = `${new Date((opt.nowMs || Date.now)()).toISOString().replace(/[-:]/g, '').slice(0, STAMP_CHARS)}Z`;
@@ -91,11 +91,9 @@ function prepare(db, file, steps) {
   const state = line ? Number(line.user_version) : 0;
   const newest = steps.at(-1)?.version ?? SCHEMA_VERSION;
   if (state > newest) throw new SchemaTooNew(`gateway.db hat Schema ${state}, dieser Gast-Zugang kennt nur ${newest}. Bitte den Gast-Zugang aktualisieren.`);
-  namesForward(db, file, { log: (/** @type {string} */ line) => console.log(line) });
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'accounts'").get()) db.exec(`BEGIN; ${SCHEMA} PRAGMA user_version=${BASE_SCHEMA}; COMMIT;`);
   stepsForward(db, steps);
   db.exec(RESET_SCHEMA); // the reset links get no schema step: the previous gateway opens the file and ignores the table
   db.exec(ENTERED_MARKS_SCHEMA); // the same for the marks of wishes the workshop entered
-  valuesForward(db, (/** @type {string} */ line) => console.log(line)); // logarten: German keys of the hint counters to English (idempotent)
   return db;
 }

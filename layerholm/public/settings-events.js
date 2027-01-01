@@ -55,17 +55,7 @@ function settingsEvWireSections() {
   if ($('#spoolman-settings')) haSpoolmanSettingsSection($('#spoolman-settings'));
   if ($('#import-settings')) importSettingsSection($('#import-settings'));
   if ($('#lib-settings') && feat('library')) librarySettingsSection($('#lib-settings')); // off: server blocks library/*
-  whenShown($('.set-grp'), api('GET', 'version')).then((v) => { view.insertAdjacentHTML('beforeend', settingsEvVersionHtml(v)); }).catch(() => {}); // then without the version line
-}
-/**
- * Version line at the bottom of the settings page with links to the license and third-party content.
- * @param {{ version: string, node: string }} v Response of GET /api/version
- * @returns {string} HTML
- */
-function settingsEvVersionHtml(v) {
-  return `<p class="muted small foot-links" data-css="text-align:center;margin:18px 0 6px">Layerholm · Version ${esc(v.version)} · Node ${esc(v.node)}<br>
-    <a href="/license" target="_blank" rel="noopener">Lizenz (MIT, ohne Gewähr)</a>
-    <a href="/third-party" target="_blank" rel="noopener">Fremde Inhalte & Marken</a></p>`;
+  whenShown($('.set-grp'), api('GET', 'version')).then((v) => { view.insertAdjacentHTML('beforeend', sourceVersionHtml(v)); }).catch(() => {}); // then without the version line
 }
 // check the connection status for a few seconds after saving
 const SETTINGS_EV_PRINTER_STATUS_RECHECK_MS = [1500, 4000, 8000];
@@ -169,11 +159,14 @@ async function settingsEvSavePrinter(f, id) {
     toast(live.status === 'off' && live.error ? `Gespeichert. ${live.error}` : 'Gespeichert, verbinde …');
     if (saved.removed_units) settingsEvUnitsGone(saved.removed_units, d.model);
     authShortcutToPrinter(f); // first user: continue to the first spool (auth-ui.js)
-    for (const ms of SETTINGS_EV_PRINTER_STATUS_RECHECK_MS) setTimeout(() => settingsEvShowPrinterStatus(id), ms);
+    for (const ms of SETTINGS_EV_PRINTER_STATUS_RECHECK_MS) {
+      setTimeout(() => prnSetRefreshUnits(id).catch(() => {}).then(() => settingsEvShowPrinterStatus(id)), ms); // the next opening of the page shows them too
+    }
   } catch (e) { fail(e); }
 }
 /** The fields of a printer. @param {Object<string, any>} d @returns {Object<string, any>} */
-const settingsEvPrinterBody = (d) => ({ name: d.name, price: d.price, lifetime_hours: d.lifetime, power_w: d.power, active: d.active === 'on' });
+const settingsEvPrinterBody = (d) => ({ name: d.name, price: d.price, lifetime_hours: d.lifetime, power_w: d.power, active: d.active === 'on',
+  ...('vat_mode' in d && { vat_mode: d.vat_mode, vat_pct: d.vat_pct }) });
 /** The connection fields of a printer. @param {Object<string, any>} d @returns {Object<string, any>} */
 const settingsEvConnectionBody = (d) => ({ iface: d.iface, model: d.model, ip: d.ip, serial: d.serial, login: d.login, code: d.code, enabled: d.enabled === 'on',
   fetch: d.fetch === 'on', ...('track_switch' in d ? { track_switch: d.track_switch } : {}), ...('camera_url' in d ? { camera_url: d.camera_url } : {}) });
@@ -185,10 +178,10 @@ function settingsEvUnitsGone(names, model) {
 /** Send what was changed on a printer card; without a change the printer only connects again. @returns {Promise<any>} false = not saved */
 async function settingsEvSendPrinter(f, id) {
   const load = settingsEvPrinterRecords(id), seen = await /** @type {any} */ (f).printerSeen;
-  const own = await formChangesCheck(f, { build: settingsEvPrinterBody, seen: seen?.own, load: load.own });
+  const own = await formChangesCheck(f, { build: settingsEvPrinterBody, seen: seen?.own && vatTyped(seen.own), load: () => load.own().then(vatTyped) });
   const link = own && await formChangesCheck(f, { build: settingsEvConnectionBody, seen: seen?.link, load: load.link });
   if (!link) return false;
-  if (Object.keys(own.body).length) await api('PUT', `printers/${id}`, own.body);
+  if (Object.keys(own.body).length) await api('PUT', `printers/${id}`, vatTogether(own.body, settingsEvPrinterBody(formData(f))));
   const saved = await api('PUT', 'printer/config', { id, ...link.body });
   formChangesRemember(f);
   settingsEvPrinterRemember(f, id);
@@ -213,6 +206,7 @@ function settingsEvWirePrinterCard(f) {
   settingsEvPrinterRemember(f, id);
   // model chosen → preview the graphic immediately
   f.model.addEventListener('change', () => {
+    settingsEvShowTrackSwitch(f);
     const preview = $(`#prn-prev-${id}`);
     if (preview) preview.innerHTML = settingsPrinterPreviewSvg(f.model.value || 'BOX');
     const hint = f.querySelector('[data-modellhint]'); // hint that the model was not tested on a real device, depending on the model
@@ -225,7 +219,7 @@ function settingsEvWirePrinterCard(f) {
   $(`[data-camtest="${id}"]`).addEventListener('click', (ev) => prnSetTestCamera(id, /** @type {HTMLButtonElement} */ (ev.target)));
 }
 // default model when the model no longer fits after the interface changes
-const SETTINGS_EV_IFACE_DEFAULT_MODEL = { prusalink: 'MK4', creality: 'K1', raise3d: 'PRO2' };
+const SETTINGS_EV_IFACE_DEFAULT_MODEL = { prusalink: 'MK4', creality: 'K1', raise3d: 'PRO2', elegoo: 'CC', flashforge: 'AD5M' };
 /**
  * Type / interface: matching fields and labels; on change suggest a matching model
  * @param {HTMLFormElement} f printer card
@@ -240,9 +234,12 @@ function settingsEvApplyPrinterIface(f, changed) {
   f.ip.placeholder = x.addrPh || '';
   if (!f.code.dataset.set) f.code.placeholder = x.codePh || '';
   /** @type {NodeListOf<HTMLElement>} */ (f.querySelectorAll('[data-ifonly="serial"]')).forEach((el) => { el.hidden = !x.serial; });
+  settingsEvShowTrackSwitch(f);
   /** @type {HTMLElement} */ (f.querySelector('[data-ifonly="login"]')).hidden = !x.login;
   f.code.closest('label').hidden = !!x.nocode;
+  /** @type {HTMLElement} */ (f.querySelector('[data-ifonly="fetch"]')).hidden = !!x.nofetch; // the stored value stays
   f.querySelector('[data-ifhint]').textContent = x.hint || '';
+  /** @type {HTMLElement} */ (f.querySelector('[data-accesscode]')).hidden = x.id !== 'bambu';
   if (!changed) return;
   // the status line applied to the old type (e.g. the Bambu prompt to enter IP, serial number and access code): only real again after saving (l2d2-3)
   const status = $(`#prn-status-${f.dataset.prn}`);
@@ -442,7 +439,8 @@ function settingsEvOutletRowHtml(r, o, roles, multi) {
   const state = o.silent ? '<span class="bad-txt">antwortet gerade nicht</span>'
     : `<span class="${o.w >= SETTINGS_EV_OUTLET_ACTIVE_W ? 'good-txt' : 'muted'}">${settingsEvOutletState(/** @type {{ w: number, on: boolean }} */ (o))}</span>`;
   return `<div class="item" data-css="flex-wrap:wrap"><span data-css="flex:0 0 auto;white-space:nowrap">${multi ? `${multi} ${o.ch + 1}` : 'Steckdose'} · ${state}</span>
-          <select data-pwkey="${esc(`${o.ip}#${o.ch}`)}" data-was="${esc(role)}" data-css="flex:1 1 9em;min-width:0;width:auto;margin-left:auto;max-width:100%">${choices
+          <select data-pwkey="${esc(`${o.ip}#${o.ch}`)}" aria-label="Aufgabe der Steckdose" data-was="${esc(role)}"
+        data-css="flex:1 1 9em;min-width:0;width:auto;margin-left:auto;max-width:100%">${choices
     .map(([v, t]) => `<option value="${esc(v)}"${role === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
 }
 /**
@@ -675,10 +673,10 @@ async function settingsEvNotifySubmit(ev, nfForm, notify, save) {
 }
 /** Save and send a test message. @param {MouseEvent} ev @param {function(): Promise<*>} save @returns {Promise<void>} */
 async function settingsEvNotifyTest(ev, save) {
-  await withBusy(/** @type {HTMLButtonElement} */ (ev.target), async () => {
+  await tresRun(/** @type {HTMLButtonElement} */ (ev.target), async () => {
     await save();
     try { await api('POST', 'notify/test'); } finally { await renderSettings(); } // shows or clears the error of the additional mail
-    toast('Testnachricht gesendet, schau aufs Handy');
+    return 'Testnachricht gesendet, schau aufs Handy';
   });
 }
 /**
@@ -715,11 +713,12 @@ function settingsEvNotifyBody(nfForm, nf, d) {
     cool_c: d.cool_c || nf.cool_c || SETTINGS_EV_DEFAULT_COOL_C, quiet_from: d.quiet_from ?? '', quiet_to: d.quiet_to ?? '' };
 }
 /**
- * Wires Telegram: accept/remove/select group, find chat.
+ * Wires Telegram: the booking switch, accept/remove/select group, find chat.
  * @param {function(): Promise<NotifyConfig>} saveNotify save first
  * @returns {void}
  */
 function settingsEvWireTelegram(saveNotify) {
+  featWireSettings($('#tg-book-box') || document.createElement('div'));
   $('#tgg-ok')?.addEventListener('click', lockedClick(async () => { try {
     await api('POST', 'notify/tg-group', {});
     toast('Gruppe übernommen');
@@ -785,6 +784,7 @@ function settingsEvWireStock() {
   const seen = { ...state.settings };
   $('#set-form').addEventListener('submit', lockedSubmit((ev) => settingsEvSaveCost(ev, seen)));
   $('#buy-form')?.addEventListener('submit', lockedSubmit((ev) => settingsEvSaveBuy(/** @type {SubmitEvent} */ (ev), seen)));
+  vatBulkLoad();
   $('#zone-form')?.addEventListener('submit', lockedSubmit(settingsEvSaveZone));
   settingsEvWireLocation();
   $('#qr-base-save')?.addEventListener('click', lockedClick(settingsEvSaveQrBase));
@@ -807,7 +807,7 @@ async function settingsEvSaveCost(ev, seen) {
 function settingsEvCostBody(d) {
   return {
     power_price: d.power_price, consumables_default_per_h: d.consumables_default_per_h, consumables_min_hours: d.consumables_min_hours,
-    failure_markup_pct: d.failure_markup_pct, default_margin_pct: d.default_margin_pct, hygroscopic: d.hygroscopic,
+    failure_markup_pct: d.failure_markup_pct, default_margin_pct: d.default_margin_pct, ...abrasiveValues(d), hygroscopic: d.hygroscopic,
     ...('quote_hourly_rate' in d ? { quote_hourly_rate: d.quote_hourly_rate, quote_vat_pct: d.quote_vat_pct } : {}),
     drying_weeks: d.drying_weeks, ams_hum_max: d.ams_hum_max, shelf_days: d.shelf_days, hot_dry_materials: d.hot_dry_materials,
   };
@@ -852,7 +852,8 @@ async function settingsEvSaveBuy(ev, seen) {
   ev.preventDefault();
   /** Price check and lead times. @param {Object<string, any>} d @returns {Object<string, any>} */
   const build = (d) => ({ price_check_enabled: d.price_check_enabled === 'on' ? 1 : 0, price_check_hours: d.price_check_hours,
-    default_shipping: d.default_shipping, price_ki: d.price_ki === 'on' ? 1 : 0, order_lead_days: d.order_lead_days, shop_lead_days: d.shop_lead_days });
+    default_shipping: d.default_shipping, price_ki: d.price_ki === 'on' ? 1 : 0, order_lead_days: d.order_lead_days, shop_lead_days: d.shop_lead_days,
+    ...vatSettingsBody(d) });
   try {
     if (await formChangesSettings(/** @type {HTMLFormElement} */ (ev.target), build, seen)) toast('Einkauf gespeichert');
   } catch (e) { fail(e); }

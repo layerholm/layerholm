@@ -29,14 +29,18 @@ function spoolRowPackHtml(s) {
   const pack = stockIsSealed(s) ? ' <span class="pill new" title="Noch eingeschweißt" role="img" aria-label="Noch eingeschweißt">' + iconHtml('lock') + '</span>'
     : stockIsAirtight(s) ? ` <span class="pill new" title="Luftdicht verpackt seit ${fmtDate(String(s.airtight_since).slice(0,
       10))}. Die Zeit fürs Trocknen pausiert">${iconHtml('airtight')} luftdicht</span>` : '';
-  const lent = feat('lent') && s.lent_to ? ` <span class="pill" title="verliehen an ${esc(s.lent_to)}">${iconHtml('lend')} ${esc(s.lent_to)}</span>` : '';
+  const lent = pfSpoolLent(s) ? ` <span class="pill" title="${esc(pfSpoolLent(s))}">${iconHtml('lend')} ${esc(s.lent_to)}</span>` : '';
   return refill + pack + lent + spoolWeighHtml(s) + spoolReelBadgeHtml(s);
 }
-/* ---------- Samples: no spool of their own, but they can be wound on one from the empty spools ---------- */
-/** Can this roll be put on a spool from the empty spools (sample, stock of empty spools switched on)? @param {Spool} s @returns {boolean} */
-const spoolReelPossible = (s) => feat('empty_spools') && !viewerOnly() && s.status !== 'empty' && isSampleSize(s.weight_g);
-/** Still to be asked at its first use (opened or in the AMS, no answer and no own empty weight)? @param {Spool} s @returns {boolean} */
-const spoolReelOpen = (s) => spoolReelPossible(s) && s.reel_id == null && !(Number(s.tare_g) > 0) && (s.status === 'opened' || !!s.ams_unit_id);
+/* ---------- Samples and refills: no spool of their own, but they can be on one from the empty spools ---------- */
+/** Can this roll be put on a spool from the empty spools (sample or refill, stock of empty spools switched on)? @param {Spool} s @returns {boolean} */
+const spoolReelPossible = (s) => feat('empty_spools') && !viewerOnly() && s.status !== 'empty' && (isSampleSize(s.weight_g) || !!s.refill);
+/**
+ * Sample still to be asked about at its first use (opened or in the AMS, no answer and no own empty weight)? A refill gets its spool from the server.
+ * @param {Spool} s
+ * @returns {boolean}
+ */
+const spoolReelOpen = (s) => spoolReelPossible(s) && isSampleSize(s.weight_g) && s.reel_id == null && !(Number(s.tare_g) > 0) && (s.status === 'opened' || !!s.ams_unit_id);
 /** "On a spool?" badge: the question stays here after ways without the dialog (scale, printer, chip, bulk change). @param {Spool} s @returns {string} HTML */
 function spoolReelBadgeHtml(s) {
   return spoolReelOpen(s) ? ` <button class="pill bad" data-act="reel" data-id="${s.id}" title="Liegt die Probe auf einer Leerspule?">${
@@ -73,14 +77,17 @@ function spoolReelHtml(s, spools) {
       <label class="field" data-css="margin-top:10px">Leere Spule wiegt (g)<input type="text" ${QUANTITY_ATTRS} name="tare" autocomplete="off"></label>
       <button type="button" class="btn block" id="reel-no" data-css="margin-top:10px">Nein, ohne Spule</button>`
     : '<p>Im <a href="#empty-spools">Leerspulen-Lager</a> liegt gerade keine Spule.</p>';
-  return `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>
-    <p class="muted small">Eine Probe kommt ohne Spule. Hast du sie auf eine leere Spule gewickelt, rechnet die App deren Gewicht beim Wiegen ab.
-      Ist die Probe verbraucht, kommt die Spule zurück ins Lager.</p>${choice}`;
+  return `<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>
+    <p class="muted small">${isSampleSize(s.weight_g) ? 'Eine Probe kommt ohne Spule. Hast du sie auf eine leere Spule gewickelt,'
+    : 'Ein Refill kommt ohne Spule. Wähl die Spule, auf der er liegt, dann'} rechnet die App deren Gewicht beim Wiegen ab.
+      Ist das Filament verbraucht, kommt die Spule zurück ins Lager.</p>${choice}`;
 }
+/** What lies on the spool, for titles and messages. @param {Spool} s @returns {string} */
+const spoolReelNoun = (s) => (isSampleSize(s.weight_g) ? 'die Probe' : 'der Refill');
 /** Save the answer and redraw the page behind the window. @param {Spool} s @param {number} reel 0 = no spool @param {number|null} tare @returns {Promise<void>} */
 async function spoolReelSave(s, reel, tare) {
   await api('PUT', `spools/${s.id}`, { reel_id: reel, tare_g: tare });
-  toast(reel ? 'Die Probe liegt auf einer Leerspule' : 'Die Probe ist ohne Spule');
+  toast(reel ? 'Leerspule eingetragen' : 'Ohne Spule eingetragen');
   if (location.hash.startsWith('#stock')) await stockRefresh(); else if (location.hash.startsWith('#ams')) await renderAms();
 }
 /**
@@ -92,7 +99,7 @@ async function spoolReelSave(s, reel, tare) {
 async function spoolReelDialog(s, then) {
   const [{ items }] = await Promise.all([api('GET', 'emptyspools'), loadSuggest()]);
   const spools = items.filter((e) => e.count > 0 || e.id === s.reel_id);
-  formOpenModal({ title: 'Liegt die Probe auf einer Leerspule?', body: spoolReelHtml(s, spools),
+  formOpenModal({ title: `Liegt ${spoolReelNoun(s)} auf einer Leerspule?`, body: spoolReelHtml(s, spools),
     submitLabel: spoolReelChoice(s, spools) ? 'Ja, auf diese Spule' : 'Nein, ohne Spule', cancelLabel: 'Später',
     /** Put the sample on the chosen spool. @param {Record<string, string>} d form values @returns {Promise<false|void>} */
     async onSubmit(d) {
@@ -109,7 +116,7 @@ function spoolReelWire(s, spools) {
   /** Empty weight: the one of this roll for its spool, otherwise what the app knows about the variety. @returns {void} */
   const fill = () => {
     const e = spools.find((x) => x.id === Number(select.value)); // missing: the deleted spool the roll is still on
-    const known = Number(select.value) === s.reel_id && s.tare_g ? Number(s.tare_g) : e && tareOf({ manufacturer: e.manufacturer, weight_g: e.size_g })?.g;
+    const known = Number(select.value) === s.reel_id && s.tare_g ? Number(s.tare_g) : e && (e.tare_g || tareOf({ manufacturer: e.manufacturer, weight_g: e.size_g })?.g);
     inputEl('#modal input[name=tare]').value = known ? numberText(known) : '';
   };
   select.addEventListener('change', fill);
@@ -142,25 +149,32 @@ function spoolRowHintsHtml(s) {
     0)} g/Woche)">${iconHtml('waiting')} leer ${stockFcTxt(fc)}</span>` : '';
   return listP + wet + soon;
 }
+/** Where the spool is and what else tells it apart; the place stands first. @param {Spool} s @returns {string} HTML */
+function spoolRowInfoHtml(s) {
+  const place = stockPlaceName(s);
+  const info = [fmtDate(s.purchase_date), s.shop, s.weight_g && s.weight_g !== DEFAULT_SPOOL_G ? fmtWeight(s.weight_g, 2) : '', s.cap_no ? `Deckel ${s.cap_no}` : '',
+    xfText('spool', s.extra)].filter(Boolean).join(' · ');
+  return `${place ? `<b class="spool-place">${esc(place + binsSuffix(s))}</b> · ` : ''}${esc(info)}${s.notes ? ` · <i>${esc(s.notes)}</i>` : ''}`;
+}
 /**
  * One spool as a row in the storage list.
  * @param {Spool} s
+ * @param {boolean} [named] with color, material and maker (a line-up without groups)
  * @returns {string} HTML
  */
-function spoolRowHtml(s) {
+function spoolRowHtml(s, named = false) {
   const next = SPOOL_NEXT_ACTION[s.status];
-  const info = [fmtDate(s.purchase_date), stockPlaceName(s), s.shop, s.weight_g && s.weight_g !== DEFAULT_SPOOL_G ? fmtWeight(s.weight_g, 2) : '', s.cap_no
-    ? `Deckel ${s.cap_no}` : '',
-    xfText('spool', s.extra)].filter(Boolean).join(' · ');
   const scale = s.status !== 'empty'
     ? `<button class="icon-btn" data-act="rest" data-id="${s.id}" aria-label="Restgewicht anpassen" title="Restgewicht anpassen">${iconCaption(ICON.scale, 'Rest')}</button>` : '';
   return `
     <div class="item${stockSel.has(s.id) ? ' sel' : ''}">
       ${stockSelMode ? `<input type="checkbox" class="sel-chk" data-sel="${s.id}"${stockSel.has(s.id) ? ' checked' : ''} aria-label="Rolle auswählen">` : ''}
       <span class="grow spool-open" data-act="card" data-id="${s.id}" role="button" tabindex="0" title="Alles zu dieser Rolle">
-        <div class="line1">${spoolPill(s)} <span class="price">${fmtItemPrice(s.price)}</span>${spoolRowPackHtml(s)}${spoolRowHintsHtml(s)}</div>
-        <div class="line2">${esc(info)}${s.notes ? ` · <i>${esc(s.notes)}</i>` : ''}</div>
+        ${named ? `<div class="spool-name">${dot(s.color, 'sm', spoolHex(s) || '', s.more_colors)} <b>${esc(s.color || 'ohne Farbe')}</b> <span class="muted">${esc(
+          [s.material, s.manufacturer].filter(Boolean).join(' · '))}</span></div>` : ''}
         ${spoolRowRemainingHtml(s, stockRemainingInfo(s))}
+        <div class="line2">${spoolRowInfoHtml(s)}</div>
+        <div class="line1">${spoolPill(s)} <span class="price">${fmtItemPrice(s.price)}</span>${spoolRowPackHtml(s)}${spoolRowHintsHtml(s)}</div>
       </span>
       <span class="spool-buttons"><button class="btn sm" data-act="${next[0]}" data-id="${s.id}">${next[1]}</button>
       ${scale}
@@ -295,7 +309,7 @@ const SPOOL_AMS_AFTER_CAP = { offered: true, cancel: 'Bleibt im Lager',
  * @returns {string} HTML
  */
 function spoolOfferCapHtml(s, auto) {
-  return `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(
+  return `<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(
     s))}</b><br><span class="muted small">${s.status === 'opened' ? 'ist angebrochen' : 'hat noch keinen Deckel'}</span></span></div>
       <p class="muted small">Ein Deckel ist ein gedruckter Stöpsel mit QR-Code für die Mitte der Rolle. Steck einen freien hinein und scanne ihn,
         dann findet die App genau diese Rolle wieder.</p>

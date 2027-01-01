@@ -4,6 +4,7 @@
 //   GET  invoices/check                   → missing mandatory details (Settings › Invoice details)
 //   GET  invoices/project/<pid>           → all documents of the project
 //   POST invoices/project/<pid>           → issue invoice { service_date, buyer_ref?, note? }
+//   POST invoices/preview/project/<pid>   → the same document without number, nothing stored (?pdf=1; also preview/credit-note/<id>)
 //   POST invoices/quote/<pid>             → offer (preview only, not saved) { total?, qty?, vat? }; total is ignored while a price is agreed
 //   GET  invoices/<id>                    → document (frozen)
 //   GET  invoices/<id>/xml                → XRechnung 3.0 (UBL 2.1): Invoice 380 or CreditNote 381
@@ -29,7 +30,6 @@ import { createReceiptCreation } from './invoice-issue.js';
 import { createPayments } from './invoice-payments.js';
 import { createInvoiceBook } from './invoice-book.js';
 import { createInvoiceSelection } from './invoice-selection.js';
-import { apiValueIn } from './api-values.js';
 import { createReceiptOutput, fileBase } from './invoice-output.js';
 import { withQuotePhotos } from './quote-photos.js';
 import { agreedPrice } from './agreed-price.js';
@@ -114,21 +114,39 @@ function createSeenCheck({ HttpError, readBody, stateOf, getInv, credited }) {
 }
 
 /**
+ * POST invoices/preview/project/<pid> or .../credit-note/<invoice>: the document as it would be, as data or with ?pdf=1 as PDF. Stores nothing.
+ * Its own path, so that a server without previews answers 404 instead of issuing.
+ * @param {{ places: Record<string, any>, withLogo: Function, output: Record<string, any>, HttpError: any, readBody: Function, send: Function, sendFile: Function }} deps
+ * @param {any} req
+ * @param {any} res
+ * @param {string} kind
+ * @param {URL} url
+ * @returns {Promise<void>}
+ */
+async function sendPreview({ places, withLogo, output, HttpError, readBody, send, sendFile }, req, res, kind, url) {
+  const draw = { project: places.previewInvoice, 'credit-note': places.previewCreditNote }[kind];
+  if (!draw) throw new HttpError(404, 'Nicht gefunden');
+  const doc = withLogo(draw(Number(url.pathname.split('/').pop()), await readBody(req)));
+  if (url.searchParams.get('pdf') !== '1') { send(res, 200, doc); return; }
+  const r = output.previewPdf(doc);
+  sendFile(res, 'application/pdf', attachmentHeader(r.name), r.pdf);
+}
+/**
  * Invoice module: create documents, output (XML/PDF), payments, outgoing invoice ledger.
- * @param {object} deps  { db, HttpError, send, readBody, getSettings, today, transaction, dataDir, functionAn }
- *   functionAn: function switch – 'New invoice' only looks up customers with the function 'customers'
+ * @param {object} deps  { db, HttpError, send, readBody, getSettings, today, transaction, dataDir, featOn }
+ *   featOn: function switch – 'New invoice' only looks up customers with the function 'customers'
  * @returns {Record<string, any>} Routes and helpers (see return value at the end)
  */
-export function createInvoice({ db, HttpError, send, readBody, getSettings, today, transaction, dataDir = null, functionAn = () => true }) {
+export function createInvoice({ db, HttpError, send, readBody, getSettings, today, transaction, dataDir = null, featOn = () => true }) {
   const blocks = createReceiptBlocks({ db, HttpError, getSettings, today });
   const { withLogo, seller, buyer, missing, projectOf, customerFrom, getInv, dataOf, credited } = blocks;
   // all or nothing (invoice + project, cancellation + mark, payment + 'paid') – shared helper from server.js
-  const places = createReceiptCreation({ db, HttpError, today, transaction, blocks: { ...blocks, HttpError, getSettings, functionAn } });
+  const places = createReceiptCreation({ db, HttpError, today, transaction, blocks: { ...blocks, HttpError, getSettings, featOn, db } });
   const paymentApi = createPayments({ db, HttpError, today, transaction, getInv });
   const { loadMaps, status, payments } = paymentApi;
   const invoiceBook = createInvoiceBook({ db, status, loadMaps });
   const invoiceSelection = createInvoiceSelection({ db });
-  const output = createReceiptOutput({ HttpError, getSettings, dataDir, blocks, offer: withQuotePhotos(db, functionAn, places.offer) }); // quote with the product photos
+  const output = createReceiptOutput({ HttpError, getSettings, dataDir, blocks, offer: withQuotePhotos(db, featOn, places.offer) }); // quote with the product photos
   createTables();
 
   // ---------- Tables and one-time imports ----------
@@ -205,7 +223,6 @@ export function createInvoice({ db, HttpError, send, readBody, getSettings, toda
       .map((r) => ({ id: r.id, no: r.no, type: r.type, title: TYPES[r.type].title, date: r.date, total: r.total, ref_id: r.ref_id, cancelled_by: r.cancelled_by,
         credited: r.type === 'invoice' ? credited(r.id) : 0, ...status(r, maps) }));
   }
-
   // ---------- Routes ----------
   /**
    * File as response (do not cache).
@@ -254,10 +271,10 @@ export function createInvoice({ db, HttpError, send, readBody, getSettings, toda
    */
   async function handleNamedRoute(req, res, a, b, m, url) {
     const query = url.searchParams;
-    const filter = { year: query.get('year'), state: apiValueIn(query.get('status') ?? ''), q: query.get('q') };
+    const filter = { year: query.get('year'), state: query.get('status') ?? '', q: query.get('q') };
     if (a === 'ledger' && m === 'GET') { send(res, 200, invoiceBook.ledger({ ...filter, customer: query.get('customer') })); return true; }
     if (a === 'selection' && m === 'GET') {
-      send(res, 200, invoiceSelection.lookup({ q: query.get('q'), customer: query.get('customer'), withCustomers: functionAn('customers') }));
+      send(res, 200, invoiceSelection.lookup({ q: query.get('q'), customer: query.get('customer'), withCustomers: featOn('customers') }));
       return true;
     }
     if (a === 'ledger.csv' && m === 'GET') {
@@ -269,6 +286,7 @@ export function createInvoice({ db, HttpError, send, readBody, getSettings, toda
     if (a === 'check' && m === 'GET') { send(res, 200, checkResponse()); return true; }
     if (a === 'project' && b && m === 'GET') { mustHaveRow(db, 'projects', Number(b), 'Projekt nicht gefunden'); send(res, 200, list(Number(b))); return true; }
     if (a === 'project' && b && m === 'POST') { send(res, 201, withLogo(places.issue(Number(b), await readBody(req)))); return true; }
+    if (a === 'preview' && m === 'POST') { await sendPreview({ places, withLogo, output, HttpError, readBody, send, sendFile }, req, res, b, url); return true; }
     if (a === 'tax-mode' && b && m === 'GET') { send(res, 200, taxModeOptions(Number(b))); return true; }
     if (a !== 'quote' || !b || m !== 'POST') return false;
     if (query.get('pdf') !== '1') { send(res, 200, withLogo(output.offer(Number(b), await readBody(req)))); return true; }
@@ -282,7 +300,7 @@ export function createInvoice({ db, HttpError, send, readBody, getSettings, toda
     const inv = getInv(id);
     return { id, cancelled_by: inv.cancelled_by, credited: inv.type === 'invoice' ? credited(id) : 0, ...withLogo(dataOf(inv)),
       state: paymentApi.stateOf(inv), payments: payments(id), project_id: inv.project_id || null, related: relatedOf(db, inv),
-      einvoice_blocked: output.blockedFormats(id), seen: seen.mark(inv) };
+      ...output.eInvoiceState(id), seen: seen.mark(inv) };
   }
   /**
    * Routes of one document: invoices/<id>/…
@@ -361,7 +379,7 @@ export function createInvoice({ db, HttpError, send, readBody, getSettings, toda
       .get(paymentId);
   }
   // bookCsv also for the document archive (lib/billing/receipt-archive.js: outgoing invoice ledger with the customer data)
-  return { handle, yearRows: invoiceBook.yearRows, customerSums: invoiceBook.customerSums,
+  return { handle, offer: places.offer, yearRows: invoiceBook.yearRows, customerSums: invoiceBook.customerSums,
     status, loadMaps, attachmentsFor: output.attachmentsFor, offerPdf: output.offerPdf, receiptInfo, defaultFormat: output.defaultFormat, invoiceData,
     withLogo, fonts: output.fonts, bookCsv: invoiceBook.bookCsv, openInvoices, paymentForInvoice: paymentOfInvoice };
 }

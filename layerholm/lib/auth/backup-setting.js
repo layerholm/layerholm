@@ -13,8 +13,6 @@ import { legacyUseNote } from '../core/legacy-use.js';
 
 /** Name of the setting */
 export const ENCRYPTION_SETTING = 'backup_encryption';
-/** NAMES_VERSION whose update introduced the English fields */
-export const ENCRYPTION_SINCE = 9;
 
 /** English field → German field of the echo (data: lib/auth/legacy/backup-encryption.json) */
 const ECHO_FILE = new URL('./legacy/backup-encryption.json', import.meta.url);
@@ -63,8 +61,8 @@ export function encryptionRead(stored) {
 }
 
 /**
- * Like encryptionRead, without counting, and with the flag whether the German fields were taken. The conversions (start, way back) use this one:
- * the start already reports them as renamed values.
+ * Like encryptionRead, without counting, and with the flag whether the German fields were taken. Callers of encryptionRead never see
+ * that flag.
  * @param {unknown} stored value of the setting (object or JSON text)
  * @returns {(EncryptionState & { german: boolean })|null}
  */
@@ -89,33 +87,6 @@ export function encryptionStored({ enabled, key, since, rest = {} }) {
   for (const [now, value] of Object.entries(own)) if (value !== undefined) out[now] = value;
   for (const [now, old] of Object.entries(ECHO)) if (own[/** @type {'enabled'|'key'|'since'} */ (now)] !== undefined) out[old] = own[/** @type {'enabled'|'key'|'since'} */ (now)];
   return out;
-}
-
-/**
- * Stored object in the form of a previous version: German fields only (the way back, `--values-back`).
- * @param {unknown} stored value of the setting (object or JSON text)
- * @returns {Record<string, unknown>|null} null: nothing to convert
- */
-export function encryptionOldForm(stored) {
-  const state = encryptionParse(stored);
-  if (!state) return null;
-  const out = /** @type {Record<string, unknown>} */ ({ ...state.rest });
-  for (const [now, old] of Object.entries(ECHO)) {
-    const value = /** @type {any} */ (state)[now];
-    if (value !== undefined) out[old] = value;
-  }
-  return out;
-}
-
-/**
- * Stored object in the form of this version: English fields with the echo. The text is the same on every call for the same state, so the check
- * "does the stored text differ" does not loop.
- * @param {unknown} stored value of the setting (object or JSON text)
- * @returns {Record<string, unknown>|null} null: nothing to convert
- */
-export function encryptionNewForm(stored) {
-  const state = encryptionParse(stored);
-  return state ? encryptionStored(state) : null;
 }
 
 /**

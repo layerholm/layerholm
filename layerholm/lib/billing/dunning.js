@@ -200,6 +200,49 @@ function claimFigures(db) {
 }
 
 /**
+ * May the invoice be dunned? Not cancelled, something still open and due – without a due date there is no default (the
+ * UI only shows overdue ones anyway; this now also applies to the API).
+ * @param {import('../core/types.js').HttpErrorClass} HttpError
+ * @param {string} day today
+ * @param {any} inv Row from invoices
+ * @param {any} state Status of the invoice
+ * @returns {void}
+ * @throws {HttpError} 400 with reason
+ */
+function assertDunnable(HttpError, day, inv, state) {
+  if (inv.cancelled_by) throw new HttpError(400, 'Die Rechnung ist storniert, nichts zu mahnen');
+  if (state.open <= 0) throw new HttpError(400, 'Die Rechnung ist bezahlt, nichts zu mahnen');
+  if (!inv.is_test && (!state.due_date || state.due_date >= day)) {
+    throw new HttpError(400, `Die Rechnung ist noch nicht fällig${state.due_date ? ` (fällig am ${state.due_date.split('-').reverse().join('.')})` : ''}`);
+  }
+}
+/**
+ * Dunning fee: without a value, the suggestion of the level; comma allowed. More than the frame allows (first level free,
+ * cap per customer kind) is rejected with 400 and the reason.
+ * @param {import('../core/types.js').HttpErrorClass} HttpError
+ * @param {any} body
+ * @param {{ suggestion: number, max: number, reason: string }} frame from frameFor
+ * @returns {number}
+ */
+function feeFor(HttpError, body, frame) {
+  const fee = body.fee === undefined || body.fee === '' ? frame.suggestion : parseAmount(body.fee);
+  if (!Number.isFinite(fee) || fee < 0) throw new HttpError(400, 'Mahngebühr: Betrag ab 0 € angeben');
+  if (round2(fee) > frame.max) throw new HttpError(400, `Mahngebühr höchstens ${String(frame.max).replace('.', ',')} €: ${frame.reason}`);
+  return fee;
+}
+/**
+ * Answer with the next reminder as PDF, marked as preview; nothing is stored.
+ * @param {any} res
+ * @param {Record<string, any>} data as pdfData makes it for a stored reminder
+ * @param {any} fonts
+ * @returns {void}
+ */
+function sendPreviewPdf(res, data, fonts) {
+  const pdf = receiptPdf({ ...data, no: 'Vorschau', preview: true }, { fonts });
+  res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': attachmentHeader('Vorschau_Mahnung.pdf'), 'Cache-Control': 'no-store' });
+  res.end(pdf);
+}
+/**
  * Dunning.
  * @param {object} deps  { db, HttpError, send, readBody, today, getSettings, invoiceMod } – invoiceMod from createInvoice()
  * @returns {Record<string, any>} Routes and helpers (see return value at the end)
@@ -305,45 +348,16 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
   }
 
   /**
-   * Dunning fee: without a value, the suggestion of the level; comma allowed. More than the frame allows (first level free,
-   * cap per customer kind) is rejected with 400 and the reason.
-   * @param {any} body
-   * @param {{ suggestion: number, max: number, reason: string }} frame from frameFor
-   * @returns {number}
-   */
-  function feeFor(body, frame) {
-    const fee = body.fee === undefined || body.fee === '' ? frame.suggestion : parseAmount(body.fee);
-    if (!Number.isFinite(fee) || fee < 0) throw new HttpError(400, 'Mahngebühr: Betrag ab 0 € angeben');
-    if (round2(fee) > frame.max) throw new HttpError(400, `Mahngebühr höchstens ${String(frame.max).replace('.', ',')} €: ${frame.reason}`);
-    return fee;
-  }
-  /**
-   * May the invoice be dunned? Not cancelled, something still open and due – without a due date there is no default (the
-   * UI only shows overdue ones anyway; this now also applies to the API).
-   * @param {any} inv Row from invoices
-   * @param {any} state Status of the invoice
-   * @returns {void}
-   * @throws {HttpError} 400 with reason
-   */
-  function assertDunnable(inv, state) {
-    if (inv.cancelled_by) throw new HttpError(400, 'Die Rechnung ist storniert, nichts zu mahnen');
-    if (state.open <= 0) throw new HttpError(400, 'Die Rechnung ist bezahlt, nichts zu mahnen');
-    if (!inv.is_test && (!state.due_date || state.due_date >= today())) {
-      throw new HttpError(400, `Die Rechnung ist noch nicht fällig${state.due_date ? ` (fällig am ${state.due_date.split('-').reverse().join('.')})` : ''}`);
-    }
-  }
-  /**
-   * Save a new reminder.
+   * The next reminder, checked and worked out without storing it: creating and preview share it.
    * @param {number} invoiceId
    * @param {any} body { level?, fee?, text?, pay_days?, open_seen? }
-   * @param {string|undefined} user who creates it
-   * @returns {any} saved reminder
+   * @returns {{ invoice_id: number, level: number, date: string, pay_until: string, fee: number, open_amount: number, text: string|null }}
    */
-  function create(invoiceId, body, user) {
+  function drawUp(invoiceId, body) {
     const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
     if (!inv || inv.type !== 'invoice') throw new HttpError(404, 'Rechnung nicht gefunden');
     const state = invoiceMod.status(inv);
-    assertDunnable(inv, state); assertSeen(HttpError, body, state.open);
+    assertDunnable(HttpError, today(), inv, state); assertSeen(HttpError, body, state.open);
     const cfg = config();
     const step = nextStep(inv, state, cfg);
     if (!step.level) throw new HttpError(400, 'Alle Mahnstufen sind schon erstellt');
@@ -351,12 +365,23 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
     const level = step.level;
     if (body.level !== undefined && body.level !== '' && Number(body.level) !== level) throw new HttpError(409, `Als Nächstes ist die ${levelTitle(level)} dran`);
     if (justDunned(db, invoiceId, body.level)) throw new HttpError(409, 'Zu dieser Rechnung wurde gerade eben schon gemahnt');
-    const fee = feeFor(body, frameFor(invoiceId, invoiceMod.receiptInfo(invoiceId).to, level, cfg, claimFigures(db)));
+    const fee = feeFor(HttpError, body, frameFor(invoiceId, invoiceMod.receiptInfo(invoiceId).to, level, cfg, claimFigures(db)));
     const payDays = strictNumber(body.pay_days, 'Zahlungsziel (Tage)', { min: 1, max: MAX_PAY_DAYS, whole: true }) ?? cfg.payDays;
     const payUntil = addDays(state.due_date > today() ? state.due_date : today(), payDays); // early test dunning: never before the due date
     const text = cutText(String(body.text || '').trim(), MAX_TEXT_CHARS) || null;
+    return { invoice_id: invoiceId, level, date: today(), pay_until: payUntil, fee: round2(fee), open_amount: state.open, text };
+  }
+  /**
+   * Save a new reminder.
+   * @param {number} invoiceId
+   * @param {any} body see drawUp
+   * @param {string|undefined} user who creates it
+   * @returns {any} saved reminder
+   */
+  function create(invoiceId, body, user) {
+    const d = drawUp(invoiceId, body);
     const id = Number(db.prepare('INSERT INTO dunnings (invoice_id, level, date, pay_until, fee, open_amount, text, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(invoiceId, level, today(), payUntil, round2(fee), state.open, text, user || null).lastInsertRowid);
+      .run(d.invoice_id, d.level, d.date, d.pay_until, d.fee, d.open_amount, d.text, user || null).lastInsertRowid);
     return getDunning(id);
   }
 
@@ -427,6 +452,10 @@ export function createDunning({ db, HttpError, send, readBody, today, getSetting
       const out = pdf(Number(b));
       res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': attachmentHeader(out.name), 'Cache-Control': 'no-store' });
       res.end(out.pdf);
+      return true;
+    }
+    if (m === 'POST' && a === 'preview' && b === 'reminder') {
+      sendPreviewPdf(res, pdfData(drawUp(Number(c), await readBody(req))), invoiceMod.fonts());
       return true;
     }
     if (m === 'POST' && Number(a) && b === 'reminder') { send(res, 201, create(Number(a), await readBody(req), req.me && req.me.name)); return true; }

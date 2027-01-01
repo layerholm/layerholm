@@ -8,9 +8,12 @@ import { MIN_BOOK_GRAMS } from './print-auto-booking.js';
 import { QUEUE_ORDER_SQL, QUEUE_PLAIN_SQL } from './queue-order.js';
 import { isOn } from '../core/features.js';
 import { parseHints } from './print-hints.js';
-import { DEFAULT_SPOOL_G, onShelf } from '../util/util.js';
+import { parsePieces } from './piece-texts.js';
+import { onShelf } from '../util/util.js';
+import { against, fittingSpools, slotSpools } from './filament-needs.js';
 import { readScope } from '../util/read-scope.js';
-import { succeededSql } from '../db/open-print.js';
+import { brandOfKind } from '../util/material-name.js';
+import { printedSql } from '../db/open-print.js';
 
 // Count per planned file: 1 to 99
 const MAX_PLANNED_QTY = 99;
@@ -41,40 +44,31 @@ const normalizePlanName = (name) => String(name || '').toLowerCase().replace(/(\
 function needEntry(best, filament, nameOf) {
   if (best) {
     return { label: [best.manufacturer, best.material, best.color].filter(Boolean).join(' '), manufacturer: best.manufacturer, material: best.material,
-      color: best.color || '', color_hex: best.color_hex || filament.color, need_g: 0, known: true };
+      color: best.color || '', color_hex: best.color_hex || filament.color, more_colors: best.more_colors, need_g: 0, known: true };
   }
   return { label: [filament.vendor, filament.type, nameOf(filament.color)].filter(Boolean).join(' ') || 'Filament', manufacturer: filament.vendor || '',
     material: filament.type || '', color: '', color_hex: filament.color, need_g: 0, known: false };
 }
 
 /**
- * Rolls with an unknown rest per kind (the weighed ones only add up, gramsByKind): their names and what they could hold at most.
- * @param {Record<string, any>[]} stock
- * @param {{ effRemaining: (s: any) => number|null, spoolLabel: (s: any) => string }} of
- * @returns {Map<string, { labels: string[], most: number }>}
+ * Demands that can use exactly the same rolls are one row. If the rolls are of several sorts, the row names material and colour only;
+ * maker and colour of the first stay for the shopping list.
+ * @param {Array<{ need: Record<string, any>, pool: Set<number> }>} demands in the order of the queue
+ * @param {Map<number, Record<string, any>>} byId stock
+ * @returns {Array<{ need: Record<string, any>, pool: number[] }>}
  */
-function unweighedByKind(stock, { effRemaining, spoolLabel }) {
-  /** @type {Map<string, { labels: string[], most: number }>} */
-  const kinds = new Map();
-  for (const spool of stock.filter((s) => effRemaining(s) === null)) {
-    const key = varietyGroupKey(spool), kind = kinds.get(key) ?? { labels: [], most: 0 };
-    kinds.set(key, { labels: [...kind.labels, spoolLabel(spool)], most: kind.most + (spool.weight_g || DEFAULT_SPOOL_G) });
+function sameSpools(demands, byId) {
+  const rows = new Map();
+  for (const [i, { need, pool }] of demands.entries()) {
+    const ids = [...pool].sort((a, b) => a - b), key = ids.length ? ids.join() : `none ${i}`, row = rows.get(key);
+    if (!row) { rows.set(key, { need, pool: ids }); continue; }
+    row.need.need_g += need.need_g;
   }
-  return kinds;
-}
-
-/**
- * One kind of the demand against the shelf; what an unweighed roll could hold at most is not called missing.
- * @param {Record<string, any>} need
- * @param {number} have weighed grams
- * @param {{ labels: string[], most: number }|undefined} unweighed rolls of this kind with unknown rest
- * @returns {Record<string, any>} missing_g: what is missing for certain; unknown_rest: the rolls to weigh, if the weighed ones are not enough
- */
-function against(need, have, unweighed) {
-  const gap = Math.max(0, Math.round(need.need_g - have));
-  const unknown = gap ? unweighed : undefined;
-  return { ...need, need_g: Math.round(need.need_g), have_g: Math.round(have), missing_g: Math.max(0, gap - (unknown?.most ?? 0)),
-    unknown_rest: unknown?.labels ?? [] };
+  return [...rows.values()].map(({ need, pool }) => {
+    const sorts = new Set(pool.map((id) => sortKey(byId.get(id))));
+    const label = sorts.size > 1 ? [need.material, need.color].filter(Boolean).join(' ') : need.label;
+    return { need: { ...need, label, known: need.known || pool.length > 0 }, pool };
+  });
 }
 
 /**
@@ -117,30 +111,28 @@ export function createPlannedPrints(deps) {
    * Add up the demand of a planned print (filament × count) per kind into needs.
    * @param {Map<string, Record<string, any>>} needs demand per kind key
    * @param {Record<string, any>} item planned print
-   * @param {{ byId: Map<number, Record<string, any>>, reads: import('../util/read-scope.js').ReadScope }} at stock by spool id and the scope of this list
+   * @param {{ byId: Map<number, Record<string, any>>, stock: Record<string, any>[], slotted: import('./filament-needs.js').SlotSpool[],
+   *   reads: import('../util/read-scope.js').ReadScope }} at stock, the rolls in slots the app chooses from, and the scope of this list
    * @returns {void}
    */
-  function addItemNeeds(needs, item, { byId, reads }) {
+  function addItemNeeds(needs, item, { byId, stock, slotted, reads }) {
     for (const filament of suggestFor({ filaments: item.filaments }, null, new Set(), true, reads).filaments) {
       const grams = (filament.used_g || 0) * (item.qty || 1);
       if (grams < MIN_BOOK_GRAMS) continue;
       const best = filament.best ? byId.get(filament.best) : null;
       const key = best ? sortKey(best) : `?|${String(filament.type).toLowerCase()}|${filament.color}`;
-      if (!needs.has(key)) needs.set(key, needEntry(best, filament, stockColorNames(db)));
-      needs.get(key).need_g += grams;
+      if (!needs.has(key)) needs.set(key, { need: needEntry(best, filament, stockColorNames(db)), pool: new Set() });
+      const demand = needs.get(key);
+      demand.need.need_g += grams;
+      const of = JSON.stringify([filament.type, filament.color, filament.best]);
+      for (const id of reads.once(`fitting ${of}`, () => fittingSpools(filament, best, { stock, slotted }))) demand.pool.add(id);
     }
   }
 
   /** Spools of this material that cannot be compared by colour: neither code nor known name. @param {any[]} stock @param {string} material */
-  const withoutCode = (stock, material) => stock.filter((s) => !spoolHex(s) && String(s.material).toLowerCase().startsWith(String(material).toLowerCase()))
+  const withoutCode = (stock, material) => stock.filter((s) => !spoolHex(s)
+    && (String(s.material).toLowerCase().startsWith(String(material).toLowerCase()) || brandOfKind(s.material, material)))
     .map((s) => spoolLabel(s));
-
-  /** Grams on the shelf per kind key. @param {Record<string, any>[]} stock @returns {Map<string, number>} */
-  function gramsByKind(stock) {
-    const grams = new Map();
-    for (const spool of stock) grams.set(sortKey(spool), (grams.get(sortKey(spool)) || 0) + (effRemaining(spool) ?? 0));
-    return grams;
-  }
 
   /**
    * Demand per kind (open plans × count) against stock; the stock is loaded only if there are open plans.
@@ -151,12 +143,10 @@ export function createPlannedPrints(deps) {
   function filamentNeeds(items, reads) {
     const stock = items.some((i) => !i.done)
       ? reads.prepare("SELECT * FROM spools WHERE status <> 'empty' AND is_sample = 0").all().filter(onShelf(isOn(deps.getSettings(), 'lent'))) : [];
-    const needs = new Map(), at = { byId: new Map(stock.map((s) => [s.id, s])), reads };
+    const needs = new Map(), at = { byId: new Map(stock.map((s) => [s.id, s])), stock, slotted: stock.length ? slotSpools(deps) : [], reads };
     for (const item of items.filter((i) => !i.done)) addItemNeeds(needs, item, at);
-    const shelf = gramsByKind(stock), unweighed = unweighedByKind(stock, { effRemaining, spoolLabel });
-    return [...needs.entries()].map(([key, need]) => {
-      const row = against(need, need.known ? shelf.get(key) ?? 0 : 0, need.known ? unweighed.get(key) : undefined);
-      const lacking = row.missing_g ? reads.once(`plan nocode ${need.material}`, () => withoutCode(stock, need.material)) : [];
+    return against(sameSpools([...needs.values()], at.byId), stock, { effRemaining, spoolLabel }).map((row) => {
+      const lacking = row.missing_g ? reads.once(`plan nocode ${row.material}`, () => withoutCode(stock, row.material)) : [];
       return Object.assign(row, { no_code: lacking });
     }).sort((a, b) => b.missing_g - a.missing_g || a.label.localeCompare(b.label, 'de'));
   }
@@ -168,7 +158,7 @@ export function createPlannedPrints(deps) {
    * @returns {void}
    */
   function markPrintedCounts(items, projectId) {
-    countPrinted(items, db.prepare(`SELECT name FROM prints WHERE project_id = ? AND ${succeededSql('prints')}`).all(projectId).map((p) => normalizePlanName(p.name)));
+    countPrinted(items, db.prepare(`SELECT name FROM prints WHERE project_id = ? AND ${printedSql('prints')}`).all(projectId).map((p) => normalizePlanName(p.name)));
   }
 
   /** How often each entry is among the printed names. @param {Record<string, any>[]} items @param {string[]} printedNames normalized */
@@ -187,7 +177,8 @@ export function createPlannedPrints(deps) {
    */
   function plannedList(projectId, { demand = true } = {}) {
     const rows = db.prepare(`SELECT * FROM planned_prints WHERE ${projectId ? 'project_id = ?' : '1 = 1'} ORDER BY ${orderSql()}`).all(...(projectId ? [projectId] : []));
-    const items = rows.map((r) => ({ ...r, filaments: JSON.parse(r.filaments || '[]'), hints: parseHints(r.hints) }));
+    const items = rows.map((r) => ({ ...r, filaments: JSON.parse(r.filaments || '[]'), hints: parseHints(r.hints),
+      piece_texts: parsePieces(r.piece_texts) }));
     const needs = demand ? filamentNeeds(items, readScope(db)) : [];
     if (projectId) markPrintedCounts(items, projectId);
     return { items, needs, progress: planProgress(items) };
@@ -200,7 +191,7 @@ export function createPlannedPrints(deps) {
   function progressByProject() {
     const entries = new Map(), names = new Map();
     for (const r of db.prepare('SELECT * FROM planned_prints WHERE project_id IS NOT NULL').all()) addTo(entries, r.project_id, { ...r });
-    const printed = db.prepare(`SELECT project_id, name FROM prints WHERE project_id IS NOT NULL AND ${succeededSql('prints')}`).all();
+    const printed = db.prepare(`SELECT project_id, name FROM prints WHERE project_id IS NOT NULL AND ${printedSql('prints')}`).all();
     for (const p of printed) addTo(names, p.project_id, normalizePlanName(p.name));
     return (projectId) => {
       const items = (entries.get(projectId) ?? []).map((r) => ({ ...r }));

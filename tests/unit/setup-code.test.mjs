@@ -204,9 +204,13 @@ function element(more = {}) {
  */
 function setupPage() {
   const requests = /** @type {any[]} */ ([]), elements = /** @type {Record<string, any>} */ ({}), screens = /** @type {any[]} */ ([]);
-  const page = loadScripts(['auth-ui.js'], {
+  const page = loadScripts(['auth-link.js', 'auth-ui.js'], {
     /** Stand-in of the page: reload. */
-    location: { protocol: 'https:', hostname: 'layerholm', reload: () => {} }, setTimeout: () => 0, esc: String, sessionStorage: { setItem: () => {} },
+    location: { protocol: 'https:', hostname: 'layerholm', hash: '', reload: () => {} },
+    /** Stand-in of the page: no waiting. */
+    setTimeout: () => 0, esc: String, sourceFootHtml: () => '', sessionStorage: { setItem: () => {} },
+    /** Stand-in of the page: window (auth-link.js listens for a change of the address). */
+    window: { addEventListener: () => {} },
     /** Stand-in of the page: set. */
     store: { set: () => {} }, inputValue: () => CODE, inputEl: () => null, backupPasswordQuestion: async () => 'pw',
     lockedClick: (/** @type {Function} */ action) => action, lockedSubmit: (/** @type {Function} */ action) => action,

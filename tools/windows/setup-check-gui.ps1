@@ -50,6 +50,11 @@ function Push($Control) {
   [Win]::PostMessage($Control.Handle, 0x0202, [IntPtr]::Zero, [IntPtr]0x00050005) | Out-Null
 }
 
+# The window of the start menu entry "Layerholm Einrichtungscode", as the entry runs it (without a console it does not wait at the end)
+function Get-CodeScriptOutput {
+  (& powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$App\setup-code-windows.ps1") -join "`n"
+}
+
 # Choose entry $Index of a check list box (the input option pages are exclusive lists): select, then space
 function Select-Entry($List, $Index) {
   [Win]::Send($List.Handle, 0x0186, [IntPtr]$Index, [IntPtr]::Zero) | Out-Null
@@ -58,9 +63,10 @@ function Select-Entry($List, $Index) {
 }
 
 # Walk the wizard. $Fill: scriptblock that gets the controls of each page. Returns the texts of the ready and finish page, the code
-# field and the message boxes that appeared.
-function Invoke-Wizard($Exe, $Fill) {
-  $p = Start-Process -FilePath $Exe -ArgumentList '/NORESTART' -PassThru
+# field and the message boxes that appeared. $Log: write the setup log there and leave "open in the browser" ticked.
+function Invoke-Wizard($Exe, $Fill, $Log = '') {
+  $list = @('/NORESTART'); if ($Log) { $list += "/LOG=`"$Log`"" }
+  $p = Start-Process -FilePath $Exe -ArgumentList $list -PassThru
   $seen = @{ Ready = ''; ReadyScrolls = $false; Finish = ''; Code = ''; CodeReadOnly = $false; Overlap = $true; ListRoom = $false; Messages = @(); Done = $false }
   $until = (Get-Date).AddMinutes(8)
   while ((Get-Date) -lt $until) {
@@ -102,7 +108,7 @@ function Invoke-Wizard($Exe, $Fill) {
           ForEach-Object { $r = New-Object Win+Rect; [Win]::GetWindowRect($_.Handle, [ref]$r) | Out-Null; $r.Bottom } | Sort-Object -Descending)
         $seen.Overlap = $below.Count -eq 0 -or $below[0] -gt $top.Top
         $seen.ListRoom = ($top.Bottom - $top.Top) -ge 15
-        Select-Entry $list 0  # do not open the browser
+        if (-not $Log) { Select-Entry $list 0 }  # do not open the browser
       }
       Push $finish
       $seen.Done = $true
@@ -123,6 +129,8 @@ function Invoke-Wizard($Exe, $Fill) {
   }
   if (-not $p.HasExited) { $p.WaitForExit(30000) | Out-Null }
   if (-not $p.HasExited) { $p.Kill() }
+  # the wizard runs in a child process of the setup: a stuck one would keep the log open and disturb the next block
+  Get-Process -Name 'Layerholm-Setup*' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   return $seen
 }
 
@@ -146,7 +154,8 @@ function Test-Gui {
   try {
     # a public network, so that the hint about it must appear
     $public | ForEach-Object { Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory Public -ErrorAction SilentlyContinue }
-    $seen = Invoke-Wizard $Setup $fill
+    $log = Join-Path $Work 'setup-gui-first.log'
+    $seen = Invoke-Wizard $Setup $fill $log
   } finally {
     $public | ForEach-Object { Set-NetConnectionProfile -InterfaceIndex $_.InterfaceIndex -NetworkCategory $_.NetworkCategory -ErrorAction SilentlyContinue }
   }
@@ -160,6 +169,24 @@ function Test-Gui {
   $code = if (Test-Path -LiteralPath $file) { (Get-Content -LiteralPath $file -Raw).Trim() } else { '' }
   Check 'gui: finish page shows the set-up code' ($code -and $seen.Code -eq $code) "(field '$($seen.Code.Length)' characters, file $($code.Length))"
   Check 'gui: the code field cannot be edited' $seen.CodeReadOnly
+  Check 'gui: finish page names the start menu entry for the code' ($seen.Finish -like '*Layerholm Einrichtungscode*') "($($seen.Finish))"
+  # the log holds the code: it is only searched, never printed, and removed
+  Start-Sleep -Seconds 2
+  $text = [string](Get-Content -LiteralPath $log -Raw -Encoding UTF8 -ErrorAction SilentlyContinue)
+  Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
+  Check 'gui: "open in the browser" runs as the original user with the code behind "#"' ($code -and
+    $text -match ('Run as: Original user[^\n]*\n[^\n]*Type: ShellExec[^\n]*\n[^\n]*Filename: http://localhost:' + $port + '/#setup-code=' + [regex]::Escape($code)))
+  # what the browser got (information only: under the account of this run it may not start at all)
+  Start-Sleep -Seconds 3
+  $browser = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'msedge.exe', 'iexplore.exe' -and $_.CommandLine -like '*localhost:*' })
+  Write-Output "INFO   gui: browser processes with the address: $($browser.Count), with the part behind #: $(@($browser | Where-Object { $_.CommandLine -like "*#setup-code=$code*" }).Count)"
+  $browser | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+  Check 'gui: the start menu link and Layerholm.url carry no code' ((Get-Content "$App\Layerholm.url" -Raw) -notlike '*setup-code*')
+  $entry = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Layerholm Einrichtungscode.lnk")
+  Check 'gui: start menu entry "Layerholm Einrichtungscode" starts the script' ($entry.Arguments -like "*$App\setup-code-windows.ps1*") "($($entry.Arguments))"
+  $out = Get-CodeScriptOutput
+  Check 'gui: the entry shows the code' ($code -and $out.Contains($code))
+  Check 'gui: the entry copies the code' ($code -and (Get-Clipboard) -eq $code)
   Check 'gui: the list below does not cover text or code field' (-not $seen.Overlap)
   Check 'gui: the box "open in the browser" still has room on the finish page' $seen.ListRoom
   Check 'gui: finish page names where the folder of somebody else went' ($seen.Finish -like ('*' + $folder + '.fremd-*')) "($($seen.Finish))"
@@ -173,6 +200,8 @@ function Test-Gui {
 
   # second run with windows: values carried over, no code with an account; then the other access choices
   New-TestAccount $port $folder | Out-Null
+  $out = Get-CodeScriptOutput
+  Check 'gui: with an account the entry says so and shows no code' ($out -like '*schon ein Konto*' -and -not $out.Contains($code))
   $seen = Invoke-Wizard $Setup {
     param($c)
     $text = ($c | Where-Object { $_.Class -eq 'TNewStaticText' } | ForEach-Object Text) -join "`n"

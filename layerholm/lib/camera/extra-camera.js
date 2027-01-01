@@ -32,7 +32,7 @@ export function cameraUrlCheck(text) {
   if (!s) return '';
   if (schemeMissing(s)) throw new Error(schemeMissingText('Zusatzkamera', 'http://192.168.1.50/snapshot'));
   if (s.length > MAX_CAMERA_URL || !CAMERA_URL_RE.test(s)) {
-    throw new Error('Zusatzkamera: Adresse ungültig (http:// oder https://, IP oder Name, optional :Port und Pfad, ohne Benutzer/Passwort)');
+    throw new Error('Zusatzkamera: Adresse ungültig (http:// oder https://, IP oder Name, optional :Port und Pfad, ohne name:passwort@)');
   }
   const port = Number((s.match(/^https?:\/\/[^/:?]+:(\d+)/i) || [])[1] || 0);
   if (port > MAX_PORT || !URL.canParse(s)) throw new Error('Zusatzkamera: Port ungültig');
@@ -45,7 +45,8 @@ export function cameraUrlCheck(text) {
  * @returns {string}
  */
 const statusText = (status) => (status === 401 || status === 403
-  ? `Zusatzkamera lehnt die Anmeldung ab (HTTP ${status}). Prüfe Benutzer und Passwort in der Adresse` : `Zusatzkamera: HTTP ${status}`);
+  ? `Zusatzkamera verlangt eine Anmeldung (HTTP ${status}). name:passwort@ in der Adresse geht nicht. Nimmt die Kamera Benutzer und Passwort `
+    + 'im Pfad oder als Parameter an (z. B. ?user=…&password=…), trag die Adresse so ein' : `Zusatzkamera: HTTP ${status}`);
 
 /**
  * Fetch one still image of the extra camera (unchecked; the caller does the image check).

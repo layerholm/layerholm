@@ -172,7 +172,7 @@ async function actionForms(page, edge) {
   ok((await call('GET', 'backup-plan')).body.encryption.state === 'active', 'Verschlüsselung: eingeschaltet');
   await page.inPage(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
   await page.waitFor(`document.querySelector('#acc-pw')`);
-  await page.inPage(fillScript('#acc-pw', { old: PASSWORD, password: NEW_PASSWORD }));
+  await page.inPage(fillScript('#acc-pw', { old: PASSWORD, password: NEW_PASSWORD, repeat: NEW_PASSWORD }));
   await settled(edge, 800);
   const login = await client(s.H)('POST', 'auth/login', { name: 'Chef', password: NEW_PASSWORD });
   ok(login.status === 200, `Passwort ändern: die Anmeldung mit dem neuen klappt (${login.status})`);

@@ -96,8 +96,9 @@ const FORM_INPUT_RENDERERS = {
     p.locked ? ' 🔒 gesperrt' : ''}</option>`)
     .join('')}${formPrinterKept(v)}</select>`,
   colorhex: (f, v, name) => `<span class="hexrow"><input type="color" data-hexpick value="${esc(pickerValue(v, f.colorName))}" aria-label="Farbe wählen">` +
-    `<input type="text" name="${name}" data-hextext value="${esc(v)}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" spellcheck="false"></span>` +
-    `<label class="check small" data-css="margin-top:6px"><input type="checkbox" data-hexclear${isClearHex(v) ? ' checked' : ''}> klar / durchsichtig</label>`,
+    `<input type="text" name="${name}" data-hextext aria-label="Farbcode" value="${esc(v)}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" spellcheck="false"></span>` +
+    `<label class="check small" data-css="margin-top:6px"><input type="checkbox" data-hexclear${isClearHex(v) ? ' checked' : ''}> klar / durchsichtig</label>` +
+    (f.more ? moreColorsHtml(f.moreValue, 'name="more_colors"') : ''),
   select: (f, v, name) => `<select name="${name}">${Object.entries(f.options).map(([k, l]) => `<option value="${k}"${k === String(v) ? ' selected' : ''}>${esc(
     l)}</option>`).join('')}${formKeptOption(v, Object.keys(f.options), `bisher: ${v} (nicht mehr wählbar)`)}</select>`,
   textarea: (f, v, name) => `<textarea name="${name}"${formInputReqAttr(f)}>${esc(v)}</textarea>`,
@@ -135,9 +136,11 @@ const formFieldHtml = (f, value) => {
     return `<label class="check${f.full ? ' full' : ''}"><input type="checkbox" name="${f.k}"${value ? ' checked' : ''}> ${esc(f.l)}</label>`;
   }
   const tag = f.type === 'colorhex' ? 'div' : 'label'; // div: tapping the text does not open the color picker
-  // label, required star and hint in one line (l12-7); „below“ puts a longer explanation under the field
-  const hint = f.hint && !f.below ? ` <small class="muted">(${esc(f.hint)})</small>` : '';
-  const under = f.hint && f.below ? `<small class="muted">${esc(f.hint)}</small>` : '';
+  // label, required star and hint in one line (l12-7); „below“ puts the explanation under the field, and so does a label that ends
+  // with a bracket: two bracket pairs in a row are hard to read
+  const below = f.below || f.l.endsWith(')');
+  const hint = f.hint && !below ? ` <small class="muted">(${esc(f.hint)})</small>` : '';
+  const under = f.hint && below ? `<small class="muted">${esc(f.hint)}</small>` : '';
   const name = `${esc(f.l)}${f.req ? FORM_REQUIRED_MARK : ''}${hint}`;
   return `<${tag} class="field${f.full || f.weights ? ' full' : ''}"><span class="field-name">${name}</span>${formInputHtml(f, value)}${under}</${tag}>`;
 };
@@ -571,12 +574,15 @@ const FORM_REQUIRED_MARK = ' <b class="bad-txt" title="Pflichtfeld" aria-hidden=
  * @returns {string} HTML
  */
 function formEditRecordFieldHtml(f, rec) {
-  if (f.type === 'colorhex') f = { ...f, colorName: rec.color };
+  if (f.type === 'colorhex') f = { ...f, colorName: rec.color, moreValue: rec.more_colors };
   // tool slot of a hotend: selection per printer model (nozzles.js)
   if (f.type === 'toolslot') return formFieldHtml({ ...f, type: 'select', options: nozzlesSlotOptions(rec) }, rec.tool_slot == null ? '' : String(rec.tool_slot));
   if (f.type === 'ownkind') return ownKindsFieldHtml(f, rec); // without any own kind there is no field
+  if (f.type === 'bin') return binsFieldHtml(rec);
+  if (f.type === 'vat') return vatFieldHtml(rec);
+  if (f.k === 'price' && feat('purchase_vat')) f = { ...f, hint: 'Der Betrag, wie du ihn unten wählst.' }; // typed with or without VAT
   if (f.k === 'tare_g') {
-    const t = tareOf({ manufacturer: rec.manufacturer, weight_g: rec.weight_g });
+    const t = tareOf({ manufacturer: rec.manufacturer, weight_g: rec.weight_g, refill: rec.refill, reel_id: rec.reel_id });
     f = { ...f, placeholder: t ? `${t.g}` : '', hint: t ? `leer = ${fmtNum(t.g)} g wie ${t.src}` : f.hint };
   }
   return formFieldHtml(f, rec[f.k]);
@@ -593,7 +599,7 @@ function formEditRecordBodyHtml(table, rec, isNew) {
   const photoBtn = isSpool && isNew && feat('label_photo')
     ? '<button type="button" class="btn block" id="lbl-photo" data-css="margin-bottom:8px">' + iconHtml('camera') + ' Etikett fotografieren, KI füllt aus</button>' : '';
   const fdbSearch = isSpool ? `<details class="fdb"${isNew ? ' open' : ''}><summary class="small">${iconHtml('search')} Aus Filament-Datenbank übernehmen</summary>
-        <input type="search" id="fdb-q" placeholder="z. B. Polymaker ASA schwarz" data-css="width:100%;margin:6px 0">
+        <input type="search" id="fdb-q" aria-label="Filament in der Datenbank suchen" placeholder="z. B. Polymaker ASA schwarz" data-css="width:100%;margin:6px 0">
         <div id="fdb-list" class="card pick-list" data-css="max-height:34vh;overflow:auto"></div>
         <p class="muted small" data-css="margin:4px 0 8px">Füllt Hersteller, Material, Farbe, Farbcode, Gewicht und Leerspule aus. Quelle: SpoolmanDB
           (Gemeinschaftsprojekt). Prüfe die Werte.</p></details>` : '';
@@ -667,11 +673,11 @@ function formRecordBody(table, data) {
 async function formSendRecord(table, rec, form) {
   /** The fields of the record, without the tick for the whole group. */
   const build = (/** @type {Object<string, any>} */ d) => { const { apply_to_group, ...body } = formRecordBody(table, d); return body; };
-  const edit = await formChangesCheck(form, { build, seen: rec, load: () => api('GET', `${table}/${rec.id}`) });
+  const edit = await formChangesCheck(form, { build, seen: rec, load: () => api('GET', `${table}/${rec.id}`).then(vatTyped) });
   if (!edit) return false;
   if (!Object.keys(edit.body).length) return null;
-  const group = 'color_hex' in edit.body && formData(form).apply_to_group === 'on';
-  const body = { ...edit.body, ...(group && { apply_to_group: true }), ...(table === 'spools' && { _undo: true }) };
+  const group = ('color_hex' in edit.body || 'more_colors' in edit.body) && formData(form).apply_to_group === 'on';
+  const body = { ...vatTogether(edit.body, formRecordBody(table, formData(form))), ...(group && { apply_to_group: true }), ...(table === 'spools' && { _undo: true }) };
   return formSendRequest(table, 'PUT', `${table}/${rec.id}`, body);
 }
 /** A nozzle may land on an occupied slot: then the app asks first (nozzles.js). @type {(table: string, method: 'POST'|'PUT', url: string, body: object) => Promise<any>} */
@@ -701,7 +707,7 @@ async function formSaveEditRecord(table, rec, isNew, data, after, form) {
 }
 /** Is the color code readable? Shows the note if not. @param {Object<string, *>} data form values @returns {boolean} */
 function formColorOk(data) {
-  if (!data.color_hex || HEX_RE.test(data.color_hex.trim())) return true;
+  if ((!data.color_hex || HEX_RE.test(data.color_hex.trim())) && moreColorsValid(data.more_colors)) return true;
   toast('Farbcode als #RRGGBB eingeben (durchsichtig: #RRGGBBAA)');
   return false;
 }
@@ -723,13 +729,13 @@ async function formDeleteRecord(table, rec, after) {
 /**
  * Window "new"/"edit" for spool, hotend or costs.
  * @param {'spools'|'hotends'|'expenses'} table
- * @param {object} rec  record (without id = new)
+ * @param {object} stored  record (without id = new)
  * @param {Function} [after]  after saving/deleting (receives the saved record)
  * @param {(data: Object<string, any>) => Promise<boolean>} [ready]  runs before saving and may adjust the values; false = nothing is saved
  * @returns {void}
  */
-function formEditRecord(table, rec, after, ready) {
-  const isNew = !rec.id;
+function formEditRecord(table, stored, after, ready) {
+  const rec = vatTyped(stored), isNew = !rec.id; // the window shows a price as it was typed
   formOpenModal({
     title: (isNew ? 'Neu: ' : '') + FORM_RECORD_TITLES[table],
     body: formEditRecordBodyHtml(table, rec, isNew),
@@ -737,6 +743,7 @@ function formEditRecord(table, rec, after, ready) {
       : (data, form) => formSaveEditRecord(table, rec, isNew, data, after, form),
     onDelete: isNew ? null : () => formDeleteRecord(table, rec, after),
   });
+  vatShowAll(/** @type {HTMLElement} */ ($('#modal')));
   if (table === 'spools') fdbWire();
   if (table === 'spools' && !isNew) { spoolCapRowWire(rec); stockEditWireWarning(rec); }
   if (table === 'hotends') nozzlesWireHotendDialog(/** @type {HTMLElement} */ ($('#modal')));

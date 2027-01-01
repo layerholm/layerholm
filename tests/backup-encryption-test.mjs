@@ -34,7 +34,7 @@ try {
   const inside = (b) => call('POST', 'backup-plan/encryption-setup', b);
   ok((await inside({ password: 'short', confirmed: true })).status === 400, 'password under 10 characters rejected');
   const withoutConfirm = await inside({ password: SAFE });
-  ok(withoutConfirm.status === 400 && /Passwort und Code weg = Sicherung weg/.test(withoutConfirm.body.error),
+  ok(withoutConfirm.status === 400 && /Passwort und Wiederherstellungscode weg = Sicherung weg/.test(withoutConfirm.body.error),
     'without confirmation "password and code gone = backup gone" rejected');
   ok((await inside({ password: SAFE, confirmed: true })).body.state === 'active', 'switched on with password and confirmation');
   ok((await inside({ password: SAFE, confirmed: true })).status === 409, 'second switch-on rejected (use change password)');

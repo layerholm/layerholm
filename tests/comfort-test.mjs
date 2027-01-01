@@ -11,8 +11,8 @@ const call = client(S.H, { strictMode: true });
 try {
   await call('POST', 'auth/setup', { name: 'test', password: crypto.randomBytes(9).toString('hex') });
   const month = localDay().slice(0, 7); // the app's month, not the UTC month (differs after midnight)
-  const sp = await call('POST', 'spools', { manufacturer: 'Testa', material: 'PETG', color: 'Rot', weight_g: 1000, price: 20, purchase_date: `${month}-02` });
-  await call('POST', 'expenses', { date: `${month}-03`, category: 'Zubehör', description: 'Düse', price: 9.5 });
+  const sp = await call('POST', 'spools', { manufacturer: 'Testa', material: 'PETG', color: 'Rot', weight_g: 1000, price: 20, purchase_date: `${month}-01` });
+  await call('POST', 'expenses', { date: `${month}-01`, category: 'Zubehör', description: 'Düse', price: 9.5 });
   const rep = await call('GET', `comfort/report?month=${month}`);
   ok(rep.title.includes(String(new Date().getFullYear())) && rep.data.bought.n === 1 && /Rolle gekauft/.test(rep.text) && /Düse|Ausgaben/.test(rep.text), `Bericht: ${rep.text.replace(/\n/g, ' | ')}`);
   let sendErr = ''; try { await call('POST', `comfort/report?month=${month}`, {}); } catch (e) { sendErr = e.message; }

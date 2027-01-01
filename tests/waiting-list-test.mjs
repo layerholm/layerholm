@@ -40,9 +40,13 @@ async function printerStates() {
   ok(pause.since, `pausiert: sagt, seit wann (${pause.since})`);
   ok(pause.pressing && !pause.snooze && /^#printer\?p=\d+$/.test(pause.link), `pausiert: dringend, nicht verschiebbar, ${pause.link}`);
   const no = await api('POST', 'waiting/snooze', { key: pause.key });
+  ok((await api('POST', 'waiting/cleared', { key: pause.key })).status === 400, 'a paused print cannot be ticked off');
   ok(no.status === 400, `pausierten Druck verschieben: 400 (${no.status})`);
   state.gcode = 'FINISH';
   ok(await waitUntil(async () => (await of('printers'))[0]?.snooze === true, 8000), 'fertig: verschiebbar');
+  const [done] = await of('printers');
+  ok((await api('POST', 'waiting/cleared', { key: pause.key })).status === 404, 'a point that is gone cannot be ticked off');
+  ok((await api('POST', 'waiting/cleared', { key: done.key })).status === 200 && (await of('printers')).length === 0, 'plate cleared: the point is gone');
   state.gcode = 'IDLE';
   ok(await waitUntil(async () => (await of('printers')).length === 0, 8000), 'Drucker wieder frei: Punkt weg');
 }
@@ -63,6 +67,20 @@ async function printerAndDataSources() {
   await lifeCycle('wishes', `#wishes?id=${wish.id}`, wish.settle);
 }
 
+/** „Nicht mehr bestellen“: gone from the list and the suggestion, one step brings it back. @param {any} entry */
+async function stoppedVariety(entry) {
+  /** The suggestion of the server. @returns {Promise<any>} */
+  const suggest = async () => (await api('GET', 'order/suggest')).body;
+  ok(entry.stop, 'reorders: entry names its variety');
+  ok((await api('POST', 'order/stopped', { key: entry.stop, stopped: true })).status < 300, 'stop: accepted');
+  ok(!(await entries('#purchase?suggest=Extrudr')).length, 'stop: gone from the waiting list');
+  const after = await suggest();
+  ok(!after.items.some((i) => i.key === entry.stop) && after.stopped.some((i) => i.key === entry.stop && i.manufacturer === 'Extrudr'), 'stop: listed as stopped only');
+  ok((await api('POST', 'order/stopped', { key: 'gibt es nicht', stopped: true })).status === 404, 'stop: unknown variety is refused');
+  await api('POST', 'order/stopped', { key: entry.stop, stopped: false });
+  ok((await entries('#purchase?suggest=Extrudr')).length === 1 && !(await suggest()).stopped.length, 'stop: taken back, the entry is there again');
+}
+
 /** Sources around the house and the money. */
 async function houseSources() {
   const lent = await lentCase(bench);
@@ -71,6 +89,7 @@ async function houseSources() {
   const order = await reorderCase(bench);
   const [variety] = await entries('#purchase?suggest=Extrudr');
   ok(variety, `reorders: Sorte unter Mindestbestand (${variety?.text})`);
+  await stoppedVariety(variety);
   await order.settle();
   ok(!(await entries('#purchase?suggest=Extrudr')).length, 'reorders: auf dem Einkaufszettel, Punkt ist weg');
   await lifeCycle('dunning', '#dunnings?no=', (await dunningCase(bench)).settle);
@@ -105,6 +124,9 @@ async function postponing() {
   const stored = JSON.parse(db.prepare("SELECT value FROM settings WHERE key = 'waiting_snooze'").get().value);
   const until = Object.values(stored)[0][key] - Date.now();
   ok(until > 23 * 3600e3 && until <= 24 * 3600e3, 'verschoben um einen Tag');
+  ok((await api('POST', 'order/stopped', { key: 'x', stopped: true }, 'v')).status === 403, '„Nur ansehen“ stops no variety: 403');
+  const forWork = (await api('GET', 'settings', undefined, 'w')).body;
+  ok(!('order_stopped' in forWork), 'stopped varieties stay on the server');
   ok(!('waiting_snooze' in (await api('GET', 'settings', undefined, 'w')).body), 'die Verschiebungen gehen nicht mit den Einstellungen an den Browser');
   const back = await api('DELETE', 'waiting/snooze', undefined, 'w');
   ok(back.body.items.some((x) => x.key === key) && back.body.snoozed === 0, 'Jetzt zeigen: wieder da');

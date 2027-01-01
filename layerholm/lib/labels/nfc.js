@@ -17,6 +17,7 @@ const LEVEL2_OFF = 'Erweiterte Waage (Stufe 2) ist unter Einstellungen › Waage
 import { parseQrLink } from '../util/qr-link.js';
 import { mustChange } from '../http/http-error.js';
 import { cutText } from '../../shared/cut-text.js';
+import { binOfCode } from '../inventory/bins.js';
 
 // Chip numbers (UID) have 4–16 bytes depending on the chip → 8–32 hex characters
 const UID_MIN_HEX = 8, UID_MAX_HEX = 32;
@@ -25,6 +26,14 @@ const TAG_LABEL_MAX = 80;
 // Abbreviation in the link (…/R/7, …/S/12, …/T/3, …/D/4, …/F/1-01, …/G2) → kind of target; every letter of lib/util/qr-link.js (P = small part)
 /** @type {Record<string, string>} */
 const LINK_KINDS = { R: 'cap', S: 'spool', T: 'sort', D: 'print', F: 'loc', P: 'part', G: 'printer' };
+
+/** What a compartment code is called: of a place with compartments, or a label somebody assigned. @param {NfcDeps['db']} db @param {string|number} ref */
+function compartmentName(db, ref) {
+  const bin = binOfCode(db, ref);
+  if (bin) return `Fach ${bin.bin} · ${bin.location}`;
+  const mapping = db.prepare('SELECT location FROM label_map WHERE code = ?').get(String(ref));
+  return `Fach ${ref}${mapping ? ` · ${mapping.location}` : ''}`;
+}
 
 /**
   * Dependencies from the server.
@@ -114,8 +123,7 @@ export function createNfc(x) {
       return { kind, ref: String(ref), label, hash: `#spool?id=${encodeURIComponent(ref)}`, spool: spool && spool.status !== 'empty' ? spool : null };
     }
     if (kind === 'loc') {
-      const mapping = db.prepare('SELECT location FROM label_map WHERE code = ?').get(String(ref));
-      return { kind, ref: String(ref), label: `Fach ${ref}${mapping ? ` · ${mapping.location}` : ''}`, hash: `#compartment?code=${encodeURIComponent(ref)}`, spool: null };
+      return { kind, ref: String(ref), label: compartmentName(db, ref), hash: `#compartment?code=${encodeURIComponent(ref)}`, spool: null };
     }
     return kind === 'sort' || kind === 'print' || kind === 'part' || kind === 'printer' ? pageTarget(db, kind, String(ref)) : null;
   }

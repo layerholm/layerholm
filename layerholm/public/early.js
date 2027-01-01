@@ -169,29 +169,6 @@ function earlyApplyStoredUiPref() {
 }
 earlyApplyStoredUiPref();
 
-/**
- * Move saved values from old keys to the current ones (a value under the current key stays).
- * @param {Storage} storage
- * @param {Record<string, string>} keys old key -> current key
- * @returns {void}
- */
-function earlyMoveKeys(storage, keys) {
-  Object.keys(keys).forEach(function (old) {
-    var value = storage.getItem(old);
-    if (value === null) return;
-    if (storage.getItem(keys[old]) === null) storage.setItem(keys[old], value);
-    storage.removeItem(old);
-  });
-}
-/** Take over what this browser saved under the keys of earlier versions. @returns {void} */
-function earlyMoveStoredKeys() {
-  try {
-    earlyMoveKeys(localStorage, LEGACY_BROWSER_KEYS.local);
-    earlyMoveKeys(sessionStorage, LEGACY_BROWSER_KEYS.session);
-  } catch (e) { /* no storage: nothing to take over */ }
-}
-earlyMoveStoredKeys();
-
 /* Device view (phone, tablet, PC) – remembered per device. Not yet chosen: suggestion by screen, the app then asks
    once (public/device.js). Set before the first paint so the menu does not jump.
    Narrower than the phone width limit → phone; touch or narrower than the tablet width limit → tablet; otherwise PC. */
@@ -201,7 +178,6 @@ var EARLY_TABLET_MAX_PX = 1100;
 function earlyApplyDevice() {
   try {
     var dv = localStorage.getItem('deviceView');
-    if (Object.prototype.hasOwnProperty.call(LEGACY_DEVICE_VALUES, dv || '')) { dv = LEGACY_DEVICE_VALUES[dv]; localStorage.setItem('deviceView', dv); }
     if (!/^(phone|tablet|pc)$/.test(dv || '')) {
       var ww = window.innerWidth || screen.width, touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
       dv = ww < EARLY_PHONE_MAX_PX ? 'phone' : (touch || ww < EARLY_TABLET_MAX_PX) ? 'tablet' : 'pc';

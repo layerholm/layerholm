@@ -70,7 +70,7 @@ function pricesByName(rows) {
  * @param {import('../core/types.js').Db} db
  */
 export function purchaseIndex(db) {
-  const bought = lazy(() => db.prepare(`SELECT manufacturer, material, color, price, list_price, purchase_date, shop, color_hex, weight_g FROM spools
+  const bought = lazy(() => db.prepare(`SELECT manufacturer, material, color, price, list_price, purchase_date, shop, color_hex, more_colors, weight_g FROM spools
     WHERE ${NORMAL_SPOOL_SQL} ORDER BY purchase_date DESC, id DESC`).all());
   const byVariety = lazy(() => grouped(bought(), spoolVariety));
   const byMaterial = lazy(() => grouped(bought(), spoolMaterial));
@@ -84,7 +84,7 @@ export function purchaseIndex(db) {
     /** Purchases of the variety, newest first. @param {unknown[]} variety manufacturer, material, color @returns {DbRow[]} */
     same: (variety) => byVariety().get(keyOf(variety)) ?? [],
     /** Purchases of manufacturer and material in any color (without color_hex). @param {unknown[]} variety @returns {DbRow[]} */
-    similar: (variety) => (byMaterial().get(keyOf(variety.slice(0, 2))) ?? []).map(({ color_hex: _hex, ...row }) => row),
+    similar: (variety) => (byMaterial().get(keyOf(variety.slice(0, 2))) ?? []).map(({ color_hex: _hex, more_colors: _more, ...row }) => row),
     /** Spools of the variety in stock. @param {unknown[]} variety @returns {number} */
     stock: (variety) => stocked().get(keyOf(variety))?.length ?? 0,
     /** Earlier purchases of the item with exactly this name. @param {string} name @returns {object[]} */

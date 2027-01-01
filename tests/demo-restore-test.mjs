@@ -71,18 +71,19 @@ function oldBackup(name, sql) {
 async function before() {
   const name = await backup();
   await call('POST', 'demo/seed', { mixed: true });
-  const sample = await bill('Vereinsschilder (Beispiel)');
+  const seeded = numbers(); // the three invoices of the sample data, one of them paid
   const own = await ownInvoice('Echt');
   const answer = await restore(name);
-  ok(JSON.stringify(numbers()) === JSON.stringify([sample, own]) && count('payments') === 1, `before: both invoices and the payment stay (${numbers()})`);
-  ok(samples() === 2 && count('spools') === 0, `before: only the sample project and customer of the invoice stay (${samples()})`);
-  ok(saysSample(sample) && !saysSample(own), 'before: the sample invoice still says so, the own one does not');
-  ok(marked('projects').join() === String(projectId('Vereinsschilder (Beispiel)')) && marked('customers').length === 1, `before: both keep their mark (${marked('projects')})`);
+  ok(seeded.length === 3 && JSON.stringify(numbers()) === JSON.stringify([...seeded, own]) && count('payments') === 1, `before: the invoices and the payment stay (${numbers()})`);
+  ok(samples() === 5 && count('spools') === 0, `before: only the sample projects and customers of the invoices stay (${samples()})`);
+  ok(seeded.every(saysSample) && !saysSample(own), 'before: the sample invoices still say so, the own one does not');
+  ok(marked('projects').includes(projectId('Vereinsschilder (Beispiel)')) && marked('projects').length === 3 && marked('customers').length === 2,
+    `before: they keep their mark (${marked('projects')})`);
   ok(!answer.test_notice, `before: nothing was dropped (${answer.test_notice})`);
   await restore(name);
-  ok(numbers().length === 2 && marked('projects').length === 1 && marked('customers').length === 1, 'a second restore changes nothing');
+  ok(numbers().length === 4 && marked('projects').length === 3 && marked('customers').length === 2, 'a second restore changes nothing');
   S = await S.restartServer();
-  ok(numbers().length === 2 && marked('projects').length === 1, 'and a restart neither');
+  ok(numbers().length === 4 && marked('projects').length === 3, 'and a restart neither');
   await call('POST', 'demo/remove', {});
   ok(JSON.stringify(numbers()) === JSON.stringify([own]) && samples() === 0, `"remove sample data" takes them as before (${numbers()})`);
 }

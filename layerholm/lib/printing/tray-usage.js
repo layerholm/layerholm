@@ -6,6 +6,8 @@ import { sameMaterial, sameSort } from './spool-pick.js';
 
 /** A slot that was only seen for this much of the print right at the start was still loaded from before */
 const LEADING_BLIP_PCT = 1;
+/** Bed levelling and heating take up to this much of the progress: a slot nobody chose was loaded from before until then */
+const PREPARING_PCT = 10;
 
 /**
  * @typedef {object} UsedSpool
@@ -18,12 +20,20 @@ const LEADING_BLIP_PCT = 1;
  * @property {Map<number, UsedSpool>} used by spool number, in the order of first use
  * @property {Array<{ spool: number, key: string }>} steps entries with a spool, in order
  */
-/** Entries with a spool, without what was still loaded from the print before. @param {string|null|undefined} text @returns {any[][]} */
-function knownEntries(text) {
+/** The slot history as it is stored, broken = empty. @param {string|null|undefined} text @returns {any[][]} */
+function entriesOf(text) {
   let log = [];
   try { log = JSON.parse(text || '[]'); } catch { /* broken history: nothing known */ }
+  return (Array.isArray(log) ? log : []).filter((entry) => Array.isArray(entry));
+}
+/** Spools in the slots chosen when the print was sent, by filament of the project (0 = none). @param {string|null|undefined} text @returns {number[]} */
+const chosenList = (text) => entriesOf(text).find((entry) => entry[1] === 'chosen')?.at(-1) ?? [];
+/** Entries with a spool, without what was still loaded from the print before. @param {string|null|undefined} text @returns {any[][]} */
+function knownEntries(text) {
+  const chosen = chosenList(text);
   /** Entries of the slot history with a known spool. */
-  const known = (Array.isArray(log) ? log : []).filter((entry) => Array.isArray(entry) && entry[2]);
+  const known = entriesOf(text).filter((entry) => entry[2]);
+  while (known.length > 1 && !chosen.includes(known[0][2]) && chosen.includes(known[1][2]) && known[1][0] <= PREPARING_PCT) known.shift();
   while (known.length > 1 && known[0][0] <= LEADING_BLIP_PCT && known[1][0] - known[0][0] <= LEADING_BLIP_PCT) known.shift();
   return known;
 }
@@ -49,13 +59,24 @@ export function readHistory(text, end) {
 
 /** Corrections of the assignment during the print: [[wrong spool, right spool], ...]. @param {string|null|undefined} text @returns {number[][]} */
 export function fixesOf(text) {
-  let log = [];
-  try { log = JSON.parse(text || '[]'); } catch { /* broken history: nothing known */ }
-  return (Array.isArray(log) ? log : []).filter((entry) => Array.isArray(entry) && entry[1] === 'fix').map(([, , , wrong, right]) => [wrong, right]);
+  return entriesOf(text).filter((entry) => entry[1] === 'fix').map(([, , , wrong, right]) => [wrong, right]);
 }
 
 /** Spools the printer has printed from in a job so far. @param {{ tray_log?: string|null }|null|undefined} job @returns {Set<number>} */
 export const reportedSpools = (job) => new Set(job?.tray_log ? readHistory(job.tray_log, 100).used.keys() : []);
+
+/**
+ * What a job says about its spools before it is booked: the slots chosen when sending count, otherwise the slot it prints from.
+ * @param {{ filaments: any[] }} plate plate from the file
+ * @param {{ tray_log?: string|null }|null|undefined} job
+ * @returns {{ plate: any, reported: Set<number> }} filaments with chosen = spool in the chosen slot
+ */
+export function plateOfJob(plate, job) {
+  const chosen = chosenList(job?.tray_log);
+  const filaments = plate.filaments.map((f) => ({ ...f, chosen: chosen[f.id - 1] || null }));
+  const named = filaments.map((f) => f.chosen).filter(Boolean);
+  return named.length ? { plate: { ...plate, filaments }, reported: new Set(named) } : { plate, reported: reportedSpools(job) };
+}
 
 /** @typedef {{ id: number, spool_id: number, grams: number, f?: number|null }} Item booked position; f = filament number in the file */
 /**
@@ -91,6 +112,61 @@ export function wrongSpools(items, history, spools) {
     free = free.filter((id) => id !== to);
   }
   return moves;
+}
+
+/** Markers in the slot history that name no slot */
+const NO_SLOT = ['fix', 'at', 'chosen'];
+/** Up to this number in the key the printer means a unit, from it on the external holder */
+const EXTERNAL_FROM = 254;
+/** Is this slot key ("nozzle:AMS:slot") the external holder? @param {string} key @returns {boolean} */
+const onHolder = (key) => Number(String(key).split(':')[1]) >= EXTERNAL_FROM;
+/**
+ * The printer names the empty external holder for a moment before the slot it prints from: that is no spool nobody knows.
+ * @param {any[][]} entries slot entries in order
+ * @returns {any[][]}
+ */
+function withoutHolderBlip(entries) {
+  const [first, next] = entries;
+  const blip = next && !first[2] && onHolder(first[1]) && !onHolder(next[1]) && first[0] <= LEADING_BLIP_PCT && next[0] - first[0] <= LEADING_BLIP_PCT;
+  return blip ? entries.slice(1) : entries;
+}
+/**
+ * The one spool a job names before anything is booked: the slots chosen when sending, else the slots printed from.
+ * @param {{ tray_log?: string|null }} job
+ * @returns {number|null} null = none or several
+ */
+export function reportedSpool(job) {
+  const chosen = new Set(chosenList(job.tray_log).filter(Boolean)), named = chosen.size ? chosen : reportedSpools(job);
+  return named.size === 1 ? [...named][0] : null;
+}
+/**
+ * The one spool a print came from: the app watched it from start to end and every slot the printer named holds this spool.
+ * @param {string|null|undefined} text JSON from printer_jobs
+ * @returns {number|null} null = several, unknown or not watched all the time
+ */
+export function onlySpool(text) {
+  const entries = withoutHolderBlip(entriesOf(text).filter((entry) => !NO_SLOT.includes(entry[1])));
+  const known = new Set(knownEntries(text).map((entry) => entry[2]));
+  return known.size === 1 && entries.every((entry) => entry[2]) ? [...known][0] : null;
+}
+/** Up to this share of the print the other filaments are a trace: the printer never took them although the file names them */
+const TRACE_SHARE = 0.05;
+/**
+ * The file names a main filament and traces of others, but the printer took everything from one spool: the whole print belongs to that spool,
+ * also if another slot was chosen when sending.
+ * @template {Item} T
+ * @param {T[]} items
+ * @param {number|null} only from onlySpool
+ * @param {Map<number, any>} spools
+ * @returns {{ main: T, others: T[], to: number, grams: number }|null}
+ */
+export function wholePrint(items, only, spools) {
+  if (only === null || items.length < 2) return null;
+  const [main, ...others] = [...items].sort((a, b) => b.grams - a.grams);
+  /** Sum of the traces. */
+  const traces = others.reduce((sum, i) => sum + i.grams, 0);
+  if (traces > (main.grams + traces) * TRACE_SHARE || !sameMaterial(spools.get(main.spool_id), spools.get(only))) return null;
+  return { main, others, to: only, grams: round1(main.grams + traces) };
 }
 
 /** Filaments of the same sort as the first one, each on a used spool of its own. @param {Item[]} items @param {History} history @param {Map<number, any>} spools */

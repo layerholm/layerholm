@@ -10,6 +10,7 @@ import { walkModels, isInside } from './library-paths.js';
 import { cleanFolder } from './library-folders.js';
 import { legacyNamesOf } from './library-legacy.js';
 import { kindOf, nameOf, MAX_FILE } from './library-models.js';
+import { plainError } from '../util/plain-error.js';
 
 /** Reserve that must stay free at the new storage location after the move */
 const RELOCATE_RESERVE_BYTES = 200 * 1024 * 1024;
@@ -84,7 +85,7 @@ export function createLibraryStorage(ctx, { insertModel, finish }) {
       current.finished_at = new Date().toISOString();
       console.log(`Bibliothek: ${current.label} fertig (${current.done}/${current.total}${current.errors.length ? `, ${current.errors.length} Fehler` : ''})`);
     }).catch((e) => {
-      current.running = false; current.error = e.message; current.finished_at = new Date().toISOString();
+      current.running = false; current.error = plainError(e.message); current.finished_at = new Date().toISOString();
       console.error(`Bibliothek: ${current.label} –`, errorText(e));
     });
     return jobView();
@@ -118,7 +119,7 @@ export function createLibraryStorage(ctx, { insertModel, finish }) {
       const files = (await walkModels(src)).filter((f) => kindOf(f.name));
       j.total = files.length;
       for (const f of files) {
-        try { await importOneFile(f, base); } catch (e) { j.errors.push(`${f.rel ? `${f.rel}/` : ''}${f.name}: ${e.message}`); }
+        try { await importOneFile(f, base); } catch (e) { j.errors.push(`${f.rel ? `${f.rel}/` : ''}${f.name}: ${plainError(e.message)}`); }
         j.done++;
         if (j.done % IMPORT_YIELD_EVERY === 0) await new Promise((r) => setImmediate(r));
       }

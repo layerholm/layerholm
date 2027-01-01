@@ -27,17 +27,17 @@ function part(from, to) {
 function scriptFor(root) {
   return `set -euo pipefail
 ROOT_DIR='${root}'; NAME=layerholm; APP_DIR="$ROOT_DIR/opt/layerholm"; DATA_DIR="$ROOT_DIR/var/lib/layerholm"; ENV_FILE="$ROOT_DIR/etc/env"
-OLD_PRINT_DIR=""; OLD_LIB_DIR=""; UNIT_FILE="$ROOT_DIR/etc/app.service"; UNIT_OLD="$UNIT_FILE.old"; DATA_DIR_REFUSED=""
-GW_NAME_OLD=old; GATEWAY_NAME=layerholm-gateway; GW_APP_KEY_OLD=old.key; GW_KEY_OLD=old.key
+OLD_PRINT_DIR=""; UNIT_FILE="$ROOT_DIR/etc/app.service"; UNIT_OLD="$UNIT_FILE.old"; DATA_DIR_REFUSED=""
+GW_NAME_NEW=layerholm-gateway
 chown() { echo "chown $*" >> "$ROOT_DIR/owner.log"; }
 chmod() { echo "chmod $*" >> "$ROOT_DIR/owner.log"; }
 stat() { echo 0; }
 user_home_follow() { :; }
 ${part('# env_value <name>', '# healthy_target_read')}
-${part('gw_names_set() {', '# gw_name_present:')}
+${part('gw_paths_set() {', '# app_key_put <source>')}
 ${part('# data_dir_adopt:', '# own_entry <list>')}
-${part('data_dir_install\ngw_names_set', 'echo "==> Pakete prüfen"')}
-${part('data_dirs_prepare() {', '# ---- End rename data folders')}
+${part('data_dir_install\ngw_paths_set', 'echo "==> Pakete prüfen"')}
+${part('data_dirs_prepare() {', '# ---- End data folders')}
 data_dirs_prepare
 ${part('mkdir -p "$APP_DIR" "$DATA_DIR"', 'if [ "$SRC_DIR"')}
 ${part('data_dirs_owner\n', 'if [ ! -f "$ENV_FILE" ]')}

@@ -53,6 +53,7 @@ const FORMS = {
   'slight-form': { asks: 'slightSave' },
   'slip-shipping': { asks: 'slipShippingSave' },
   'i-codeform': { because: 'reads a typed code, saves nothing' },
+  'shimp-cols': { because: 'reads the uploaded file again and remembers its columns, changes no record' },
   'stor-form': { asks: 'storageWire' },
   'vat-rates-form': { asks: 'taxRateSave' },
   'tariff-form': { asks: 'tariffSave' },

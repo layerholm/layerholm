@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import { errorText, jsonOr } from '../util/util.js';
 import path from 'node:path';
-import { isConfigured } from '../printers/adapters/index.js';
+import { isConfigured, ifaceOf } from '../printers/adapters/index.js';
+import { handsOutFile } from '../printers/printer-types.js';
 import { createOrderHistory } from './order-history.js';
 import { createFallbackRole } from '../core/fallback-role.js';
 import { createOrderMessage } from './order-message.js';
@@ -17,6 +18,9 @@ import { eventsForView } from './event-view.js';
 import { createJobResume, followedWithoutGap, plausibleStart, reportedStart, NO_NAME } from './job-resume.js';
 import { createJobClock } from './job-clock.js';
 import { createEndDue, bookOnFile, bookOnSlot } from './end-due.js';
+import { createFileChecks, readFacts } from './print-file-check.js';
+import { ONLY_OTHER_FILE } from '../printers/adapters/bambu.js';
+import { reportedSpool } from './tray-usage.js';
 import { monoMs } from '../util/clock.js';
 import { mustExist } from '../http/http-error.js';
 import { cfsAutoBook } from '../inventory/cfs-debit.js';
@@ -245,18 +249,21 @@ function createOrderTimeline({ db, runtimes, rtMain, jobByKey }) {
 }
 
 /**
- * Register the fetched file; while the print still runs, the automatic booking is now due.
+ * Register the fetched file.
  * @param {import('../core/types.js').Db} db
- * @param {ReturnType<typeof createEndDue>} due
  * @param {number} jobId
  * @param {string} local file name
  * @returns {boolean} true = the print still runs
  */
-function storeFile(db, due, jobId, local) {
+function storeFile(db, jobId, local) {
   db.prepare('UPDATE printer_jobs SET file_name = ?, file_error = NULL WHERE id = ?').run(local, jobId);
-  const running = !db.prepare('SELECT ended_at FROM printer_jobs WHERE id = ?').get(jobId)?.ended_at;
-  if (running) due.markBook(jobId);
-  return running;
+  return !db.prepare('SELECT ended_at FROM printer_jobs WHERE id = ?').get(jobId)?.ended_at;
+}
+
+/** What the printer says right now, only if it is about this job. @param {any} conn @param {any} job @returns {any} raw.print */
+function printOfJob(conn, job) {
+  const print = conn.raw?.()?.print;
+  return print?.gcode_state && print.gcode_state !== 'IDLE' && jobName(print) === job.name ? print : undefined;
 }
 
 /**
@@ -277,10 +284,21 @@ function storeFile(db, due, jobId, local) {
  * @param {(jobId: number) => any[]} deps.jobEvents timeline of a job
  * @param {ReturnType<typeof createEndDue>} deps.due marks of steps that are not yet through
  * @param {(fn: Function) => any} deps.transaction
- * @returns {{ fetchJobFile: (jobId: number, opts?: { force?: boolean }) => Promise<void>, listJobs: () => any[], dismissJob: (id: number) => { ok: true } }}
+ * @returns {{ fetchJobFile: (jobId: number, opts?: { force?: boolean }) => Promise<void>, listJobs: () => any[], dismissJob: (id: number) => { ok: true },
+ *   checks: ReturnType<typeof createFileChecks> }}
  */
 function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, parseFile, deleteFile, printerConfig, runtimes, connOf, getAssist, state,
   jobEvents, due, transaction }) {
+  /** The file counts: start warning, automatic booking. @param {number} jobId @param {boolean} inTime */
+  function book(jobId, inTime) {
+    if (bookOnFile(getAssist(), jobId, inTime)) due.booked(jobId);
+  }
+  /** The file did not fit: the next one of the printer, at once. @param {number} jobId */
+  function fetchNext(jobId) {
+    state.fetchTries.delete(jobId);
+    setImmediate(() => fetchJobFile(jobId)); // after the fetch that may be running just now
+  }
+  const checks = createFileChecks({ db, transaction, book, markBook: due.markBook, deleteFile, fetchNext });
   /**
    * Fetch the print file from the printer (Bambu: .3mf via FTPS; Moonraker/OctoPrint/PrusaLink: G-code via HTTP, stored
    * slimmed down) and put it into the print files folder; the connection (printer-adapters) knows how. After a
@@ -328,11 +346,30 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
    * @returns {Promise<void>}
    */
   async function downloadJobFile(jobId, job, config) {
-    const local = await connOf(job.printer_id).fetchFile(job, PRINTFILES_DIR);
-    const inTime = transaction(() => storeFile(db, due, jobId, local));
+    const want = { ...job, skip: checks.rejected(jobId), picked: '' };
+    const local = await connOf(job.printer_id).fetchFile(want, PRINTFILES_DIR);
+    // only Bambu finds its file by the name alone, the others are told which file the printer prints
+    if (config.iface === 'bambu') return checkFetched(jobId, local, want);
     state.fetchTries.delete(jobId);
-    if (config.iface !== 'bambu') console.log(`Drucker: Datei für „${job.name}“ geholt → ${local}`);
-    if (bookOnFile(getAssist(), jobId, inTime)) due.booked(jobId);
+    const inTime = transaction(() => {
+      const running = storeFile(db, jobId, local);
+      if (running) due.markBook(jobId);
+      return running;
+    });
+    console.log(`Drucker: Datei für „${job.name}“ geholt → ${local}`);
+    book(jobId, inTime);
+  }
+  /** Book a fetched file only if it can belong to this print. @param {number} jobId @param {string} local @param {any} want job with picked */
+  async function checkFetched(jobId, local, want) {
+    const plates = await readFacts(path.join(PRINTFILES_DIR, local), want.plate);
+    if (!plates) { // the next try comes after the usual pause
+      deleteFile(local);
+      throw new Error('Die Datei ist auf dem Drucker noch nicht vollständig. Die App holt sie noch einmal');
+    }
+    state.fetchTries.delete(jobId);
+    transaction(() => checks.hold(jobId, { file: local, id: want.picked, plates, inTime: storeFile(db, jobId, local) }));
+    const job = getRow('printer_jobs', jobId);
+    checks.settle(job, printOfJob(connOf(job.printer_id), job), { final: !!job.ended_at });
   }
 
   // ---------- Open jobs ----------
@@ -350,7 +387,8 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
     const printerName = runtimes.size > 1 && job.printer_id ? (getRow('printers', job.printer_id) || {}).name || null : null;
     const { book_reason: _remembered, ...rest } = job;
     return { ...rest, file_name: fileOk ? job.file_name : null, duration_s: job.start_exact && !job.end_unseen ? duration : null, running: !job.ended_at, plates,
-      fetching: state.fetching.has(job.id), events: jobEvents(job.id), printer_name: printerName, auto_reasons: autoReason(job) };
+      fetching: state.fetching.has(job.id), can_fetch: canFetch(printerConfig(job.printer_id), !job.ended_at),
+      spool_id: reportedSpool(job), events: jobEvents(job.id), printer_name: printerName, auto_reasons: autoReason(job) };
   }
   /**
    * Why not booked automatically? (lib/printing/print-auto-booking.js 'openBookReasons'; without a print file more precisely here: fetching right now, error …)
@@ -358,6 +396,7 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
    * @returns {any[]}
    */
   function autoReason(job) {
+    if (checks.waiting(job)) return [{ code: 'file', text: 'Die App prüft noch, ob die geholte Datei zu diesem Druck passt. Dann bucht sie ihn selbst' }];
     try { return getAssist().openBookReasons(job, fileMissingReason); } catch (e) { console.error('Buchungsgrund:', errorText(e)); return []; }
   }
   /**
@@ -369,9 +408,14 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
     if (state.fetching.has(job.id)) {
       return { code: 'file', text: `Die Druckdatei wird gerade vom Drucker geholt${job.ended_at ? '' : '. Passt dann alles, bucht die App den Druck selbst'}` };
     }
+    if (job.file_error === ONLY_OTHER_FILE) return { code: 'file', text: ONLY_OTHER_FILE };
     if (job.file_error) return { code: 'file', text: `Die Druckdatei konnte nicht vom Drucker geholt werden: ${job.file_error}` };
     const config = printerConfig(job.printer_id);
     if (!isConfigured(config)) return { code: 'file', text: 'Der Drucker ist nicht eingerichtet. Die Druckdatei lässt sich nicht holen' };
+    if (!handsOutFile(ifaceOf(config), !job.ended_at)) {
+      return { code: 'file', text: handsOutFile(ifaceOf(config), true) ? 'Dieser Drucker gibt die Druckdatei nur während des Drucks heraus'
+        : 'Dieser Drucker gibt keine Druckdatei heraus' };
+    }
     if (!config.fetch) {
       return { code: 'file', text: '„Druckdatei beim Start vom Drucker holen“ ist für diesen Drucker aus', button: 'Einstellung öffnen',
         link: `#settings?g=printer&f=fetch${job.printer_id ? `&printer=${job.printer_id}` : ''}` };
@@ -386,10 +430,11 @@ function createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, pars
   function dismissJob(id) {
     const job = mustExist(getRow('printer_jobs', id), 'Druck vom Drucker nicht gefunden');
     db.prepare('UPDATE printer_jobs SET dismissed = 1 WHERE id = ?').run(id);
+    checks.drop(id);
     if (job.file_name) { try { deleteFile(job.file_name); } catch { /* already gone */ } }
     return { ok: true };
   }
-  return { fetchJobFile, listJobs, dismissJob };
+  return { fetchJobFile, listJobs, dismissJob, checks };
 }
 
 /**
@@ -408,20 +453,25 @@ function keyPrefix({ jobByKey, main }, pid, taskId) {
   return pid === main ? '' : own;
 }
 
+/** Would "fetch file" get anything now? @param {any} config printer settings @param {boolean} running @returns {boolean} */
+const canFetch = (config, running) => isConfigured(config) && handsOutFile(ifaceOf(config), running);
+
 /** Silence of this length during a print: a pause may have gone unnoticed */
 const WATCH_GAP_MS = 30 * 1000;
 /**
- * Note if the running print was not watched all the time, then a pause may have gone unnoticed.
- * @param {{ logUnseen: Function }} history
+ * Note if the running print was not watched all the time, then a pause may have gone unnoticed. Note the slots chosen when sending, too.
+ * @param {{ logUnseen: Function, logChosen: Function }} history
  * @param {PrinterReport} report
  * @param {any} job
+ * @param {() => any} getAssist lib/bot/assist.js
  * @returns {void}
  */
-function noteWatched(history, { runtime, raw, percent }, job) {
+function noteWatched(history, { runtime, raw, percent }, job, getAssist) {
   if (raw._unreachable) return;
   const seen = runtime.watched;
   if (!seen || seen.id !== job.id || monoMs() - seen.at > WATCH_GAP_MS) history.logUnseen(job, percent);
   runtime.watched = { id: job.id, at: monoMs() };
+  if (history.logChosen(job, raw, runtime.pid)) bookOnSlot(getAssist, job);
 }
 
 /**
@@ -450,6 +500,18 @@ function storeReopened(db, report, id, timing) {
 function storeEnd(db, id, { state, percent, followed }) {
   db.prepare(`UPDATE printer_jobs SET state = ?, percent = ?, ended_at = ?, end_unseen = ?,
     energy_start_wh = CASE WHEN ? THEN energy_start_wh END WHERE id = ?`).run(state, percent, nowIso(), followed ? 0 : 1, followed ? 1 : 0, id);
+}
+
+/**
+ * A file still waiting for its check is decided before the end is booked.
+ * @param {{ checks: ReturnType<typeof createFileChecks>, getRow: (table: string, id: number) => any }} deps
+ * @param {PrinterReport} report
+ * @param {any} job
+ * @returns {any} job, freshly read
+ */
+function decided({ checks, getRow }, report, job) {
+  checks.settle(job, report.print, { final: true });
+  return getRow('printer_jobs', job.id);
 }
 
 /**
@@ -511,7 +573,7 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
   const state = { fetching: new Set(), fetchTries: new Map() };
   const { jobEvent, eventFromNotify, jobEvents, currentColorLog } = createOrderTimeline({ db, runtimes, rtMain, jobByKey });
   const due = createEndDue({ db, transaction });
-  const { fetchJobFile, listJobs, dismissJob } = createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, parseFile, deleteFile,
+  const { fetchJobFile, listJobs, dismissJob, checks } = createOrderFiles({ db, HttpError, getRow, PRINTFILES_DIR, storage, parseFile, deleteFile,
     printerConfig, runtimes, connOf, getAssist, state, jobEvents, due, transaction });
   const history = createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, jobEvent, transaction });
   const fallbackRole = createFallbackRole({ db, getRow, transaction, round2, effRemaining, spoolLabel, deductedNow, logUsage,
@@ -572,9 +634,9 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
     job = resume.takeName(report, job);
     noteStateChange(report, job);
     updateProgress(report, job);
-    resume.touch(job);
+    resume.touch(job); checks.settle(job, report.print, { message: !report.raw._unreachable });
     if (!job.file_name) fetchJobFile(job.id);
-    noteWatched(history, report, job);
+    noteWatched(history, report, job, getAssist);
     if (report.state === 'RUNNING') {
       cfsAutoBook(getAssist, report, job, due); history.logJobColor(job, report.raw, report.percent);
       if (history.logJobTray(job, report.raw, report.percent, report.runtime.pid)) bookOnSlot(getAssist, job);
@@ -660,7 +722,7 @@ export function createOrders({ db, HttpError, getRow, transaction, round2, PRINT
    */
   function trackEnded(report, job) {
     if (!job) noteUnwatched(report, job = insertOfflineJob(report), jobEvent);
-    else if (!job.ended_at) finishJob(report, job);
+    else if (!job.ended_at) { job = decided({ checks, getRow }, report, job); finishJob(report, job); state.fetchTries.delete(job.id); } // tries may be used up: start again
     // Legacy case (end time already set, state still "running", e.g. after a crash): only correct the state
     else if (ACTIVE.has(job.state)) {
       db.prepare('UPDATE printer_jobs SET state = ?, percent = ? WHERE id = ?').run(report.state, endPercent(job, report, true), job.id);

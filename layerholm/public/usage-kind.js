@@ -7,15 +7,10 @@
 
 /** Order of the usage types (to detect a downgrade) */
 const USAGE_RANK = { personal: 0, friends: 1, selling: 2 };
-/**
- * Key of a usage kind as the server lists it (USAGE_KINDS): the old or the new spelling, whichever the server uses.
- * @param {string} kind usage kind (new spelling)
- * @returns {string} key for the server
- */
-const usageServerKey = (kind) => (USAGE_KINDS.find((n) => legacyValue('usage', n.key) === kind) || { key: kind }).key;
-/** Notice for “For friends and acquaintances” (one-time, can be turned off) */
-const USAGE_OVERHEAD_HINT = 'Bekommst du gelegentlich nur deine Kosten erstattet, ist das in der Regel keine unternehmerische Tätigkeit. Druckst du '
-  + 'regelmäßig gegen Geld, auch zum Selbstkostenpreis, kann das für die Umsatzsteuer unternehmerisch sein. Dann wähle ‚Ich verkaufe‘.';
+/** Notice for “For friends and acquaintances” (one-time, can be turned off): its first sentence, in bold */
+const USAGE_OVERHEAD_LEAD = 'Bekommst du gelegentlich nur deine Kosten erstattet, ist das in der Regel keine unternehmerische Tätigkeit.';
+/** The rest of that notice */
+const USAGE_OVERHEAD_HINT = 'Druckst du regelmäßig gegen Geld, auch zum Selbstkostenpreis, kann das für die Umsatzsteuer unternehmerisch sein. Dann wähle ‚Ich verkaufe‘.';
 
 /**
  * Choice of the usage type as a radio list; the current one carries “(customized)” if a switch deviates from its defaults.
@@ -26,13 +21,13 @@ const USAGE_OVERHEAD_HINT = 'Bekommst du gelegentlich nur deine Kosten erstattet
 function usageSelectionHtml(name, chosen) {
   const current = chosen || featUsageKind();
   const adjusted = !chosen && featDeviations().length > 0;
-  return USAGE_KINDS.map((n) => `<label class="feat-row"><input type="radio" name="${name}" value="${n.key}"${legacyValue('usage', n.key) === current
+  return USAGE_KINDS.map((n) => `<label class="feat-row"><input type="radio" name="${name}" value="${n.key}"${n.key === current
     ? ' checked' : ''}>
-    <span class="grow"><b>${esc(n.title)}</b>${legacyValue('usage', n.key) === current && adjusted ? ' <span class="pill">angepasst</span>' : ''}
+    <span class="grow"><b>${esc(n.title)}</b>${n.key === current && adjusted ? ' <span class="pill">angepasst</span>' : ''}
     <div class="line2 small muted">${esc(n.description)}</div></span></label>`).join('');
 }
 /** Name of a usage kind. @param {string} kind @returns {string} */
-const usageTitle = (kind) => (USAGE_KINDS.find((n) => legacyValue('usage', n.key) === kind) || { title: kind }).title;
+const usageTitle = (kind) => (USAGE_KINDS.find((n) => n.key === kind) || { title: kind }).title;
 /**
  * Section under Settings › Printing for others.
  * @returns {string} HTML
@@ -209,7 +204,7 @@ function usageLiabilityQuestion() {
  * @returns {{ usage_type: string, liability_confirmed?: boolean }} body
  */
 function usageBody(kind) {
-  return kind === 'selling' && !usageLiabilityConfirmed() ? { usage_type: usageServerKey(kind), liability_confirmed: true } : { usage_type: usageServerKey(kind) };
+  return kind === 'selling' && !usageLiabilityConfirmed() ? { usage_type: kind, liability_confirmed: true } : { usage_type: kind };
 }
 /**
  * For “I sell”, have the liability notice confirmed once.
@@ -359,7 +354,7 @@ function usageWire(box) {
     if (ok) await featPageNew(); // the other groups also depend on the features
   };
   /** @type {HTMLInputElement[]} */ ($$('input[name="usage_type"]', box)).forEach((radio) => radio.addEventListener('change', async () => {
-    after(await usageSwitch(legacyValue('usage', radio.value)));
+    after(await usageSwitch(radio.value));
   }));
   $('#usage-back', box)?.addEventListener('click', lockedClick(async () => after(await usageSwitch(featUsageKind()))));
   overheadWireHint(box); // one-time notice about the expense contribution, “Do not show again”
@@ -384,10 +379,10 @@ function usageQuestionHtml() {
 /** Save the chosen answer to the setup question (applies the switch defaults). A canceled follow-up question saves nothing. @returns {Promise<void>} */
 async function usageQuestionSave() {
   const radio = /** @type {HTMLInputElement|null} */ ($('input[name="wz-usage_type"]:checked'));
-  let kind = radio ? legacyValue('usage', radio.value) : 'personal';
+  let kind = radio ? radio.value : 'personal';
   let vat = (await usageLiabilityCheck(kind)) ? await usageVatAnswer(kind) : null;
   if (!vat) { // canceled: the previous choice stays, also in the select field
-    const back = /** @type {HTMLInputElement|null} */ ($(`input[name="wz-usage_type"][value="${usageServerKey(featUsageKind())}"]`));
+    const back = /** @type {HTMLInputElement|null} */ ($(`input[name="wz-usage_type"][value="${featUsageKind()}"]`));
     if (back) back.checked = true;
     return;
   }

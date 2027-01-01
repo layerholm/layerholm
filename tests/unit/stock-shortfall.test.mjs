@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localDay, setTimeZone } from '../../layerholm/lib/util/util.js';
 import { reviewApp as fresh } from './lh-app.helpers.mjs';
+import { setFeatures } from '../helpers.mjs';
 
 const today = new Date().toLocaleDateString('sv'), month = today.slice(0, 7);
 const NOTE = `bei Inventur ${new Date().toLocaleDateString('de-DE')} nicht gefunden`;
@@ -83,4 +84,20 @@ test('a badge an older version gave for a lost spool goes; one for an emptied sp
 test('a stored moment belongs to the local day, also shortly after midnight', () => {
   setTimeZone('Europe/Berlin');
   assert.deepEqual(['2026-12-29T23:20:00.000Z', '2026-12-30T22:40:00.000Z'].map(localDay), ['2026-12-30', '2026-12-30']);
+});
+
+test('prices without VAT in the calculations: shortfall and consumed material are valued net, also after the spool is gone', async () => {
+  const { app, must, call } = await fresh();
+  try {
+    await setFeatures(call, { purchase_vat: true });
+    await must('PUT', 'settings', { price_vat_basis: 'net' });
+    const bought = await spool(must, { price: 23.8, vat_mode: 'gross', vat_pct: 19 });
+    await must('PUT', `spools/${bought}`, { remaining_g: 900 });
+    await lose(must, bought);
+    // 20 € net for 1000 g: 900 g are missing
+    assert.equal((await figures(must)).shortfall.cost, 18);
+    assert.equal((await figures(must)).cost, 2);
+    await must('DELETE', `spools/${bought}`);
+    assert.equal((await figures(must)).shortfall.cost, 18, 'in the trash');
+  } finally { await app.stop(); }
 });

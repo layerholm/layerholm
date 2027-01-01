@@ -49,6 +49,17 @@ test('j13 counter-proof: stale names, old routes and unknown options are found',
   ]);
 });
 
+test('j13 counter-proof: a diagram of architecture.md is read, the code blocks of the other docs stay out', () => {
+  const root = fake({
+    'layerholm/lib/http/api-aliases.tsv': 'umzug\tmigration\t\ttransition\n',
+    'layerholm/lib/core.js': 'export const core = { apiEntry: { apiUser: 1 } }, migration = { handle: 1 };\n',
+    'docs/architecture.md': '```\ncore.apiEntry.apiUser  migration.handle  lib/http/static.js  sort by name\nschnittstelle.apiUser  umzug.handle\n```\n',
+    'docs/checklists.md': '```\nnot.checked_here\n```\n',
+  });
+  assert.deepEqual(checkDocNames(root), ['docs/architecture.md:3: "schnittstelle" in the diagram is no name in the code',
+    'docs/architecture.md:3: old route name "umzug" in the diagram, now "migration"']);
+});
+
 test('j13: a name that only a comment behind code still mentions does not count', () => {
   const root = fake({ 'layerholm/lib/core.js': 'export const keys = 1; /* was goneName */\n', 'docs/checklists.md': '`keys` `goneName`\n' });
   assert.deepEqual(checkDocNames(root), ['docs/checklists.md:1: "goneName" in `goneName` is no name in the code']);

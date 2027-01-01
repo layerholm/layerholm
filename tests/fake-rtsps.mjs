@@ -1,7 +1,7 @@
 // Fake printer with an RTSPS camera (like port 322 of the H2/X1 series) for tests without a real printer: TLS server with its own
 // test certificate, demands the RTSP login bblp:<code> (Digest or Basic) and answers OPTIONS, DESCRIBE, SETUP (only
 // RTP over TCP, interleaved=0-1), PLAY, GET_PARAMETER and TEARDOWN. The test sends video data itself through sendFrame() - a fixed
-// frame in the unit test, on CT 110 the RTP packets of a real ffmpeg (a script on CT 110, not in the repository).
+// frame in the unit test, in a Linux container the RTP packets of a real ffmpeg (a script there, not in the repository).
 // Deliberately its own small parser (not lib/auth/rtsp-login.js) - otherwise the test would check the app with its own code.
 import tls from 'node:tls';
 import crypto from 'node:crypto';

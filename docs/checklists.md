@@ -14,24 +14,33 @@ and in the stock tools (route `stockplus/batch`, `lib/inventory/stock-tools.js`)
 Spoolman/Home Assistant output from 10 (CSV export `exportCsv('stock')`, import `toSpools`/
 `spoolmanRows`, sample data, Spoolman, HA). Those are the places a new field gets only when needed.
 
+0. **A text column** also gets a line in `lib/util/name-fields.js` (can a person's name stand there, and what happens to it on deletion);
+   `tests/name-search-columns-test.mjs` turns red without it.
 1. **Database:** in `lib/db/schema.js`, in a `migrate()` step, `addCol('spools', 'field', 'TEXT')` (for example next to
    `addSpoolSortAndQuoteColumns`, whose columns are one line each in `SPOOL_AND_SORT_COLUMNS`; never reorder an existing step). Then run
    `node --test tests/unit/app-schema-upgrade.test.mjs`: it compares a new database with an upgraded one.
 2. **Server validation:** add `field: '<type>'` to `TABLES.spools.fields` in `lib/db/tables.js`. Otherwise
    `cleanRecord` discards the value on create and update. Special rules (dependent fields) go in `prepareSpoolUpdate`/`prepareCreate`
-   (`lib/db/tables-rules.js`).
+   (`lib/db/tables-rules.js`). The types are the keys of `VALUE_CLEANERS` in the same file; a `!` at the end makes the field required:
+   `text`, `date`, `int`, `days` (never empty), `money`, `price`, `vat`, `url`, `hex`, `hexlist`, `serial`, `hotendserial`, `num`, `amount`,
+   `amount_nonneg`, `bool`, `boolnull`, `dry`, `quantity`, `pack`, `extra`, `customer_type`, `printers`.
+   A misspelled type does not show: no check fails, the value is just never stored. `int` and `num` also take negative numbers (`-3`):
+   give the field its range in `RANGES` of `lib/db/table-numbers.js`.
+   Give the field its German name in `lib/util/field-labels.js`, otherwise error messages show the user the internal name.
 3. **Types:** `@typedef` of the spool in `public/types.js` (the server reads `DbRow` from `lib/core/types.js`; nothing to do there).
 4. **Form:** `FIELDS.spools` in `public/stock-basics.js` (`k`, `l`, `type`, `hint`; `feat: 'key'` when the field
    belongs to a feature that can be switched off).
 5. **Display:** spool card `public/spool-card.js`, stock list `public/stock-list.js`, search and filter there if needed.
-6. **CSV export:** one line in `STOCK_CSV_COLUMNS` in `lib/util/import-export.js` (used by `exportCsv('stock')`; route `exportRoute` in
+6. **CSV export:** one line at the **end** of `STOCK_CSV_COLUMNS` in `lib/util/import-export.js`, so that the columns in the tables people already use keep their place (used by `exportCsv('stock')`; route `exportRoute` in
    `createImportRoutes`, same file).
    "Everything as ZIP" (`lib/backup/data-export.js`) takes all columns automatically.
+   The import has to know the column by its heading (step 7), or `tests/csv-round-trip-test.mjs` turns red; a column that is left out on
+   purpose gets a line with the reason in `NOT_IMPORTED` there.
 7. **CSV/Excel import:** in `lib/util/importer.js` the column-name detection (`COLS`: field → possible column headings),
    the label (`COL_LABELS`) and the transfer (`toSpools`, for Spoolman `spoolmanRows`); `INSERT INTO spools (…)`
-   in `lib/util/import-export.js`, template `public/templates/import-spools.csv`.
+   in `createSpoolInserter` of `lib/util/import-helpers.js` (the duplicate key stands there too), template `public/templates/import-spools.csv`.
 8. **Backup and migration:** nothing to do. Packages contain the whole database (`lib/core/package-info.js`).
-9. **Sample data:** `seedSpool` in `lib/core/demo.js`, if the field should be visible when trying out the app.
+9. **Sample data:** `seedSpool` in `lib/core/demo-seed.js`, if the field should be visible when trying out the app.
 10. **Check further outputs:** Spoolman interface `lib/inventory/spoolman.js` (mapping of the spool), traceability
     `traceSpool` in `lib/http/routes-stock.js`, Telegram bot `lib/bot/bot-stock.js`, MCP `lib/ai/mcp.js`, Home Assistant
     `lib/core/extra-modules.js` (`haStockEntities`). Hide sensitive values for "Nur ansehen" (view only).
@@ -54,10 +63,10 @@ Model: repairs (`repairs`).
 3. Lock when the feature is off: a line `<area>: { keys: ['<key>'] }` in `LOCK_PER_AREA`
    (`lib/core/feature-lock.js`). Then `/api/<area>/…` answers with 404, without code in the module. If another
    feature needs the same area, name both keys (OR).
-4. Create it in `createExtraModules` (`lib/core/extra-modules.js`, `featOn: (k) => functionAn(k)`); add the module to its
+4. Create it in `createExtraModules` (`lib/core/extra-modules.js`, `featOn: (k) => featOn(k)`); add the module to its
    `Object.assign(core, …)` and as a `@property` in `CoreExtraModules` (above it), and wire it in `areaHandler`
    (`lib/http/routes-table.js`): `name: ({ req, res, parts }) => modul.handle(req, res, parts)`.
-5. Rights: admin only? Rule in `ADMIN_ONLY` (`lib/auth/auth.js`); also block customer and business data in `viewerAllowed`;
+5. Rights: a line in `PARTS` (`lib/auth/rights.js`) that names the area of the new first path part (`'own'` = the role alone decides); without it an account with rights per area cannot write there, and `tests/unit/rights.test.mjs` turns red. Admin only? Rule in `ADMIN_ONLY` (`lib/auth/auth.js`); also block customer and business data in `viewerAllowed`;
    if it controls devices, in `API_NEVER`. Log name in `AREAS` (`lib/http/audit-words.js`). Enter the area in `RATING`
    (`tests/unit/access-rights.test.mjs`); without an entry the test is red (the rights are a block list).
 6. Browser: `public/<name>.js` with its own prefix (line `// Prefix: …` in the header), a `render…` function, at the top
@@ -124,13 +133,13 @@ Required:
 1. Default value in `DEFAULT_SETTINGS` (`lib/db/schema.js`).
 2. Key in `SETTING_KEYS` (`lib/core/settings.js`). If it is missing there, `PUT /api/settings` answers 400 "Unbekannte Einstellung" (unknown setting).
 3. Input validation: `biz_*` and entries from `TEXT_SETTINGS` count as text, `SETTING_NORMALIZERS` check limits and form (whole numbers with limits are entries of `lib/core/setting-limits.json`), everything else counts as a number.
+   - A number also needs its key in `PLAIN_NUMBERS` (amounts: `MONEY_NUMBERS`) in `lib/core/stored-numbers.js`, so that a damaged value in the database falls back to the default. `tests/unit/stored-numbers.test.mjs` reports a number with a default or with limits that is missing there.
+   - A number written directly into `DEFAULT_SETTINGS` or into code counts as a magic number and turns `code-check` red: name it as a constant in capitals or put its limits into `setting-limits.json`.
 4. Input field and saving in the file of the matching form. `public/settings.js` is full (`code-check` turns red with every added line): a new form gets a file of its own like `public/settings-power.js`, named in `public/index.html`, `tools/type-check/tsconfig.browser.json` and `tools/module-map.json` (then `node tools/module-map-doc.mjs --write`), and is called in a group of the settings page.
 5. The key in the type `SettingsView` (`public/pages.js`), otherwise the type check of the browser turns red.
 6. Who may read it: `lib/core/settings-audience.js` (a test turns red without it). A value the page needs for "Nur ansehen" must not stand among the staff keys, that role gets `undefined` for them.
 7. Name for error messages: `lib/util/field-labels.js`, otherwise the message shows the internal key.
 8. Test: save the value, limits, an invalid value, the default after a fresh install.
-
-Not a model: `printer_ip`, `printer_serial`, `printer_live` and `printer_fetch` in `DEFAULT_SETTINGS` are legacy keys of the one-printer time, read only by the migration (`moveSinglePrinterSettings`). They are not in `SETTING_KEYS`, so `PUT /api/settings` rejects them with 400.
 
 When needed:
 
@@ -139,7 +148,7 @@ When needed:
 - Value for the guest gateway: `GATEWAY_SETTING_KEYS`.
 - Jump from the search `public/settings-jump.js`, help text `public/help-data.js`.
 - Yes/no value: `YES_NO` (`lib/core/settings.js`), otherwise the app stores 5 or 0.5.
-- Renamed setting only: a row in the table of `layerholm/LEGACY-NAMES.md` (a test compares it with `SETTING_RENAMES`). A new setting does not belong there.
+- A stored name is not renamed: the way back to v2026.12.29 reads the database as it is (`tests/unit/schema-way-back.test.mjs`).
 
 ### New environment variable
 
@@ -217,7 +226,7 @@ Example to follow: `prusalink` (case-insensitive search in `layerholm/lib` and `
 3. Form and `proddSignature` in `public/product-dialogs.js`, type `Prod` in `public/product-stock.js`.
 4. Confidential value: `productForView` (`lib/inventory/product-routes.js`). It is a list of what to leave out, so "Nur ansehen" sees everything else.
 5. Text column: `lib/util/name-fields.js` (a test turns red without it). The export takes every column by itself.
-6. A new table goes into `ADDITIVE_TABLES` of `tests/rollback-values-real-old-test.mjs`; a new column of a product table needs nothing. A new column of an older table goes into `ADDITIVE_COLUMNS` of `tests/rollback-d2-real-old-test.mjs`.
+6. A new table or column must be additive, so that v2026.12.29 still runs on the data: nothing removed or renamed, no new NOT NULL column without a default (`tests/unit/schema-way-back.test.mjs`).
 7. Test, and the help text in `public/help-data.js` if the user has to know the field.
 
 ### New dashboard tile
@@ -261,7 +270,7 @@ A person can ask for everything stored about them and can have it anonymised. A 
 5. Cost sums over prints appear in several places, each as its own SQL query over `prints.cost_total`.
    Whoever changes one checks the others too: `lib/billing/evaluations.js` (projects, period, failed prints), `lib/printing/prints-list.js`
    (sum row of the list, projects), `lib/printing/print-costs.js` (per printer), `lib/printing/print-statistics.js` (months, total),
-   `lib/billing/metrics.js` (Prometheus), `lib/billing/month-review.js` (month review: cards of a month), `lib/billing/monthly-report.js` (monthly report: the message
+   `lib/billing/period-compare.js` (comparison of two periods), `lib/printing/printer-profit.js` (earnings per printer: `cost_total` without the markup), `lib/printing/prints-archive.js` (average cost per file), `lib/billing/metrics.js` (Prometheus), `lib/billing/month-review.js` (month review: cards of a month), `lib/billing/monthly-report.js` (monthly report: the message
    that is sent), `lib/billing/sales.js` (person list, order board, projects), `lib/printing/print-wishes.js` (costs per wish), `lib/util/import-export.js` (CSV of the prints). Projects also carry the cost of finished parts
    taken from stock: `lib/inventory/project-stock.js`, worked out in `lib/inventory/product-costs.js`. Exception:
    "Materialwert verbraucht" (material value used) in `lib/billing/evaluations.js` is calculated from `usage_log` with the **current** spool price, not

@@ -6,7 +6,8 @@ import { nameKey } from '../util/name-key.js';
 
 /** Columns that hold the name of a storage location */
 const COLUMNS = ['spools.location', 'spools.prev_location', 'hotends.location', 'parts.location', 'empty_spools.location', 'accessory_stock.location',
-  'label_map.location', 'inventories.location', 'loc_sensors.location', 'humidity_log.location'];
+  'label_map.location', 'inventories.location', 'loc_sensors.location', 'humidity_log.location',
+  'spool_moves.location'];
 /** Keys that hold it inside stored JSON (drafts, recycle bin) */
 const KEYS = ['location', 'prev_location'];
 
@@ -74,6 +75,8 @@ function renameInTrash(db, oldName, isOld, newName) {
  * @returns {void}
  */
 export function renamePlaceCopies(db, oldName, newName) {
+  // the list first: a write takes over the name standing there (place-spelling.js)
+  db.prepare('UPDATE locations SET name = ? WHERE namekey(name) = namekey(?)').run(newName, oldName);
   for (const entry of COLUMNS) {
     const [table, column] = entry.split('.');
     // OR REPLACE: a sensor left over from an earlier place of the new name gives way

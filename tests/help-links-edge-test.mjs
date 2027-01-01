@@ -33,7 +33,7 @@ const LINKS = `(() => { const inside = (html) => [...String(html).matchAll(/href
   return [...new Set([...HELP_DATA.topics.flatMap((t) => [t.go, ...inside(t.html)]), ...HELP_DATA.faq.flatMap((f) => [f[4], ...inside(f[2])])].filter(Boolean))]; })()`;
 
 // A link that needs a choice in the settings, not a function: the help has to name the choice
-const CHOICES = { '#settings?g=notify&f=tg-group-box': 'Telegram als Dienst' };
+const CHOICES = { '#settings?g=notify&f=tg-group-box': 'Telegram als Dienst', '#settings?g=notify&f=tg-book-box': 'Telegram als Dienst' };
 
 /** What the help offers for a link: the link itself, or the switch of the function it names as missing. @returns {Promise<string>} */
 const offered = (edge, link) => edge.evalInPage(`(() => { const html = typeof helpGoHtml === 'function' ? helpGoHtml(${JSON.stringify(link)}) : '';

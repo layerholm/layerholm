@@ -2,11 +2,10 @@
 // K1: the field `art` of layerholm-migration.json is `kind` now. Packages are written and read with the REAL code of this version and of the previous
 // version 3a3fd5ed (NAMES_VERSION 8, extracted with git archive); the writers are the nightly backup (night package, media package), no stubs for them.
 //   1. The previous version writes `art`, this version writes `kind` (and no `art`): read from the files themselves.
-//   2. This version reads both: a media package of the previous version and one of its own are put back as media (only the files, the database is
-//      not touched); a night package of either version is a database package.
+//   2. This version refuses the media package of the previous version (`art`, from before the beta) with the notice and changes nothing; its own media
+//      package is put back as media (only the files, the database is not touched); a night package of either version is a database package.
 //   3. The previous version reads its own package as before. A media package of THIS version it cannot take for what it is (no `art`): it treats it as a
 //      database package and refuses it because there is no database inside; nothing is replaced. That is the written-down behaviour; the checks pin it.
-// Counter-check: a reader of this version that looks only at `kind` takes the media package of the previous version for a database package.
 // Run: node tests/package-kind-real-old-legacy-test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,10 +36,10 @@ expect(infoNewMedia?.kind === 'media' && infoNewMedia['art'] === undefined, `die
 expect(infoOldNight?.['art'] === 'night' && infoNewNight?.kind === 'night' && infoNewNight['art'] === undefined, 'Nachtpakete: art vorher, kind jetzt');
 
 const thisModule = { createPackageImport };
-// 2. this version reads both
+// 2. this version
 const a = await putBack(thisModule, previous.media, current);
-expect(a.answer?.['media'] === true && a.restored === 0 && a.photo,
-  `diese Fassung liest ein Medienpaket der Fassung davor (art) als Medienpaket: Foto zurück, Datenbank unberührt (${JSON.stringify(a.answer)})`);
+expect(!a.answer && a.restored === 0 && !a.photo && /vor dem 26\.12\.2026/.test(a.error),
+  `diese Fassung lehnt ein Medienpaket der Fassung davor (art, vor der Beta) mit dem Hinweis ab, nichts ersetzt (${a.error})`);
 const b = await putBack(thisModule, current.media, current);
 expect(b.answer?.['media'] === true && b.restored === 0 && b.photo, 'diese Fassung liest ihr eigenes Medienpaket (kind) als Medienpaket');
 const c = await putBack(thisModule, previous.night, current);
@@ -56,10 +55,4 @@ expect(f.answer && f.restored === 1, `Fassung davor liest ein Nachtpaket dieser 
 const g = await putBack(oldPackage, current.media, previous);
 expect(!g.answer && g.restored === 0 && !g.photo && /Datenbank/.test(g.error),
   `Fassung davor lehnt ein Medienpaket dieser Fassung ab: ohne art hält sie es für ein Datenbankpaket, es fehlt die Datenbank; nichts ersetzt (${g.error})`);
-
-// counter-check: a reader that looks only at `kind`
-/** A reader that looks at `kind` only. @param {any} info @returns {boolean} */
-function onlyKind(info) { return info?.kind === 'media' || info?.kind === 'medien'; }
-expect(!onlyKind(infoOldMedia) && onlyKind(infoNewMedia), 'Gegenprobe: ein Leser nur für kind erkennt das Medienpaket der Fassung davor nicht (es käme als Datenbankpaket an)');
-expect(createPackageReader !== undefined, 'Leser vorhanden');
 fs.rmSync(root, { recursive: true, force: true });

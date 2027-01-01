@@ -1,6 +1,5 @@
 // B4: English request and answer names of the guest gateway in the app (guests, access, emergency lock, rebuild, catalog, pickup, status with self-test).
-// Requests use the new names, answers carry the new names only, the Art. 15 information has English keys. The old request fields are tested in
-// tests/b4-names-legacy-test.mjs.
+// Requests use the new names, answers carry the new names only, the Art. 15 information has English keys.
 // Run: node tests/b4-names-test.mjs
 import { ok, client } from './helpers.mjs';
 import { startError, startWithApp } from './gateway-helpers.mjs';

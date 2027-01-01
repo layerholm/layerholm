@@ -2,12 +2,15 @@
 import { reprintEntryGone } from '../printing/reprint-tables.js';
 import { amsOpenAnswerTracked } from '../inventory/spool-undo.js';
 import { strayUseOf } from '../printing/prints-capture.js';
+import { refetchRoutes } from '../printing/print-refetch.js';
 import fs from 'node:fs';
 import { errorText } from '../util/util.js';
 import path from 'node:path';
 import { discoverBambu, discoverOthers, localSubnets, parseSubnet } from '../printers/discover.js';
 import { addressParts, registeredPrinters } from '../printers/printer-address.js';
 import { printerControlLogged } from '../printers/print-control.js';
+import { pieceRoute } from '../printing/piece-texts.js';
+import { createSkipRoutes } from '../printers/skip-objects.js';
 import { createLockRoutes } from '../printers/printer-lock.js';
 import { createMemoRoutes } from '../printers/printer-memo.js';
 import { createMovedRoutes } from '../printers/printer-relocate.js';
@@ -15,7 +18,7 @@ import { createSensorRoutes } from '../power/printer-sensors.js';
 import { storeHints } from '../printing/print-hints.js';
 import { amsFilamentCommand } from '../inventory/ams-slot.js';
 import { routeHandler, sendBuffer, sendFileStream } from './routes-helper.js';
-import { lineForView, onlyView } from '../core/view-visibility.js';
+import { onlyView, lineFor } from '../core/view-visibility.js';
 import { cameraGate } from '../camera/camera-gate.js';
 import { imageKind, NO_IMAGE_TEXT } from '../util/image-signature.js';
 import { mustExist, HttpError, mustChange } from './http-error.js';
@@ -24,17 +27,17 @@ import { once } from '../db/duplicate-lock.js';
 import { CAMERA_LABEL, CAMERA_LOG_AREA } from '../camera/extra-camera.js';
 import { createQueueOrder } from '../printing/queue-order.js';
 import { startNotes } from '../printing/start-notes.js';
+import { pinEntry } from '../printing/queue-pin.js';
 import { withoutMoved } from '../printers/printer-relocate.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { allOrNothing, inOneStep } from '../db/all-or-nothing.js';
+import { mayStartPrints } from '../printing/may-start.js';
+import { SAMPLE_REFUSAL } from '../printers/sample-printer.js';
 /**
  * Time of an offline queued booking from the address (new parameter, or the old one that old browser tabs still send).
  * @param {URL} url request address
  * @returns {string|null} the time as sent
  */
-function queuedAt(url) { return url.searchParams.get('queued_at') ?? url.searchParams.get(OLD_QUEUED_PARAM); }
-/** Name of the query parameter with the time of an offline queued booking, as old browser tabs still send it (lib/http/legacy/query-values.json) */
-const OLD_QUEUED_PARAM = Object.keys(JSON.parse(fs.readFileSync(new URL('./legacy/query-values.json', import.meta.url), 'utf8')).params)[0];
+function queuedAt(url) { return url.searchParams.get('queued_at'); }
 
 /** this many bytes from the start of the file are enough for the image signature */
 const IMAGE_HEAD_BYTES = 16;
@@ -47,10 +50,11 @@ const IDLE_OFF_RANGE_MIN = /** @type {[number, number]} */ ([10, 1440]);
 const PLANNED_QTY_MAX = 99;
 const RATING_RESULTS = ['good', 'flawed', 'failed'];
 
-/** Rating from the input (good, flawed, failed; otherwise good; old words are accepted). @param {any} value @returns {string} */
+/** Rating from the input (good, flawed, failed; none = good). @param {any} value @returns {string} @throws {HttpError} 400 on any other word */
 const ratingOf = (value) => {
-  const result = acceptValue('print.result', value);
-  return RATING_RESULTS.includes(result) ? result : 'good';
+  if (!value) return 'good';
+  if (!RATING_RESULTS.includes(value)) throw new HttpError(400, 'Ergebnis: good, flawed oder failed');
+  return value;
 };
 /**
  * Record a print, with double submit (double click) blocked (F9d-10). Prints for a job (job_id) already have their own lock
@@ -137,7 +141,7 @@ async function cameraLiveBody(cfg, req, snapshot) {
 // While a smoke alarm runs these three ask a person and refuse everybody else (lib/auth/alarm-guard.js)
 /** POST printer/power { on, id, anyway }: the socket of a printer. @param {any} core @param {any} route @returns {Promise<boolean>} */
 async function switchPowerRoute(core, { req, res }) {
-  if (!core.functionAn('power_button')) throw new core.HttpError(403, '„Drucker aus- und einschalten“ ist unter Einstellungen › Funktionen ausgeschaltet');
+  if (!core.featOn('power_button')) throw new core.HttpError(403, '„Drucker aus- und einschalten“ ist unter Einstellungen › Funktionen ausgeschaltet');
   const b = await core.readBody(req), id = Number(b.id) || core.mainPrinterId();
   if (b.on) core.security.alarmGuard(req.me, b);
   const done = await core.assist.switchPrinter(!!b.on, id, !!b.anyway);
@@ -151,9 +155,13 @@ function guardControl(core, req, body) {
 }
 /** Sending a queue entry: only uploading starts nothing. @param {any} core @param {any} req @param {any} body @returns {any} the body */
 function guardStart(core, req, body) {
+  if (req.me && !mayStartPrints(req.me)) throw new core.HttpError(403, 'Dafür hat dieses Konto keine Berechtigung');
   if (body.start !== false) core.security.alarmGuard(req.me, body);
   return body;
 }
+
+/** Notes of the send dialog with the mark of the bed as it is when the dialog opens. @param {Core} core @param {number} id @param {URL} url */
+const sendNotes = (core, id, url) => ({ ...startNotes(core, id, url), mark: core.bedWatch.mark(Number(url.searchParams.get('printer_id'))) });
 
 /**
  * API routes /api/printer/…: camera image, control, AMS slot, raw data, search printers, jobs.
@@ -163,7 +171,7 @@ function guardStart(core, req, body) {
 export function createPrinterRoutes(core) {
   const {
     HttpError, readBody, db, getRow, logEvent, reply, queryId, mainPrinterId, printerConfig, runtimes, bambuLive, liveWithPower, printersOverview, listJobs,
-    fetchJobFile, dismissJob, savePrinterConfig, publicPrinterConfig, assist, functionAn, hotendDetection,
+    fetchJobFile, dismissJob, savePrinterConfig, publicPrinterConfig, assist, featOn, hotendDetection,
   } = core;
 
   // ---------- Printers ----------
@@ -194,7 +202,7 @@ export function createPrinterRoutes(core) {
   // Live control: POST printer/control { id, action: pause|resume|stop|nozzle|bed, value } – only with the "live_control" feature
   /** Route: control the printer (pause, resume, cancel, heat). @param {ApiRoute} route @returns {Promise<boolean>} */
   async function controlPrinter({ req, res }) {
-    if (!functionAn('live_control')) throw new HttpError(403, 'Live-Steuerung ist unter Einstellungen › Funktionen abgeschaltet');
+    if (!featOn('live_control')) throw new HttpError(403, 'Live-Steuerung ist unter Einstellungen › Funktionen abgeschaltet');
     const body = await readBody(req);
     // Explicit confirmation on the server too: without it no command goes to the printer (the UI asks beforehand)
     if (body.confirm !== true) throw new HttpError(400, 'Bestätige, dass der Befehl an den Drucker gehen soll');
@@ -210,13 +218,13 @@ export function createPrinterRoutes(core) {
   // Set an AMS slot (feature "ams_slot_edit", Bambu): send material, color, temperature range to the slot – only on a button press
   /** Route: set an AMS slot on the printer (the AMS slot feature). @param {ApiRoute} route @returns {Promise<boolean>} */
   async function setAmsSlot({ req, res }) {
-    if (!functionAn('ams_slot_edit')) throw new HttpError(403, '„AMS-Fach vom Handy einstellen“ ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('ams_slot_edit')) throw new HttpError(403, '„AMS-Fach vom Handy einstellen“ ist unter Einstellungen › Funktionen ausgeschaltet');
     const body = await readBody(req);
     if (body.confirm !== true) throw new HttpError(400, 'Bestätige, dass die Einstellung an den Drucker gehen soll');
     const printerId = Number(body.id) || mainPrinterId();
     const cfg = printerConfig(printerId);
     if (!cfg.id) throw new HttpError(404, 'Drucker nicht gefunden');
-    if (cfg.iface !== 'bambu') throw new HttpError(400, 'Fächer einstellen geht nur bei Bambu-Druckern');
+    if (cfg.sample || cfg.iface !== 'bambu') throw new HttpError(400, cfg.sample ? SAMPLE_REFUSAL : 'Fächer einstellen geht nur bei Bambu-Druckern');
     const runtime = runtimes.get(printerId);
     if (!runtime || typeof runtime.conn.commandAnswered !== 'function') throw new HttpError(409, 'Drucker ist nicht verbunden');
     let slot;
@@ -250,7 +258,7 @@ export function createPrinterRoutes(core) {
     const netArg = url.searchParams.get('net');
     const prefix = netArg ? parseSubnet(netArg) : null;
     if (netArg && !prefix) throw new HttpError(400, 'Netz als privates /24-Netz angeben, z. B. 192.168.178.0/24');
-    const others = functionAn('network_search') && url.searchParams.get('others') !== '0';
+    const others = featOn('network_search') && url.searchParams.get('others') !== '0';
     const [bambus, more] = await Promise.all([discoverBambu(Number(url.searchParams.get('ms')) || DISCOVER_DEFAULT_MS),
       others ? discoverOthers(prefix ? { prefixes: [prefix] } : {}).catch((/** @type {Error} */ e) => {
         console.warn('Druckersuche:', errorText(e));
@@ -286,12 +294,12 @@ export function createPrinterRoutes(core) {
     jobbuttons: { GET: ({ res, url }) => reply(res, 200, assist.bookButtons(queryId(url))) },
     power: { POST: (route) => switchPowerRoute(core, route) }, hms: { POST: hmsRoute }, live: { GET: ({ res, url }) => reply(res, 200, liveWithPower(printerIdParam(url))) },
     snapshot: { GET: printerSnapshot }, list: { GET: ({ req, res }) => reply(res, 200, withoutMoved(printersOverview(), req.me)) },
-    lock: createLockRoutes({ db, getRow, HttpError, readBody, reply, logEvent, functionAn }),
-    note: createMemoRoutes({ db, getRow, readBody, reply, logEvent, functionAn }), ...createSensorRoutes(core), // sensors from Home Assistant
-    moved: createMovedRoutes({ db, getRow, readBody, reply, logEvent, functionAn, runtimes, syncPrinters: () => core.syncPrinters() }),
+    lock: createLockRoutes({ db, getRow, HttpError, readBody, reply, logEvent, featOn }),
+    note: createMemoRoutes({ db, getRow, readBody, reply, logEvent, featOn }), ...createSensorRoutes(core), // sensors from Home Assistant
+    moved: createMovedRoutes({ db, getRow, readBody, reply, logEvent, featOn, runtimes, syncPrinters: () => core.syncPrinters() }),
     // hotends reported by the printer with serial number, position and runtime (hotend list: runtime per assigned hotend)
-    hotends: { GET: ({ res }) => reply(res, 200, functionAn('hotend_detect') ? hotendDetection.reported() : []), POST: hotendWhereabouts },
-    control: { POST: controlPrinter }, 'ams-slot': { POST: setAmsSlot },
+    hotends: { GET: ({ res }) => reply(res, 200, featOn('hotend_detect') ? hotendDetection.reported() : []), POST: hotendWhereabouts },
+    control: { POST: controlPrinter }, 'ams-slot': { POST: setAmsSlot }, skip: createSkipRoutes(core),
     raw: { GET: ({ res, url }) => reply(res, 200, printerRawData(printerIdParam(url))) },
     config: {
       GET: ({ res, url }) => reply(res, 200, publicPrinterConfig(printerIdParam(url))),
@@ -336,7 +344,7 @@ export function createPrinterRoutes(core) {
    */
   async function hotendWhereabouts({ req, res, sub }) {
     if (sub !== 'remaining') return false;
-    if (!functionAn('hotend_detect')) throw new HttpError(403, 'Hotend-Erkennung ist ausgeschaltet');
+    if (!featOn('hotend_detect')) throw new HttpError(403, 'Hotend-Erkennung ist ausgeschaltet');
     const body = await readBody(req), choice = String(body.answer || ''), hotend = hotendDetection.answer(Number(body.id) || 0, choice);
     const about = ['inside', 'kept'].includes(choice) ? 'noch gemeldet' : 'nicht mehr im Drucker';
     logEvent('info', 'hotends', `Hotend „${hotend.name}“ (#${hotend.id}) ${about}: ${choice}`, req.me?.name || null);
@@ -383,6 +391,9 @@ function knownRow(getRow, table, id) {
 /** Job of a booking form. @param {(table: string, id: number) => any} getRow @param {Record<string, any>} body @returns {number} */
 const jobOf = (getRow, body) => knownRow(getRow, 'printer_jobs', Number(body.job_id));
 
+/** Move in the order, or fix to a printer. @param {any} parts @param {number} id @param {string} sub @param {JsonBody} body */
+const moveOrPin = ({ core, queueOrder }, id, sub, body) => (sub === 'pin' ? pinEntry(core, id, body) : queueOrder.move(id, body.direction));
+
 /** New quantity of a planned print: a whole number, never empty. @param {unknown} value @returns {number} */
 function plannedQty(value) {
   const qty = strictNumber(value, 'Anzahl', { min: 1, max: PLANNED_QTY_MAX, whole: true });
@@ -409,19 +420,19 @@ function tickCopy(db, id, step) {
  * Change the quantity, done flag, priority or hints of a queue entry.
  * @param {import('../core/types.js').Db} db
  * @param {{ setPriority: (id: number, value: unknown) => unknown }} order order (lib/printing/queue-order.js)
- * @param {(key: string) => boolean} functionAn Funktionsschalter
+ * @param {(key: string) => boolean} featOn Funktionsschalter
  * @param {number} id
  * @param {JsonBody} body qty, tick, done, priority, hints
  * @returns {{ ok: boolean }}
  */
-function updatePlanned(db, order, functionAn, id, body) {
+function updatePlanned(db, order, featOn, id, body) {
   mustExist(db.prepare('SELECT 1 FROM planned_prints WHERE id = ?').get(id), 'Eintrag nicht gefunden');
   allOrNothing(db, () => {
     if ('qty' in body) db.prepare('UPDATE planned_prints SET qty = ? WHERE id = ?').run(plannedQty(body.qty), id);
     if ('tick' in body) tickCopy(db, id, body.tick);
     if ('done' in body) db.prepare('UPDATE planned_prints SET done = ? WHERE id = ?').run(body.done ? 1 : 0, id);
     if ('priority' in body) order.setPriority(id, body.priority);
-    if ('hints' in body) storeHints(db, functionAn, id, body.hints);
+    if ('hints' in body) storeHints(db, featOn, id, body.hints);
   });
   return { ok: true };
 }
@@ -453,7 +464,7 @@ export function createPrintRoutes(core) {
     queueAddFile, queueUpload, queueLink, queueSend, printStats, PRINTS_DEFAULT_LIMIT, listPrints, updatePrint, deletePrint, jobEvents, assist, library, spoolLabel,
     timelapse: timelapse,
   } = core;
-  const queueOrder = createQueueOrder({ db, HttpError, functionAn: (/** @type {string} */ k) => core.functionAn(k) });
+  const queueOrder = createQueueOrder({ db, HttpError, featOn: (/** @type {string} */ k) => core.featOn(k) });
 
   // ---------- Idle, failed prints, rating ----------
   /**
@@ -537,7 +548,7 @@ export function createPrintRoutes(core) {
   const PRINT_DETAIL_ROUTES = {
     thumb: { GET: printThumb },
     timelapse: { GET: printTimelapse },
-    photo: { GET: printPhoto },
+    photo: { GET: printPhoto }, ...refetchRoutes(core, reply, readBody),
     rate: { POST: async ({ req, res, numericId }) => reply(res, 200, { html: assist.ratePrint(knownRow(getRow, 'prints', numericId), ratingOf((await readBody(req)).result)) }) },
   };
   // Always paged: without ?limit at most PRINTS_DEFAULT_LIMIT newest prints (all would be many MB per
@@ -553,7 +564,7 @@ export function createPrintRoutes(core) {
       dr: sp.get('dr') || '', r: sp.get('r') || '', mat: sp.get('mat') || '', q: sp.get('q') || '' };
     const list = listPrints(opts);
     // "view only": without sale price, margin, "for whom" and notes (lib/core/view-visibility.js)
-    return onlyView(req.me) ? list.map(lineForView) : list;
+    return list.map((row) => lineFor(row, req.me));
   }
   /** /api/prints/… @param {ApiRoute} route @returns {Promise<boolean>} */
   async function printRoutes(route) {
@@ -621,17 +632,17 @@ export function createPrintRoutes(core) {
   }
   /** /api/planned/… (queue) @param {ApiRoute} route @returns {Promise<boolean>} */
   async function plannedRoutes({ req, res, url, method, action, sub, numericId: id }) {
-    // Count on the "queue" tab: open planned prints
-    if (action === 'count' && method === 'GET') return reply(res, 200, { open: db.prepare('SELECT COUNT(*) AS n FROM planned_prints WHERE done = 0').get().n });
+    if (action === 'count' && method === 'GET') return reply(res, 200, { open: db.prepare('SELECT COUNT(*) AS n FROM planned_prints WHERE done = 0').get().n }); // tab badge
     if (!action && method === 'GET') return reply(res, 200, assist.plannedList(url.searchParams.get('project_id') ? Number(url.searchParams.get('project_id')) : null));
     if (!action && method === 'POST') return reply(res, 201, planFromBody(await readBody(req)));
     if (action === 'upload' && method === 'POST') return reply(res, 201, await queueUpload(req, url));
-    if (id && method === 'GET' && (sub === 'link' || sub === 'notes')) return reply(res, 200, sub === 'link' ? queueLink(id) : startNotes(core, id, url));
+    if (id && method === 'GET' && (sub === 'link' || sub === 'notes')) return reply(res, 200, sub === 'link' ? queueLink(id) : sendNotes(core, id, url));
     if (id && sub === 'send' && method === 'POST') return reply(res, 200, await queueSend(id, guardStart(core, req, await readBody(req))));
     if (action === 'from-archive' && method === 'POST') return reply(res, 201, planFromArchive(await readBody(req)));
     if (action === 'from-library' && method === 'POST') return reply(res, 201, planFromLibrary(await readBody(req)));
-    if (id && sub === 'move' && method === 'POST') return reply(res, 200, queueOrder.move(id, (await readBody(req)).direction));
-    if (id && method === 'PUT') return reply(res, 200, updatePlanned(db, queueOrder, (/** @type {string} */ key) => core.functionAn(key), id, await readBody(req)));
+    if (id && sub === 'pieces') return reply(res, 200, await pieceRoute(core, { method, me: req.me, id, body: () => readBody(req) }));
+    if (id && (sub === 'move' || sub === 'pin') && method === 'POST') return reply(res, 200, moveOrPin({ core, queueOrder }, id, sub, await readBody(req)));
+    if (id && method === 'PUT') return reply(res, 200, updatePlanned(db, queueOrder, (/** @type {string} */ key) => core.featOn(key), id, await readBody(req)));
     if (id && method === 'DELETE') return reply(res, 200, deletePlanned(id));
     return false;
   }

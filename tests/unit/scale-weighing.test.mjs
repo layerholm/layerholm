@@ -153,7 +153,8 @@ const w = source('scale-remaining.js'), a = source('ams.js');
  * @returns {any}
  */
 function environment(o) {
-  const k = { iconHtml, esc: (/** @type {any} */ s) => String(s), fmtNum: (/** @type {number} */ n) => String(n), dot: () => '', stockSpoolTitle: () => 'Rolle', $: () => null,
+  const k = { fmtPct: (n) => `${n} %`, iconHtml, esc: (/** @type {any} */ s) => String(s), fmtNum: (/** @type {number} */ n) => String(n), dot: () => '', spoolDot: () => '',
+    stockSpoolTitle: () => 'Rolle', $: () => null,
     byRole: (/** @type {string} */ admin) => admin,
     stockRemainingInfo: () => null, stockRemainingBar: () => '', fmtEur: () => '', fmtItemPrice: () => '', fmtDate: () => '', amsSameSortSp: () => false, feat: () => o.scale,
     /** Response of the app. */
@@ -265,7 +266,7 @@ test('Genau 36 Zeichen bleiben unverkürzt', () => {
 // Scale page: all checkboxes (also "accept remainder immediately") have text and explanation in one block, the explanation sits below (at 375 px not beside it).
 
 const wHook = source('scale.js');
-const k = { iconHtml, esc: (s) => String(s), location: { origin: 'http://x' }, TERMS_UNCHECKED_SCALE_CHIP: '' };
+const k = { fmtPct: (n) => `${n} %`, iconHtml, esc: (s) => String(s), location: { origin: 'http://x' }, TERMS_UNCHECKED_SCALE_CHIP: '' };
 vm.runInNewContext([wHook.match(/^const SCALE_LEVEL2_HINT = [\s\S]*?;\n/m)[0], cut(wHook, 'function scaleCheckHtml'), cut(wHook, 'function scaleReaderHtml'),
   cut(wHook, 'function scaleSettingsHtml'), 'this.html = scaleSettingsHtml();'].join(String.fromCharCode(10)), k);
 const html = /** @type {string} */ (k.html);

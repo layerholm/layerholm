@@ -55,6 +55,7 @@
  * @property {number} prints
  * @property {number} ok successful prints
  * @property {number} [unrated] outcome still open
+ * @property {number} [marked] test prints and aborted on purpose
  * @property {number} kg
  * @property {number} hours
  * @property {number} cost
@@ -88,6 +89,7 @@
  * @property {string} [manufacturer]
  * @property {string} [name]
  * @property {number} [size_g] spool size in g
+ * @property {number|null} [tare_g] weight of one empty spool in g
  * @property {number} [count] free spools
  * @property {string} [location]
  * @property {number|boolean} [reusable] reusable (0/1 from the server)
@@ -460,7 +462,8 @@ function importPreviewHtml(p, preview) {
   const skippedText = (skipped ? ` · ${skipped} ${plural(skipped, 'Zeile', 'Zeilen')} übersprungen` : '')
     + (preview.duplicates ? ` · ${preview.duplicates} ${plural(preview.duplicates, 'Dublette', 'Dubletten')} (gibt es schon)` : '');
   /** One recognized row of the preview. */
-  const rowHtml = (s) => `<div class="item" data-css="padding:6px 10px">${p.kind === 'spools' ? dot(s.color, 'sm', s.hex) : ''}<span class="grow"><b>${esc(s.title || '')}</b>
+  const rowHtml = (s) => `<div class="item" data-css="padding:6px 10px">${p.kind === 'spools' ? dot(s.color, 'sm', s.hex, s.more) : ''}
+  <span class="grow"><b>${esc(s.title || '')}</b>
       <div class="line2">${esc(s.sub || '')}</div></span></div>`;
   const nothing = `<div class="empty small">Noch nichts erkannt. Ordne ${esc((p.required || []).map((r) => p.labels[r]).join(' und '))} zu.</div>`;
   return `<div class="small" data-css="margin:6px 0">Layerholm legt <b>${count}</b> ${esc(importCountWord(p.kind, count, what))} an${skippedText}</div>

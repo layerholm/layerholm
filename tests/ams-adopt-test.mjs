@@ -5,7 +5,6 @@
 //  - Function off: no follow-up questions
 import crypto from 'node:crypto';
 import { ok, startServer, client, setFeatures, waitUntil } from './helpers.mjs';
-import { AMS_WORD, OLD_ACTION_FIELD } from './legacy/german-data.mjs';
 import { mqttStub, stubEnter, spoolCreate } from './mqtt-stub.mjs';
 
 const SERIES = '01P00A000000778';
@@ -79,7 +78,7 @@ try {
   const ids = newO.candidates.map((c) => c.id);
   ok(newO.slot === 3 && ids.length === 1 && ids[0] === Y.id, `Vorschlag nennt nur die grüne Rolle (${JSON.stringify(ids)})`);
   ok((await spool(Y.id)).ams_unit_id === null, 'ohne Antwort wird nichts zugeordnet');
-  await api('POST', 'printer/ams-open', { key: newO.key, [OLD_ACTION_FIELD]: AMS_WORD.assign, spool_id: Y.id }); // old field name (R32 B5): acts like action
+  await api('POST', 'printer/ams-open', { key: newO.key, action: 'assign', spool_id: Y.id });
   const Y2 = await spool(Y.id);
   ok(Y2.ams_unit_id === uid && Y2.ams_slot === 3, 'nach der Antwort liegt die grüne Rolle in Fach 3');
 
@@ -90,7 +89,7 @@ try {
   await att.reports(10); // longer than AMS_OUT_MS (2 s) with the slot reported without a type, then the foreign spool is back
   state.slot3 = true;
   ok(await waitUntil(async () => (await amsOpen()).some((o) => o.kind === 'new'), 15000), 'Fremdrolle wieder im Fach 3: Vorschlag kommt erneut');
-  await api('POST', 'printer/ams-open', { key: (await amsOpen()).find((o) => o.kind === 'new').key, action: AMS_WORD.no });
+  await api('POST', 'printer/ams-open', { key: (await amsOpen()).find((o) => o.kind === 'new').key, action: 'no' });
   await new Promise((r) => setTimeout(r, 3000)); // longer than AMS_OUT_MS (2 s): the spool would be offered again by now
   ok(!(await amsOpen()).some((o) => o.kind === 'new'), '„nein“: dieselbe Fremdrolle wird nicht noch einmal angeboten');
 

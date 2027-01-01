@@ -27,7 +27,7 @@ async function slightWire() {
   const cfg = await whenShown(slot, api('GET', 'statuslight/config'));
   slot.innerHTML = slightHtml(cfg);
   $('#slight-form').addEventListener('submit', lockedSubmit(slightSave));
-  $('#slight-test').addEventListener('click', lockedClick(slightTest));
+  buttonEl('#slight-test').addEventListener('click', (e) => tresRun(/** @type {HTMLButtonElement} */ (e.currentTarget), slightTest));
 }
 
 /**
@@ -48,10 +48,8 @@ async function slightSave(ev) {
   } catch (e) { toast(e.message); }
 }
 
-/** Send test color. @returns {Promise<void>} */
+/** Send test color. @returns {Promise<string>} the result */
 async function slightTest() {
-  try {
-    await api('POST', 'statuslight/test', {});
-    toast('Die Lampe leuchtet kurz weiß');
-  } catch (e) { toast(`Test fehlgeschlagen: ${e.message}`); }
+  await api('POST', 'statuslight/test', {});
+  return 'Die Lampe leuchtet kurz weiß';
 }

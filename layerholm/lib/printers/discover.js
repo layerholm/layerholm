@@ -9,6 +9,7 @@ import http from 'node:http';
 import os from 'node:os';
 import { PRINTER_TYPES } from './printer-types.js';
 import { jsonOr } from '../util/util.js';
+import { CrealitySocket } from '../http/ws-frame.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Model code from the announcement → model in Layerholm (unknown ones stay empty, then the user picks it)
@@ -21,7 +22,7 @@ const MODELS = {
  * @param {string|null|undefined} code Model code from the announcement
  * @returns {string|null} Model in Layerholm
  */
-const bambuModel = (code) => MODELS[String(code || '').trim()] || null;
+export const bambuModel = (code) => MODELS[String(code || '').trim().replace(/-P/, '_P')] || null;
 
 /** Port of the broadcast announcements (Bambu specific) */
 const SSDP_PORT_BROADCAST = 2021;
@@ -221,10 +222,10 @@ function portOpen(ip, port, ms) {
  * @param {string} ip Address
  * @param {number} port Port
  * @param {string} path Path
- * @param {number} [ms] Time limit
+ * @param {number} [ms] Time limit without data; twice this for the whole request
  * @returns {Promise<{ status: number|undefined, headers: object, body: string }|null>} null on a network error
  */
-function httpGet(ip, port, path, ms = HTTP_PROBE_TIMEOUT_MS) {
+export function httpGet(ip, port, path, ms = HTTP_PROBE_TIMEOUT_MS) {
   return new Promise((ok) => {
     const headers = { accept: 'application/json, text/html;q=0.9', 'user-agent': 'Layerholm-Druckersuche' };
     const req = http.get({ host: ip, port, path, timeout: ms, headers }, (res) => {
@@ -234,6 +235,9 @@ function httpGet(ip, port, path, ms = HTTP_PROBE_TIMEOUT_MS) {
       res.on('end', () => ok({ status: res.statusCode, headers: res.headers, body }));
       res.on('close', () => ok({ status: res.statusCode, headers: res.headers, body }));
     });
+    // `timeout` only counts silence: a device that keeps sending a byte now and then would hold the search for ever
+    const deadline = setTimeout(() => req.destroy(), ms * 2);
+    req.on('close', () => clearTimeout(deadline));
     req.on('timeout', () => req.destroy());
     req.on('error', () => ok(null));
   });
@@ -260,12 +264,11 @@ const CREALITY_STATE_KEYS = ['state', 'printProgress', 'nozzleTemp', 'model', 'h
  * @param {string} ip Address
  * @param {number} port Port
  * @param {number} [ms] Time limit
- * @param {typeof WebSocket} [WS] WebSocket class (replaceable for tests)
+ * @param {new (url: string) => any} [WS] WebSocket class (replaceable for tests); default with a size limit per message
  * @returns {Promise<Record<string, any>|null>}
  */
-function crealityProbe(ip, port, ms = CREALITY_PROBE_TIMEOUT_MS, WS = globalThis.WebSocket) {
+export function crealityProbe(ip, port, ms = CREALITY_PROBE_TIMEOUT_MS, WS = CrealitySocket) {
   return new Promise((ok) => {
-    if (!WS) return ok(null);
     let ws, done = false;
     const finish = (v) => { if (done) return; done = true; clearTimeout(timer); try { ws && ws.close(); } catch { /* already closed */ } ok(v); };
     const timer = setTimeout(() => finish(null), ms);

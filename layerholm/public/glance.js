@@ -6,7 +6,7 @@
 
 /**
  * Response of GET glance.
- * @typedef {{ available: string[], layout: { order: string[], hidden: string[] }, tiles: Record<string, any> }} GlanceData
+ * @typedef {{ available: string[], layout: { order: string[], hidden: string[], own?: boolean }, tiles: Record<string, any> }} GlanceData
  */
 /** Names of the tiles (keys as on the server) */
 const GLANCE_TITLES = {
@@ -30,6 +30,8 @@ const GLANCE_LINKS = {
   next_print: '#queue',
 };
 const GLANCE_DATE_CHARS = 10, GLANCE_MIN_PER_H = 60, GLANCE_GAP_PX = 10;
+/** Entries of „Wartet auf dich“ and printers a tile shows before the rest is behind a button or a fold; quiet tiles from this many on share one card */
+const GLANCE_WAITING_SHOWN = 3, GLANCE_PRINTERS_SHOWN = 5, GLANCE_QUIET_FROM = 2;
 /** Own selection is being edited? */
 let glanceEditing = false;
 
@@ -38,8 +40,8 @@ let glanceEditing = false;
  * @param {number|null} min
  * @returns {string}
  */
-const glanceMinutes = (min) => (min === null || min === undefined ? '' : min >= GLANCE_MIN_PER_H ? `${Math.floor(min / GLANCE_MIN_PER_H)} h ${min % GLANCE_MIN_PER_H} min`
-  : `${min} min`);
+const glanceMinutes = (min) => (min === null || min === undefined ? ''
+  : min >= GLANCE_MIN_PER_H ? `${Math.floor(min / GLANCE_MIN_PER_H)}\u00a0h\u00a0${min % GLANCE_MIN_PER_H}\u00a0min` : `${min}\u00a0min`);
 /**
  * Tile with title and content; the title leads to the matching page.
  * @param {string} id key of the tile
@@ -72,25 +74,61 @@ const glanceNoRest = (n, effect) => (n ? glanceNote(`${n} ${plural(n, 'Rolle', '
 const glanceNotices = (p) => [pnoteMemoText(p.memo), pnoteOverdueText(p.overdue)].filter(Boolean).map((t) => `<div class="line2">${esc(t)}</div>`).join('')
   + psenseBoxHtml(p.id);
 
+/** Is this printer one to look at? @param {any} p @returns {boolean} */
+const glanceTrouble = (p) => !!(p.defect || p.locked || p.silent || p.trouble);
+/** "Bereit", or why the printer cannot be reached. @param {any} p @returns {string} */
+const glanceLink = (p) => printerLinkWord(p).replace(/^./, (c) => c.toUpperCase()) || 'Bereit';
+/** State in words. @param {any} p @returns {string} */
+const glanceState = (p) => (p.defect ? 'Defekt' : p.locked ? `Gesperrt: ${p.locked.reason}` : p.silent ? 'Keine Daten, Seriennummer prüfen'
+  : p.state_label || glanceLink(p));
+/** One printer: state and bar on the left, the remaining time large on the right. @param {any} p @returns {string} HTML */
+function glancePrinterRow(p) {
+  const percent = p.percent ?? null, bar = percent === null ? ''
+    : `<div class="pr-bar" aria-hidden="true"><i data-css="width:${Math.max(0, Math.min(Math.round(percent), 100))}%;background:var(--accent)"></i></div>`;
+  const left = p.remaining_min ? `<span class="glance-left"><span class="small muted">noch </span><b>${glanceMinutes(p.remaining_min)}</b></span>` : '';
+  return glanceRow(`<b>${esc(p.name)}</b><div class="line2">${esc(glanceState(p))}${percent === null ? '' : ` · ${fmtPct(fmtNum(percent, 0))}`}</div>${bar}${
+    glanceNotices(p)}`, left, '#printer');
+}
+/**
+ * Printing and troubled printers first. However many are troubled, one printing one stays in view; then those with a note, then the rest.
+ * @param {any[]} items
+ * @returns {any[]}
+ */
+function glancePrinterOrder(items) {
+  const trouble = items.filter(glanceTrouble), others = items.filter((p) => !glanceTrouble(p));
+  const running = others.filter((p) => (p.percent ?? null) !== null), idle = others.filter((p) => (p.percent ?? null) === null);
+  const keep = Math.max(1, GLANCE_PRINTERS_SHOWN - trouble.length), noted = idle.filter((p) => p.memo || p.overdue?.length);
+  return [...running.slice(0, keep), ...trouble, ...running.slice(keep), ...noted, ...idle.filter((p) => !noted.includes(p))];
+}
+/** The tile stays short: the first printers, the others in a closed fold. @param {any[]} items @returns {string} HTML */
+function glancePrinterRows(items) {
+  const all = glancePrinterOrder(items), more = all.slice(GLANCE_PRINTERS_SHOWN), bad = more.filter(glanceTrouble).length;
+  const rest = more.length ? foldKeptHtml('glance-printers', `Noch ${more.length} Drucker${bad ? `, ${bad} davon gestört` : ''}`,
+    more.map(glancePrinterRow).join('')) : '';
+  return all.slice(0, GLANCE_PRINTERS_SHOWN).map(glancePrinterRow).join('') + rest;
+}
+
 /** @type {Record<string, (d: any) => string>} content per tile */
 const GLANCE_BODY = {
   /** First entries of „Wartet auf dich“ and the way to the rest. @param {any} d */
   waiting: (d) => {
     const failed = d.failed?.length ? glanceNote(`Nicht geladen: ${d.failed.map(esc).join(', ')}`) : '';
     if (!d.items.length) return failed + glanceNote('Gerade wartet nichts auf dich.', !failed);
-    return d.items.map(waitingRowHtml).join('') + (d.count > d.items.length ? `<a class="btn block" href="#waiting">Alle ${d.count} zeigen</a>` : '') + failed;
+    const shown = d.items.slice(0, GLANCE_WAITING_SHOWN);
+    return shown.map(waitingRowHtml).join('') + (d.count > shown.length ? `<a class="btn block" href="#waiting">Alle ${d.count} zeigen</a>` : '') + failed;
   },
-  printers: (d) => (d.items.length ? d.items.map((p) => glanceRow(`<b>${esc(p.name)}</b><div class="line2">${esc(p.defect ? 'Defekt' : p.locked ? `Gesperrt: ${p.locked.reason}`
-    : p.silent ? 'Keine Daten, Seriennummer prüfen'
-      : p.state_label || (p.connected ? 'Bereit' : 'Nicht verbunden'))}${p.percent !== null && p.percent !== undefined ? ` · ${fmtNum(p.percent, 0)} %` : ''}${p.remaining_min
-    ? ` · noch ${glanceMinutes(p.remaining_min)}` : ''}</div>${glanceNotices(p)}`, '', '#printer')).join('') : glanceNote('Kein Drucker eingerichtet.')),
-  low_spools: (d) => (d.count ? d.items.map((r) => `<a class="item pick" href="#spool?id=${r.id}">${dot('', 'sm', r.color_hex || '')}<span class="grow">${esc(r.label)}</span>
+  printers: (d) => (d.items.length ? glancePrinterRows(d.items) : glanceNote('Kein Drucker eingerichtet.')),
+  low_spools: (d) => (d.count ? d.items.map((r) => `<a class="item pick" href="#spool?id=${r.id}">
+  ${dot('', 'sm', r.color_hex || '', r.more_colors)}<span class="grow">${esc(r.label)}</span>
     <b class="${r.rest <= 0 ? 'bad-txt' : 'warn-txt'}">${fmtNum(r.rest, 1)} g</b></a>`).join('') + (d.count > d.items.length ? glanceNote(`… und ${d.count -
       d.items.length} weitere`) : '')
     : glanceNote(`Keine Rolle unter ${d.limit} g`, true)) + glanceNoRest(d.unknown, 'hier nicht geprüft'),
-  reorders: (d) => (d.count ? d.items.map((i) => glanceRow(`${dot('', 'sm', i.color_hex || '')} ${esc(i.label)}<div class="line2">${esc(i.reason)}</div>`,
+  reorders: (d) => (d.count ? d.items.map((i) => glanceRow(`${dot('', 'sm', i.color_hex || '', i.more_colors)} ${esc(i.label)}<div class="line2">${esc(i.reason)}</div>`,
     `<b>${i.need}×</b>`, '#purchase')).join('')
-    + (d.count > d.items.length ? glanceNote(`… und ${d.count - d.items.length} weitere`) : '') : glanceNote('Nichts nachzubestellen', true)),
+    + (d.count > d.items.length ? glanceNote(`… und ${d.count - d.items.length} weitere`) : '')
+    : glanceNote(d.used_up ? 'Kein Mindestbestand unterschritten' : 'Nichts nachzubestellen', true))
+    + (d.used_up ? glanceRow(`${d.used_up} ${plural(d.used_up, 'Sorte', 'Sorten')} aufgebraucht<div class="line2">ohne Mindestbestand, ansehen</div>`,
+      '', '#purchase?suggest=used') : ''),
   finished_low: (d) => (d.count ? d.items.map((i) => glanceRow(`${dot('', 'sm', i.color_hex || '')} ${esc(i.label)}`,
     `<b class="warn-txt">frei ${i.free} von ${i.min}</b>`, '#products')).join('') : glanceNote('Alles über dem Mindestbestand', true)),
   maintenance: (d) => (d.count ? d.items.map((t) => glanceRow(`${esc(t.title)}<div class="line2">${esc(t.printer)}</div>`, '', '#maintenance')).join('') :
@@ -112,12 +150,12 @@ const GLANCE_BODY = {
     class="stat"><b>${fmtWeight(d.rest_g)}</b>
     <span>Rest</span></div><div class="stat"><b>${fmtEur(d.value)}</b><span>Wert</span></div></div>${glanceNoRest(d.unknown, 'beim Rest nicht mitgerechnet')}`,
   humidity: (d) => (d.items.length ? d.items.map((s) => glanceRow(esc(s.location), s.rh === null ? '<span class="small muted">kein Wert</span>'
-    : `<b class="${s.over ? 'bad-txt' : ''}">${fmtNum(s.rh, 0)} %</b>`)).join('') : glanceNote('Kein Feuchte-Sensor eingerichtet.')),
+    : `<b class="${s.over ? 'bad-txt' : ''}">${fmtPct(fmtNum(s.rh, 0))}</b>`)).join('') : glanceNote('Kein Feuchte-Sensor eingerichtet.')),
   scale: (d) => (d.items.length ? d.items.map((m) => glanceRow(`${esc(m.label || 'Ohne Rolle')}<div class="line2">${fmtDateTime(m.ts)}</div>`,
     `<b>${fmtNum(m.net ?? m.grams, 1)} g</b>`, m.spool_id ? `#spool?id=${m.spool_id}` : '')).join('') : glanceNote('Noch keine Messung.')),
   last_print: (p) => (p.print ? glanceRow(`<b>${esc(p.print.name)}</b><div class="line2">${fmtDate(p.print.date.slice(0, GLANCE_DATE_CHARS))} · ${fmtNum(p.print.grams,
     0)} g · ${pagesFmtDur(
-    p.print.duration_s)}${p.print.unrated ? ' · noch nicht bewertet' : p.print.success ? '' : ' · Fehldruck'}</div>`,
+    p.print.duration_s)}${p.print.unrated ? ' · noch nicht bewertet' : p.print.mark ? ` · ${printGramsMarkName(p.print)}` : p.print.success ? '' : ' · Fehldruck'}</div>`,
     `<span class="price">${fmtEur(p.print.cost_total)}</span>`, `#prints?id=${p.print.id}`) :
       glanceNote('Noch kein Druck erfasst.')),
   what_costs: () => '<button type="button" class="btn primary block" id="glance-what-costs">Kosten für einen Freund ausrechnen</button>',
@@ -129,9 +167,33 @@ const GLANCE_BODY = {
  * @param {any} data
  * @returns {string} HTML
  */
-function glanceTileHtml(id, data) {
+function glanceBody(id, data) {
   if (!GLANCE_BODY[id]) return '';
-  return glanceTile(id, data && data.error ? glanceNote('Gerade nicht verfügbar.') : GLANCE_BODY[id](data || {}));
+  return data && data.error ? glanceNote('Gerade nicht verfügbar.') : GLANCE_BODY[id](data || {});
+}
+/** A tile with nothing to tell: only a note, no row, button or figure. @param {string} id @param {any} data @param {string} body @returns {boolean} */
+const glanceQuiet = (id, data, body) => !!body && id !== 'next_print' && !data?.error && !/class="[^"]*\b(item|btn|stats-row)\b/.test(body);
+/** One card for all quiet tiles: each with its title and its one line. @param {Array<[string, string]>} quiet tile id and body @returns {string} HTML */
+function glanceQuietHtml(quiet) {
+  const lines = quiet.map(([id, body]) => {
+    const href = GLANCE_LINKS[id], title = GLANCE_TITLES[id] || id;
+    return `<div class="glance-quiet-line" data-tile="${id}">${iconHtml(GLANCE_ICONS[id] || '')} ${
+      href && !routeOff(href.slice(1)) ? `<a href="${href}">${title}</a>` : `<span>${title}</span>`}${body}</div>`;
+  }).join('');
+  return `<section class="card card-pad glance-tile" aria-label="Alles ruhig"><div class="section-title" data-css="margin-top:0">
+    <span>Alles ruhig</span></div>${lines}</section>`;
+}
+/**
+ * The tiles of the page. Without an own choice, the quiet ones share the card „Alles ruhig“ at the end; an own order stays as it is.
+ * @param {string[]} ids tiles to show, in order
+ * @param {GlanceData} d
+ * @returns {string} HTML
+ */
+function glanceTilesHtml(ids, d) {
+  const built = ids.map((id) => /** @type {[string, string]} */ ([id, glanceBody(id, d.tiles[id])])).filter(([, body]) => body);
+  const quiet = d.layout.own ? [] : built.filter(([id, body]) => glanceQuiet(id, d.tiles[id], body));
+  const gathered = quiet.length >= GLANCE_QUIET_FROM ? quiet : [];
+  return built.filter((t) => !gathered.includes(t)).map(([id, body]) => glanceTile(id, body)).join('') + (gathered.length ? glanceQuietHtml(gathered) : '');
 }
 /** Source in „Wartet auf dich“ → the tile that would list the same entries, and how many the tile speaks of. */
 const GLANCE_REPEATS = {
@@ -146,7 +208,7 @@ const GLANCE_REPEATS = {
  * @returns {string[]}
  */
 function glanceWithoutRepeats(ids, tiles) {
-  const items = ids.includes('waiting') ? tiles.waiting?.items || [] : [];
+  const items = ids.includes('waiting') ? (tiles.waiting?.items || []).slice(0, GLANCE_WAITING_SHOWN) : [];
   return ids.filter((id) => {
     const rule = GLANCE_REPEATS[id];
     if (!rule) return true;
@@ -176,10 +238,16 @@ function glanceEditRow(id, index, d) {
 const glanceEditHtml = (d) => `<div class="card card-pad"><p class="small muted" data-css="margin-top:0">Wähle, welche Kacheln du siehst, und schiebe sie mit den Pfeilen
   an ihren Platz.
   Das gilt nur für dein Konto.</p><ul class="glance-edit" aria-label="Kacheln">${d.layout.order.map((id, i) => glanceEditRow(id, i, d)).join('')}</ul>
-  <button type="button" class="btn primary block" id="glance-done">Fertig</button></div>`;
+  <button type="button" class="btn primary block" id="glance-done">Fertig</button>
+  ${d.layout.own ? '<button type="button" class="btn block" id="glance-standard" data-css="margin-top:8px">Standardordnung</button>' : ''}</div>`;
+/** Forget the own order and choice of this account, after asking. @returns {Promise<void>} */
+async function glanceStandard() {
+  if (!confirm('Zurück zur Standardordnung? Deine Reihenfolge und deine Auswahl der Kacheln gehen dabei verloren.')) return;
+  await glanceSave({ reset: true }, '#glance-done');
+}
 /**
  * Save the selection and redraw the page.
- * @param {{ order: string[], hidden: string[] }} layout
+ * @param {{ order?: string[], hidden?: string[], reset?: boolean }} layout
  * @param {string} [focus] button that should keep the focus (data-glance-move + direction)
  * @returns {Promise<void>}
  */
@@ -195,6 +263,7 @@ async function glanceSave(layout, focus = '') {
  */
 function glanceBindEdit(d) {
   $('#glance-done')?.addEventListener('click', () => { glanceEditing = false; void renderGlance(); });
+  $('#glance-standard')?.addEventListener('click', lockedClick(() => glanceStandard()));
   view.querySelectorAll('[data-glance-show]').forEach((box) => box.addEventListener('change', () => {
     const id = /** @type {HTMLElement} */ (box).dataset.glanceShow || '', on = /** @type {HTMLInputElement} */ (box).checked;
     void glanceSave({ order: d.layout.order, hidden: on ? d.layout.hidden.filter((x) => x !== id) : [...d.layout.hidden, id] }, `[data-glance-show="${id}"]`);
@@ -239,9 +308,8 @@ async function renderGlance() {
   const d = await api('GET', 'glance');
   const shown = glanceWithoutRepeats(d.layout.order.filter((id) => !d.layout.hidden.includes(id) && d.tiles[id] !== undefined), d.tiles);
   const head = `<div class="glance-head"><button type="button" class="btn sm" id="glance-edit" aria-pressed="${glanceEditing}">${iconHtml('gear')} Kacheln anpassen</button></div>`;
-  view.innerHTML = glanceEditing ? `<div>${glanceEditHtml(d)}</div>` : `${head}<div class="glance-grid">${shown.map((id) => glanceTileHtml(id,
-    d.tiles[id])).join('')
-    || '<div class="card card-pad muted">Keine Kachel gewählt. Wähle unter „Kacheln anpassen“, was du sehen willst.</div>'}</div>`;
+  view.innerHTML = glanceEditing ? `<div>${glanceEditHtml(d)}</div>` : `<div class="glance-grid">${glanceTilesHtml(shown, d)
+    || '<div class="card card-pad muted">Keine Kachel gewählt. Wähle unter „Kacheln anpassen“, was du sehen willst.</div>'}</div>${head}`;
   $('#glance-edit')?.addEventListener('click', () => { glanceEditing = true; void renderGlance(); });
   $('#glance-what-costs')?.addEventListener('click', () => whatCostsDialog({}));
   nextPrintMount(view.querySelector('[data-np-box]'), { tile: true });

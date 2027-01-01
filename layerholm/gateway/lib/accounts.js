@@ -13,6 +13,7 @@ import { RequestError } from './sync.js';
 import { backupCodeRedeem, checkTotp } from './totp.js';
 import { PASSWORD_MAX, passwordText, accessRules, factorSetup, weakFromOutside } from './access-rules.js';
 import { createResetRedeem } from './reset-redeem.js';
+import { createTwoFactor } from './two-factor.js';
 import { resetOn } from './reset-links.js';
 import { DAY_SEC } from './time.js';
 import { cutText } from './cut-text.js';
@@ -23,9 +24,10 @@ const INVITATION_ID_PLACES = 16;
 const WRONG = 'Name oder Passwort stimmt nicht.';
 const LINK_INVALID = 'Der Link gilt nicht mehr. Frag bei der Werkstatt nach.';
 const TOKEN_MAX = 200;
-// No page under "Mein Konto" sets up a second factor: only a link of the workshop does (reset link; it is off unless the workshop switched it on)
-const FACTOR_RESET_ON = 'Von außen geht es nur mit Zwei-Faktor-Anmeldung. Bitte die Werkstatt um einen neuen Link zum Zurücksetzen. Damit richtest du sie ein.';
-const FACTOR_RESET_OFF = 'Von außen geht es nur mit Zwei-Faktor-Anmeldung. Bitte die Werkstatt um einen neuen Link. Dafür muss sie „Zugang zurücksetzen“ einschalten.';
+// Without a second factor nobody gets in from outside: it is set up under "Mein Konto" from the home network, or with a reset link of the workshop
+const FACTOR_HOME = 'Von außen geht es nur mit Zwei-Faktor-Anmeldung. Die richtest du im Heimnetz unter „Mein Konto“ ein. ';
+const FACTOR_RESET_ON = `${FACTOR_HOME}Oder bitte die Werkstatt um einen neuen Link zum Zurücksetzen.`;
+const FACTOR_RESET_OFF = `${FACTOR_HOME}Oder bitte die Werkstatt um einen neuen Link. Dafür muss sie „Zugang zurücksetzen“ einschalten.`;
 const ACCOUNT_LOCKED = 'Dein Konto ist gesperrt. Frag bei der Werkstatt nach.';
 const ACCOUNT_EXPIRED = 'Dein Konto ist abgelaufen. Frag bei der Werkstatt nach.';
 
@@ -55,7 +57,7 @@ const STUBS_HASH = hashPassword(crypto.randomBytes(8).toString('hex'));
 /**
  * Check account and input: password (and the code if needed) must match.
  * @param {Record<string, any>} k account row
- * @param {{ password: unknown, code: unknown }} e
+ * @param {{ code: unknown }} e
  * @param {{ requireTotp: boolean, strictWithoutTotp: boolean, reset?: boolean }} rules reset: the workshop can send a reset link
  * @returns {{ mfa: boolean, totpLast: number|null, hashes: string[]|null }}
  * @throws {RequestError} 401/403
@@ -109,14 +111,25 @@ function accountCreate(db, now, inviteRow, { password, passHash, factor }) {
  *   filesFolder: where the file bytes live (they go with the account, a11a-4)
  * @returns {{ checkInvitation: (token: string, address: string) => { name: string }, redeemInvitation: (a: any) => Promise<any>, signIn: (a: any) => Promise<any>,
  *   checkReset: ReturnType<typeof createResetRedeem>['checkReset'], redeemReset: ReturnType<typeof createResetRedeem>['redeemReset'],
- *   changePassword: (account: any, oldPassword: unknown, newPassword: unknown) => Promise<{ others: number }>, deleteSelf: (account: any, password: unknown) => Promise<void> }}
+ *   factorState: ReturnType<typeof createTwoFactor>['factorState'], factorStart: ReturnType<typeof createTwoFactor>['factorStart'],
+ *   factorConfirm: ReturnType<typeof createTwoFactor>['factorConfirm'], factorOff: ReturnType<typeof createTwoFactor>['factorOff'],
+ *   factorCodes: ReturnType<typeof createTwoFactor>['factorCodes'],
+ *   changePassword: (account: any, oldPassword: unknown, newPassword: unknown, outside?: boolean) => Promise<{ others: number }>,
+ *   deleteSelf: (account: any, password: unknown) => Promise<void> }}
  */
 export function createAccounts({ db, nowSec, sessions, throttle, log = createLog(), filesFolder = null }) {
   /** Password checks run asynchronously and only a few at a time (a11a-1, D14). */
   const gate = createPasswordGate();
-  /** When did an account last change its password (seconds, in memory only)? Throttles the flood of events to the app. */
+  /** When did an account last change its password or second factor (seconds, in memory only)? Throttles the flood of events to the app. */
   /** @type {Map<string, number[]>} */
   const change = new Map();
+  /** Limit of changes per account: throws 429 when used up, otherwise returns the booking of this change. */
+  const spendChange = (/** @type {string} */ key, what = 'die Zwei-Faktor-Anmeldung') => {
+    const now = nowSec();
+    const earlier = (change.get(key) || []).filter((z) => now - z < PASSWORD_CHANGE_WINDOW_SEC);
+    if (earlier.length >= PASSWORD_CHANGE_MAX) throw new RequestError(429, `Du hast ${what} gerade oft geändert. Versuche es in ein paar Minuten noch einmal.`);
+    return () => { change.set(key, [...earlier, now]); };
+  };
   /** Short identifier of an invitation for the throttle (no token in the counters' memory, never in the log). */
   const invitationId = (/** @type {unknown} */ token) => crypto.createHash('sha256').update(String(token).slice(0, TOKEN_MAX)).digest('hex').slice(0, INVITATION_ID_PLACES);
   /** Invitation for the token if it is still valid; otherwise always the same error. */
@@ -143,6 +156,7 @@ export function createAccounts({ db, nowSec, sessions, throttle, log = createLog
 
   return {
     ...createResetRedeem({ db, nowSec, sessions, throttle, log, gate, idOf: invitationId }),
+    ...createTwoFactor({ db, nowSec, sessions, throttle, log, gate, currentFactor: secondFactor, spendChange }),
     /** Name from the invitation (for the greeting). */
     checkInvitation(token, address) {
       return { name: String(invitationThrottled(token, address, 'view').name) };
@@ -189,12 +203,13 @@ export function createAccounts({ db, nowSec, sessions, throttle, log = createLog
       throttle.success(name, address);
       db.prepare('UPDATE accounts SET last_login = ?, totp_last = COALESCE(?, totp_last), recovery_hashes = COALESCE(?, recovery_hashes) WHERE id = ?')
         .run(nowSec(), f.totpLast, f.hashes ? JSON.stringify(f.hashes) : null, k.id);
+      if (f.hashes) accountChanged(db, k, nowSec()); // the used backup code must not count again after a rebuild from the app
       log('login_ok', { address, ext_id: k.ext_id, 'outside': outside ? 1 : 0, 'two_factor': f.mfa ? 1 : 0 });
       return { name: k.name, token: sessions.create(String(k.id), outside, f.mfa) };
     },
 
     /** Change your own password (old password needed); other sessions end, the app learns of it for the capsule. */
-    async changePassword(account, old, fresh) {
+    async changePassword(account, old, fresh, outside = false) {
       const k = db.prepare('SELECT * FROM accounts WHERE id = ?').get(account.kid);
       checkAccountThrottle(throttle, account.kid);
       if (!k || !await gate(`id:${account.kid}`, () => passwordMatchesAsync(typeof old === 'string' ? old : '', String(k.pass_hash)))) {
@@ -202,16 +217,16 @@ export function createAccounts({ db, nowSec, sessions, throttle, log = createLog
         throw new RequestError(401, 'Das bisherige Passwort stimmt nicht.');
       }
       throttle.accountSuccess(String(account.kid));
-      const text = passwordText(fresh);
+      const text = passwordText(fresh), defects = passwordDefects(text, [String(k.name)]);
+      weakFromOutside(outside, k.totp_secret, accessRules(db, outside), defects); // the guest would lock themselves out on the way
       const newHash = await gate(`id:${account.kid}`, () => hashPasswordAsync(text));
       const now = nowSec();
-      const earlier = (change.get(String(k.id)) || []).filter((z) => now - z < PASSWORD_CHANGE_WINDOW_SEC);
-      if (earlier.length >= PASSWORD_CHANGE_MAX) throw new RequestError(429, 'Du hast das Passwort gerade oft geändert. Versuche es in ein paar Minuten noch einmal.');
+      const book = spendChange(String(k.id), 'das Passwort');
       inTransaction(db, () => {
-        db.prepare('UPDATE accounts SET pass_hash = ?, strong_password = ? WHERE id = ?').run(newHash, passwordDefects(text, [String(k.name)]).length ? 0 : 1, k.id);
+        db.prepare('UPDATE accounts SET pass_hash = ?, strong_password = ? WHERE id = ?').run(newHash, defects.length ? 0 : 1, k.id);
         accountChanged(db, k, now);
       });
-      change.set(String(k.id), [...earlier, now]);
+      book();
       const other = sessions.endAll(String(k.id), account.token_hash);
       log('password_changed', { ext_id: k.ext_id, other_sessions: other });
       return { others: other };

@@ -7,10 +7,12 @@
 //                                (?limit=&offset=&q= paged: { items, total, offset, limit })
 //   PUT printplus/profile        { name, sort, plate, nozzle_temp, bed_temp, notes } - remember the print profile per model
 //   GET printplus/stats          per printer and per type
-import { round2, round3, median } from '../util/util.js';
+import { round2, round3, median, today } from '../util/util.js';
+import { withProfit } from './printer-profit.js';
+import { compareFigures } from '../billing/period-compare.js';
 import { pageParams, pageOf, queryMatcher } from '../http/routes-helper.js';
 import { periodOutRequest, periodBarsCondition } from '../util/period.js';
-import { failedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
+import { failedSql, markedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
 import { spoolFacts } from '../inventory/spool-facts.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -69,12 +71,18 @@ function monthRows(db, printerId, period) {
   return rows;
 }
 
+/** How many of a model's prints are still unrated or marked. @param {any[]} prints */
+const outcomeCounts = (prints) => ({ unrated: prints.filter((p) => p.unrated).length, marked: prints.filter((p) => p.mark && !p.unrated).length });
+/** Failed, unrated and marked prints among the rows of a query over prints. */
+const OUTCOME_SUMS_SQL = `COALESCE(SUM(${failedSql('prints')}), 0) AS bad, COALESCE(SUM(${openOutcomeSql('prints')}), 0) AS unrated,
+  COALESCE(SUM(${markedSql('prints')}), 0) AS marked`;
+
 /**
  * Print statistics.
- * @param {object} deps  { db, HttpError, send, readBody, spoolLabel }
+ * @param {Record<string, any>} deps  { db, HttpError, send, readBody, spoolLabel, getSettings }
  * @returns {Record<string, any>} routes and helpers (see the return at the end)
  */
-export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabel }) {
+export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabel, getSettings = () => ({}) }) {
   db.exec(`CREATE TABLE IF NOT EXISTS model_profiles (name TEXT PRIMARY KEY COLLATE NOCASE, sort TEXT, plate TEXT, nozzle_temp TEXT, bed_temp TEXT, notes TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`);
   /**
@@ -84,7 +92,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    * @returns {object} bars, period, open projects, queue, spools in stock
    */
   function overview(printerId, period) {
-    const months = monthRows(db, printerId, period);
+    const months = monthRows(db, printerId, period), compare = compareFigures(db, period, today(), printerId);
     let openProjects = 0, queue = 0, queueHours = 0;
     try { openProjects = db.prepare('SELECT COUNT(*) AS n FROM projects WHERE closed = 0').get().n; } catch { /* older database without projects, then 0 */ }
     try {
@@ -92,7 +100,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
       queue = queueRow.n; queueHours = round2(queueRow.s / SECONDS_PER_HOUR);
     } catch { /* older database without queue, then 0 */ }
     const stock = db.prepare("SELECT COUNT(*) AS n FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").get().n;
-    return { months, total: months.total, period: period, open_projects: openProjects, queue, queue_hours: queueHours, spools: stock };
+    return { months, total: months.total, period, compare, open_projects: openProjects, queue, queue_hours: queueHours, spools: stock };
   }
   /**
    * Prints with a photo from the end of the print, newest first (at most GALLERY_LIMIT).
@@ -100,7 +108,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    */
   function gallery() {
     spoolFacts(db);
-    return db.prepare(`SELECT p.id, p.name, p.date, p.success, p.flawed, ${openOutcomeSql('p')} AS unrated, p.grams, pr.name AS project,
+    return db.prepare(`SELECT p.id, p.name, p.date, p.success, p.flawed, p.mark, ${openOutcomeSql('p')} AS unrated, p.grams, pr.name AS project,
         (SELECT s.material FROM print_items pi JOIN spool_facts s ON s.id = pi.spool_id WHERE pi.print_id = p.id ORDER BY pi.grams DESC LIMIT 1) AS material
       FROM prints p LEFT JOIN projects pr ON pr.id = p.project_id WHERE COALESCE(p.photo, '') <> '' ORDER BY p.date DESC, p.id DESC LIMIT ${GALLERY_LIMIT}`).all();
   }
@@ -118,7 +126,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
       if (!byName.has(key)) byName.set(key, { name: row.name, prints: [], ok: 0 });
       const entry = byName.get(key);
       entry.prints.push(row);
-      if (row.success && !row.unrated) entry.ok++;
+      if (row.success && !row.unrated && !row.mark) entry.ok++;
     }
     return [...byName.values()];
   }
@@ -133,12 +141,12 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
     const good = entry.prints.filter((p) => p.success), seen = good.find((p) => !p.unrated);
     const base = good.length ? good : entry.prints;
     return {
-      name: entry.name, times: entry.prints.length, unrated: entry.prints.filter((p) => p.unrated).length, ok: entry.ok, last: last.date, last_id: last.id,
+      name: entry.name, times: entry.prints.length, ...outcomeCounts(entry.prints), ok: entry.ok, last: last.date, last_id: last.id,
       grams: round2(average(base, (p) => p.grams)), cost: round2(average(base, (p) => p.cost_total)),
       hours: round2(average(base, (p) => p.duration_s) / SECONDS_PER_HOUR),
       last_ok: seen ? { date: seen.date, plate: seen.plate, spools: seen.spools } : null,
       history: entry.prints.slice(0, HISTORY_PER_MODEL).map((p) => ({
-        id: p.id, date: p.date, success: p.success, unrated: p.unrated, grams: p.grams, cost: p.cost_total, spools: p.spools, plate: p.plate,
+        id: p.id, date: p.date, success: p.success, unrated: p.unrated, mark: p.mark, grams: p.grams, cost: p.cost_total, spools: p.spools, plate: p.plate,
       })),
       profile: profiles.get(entry.name.toLowerCase()) || null,
     };
@@ -150,7 +158,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    * @returns {object[] | { items: object[], total: number, offset: number, limit: number }}
    */
   function models(page = null) {
-    const rows = db.prepare(`SELECT p.id, p.name, p.date, p.success, ${openOutcomeSql('p')} AS unrated, p.grams, p.cost_total, p.duration_s, p.plate_id, pl.name AS plate,
+    const rows = db.prepare(`SELECT p.id, p.name, p.date, p.success, p.mark, ${openOutcomeSql('p')} AS unrated, p.grams, p.cost_total, p.duration_s, p.plate_id, pl.name AS plate,
         (SELECT group_concat(DISTINCT COALESCE(pi.label, '')) FROM print_items pi WHERE pi.print_id = p.id) AS spools
       FROM prints p LEFT JOIN plates pl ON pl.id = p.plate_id ORDER BY p.date DESC, p.id DESC`).all();
     const profiles = new Map(db.prepare('SELECT * FROM model_profiles').all().map((p) => [p.name.toLowerCase(), p]));
@@ -193,7 +201,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    */
   function printerStats(printer) {
     const totals = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(cost_total), 0) AS cost, COALESCE(SUM(grams), 0) AS g,
-        COALESCE(SUM(${failedSql('prints')}), 0) AS bad, COALESCE(SUM(${openOutcomeSql('prints')}), 0) AS unrated FROM prints WHERE printer_id = ?`).get(printer.id);
+        ${OUTCOME_SUMS_SQL} FROM prints WHERE printer_id = ?`).get(printer.id);
     const hours30 = db.prepare("SELECT COALESCE(SUM(duration_s), 0) AS s FROM prints WHERE printer_id = ? AND date >= date('now', local_offset(), '-30 days')")
       .get(printer.id).s / SECONDS_PER_HOUR;
     const ratios = db.prepare(`SELECT duration_s, planned_s FROM prints
@@ -203,7 +211,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
     const hours = totals.s / SECONDS_PER_HOUR;
     return { id: printer.id, name: printer.name, active: printer.active, prints: totals.n, hours: round2(hours), kg: round3(totals.g / GRAMS_PER_KG),
       cost_per_h: totals.s ? round2(totals.cost / hours) : null, cost_per_kg: totals.g ? round2(totals.cost / (totals.g / GRAMS_PER_KG)) : null,
-      unrated: totals.unrated, fail_pct: totals.n > totals.unrated ? Math.round((totals.bad / (totals.n - totals.unrated)) * 100) : null,
+      unrated: totals.unrated, fail_pct: totals.n > totals.unrated + totals.marked ? Math.round((totals.bad / (totals.n - totals.unrated - totals.marked)) * 100) : null,
       util_30d_pct: Math.round((hours30 / (UTILIZATION_DAYS * HOURS_PER_DAY)) * 100),
       time_factor: factor ? Math.round(factor * FACTOR_PRECISION) / FACTOR_PRECISION : null, time_n: ratios.length,
       wear_pct: printer.lifetime_hours > 0 ? Math.round((hours / printer.lifetime_hours) * 100) : null };
@@ -223,7 +231,7 @@ export function createPrintStatistics({ db, HttpError, send, readBody, spoolLabe
    */
   function statistics() {
     const printers = db.prepare('SELECT id, name, price, lifetime_hours, active FROM printers ORDER BY id').all();
-    return { printers: printers.map(printerStats), sorts: sortStats() };
+    return { ...withProfit(db, getSettings(), printers.map(printerStats)), sorts: sortStats() };
   }
 
   /**

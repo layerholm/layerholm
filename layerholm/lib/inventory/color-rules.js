@@ -82,6 +82,43 @@ export function colorName(hex) {
   return hueName(hue, lightness);
 }
 
+/** A spool colour that says several colours, by its name. */
+const MULTI_COLOR_RE = /multi|mehrfarb|rainbow|regenbogen|gradient|verlauf|dual|tri.?colou?r|[\x2f+]/i;
+/** A see-through colour, by its name. */
+const CLEAR_COLOR_RE = /transparent|translu|durchsichtig|\bklar\b|\bclear\b/i;
+
+/**
+ * Colour group of a spool for sorting and alarms: the coarse colour, dark shades with their base colour, and „Transparent“, „Mehrfarbig“, „Natur“ by name.
+ * @param {unknown} hex colour value, may be empty
+ * @param {unknown} name colour name
+ * @returns {string} '' = nothing known
+ */
+export function colorGroup(hex, name) {
+  const text = String(name || '');
+  if (MULTI_COLOR_RE.test(text)) return 'Mehrfarbig';
+  if (CLEAR_COLOR_RE.test(text) || /^#?[0-9a-f]{6}00$/i.test(String(hex || ''))) return 'Transparent';
+  if (/\bnatur|\bnatural\b/i.test(text)) return 'Natur';
+  return colorName(String(hex || '')).replace(/^Dunkel(.)/, (_, first) => first.toUpperCase());
+}
+
+/** Order of the colour gradient: the rainbow, then white to black, clear, several colours. Also the colours an alarm can name. */
+export const COLOR_FLOW = ['Rot', 'Orange', 'Braun', 'Gelb', 'Grün', 'Türkis', 'Blau', 'Lila', 'Pink', 'Weiß', 'Natur', 'Grau', 'Schwarz', 'Transparent',
+  'Mehrfarbig'];
+
+/**
+ * Sort key along the colour gradient: group first, inside a group from light to dark. Unknown colours come last.
+ * @param {unknown} hex colour value, may be empty
+ * @param {unknown} name colour name
+ * @returns {number}
+ */
+export function colorFlowRank(hex, name) {
+  const place = COLOR_FLOW.indexOf(colorGroup(hex, name));
+  const channels = colorRgb(hex);
+  const LUMA = [0.299, 0.587, 0.114], WHITEST = 255, GROUP_STEP = 1000;
+  const light = channels ? LUMA.reduce((sum, share, i) => sum + share * channels[i], 0) : 0;
+  return (place < 0 ? COLOR_FLOW.length : place) * GROUP_STEP + Math.round(WHITEST - light);
+}
+
 /**
  * Name of a colour as the stock calls it: the name of the spool that looks (almost) the same, otherwise the coarse one.
  * @param {string} hex color value
@@ -113,6 +150,7 @@ export function stockColorNames(db) {
 /** Source text for the browser: thresholds and the same functions as above. @returns {string} */
 export function colorRulesScript() {
   const thresholds = { COLOR_SAME_DISTANCE, COLOR_SAME_SPOOL_GAP, COLOR_PRINT_FITS_DISTANCE, COLOR_SIMILAR_DISTANCE };
-  return Object.entries(thresholds).map(([name, value]) => `const ${name} = ${value};\n`).join('')
-    + `${colorRgb}\n${colorDistancePerceived}\n${colorDistanceHex}\n${hueName}\n${colorName}\n${colorNameLike}\n`;
+  const fixed = `const MULTI_COLOR_RE = ${MULTI_COLOR_RE};\nconst CLEAR_COLOR_RE = ${CLEAR_COLOR_RE};\nconst COLOR_FLOW = ${JSON.stringify(COLOR_FLOW)};\n`;
+  return Object.entries(thresholds).map(([name, value]) => `const ${name} = ${value};\n`).join('') + fixed
+    + `${colorRgb}\n${colorDistancePerceived}\n${colorDistanceHex}\n${hueName}\n${colorName}\n${colorNameLike}\n${colorGroup}\n${colorFlowRank}\n`;
 }

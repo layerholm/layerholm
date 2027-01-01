@@ -3,7 +3,7 @@
 // Guest page, upload a model (3MF or STL) for a wish (M4): selection in the step "Notiz und Zusammenfassung", progress bar, file status
 // (received and being checked / checked / rejected with reason), removal. The card only appears if the gateway allows files (options.dateien.an).
 // New wish: the file is uploaded loose (POST /api/files) and attached to the wish with datei_id on submit; existing wish: attached right away
-// (POST /api/wishes/<no>/datei). Needs guest.js (guestEl, guestSend) and guest-new.js (guestE, guestOpt, guestDraftSave). All texts via textContent.
+// (POST /api/wishes/<no>/file). Needs guest.js (guestEl, guestSend) and guest-new.js (guestE, guestOpt, guestDraftSave). All texts via textContent.
 const GUEST_FILE_KB = 1024;
 const GUEST_FILE_MB = GUEST_FILE_KB * GUEST_FILE_KB;
 const GUEST_FILE_REMOVE_TEXT = 'Datei entfernt.';

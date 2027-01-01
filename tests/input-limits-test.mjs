@@ -86,8 +86,8 @@ await admin('POST', 'auth/setup', { name: 'chef', password: PASSWORD });
     const row = [(await call('POST', 'prints', forward)).status, (await call('POST', 'prints', backwards)).status];
     ok(row.join() === '201,409', `andere Reihenfolge der Felder umgeht die Sperre nicht (${row})`);
     const offline = { name: 'Offline', date: '2026-12-02', items: [{ spool_id: r2.id, grams: 2 }] };
-    const to = [(await call('POST', 'prints?vorgemerkt=2026-12-02T08:00:00.001Z', offline)).status,
-      (await call('POST', 'prints?vorgemerkt=2026-12-02T08:00:05.002Z', offline)).status];
+    const to = [(await call('POST', 'prints?queued_at=2026-12-02T08:00:00.001Z', offline)).status,
+      (await call('POST', 'prints?queued_at=2026-12-02T08:00:05.002Z', offline)).status];
     ok(to.join() === '201,201', `zwei gleiche offline vorgemerkte Drucke werden beide gebucht (${to})`);
   } catch (e) {
     ok(false, `Abbruch: ${e.stack}`);

@@ -23,10 +23,10 @@ const FIRST_VERSION = `accessory_stock ai_alias ai_jobs alert_state ams_units ap
   sessions settings shop_groups shop_links shop_shipping shopping sort_codes sort_tags sorts spool_tare spool_tare_size spools trash usage_log users
   webhooks wish_messages wishes`;
 /** Later tables that stay as they are today: the guest portal, issued numbers, the test mode (follows the invoices), links of deleted wishes, and
- *  own kinds (a backup without them has nothing that points to one). */
+ *  own kinds (a backup without them has nothing that points to one). Passkeys are access data: kept here, dropped on a move (below). */
 const LATER_STAYS = `gateway_block_pending gateway_delete_pending gateway_delete_times gateway_deleted gateway_deletion gateway_deletion_log gateway_files
   gateway_guests gateway_inquiry_open gateway_reset_links gateway_wish_ref invoice_numbers_issued own_kinds power_price_log product_parts
-  product_variants products test_project_state wish_traces`;
+  product_variants products test_project_state wish_traces passkeys auth_assistant_clients auth_assistant_grants auth_assistant_spent`;
 /** The words of a list. */
 const words = (text) => text.split(/\s+/).filter(Boolean);
 
@@ -99,6 +99,16 @@ test('a move: marks of the package for invoices and payments are dropped, its ot
   const file = backupOf(live, "INSERT INTO demo_rows VALUES ('invoices', 1), ('payments', 1), ('projects', 2)");
   restore(live, file, true);
   assert.deepEqual(live.prepare('SELECT tbl, rid FROM demo_rows').all().map((r) => `${r.tbl}:${r.rid}`), ['projects:2']);
+});
+
+test('a move drops the passkeys of this installation: the accounts of the package may sit on the same numbers', () => {
+  const live = liveDb();
+  live.exec('CREATE TABLE passkeys (id INTEGER PRIMARY KEY, user_id INTEGER); INSERT INTO passkeys (user_id) VALUES (1)');
+  const file = backupOf(live, 'DROP TABLE passkeys');
+  restore(live, file);
+  assert.equal(count(live, 'passkeys'), 1, 'same installation: it stays');
+  restore(live, file, true);
+  assert.equal(count(live, 'passkeys'), 0);
 });
 
 test('a backup without the stock of finished products: bookings and assignments go, the products stay', () => {

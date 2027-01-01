@@ -91,6 +91,32 @@ export function pageHelpers(edge, base) {
 }
 
 /**
+ * What a user does, followed by waiting until the page is quiet: run page code, click, type into a field (input and change).
+ * @param {() => ReturnType<typeof pageHelpers>} page asked late: tests set their page inside edgeSession
+ */
+export function userActions(page) {
+  /** Run code in the page. @param {string} code @returns {Promise<any>} */
+  const run = async (code) => {
+    const value = await page().inPage(code);
+    await page().settled();
+    return value;
+  };
+  /** Click the first element of a selector. @param {string} selector @returns {Promise<any>} */
+  const click = (selector) => run(`document.querySelector('${selector}').click()`);
+  /** Type into a field like a user. @param {string} selector @param {string} value @returns {Promise<any>} */
+  const type = (selector, value) => run(`(() => { const e = document.querySelector('${selector}'); e.value = ${JSON.stringify(value)};
+    for (const kind of ['input', 'change']) e.dispatchEvent(new Event(kind, { bubbles: true })); })()`);
+  return { run, click, type };
+}
+
+/** Run the parts of a test one after another; a part that throws is a failed check and the next one still runs. @param {Array<() => Promise<any>>} parts */
+export async function runParts(parts) {
+  for (const part of parts) {
+    try { await part(); } catch (e) { ok(false, `${part.name}: ${e.message}`); }
+  }
+}
+
+/**
  * End the test script with "skipped" when there is no Edge on this machine (call before starting a server).
  * @returns {void}
  */
@@ -134,6 +160,9 @@ export async function ownerServer(opts) {
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });
   return { S, call };
 }
+/** Run in the page before opening "Ausgaben & Verbrauch": every folded part of it is open, so its content is visible. */
+export const OPEN_ANALYSIS = "sessionStorage.setItem('foldKept', JSON.stringify(['prints','usage','reach','spend','printers','bought','warranty']"
+  + ".map((f) => 'analysis-' + f)))";
 /** Give the page a screen of this size, a narrow one as a phone. @param {EdgeConnection} edge @param {number} width @param {number} height */
 export const screenSize = (edge, width, height) => edge.dispatch('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 });
 /** Answer every question with "no" and remember it. @param {any} page @returns {Promise<() => Promise<string>>} reads the first question */

@@ -86,7 +86,7 @@ test('low 3: the hint of an order without a price stands under its name', () => 
 test('a goods receipt line without a price shows no sum of 0,00 €', () => {
   let total = 0;
   const text = run(`${cut(source('goods-receipt.js'), 'function goodsReceiptLineSumText')}goodsReceiptLineSumText`,
-    { goodsReceiptLineQty: () => 1, goodsReceiptLineTotal: () => total, fmtEur: (n) => `${n} €` });
+    { goodsReceiptLineQty: () => 1, goodsReceiptLineTotal: () => total, vatPaid: (n) => n, fmtEur: (n) => `${n} €` });
   assert.equal(text({}), '');
   total = 4;
   assert.equal(text({}), '1 Stück = 4 €');

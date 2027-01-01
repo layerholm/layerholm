@@ -22,6 +22,8 @@ body:
         - PrusaLink (MK4, XL, MINI, CORE One)
         - Creality K1 / K2 ohne Root
         - Raise3D Pro2 / Pro2 Plus (lokal, nur lesen)
+        - Elegoo Centauri Carbon (Beta)
+        - Flashforge 5M / AD5X (Beta)
         - Etikettendrucker
         - Anderes
     validations:

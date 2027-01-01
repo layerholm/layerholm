@@ -585,3 +585,13 @@ test('/sync/state mit expected_rev: ein Stand der App überschreibt keine neuere
   error(() => sync.state({ ref, parts_total: 3, expected_rev: -1 }), 400);
   error(() => sync.state({ ref, parts_total: 3, expected_rev: 'x' }), 400);
 });
+
+test('/sync/state: an impossible date in the edition is a 400, not a crash (counter-check: a real date is stored)', () => {
+  const { db, w, sync } = layout();
+  const { ref } = w.createWish(account(db, 'Anna', 101), { title: 'Vase', quantity: 1 });
+  /** State call with a desired date. */
+  const send = (day) => sync.state({ ref, edition: { title: 'Vase', link: null, material: null, quantity: 1, wanted_by: day } });
+  for (const day of ['2026-13-01', '2026-02-30', '2026-00-10', '2026-01-99', 'soon']) assert.match(error(() => send(day), 400), /wanted_by/);
+  send('2028-02-29');
+  assert.equal(db.prepare('SELECT wish_until FROM wishes WHERE ref = ?').get(ref).wish_until, '2028-02-29');
+});

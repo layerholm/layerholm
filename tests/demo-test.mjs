@@ -61,6 +61,9 @@ try {
     const tasks = (await call('GET', 'maintenance')).body.find((x) => x.printer.id === pid).tasks.map((t) => t.title);
     ok(tasks.length > 3 && !tasks.some((t) => /AMS|PTFE|Kammerfilter/.test(t)), `${who}: keine Bambu-Aufgaben (${tasks.join(', ')})`);
   }
+  const sampleSpools = (await call('GET', 'spools')).body.filter((s) => s.notes === 'Beispiel');
+  const early = sampleSpools.filter((s) => s.opened_at && s.opened_at < s.purchase_date);
+  ok(sampleSpools.some((s) => s.opened_at) && !early.length, `keine Beispielrolle vor dem Kauf angebrochen: ${JSON.stringify(early.map((s) => [s.purchase_date, s.opened_at]))}`);
   const wishes = (await call('GET', 'wishes')).body;
   ok(Array.isArray(wishes) ? wishes.length === 3 : JSON.stringify(wishes).includes('Handyhalter'), 'drei Druckwünsche');
   const demoPrints = (await call('GET', 'prints')).body.filter((p) => /\(Beispiel\)/.test(p.name));
@@ -77,8 +80,10 @@ try {
   ok(rowsAfter === st.rows - 1, `Zähler folgt dem Bestand: ${st.rows} → ${rowsAfter}`);
   // while trying out, issue an invoice for a sample project + own print with a sample spool
   const pj = (await call('GET', 'projects')).body.find((p) => /Vereinsschilder/.test(p.name));
-  const inv = await call('POST', `invoices/project/${pj.id}`, {});
-  ok(inv.status < 300 && /-001$/.test(inv.body.no), `Rechnung zum Beispielprojekt: ${inv.body.no || JSON.stringify(inv.body)}`);
+  const seeded = (await call('GET', `invoices/project/${pj.id}`)).body;
+  const invoices = (await call('GET', `invoices/ledger`)).body.list;
+  const inv = { body: invoices.find((i) => i.project_id === pj.id) || seeded };
+  ok(invoices.length === 3 && invoices.every((i) => /^BEISPIEL-\d{4}-\d{3}$/.test(i.no)), `drei Beispielrechnungen im eigenen Nummernbereich: ${invoices.map((i) => i.no)}`);
   const dsp = (await call('GET', 'spools')).body.find((s) => s.notes === 'Beispiel');
   const myPrint = (await call('POST', 'prints', { name: 'Mein Druck', date: localDay(), duration_s: 600, items: [{ spool_id: dsp.id, grams: 5 }, { spool_id: own.id, grams: 7 }] })).body;
   // own change to a setting that the sample data set → stays
@@ -113,13 +118,16 @@ try {
   const p2 = (await call('POST', 'projects', { name: 'Echt' })).body;
   await call('PUT', `projects/${p2.id}`, { name: 'Echt', customer_id: c.id, price_agreed: 10 });
   const inv2 = (await call('POST', `invoices/project/${p2.id}`, {})).body;
-  ok(/-002$/.test(inv2.no), `Nummer der entfernten Beispiel-Rechnung bleibt gesperrt (${inv.body.no} → ${inv2.no})`);
+  ok(/^\d{4}-001$/.test(inv2.no), `erste echte Rechnung bekommt die 001 (${inv.body.no} → ${inv2.no})`);
   // Reset everything
   ok((await call('POST', 'demo/reset', { password: 'wrong', confirm: 'ZURÜCKSETZEN' })).status === 403, 'falsches Passwort abgelehnt');
   ok((await call('POST', 'demo/reset', { password: pw })).status === 400, 'ohne Bestätigungswort abgelehnt');
   ok((await call('POST', 'demo/reset', { password: pw, confirm: 'ZURÜCKSETZEN' }, 'w')).status === 403, 'Werkstatt darf nicht zurücksetzen');
   const r409 = await call('POST', 'demo/reset', { password: pw, confirm: 'zurücksetzen' });
   ok(r409.status === 409 && /Rechnung/.test(r409.body.error), 'mit eigener Rechnung nur mit Haken');
+  // the dialogs say: API keys are gone after a reset, and restoring the backup does not bring them back
+  await call('PUT', 'settings', { ui: { features: { api_keys: true } } });
+  ok((await call('POST', 'interface/keys', { name: 'Skript' })).status === 201, 'API-Schlüssel angelegt');
   const rs = await call('POST', 'demo/reset', { password: pw, confirm: 'zurücksetzen', delete_invoices: true });
   ok(rs.status === 200 && /^before-/.test(rs.body.backup), `zurückgesetzt, Sicherung vorher: ${rs.body.backup}`);
   ok((await call('GET', 'spools')).body.length === 0 && (await call('GET', 'prints')).body.length === 0 && (await call('GET', 'customers')).body.length === 0, 'alle Daten weg');
@@ -129,6 +137,14 @@ try {
   ok(set3.biz_owner === 'Ich selbst', 'Einstellungen bleiben (Standard)');
   const bk = (await call('GET', 'backups/pre')).body;
   ok(JSON.stringify(bk).includes(rs.body.backup), `Sicherung vorher steht in der Liste ${JSON.stringify(bk).slice(0, 300)}`);
+  /** The API keys as the admin sees them. */
+  const keys = async () => { await call('PUT', 'settings', { ui: { features: { api_keys: true } } }); return (await call('GET', 'interface/keys')).body; };
+  ok(!JSON.stringify(await keys()).includes('Skript'), 'Zurücksetzen löscht API-Schlüssel');
+  const back = await call('POST', `backups/${encodeURIComponent(rs.body.backup)}/restore`, {});
+  ok(back.status === 200, `Stand vorher zurückgespielt: ${JSON.stringify(back.body).slice(0, 200)}`);
+  await call('POST', 'auth/login', { name: 'chef', password: pw });
+  ok(!JSON.stringify(await keys()).includes('Skript'), 'auch nach dem Zurückspielen fehlt der API-Schlüssel');
+  await call('POST', 'demo/reset', { password: pw, confirm: 'zurücksetzen', delete_invoices: true });
   console.log('   Dateien:', fs.readdirSync(path.join(S.data, 'backups')).join(', '));
   const c2 = (await call('POST', 'customers', { name: 'Neu' })).body;
   // Number ranges continue (audit run 7, F7-2): no number twice, the delete list does not hit a new customer

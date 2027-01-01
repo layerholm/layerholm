@@ -1,10 +1,12 @@
 'use strict';
 /* Layerholm – the list „Wartet auf dich“ (function "waiting_list", server: lib/core/waiting.js): page #waiting, rows also in the
    tile on the dashboard (glance.js), number on the menu entry, and the highlight on the page an entry leads to.
-   The server computes the list from the real state; nothing is ticked off here. */
+   The server computes the list from the real state; only a cleared plate is ticked off here. */
 // Prefix: waiting – global names in this file are called waiting… or WAITING_… (tools/global-names.mjs checks this)
 
-/** @typedef {{ key: string, text: string, link: string, source?: string, since: string|null, pressing: boolean, snooze: boolean }} WaitingItem */
+/** @typedef {{ url: string, before: string|null }} WaitingDone  a button on the entry (desiccant.js) */
+/** @typedef {{ key: string, text: string, link: string, source?: string, since: string|null, pressing: boolean, snooze: boolean,
+ *   done?: WaitingDone, clear?: number, stop?: string }} WaitingItem */
 /** @typedef {{ items: WaitingItem[], count: number, failed: string[], snoozed: number }} WaitingData */
 
 const WAITING_RELOAD_MS = 30000, WAITING_FIND_MS = 100, WAITING_FIND_TRIES = 20;
@@ -43,9 +45,9 @@ const WAITING_KINDS = [
   { kind: 'printer', icon: 'printer', title: 'Drucker und Drucke', sources: ['printers', 'hotends', 'slots', 'jobs', 'ratings', 'reprint'] },
   { kind: 'wish', icon: 'wishes', title: 'Wünsche', sources: ['wishes'] },
   { kind: 'date', icon: 'calendar', title: 'Termine', sources: ['overdue', 'pickup'] },
-  { kind: 'care', icon: 'maintenance', title: 'Wartung', sources: ['maintenance', 'defects'] },
-  { kind: 'stock', icon: 'stock', title: 'Material', sources: ['reorders', 'lent', 'humidity'] },
-  { kind: 'office', icon: 'invoices', title: 'Rechnungen und Sicherung', sources: ['dunning', 'backup'] },
+  { kind: 'care', icon: 'maintenance', title: 'Wartung', sources: ['maintenance', 'defects', 'desiccant', 'desiccant_units'] },
+  { kind: 'stock', icon: 'stock', title: 'Material', sources: ['reorders', 'heavier', 'lent', 'humidity'] },
+  { kind: 'office', icon: 'invoices', title: 'Angebote, Rechnungen, Sicherung', sources: ['offers', 'dunning', 'backup'] },
 ];
 /** The kind of an entry; a source without one counts as printer matter. @param {{ source?: string }} item */
 const waitingKind = (item) => WAITING_KINDS.find((k) => k.sources.includes(item.source || '')) || WAITING_KINDS[0];
@@ -69,6 +71,10 @@ function waitingSheetHtml(items) {
     + WAITING_KINDS.map((k) => waitingSectionHtml(k.kind, k.icon, k.title, rest.filter((i) => waitingKind(i) === k))).join('');
 }
 
+/** „Später erinnern“: a clock on a narrow screen, the words on a wide one (style.css). @param {string} key @returns {string} HTML */
+const waitingLaterHtml = (key) => `<button type="button" class="btn sm wait-later" data-wsnooze="${esc(key)}" aria-label="Später erinnern"
+  title="Später erinnern">${iconHtml('clock')}<span>Später erinnern</span></button>`;
+
 /**
  * One entry: the sentence leads to the place, the button puts it off.
  * @param {WaitingItem} item
@@ -80,8 +86,10 @@ function waitingRowHtml(item) {
   return `<div class="item waiting-row kind-${kind.kind}"><a class="grow tap-row waiting-link" href="${esc(item.link)}">
     <span class="waiting-sign" title="${kind.title}" aria-hidden="true">${iconHtml(kind.icon)}</span><span class="grow">${
     item.pressing ? '<span class="pill defective">Dringend</span> ' : ''}${esc(item.text)}${since ? `<div class="line2 small muted">${since}</div>` : ''}</span>
-    <span class="chev-r" aria-hidden="true">›</span></a>${item.snooze
-    ? `<button type="button" class="btn sm" data-wsnooze="${esc(item.key)}">Später erinnern</button>` : ''}</div>`;
+    <span class="chev-r" aria-hidden="true">›</span></a>${item.done ? `<button type="button" class="btn sm" data-wdone="${esc(item.done.url)}" data-before="${
+      esc(item.done.before || '')}">Gewechselt</button>` : ''}${item.clear ? `<button type="button" class="btn sm" data-wclear="${esc(item.key)}">Erledigt</button>` : ''}${
+    item.stop ? `<button type="button" class="btn sm" data-wstop="${esc(item.stop)}">Nicht mehr bestellen</button>` : ''}${
+    item.snooze ? waitingLaterHtml(item.key) : ''}</div>`;
 }
 
 /**
@@ -99,20 +107,31 @@ function waitingPageHtml(d) {
   return failed + list + away;
 }
 
+/** „Nicht mehr bestellen“, with a way back. @param {string} key @param {() => any} again redraw @returns {Promise<void>} */
+async function waitingStop(key, again) {
+  /** Store it, then redraw. @param {boolean} stopped */
+  const store = async (stopped) => { await api('POST', 'order/stopped', { key, stopped }); await again(); void waitingUpdateBadge(); };
+  try { await store(true); } catch (e) { fail(e); return; }
+  actionToast('Layerholm schlägt die Sorte nicht mehr vor', 'Rückgängig', () => store(false));
+}
+
 /**
  * Wire the buttons „Später erinnern“ and „Jetzt zeigen“.
  * @param {() => any} again redraw
  * @returns {void}
  */
 function waitingWire(again) {
-  /** Send a change and redraw. @param {'POST'|'DELETE'} method @param {object} [body] */
-  const send = async (method, body) => {
-    try { await api(method, 'waiting/snooze', body); } catch (e) { fail(e); }
+  /** Send a change and redraw. @param {'POST'|'DELETE'} method @param {object} [body] @param {string} [path] */
+  const send = async (method, body, path = 'waiting/snooze') => {
+    try { await api(method, path, body); } catch (e) { fail(e); }
     await again();
     void waitingUpdateBadge();
   };
   $$('[data-wsnooze]', view).forEach((b) => b.addEventListener('click', lockedClick(() => send('POST', { key: b.dataset.wsnooze }))));
+  $$('[data-wclear]', view).forEach((b) => b.addEventListener('click', lockedClick(() => send('POST', { key: b.dataset.wclear }, 'waiting/cleared'))));
+  $$('[data-wstop]', view).forEach((b) => b.addEventListener('click', lockedClick(() => waitingStop(b.dataset.wstop || '', again))));
   $('#waiting-all', view)?.addEventListener('click', lockedClick(() => send('DELETE')));
+  $$('[data-wdone]', view).forEach((b) => b.addEventListener('click', lockedClick(() => desiccantChanged(b, again).catch(fail))));
 }
 
 /** Show the number on the tab of the bar, the menu entry on the left and the tile under "Mehr". @param {number} count @returns {void} */

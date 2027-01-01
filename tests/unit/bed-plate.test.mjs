@@ -60,7 +60,7 @@ function world(plates, features = {}) {
   });
   const core = { QUEUE_DIR: dir, queueShown: String, getRow: Object.bind(null, { id: 1, file: 'a.gcode.3mf', plate: 1 }),
     /** Is the function on? @param {string} k */
-    functionAn: (k) => features[k] !== false, db: { prepare } };
+    featOn: (k) => features[k] !== false, db: { prepare } };
   return { asked, core };
 }
 

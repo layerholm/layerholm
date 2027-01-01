@@ -1,7 +1,6 @@
 // Names of the copies "state before" in the backup folder (before-<time>.db, before-update-<version>.db, before-rollback-<time>.db), of the marker
-// file in a package and of the header with the package password. Until NAMES_VERSION 16 the copies began with the German prefixes, the marker was
-// 'layerholm-umzug.json' and the header 'X-Paket-Passwort'. Old copies, old packages and old scripts stay readable for good (data: lib/core/legacy/package-files.json).
-// The way back (lib/db/names-rollback.js) renames the copies back, because a previous version looks for the German prefixes only.
+// file in a package and of the header with the package password. Copies with the German prefixes of before the beta stay listed and are rotated
+// (data: lib/core/legacy/package-files.json); a package with the old marker file is refused (lib/core/package-info.js).
 import fs from 'node:fs';
 import { PHOTOS_UNKNOWN } from '../backup/photo-source.js';
 
@@ -13,8 +12,6 @@ export const BEFORE_PREFIX_OLD = /** @type {string} */ (PREFIXES.at(-1)?.[0]);
 export const BEFORE_PREFIX = /** @type {string} */ (PREFIXES.at(-1)?.[1]);
 /** Prefix of the copy made before an update */
 export const UPDATE_PREFIX = /** @type {string} */ (DATA.beforePrefixes[`${BEFORE_PREFIX_OLD}update-`]);
-/** Prefix of the copy made by the way back */
-export const ROLLBACK_PREFIX = /** @type {string} */ (Object.values(DATA.beforePrefixes).find((p) => /rollback/.test(String(p))));
 /** Regular expression source for the start of a copy name: any of the new or old prefixes */
 export const BEFORE_ANY = `(?:${PREFIXES.flatMap(([old, now]) => [now, old]).map((p) => p.replace(/[-]/g, '\\-')).join('|')})`;
 /** Regular expression source for the start of a nightly backup name: the current one or one of earlier versions */
@@ -28,10 +25,14 @@ export const INFO_NAMES = /** @type {string[]} */ (Object.values(DATA.packageMar
  * Until NAMES_VERSION 16 they were called .namen and .offen. The app writes the new ones and reads both; the way back renames them back.
  */
 export const MARK_SUFFIX = /** @type {{ names: { old: string, new: string }, open: { old: string, new: string } }} */ (DATA.markerSuffixes);
-/** Field of the marker file with the kind of the package before NAMES_VERSION 8 (`art`), and the word of a media package in it (`medien`) */
-export const OLD_KIND_FIELD = /** @type {{ old: string, mediaKind: string }} */ (DATA.kindField);
-/** Kinds of a package before NAMES_VERSION 8, old → new */
-const OLD_KINDS = /** @type {Record<string, string>} */ (DATA.oldKinds);
+/** Marker file of a package from before the beta */
+export const OLD_PACKAGE_MARK = /** @type {string} */ (Object.keys(DATA.packageMarkers)[0]);
+/**
+ * Is this the marker of a media package from before the beta (it names its kind in an old field)? Such a package has no database that could be checked.
+ * @param {Record<string, any>|null|undefined} info content of the marker file
+ * @returns {boolean}
+ */
+export const isOldMediaMark = (info) => DATA.oldMediaMark.kinds.includes(info?.[DATA.oldMediaMark.field]);
 /** Headers with the package password: the current one first, then the old ones that are still read */
 export const PASSWORD_HEADERS = /** @type {string[]} */ (Object.values(DATA.headers).concat(Object.keys(DATA.headers)));
 
@@ -80,7 +81,7 @@ const WITHOUT_PHOTOS = ['database', 'night'];
 /** Never taken over from a package: a restore keeps the trash and the change log of this installation (lib/db/trash.js) */
 export const NOT_TAKEN = 'Papierkorb und Änderungsprotokoll übernimmt Layerholm aus dem Paket nicht.';
 /**
- * Note about a restored package: old kind words count like the new ones; a move package without any file held the database only
+ * Note about a restored package: a move package without any file held the database only
  * (the mark `only` came later), so every missing file counts.
  * @param {string} kind `only` or kind of the marker file
  * @param {number} files number of files in the package
@@ -88,8 +89,7 @@ export const NOT_TAKEN = 'Papierkorb und Änderungsprotokoll übernimmt Layerhol
  * @returns {string}
  */
 export function packNote(kind, files, photos) {
-  const now = OLD_KINDS[kind] || kind;
-  return packageNote(now === 'migration' && !files ? 'database' : now, photos);
+  return packageNote(kind === 'migration' && !files ? 'database' : kind, photos);
 }
 /**
  * Sentences about what a restored package did not contain; '' for unknown kinds.

@@ -1,10 +1,11 @@
 // Spool import: CSV (Excel "CSV UTF-8" or Layerholm export), Excel file (.xlsx) or directly from a Spoolman server.
 // Flow: file/address → preview with detected columns → accept. The last import can be undone
 // as long as nothing has happened to the spools yet.
+import { vatFromCells } from '../inventory/vat-price.js';
 import { sortTemps } from './sort-temps.js';
 import { isUtf8 } from 'node:buffer';
-import { readZipEntries } from './zip3mf.js';
-import { DEFAULT_SPOOL_G, parseAmount, germanDecimal, isPlausibleDate, isRealDate, countsAsOpened, categoryNow } from './util.js';
+import { readZipEntries, zipUnpackedSize } from './zip3mf.js';
+import { DEFAULT_SPOOL_G, parseAmount, germanDecimal, isPlausibleDate, isRealDate, countsAsOpened, categoryNow, round2, localDay } from './util.js';
 import { MS_PER_DAY, MS_PER_SECOND } from './time-units.js';
 import { TEXT_SHORT_MAX, TEXT_LONG_MAX } from '../http/text-limits.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -13,6 +14,8 @@ const HEADER_ROWS = 1;              // line number in the file = index + 1 (head
 const FIRST_DATA_LINE = HEADER_ROWS + 1;
 const LETTERS = 26;                 // column letters A–Z in Excel cell references
 const CHAR_CODE_BEFORE_A = 64;      // 'A'.charCodeAt(0) - 1: A = 1
+/** Limits of an Excel file: its last column is XFD; more unpacked text or cells than this is no list of spools */
+const MAX_COLUMNS = 16384, MAX_SHEET_BYTES = 100 * 1024 * 1024, MAX_CELLS = 2_000_000;
 const MAX_CODE_POINT = 0x10ffff;    // last Unicode character
 const HEX_RADIX = 16;
 const MAX_KG_GUESS = 20;            // "3" as a spool weight means kg – up to this value
@@ -28,6 +31,7 @@ const DEFAULT_LIFETIME_H = 5000;    // service life of a printer if the file giv
 const DEFAULT_POWER_W = 150;        // power consumption of a printer if the file gives none
 const CENTS = 100;                 // cents per euro (rounding the price per kg to a spool price)
 const JSON_SNIFF_CHARS = 16;        // this many characters at the start show whether a file is JSON
+const MORE_COLORS_MAX = 2;          // further color codes beside the first one
 const MAX_TEMP_C = 400;            // higher temperatures in a file count as an error
 const SHORT_NAME_CHARS = 4;         // column names this short must match exactly, longer ones only at the start (a "material type" header → material)
 // Maximum lengths of the text fields: the same as in the app, so that the own export comes back whole
@@ -39,6 +43,7 @@ const COLS = {
   material: ['material', 'typ', 'type', 'filamentmaterial', 'sorte'],
   color: ['farbe', 'color', 'colour', 'farbname', 'filamentname', 'name'],
   color_hex: ['farbcode', 'hex', 'colorhex', 'filamentcolorhex', 'farbehex'],
+  more_colors: ['weiterefarben', 'morecolors', 'multicolorhexes', 'filamentmulticolorhexes'],
   weight_g: ['rollengewicht', 'rollengewichtg', 'gewicht', 'gewichtg', 'initialweight', 'filamentweight', 'nettogewicht', 'weight', 'groesse', 'größe'],
   remaining_g: ['restgewicht', 'restgewichtg', 'rest', 'restg', 'remainingweight', 'remaining', 'verbleibend'],
   price: ['preis', 'preis€', 'preiseur', 'price', 'kosten', 'filamentprice'],
@@ -47,18 +52,21 @@ const COLS = {
   opened_at: [], emptied_at: [], dried_at: [],
   shop: ['shop', 'händler', 'haendler', 'gekauftbei', 'store'],
   location: ['lagerort', 'ort', 'location', 'regal', 'fach', 'platz'],
+  // after location: a file with only a column "Fach" means the storage place by it, as before
+  bin: ['fach'], refill: ['refill'],
   status: ['status', 'zustand', 'archived'],
   notes: ['notiz', 'notizen', 'bemerkung', 'kommentar', 'comment', 'notes'],
   qty: ['anzahl', 'menge', 'stück', 'stueck', 'qty', 'quantity', 'count'],
   nozzle_temp: ['düse', 'duese', 'düsec', 'duesec', 'düsentemperatur', 'düsentemperatur', 'nozzletemp', 'filamentsettingsextrudertemp', 'settingsextrudertemp'],
   bed_temp: ['bett', 'bettc', 'betttemperatur', 'bedtemp', 'filamentsettingsbedtemp', 'settingsbedtemp'],
   own_kind: ['eigeneart', 'ownkind'],
-  is_sample: ['probe', 'sample'],
+  is_sample: ['probe', 'sample'], vat_mode: ['mwstart'], vat_pct: ['mwst', 'mwstsatz'], price_net: ['netto', 'netto€'],
 };
-const COL_LABELS = { manufacturer: 'Hersteller', material: 'Material', color: 'Farbe', color_hex: 'Farbcode', weight_g: 'Rollengewicht g', remaining_g: 'Restgewicht g',
+const COL_LABELS = { manufacturer: 'Hersteller', material: 'Material', color: 'Farbe', color_hex: 'Farbcode', more_colors: 'Weitere Farben',
+  weight_g: 'Rollengewicht g', remaining_g: 'Restgewicht g',
   price: 'Preis €', list_price: 'Listenpreis €', purchase_date: 'Kaufdatum', opened_at: 'Angebrochen', emptied_at: 'Verbraucht',
-  dried_at: 'Getrocknet', shop: 'Shop', location: 'Lagerort', status: 'Status', notes: 'Notiz', qty: 'Anzahl',
-  nozzle_temp: 'Düse °C', bed_temp: 'Bett °C', own_kind: 'Eigene Art', is_sample: 'Probe' };
+  dried_at: 'Getrocknet', shop: 'Shop', location: 'Lagerort', bin: 'Fach', refill: 'Refill', status: 'Status', notes: 'Notiz', qty: 'Anzahl',
+  nozzle_temp: 'Düse °C', bed_temp: 'Bett °C', own_kind: 'Eigene Art', is_sample: 'Probe', vat_mode: 'MwSt.-Art', vat_pct: 'MwSt. %', price_net: 'Netto €' };
 /** Header for comparison: lowercase, without spaces and special characters. @param {unknown} s @returns {string} */
 const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9äöüß€]/g, '');
 
@@ -74,10 +82,10 @@ function csvSeparator(text) {
 /** Remove empty rows (only spaces). @param {TableRows} rows @returns {TableRows} */
 const withoutEmptyRows = (rows) => rows.filter((r) => r.some((x) => String(x).trim()));
 
-/** Read CSV (quotation marks, "" as a character, CRLF/LF/CR); a BOM at the start is removed. @param {string} text @returns {TableRows} */
-function parseCsv(text) {
+/** Read CSV (quotation marks, "" as a character, CRLF/LF/CR); a BOM at the start is removed. @param {string} text @param {string} [separator] if known @returns {TableRows} */
+export function parseCsv(text, separator = '') {
   text = String(text).replace(/^﻿/, '');
-  const sep = csvSeparator(text);
+  const sep = separator || csvSeparator(text);
   const rows = [];
   let row = [], cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
@@ -108,6 +116,7 @@ const characterOf = (code) => {
 function columnIndex(ref) {
   let n = 0;
   for (const ch of ref.replace(/\d+/g, '')) n = n * LETTERS + (ch.charCodeAt(0) - CHAR_CODE_BEFORE_A);
+  if (n > MAX_COLUMNS) throw new Error('Die Excel-Datei ist beschädigt: Eine Zelle liegt außerhalb der Tabelle');
   return n - 1;
 }
 
@@ -184,20 +193,35 @@ function xlsxRow(rowXml, book) {
   return Array.from(row, (x) => x ?? '');
 }
 
+/** Message for a file beyond the limits */
+const TOO_LARGE = 'Die Excel-Tabelle ist zu groß. Teile sie auf oder speichere sie als CSV';
+/** All rows of a worksheet; a few rows with a cell far to the right must not fill the memory. @param {string} xml @param {{ shared: string[], times: Set<string> }} book */
+function sheetRows(xml, book) {
+  const rows = [];
+  let cells = 0;
+  for (const match of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+    const row = xlsxRow(match[1], book);
+    if ((cells += row.length) > MAX_CELLS) throw new Error(TOO_LARGE);
+    rows.push(row);
+  }
+  return rows;
+}
 /**
  * Read the first worksheet of an Excel file (.xlsx).
  * @param {Buffer} buf
  * @returns {TableRows}
  * @throws {Error} if the file contains no table
  */
-function parseXlsx(buf) {
-  const entries = readZipEntries(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n) || n === 'xl/styles.xml');
+export function parseXlsx(buf) {
+  /** The parts that are read. @param {string} n */
+  const wanted = (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n) || n === 'xl/styles.xml';
+  if (zipUnpackedSize(buf, wanted) > MAX_SHEET_BYTES) throw new Error(TOO_LARGE);
+  const entries = readZipEntries(buf, wanted);
   const sheetName = firstSheetName(entries);
   if (!sheetName) throw new Error('Keine Tabelle in der Excel-Datei gefunden');
   const shared = [...String(entries['xl/sharedStrings.xml'] || '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => xmlText(m[1]));
   const book = { shared, times: timeStyles(String(entries['xl/styles.xml'] || '')) };
-  const rows = [...String(entries[sheetName]).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map((rowMatch) => xlsxRow(rowMatch[1], book));
-  return withoutEmptyRows(rows);
+  return withoutEmptyRows(sheetRows(String(entries[sheetName]), book));
 }
 
 // ---------- Interpreting values ----------
@@ -294,10 +318,11 @@ export const KINDS = {
       price: ['betrag', 'betrag€', 'betrageur', 'preis', 'preis€', 'price', 'amount', 'kosten', 'summe'], qty: ['anzahl', 'menge', 'stück', 'stueck', 'qty'],
       shop: ['shop', 'händler', 'haendler', 'store', 'lieferant'], order_no: ['bestellnummer', 'bestellnr', 'ordernumber', 'order', 'rechnungsnummer'],
       warranty_until: ['garantiebis', 'garantie', 'warranty'], printer: ['drucker', 'printer', 'gehörtzudrucker'], notes: ['notiz', 'notizen', 'bemerkung', 'notes'],
+      vat_mode: ['mwstart'], vat_pct: ['mwst', 'mwstsatz'], price_net: ['netto', 'netto€'],
     },
     labels: {
       date: 'Datum', category: 'Kategorie', description: 'Beschreibung', price: 'Betrag €', qty: 'Anzahl', shop: 'Shop', order_no: 'Bestellnummer',
-      warranty_until: 'Garantie bis', printer: 'Drucker', notes: 'Notiz',
+      warranty_until: 'Garantie bis', printer: 'Drucker', notes: 'Notiz', vat_mode: 'MwSt.-Art', vat_pct: 'MwSt. %', price_net: 'Netto €',
     },
   },
   printers: {
@@ -320,10 +345,11 @@ export const KINDS = {
       success: ['gelungen', 'erfolg', 'ok', 'status', 'success'], printer: ['drucker', 'printer'], project: ['projekt', 'project', 'auftrag', 'kunde'],
       // check costs before filament: a material-price header must not be detected as a filament column
       cost_material: ['material€', 'materialkosten', 'filamentkosten', 'kosten', 'kosten€'], filament: ['filament', 'material', 'rolle', 'filamente'],
-      notes: ['notiz', 'notizen', 'bemerkung', 'notes'],
+      notes: ['notiz', 'notizen', 'bemerkung', 'notes'], mark: [],
     },
+    marks: { test: 'Testdruck', aborted: 'Absichtlich abgebrochen' },
     labels: {
-      date: 'Datum', name: 'Name', duration: 'Dauer h', grams: 'Gramm', success: 'Gelungen', printer: 'Drucker', project: 'Projekt', plate: 'Platte',
+      date: 'Datum', name: 'Name', duration: 'Dauer h', grams: 'Gramm', success: 'Gelungen', mark: 'Markierung', printer: 'Drucker', project: 'Projekt', plate: 'Platte',
       filament: 'Filament', cost_material: 'Material €', cost_depreciation: 'Anteil Druckerpreis €', cost_consumables: 'Verbrauchsmaterial €', cost_power: 'Strom €',
       cost_parts: 'Kleinteile €', cost_markup: 'Aufschlag €', cost_total: 'Gesamt €', notes: 'Notiz',
     },
@@ -403,23 +429,30 @@ function costRecord(cell, line, today) {
   return {
     line, ...dateOrToday(cell('date'), today), category: categoryNow(limitText(cell('category'), TEXT_MAX.short) || 'Sonstiges'),
     description: qty > 1 ? `${description} ×${qty}` : description,
-    price: parseNumber(cell('price')) || 0, shop: limitText(cell('shop'), TEXT_MAX.short), order_no: limitText(cell('order_no'), TEXT_MAX.short),
+    price: round2(parseNumber(cell('price')) || 0), vat: vatCells(cell, round2(parseNumber(cell('price')) || 0)),
+    shop: limitText(cell('shop'), TEXT_MAX.short), order_no: limitText(cell('order_no'), TEXT_MAX.short),
     warranty_until: parseDate(cell('warranty_until')), printer: limitText(cell('printer'), TEXT_MAX.short), notes: limitText(cell('notes'), TEXT_MAX.notes),
   };
 }
+
+/** What the VAT cells of a line say (lib/inventory/vat-price.js). @param {CellGetter} cell @param {number} price */
+const vatCells = (cell, price) => vatFromCells({ mode: cell('vat_mode'), pct: cell('vat_pct'), net: cents(parseNumber(cell('price_net'))) }, price);
 
 /** Printer from a row. @param {CellGetter} cell @param {number} line @returns {object} */
 function printerRecord(cell, line) {
   return {
     line, name: limitText(cell('name'), TEXT_MAX.short), model: limitText(cell('model'), TEXT_MAX.short),
-    price: Math.max(0, parseNumber(cell('price')) || 0), purchase_date: parseDate(cell('purchase_date')),
-    lifetime_hours: Math.max(0, parseNumber(cell('lifetime_hours')) || DEFAULT_LIFETIME_H),
-    power_w: Math.max(0, parseNumber(cell('power_w')) || DEFAULT_POWER_W), notes: limitText(cell('notes'), TEXT_MAX.notes),
+    price: round2(Math.max(0, parseNumber(cell('price')) || 0)), purchase_date: parseDate(cell('purchase_date')),
+    lifetime_hours: Math.round(Math.max(0, parseNumber(cell('lifetime_hours')) || DEFAULT_LIFETIME_H)),
+    power_w: Math.round(Math.max(0, parseNumber(cell('power_w')) || DEFAULT_POWER_W)), notes: limitText(cell('notes'), TEXT_MAX.notes),
   };
 }
 
 /** Explicitly failed (a negative or cancelled value)? */
 const FAILED_RE = /^(nein|n|no|0|false|fehl|abgebrochen|misslungen)/i;
+
+/** Whole cents, empty stays empty. @param {number|null} n @returns {number|null} */
+const cents = (n) => (n === null ? null : round2(n));
 
 /**
  * Cost columns of a print. A file without a total column (an older or foreign one) gets the sum of the parts.
@@ -428,10 +461,10 @@ const FAILED_RE = /^(nein|n|no|0|false|fehl|abgebrochen|misslungen)/i;
  */
 function printCosts(cell) {
   const costs = Object.fromEntries(['cost_material', 'cost_depreciation', 'cost_consumables', 'cost_power', 'cost_markup']
-    .map((c) => [c, parseNumber(cell(c)) || 0]));
-  const parts = parseNumber(cell('cost_parts'));
+    .map((c) => [c, round2(parseNumber(cell(c)) || 0)]));
+  const parts = cents(parseNumber(cell('cost_parts')));
   const sum = Object.values(costs).reduce((a, b) => a + b, parts || 0);
-  return { ...costs, cost_parts: parts, cost_total: parseNumber(cell('cost_total')) ?? Math.round(sum * CENTS) / CENTS };
+  return { ...costs, cost_parts: parts, cost_total: cents(parseNumber(cell('cost_total'))) ?? round2(sum) };
 }
 
 /** Result of an imported print; our own export writes "noch nicht bewertet". @param {string} text @param {unknown} value @returns {object} */
@@ -440,12 +473,15 @@ function ratingOf(text, value) {
   return { success: isYes(value) && !FAILED_RE.test(text), open_outcome: false };
 }
 
+/** Mark of an imported print, read by the words the export writes. @param {unknown} value @returns {string|null} */
+const markOf = (value) => Object.entries(KINDS.prints.marks).find(([, word]) => word.toLowerCase() === String(value ?? '').trim().toLowerCase())?.[0] ?? null;
+
 /** Print (history) from a row. @param {CellGetter} cell @param {number} line @param {() => string} today @returns {object} */
 function printRecord(cell, line, today) {
   return {
     line, ...dateOrToday(cell('date'), today), name: limitText(cell('name'), TEXT_MAX.short), duration_s: durationSeconds(cell('duration')),
     grams: Math.max(0, parseNumber(String(cell('grams') ?? '').replace(/g$/i, '')) || 0),
-    ...ratingOf(String(cell('success') ?? '').trim(), cell('success')),
+    ...ratingOf(String(cell('success') ?? '').trim(), cell('success')), mark: markOf(cell('mark')),
     printer: limitText(cell('printer'), TEXT_MAX.short), project: limitText(cell('project'), TEXT_MAX.short), plate: limitText(cell('plate'), TEXT_MAX.short),
     filament: plainText(cell('filament')) || null, ...printCosts(cell), notes: limitText(cell('notes'), TEXT_MAX.notes),
   };
@@ -528,6 +564,7 @@ const USED_UP_RE = /^(verbraucht|empty)$/;
 function spoolSkipped(cell, statusText, own) {
   if (!plainText(cell('manufacturer')) || !plainText(cell('material'))) return 'Hersteller oder Material fehlt';
   if (/^(leer|verbraucht|empty|true|ja|archiviert)$/.test(statusText) && !(own && USED_UP_RE.test(statusText))) return 'leer/verbraucht';
+  if (!own && grams(cell('remaining_g')) === 0) return 'Rest 0 g: verbraucht';
   return badNumber('spools', cell);
 }
 
@@ -536,15 +573,16 @@ function spoolSkipped(cell, statusText, own) {
  * @param {CellGetter} cell
  * @param {string} statusText
  * @param {boolean} own the own stock export
- * @returns {{ weight_g: number, remaining_g: number|null, status: string }}
+ * @returns {{ weight_g: number, remaining_g: number|null, status: string, rest_over?: true }} rest_over: the file says more than a full spool
  */
 function spoolLevel(cell, statusText, own) {
   const weight = grams(cell('weight_g'), !own) || DEFAULT_SPOOL_G;
   let remaining = own ? parseNumber(cell('remaining_g')) : grams(cell('remaining_g'));
-  if (remaining !== null) remaining = Math.max(0, Math.min(weight, remaining));
+  const over = remaining !== null && remaining > weight;
+  if (remaining !== null) remaining = round2(Math.max(0, Math.min(weight, remaining))); // the own export keeps what a print left over
   const opened = /^angebrochen|^opened|^offen/.test(statusText) || (!own && remaining !== null && countsAsOpened(remaining, weight));
   const status = USED_UP_RE.test(statusText) ? 'empty' : opened ? 'opened' : 'new';
-  return { weight_g: weight, remaining_g: status === 'new' && !own ? null : remaining, status };
+  return { weight_g: weight, remaining_g: status === 'new' && !own ? null : remaining, status, ...(over ? { rest_over: true } : {}) };
 }
 
 /**
@@ -558,6 +596,21 @@ const spoolHex = (v, own) => {
   return m && m[2].toLowerCase() !== 'ff' ? `#${m[1]}${m[2]}`.toLowerCase() : colorHex(v);
 };
 
+/** The first color code and up to two further ones as lists from one cell ("#aaaaaa, #bbbbbb"). @param {unknown} v @returns {string[]} */
+const colorCells = (v) => String(v ?? '').split(/[,;/ ]+/).filter(Boolean);
+/**
+ * Further color codes of a roll; unreadable ones are left out.
+ * @param {unknown} v
+ * @param {boolean} own
+ * @returns {string|null}
+ */
+const moreHex = (v, own) => colorCells(v).map((c) => spoolHex(c, own)).filter(Boolean).slice(0, MORE_COLORS_MAX).join(',') || null;
+
+/** A tick in a file: "ja" = 1. @param {unknown} v @returns {0|1} */
+const yes = (v) => (/^ja$/i.test(String(v ?? '').trim()) ? 1 : 0);
+/** Number of a compartment, null if the cell names none. @param {unknown} v @returns {number|null} */
+const binCell = (v) => (/^[1-9]\d{0,2}$/.test(String(v ?? '').trim()) ? Number(v) : null);
+
 /**
  * A spool from a row. "Opened", "used up" and "dried" come only from their own columns, never from the purchase date.
  * @param {CellGetter} cell
@@ -567,13 +620,15 @@ const spoolHex = (v, own) => {
 function spoolFromRow(cell, { today, own, statusText }) {
   return {
     manufacturer: cutText(plainText(cell('manufacturer')), TEXT_MAX.short), material: cutText(plainText(cell('material')), TEXT_MAX.short),
-    color: limitText(cell('color'), TEXT_MAX.short), color_hex: spoolHex(cell('color_hex'), own), ...spoolLevel(cell, statusText, own),
-    price: Math.max(0, parseNumber(cell('price')) || 0), list_price: parseNumber(cell('list_price')),
+    color: limitText(cell('color'), TEXT_MAX.short), color_hex: spoolHex(cell('color_hex'), own), more_colors: moreHex(cell('more_colors'), own),
+    ...spoolLevel(cell, statusText, own),
+    price: round2(Math.max(0, parseNumber(cell('price')) || 0)), vat: vatCells(cell, round2(parseNumber(cell('price')) || 0)),
+    list_price: cents(parseNumber(cell('list_price'))),
     purchase_date: cellDate(cell('purchase_date'), own ? null : today(), null), date_given: !!parseDate(cell('purchase_date')),
     opened_at: parseDate(cell('opened_at')), emptied_at: parseDate(cell('emptied_at')), dried_at: parseDate(cell('dried_at')),
     shop: limitText(cell('shop'), TEXT_MAX.short), location: limitText(cell('location'), TEXT_MAX.short), notes: limitText(cell('notes'), TEXT_MAX.notes),
     ...sortTemps(temperature(cell('nozzle_temp')), temperature(cell('bed_temp'))), own_kind: limitText(cell('own_kind'), TEXT_MAX.short),
-    is_sample: /^ja$/i.test(String(cell('is_sample') ?? '').trim()) ? 1 : 0,
+    is_sample: yes(cell('is_sample')), refill: yes(cell('refill')), bin: binCell(cell('bin')),
   };
 }
 
@@ -603,7 +658,26 @@ export function toSpools(rows, map, { today }) {
 
 /** Headers of the converted tables (Spoolman, Bambuddy): the columns of the spool import kind */
 const STANDARD_HEADER = ['Hersteller', 'Material', 'Farbe', 'Farbcode', 'Rollengewicht', 'Restgewicht', 'Preis', 'Kaufdatum', 'Lagerort', 'Status', 'Notiz',
-  'Düse °C', 'Bett °C'];
+  'Düse °C', 'Bett °C', 'Weitere Farben'];
+
+/**
+ * Colors of a Spoolman filament. A filament with several colors has "multi_color_hexes" (comma-separated) instead of "color_hex".
+ * @param {Record<string, any>} filament
+ * @returns {{ first: string, more: string }}
+ */
+function spoolmanColors(filament) {
+  const multi = colorCells(filament.multi_color_hexes);
+  const [first = '', ...more] = multi.length ? multi : [filament.color_hex || ''];
+  return { first, more: more.slice(0, MORE_COLORS_MAX).join(',') };
+}
+
+/** Spoolman keeps moments in UTC (its export without naming the zone): the day it was here. @param {unknown} value @returns {string} */
+function spoolmanDay(value) {
+  const text = String(value || '').trim(), written = text.slice(0, 10);
+  if (!/^\d{4}-\d\d-\d\d[T ]\d/.test(text)) return written;
+  const moment = /(Z|[+-]\d\d:?\d\d)$/i.test(text) ? text : `${text.replace(' ', 'T')}Z`;
+  return Number.isNaN(Date.parse(moment)) ? written : localDay(moment);
+}
 
 /**
  * Spoolman spools (API /api/v1/spool) as rows like from a table.
@@ -619,10 +693,11 @@ export function spoolmanRows(list) {
     const name = String(filament.name || '').trim(), material = String(filament.material || '').trim();
     const color = material && name.toLowerCase().startsWith(material.toLowerCase()) ? name.slice(material.length).trim() || name : name;
     const notes = [s.comment, s.lot_nr ? `Charge ${s.lot_nr}` : ''].filter(Boolean).join(' · ');
+    const hex = spoolmanColors(filament);
     // vendor is optional in Spoolman; without one the whole spool would be skipped
-    return [(filament.vendor && filament.vendor.name) || 'Unbekannt', filament.material || '', color, filament.color_hex || '', full, s.remaining_weight ?? '',
-      s.price ?? filament.price ?? '', String(s.registered || '').slice(0, 10), s.location || '', s.used_weight > 0 ? 'angebrochen' : 'neu', notes,
-      filament.settings_extruder_temp || '', filament.settings_bed_temp || ''].map((x) => (typeof x === 'number' ? germanDecimal(x) : x));
+    return [(filament.vendor && filament.vendor.name) || 'Unbekannt', filament.material || '', color, hex.first, full, s.remaining_weight ?? '',
+      s.price ?? filament.price ?? '', spoolmanDay(s.registered), s.location || '', s.used_weight > 0 ? 'angebrochen' : 'neu', notes,
+      filament.settings_extruder_temp || '', filament.settings_bed_temp || '', hex.more].map((x) => (typeof x === 'number' ? germanDecimal(x) : x));
   });
   return [header, ...rows];
 }
@@ -669,7 +744,7 @@ export function bambuddyRows(table) {
     const material = [plainText(get(r, 'material')), plainText(get(r, 'subtype'))].filter(Boolean).join(' ');
     return [plainText(get(r, 'brand')) || 'Unbekannt', material, get(r, 'colorname'), get(r, 'rgba'), full, used > 0 ? full - used : '',
       perKg === null ? '' : Math.round(perKg * full / GRAMS_PER_KG * CENTS) / CENTS, '', get(r, 'storagelocation'), used > 0 ? 'angebrochen' : 'neu', get(r, 'note'),
-      '', ''].map((x) => germanDecimal(x));
+      '', '', ''].map((x) => germanDecimal(x));
   });
   return [[...STANDARD_HEADER], ...rows.length ? out : []];
 }
@@ -756,7 +831,7 @@ const UTF16_LE = Buffer.from('fffe', 'hex'), UTF16_BE = Buffer.from('feff', 'hex
  * @param {Buffer} buf
  * @returns {string}
  */
-function decodeText(buf) {
+export function decodeText(buf) {
   const mark = buf.subarray(0, 2);
   const encoding = mark.equals(UTF16_LE) ? 'utf-16le' : mark.equals(UTF16_BE) ? 'utf-16be' : isUtf8(buf) ? 'utf-8' : 'windows-1252';
   return new TextDecoder(encoding).decode(buf);

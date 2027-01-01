@@ -8,11 +8,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { split, backticked } from './source-text.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CODE_FILE = /\.(js|mjs|sh|ps1|py|iss|cmd|css|html|tsv|json|ya?ml|cpp|h|ino)$|Dockerfile|Caddyfile/;
-const SLASH_COMMENTS = /\.(js|mjs|css|cpp|h|ino)$/;
-const HASH_COMMENTS = /\.(sh|ps1|py|ya?ml)$|Dockerfile|Caddyfile/;
 /** Files whose subject are old names, plans and third-party code: not asked (their code still counts) */
 const NOT_ASKED = /legacy|real-old|rollback-.*test|\/vendor\/|CHANGELOG|tools\/german|comment-names|doc-identifiers|code-check/;
 /** The line says that the name is gone */
@@ -33,56 +32,6 @@ export const EXCEPTIONS = new Map(Object.entries({
   forwardedHeaders: 'option of Traefik', checkSumAdjustment: 'field of TrueType fonts', LAYERHOLM_X: 'placeholder for a variable',
   jsonText: 'parameter name in a description', spoolRoll: 'example of a name', xEsc: 'placeholder for an escape function',
 }));
-
-/**
- * Split one file into code and comments, line by line.
- * @param {string} file tracked file
- * @param {string} text content
- * @returns {{ code: string[], comments: { line: number, text: string }[] }}
- */
-export function split(file, text) {
-  const slash = SLASH_COMMENTS.test(file), hash = HASH_COMMENTS.test(file);
-  const code = [], comments = [];
-  let open = false;
-  for (const [i, line] of text.replace(/\r/g, '').split('\n').entries()) {
-    const part = slash ? slashParts(line, open) : hash ? hashParts(line) : { code: line, comment: '', open: false };
-    open = part.open;
-    code.push(part.code);
-    if (part.comment.trim()) comments.push({ line: i + 1, text: part.comment });
-  }
-  return { code, comments };
-}
-
-/**
- * Code and comment of a line of a file with hash comments.
- * @param {string} line
- * @returns {{ code: string, comment: string, open: boolean }}
- */
-function hashParts(line) {
-  const m = line.match(/(^|\s)#(?!!).*$/);
-  return m ? { code: line.slice(0, m.index), comment: m[0], open: false } : { code: line, comment: '', open: false };
-}
-
-/**
- * Code and comment of a line of a file with slash comments.
- * @param {string} line
- * @param {boolean} open inside a block comment
- * @returns {{ code: string, comment: string, open: boolean }}
- */
-function slashParts(line, open) {
-  if (open) {
-    const end = line.indexOf('*/');
-    if (end < 0) return { code: '', comment: line, open: true };
-    const rest = slashParts(line.slice(end + 2), false);
-    return { code: rest.code, comment: `${line.slice(0, end)} ${rest.comment}`, open: rest.open };
-  }
-  const start = line.match(/(^|[\s;{}(),=])(\/\/|\/\*)/);
-  if (!start) return { code: line, comment: '', open: false };
-  const at = start.index + start[1].length;
-  if (start[2] === '//') return { code: line.slice(0, at), comment: line.slice(at), open: false };
-  const rest = slashParts(line.slice(at + 2), true);
-  return { code: line.slice(0, at) + rest.code, comment: rest.comment, open: rest.open };
-}
 
 /**
  * Names in one comment that look like identifiers.
@@ -141,7 +90,7 @@ function fileRead(root, file, comments, code) {
   if (!markdown && !CODE_FILE.test(file)) return;
   const text = fs.readFileSync(path.join(root, file), 'utf8');
   if (markdown) {
-    if (!NOT_ASKED.test(file)) comments.push(...backticked(file, text));
+    if (!NOT_ASKED.test(file)) comments.push(...backticked(file, text, GONE));
     return;
   }
   const parts = split(file, text);
@@ -162,17 +111,6 @@ export function repository(root = ROOT) {
   const comments = [], code = [];
   for (const file of listed.split('\n').filter((f) => f && fs.existsSync(path.join(root, f)))) fileRead(root, file, comments, code);
   return { comments, code: code.join('\n') };
-}
-
-/**
- * What stands in backticks, with its place. Also used by tools/doc-names.mjs.
- * @param {string} file
- * @param {string} text Markdown
- * @param {RegExp|null} [skip] lines that are not asked
- * @returns {{ place: string, text: string }[]}
- */
-export function backticked(file, text, skip = GONE) {
-  return text.split('\n').flatMap((line, i) => (skip?.test(line) ? [] : [...line.matchAll(/`([^`\n]+)`/g)].map((m) => ({ place: `${file}:${i + 1}`, text: m[1] }))));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

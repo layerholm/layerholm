@@ -5,6 +5,7 @@ import { monoMs } from '../util/clock.js';
 import { jobTitle, printErrorCode } from './printer-state.js';
 import { hmsHelpUrl } from './hms-texts.js';
 import { sleep, errorText } from '../util/util.js';
+import { movingAs } from '../inventory/spool-moves.js';
 import { MINUTE_MS, HOUR_MS } from '../bot/assist-shared.js';
 
 // Pause: report at most every 5 min; error codes often arrive a few reports later, so wait up to 10 x 2 s
@@ -320,7 +321,7 @@ export function createPrinterReports(deps, shared, parts) {
     const summary = summarize(raw, (getRow('printers', pid) || {}).model);
     try { amsSync(summary, pid); } catch (e) { console.error('AMS erkennen:', errorText(e)); }
     try { amsSerialSync(summary, pid); } catch (e) { console.error('AMS-Seriennummer:', errorText(e)); }
-    try { rfidSync(summary, pid); amsOccupancySync(summary, pid); } catch (e) { console.error('RFID/AMS-Belegung:', errorText(e)); }
+    try { movingAs('ams', () => { rfidSync(summary, pid); amsOccupancySync(summary, pid); }); } catch (e) { console.error('RFID/AMS-Belegung:', errorText(e)); }
     syncHmsMessages(summary, pid, state);
     checkBedCooled(summary, pid, state);
   }

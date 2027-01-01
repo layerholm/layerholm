@@ -50,7 +50,7 @@ sweepStale();
 const runFolder = runTempBegin(); // TEMP, TMP and TMPDIR of every test process; removed at the end (after the children, see abortInstall)
 runWatch(runFolder); // ends what leaves the process tree (Edge helpers, Git Bash scripts), also after a hard kill
 // Start long scripts first so that not one is left alone at the end (otherwise alphabetical)
-const LONG = ['start-wait', 'receipt-archive', 'upload-min-rate', 'hms-text', 'backup', 'long-term', 'paging', 'guest-deadline', 'certificate-relearn', 'diagnosis']
+const LONG = ['start-wait', 'receipt-archive', 'guide-images', 'upload-min-rate', 'hms-text', 'backup', 'long-term', 'paging', 'guest-deadline', 'certificate-relearn', 'diagnosis']
   .map((n) => `${n}-test.mjs`);
 // Scripts that must not run next to others - they run one by one after the rest, with a reason
 const ALONE = {
@@ -176,7 +176,7 @@ const result = [];
  * @returns {Promise<void>}
  */
 async function scriptRun(file, slot) {
-  const long = /^(?:every-button-|double-sweep-|access-windows-|access-names|f7-edge|clock-times-test)/.test(file);
+  const long = /^(?:every-button-|double-sweep-|access-windows-|access-names|f7-edge|clock-times-test|guide-images-test)/.test(file);
   const r = await run([path.join(SCRIPT_DIR, file)], file, slot, long ? SWEEP_TIMEOUT_MS : TIMEOUT_MS);
   const z = count(r.out);
   const green = r.code === 0 && !z.failures.length;

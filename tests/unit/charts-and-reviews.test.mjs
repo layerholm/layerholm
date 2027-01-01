@@ -15,7 +15,8 @@ import { BADGE_DEFS, cleanStreakDays } from '../../layerholm/lib/billing/badges.
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
 /** Escape HTML like basics.js. @param {any} v @returns {string} */
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ctx = vm.createContext({ Math, String, Number, Array, Set, Map, Object, JSON, esc, fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }),
+const ctx = vm.createContext({ Math, String, Number, Array, Set, Map, Object, JSON, esc, fmtPct: (n) => `${n} %`,
+  fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }),
   document: { querySelector: () => null }, api: async () => ({ types: {} }) });
 vm.runInContext(`${pluralSource()}\n${textCutSource()}`, ctx);
 vm.runInContext(fs.readFileSync(path.join(PUBLIC, 'charts.js'), 'utf8'), ctx, { filename: 'charts.js' });
@@ -89,20 +90,22 @@ const monthNamesSource = /^const PERIOD_MONTHS = .*$/m.exec(source('period.js'))
 /** Load a browser file with small stand-ins for the helpers it uses. */
 const load = (file, extra = '', theme = {}) => {
   /** Stand-ins for the helpers the files use. */
-  const ctx = { ROUTES: {}, fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }),
+  const ctx = { ROUTES: {}, fmtPct: (n) => `${n} %`, fmtNum: (n, d = 1) => Number(n).toLocaleString('de-DE', { maximumFractionDigits: d }),
     fmtKg: (kg) => `${kg} kg`, fmtEur: (n) => `${Number(n).toFixed(2)} €`,
     pagesFmtDur: (s) => `${Math.round(s / 60)} min`, pagesFmtHours: (h) => `${h} h`, esc: (s) => String(s), feat: () => true,
-    getComputedStyle: styleOf(theme), document: { documentElement: {} } };
-  vm.runInNewContext(`${pluralSource()}${costPartsSource}\n${monthNamesSource}\n${source(file)}\n${extra}`, ctx);
+    getComputedStyle: styleOf(theme), document: { documentElement: {} }, stockMetersOf: (/** @type {any} */ _s, /** @type {number} */ g) => Math.round(g / 3),
+    countText: (/** @type {number} */ n, /** @type {number} */ _d, /** @type {string} */ one, /** @type {string} */ many) => `${n} ${n === 1 ? one : many}` };
+  const shared = file === 'month-review.js' ? source('review-picture.js') : '';
+  vm.runInNewContext(`${pluralSource()}${costPartsSource}\n${monthNamesSource}\n${source(file)}\n${shared}\n${extra}`, ctx);
   return /** @type {any} */ (ctx);
 };
 const month = { month: '2026-11', prints: 4, ok: 3, hours: 12.5, kg: 0.8, cost: 7.5, material: 5, power: 2.5, longest_s: 7200, own_kwh: null,
   colors: [{ color: 'Blau', g: 500 }, { color: 'Rot', g: 300 }], materials: [{ material: 'PETG', g: 800 }] };
 
-test('a month with prints gives seven cards; success rate is 75 %', () => {
+test('a month with prints gives eight cards; success rate is 75 %', () => {
   const { monthReviewCards } = load('month-review.js', 'this.monthReviewCards = monthReviewCards;');
   const cards = monthReviewCards(month);
-  assert.equal(cards.map((c) => c.id).join(), 'prints,hours,filament,costs,favourite,longest,success');
+  assert.equal(cards.map((c) => c.id).join(), 'prints,hours,filament,distance,costs,favourite,longest,success');
   assert.equal(cards.find((c) => c.id === 'success').big, '75 %');
   assert.equal(cards.find((c) => c.id === 'favourite').big, 'Blau');
   assert.ok(cards.find((c) => c.id === 'filament').lines.includes('Blau: 500 g'));

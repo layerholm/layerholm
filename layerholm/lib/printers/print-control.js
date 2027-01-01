@@ -7,6 +7,7 @@
 import { baseUrl } from './adapters/common.js';
 import { send } from './print-send.js';
 import { printerType } from './printer-types.js';
+import { SAMPLE_REFUSAL } from './sample-printer.js';
 
 export const ACTIONS = { pause: 'Pausieren', resume: 'Fortsetzen', stop: 'Abbrechen', nozzle: 'Düse heizen', bed: 'Bett heizen' };
 const LIMIT = { nozzle: 320, bed: 120 }; // highest allowed target temperature in °C
@@ -181,6 +182,7 @@ export const CONTROL = {
  * @returns {Promise<{ ok: true, action: string, temp: number|null }>}
  */
 export async function printerControl(cfg, conn, action, value) {
+  if (/** @type {any} */ (cfg).sample) throw new Error(SAMPLE_REFUSAL);
   if (!ACTIONS[action]) throw new Error('Unbekannte Aktion');
   if (!controlCaps(cfg.iface).includes(action)) throw new Error(`${ACTIONS[action]} geht bei dieser Anbindung nicht`);
   const temp = isHeatAction(action) ? parseTemp(action, value) : null;

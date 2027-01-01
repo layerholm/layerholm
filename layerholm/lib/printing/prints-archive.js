@@ -6,14 +6,14 @@ import path from 'node:path';
 import { zipHasEntry } from '../util/zip3mf.js';
 import { pageParams, pageOf, queryMatcher } from '../http/routes-helper.js';
 import { errorText } from '../util/util.js';
-import { serveArchiveDownload } from './prints-archive-download.js';
+import { serveArchiveDownload, archiveFile as archivedDownload } from './prints-archive-download.js';
 import { openOutcomeSql } from '../db/open-print.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
 
 /**
  * One model of the print archive as the server sends it.
- * @typedef {{ key: string, name: string, count: number, ok: number, unrated: number, last: string, first: string, avg_g: number|null, avg_cost: number|null,
+ * @typedef {{ key: string, name: string, count: number, ok: number, unrated: number, marked: number, last: string, first: string, avg_g: number|null, avg_cost: number|null,
  *   avg_s: number|null, thumb_id: number|null, file: string|null, sliced: boolean, projects: string[], last_id: number }} ArchiveRow
  */
 /**
@@ -29,6 +29,7 @@ import { openOutcomeSql } from '../db/open-print.js';
  * @property {(res: import('node:http').ServerResponse, url: URL) => true} archiveDownload GET archive/download?id=<print ID> (lib/printing/prints-archive-download.js)
  * @property {(url: URL) => ArchiveRow[] | { items: ArchiveRow[], total: number, offset: number, limit: number }} archivePage GET archive: without ?limit all
  *   models (for older UIs and scripts); with ?limit one page, searched (q: name, project) and sorted
+ * @property {(id: number) => { full: string, name: string }} archivedFile The archived file of a print (404 without one)
  */
 
 /**
@@ -47,11 +48,11 @@ function imArchive(folder, safeName, f) {
 
 /**
  * Print archive group without file details (those live on disk, not in the database; see withFile).
- * @typedef {{ key: string, name: string, count: number, ok: number, unrated: number, last: string, first: string, avg_g: number|null, avg_cost: number|null, avg_s: number|null,
- *   thumb_id: number|null, projects: string[], last_id: number, files: string[] }} ArchiveGroup
+ * @typedef {{ key: string, name: string, count: number, ok: number, unrated: number, marked: number, last: string, first: string, avg_g: number|null,
+ *   avg_cost: number|null, avg_s: number|null, thumb_id: number|null, projects: string[], last_id: number, files: string[] }} ArchiveGroup
  */
 /** All prints with their project, newest first. */
-const ARCHIVE_SQL = `SELECT p.id, p.name, p.date, p.success, ${openOutcomeSql('p')} AS unrated, p.flawed, p.grams, p.cost_total, p.duration_s, p.thumb,
+const ARCHIVE_SQL = `SELECT p.id, p.name, p.date, p.success, p.mark, ${openOutcomeSql('p')} AS unrated, p.flawed, p.grams, p.cost_total, p.duration_s, p.thumb,
       p.file_name, p.printer_id, pj.name AS project
   FROM prints p LEFT JOIN projects pj ON pj.id = p.project_id ORDER BY p.date DESC, p.id DESC`;
 
@@ -74,7 +75,7 @@ function archiveGroupsCompute(db, round2, designKey) {
     groups.set(k, g);
   }
   return [...groups.values()].map((g) => {
-    const prints = /** @type {any[]} */ (g.prints), ok = prints.filter((p) => p.success);
+    const prints = /** @type {any[]} */ (g.prints), ok = prints.filter((p) => p.success && !p.mark);
     /**
      * Average of a column over the successful prints (null without prints).
      * @param {string} f Column
@@ -82,7 +83,7 @@ function archiveGroupsCompute(db, round2, designKey) {
      */
     const avg = (f) => (ok.length ? round2(ok.reduce((s, p) => s + (p[f] || 0), 0) / ok.length) : null);
     return { key: g.key, name: g.name, count: g.prints.length, ok: ok.filter((p) => !p.unrated).length, unrated: prints.filter((p) => p.unrated).length,
-      last: g.prints[0].date, first: g.prints[g.prints.length - 1].date,
+      marked: prints.filter((p) => p.mark && !p.unrated).length, last: g.prints[0].date, first: g.prints[g.prints.length - 1].date,
       avg_g: avg('grams'), avg_cost: avg('cost_total'), avg_s: avg('duration_s'), thumb_id: g.thumb_id,
       projects: [...new Set(prints.map((p) => p.project).filter(Boolean))], last_id: g.prints[0].id, files: [...g.files] };
   });
@@ -183,7 +184,8 @@ function createArchiveList(deps) {
    */
   function withFile(g) {
     const file = g.files.find((f) => imArchive(ARCHIVE_DIR, safeName, f)) || null;
-    return { key: g.key, name: g.name, count: g.count, ok: g.ok, unrated: g.unrated, last: g.last, first: g.first, avg_g: g.avg_g, avg_cost: g.avg_cost, avg_s: g.avg_s,
+    return { key: g.key, name: g.name, count: g.count, ok: g.ok, unrated: g.unrated, marked: g.marked, last: g.last, first: g.first,
+      avg_g: g.avg_g, avg_cost: g.avg_cost, avg_s: g.avg_s,
       thumb_id: g.thumb_id, file, sliced: !!(file && isSliced(file)), projects: [...g.projects], last_id: g.last_id };
   }
   /**
@@ -286,11 +288,13 @@ export function createPrintArchive(core) {
     const pageItems = pageOf(Object.hasOwn(ARCHIVE_SORTS, sortKey) ? list.sort(ARCHIVE_SORTS[sortKey]) : list, page);
     return { ...pageItems, items: pageItems.items.map(withFile) };
   }
+  const downloadParts = { db, designKey, archiveGroups, withFile, ARCHIVE_DIR, safeName, slicedPath, HttpError };
   /** GET archive/download (lib/printing/prints-archive-download.js). @type {CorePrintArchive['archiveDownload']} */
-  const archiveDownload = (res, url) => serveArchiveDownload(res, url,
-    { db, designKey, archiveGroups, withFile, ARCHIVE_DIR, safeName, slicedPath, HttpError });
+  const archiveDownload = (res, url) => serveArchiveDownload(res, url, downloadParts);
+  /** The archived file of a print, the same one the download gives (lib/printing/layer-preview.js). @type {CorePrintArchive['archivedFile']} */
+  const archivedFile = (id) => archivedDownload(id, downloadParts);
   // at startup (after 15 s): take files that were already printed from the share into the archive
   setTimeout(() => { archivePrintedFiles().catch((e) => console.error('Archiv:', errorText(e))); }, ARCHIVE_START_DELAY_MS).unref();
-  const parts = { ARCHIVE_DIR, queueArchive, slicedCache, isSliced, slicedPath, designKey, archiveList, archivePage, archiveDownload };
+  const parts = { ARCHIVE_DIR, queueArchive, slicedCache, isSliced, slicedPath, designKey, archiveList, archivePage, archiveDownload, archivedFile };
   Object.assign(core, /** @satisfies {CorePrintArchive} */ (parts));
 }

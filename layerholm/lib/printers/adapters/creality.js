@@ -12,7 +12,7 @@ import { liveOnlyOr, liveVideoUrl, recordLiveProbe, isK2Family } from './camera-
 import { rawReport, keyPrinter } from '../printer-listener.js'; // diagnosis listens along (read only)
 import { PRINTER_TYPES } from '../printer-types.js';
 import { sleep, numberOrNull } from '../../util/util.js';
-import { limitedWebSocket } from '../../http/ws-frame.js';
+import { CrealitySocket } from '../../http/ws-frame.js';
 import { jsonLimited, PROTOTYPE_KEY } from '../../http/json-limits.js';
 
 const STATE = { 0: 'IDLE', 1: 'RUNNING', 2: 'FINISH', 3: 'FAILED', 4: 'FAILED', 5: 'PAUSE' };
@@ -32,8 +32,6 @@ const FORBIDDEN_KEYS = PROTOTYPE_KEY;
 const MESSAGE_MAX = 1024 * 1024;
 const VALUE_MAX = 128 * 1024;
 const KEY_MAX = 300;
-/** own small WebSocket client: rejects oversized frames already at the header (the built-in one buffers them completely first) */
-const LimitedWebSocket = limitedWebSocket(MESSAGE_MAX);
 /** Host name from "192.168.1.5", "printer:9999" or a URL. @param {string|null|undefined} ip @returns {string} */
 const hostOf = (ip) => {
   const s = String(ip || '').trim();
@@ -68,10 +66,10 @@ function statusFromState(s) {
 /**
  * Creality K1/K2 via the WebSocket of the original firmware (read only).
  * @param {{ getConfig: () => object, onReport?: Function, getSpool?: Function, feat?: (name: string) => boolean,
- *   log?: Console, WebSocketImpl?: new (url: string) => any }} deps WebSocketImpl: default: the limited client (lib/http/ws-frame.js)
+ *   log?: Console, WebSocketImpl?: new (url: string) => any }} deps WebSocketImpl: default: the limited client CrealitySocket (lib/http/ws-frame.js)
  * @returns {object} connection (start, stop, restart, live, raw, fetchFile, snapshot)
  */
-export function createCreality({ getConfig, onReport, getSpool, feat, log = console, WebSocketImpl = LimitedWebSocket }) {
+export function createCreality({ getConfig, onReport, getSpool, feat, log = console, WebSocketImpl = CrealitySocket }) {
   /** @type {Record<string, any>} */
   let state = {};
   let ws = null, wsHost = '', lastAt = -Infinity, opened = false;

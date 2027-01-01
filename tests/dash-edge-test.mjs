@@ -6,7 +6,7 @@
 // Usage: node tests/dash-edge-test.mjs
 import crypto from 'node:crypto';
 import { ok, startServer, client, setFeatures, waitUntil } from './helpers.mjs';
-import { requireEdge, edgeSession } from './edge-page.mjs';
+import { requireEdge, edgeSession, OPEN_ANALYSIS } from './edge-page.mjs';
 import { eachScreen } from './edge-cdp.mjs';
 
 requireEdge();
@@ -99,6 +99,7 @@ async function pickKind(tag, width, chart, kind) {
 }
 /** Overview: switch the chart type and remember it. @param {string} tag @param {number} width @returns {Promise<void>} */
 async function analysis(tag, width) {
+  await inPage(OPEN_ANALYSIS);
   ok(await open(`${S.H}/#analysis`, "document.querySelectorAll('.ch').length >= 3"), `${tag}: Übersicht: Diagramme stehen`);
   await check(tag, 'Übersicht', width);
   await shot(`auswertung-balken-${tag.replace(/ /g, '-')}`);

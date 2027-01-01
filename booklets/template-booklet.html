@@ -56,7 +56,16 @@
   .pair.solo { grid-template-columns: 1fr; }
   .pair.mobs { grid-template-columns: repeat(3, 1fr); }
   .pair.mobs2 { grid-template-columns: 1fr 1fr 1fr; }
+  /* one step of a walk-through: heading above, short text left, the image of exactly this step right; .wide: image below the text */
+  .step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 96mm); column-gap: 5mm; margin: 5mm 0 3mm; break-inside: avoid; align-items: start; align-content: start; }
+  .step > * { grid-column: 1; min-width: 0; }
+  .step > h3 { grid-column: 1 / -1; margin-top: 0; }
+  .step > figure { grid-column: 2; grid-row: 2 / span 12; }
+  .step > p, .step > ul { margin-top: 0; }
+  .step.wide { grid-template-columns: minmax(0, 1fr); }
+  .step.wide > figure { grid-column: 1; grid-row: auto; }
   figure { margin: 0; break-inside: avoid; }
+  figure + :is(p, ul, ol) { margin-top: 3mm; }
   img, .tagcard, .tip { break-inside: avoid; }
   figure img { display: block; width: 100%; border-radius: 2.5mm; border: 1px solid #2a3135; object-fit: cover; object-position: top; background: var(--dark); }
   figure.desk img { max-height: 100mm; }
@@ -72,6 +81,8 @@
     box-shadow: 0 2.5mm 6mm rgba(0,0,0,.28), inset 0 0 0 .4mm #4b5759; }
   figure.desk img[src*="/tab-"] { padding: 2.6mm; border-radius: 3.8mm; }
   figure.mob img, .tg2 img, .cover .artwork img.m { padding: 2.2mm; border-radius: 4mm; }
+  /* A blurred shadow lands in the PDF as one picture per screenshot (the manual must stay below 16,000,000 bytes): print a sharp one */
+  @media print { figure.desk img, figure.mob img, .tg2 img { box-shadow: 0 1mm 0 rgba(0,0,0,.16), inset 0 0 0 .4mm #4b5759; } }
   /* Breaks: never split image groups and boxes, never leave a heading alone at the end of a page */
   .pair, .tg2, .emo3, .devs, .flow, .glance, .tags, .link, .tip, pre { break-inside: avoid; }
   h2, h3, h4, section.kap > h2 { break-after: avoid; page-break-after: avoid; }
@@ -92,6 +103,7 @@
     h3:has(+ :is(pre, table, .tip, .flow)) { padding-bottom: 40mm; margin-bottom: -38.5mm; }
     h3:has(+ :is(.pair, .tg2)), h3:has(+ p + :is(.pair, .tg2)) { padding-bottom: 105mm; margin-bottom: -103.5mm; }
     .faqcols h3 { padding-bottom: 0; margin-bottom: 1.5mm; }
+    .step > h3 { padding-bottom: 0; margin-bottom: 2mm; }
   }
   figcaption { font-size: 8pt; color: var(--muted); margin-top: 1.5mm; display: flex; gap: 2mm; align-items: baseline; }
   .chip { display: inline-block; font-size: 7pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: .3mm 2mm; border-radius: 5mm; color: #fff; background: var(--dark); flex: none; }
@@ -140,7 +152,7 @@
 
   /* contents */
   .toc { columns: 2; column-gap: 10mm; margin-top: 4mm; }
-  .toc a { display: flex; gap: 3mm; color: var(--ink); text-decoration: none; padding: 0.8mm 0; border-bottom: 1px dotted var(--line); break-inside: avoid; }
+  .toc a { display: flex; gap: 3mm; color: var(--ink); text-decoration: none; padding: 0.45mm 0; border-bottom: 1px dotted var(--line); break-inside: avoid; }
   .toc a .n { color: var(--accent); font-weight: 700; min-width: 7mm; flex: none; }
   .toc a .s { margin-left: auto; padding-left: 3mm; color: var(--muted); font-variant-numeric: tabular-nums; }
   .glance { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 6mm 0; }
@@ -178,6 +190,7 @@
     .cover .feat { grid-template-columns: 1fr; }
     .cover .foot { flex-direction: column; gap: 1mm; }
     .toc { columns: 1; }
+    .step, .step.wide { display: block; }
     .pair, .pair.mobs, .pair.mobs2, .tags, .glance, .emo3, .tg2, .faqcols, .cols { grid-template-columns: minmax(0, 1fr) !important; columns: 1; } /* !important: single boxes set the columns inline */
     .pair > *, .tags > *, .glance > *, .emo3 > *, .tg2 > *, .cols > *, figure, .tip, .link { min-width: 0; max-width: 100%; }
     .ui, .link-inline, code { white-space: normal; }
@@ -198,6 +211,7 @@
   .qs-shots { display: flex; justify-content: center; gap: 6mm; margin: 4mm 0 2mm; break-inside: avoid; }
   .qs-shots figure { width: 53mm; }
   .qs-shots.two figure { width: 50mm; }
+  .qs-shots.three figure { width: 39mm; }
   .qs-shots figure.mob img { max-height: none; }
   .qs-shots figcaption { display: block; line-height: 1.35; }
   .qs-side { display: grid; grid-template-columns: 1fr 74mm; gap: 6mm; align-items: start; break-inside: avoid; }

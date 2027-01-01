@@ -27,6 +27,7 @@ const LOCK_PER_AREA = {
   // Preview image stays visible for print wishes with a model (public/print-wishes.js), even if the library is off
   library: { keys: ['library'], exempt: (parts, method, st) => method === 'GET' && parts[2] === 'thumb' && isOn(st, 'wishes') },
   customers: { keys: ['customers'] },
+  'shop-orders': { keys: ['shop_orders'] },
   nfc: { keys: ['nfc'] },
   scale: { keys: ['scale'] },
   // Interpret and create chip content: belongs to the NFC stickers and the ESP32 reader (device key of the scale), s12d2-5

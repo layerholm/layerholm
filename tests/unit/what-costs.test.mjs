@@ -3,7 +3,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculatorBasis, whatCostsCompute, roundFriendly, printerDefaults, euroText, GENERAL_DEFAULT, headAndEnd, slicerValues } from '../../layerholm/lib/core/what-costs.js';
-import { OLD_ROUNDINGS } from '../legacy/german-data-slice2.mjs';
 import { FEATURES, usageDefaults, usageKindOf, usageDeviations } from '../../layerholm/lib/core/features.js';
 import { jpegWithoutMetadata, pngWithoutMetadata, photoOutDataUrl } from '../../layerholm/lib/guests/wish-photo.js';
 
@@ -30,7 +29,7 @@ test('Was kostet das?: Strom, Fehldrucke aus; Arbeitszeit optional', () => {
 
 test('Regression Prüflauf 3 (F3-5): Freundschaftspreis = nur Material, abgerundet', () => {
   const r = whatCostsCompute({ grams: 50, seconds: 36000, euroPerKg: 20, printer: { watt: 120, euro_h: 0.4 }, powerPrice: 0.32, failurePct: 10,
-    withPower: true, withFailed: true, rounding: 'ab1' });
+    withPower: true, withFailed: true, rounding: 'down_1' });
   assert.ok(r.rounded <= Math.max(1, Math.ceil(r.parts.material)), `Material ${r.parts.material} €, Freundschaftspreis ${r.rounded} €`);
   assert.equal(r.rounded, 1);
   assert.ok(r.sum > 5, 'die genaue Summe bleibt zum Vergleich');
@@ -58,10 +57,9 @@ test('Rundungen: aufrunden, Freundschaftspreis abrunden, Fließkomma-Reste', () 
   assert.equal(roundFriendly(3.0000000001, 'up_1'), 3);
   assert.equal(roundFriendly(3.2, 'up_050'), 3.5);
   assert.equal(roundFriendly(12.1, 'up_5'), 15);
-  assert.equal(roundFriendly(3.9, 'ab1'), 3);
-  assert.equal(roundFriendly(0.4, 'ab1'), 1, 'Freundschaftspreis nie unter 1 €');
+  assert.equal(roundFriendly(3.9, 'down_1'), 3);
+  assert.equal(roundFriendly(0.4, 'down_1'), 1, 'Freundschaftspreis nie unter 1 €');
   assert.equal(roundFriendly(0, 'up_1'), 0);
-  for (const [now, old] of Object.entries(OLD_ROUNDINGS)) assert.equal(roundFriendly(3.2, old), roundFriendly(3.2, now), `old key ${old} still works`);
   assert.equal(roundFriendly(2.345, 'exact'), 2.35);
   assert.equal(euroText(3.5), '3,50 €');
   assert.equal(euroText(4), '4 €');

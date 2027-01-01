@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createReceiptBlocks } from '../../layerholm/lib/billing/invoice-blocks.js';
 import { round2 } from '../../layerholm/lib/util/util.js';
-import { customerKindFrom, customerKindDetect, feeFrame, flatRateOut, MAX_FLAT_RATE } from '../../layerholm/lib/billing/dunning-fees.js';
+import { customerKindFrom, feeFrame, flatRateOut, MAX_FLAT_RATE } from '../../layerholm/lib/billing/dunning-fees.js';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { mwstWithSource, vatRate } from '../../layerholm/lib/billing/invoice-basics.js';
 import { dunningFilter, dunningState } from '../../layerholm/lib/billing/dunning-list.js';
@@ -68,7 +68,7 @@ function core(settings = {}) {
   const getSettings = () => st;
   const transaction = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   receiptTables(db); // createInvoice or createDunning would otherwise create these
-  const blocks = { ...createReceiptBlocksInvoiceRegression({ db, HttpError, getSettings, today }), HttpError, getSettings, functionAn: () => false }; // like lib/billing/invoice.js
+  const blocks = { ...createReceiptBlocksInvoiceRegression({ db, HttpError, getSettings, today }), HttpError, getSettings, featOn: () => false }; // like lib/billing/invoice.js
   const places = createReceiptCreation({ db, HttpError, today, transaction, blocks });
   const number = createPayments({ db, HttpError, today, transaction, getInv: blocks.getInv });
   const cust = Number(db.prepare("INSERT INTO customers (name, street, zip, city) VALUES ('K', 'S 1', '2', 'C')").run().lastInsertRowid);
@@ -274,41 +274,6 @@ test('Customer kind: only the field counts, otherwise private', () => {
   assert.equal(customerKindFrom({ name: 'Familie Beispiel', contact_person: 'Erika Beispiel' }), 'private', 'a contact person does not make a company');
   assert.equal(customerKindFrom({ customer_type: 'nonsense' }), 'private');
   assert.equal(customerKindFrom(null), 'private');
-});
-
-test('Pre-fill for existing customers: cautious, private when in doubt', () => {
-  assert.equal(customerKindDetect({ name: 'Erika Mustermann' }), 'private');
-  assert.equal(customerKindDetect({ name: 'Erika Beispiel', buyer_ref: 'Order of 3 Nov' }), 'private');
-  assert.equal(customerKindDetect({ name: 'Erika Beispiel', buyer_ref: 'WhatsApp' }), 'private');
-  assert.equal(customerKindDetect({ name: 'Familie Beispiel', contact_person: 'Erika Beispiel' }), 'private');
-  assert.equal(customerKindDetect({ name: 'Irgendwer', buyer_ref: '04011000-1234512345-06' }), 'authority', 'Leitweg-ID with valid check digit');
-  assert.equal(customerKindDetect({ name: 'Irgendwer', buyer_ref: '991-33333TEST-33' }), 'authority', 'Leitweg-ID with letters');
-  assert.equal(customerKindDetect({ name: 'Erika Beispiel', buyer_ref: '12-34' }), 'private', 'F4-1: form like a Leitweg-ID, check digit wrong');
-  assert.equal(customerKindDetect({ name: 'Erika Beispiel', buyer_ref: '991-12345-67' }), 'private', 'wrong check digit');
-  assert.equal(customerKindDetect({ name: 'Stadt Musterstadt' }), 'private', 'an authority word in the name alone is not enough');
-  assert.equal(customerKindDetect({ name: 'Förderverein Gymnasium Musterstadt e.V.' }), 'club', 'club before authority');
-  assert.equal(customerKindDetect({ name: 'Förderverein Schule', buyer_ref: '04011000-1234512345-06' }), 'club', 'club also before Leitweg-ID');
-  assert.equal(customerKindDetect({ name: 'TSV Musterstadt e.V.' }), 'club');
-  assert.equal(customerKindDetect({ name: 'Muster GmbH', contact_person: 'Frau Lehmann' }), 'company');
-  assert.equal(customerKindDetect({ name: 'Erika Mustermann', vat_id: 'DE123456789' }), 'company');
-  assert.equal(customerKindDetect({ name: 'Paket 5 kg' }), 'private', '"kg" is not a legal form');
-});
-
-test('Schema: customer kind column is pre-filled once and not touched afterwards', () => {
-  const db = new DatabaseSync(':memory:');
-  db.exec('CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, contact TEXT, address TEXT, notes TEXT, created_at TEXT)');
-  const rein = db.prepare('INSERT INTO customers (id, name) VALUES (?, ?)');
-  rein.run(1, 'Erika Beispiel'); rein.run(2, 'Muster GmbH'); rein.run(3, 'Förderverein Gymnasium e.V.'); rein.run(4, 'Max Muster');
-  // fill columns that migrateCustomers would otherwise create beforehand (existing data before the update)
-  for (const c of ['contact_person', 'buyer_ref', 'vat_id']) db.exec(`ALTER TABLE customers ADD COLUMN ${c} TEXT`);
-  db.prepare("UPDATE customers SET buyer_ref = 'Order of 3 Nov', contact_person = 'Erika' WHERE id = 1").run();
-  db.prepare("UPDATE customers SET buyer_ref = '04011000-1234512345-06' WHERE id = 4").run();
-  setupSchema(db);
-  const kind = () => db.prepare('SELECT id, customer_type FROM customers ORDER BY id').all().map((r) => r.customer_type);
-  assert.deepEqual(kind(), ['private', 'company', 'club', 'authority']);
-  db.prepare("UPDATE customers SET customer_type = 'private' WHERE id = 2").run();
-  setupSchema(db);
-  assert.equal(kind()[1], 'private', 'second run changes nothing');
 });
 
 test('Regression audit run 3: private customer with buyer reference gets at most 5 €', () => {

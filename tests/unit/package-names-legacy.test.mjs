@@ -7,8 +7,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { passwordOutHead } from '../../layerholm/lib/backup/migration-ha-copy.js';
 import { BEFORE_PLAIN_RE, ROLLBACK_RE, UPDATE_RE, INFO_NAMES, beforeOld } from '../../layerholm/lib/core/package-names.js';
-import { HA_COPY, HA_COPY_WAITS } from '../../layerholm/lib/backup/ha-backup.js';
-import { dataFoldersMigrate, dataFoldersBack, filesUnknownTo, KEY_COPY } from '../../layerholm/lib/core/data-names.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 /** No output. @returns {void} */
@@ -36,21 +34,3 @@ scenario('state copies: both prefixes are recognised and translated, other names
   assert.deepEqual(INFO_NAMES, ['layerholm-migration.json', 'layerholm-umzug.json'], 'new info file first, the old one stays readable');
 });
 
-scenario('data files: ha-backup and the key copy get new names at start and old names on the way back; Gegenprobe: a previous version that knows them keeps them', () => {
-  const dir = tempDir('lh-pn-');
-  const files = { 'ha-sicherung.db': HA_COPY, 'ha-sicherung-wiederherstellen.db': HA_COPY_WAITS };
-  assert.deepEqual([HA_COPY, HA_COPY_WAITS], ['ha-backup.db', 'ha-backup-restore.db']);
-  for (const old of Object.keys(files)) fs.writeFileSync(path.join(dir, old), old);
-  dataFoldersMigrate(dir, { log: quiet, env: {} });
-  for (const [old, now] of Object.entries(files)) assert.ok(fs.existsSync(path.join(dir, now)) && !fs.existsSync(path.join(dir, old)), now);
-  // the previous version of this test does not know the new names: they go back
-  const previous = tempDir('lh-pn-prev-');
-  assert.ok(Object.keys(files).every((old) => filesUnknownTo(previous).includes(old)), 'without a data-names.js or table it knows none');
-  dataFoldersBack(dir, { only: filesUnknownTo(previous), log: quiet });
-  for (const [old, now] of Object.entries(files)) assert.ok(fs.existsSync(path.join(dir, old)) && !fs.existsSync(path.join(dir, now)), old);
-  // a previous version that carries the table knows them
-  fs.mkdirSync(path.join(previous, 'lib', 'core', 'legacy'), { recursive: true });
-  fs.copyFileSync(new URL('../../layerholm/lib/core/legacy/data-files.json', import.meta.url), path.join(previous, 'lib', 'core', 'legacy', 'data-files.json'));
-  assert.deepEqual(filesUnknownTo(previous), [], 'a version with the table keeps the new names');
-  assert.deepEqual(Object.entries(KEY_COPY), [['pforte-schluessel.json', 'gateway-key.json']]);
-});

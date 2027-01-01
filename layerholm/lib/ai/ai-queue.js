@@ -1,6 +1,7 @@
 // Job queue for order-mail recognition and the call into the Python part (ai/bridge.py).
 // Python recognises known shops in milliseconds with fixed parsers; everything else goes to the AI as a background job
 // – only one at a time, because a local AI on weak hardware would otherwise bring everything to a crawl.
+import { suggestVat } from '../inventory/vat-price.js';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,13 +9,13 @@ import { mailFileToText } from '../util/mail-file.js';
 import { llmConfig, llmOn, llmTest } from './llm.js';
 import { DEFAULTS } from './ai-settings.js';
 import { synthHeader } from './ai-mail-header.js';
-import { storedWord } from './ai-words.js';
 import { TZ, jsonOr, errorText } from '../util/util.js';
 import { aiOnHomeNetwork } from '../billing/receipt-redaction.js';
 import { programCandidates, PYTHON } from '../core/programs.js';
 import { mustExist } from '../http/http-error.js';
 import { detectPlatform } from '../library/library-paths.js';
 import { cutText } from '../../shared/cut-text.js';
+import { plainError } from '../util/plain-error.js';
 
 const AI_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'ai');
 // this many finished jobs stay in the list; older ones are deleted when the next new job is created
@@ -92,13 +93,13 @@ function runBridge(input, timeoutMs, onStart) {
     if (!python) { resolve({ ok: false, error: missing }); return; }
     try {
       child = spawn(python, ['-I', path.join(AI_DIR, 'bridge.py')], { cwd: AI_DIR, stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch (e) { resolve({ ok: false, error: `Python nicht startbar: ${e.message}` }); return; }
+    } catch (e) { resolve({ ok: false, error: `Python nicht startbar: ${plainError(e.message)}` }); return; }
     let out = '', err = '', done = false;
     const finish = (r) => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
     const timer = setTimeout(() => { child.kill('SIGKILL'); finish({ ok: false, error: `Zeitlimit überschritten (${Math.round(timeoutMs / 1000)} s)` }); }, timeoutMs);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
-    child.on('error', (/** @type {NodeJS.ErrnoException} */ e) => finish({ ok: false, error: e.code === 'ENOENT' ? missing : e.message }));
+    child.on('error', (/** @type {NodeJS.ErrnoException} */ e) => finish({ ok: false, error: e.code === 'ENOENT' ? missing : plainError(e.message) }));
     child.on('close', (code) => {
       try { finish(JSON.parse(out.trim().split('\n').pop())); } catch {
         finish({ ok: false, error: cutText((err.trim().split('\n').pop() || `Python beendet mit Code ${code}`), 400) });
@@ -430,7 +431,7 @@ export function createAiQueue(ctx) {
     return {
       id: j.id, status: j.status, name: j.name, source: j.source, error: j.error, purchase_id: j.purchase_id,
       created_at: j.created_at, started_at: j.started_at, finished_at: j.finished_at, ahead: queueInfo(j),
-      mail_type: storedWord(first.mail_type) || null, shop: first.shop || null, order_number: first.order_number || null, total: first.total ?? null,
+      mail_type: first.mail_type || null, shop: first.shop || null, order_number: first.order_number || null, total: first.total ?? null,
       orders: orders.length, items: orders.reduce((s, x) => s + (x.items || []).length, 0),
     };
   }
@@ -453,7 +454,7 @@ export function createAiQueue(ctx) {
     return {
       id: j.id, status: j.status, name: j.name, source: j.source, error: j.error, purchase_id: j.purchase_id,
       created_at: j.created_at, started_at: j.started_at, finished_at: j.finished_at, ahead: queueInfo(j), stats,
-      mail: j.mail, orders: orders.map((o) => mapOrder(o, !!j.no_header)),
+      mail: j.mail, orders: orders.map((o) => suggestVat(db, mapOrder(o, !!j.no_header), j.mail)),
     };
   }
 

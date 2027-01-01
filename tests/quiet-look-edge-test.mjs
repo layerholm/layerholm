@@ -26,6 +26,7 @@ function colours(pixels) {
 async function colourField(page, edge, tag, width, route, id) {
   await open(page, route, id);
   if (width < 700) { await page.inPage("document.querySelector('.filt-btn')?.click(), 1"); await page.settled(); }
+  await page.inPage(OPEN_MORE);
   await page.inPage(`document.querySelector('${id}').scrollIntoView({ block: 'center' }), 1`);
   const idle = colours(await pixelsOf(edge, await page.inPage(boxOf(id))));
   ok(idle.red < 0.45 && idle.families >= 3, `${tag} ${route}: no choice does not look red (${idle.red.toFixed(2)}, ${idle.families})`);
@@ -38,11 +39,15 @@ async function colourField(page, edge, tag, width, route, id) {
   await page.settled();
 }
 
+/** The color field of the stock page stands behind „Mehr Filter“. */
+const OPEN_MORE = "(() => { const more = document.querySelector('#f-more'); if (more) more.open = true; return 1; })()";
+
 /** Every row of the stock filters reaches the same right edge. @param {any} page @param {number} width */
 async function filterRows(page, width) {
   await screenSize(page.edge, width, 900);
   await open(page, 'stock', '#f-col');
-  const ends = await page.inPage(`(() => { const rows = new Map(); for (const e of document.querySelector('.filt-search').children) { if (!e.offsetParent) continue;
+  await page.inPage(OPEN_MORE);
+  const ends = await page.inPage(`(() => { const rows = new Map(); for (const e of document.querySelectorAll('.stock-find > *, .f-more-box > *')) { if (!e.offsetParent) continue;
     const r = e.getBoundingClientRect(), key = Math.round(r.top / 20); rows.set(key, Math.max(rows.get(key) || 0, Math.round(r.right))); } return [...rows.values()]; })()`);
   ok(Math.max(...ends) - Math.min(...ends) <= 2, `${width} px: filter rows end at one edge (${ends})`);
   await page.shot(`quiet-filters-${width}`);

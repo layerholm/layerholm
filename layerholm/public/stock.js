@@ -7,11 +7,24 @@
 // Prefix: stock – global names in this file are named stock… or STOCK_… (tools/global-names.mjs checks this)
 
 /* ---------- View: stock ---------- */
-const stockUi = store.get('stockUi', { q: '', loc: '', mat: '', status: 'present', open: {} });
-stockUi.status = legacyValue('stockStatus', stockUi.status);
-stockUi.trait = legacyValue('stockTrait', stockUi.trait);
-if (!stockUi.status) stockUi.status = stockUi.showUsed ? 'all' : 'present';
-const STOCK_STATUS_FILTER = { present: 'Alle da', new: 'Neu', opened: 'Angebrochen', empty: 'Verbraucht', samples: 'Proben', all: 'Alle' };
+/**
+ * Bring a remembered filter into today's form (before: one status, material and location; before that German values).
+ * @param {Record<string, any>} ui
+ * @returns {Record<string, any>} the same object
+ */
+function stockUiUpgrade(ui) {
+  const status = legacyValue('stockStatus', ui.status) || (ui.showUsed ? 'all' : 'present');
+  ui.states = ui.states || (status === 'present' ? [] : [status]);
+  ui.mats = ui.mats || (ui.mat ? [ui.mat] : []);
+  ui.locs = ui.locs || (ui.loc ? [ui.loc] : []);
+  ui.trait = legacyValue('stockTrait', ui.trait) || '';
+  Object.assign(ui, { q: ui.q || '', only: ui.only || '', open: ui.open || {} });
+  for (const old of ['status', 'mat', 'loc', 'showUsed']) delete ui[old];
+  return ui;
+}
+
+const stockUi = stockUiUpgrade(store.get('stockUi', {}));
+const STOCK_STATUS_FILTER = { present: 'Alle da', new: 'Neu', opened: 'Angebrochen', empty: 'Verbraucht', samples: 'Proben', refills: 'Refills', all: 'Alle' };
 /**
  * Does the spool match the status filter (in stock, new, opened, empty, samples, refills, all)?
  * @param {Spool} s
@@ -208,7 +221,7 @@ function stockAirtightDays(s, base) {
 }
 
 /**
- * Storage location choice in the filter: tree with occupancy, plus locations that appear only on spools (not created)
+ * Storage location choice of a select (label sheets): tree with occupancy, plus locations that appear only on spools (not created)
  * @param {Spool[]} all
  * @returns {Array<{ v: string, label: string }>}
  */
@@ -228,7 +241,7 @@ function stockUnderMinimum(active) {
   const activeBySort = new Map();
   for (const s of active) { const k = stockSortKeyOf(s); activeBySort.set(k, (activeBySort.get(k) || 0) + 1); }
   const under = [];
-  for (const so of state.sorts.filter((x) => x.min_stock)) {
+  for (const so of state.sorts.filter((x) => x.min_stock && !x.stopped)) {
     const present = activeBySort.get(stockSortKeyOf(so)) || 0;
     if (present < so.min_stock) under.push({ ...so, present });
   }
@@ -237,35 +250,13 @@ function stockUnderMinimum(active) {
 /** everything the stock page shows at the top: numbers, hints, filter selection @param {Spool[]} all @returns {AppStockPageData} */
 function stockPageData(all) {
   const active = all.filter(stockIsStock);
-  // only offer attributes that actually occur in stock
-  const traits = listTraitsOn() ? [...new Set(all.flatMap(listSpoolTraits))].sort((a, b) => listTraitLabel(a).localeCompare(listTraitLabel(b), 'de')) : [];
-  if (stockUi.trait && !traits.includes(stockUi.trait)) stockUi.trait = '';
   return {
     active,
-    samples: all.filter((s) => s.is_sample && s.status !== 'empty'),
-    locOpts: stockLocationFilterOptions(all),
-    mats: [...new Set(all.map((s) => s.material))].sort(sortAZ),
-    traits,
     under: stockUnderMinimum(active),
     dry: active.filter(stockNeedsDrying),
     // new spools without packaging info (neither shrink-wrapped nor unpacked) – set them all at once
     undecided: feat('sealed') ? active.filter((s) => s.status === 'new' && !s.sealed && !s.unpacked_at && !s.ams_unit_id) : [],
   };
-}
-/**
- * Number tiles at the top (spools present, new, opened, samples, refills); tapping sets the status filter.
- * @param {AppStockPageData} options
- * @returns {string} HTML
- */
-function stockStatsHtml({ active, samples }) {
-  const tile = (key, num, label) => `<button class="stat${stockUi.status === key ? ' on' : ''}" data-sf="${key}"><b>${num}</b><span>${label}</span></button>`;
-  return `
-      ${tile('present', active.length, plural(active.length, 'Rolle da', 'Rollen da'))}
-      ${tile('new', active.filter((s) => s.status === 'new').length, 'neu')}
-      ${tile('opened', active.filter((s) => s.status === 'opened').length, 'angebrochen')}
-      ${samples.length ? tile('samples', samples.length, samples.length === 1 ? 'Probe' : 'Proben') : ''}
-      ${active.some((s) => s.refill) ? tile('refills', active.filter((s) => s.refill).length, 'Refills') : ''}
-    `;
 }
 /**
  * Hints: sorts below minimum stock, spools to dry, packaging still undecided
@@ -279,90 +270,6 @@ function stockNoticesHtml({ under, dry, undecided }) {
       ? 'Rolle sollte' : 'Rollen sollten'} getrocknet werden<span>anzeigen ›</span></button>` : ''}
     ${undecided.length ? `<button class="notice info" id="n-seal">${iconHtml('lock')} ${undecided.length} neue ${undecided.length === 1
       ? 'Rolle' : 'Rollen'}: noch eingeschweißt?<span>auf einmal festlegen ›</span></button>` : ''}`;
-}
-/**
- * Search field and selection for material, storage location/AMS and attribute.
- * @param {AppStockPageData} options
- * @returns {string} HTML
- */
-function stockFiltersHtml({ mats, locOpts, traits }) {
-  return `
-      <input class="search" type="search" id="f-q" placeholder="Suchen: Farbe, Hersteller …" value="${esc(stockUi.q)}">
-      <select id="f-mat" aria-label="Material">
-        <option value="">Alle Materialien</option>${mats.map((m) => `<option${m === stockUi.mat ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select>
-      <select id="f-loc" aria-label="Lagerort"><option value="">Alle Lagerorte</option>
-        <option value="__ams"${stockUi.loc === '__ams' ? ' selected' : ''}>${terms('In Mehrfarb-Einheiten')} (alle)</option>
-        ${state.amsUnits.map((u) => `<option value="ams:${u.id}"${stockUi.loc === `ams:${u.id}` ? ' selected' : ''}>${esc(stockUnitTitle(u))}</option>`).join('')}
-        ${locOpts.map((o) => `<option value="${esc(o.v)}"${o.v === stockUi.loc ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}
-        <option value="__none"${stockUi.loc === '__none' ? ' selected' : ''}>ohne Lagerort</option></select>
-      ${traits.length ? `<select id="f-trait" aria-label="Merkmal"><option value="">Alle Merkmale</option>${traits.map((k) => `<option value="${esc(k)}"${k === stockUi.trait
-        ? ' selected' : ''}>${esc(listTraitLabel(k))}</option>`).join('')}</select>` : ''}
-      ${stockKindFilterHtml()}
-      ${stockProfFilterHtml()}
-      ${stockColorFilterHtml()}
-      ${stockFilterActive() ? '<button type="button" class="btn sm" id="f-reset">✕ Alle Filter löschen</button>' : ''}
-      ${foldBtnHtml(STOCK_FILTERS, stockFiltersSet())}
-    `;
-}
-/** Filter for an own kind, only while there is one. @returns {string} HTML */
-function stockKindFilterHtml() {
-  if (!ownKindsOn() || !state.ownKinds.some((k) => String(k.id) === stockUi.kind)) stockUi.kind = '';
-  return ownKindsOn() ? `<select id="f-kind" aria-label="Eigene Art">${ownKindsOptionsHtml(stockUi.kind, 'Alle eigenen Arten')}</select>` : '';
-}
-/**
- * Filter for missing profiles (feature profile_gaps, only once profiles are imported).
- * @returns {string} HTML
- */
-function stockProfFilterHtml() {
-  const a = state.profileCoverage;
-  if (!a || !Object.keys(a.bases).length) { stockUi.prof = ''; return ''; }
-  return `<select id="f-prof" aria-label="Slicer-Profil"><option value="">Alle Profile</option>
-    <option value="missing"${stockUi.prof ? ' selected' : ''}>⚠ Profil fehlt</option></select>`;
-}
-/**
- * Color picker of the filter row (feature color_search): shows the spools with the most similar color above the list.
- * @returns {string} HTML
- */
-function stockColorFilterHtml() {
-  if (!feat('color_search') || !state.spools.length) return ''; // without spools there is nothing to filter (l12-13)
-  const picker = `<input type="color" id="f-col" value="${esc(stockUi.col || '#d32f2f')}" aria-label="Farbe wählen"
-    class="col-pick${stockUi.col ? '' : ' col-idle'}">`;
-  // active: the color clear button removes the filter like the other filter buttons; the picker next to it changes the color
-  if (stockUi.col) return `<span class="btn-row" data-css="display:inline-flex;gap:2px;align-items:center"><button type="button" class="btn sm primary" id="f-col-off"
-    title="Farbfilter löschen">${iconHtml('colors')} Farbe ✕</button>${picker}</span>`;
-  return `<label class="btn sm" title="Rollen nach Farbe suchen (Farbcode)">${iconHtml('colors')} Farbe${picker}</label>`;
-}
-/** Is any filter set (search, material, location, attribute, color or a status other than the default "all present")? @returns {boolean} */
-const stockFilterActive = () => !!(stockUi.q || stockUi.mat || stockUi.loc || stockUi.trait || stockUi.col || stockUi.prof || stockUi.kind
-  || (stockUi.status && stockUi.status !== 'present'));
-/** Name of the block with the filters (folds.js). */
-const STOCK_FILTERS = 'stock-filters';
-/** How many filters behind the button are set; the search field stays in sight and does not count. @returns {number} */
-const stockFiltersSet = () => [stockUi.mat, stockUi.loc, stockUi.trait, stockUi.col, stockUi.prof, stockUi.kind,
-  stockUi.status === 'present' ? '' : stockUi.status].filter(Boolean).length;
-/** Frame in which the color matches are redrawn (0 = none scheduled) */
-let stockColorRaf = 0;
-/** Redraw color matches at most once per frame (the picker reports very often while dragging). @returns {void} */
-function stockColorHitSoon() {
-  if (stockColorRaf) return;
-  stockColorRaf = requestAnimationFrame(() => { stockColorRaf = 0; stockColorHit(); });
-}
-/** Color search matches above the list: the most similar spools with color code (like the stock tools color search). @returns {void} */
-function stockColorHit() {
-  const box = $('#f-colhits');
-  if (!box) return;
-  const target = stockUi.col ? colorRgb(stockUi.col) : null;
-  if (!target) { box.innerHTML = ''; return; }
-  const hits = state.spools.filter((x) => x.status !== 'empty' && colorRgb(spoolHex(x)))
-    .map((x) => ({ s: x, d: colorDistancePerceived(target, colorRgb(spoolHex(x))) })).sort((a, b) => a.d - b.d).slice(0, STOCK_TOOL_COLOR_HITS);
-  box.innerHTML = `<div class="section-title"><span>${iconHtml('colors')} Ähnlichste Farben zu ${dot('', 'sm', stockUi.col)} ${esc(stockUi.col)}</span>
-    <button type="button" class="linkbtn" id="f-col-remove">✕ Farbe aus</button></div>
-    <div class="card">${hits.map(stockToolColorHitHtml).join('') || '<div class="empty">Keine Rollen mit Farbcode im Lager.</div>'}</div>`;
-  $$('[data-lpcard]', box).forEach((b) => b.addEventListener('click', () => {
-    const spool = state.spools.find((x) => x.id === Number(b.dataset.lpcard));
-    if (spool) cardShow(spool);
-  }));
-  $('#f-col-remove', box).addEventListener('click', () => { stockUi.col = ''; store.set('stockUi', stockUi); renderStock(); });
 }
 /** The tools behind „Werkzeuge ▾“ stay open over a redraw of the page. */
 let stockMenuOpen = false;
@@ -380,11 +287,11 @@ const STOCK_LIST_TOOLS = [
 /** Buttons above the list: the two ways to add a roll, everything else behind „Werkzeuge ▾“. @returns {string} HTML */
 function stockActionsHtml() {
   return `
-    <div class="btn-row" data-css="margin-bottom:10px">
+    <div class="btn-row stock-add">
       ${routeOff('goods-receipt') ? ''
         : '<a class="btn primary btn-two" href="#goods-receipt">+ Ware einbuchen<span class="btn-sub">ganze Bestellung</span></a>'}
       <button class="btn btn-two" id="add-single">+ Einzelne Rolle<span class="btn-sub">ohne Bestellung</span></button>
-      <button type="button" class="btn" id="b-tools" aria-expanded="${stockMenuOpen}" aria-controls="stock-tool-row">Werkzeuge ▾</button>
+      <button type="button" class="btn" id="b-tools" data-css="white-space:nowrap" aria-expanded="${stockMenuOpen}" aria-controls="stock-tool-row">Werkzeuge ▾</button>
     </div>
     <div class="btn-row" id="stock-tool-row" data-css="margin-bottom:10px"${stockMenuOpen ? '' : ' hidden'}>
       ${routeOff('stocktaking') ? '' : '<a class="btn" href="#stocktaking">' + iconHtml('stocktaking') + ' Inventur</a>'}
@@ -428,67 +335,17 @@ function stockToolLinksHtml() {
  */
 function stockPageHtml(d) {
   return `
+    <div id="stock-head">${stockKpiHtml(d)}</div>
     ${stockActionsHtml()}
-    <div class="stats-row stock-stats">${stockStatsHtml(d)}</div>
     <div class="stock-notes">${stockNoticesHtml(d)}
       <div id="n-shelf-slot"></div>
       <div id="n-dryer-slot"></div>
       <div id="n-merge-slot"></div>
     </div>
-    <div class="${foldClass(STOCK_FILTERS)}" id="${STOCK_FILTERS}">
-      <div class="chips wrap" id="f-status">${Object.entries(STOCK_STATUS_FILTER).map(([k, l]) => `<button class="chip${stockUi.status === k
-        ? ' on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
-      <div class="filters filt-search">${stockFiltersHtml(d)}</div>
-    </div>
+    ${stockFiltersHtml()}
     <div id="f-colhits"></div>
     <div id="stock-list"></div>
     <div id="n-late"></div>`;
-}
-/** Wire up the stock page filters; every change is remembered and redraws the list. @returns {void} */
-function stockWireFilters() {
-  const rerender = () => { store.set('stockUi', stockUi); foldCount(STOCK_FILTERS, stockFiltersSet()); listDraw(); };
-  $$('[data-sf]', view).forEach((b) => b.addEventListener('click', () => {
-    // clicking the active filter again → back to the default "all present" (consistent with all filter tiles)
-    stockUi.status = stockUi.status === b.dataset.sf ? 'present' : b.dataset.sf;
-    $$('[data-sf]', view).forEach((x) => x.classList.toggle('on', x.dataset.sf === stockUi.status));
-    rerender();
-  }));
-  $('#f-q').addEventListener('input', (e) => {
-    stockUi.q = /** @type {HTMLInputElement} */ (e.target).value;
-    rerender();
-  });
-  $('#f-mat').addEventListener('change', (e) => {
-    stockUi.mat = /** @type {HTMLInputElement} */ (e.target).value;
-    rerender();
-  });
-  $('#f-loc').addEventListener('change', (e) => {
-    stockUi.loc = /** @type {HTMLInputElement} */ (e.target).value;
-    stockUi.places = locRemember({ location: stockUi.loc }, stockUi.places);
-    rerender();
-  });
-  $('#f-trait')?.addEventListener('change', (e) => { stockUi.trait = /** @type {HTMLInputElement} */ (e.target).value; rerender(); });
-  $('#f-prof')?.addEventListener('change', (e) => { stockUi.prof = /** @type {HTMLSelectElement} */ (e.target).value; rerender(); });
-  stockWireColorAndReset();
-}
-/** Wire up the own kind filter, the color picker and the clear-all-filters button; show color matches right away. @returns {void} */
-function stockWireColorAndReset() {
-  $('#f-kind')?.addEventListener('change', (e) => {
-    stockUi.kind = /** @type {HTMLSelectElement} */ (e.target).value; store.set('stockUi', stockUi);
-    foldCount(STOCK_FILTERS, stockFiltersSet()); listDraw();
-  });
-  const picker = /** @type {HTMLInputElement|null} */ ($('#f-col'));
-  // show matches right away while moving in the picker (only the match box, the page stays – otherwise the picker would close)
-  picker?.addEventListener('input', () => { stockUi.col = picker.value; stockColorHitSoon(); });
-  // Picker closed: remember and redraw the page (color clear button, clear-all-filters button)
-  picker?.addEventListener('change', () => { stockUi.col = picker.value; store.set('stockUi', stockUi); renderStock(); });
-  $('#f-col-off')?.addEventListener('click', () => { stockUi.col = ''; store.set('stockUi', stockUi); renderStock(); });
-  $('#f-reset')?.addEventListener('click', () => {
-    Object.assign(stockUi, { q: '', mat: '', loc: '', trait: '', col: '', prof: '', kind: '', status: 'present' });
-    store.set('stockUi', stockUi);
-    renderStock();
-  });
-  stockColorHit();
-  foldWire(STOCK_FILTERS);
 }
 /** Wire up the buttons and hints of the stock page. @param {AppStockPageData} options @returns {void} */
 function stockWireButtons({ under, dry, undecided }) {
@@ -545,7 +402,7 @@ async function renderStock(qs) {
   routerSetTitle('Lager');
   routerSetTopinfo('');
   const notes = stockAskNotices();
-  [state.spools] = await Promise.all([api('GET', 'spools'), stockLoadForecast(), xfLoad(), waitShort(notes.map((n) => n.filled))]);
+  [state.spools] = await Promise.all([api('GET', 'spools'), stockLoadSummary(), stockLoadForecast(), xfLoad(), waitShort(notes.map((n) => n.filled))]);
   spoolsAt = Date.now();
   await stockFilterFollow();
   const pageData = stockPageData(state.spools);
@@ -560,9 +417,9 @@ async function renderStock(qs) {
 
 /** The location filter follows a renamed storage location. @returns {Promise<void>} */
 async function stockFilterFollow() {
-  const filter = { location: stockUi.loc };
-  await locCatchUp(filter, stockUi.places);
-  stockUi.loc = filter.location;
+  const places = stockUi.locs.map((location) => ({ location }));
+  await locCatchUp(places, stockUi.places);
+  stockUi.locs = places.map((p) => p.location);
 }
 
 /**
@@ -576,8 +433,9 @@ function stockSealManyBodyHtml(list) {
       <div class="btn-row" data-css="margin:0 0 8px"><button type="button" class="btn sm" data-all="1">Alle anhaken</button>` +
         `<button type="button" class="btn sm" data-all="0">Keine</button></div>
       <div class="card">${list.map((s) => `
-      <label class="item" data-css="cursor:pointer"><input type="checkbox" data-seal="${s.id}" checked>${dot(s.color, 'sm', s.color_hex)}
-        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockPlaceName(s) || 'ohne Lagerort')}${s.purchase_date ? ` · gekauft ${fmtDate(
+      <label class="item" data-css="cursor:pointer"><input type="checkbox" data-seal="${s.id}" checked>${spoolDot(s, 'sm')}
+        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockSpoolNo(s))} · ${esc(stockPlaceName(s) || 'ohne Lagerort')}${s.purchase_date
+          ? ` · gekauft ${fmtDate(
           s.purchase_date)}` : ''}</div></span>
       </label>`).join('')}</div>`;
 }
@@ -617,7 +475,7 @@ function stockShowShelf(sw) {
         'Tag', 'Tagen')} nicht benutzt${byRole(' (einstellbar unter Einstellungen › Preise für die Berechnung › Trocknen)', '')}.
       Aufbrauchen (z. B. für Testdrucke, Halter, Deckel) oder trocknen und gut verpackt lagern.</p>
       <div class="card">${sw.spools.map((s) => `
-      <button type="button" class="item pick" data-shelf="${s.id}">${dot(s.color, 'sm', s.color_hex)}
+      <button type="button" class="item pick" data-shelf="${s.id}">${spoolDot(s, 'sm')}
         <span class="grow"><b>${esc(s.label)}</b><div class="line2">${s.rest != null ? `${fmtNum(s.rest, 0)} g · ` : ''}${esc(s.where)} · ${s.last_use ? `zuletzt benutzt ${fmtDate(
           String(s.last_use).slice(0, 10))}` : 'seit dem Öffnen unbenutzt'} (${s.idle} ${plural(s.idle, 'Tag', 'Tage')})</div></span>
       </button>`).join('')}</div>`,
@@ -691,8 +549,9 @@ function stockShowDrying(list) {
       || '')}), angebrochen, nicht im Trockenschrank oder ${terms('in einer Mehrfarb-Einheit')} und seit mehr als ${countText(state.settings.drying_weeks || 4,
           0, 'Woche', 'Wochen')} nicht getrocknet.</p>
       <div class="card">${list.map((s) => `
-      <div class="item">${dot(s.color, 'sm', s.color_hex)}
-        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockPlaceName(s) || 'ohne Lagerort')} · getrocknet: ${s.dried_at ? fmtDate(
+      <div class="item">${spoolDot(s, 'sm')}
+        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockSpoolNo(s))} · ${esc(stockPlaceName(s) || 'ohne Lagerort')} ·
+          getrocknet: ${s.dried_at ? fmtDate(
           s.dried_at) : 'nie'}</div></span>
         <button type="button" class="btn sm" data-dried="${s.id}">Heute getrocknet</button>
       </div>`).join('')}</div>`,
@@ -709,6 +568,8 @@ function stockShowDrying(list) {
   }, '…', { staysBlocked: true })));
 }
 
+/** Which of two equal spools: the lid number, else the spool number, written as on the label. @param {Spool} s @returns {string} */
+const stockSpoolNo = (s) => (s.cap_no ? `Deckel ${s.cap_no}` : `Rolle ${s.id}`);
 /** Display name of a spool: manufacturer material color. @param {Spool} s @returns {string} */
 const stockSpoolTitle = (s) => [s.manufacturer, s.material, s.color].filter(Boolean).join(' ');
 

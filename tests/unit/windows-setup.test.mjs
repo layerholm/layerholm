@@ -149,10 +149,13 @@ test('Rückroll abgebrochen (3): eigene Meldung und Rückgabewert 13 im stillen 
   assert.match(CODE, /LAYERHOLM_BACKUP_PASSWORD/, 'die Meldung nennt den Weg für den stillen Lauf');
 });
 
-// source guard: text. The assistant in the browser has to name the file path the setup writes to
-test('Browser-Assistent nennt für Windows den ganzen Dateipfad', () => {
-  const ui = fs.readFileSync(new URL('../../layerholm/public/auth-ui.js', import.meta.url), 'utf8');
-  assert.match(ui, /ProgramData\\\\Layerholm\\\\setup-code\.txt/);
+// source guard: text. The first page names the start menu entry; the way by hand (full path the setup writes to) stays in INSTALLATION.md
+test('Browser-Assistent nennt für Windows den Startmenü-Eintrag, INSTALLATION.md den ganzen Dateipfad', () => {
+  /** A file of the app. @param {string} rel @returns {string} */
+  const read = (rel) => fs.readFileSync(new URL(`../../layerholm/${rel}`, import.meta.url), 'utf8');
+  assert.match(read('public/auth-ui.js'), /Startmenü <b>Layerholm Einrichtungscode<\/b>/);
+  assert.doesNotMatch(read('public/auth-ui.js'), /Get-Content/);
+  assert.match(read('INSTALLATION.md'), /Get-Content C:\\ProgramData\\Layerholm\\setup-code\.txt/);
 });
 
 // Windows release test: the page "Bereit zur Installation" (ready to install) named only the target folder and tasks. Now UpdateReadyMemo also shows
@@ -505,4 +508,120 @@ test('setup-check-build finds the line where the server opens its port, exactly 
   const mark = /\$mark = '([^']+)'/.exec(file('tools/windows/setup-check-build.ps1'))?.[1] ?? '';
   assert.ok(mark);
   assert.equal(file('layerholm/lib/http/server-start.js').split(mark).length - 1, 1, mark);
+});
+
+// ---------- set-up code: browser link and start menu entry ----------
+// source guard: the finish page and the start menu are declarations of the setup; the real run is setup-check.ps1 (block 'gui')
+test('Einrichtungscode: „im Browser öffnen“ trägt ihn mit, Verknüpfungen und Layerholm.url nie; neuer Startmenü-Eintrag', () => {
+  const open = CODE.split('\n').find((z) => z.includes('Description: "Layerholm jetzt im Browser öffnen"')) ?? '';
+  assert.match(open, /^Filename: "\{code:BrowserTarget\}";/);
+  assert.match(open, /postinstall shellexec/, 'postinstall starts it as the normal user');
+  assert.doesNotMatch(open, /runascurrentuser/);
+  assert.match(CODE, /function BrowserTarget[\s\S]*?'\/#setup-code=' \+ SetupCodeCached\s+else Result := ExpandConstant\('\{app\}\\Layerholm\.url'\);/);
+  const links = CODE.split('\n').filter((z) => /^(Name: "\{auto|Filename: "\{app\}\\Layerholm\.url"; Section)/.test(z));
+  assert.ok(links.length >= 5 && links.every((z) => !/setup-code=|SetupCode|BrowserTarget/.test(z)), 'no link carries the code');
+  assert.match(CODE, /^Source: "setup-code-windows\.ps1"; DestDir: "\{app\}"; Flags: ignoreversion$/m);
+  assert.ok(links.some((z) => z.includes('{autoprograms}\\Layerholm Einrichtungscode"') && z.includes('-File ""{app}\\setup-code-windows.ps1""')));
+});
+
+const CODE_SCRIPT = fileURLToPath(new URL('../../tools/windows/setup-code-windows.ps1', import.meta.url));
+const SAMPLE = 'ABCD-EFGH-JKMN';
+
+/** An install folder with its service file and a data folder. @param {number} port @param {string} [code] content of setup-code.txt */
+function codeFolders(port, code) {
+  const root = tempDir('lh-code-win-'), data = path.join(root, 'data & more');
+  fs.mkdirSync(data);
+  fs.writeFileSync(path.join(root, 'layerholm-service.xml'),
+    `<service><env name="PORT" value="${port}"/><env name="DATA_DIR" value="${data.replaceAll('&', '&amp;')}"/></service>`);
+  if (code) fs.writeFileSync(path.join(data, 'setup-code.txt'), `${code}\n`);
+  return root;
+}
+
+/** Run the script; the clipboard of this computer stays untouched (a function stands in for Set-Clipboard). @param {string} root install folder */
+function codeScript(root) {
+  const copied = path.join(root, 'clipboard.txt');
+  const command = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; '
+    + `function Set-Clipboard { param($Value) [IO.File]::WriteAllText('${copied}', $Value) }; & '${CODE_SCRIPT}' -Program '${root}'; exit $LASTEXITCODE`;
+  const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', command], { timeout: 300000 });
+  let out = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { out += d; });
+  return new Promise((done) => child.on('close', (status) => done({ status, out,
+    copied: fs.existsSync(copied) ? fs.readFileSync(copied, 'utf8') : '' })));
+}
+
+/** Dummy of the running app: answers /api/auth/state. @param {object} state @param {(port: number) => Promise<void>} body */
+async function fakeApp(state, body) {
+  const server = http.createServer((req, res) => {
+    res.writeHead(req.url === '/api/auth/state' ? 200 : 404, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify(state));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  try { await body(/** @type {import('node:net').AddressInfo} */ (server.address()).port); } finally { server.close(); }
+}
+
+/** A port nobody listens on. @returns {Promise<number>} */
+async function deadPort() {
+  let free = 0;
+  await fakeApp({}, async (port) => { free = port; });
+  return free;
+}
+
+const winOnly = { skip: process.platform !== 'win32' && 'Windows' };
+
+test('setup-code-windows.ps1: Datei hat BOM und CRLF', () => {
+  const raw = fs.readFileSync(CODE_SCRIPT);
+  // source guard: PowerShell on Windows needs BOM and CRLF, and only the text shows that no browser starts with administrator rights
+  assert.deepEqual([...raw.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  // source guard: PowerShell on Windows needs BOM and CRLF, and only the text shows that no browser starts with administrator rights
+  assert.ok(!/(^|[^\r])\n/.test(raw.toString('utf8')), 'CRLF');
+  // source guard: PowerShell on Windows needs BOM and CRLF, and only the text shows that no browser starts with administrator rights
+  assert.doesNotMatch(raw.toString('utf8'), /Start-Process\s+["']?http|Invoke-Item|explorer\.exe/i, 'no browser from the administrator process');
+});
+
+test('an elevated PowerShell is started by its full path, never by name through the search path', () => {
+  for (const rel of ['tools/windows/setup-code-windows.ps1', 'tools/windows/rollback-windows.ps1', 'layerholm/start-windows.ps1', 'layerholm/uninstall-windows.ps1']) {
+    const text = fs.readFileSync(new URL(`../../${rel}`, import.meta.url), 'utf8');
+    const lines = text.split('\n').filter((l) => /-Verb\s+RunAs/.test(l));
+    // source guard: the elevation prompt cannot be run in a test, only the text shows which program it names
+    assert.equal(lines.length, 1, rel);
+    // source guard: the elevation prompt cannot be run in a test, only the text shows which program it names
+    assert.match(lines[0], /Start-Process "\$\(\[Environment\]::SystemDirectory\)\\WindowsPowerShell\\v1\.0\\powershell\.exe" -Verb RunAs/, rel);
+  }
+});
+
+test('setup-code-windows.ps1: ohne Konto zeigt und kopiert es den Code', winOnly, async () => {
+  await fakeApp({ setup: true, setup_code: true }, async (port) => {
+    const r = await codeScript(codeFolders(port, SAMPLE));
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, new RegExp(`Einrichtungscode: +${SAMPLE}`));
+    assert.match(r.out, /Der Code ist kopiert\. Füge ihn im Browser mit Strg\+V ein\./);
+    assert.equal(r.copied, SAMPLE);
+  });
+});
+
+test('setup-code-windows.ps1: mit Konto sagt es das und kopiert nichts, auch wenn noch eine Datei liegt', winOnly, async () => {
+  await fakeApp({ setup: false }, async (port) => {
+    const r = await codeScript(codeFolders(port, SAMPLE));
+    assert.equal(r.status, 0, r.out);
+    assert.match(r.out, /Es gibt schon ein Konto/);
+    assert.doesNotMatch(r.out, new RegExp(SAMPLE));
+    assert.equal(r.copied, '');
+  });
+});
+
+test('setup-code-windows.ps1: läuft nicht, verlangt keinen Code, kein Datenordner', winOnly, async () => {
+  const port = await deadPort();
+  const off = await codeScript(codeFolders(port));
+  assert.equal(off.status, 1, off.out);
+  assert.match(off.out, /Layerholm läuft nicht\. Starte den PC neu/);
+  const file = await codeScript(codeFolders(port, SAMPLE));
+  assert.equal(file.copied, SAMPLE, file.out);
+  assert.match(file.out, /Layerholm antwortet gerade nicht/);
+  await fakeApp({ setup: true, setup_code: false }, async (live) => {
+    assert.match((await codeScript(codeFolders(live))).out, /verlangt keinen Einrichtungscode/);
+  });
+  const none = await codeScript(tempDir('lh-code-none-'));
+  assert.equal(none.status, 1, none.out);
+  assert.match(none.out, /Den Datenordner kenne ich nicht/);
 });

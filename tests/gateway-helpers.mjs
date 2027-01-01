@@ -1,5 +1,5 @@
 // Shared helpers of the gateway tests: start the gateway as a real process (as in the service, with --permission) and send signed requests.
-import { oldCommand } from './legacy/old-gateway.mjs';
+import { headersOfProtocol9, oldCommand } from './legacy/old-gateway.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -39,7 +39,7 @@ export const runIn = (dir, data, extra, ...args) => {
 const START_TRIES = 4; // attempts with new ports if self-chosen ones have been taken in the meantime
 
 /** Start the gateway as a process; log() returns the output. */
-function gatewayProcess(data, dir, extra, guests, internal) {
+export function gatewayProcess(data, dir, extra, guests, internal) {
   const env = environment(data, { GATEWAY_ENABLED: '1', GATEWAY_PORT: String(guests), GATEWAY_SYNC_PORT: String(internal), GATEWAY_HOST: '127.0.0.1', ...extra });
   const p = spawn(process.execPath, nodeArgs(data, dir), { env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
@@ -84,13 +84,13 @@ export async function start(data, extra = {}, dir = GATEWAY, pick = freePort) {
   return { p, log, G: `http://127.0.0.1:${guests}`, I: recorder ? recorder.url : `http://127.0.0.1:${internal}`, running: ready && p.exitCode === null, stop };
 }
 
-/** Signed request to the internal port (protocol 11 unless opt.dialect says otherwise); opt.head changes headers after signing. */
+/** Signed request to the internal port (protocol 11; opt.dialect 9 or 10 claims another one, for a previous gateway); opt.head changes headers after signing. */
 export async function sync(I, key, route = '/sync/events', opt = {}) {
   const method = opt.httpMethod || 'GET';
   const signed = signedHeaders(key, {
-    httpMethod: method, path: route, payload: opt.payload || '', now: opt.atSec, nonce: opt.nonce, dialect: opt.dialect ?? PROTOCOL_LATEST,
+    httpMethod: method, path: route, payload: opt.payload || '', now: opt.atSec, nonce: opt.nonce, protocol: opt.dialect ?? PROTOCOL_LATEST,
   });
-  const head = { ...signed, ...(opt.head || {}) };
+  const head = { ...(opt.dialect === 9 ? headersOfProtocol9(signed) : signed), ...(opt.head || {}) };
   const r = await fetch(`${I}${route}`, { method, headers: head, body: opt.payload });
   return { status: r.status, text: await r.text(), head: r.headers };
 }

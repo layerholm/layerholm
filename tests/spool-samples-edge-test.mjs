@@ -47,6 +47,7 @@ async function checkOpenYes({ tag, width }) {
   ok(await waitUntil(() => row(id).reel_id === reel.id), `${tag}: Antwort „Ja“ steht auf dem Server`);
   ok(row(id).tare_g === 210 && count() === before - 1, `${tag}: Leergewicht 210 g, Lager ${before} → ${count()}`);
   await page.open(`#spool?id=${id}`, "!!document.querySelector('#modal [data-card=empty]')");
+  await page.inPage("document.querySelector('#modal .card-facts').closest('details').open = true"); // „Daten zur Rolle“, folded on the phone
   ok(await page.inPage("document.querySelector('#modal').innerText.includes('aus dem Leerspulen-Lager, 210 g')"), `${tag}: Karte nennt die Leerspule`);
   await page.check(tag, 'Rollenkarte der Probe', width);
   await page.shot(`probe-karte-${tag.replace(/ /g, '-')}`);
@@ -101,6 +102,26 @@ async function checkAms({ tag }) {
   ok(await waitUntil(() => row(id).reel_id === 0), `${tag}: Antwort „Nein“ steht auf dem Server`);
 }
 
+/** Two varieties of one maker: the refill lies on one of them, the other one is chosen in its card. @returns {Promise<{ printed: any }>} */
+async function varieties() {
+  await call('POST', 'emptyspools', { manufacturer: 'Bambu Lab', name: 'Original', size_g: 1000, count: 9, tare_g: 250 });
+  return { printed: await call('POST', 'emptyspools', { manufacturer: 'Bambu Lab', name: 'Gedruckt', size_g: 1000, count: 9, tare_g: 182 }) };
+}
+/** A refill on another empty spool: its weight is filled in and stored. @param {{ tag: string, width: number }} screen @param {any} printed @returns {Promise<void>} */
+async function checkRefill({ tag, width }, printed) {
+  const { id } = await call('POST', 'spools', { manufacturer: 'Bambu Lab', material: 'PLA', color: `Refill ${tag}`, weight_g: 1000, refill: true });
+  await call('PUT', `spools/${id}`, { status: 'opened' });
+  await page.open(`#spool?id=${id}`, "!!document.querySelector('#modal [data-card=reel]')");
+  await click('#modal [data-card=reel]');
+  ok(await page.waitFor("!!document.querySelector('#modal select[name=reel]')"), `${tag}: der Refill lässt sich auf eine Leerspule legen`);
+  await page.inPage(`(() => { const f = document.querySelector('#modal select[name=reel]'); f.value = '${printed.id}'; f.dispatchEvent(new Event('change')); })()`);
+  ok(await page.inPage("document.querySelector('#modal input[name=tare]').value") === '182', `${tag}: das Gewicht der Sorte steht im Feld`);
+  await page.check(tag, 'Refill auf Leerspule', width);
+  await page.shot(`refill-reel-${tag.replaceAll(' ', '-')}`);
+  await click('#modal button[type=submit]');
+  ok(await waitUntil(() => row(id).reel_id === printed.id && row(id).tare_g === 182), `${tag}: Spule und Gewicht stehen am Refill`);
+}
+
 try {
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });
   reel = await call('POST', 'emptyspools', { manufacturer: 'Sunlu', name: 'Kunststoff', size_g: 1000, count: 9 });
@@ -115,6 +136,8 @@ try {
       await checkAms(screen);
       await checkLateReport(screen);
     });
+    const { printed } = await varieties();
+    await eachScreen(edge, (screen) => checkRefill(screen, printed));
     db.close(); // before the server's data folder is removed
   });
 } catch (err) {

@@ -81,7 +81,7 @@ export class LimitedWebSocket {
   constructor(url, max) {
     const u = new URL(url);
     this.max = max;
-    this.readyState = 0; this.onopen = null; this.onmessage = null; this.onclose = null; this.onerror = null;
+    this.receivers = []; this.readyState = 0; this.onopen = null; this.onmessage = null; this.onclose = null; this.onerror = null;
     this.buffer = Buffer.alloc(0); this.parts = []; this.partsLength = 0; this.opened = false;
     this.sock = net.connect({ host: u.hostname, port: Number(u.port) || 80 });
     this.sock.on('connect', () => this.handshake(u));
@@ -158,8 +158,17 @@ export class LimitedWebSocket {
     if (this.partsLength > this.max || this.parts.length > WS_PARTS_MAX) { this.abort('Meldung zu groß'); return; }
     if (!r.fin) return;
     const ganz = Buffer.concat(this.parts); this.parts = []; this.partsLength = 0;
-    this.onmessage?.({ data: ganz.toString('utf8') });
+    const message = { data: ganz.toString('utf8') };
+    this.onmessage?.(message);
+    for (const receiver of this.receivers) receiver(message);
   }
+  /**
+   * One more receiver for the messages, besides onmessage (diagnosis).
+   * @param {'message'} type only messages
+   * @param {(ev: { data: string }) => void} receiver receiver
+   * @returns {void}
+   */
+  addEventListener(type, receiver) { if (type === 'message') this.receivers.push(receiver); }
   /**
    * Report the error and close.
    * @param {string} reason error text
@@ -187,3 +196,5 @@ export class LimitedWebSocket {
  * @returns {new (url: string) => LimitedWebSocket}
  */
 export const limitedWebSocket = (max) => class extends LimitedWebSocket { constructor(/** @type {string} */ url) { super(url, max); } };
+/** The socket for everything that talks to a Creality printer (port 9999 without login): real messages are a few KB. */
+export const CrealitySocket = limitedWebSocket(1024 * 1024);

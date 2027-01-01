@@ -4,6 +4,7 @@
 // READ ONLY: nothing is sent, changed or additionally queried here. Without a running recording
 // every call is a single Map lookup. A listening error must never disturb the connection (see 'rawReport').
 import { errorText } from '../util/util.js';
+import { CrealitySocket } from '../http/ws-frame.js';
 
 /**
   * Receiver of a recording: gets the source (path, MQTT topic, "websocket") and the received data.
@@ -59,11 +60,10 @@ export const httpBelongs = (base, path, answer) => rawReport(keyHttp(base), path
   * WebSocket class that additionally passes every incoming message to the printer's listener (Creality).
   * It only attaches one more receiver; sending and connecting stay as in the normal class.
  * @param {number} pid printer
-  * @param {typeof WebSocket|undefined} [Base] WebSocket class (default: the one from Node)
-  * @returns {typeof WebSocket|undefined} undefined if Node has no WebSocket (the connection reports that itself)
+  * @param {typeof WebSocket|undefined} [Base] WebSocket class (default: the limited client of the Creality integration)
+  * @returns {typeof WebSocket}
  */
-export function subscribeSocket(pid, Base = globalThis.WebSocket) {
-  if (!Base) return undefined;
+export function subscribeSocket(pid, Base = /** @type {any} */ (CrealitySocket)) {
   const key = keyPrinter(pid);
   return class EavesdropSocket extends Base {
     /**

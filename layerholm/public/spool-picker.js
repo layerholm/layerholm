@@ -9,7 +9,7 @@
 // Prefix: spoolPick – global names in this file are called spoolPick… (tools/global-names.mjs checks this)
 
 /** What a search looks at: maker, material, colour, place (also unit and printer), lid number and number, lower case. @param {Spool} s @returns {string} */
-const spoolPickText = (s) => [s.manufacturer, s.material, s.color, stockPlaceName(s), pfSpoolPlace(s), s.cap_no ? `deckel ${s.cap_no}` : '',
+const spoolPickText = (s) => [s.manufacturer, s.material, s.color, stockPlaceName(s), binsOf(s) ? `fach ${binsOf(s)}` : '', pfSpoolPlace(s), s.cap_no ? `deckel ${s.cap_no}` : '',
   'rolle nr.'].join(' ').toLowerCase();
 /** A number of up to two digits: part of nearly every date and weight, so it must stand for itself */
 const SPOOL_PICK_SHORT = /^\d{1,2}$/;
@@ -55,7 +55,7 @@ function spoolPickInPrinter(spools, printerId) {
     .sort((a, b) => sortAZ(units.get(a.ams_unit_id).name, units.get(b.ams_unit_id).name) || (a.ams_slot || 0) - (b.ams_slot || 0));
 }
 /** One line of the list. @param {string} value @param {Spool|undefined} s @param {string} text @returns {string} HTML */
-const spoolPickRowHtml = (value, s, text) => `<button type="button" class="item pick" data-pick-value="${esc(value)}">${s ? `${dot(s.color, 'sm', s.color_hex)}
+const spoolPickRowHtml = (value, s, text) => `<button type="button" class="item pick" data-pick-value="${esc(value)}">${s ? `${spoolDot(s, 'sm')}
   <span class="grow"><b>${text.startsWith('★') ? '★ ' : ''}${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(pfSpoolWhere(s))}${s.is_sample ? ' · Probe' : ''}</div></span>`
   : `<span class="grow">${esc(text)}</span>`}</button>`;
 /**
@@ -86,6 +86,25 @@ function spoolPickSet(select, value) {
   select.dispatchEvent(new Event('change', { bubbles: true }));
 }
 /**
+ * A window that is only there while open: a list to pick from, also the quick search (quick-search.js). Closing it takes it away.
+ * @param {string} id
+ * @param {string} title
+ * @param {string} body HTML
+ * @returns {HTMLDialogElement}
+ */
+function spoolPickDialog(id, title, body) {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'modal';
+  dlg.id = id;
+  dlg.innerHTML = formAppModalHtml(title, body, false, 'Schließen', 'Abbrechen');
+  $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
+  dlg.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  return dlg;
+}
+/**
  * Window with a search field and a list of buttons with data-pick-value; a tap chooses and closes, every way of closing takes the window away.
  * @param {{ id: string, title: string, label: string, hint: string }} texts id: prefix of the window, its search field and its list
  * @param {(query: string) => string} listHtml the list for what stands in the search field
@@ -93,11 +112,8 @@ function spoolPickSet(select, value) {
  * @returns {void}
  */
 function spoolPickWindow({ id, title, label, hint }, listHtml, choose) {
-  const dlg = document.createElement('dialog');
-  dlg.className = 'modal';
-  dlg.id = `${id}-dlg`;
-  dlg.innerHTML = formAppModalHtml(title, `<input type="search" id="${id}-q" aria-label="${label}" autocomplete="off"
-    placeholder="${hint}" data-css="width:100%;margin-bottom:8px"><div class="card pick-list" id="${id}-list"></div>`, false, 'Schließen', 'Abbrechen');
+  const dlg = spoolPickDialog(`${id}-dlg`, title, `<input type="search" id="${id}-q" aria-label="${label}" autocomplete="off"
+    placeholder="${hint}" data-css="width:100%;margin-bottom:8px"><div class="card pick-list" id="${id}-list"></div>`);
   const list = /** @type {HTMLElement} */ ($(`#${id}-list`, dlg)), search = /** @type {HTMLInputElement} */ ($(`#${id}-q`, dlg));
   /** Redraw for what stands in the search field. */
   const draw = () => { list.innerHTML = listHtml(search.value); };
@@ -108,12 +124,7 @@ function spoolPickWindow({ id, title, label, hint }, listHtml, choose) {
     dlg.close();
     choose(row.dataset.pickValue || '');
   });
-  $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
-  dlg.querySelector('form').addEventListener('submit', (ev) => { ev.preventDefault(); dlg.close(); });
-  dlg.addEventListener('close', () => dlg.remove());
   draw();
-  document.body.appendChild(dlg);
-  dlg.showModal();
 }
 /** Window with the spools of a select. @param {HTMLSelectElement} select @param {Spool[]} spools @param {number|null} printerId @returns {void} */
 function spoolPickOpen(select, spools, printerId) {
@@ -123,7 +134,7 @@ function spoolPickOpen(select, spools, printerId) {
 /** Show on the button what the select holds. @param {HTMLElement} button @param {HTMLSelectElement} select @param {Spool[]} spools @returns {void} */
 function spoolPickShow(button, select, spools) {
   const chosen = select.selectedOptions[0], s = spools.find((x) => String(x.id) === select.value);
-  button.innerHTML = s ? `${dot(s.color, 'sm', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b><span class="line2">${esc(pfSpoolWhere(s))}</span></span>`
+  button.innerHTML = s ? `${spoolDot(s, 'sm')}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b><span class="line2">${esc(pfSpoolWhere(s))}</span></span>`
     : `<span class="grow">${esc(chosen?.textContent || 'Rolle wählen')}</span>`;
 }
 /**

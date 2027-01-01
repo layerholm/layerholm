@@ -35,7 +35,8 @@ const locationsSplitCodes = (text) => String(text || '').split(/[\s,;]+/).map((c
 /** First QR label the server would refuse, undefined if all are fine. @param {string[]} codes @returns {string|undefined} */
 const locationsBadCode = (codes) => codes.find((c) => !/^[A-Z0-9][A-Z0-9-]{0,7}$/.test(c));
 /** What a copy takes over: everything but the name, the QR labels and the position in the list */
-const LOCATIONS_COPIED_FIELDS = ['only_accessories', 'product_store', 'parent_id', 'parent_slots', 'capacity', 'is_dry', 'only_status', 'materials', 'custom_kinds'];
+const LOCATIONS_COPIED_FIELDS = ['only_accessories', 'product_store', 'parent_id', 'parent_slots', 'capacity', 'is_dry', 'only_status', 'materials', 'custom_kinds',
+  'bins', 'bin_columns'];
 /** The next free name after one that ends in a number ("Fach 1" → "Fach 2"), otherwise empty. @param {string} name @returns {string} */
 function locationsNextName(name) {
   const m = /^(.*?)(\d+)$/.exec(name);
@@ -157,6 +158,8 @@ function locationsBody(l, d) {
     parent_slots: d.parent_slots, capacity: d.capacity, is_dry: locationsDryFromForm(l, d), ...locationsKindBody(l, d) };
   if (body.only_accessories || body.product_store === 1) Object.assign(body, { capacity: '', is_dry: 0, parent_slots: 1 });
   else if (feat('storage_rules')) Object.assign(body, locationsRuleFromForm(d));
+  Object.assign(body, desiccantValues(d));
+  if (feat('bins')) Object.assign(body, body.only_accessories || body.product_store === 1 ? { bins: 0 } : { bins: d.bins, bin_columns: d.bin_columns });
   return body;
 }
 /**
@@ -202,7 +205,7 @@ function locationsCodeChipsHtml(codes, mine, l) {
   if (!codes.length) return '';
   const elsewhere = (c) => c.location && c.location !== l.name;
   return `<div class="full chips wrap" id="loc-codes">${codes.map((c) => `<button type="button" class="chip${mine.includes(c.code) ? ' on' : ''}" data-lcode="${esc(c.code)}"
-          title="${esc((LOCATIONS_MOUNT_LABELS[legacyValue('labelMount', c.mount)] || '') + (elsewhere(c) ? ` (jetzt bei ${c.location})` : ''))}">${esc(c.code)}${elsewhere(c)
+          title="${esc((LOCATIONS_MOUNT_LABELS[c.mount] || '') + (elsewhere(c) ? ` (jetzt bei ${c.location})` : ''))}">${esc(c.code)}${elsewhere(c)
             ? ' <small class="muted">•</small>' : ''}</button>`).join('')}</div>
         <div class="full muted small">• = gehört zu einem anderen Ort, die App verschiebt ihn hierher.</div>`;
 }
@@ -229,8 +232,8 @@ function locationsFormHtml(l, isNew, parents, codes, mine) {
           x.name)}</option>`).join('')}${formKeptOption(l.parent_id, parents.map(({ l: x }) => x.id), 'gelöschter Lagerort')}</select></label>
       <label class="field" id="loc-slots-f">Belegt dort … Plätze<input type="text" inputmode="numeric" name="parent_slots" value="${esc(l.parent_slots ?? 1)}"></label>
       <label class="field loc-nurfil">Max. Rollen <small class="muted">leer = keine Grenze</small><input type="text" inputmode="numeric" name="capacity" value="${esc(l.capacity
-        ?? '')}" placeholder="z. B. 21"></label>
-      <label class="check full loc-nurfil"><input type="checkbox" name="is_dry"${locationIsDry(l) ? ' checked' : ''}> trocken (Trockenschrank, gilt auch für Unterorte)</label>
+        ?? '')}" placeholder="z. B. 21"></label>${locationsBinsHtml(l)}
+      ${locationsDryHtml(l)}
       <div class="loc-nurfil loc-rules">${locationsRuleFormHtml(l)}</div>
       <label class="field full">QR-Etiketten <small class="muted">Scannen öffnet diesen Ort. Antippen oder eintippen, z. B. K-2</small>
         <input type="text" name="qr_codes" value="${esc(mine.join(', '))}" placeholder="z. B. K-2" autocomplete="off" spellcheck="false"></label>
@@ -240,6 +243,14 @@ function locationsFormHtml(l, isNew, parents, codes, mine) {
       Ein Unterort nur für Proben belegt keinen Platz.
       Mit Art „Zubehör und Ersatzteile“ legst du z. B. „Schublade Panda-Station“ an: Sie liegt in „Panda-Station“ und belegt dort keinen Platz.</p>`;
 }
+/** The tick „trocken“ and, while it is set, the desiccant. @param {Partial<StorageLocation>} l @returns {string} HTML */
+const locationsDryHtml = (l) => `<label class="check full loc-nurfil"><input type="checkbox" name="is_dry"${locationIsDry(l) ? ' checked' : ''}>
+  trocken (Trockenschrank, gilt auch für Unterorte)</label>${desiccantFieldsHtml(l, true)}`;
+/** The two numbers of the compartments (bins.js). @param {Partial<StorageLocation>} l @returns {string} HTML */
+const locationsBinsHtml = (l) => (feat('bins') ? `<label class="field loc-nurfil">Fächer <small class="muted">leer = ohne Fächer</small>
+        <input type="text" inputmode="numeric" name="bins" value="${esc(l.bins || '')}" placeholder="z. B. 12"></label>
+      <label class="field loc-nurfil">Fächer je Reihe <small class="muted">nur für die Ansicht</small>
+        <input type="text" inputmode="numeric" name="bin_columns" value="${esc(l.bin_columns || '')}" placeholder="z. B. 4"></label>` : '');
 /** Does this place take no filament (accessories, or finished products only)? @param {Partial<StorageLocation>} l @returns {boolean} */
 const locationsNoFilament = (l) => !!l.only_accessories || l.product_store === 1;
 /** Are the kinds for finished parts offered? Only with the feature on, or for a place that already has one. @param {Partial<StorageLocation>} l @returns {boolean} */

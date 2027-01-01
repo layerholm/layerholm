@@ -14,6 +14,7 @@ const INVOICE_TAX_FREE_MODES = ['K', 'G'];
 const INVOICE_PAY_METHODS = ['Überweisung', 'Bar', 'PayPal', 'Karte', 'Verrechnung', 'Sonstiges'];
 // Source of the tax rate in the "Create invoice" window (server: mwstWithSource in lib/billing/invoice-basics.js)
 const INVOICE_VAT_SOURCE = { project: 'eigener Satz dieses Projekts', customer: 'Standard des Kunden', setting: 'allgemeine Einstellung' };
+const INVOICE_SMALL_AMOUNT = 250; // up to here an invoice needs no recipient (server: SMALL_AMOUNT in lib/billing/invoice-basics.js)
 const INVOICE_VAT_MIN = 1; // lowest and highest tax rate in % of an invoice with VAT (like MWST_MIN and MWST_MAX on the server)
 const INVOICE_VAT_MAX = 100;
 
@@ -44,6 +45,8 @@ const INVOICE_VAT_MAX = 100;
  * @property {string} [reason] reason for cancellation/credit note
  * @property {string} [note] own note
  * @property {string[]} [einvoice_blocked] e-invoice forms this document lacks details for
+ * @property {Record<string, { message: string, gaps: string[] }>} [einvoice_why] why, in the server's words
+ * @property {boolean} [preview] not issued, only shown
  * @property {boolean} [test] document of the test mode
  * @property {boolean} [sample] document of a sample project
  * @property {boolean} [legacy] older invoice, details added afterwards
@@ -194,6 +197,12 @@ const invoiceInputNum = (v) => (Number.isInteger(Number(v)) ? String(v) : Number
 // Document or quote by e-mail (invoiceMailReceiptDialog): invoice-mail.js
 
 /* ---------- Issue invoice ---------- */
+/** Without „Kunden“ no address gets on an invoice: said before anything is filled in. @returns {string} HTML, empty with customers */
+function invoiceNoCustomersHtml() {
+  if (feat('customers')) return '';
+  return `<p class="info-box small" data-css="display:block">Ohne die Funktion „Kunden“ steht keine Anschrift auf der Rechnung. Das geht bis ${fmtEur(
+    INVOICE_SMALL_AMOUNT)}. Höhere Beträge brauchen „Kunden“. ${featSwitchHtml('#settings?g=features&f=f_customers')}</p>`;
+}
 /**
  * Customer abroad: choose the tax type (normal with VAT, tax-free intra-community, tax-free export)
  * @param {Project & { price_agreed?: number|null }} p
@@ -226,7 +235,7 @@ function invoiceIssueVatHtml(tx, isTaxFree) {
   if (!tx || tx.vat == null) return '';
   // An invoice with VAT needs 1–100 % (server: vatRateOk). 0 % is the rate of the tax-free cases and is never preselected here (L13).
   const usable = Number(tx.vat) >= INVOICE_VAT_MIN;
-  const source = INVOICE_VAT_SOURCE[legacyValue('vatSource', tx.vat_source)] || INVOICE_VAT_SOURCE.setting;
+  const source = INVOICE_VAT_SOURCE[tx.vat_source] || INVOICE_VAT_SOURCE.setting;
   const hint = usable ? `vorausgewählt: ${source}` : 'noch keiner eingestellt';
   const choose = usable ? '' : '<option value="" selected>bitte wählen</option>';
   const smallHint = usable ? '' : '<br>Kleinunternehmer? Brich hier ab und setz den Haken unter Einstellungen › Rechnungen & Angebote.';
@@ -273,6 +282,7 @@ function invoiceIssueBodyHtml(p, check, tx) {
   const isTaxFree = tx && invoiceIsTaxFree(tx.suggested);
   return `${check.invoice.length ? `<div class="notice warn">In den Rechnungsangaben fehlt noch: ${check.invoice.map(esc).join(
     ' · ')}<br>${byRole('', 'Ein Admin trägt das ein unter ')}<a href="#settings?g=invoice&f=biz-form" data-biz-return>Einstellungen › Rechnungen & Angebote</a></div>` : ''}
+      ${p.price_agreed > INVOICE_SMALL_AMOUNT ? invoiceNoCustomersHtml() : ''}
       ${invoiceIssueAmountHtml(p, isTaxFree)}
       ${isAbroad ? invoiceIssueTaxHtml(p, tx, isTaxFree) : ''}
       ${invoiceIssueVatHtml(tx, isTaxFree)}
@@ -327,10 +337,15 @@ function invoicePaymentDateConfirmed(day, invoiceDate) {
   return confirm(`Das Zahlungsdatum ${fmtDate(day)} liegt mehr als ${INVOICE_EARLY_DAYS} Tage vor dem Rechnungsdatum ${fmtDate(invoiceDate)}. `
     + `Die Jahresliste zählt die Zahlung dann für ${day.split('-')[0]}. Trotzdem eintragen?`);
 }
+/** What issuing and preview send. @param {{ price_agreed?: number|null }} p @param {Object<string, any>} f form values @returns {object} */
+function invoiceIssueBody(p, f) {
+  invoiceIssueVatCheck(f);
+  return { ...f, price_seen: p.price_agreed ?? undefined };
+}
 /**
  * “Issue invoice” dialog for a project; after issuing it prints the invoice.
  * @param {Project & { price_agreed?: number|null, invoice_no?: string }} p
- * @param {function(): void} after after issuing
+ * @param {function(any=): void} after after issuing, gets the new invoice
  * @returns {Promise<void>}
  */
 async function invoiceIssueDialog(p, after) {
@@ -348,15 +363,15 @@ async function invoiceIssueDialog(p, after) {
      * @returns {Promise<boolean|void>} false = keep the window
      */
     async onSubmit(f) {
-      invoiceIssueVatCheck(f);
-      if (!invoiceServiceDateConfirmed(f.service_date)) return false;
-      const r = await api('POST', `invoices/project/${p.id}`, { ...f, price_seen: p.price_agreed ?? undefined });
+      const body = invoiceIssueBody(p, f); if (!invoiceServiceDateConfirmed(f.service_date)) return false;
+      const r = await api('POST', `invoices/project/${p.id}`, body);
       toast(`Rechnung ${r.no} gestellt`); p.invoice_no = r.no;
       invoicePrintReceipt(r);
-      if (after) after(); prodiAfterInvoice(p.id, r.no); // the question opens after this window is closed
+      if (after) after(r); prodiAfterInvoice(p.id, r.no); // the question opens after this window is closed
     },
   });
   invoiceIssueWire(p, after);
+  invoicePreviewWire(`project/${p.id}`, (f) => invoiceIssueBody(p, f));
 }
 /**
  * Tax type changed in the “issue invoice” dialog: adjust gross/net text, net hint and the “tax rate” field.
@@ -417,10 +432,25 @@ const invoiceHasNoEInvoice = (d) => !!d.small_amount && !d.to?.name;
 /** The two e-invoice downloads, each with what it is for; a document without an e-invoice says so. @param {ReceiptRecord} d @returns {string} HTML */
 function invoiceReceiptEHtml(d) {
   if (invoiceHasNoEInvoice(d)) return '<p class="small muted" data-css="margin:8px 0">Ohne Kunde gibt es bei einer Kleinbetragsrechnung keine E-Rechnung.</p>';
+  const why = d.einvoice_why || {};
   return `<p class="small muted" data-css="margin:8px 0 4px">E-Rechnung, wenn der Kunde eine verlangt:</p>
-      <div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-bdl="pdf?zugferd=1">${
+      <div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-bdl="pdf?zugferd=1"${why.zugferd ? ' disabled' : ''}>${
         iconHtml('download')} ZUGFeRD: PDF mit Daten, für Firmen</button>
-      <button type="button" class="btn sm" data-bdl="xml">${iconHtml('download')} XRechnung: nur Daten, für Behörden</button></div>`;
+      <button type="button" class="btn sm" data-bdl="xml"${why.xrechnung ? ' disabled' : ''}>${iconHtml('download')} XRechnung: nur Daten, für Behörden</button></div>${
+    invoiceEWhyHtml(Object.values(why))}`;
+}
+/**
+ * What the e-invoice lacks, in the server's words, and the way to where it is entered.
+ * @param {Array<{ message: string, gaps: string[] }>} why
+ * @returns {string} HTML
+ */
+function invoiceEWhyHtml(why) {
+  if (!why.length) return '';
+  const gaps = why.flatMap((w) => w.gaps), ofCustomer = (g) => g.includes('des Kunden');
+  const links = [gaps.some(ofCustomer) && feat('customers') ? '<a class="btn sm" href="#customers">Kunden öffnen</a>' : '',
+    gaps.some((g) => !ofCustomer(g)) && isAdmin() ? '<a class="btn sm" href="#settings?g=invoice&f=biz-form">Rechnungsangaben öffnen</a>' : ''].join('');
+  return `${why.map((w) => `<p class="small warn-txt" data-css="margin:4px 0">${esc(w.message)}</p>`).join('')}
+    ${links ? `<div class="btn-row" data-css="margin-bottom:8px;flex-wrap:wrap">${links}</div>` : ''}`;
 }
 /**
  * withdrawn payments stay visible (grey), the counter entry stands next to it
@@ -713,6 +743,7 @@ function invoiceCreditDialog(d, id, after) {
       if (after) after();
     },
   });
+  invoicePreviewWire(`credit-note/${id}`, (f) => f);
 }
 
 /* ---------- in the project: documents ---------- */

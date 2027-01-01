@@ -127,6 +127,19 @@ try {
   same((await get('stats')).j.total, 80, 'Auswertung: dieselbe Summe');
   same(amounts(String((await get('export/costs.csv')).j), /^\d/), 80, 'costs.csv: dieselbe Summe');
   same(amounts(String((await get(`sales/year.csv?year=${YEAR}`)).j), /;"?Ausgabe/), -80, 'Jahresliste: dieselbe Summe');
+  // „Sonstige Ausgaben“ of the monthly report: the sources of the annual list without the filament (that has its own line)
+  const again = new DatabaseSync(path.join(S.data, 'layerholm.db'));
+  again.exec(`INSERT INTO maint_log (printer_id, title, done_at, cost) VALUES (${printerId}, 'Riemen', '${MONTH}-11', 7);
+    INSERT INTO purchases (date, shop, shipping, shipping_distributed) VALUES ('${MONTH}-11', 'Verteilt', 9, 1)`);
+  again.close();
+  await setFeatures(Object.assign(plain, { plain }), { costs: true });
+  const spent = (await get(`comfort/report?month=${MONTH}`)).j;
+  same([spent.data.expenses.v, spent.data.expenses.n], [60, 5], 'Monatsbericht: 5 + 11 + 33 + 4 Versand + 7 Wartung');
+  ok(spent.text.includes('Sonstige Ausgaben 60,00 € (5 Posten)'), `Monatsbericht: Zeile ${spent.text}`);
+  same([(await get('stats')).j.total, (await get('costs')).j.reduce((/** @type {number} */ sum, /** @type {any} */ e) => sum + e.amount, 0)], [87, 87],
+    'Auswertung und Ausgaben-Seite zählen die Wartung beide');
+  const list2 = String((await get(`sales/year.csv?year=${YEAR}`)).j);
+  ok(list2.includes('Drucker und AMS stehen nicht in dieser Liste'), 'Jahresliste: Fußnote nennt, was fehlt');
 } finally {
   await S.stop();
 }

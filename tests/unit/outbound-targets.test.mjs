@@ -22,10 +22,10 @@ const APP = words(`api.anthropic.com api.github.com api.openai.com api.telegram.
 /** Contacted by installers, the update helper or the certificate script. */
 const INSTALL = words('deb.nodesource.com get.acme.sh github.com www.duckdns.org');
 /** Opened in the browser, only when somebody taps the link. */
-const LINK = words(`duckduckgo.com gls-group.com makerworld.com nodejs.org parcelsapp.com tracking.dpd.de wa.me wiki.bambulab.com
+const LINK = words(`duckduckgo.com gls-group.com help.prusa3d.com makerworld.com nodejs.org parcelsapp.com tracking.dpd.de wa.me wiki.bambulab.com
   www.amazon.de www.dhl.de www.fedex.com www.myhermes.de www.ups.com`);
 /** Never contacted: examples, own names in the home network, XML namespaces, texts. */
-const TEXT = words(`api.example.com gast.example.de gateway.invalid gitlab.alpinelinux.org homeassistant.local layerholm.fritz.box layerholm.home
+const TEXT = words(`api.example.com gast.example.de gitlab.alpinelinux.org homeassistant.local layerholm.fritz.box layerholm.home
   layerholm.local layerholm.meinname.ddnss.de ns.adobe.com pforte.example.de pforte.invalid purl.org schemas.bambulab.com
   schemas.microsoft.com schemas.openxmlformats.org www.aiim.org www.reichelt.de www.w3.org`);
 const KNOWN = new Set([...APP, ...INSTALL, ...LINK, ...TEXT]);
@@ -46,6 +46,7 @@ const CONNECTING = words(`homeassistant/layerholm/Dockerfile layerholm/Dockerfil
   layerholm/lib/power/homeassistant.js layerholm/lib/power/power-scan.js layerholm/lib/power/power-strips-search.js
   layerholm/lib/power/printer-sensors.js layerholm/lib/power/pv.js layerholm/lib/power/tariff.js
   layerholm/lib/printers/adapters/camera-live.js layerholm/lib/printers/adapters/common.js layerholm/lib/printers/adapters/creality.js
+  layerholm/lib/printers/adapters/elegoo.js layerholm/lib/printers/adapters/flashforge.js
   layerholm/lib/printers/adapters/moonraker.js layerholm/lib/printers/adapters/octoprint.js layerholm/lib/printers/adapters/prusalink.js
   layerholm/lib/printers/adapters/raise3d.js layerholm/lib/printers/bambu.js layerholm/lib/printers/discover.js layerholm/lib/printers/ftps.js
   layerholm/lib/printers/hms-texts.js layerholm/lib/printers/print-send.js layerholm/lib/printers/printer-address.js
@@ -53,6 +54,7 @@ const CONNECTING = words(`homeassistant/layerholm/Dockerfile layerholm/Dockerfil
   layerholm/lib/util/import-helpers.js layerholm/lib/util/util.js
   layerholm/start-windows.ps1 layerholm/uninstall-windows.ps1 tools/proxmox/proxmox-install.sh tools/windows/layerholm.iss
   tools/windows/rollback-windows.ps1 tools/windows/setup-check.ps1 tools/windows/setup-check-helper.ps1 tools/windows/setup-check-https.ps1
+  tools/windows/setup-code-windows.ps1
   tools/windows/update-helper/download.mjs tools/windows/update-helper/helper.mjs tools/windows/update-helper/install.mjs`);
 
 const COMMENT = /^\s*(\/\/|#|\*|\/\*|;)/;

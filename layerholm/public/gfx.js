@@ -30,6 +30,7 @@
  * @property {number} i  index of the tray in the unit
  * @property {LiveTray} t  slot according to the printer
  * @property {string} col  filament color
+ * @property {string} [paint] all colors of the roll (spoolPaint)
  * @property {number|null} pct  fill level in %
  * @property {boolean} run  spool is currently running
  * @property {string} [warn]  warning (deviation app ↔ printer)
@@ -499,16 +500,15 @@ function gfxAmsSpool(uid, x, cy, R, color, pct, run, i) {
       <rect x="${x + half}" y="${cy - R}" width="4" height="${2 * R}" rx="2" fill="#9aa0a6" opacity=".35"/>
       <text x="${x}" y="${cy + 5}" text-anchor="middle" font-size="18" fill="#9aa0a6" opacity=".7">+</text>`;
   }
-  color = String(color).slice(0, 7);
-  const fill = pct == null ? 1 : Math.max(0, Math.min(100, pct)) / 100;
-  const wr = core + (R - 4 - core) * fill;
-  const pid = `${uid}-f${i}`;
+  const fill = pct == null ? 1 : Math.max(0, Math.min(100, pct)) / 100, wr = core + (R - 4 - core) * fill;
+  const pid = `${uid}-f${i}`, split = spoolSvgPaint(uid, color); // several colours: bands below the ridges instead of one ground colour
   return `<pattern id="${pid}" width="3.2" height="14" patternUnits="userSpaceOnUse">
-      <rect width="3.2" height="14" fill="${color}"/><path d="M1.6 0 V9" stroke="#000" stroke-opacity=".16" stroke-width="1"/>` +
+      ${split ? '' : `<rect width="3.2" height="14" fill="${String(color).slice(0, 7)}"/>`}<path d="M1.6 0 V9" stroke="#000" stroke-opacity=".16" stroke-width="1"/>` +
         `<path d="M0.2 9 V14" stroke="#fff" stroke-opacity=".10" stroke-width=".8"/>
       ${run ? '<animateTransform attributeName="patternTransform" type="translate" from="0 0" to="0 14" dur=".7s" repeatCount="indefinite"/>' : ''}
     </pattern>
     <rect x="${x - half}" y="${cy - core}" width="${2 * half}" height="${2 * core}" fill="#8c9298"/>
+    ${split ? `${split.defs}<rect x="${x - half}" y="${(cy - wr).toFixed(1)}" width="${2 * half}" height="${(2 * wr).toFixed(1)}" ${split.attr}/>` : ''}
     <rect x="${x - half}" y="${(cy - wr).toFixed(1)}" width="${2 * half}" height="${(2 * wr).toFixed(1)}" fill="url(#${pid})"/>
     <rect x="${x - half}" y="${(cy - wr).toFixed(1)}" width="${2 * half}" height="${(2 * wr).toFixed(1)}" fill="url(#${uid}-cyl)"/>
     <rect x="${x - half - 4}" y="${cy - R}" width="4" height="${2 * R}" rx="2" fill="#d5d9dc"/>
@@ -680,7 +680,7 @@ function gfxAmsRows(blocks, byNozzle = false) {
  * @returns {GfxAmsUnit}
  */
 function gfxAmsUnitInfo(b, k, y, tray, nozzleTxt) {
-  const left = b.dry_min ? (b.dry_min >= 60 ? `${Math.floor(b.dry_min / 60)} h ${String(b.dry_min % 60).padStart(2, '0')}` : `${b.dry_min} min`) : '';
+  const left = b.dry_min ? (b.dry_min >= 60 ? `${Math.floor(b.dry_min / 60)}\u00a0h\u00a0${String(b.dry_min % 60).padStart(2, '0')}` : `${b.dry_min}\u00a0min`) : '';
   const hum = b.humidity != null ? ` · 💧 ${b.humidity} %` : b.humidity_level != null ? ` · 💧 ${b.humidity_level}/5` : '';
   return { b, k, y, xo: k * GFX_AMS_PAIR_OFFSET, title: b.appU ? b.appU.name : b.name, left, hum, ts: tray.filter((d) => d.b === b), nz: nozzleTxt(b), extra: 0 };
 }
@@ -788,8 +788,8 @@ function gfxAmsDrawBig(draw, u) {
   const back = ts.filter((d) => gfxAmsBigPlace(d.i).back), front = ts.filter((d) => !gfxAmsBigPlace(d.i).back);
   /** Column of a tray in its row. */
   const k = (/** @type {GfxTrayData} */ d) => gfxAmsBigPlace(d.i).k;
-  back.forEach((d) => parts.push(`<g opacity=".8">${gfxAmsSpool(uid, xB(k(d)), cyB, RB, d.t.empty ? null : d.col, d.pct, d.run, `${y}_b${d.i}`)}</g>`));
-  front.forEach((d) => parts.push(gfxAmsSpool(uid, xF(k(d)), cyF, RF, d.t.empty ? null : d.col, d.pct, d.run, `${y}_f${d.i}`)));
+  back.forEach((d) => parts.push(`<g opacity=".8">${gfxAmsSpool(uid, xB(k(d)), cyB, RB, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_b${d.i}`)}</g>`));
+  front.forEach((d) => parts.push(gfxAmsSpool(uid, xF(k(d)), cyF, RF, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_f${d.i}`)));
   // shared feeder (selection mechanism) at bottom right
   const fx = W - 30, fy = top + 176;
   parts.push(gfxAmsBigIntake({ W, top, fx, fy }, ts, `${is3H ? 'AMS 3H' : 'AMS 3P'} · ${nT} Fächer`));
@@ -823,14 +823,14 @@ function gfxLiteSpoolFace(p, d) {
   if (d.t.empty) return `<circle cx="${p.x}" cy="${p.c}" r="${p.r}" class="lv-empty"/><circle cx="${p.x}" cy="${p.c}" r="9" fill="#3a3f45"/>`;
   const fill = d.pct == null ? 1 : Math.max(0, Math.min(100, d.pct)) / 100;
   const hub = 14, wr = hub + (p.r - 4 - hub) * fill;
-  const col = String(d.col).slice(0, 7);
+  const split = spoolSvgPaint(`lite${p.x}-${p.c}`, d.paint || d.col);
   const spokes = [0, 1, 2, 3, 4].map((k) => {
     const a = (k * 2 * Math.PI) / 5 - Math.PI / 2;
     return `<line x1="${p.x}" y1="${p.c}" x2="${(p.x + Math.cos(a) * (hub - 2)).toFixed(
     1)}" y2="${(p.c + Math.sin(a) * (hub - 2)).toFixed(1)}"/>`; }).join('');
   return `<g class="lv-spool${d.zid != null ? ' loaded' : ''}"${p.back ? ' opacity=".8"' : ''}>
               <circle cx="${p.x}" cy="${p.c}" r="${p.r}" class="lv-flange front"/>
-              <circle cx="${p.x}" cy="${p.c}" r="${wr.toFixed(1)}" data-css="fill:${cssCol(col)}"/>
+              ${split?.defs || ''}<circle cx="${p.x}" cy="${p.c}" r="${wr.toFixed(1)}" ${split ? split.attr : `data-css="fill:${cssCol(String(d.col).slice(0, 7))}"`}/>
               <circle cx="${p.x}" cy="${p.c}" r="${wr.toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="${Math.max(1, (wr - hub) / 3).toFixed(
                 1)}" stroke-dasharray="1 3"/>
               <circle cx="${p.x}" cy="${p.c}" r="${hub}" class="lv-hub"/><g class="lv-spokes">${spokes}${d.run
@@ -977,7 +977,7 @@ function gfxAmsDrawGen1(draw, u) {
     parts.push(`<path d="M8 ${cy} V${ly + 22} Q8 ${ly} 30 ${ly} H${W - 30} Q${W - 8} ${ly} ${W - 8} ${ly +
       22} V${cy} Z" fill="#1c1f22" fill-opacity=".62" stroke="#3a3f45" stroke-width="1.2"/>`);
   }
-  ts.forEach((d) => parts.push(gfxAmsSpool(uid, gfxAmsSlotX(d.i), cy, R, d.t.empty ? null : d.col, d.pct, d.run, `${y}_${d.i}`)));
+  ts.forEach((d) => parts.push(gfxAmsSpool(uid, gfxAmsSlotX(d.i), cy, R, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_${d.i}`)));
   if (sunlu) {
     parts.push(`<rect x="6" y="${ly - 6}" width="${W - 12}" height="16" rx="6" fill="#2b2f33"/>
               <text x="16" y="${ly + 5}" class="ams-name" data-css="font-size:8px">SUNLU</text>${gfxSunluDisplay(W - 96, ly - 4, b)}`);
@@ -1020,7 +1020,7 @@ function gfxAmsDrawPro2(draw, u) {
   const { b, y, ts } = u;
   const { cy, ly, R } = gfxAmsQuadHeader(draw, u);
   parts.push(`<path d="M8 ${cy} V${ly + 16} Q8 ${ly} 24 ${ly} H${W - 24} Q${W - 8} ${ly} ${W - 8} ${ly + 16} V${cy} Z" class="ams-lid"/>`);
-  ts.forEach((d) => parts.push(gfxAmsSpool(uid, gfxAmsSlotX(d.i), cy, R, d.t.empty ? null : d.col, d.pct, d.run, `${y}_${d.i}`)));
+  ts.forEach((d) => parts.push(gfxAmsSpool(uid, gfxAmsSlotX(d.i), cy, R, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_${d.i}`)));
   for (let s = 1; s < 4; s++) parts.push(`<rect x="${8 + s * 80 - 1}" y="${ly + 4}" width="3" height="${cy - ly - 4}" fill="#c9ced2" opacity=".55"/>`);
   parts.push(`<rect x="4" y="${cy}" width="${W - 8}" height="94" rx="10" class="ams-body"/>`);
   parts.push(`<rect x="4" y="${cy}" width="${W - 8}" height="5" fill="#000" opacity=".35"/>`);
@@ -1068,7 +1068,7 @@ function gfxAmsDrawHt(draw, u, { x, y, cy, R }) {
   const d = ts[0];
   parts.push(`<path d="M${x - 52} ${cy + 24} V${y + 40} Q${x - 52} ${y + 22} ${x - 34} ${y + 22} H${x + 34} Q${x + 52} ${y + 22} ${x + 52} ${y + 40} V${cy +
     24} Z" class="ams-lid"/>`);
-  if (d) parts.push(gfxAmsSpool(uid, x, cy, R, d.t.empty ? null : d.col, d.pct, d.run, `${y}_h${k}`));
+  if (d) parts.push(gfxAmsSpool(uid, x, cy, R, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_h${k}`));
   parts.push(`<rect x="${x - 54}" y="${cy + 24}" width="108" height="70" rx="8" class="ams-body"/>`);
   parts.push(gfxHtDisplay(b, x, cy));
   if (b.drying) parts.push(`<g>${gfxHeat(x - 9, y + 24)}</g>`);

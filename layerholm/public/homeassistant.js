@@ -282,12 +282,8 @@ async function haShowCard(box) {
   $('#ha-card-copy', box).addEventListener('click', () => navigator.clipboard.writeText(yaml).then(() => toast('Kopiert')).catch(() => toast('Text markieren und kopieren')));
 }
 
-/** Test saves first so the server checks with the values just entered @param {() => Promise<boolean>} save @returns {Promise<void>} */
-async function haTestConnection(save) {
-  if (!await save()) return;
-  const result = await api('POST', 'homeassistant/test');
-  toast(result.message);
-}
+/** Test saves first so the server checks with the values just entered @param {() => Promise<boolean>} save @returns {Promise<string|false>} the result */
+const haTestConnection = async (save) => await save() && (await api('POST', 'homeassistant/test')).message;
 
 /**
  * Attaches saving, test, sensor preview and status card.
@@ -305,8 +301,10 @@ function haWireButtons(box, form, settings) {
       setTimeout(() => haSettingsSection(box), HA_RELOAD_AFTER_SAVE_MS);
     } catch (err) { fail(err); }
   }));
+  const testButton = buttonEl('#ha-test', box);
+  testButton?.addEventListener('click', () => tresRun(testButton, () => haTestConnection(save)));
   /** @type {Array<[string, () => Promise<void>]>} [button, action] */
-  const actions = [['#ha-test', () => haTestConnection(save)], ['#ha-prev', () => haShowSensors(box)], ['#ha-card', () => haShowCard(box)]];
+  const actions = [['#ha-prev', () => haShowSensors(box)], ['#ha-card', () => haShowCard(box)]];
   for (const [selector, action] of actions) {
     const button = buttonEl(selector, box);
     if (button) button.addEventListener('click', () => withBusy(button, action));

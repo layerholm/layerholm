@@ -72,7 +72,7 @@ function settingsFindPrintersNetFormHtml(others, net) {
   return others
     ? `<details class="small" data-css="margin-top:8px"><summary>Anderes Heimnetz durchsuchen</summary><p class="muted">Nötig z. B. in Docker, wenn die App nur ihr
       eigenes Netz sieht. Nur private Netze, je 254 Adressen.</p>
-    <div class="btn-row"><input type="text" id="pf-net" placeholder="192.168.178.0/24" value="${esc(
+    <div class="btn-row"><input type="text" id="pf-net" aria-label="Heimnetz" placeholder="192.168.178.0/24" value="${esc(
       net)}" spellcheck="false" data-css="max-width:14em"><button type="button" class="btn" id="pf-net-go">Suchen</button></div></details>` : '';
 }
 /**
@@ -114,9 +114,9 @@ function settingsFoundPrinterItemHtml(x, i) {
           ? ' · <span class="muted">erst die Funktion „Creality K1/K2“ einschalten</span>' : ''}</div></span></button>`;
 }
 // What is still missing after adoption, per interface (every type from lib/printers/printer-types.js – tests/unit/printer-types.test.mjs checks this)
-const SETTINGS_PRINTER_PICK_MISSING = { bambu: 'den Zugangscode vom Drucker-Display', octoprint: 'den API-Key aus OctoPrint', prusalink:
-  'Benutzer und Passwort vom Drucker-Display',
-  moonraker: 'falls nötig den API-Key', creality: '', raise3d: 'das Zugriffspasswort vom Drucker (Machine › Developer › Access password)' };
+const SETTINGS_PRINTER_PICK_MISSING = { bambu: 'den Zugangscode vom Drucker-Display', octoprint: 'den API-Key aus OctoPrint', creality: '', elegoo: '',
+  prusalink: 'Benutzer und Passwort vom Drucker-Display', moonraker: 'falls nötig den API-Key', flashforge: 'Seriennummer und Zugangscode vom Drucker',
+  raise3d: 'das Zugriffspasswort vom Drucker (Machine › Developer › Access password)' };
 // adopt a found printer into a printer card
 /**
  * Adopt a found printer into a printer card (type, address, serial number, name if applicable).
@@ -193,7 +193,7 @@ function settingsModelOptionsHtml(ifc, model) {
  * @returns {string} HTML
  */
 function settingsPrinterCostFieldsHtml(p) {
-  return `<div class="form-grid" data-css="margin-top:6px">${settingsDecimalField('price', 'Kaufpreis (€)', p.price)}${settingsDecimalField('lifetime',
+  return `<div class="form-grid" data-css="margin-top:6px">${vatPrinterPriceHtml(p)}${settingsDecimalField('lifetime',
     'Lebensdauer (Druckstunden)',
         p.lifetime_hours)}${settingsDecimalField('power', 'Ø Leistung (Watt)', p.power_w)}
         <label class="check"><input type="checkbox" name="active"${p.active ? ' checked' : ''}> in Betrieb</label></div>`;
@@ -216,7 +216,7 @@ function settingsPrinterCardHtml(p, extra = '') {
         <div class="small full" id="prn-status-${p.id}"></div>
       </div>
     </div>
-    <p class="muted small" data-ifhint data-css="margin:8px 2px 0"></p>
+    <p class="muted small" data-ifhint data-css="margin:8px 2px 0"></p>${helpAccessCodeHtml(ifc)}
     <p data-modellhint data-css="margin:2px 2px 0">${settingsModelHintHtml(model, ifc)}</p>
     ${settingsPrinterConnectionFieldsHtml(p)}
     <details data-css="margin-top:6px"><summary class="small">Kosten dieses Druckers</summary>
@@ -234,7 +234,7 @@ const SETTINGS_TRACK_SWITCH_OPTIONS = [['', 'automatisch erkennen'], ['yes', 'vo
  * @param {PrinterConfig} p
  * @returns {string} HTML
  */
-function settingsPrinterConnectionFieldsHtml(p) { const trackSwitchNow = legacyValue('trackSwitch', p.track_switch || '');
+function settingsPrinterConnectionFieldsHtml(p) { const trackSwitchNow = (p.track_switch || '');
   return `<div class="form-grid" data-css="margin-top:8px">
       <label class="field"><span data-iflabel="addr">IP-Adresse</span><input type="text" name="ip" value="${esc(p.ip || '')}" autocomplete="off" spellcheck="false"></label>
       <label class="field" data-ifonly="serial">Seriennummer<input type="text" name="serial" value="${esc(p.serial || '')}" autocomplete="off" spellcheck="false"></label>
@@ -242,12 +242,12 @@ function settingsPrinterConnectionFieldsHtml(p) { const trackSwitchNow = legacyV
         || '')}" autocomplete="off" spellcheck="false" placeholder="maker"></label>
       <label class="field"><span data-iflabel="code">Zugangscode</span><input type="password" name="code" value="" autocomplete="new-password" data-set="${p.code_set
         ? 1 : ''}" placeholder="${p.code_set ? 'gespeichert, leer lassen' : '8 Zeichen vom Display'}"></label>
-      <label class="check"><input type="checkbox" name="enabled"${p.live ? ' checked' : ''}> mitlesen</label>
-      <label class="check full"><input type="checkbox" name="fetch"${p.fetch ? ' checked' : ''}> Druckdatei beim Start vom Drucker holen</label>
+      <label class="check"><input type="checkbox" name="enabled"${p.live ? ' checked' : ''}> mitlesen <small class="muted">(Status empfangen)</small></label>
+      <label class="check full" data-ifonly="fetch"><input type="checkbox" name="fetch"${p.fetch ? ' checked' : ''}> Druckdatei beim Start vom Drucker holen</label>
       ${feat('extra_camera') ? `<label class="field full">Zusatzkamera <span class="muted small">(Einzelbild-Adresse einer eigenen Kamera neben dem Drucker, z. B. ` +
         `http://192.168.1.50/?action=snapshot; ersetzt das Kamerabild des Druckers)</span><input type="url" name="camera_url" value="${esc(p.camera_url
         || '')}" autocomplete="off" spellcheck="false" placeholder="leer = Kamera des Druckers"></label>` : ''}
-      <label class="field full" data-ifonly="serial">Filamentweiche <span class="muted small">(nur bei zwei Düsen, z. B. H2D)</span>` +
+      <label class="field full" data-ifonly="switch">Filamentweiche <span class="muted small">(nur bei zwei Düsen, z. B. H2D)</span>` +
         `<select name="track_switch">${SETTINGS_TRACK_SWITCH_OPTIONS.map(([v, t]) => `<option value="${v}"${trackSwitchNow === v ? ' selected' : ''}>${t}</option>`).join(
           '')}</select></label>
     </div>`;
@@ -267,7 +267,7 @@ async function renderSettings(params = null) {
   if (!isAdmin()) { settingsRenderOwnAccount(); if (target) jumpRun(target); return; }
   // purchase receipts and open repairs for the printer and AMS rows
   const [data] = await Promise.all([settingsLoadData(), purchaseReceiptLoad(), repLoadOpen()]);
-  view.innerHTML = settingsPageHtml(data);
+  const typed = leaveKeep(); view.innerHTML = settingsPageHtml(data); // half typed input survives when the page draws itself again
   purchaseReceiptWireCopy(view, renderSettings);
   state.settings = data.st;
   settingsEvWireSections();
@@ -282,14 +282,14 @@ async function renderSettings(params = null) {
   settingsEvWireNotify(data.nf);
   settingsEvWireStock();
   prnSetWire(data.printers, data.units); // printer cards open/closed, AMS per printer, report defect (settings-printer.js)
-  settingsEvWireBackup(); settingsWireSearch(); spowerWire(); // backup; section headings and search field at the top; power switches
+  settingsEvWireBackup(); settingsWireSearch(); spowerWire(); leaveRestore(typed); // backup; section headings and search; power switches; typed input
   if (target) jumpRun(target);
 }
-/** Settings without admin right: "My account" and the view of this device (stored in this browser only). @returns {void} */
+/** Settings without admin right: "My account" and the look of this device (stored in this browser only). @returns {void} */
 function settingsRenderOwnAccount() {
-  view.innerHTML = `${grpOpen('account', 'customers', 'Mein Konto', 'Passwort ändern, abmelden')}${authAccountSettingsHtml()}${grpClose}${displayOwnGroupHtml()}
+  view.innerHTML = `${grpOpen('account', 'customers', 'Mein Konto', 'Passwort, Zwei-Faktor, Passkeys, abmelden')}${authAccountSettingsHtml()}${grpClose}${displayOwnGroupHtml()}
       <p class="muted small" data-css="margin:10px 2px 0">Die Einstellungen für die ganze Werkstatt ändert nur ein Admin.</p>`;
-  grpWire(); authWireAccountSettings(); displayWireDevice($('#set-display'));
+  grpWire(); authWireAccountSettings(); displayWireLookChoices($('#set-display'));
 }
 /** Loads everything the settings page needs, in parallel (outlets and QR codes with fallback; "not found" = no outlet function is on). @returns {Promise<SettingsPageData>} */
 async function settingsLoadData() {
@@ -323,19 +323,18 @@ const settingsIsAdminUser = () => me && me.role === 'admin';
 function settingsPageHtml(data) {
   return `${settingsSearchHtml()}
     ${settingsHead('Konto & App')}
-    ${grpOpen('account', 'customers', 'Konto & Benutzer', 'Passwort, abmelden, weitere Benutzer mit Rollen')}${authAccountSettingsHtml()}${grpClose}
-    ${grpOpen('display', 'colors', 'Darstellung', 'Hell/Dunkel, Glas-Stil, Leiste unten, Drucker-Grafik, Emoji')}<div id="set-display">${displaySettingsHtml()}</div>${grpClose}
-    ${grpOpen('others', 'people', 'Drucken für andere', 'Nur für mich, für Freunde und Bekannte oder „Ich verkaufe“: passende Funktionen auf einmal')}
+    ${grpOpen('account', 'customers', 'Konto & Benutzer', 'Passwort, abmelden, Benutzer und Rollen')}${authAccountSettingsHtml()}${grpClose}
+    ${grpOpen('display', 'colors', 'Darstellung', 'Hell oder dunkel, Stil, Leiste unten')}<div id="set-display">${displaySettingsHtml()}</div>${grpClose}
+    ${grpOpen('others', 'people', 'Drucken für andere', 'Nur für mich, für Freunde oder Verkauf')}
     <div id="set-usage">${usageSettingsHtml()}</div>${grpClose}
-    ${grpOpen('features', 'switch', 'Funktionen', `Was die App zeigt: Unbenutztes ausblenden, z. B. ${featSlim() ? 'Bibliothek, Wartung, Waage'
-      : 'Kunden, Rechnungen, Bibliothek'}`)}
+    ${grpOpen('features', 'switch', 'Funktionen', 'Unbenutzte Funktionen ausblenden')}
     <div id="set-features">${featSettingsHtml()}</div>${grpClose}
     ${settingsDeviceGroupsHtml(data)}
     ${settingsHead('Lager')}
-    ${grpOpen('stock', 'stock', 'Lager', 'Lagerorte, QR-Codes und NFC, Leerspulen, Strichcodes, Filamentprofile aus dem Slicer, eigene Felder')}
+    ${grpOpen('stock', 'stock', 'Lager', 'Lagerorte, QR-Codes, Leerspulen, Felder')}
     ${settingsStockGroupHtml(data)}
     ${grpClose}
-    ${grpOpen('purchase', 'purchase', 'Einkauf & Bestellwesen', 'Einkaufszettel, Wunschzettel, Preisprüfung, Ware einbuchen, Bestellmails, Bestellvorschlag')}
+    ${grpOpen('purchase', 'purchase', 'Einkauf & Bestellwesen', 'Einkaufszettel, Preisprüfung, Wareneingang')}
     ${settingsBuyGroupHtml(data.st)}
     ${grpClose}
     ${settingsMoneyGroupsHtml(data)}${slipdefGroupHtml()}
@@ -363,11 +362,11 @@ const settingsSearchHtml = () => `<div class="help-search card card-pad"><label 
 function settingsDeviceGroupsHtml(data) { const { st } = data;
   return `${settingsHead('Geräte')}
     ${grpOpen('printer', 'printer', 'Drucker & ' + terms('Mehrfarb-Einheiten'),
-      'Modell, IP, Zugangscode, ' + terms('Mehrfarb-Einheit') + ' mit Seriennummer und Kaufbeleg, automatisch buchen, Kamera',
+      'Modell, Zugang, ' + terms('Mehrfarb-Einheit') + ', Kamera',
     'printer_link,ams')}
     ${settingsPrinterGroupHtml(st, data.printers, data.units, data.hotends)}
     ${grpClose}
-    ${grpOpen('power', 'bolt', 'Strom & Steckdosen', 'Schalter für Drucker, Strompreis, Steckdosen (Shelly, Tasmota, FRITZ!DECT, Home Assistant), Heiz-Warnung')}
+    ${grpOpen('power', 'bolt', 'Strom & Steckdosen', 'Steckdosen, Strompreis, Heiz-Warnung')}
     ${settingsPowerGroupHtml(data.pw, data.nf, st)}
     ${grpClose}
     ${grpOpen('pv', 'sun', 'PV-Anlage', 'Home Assistant: nur Netzstrom kostet voll', 'pv')}${pvSettingsHtml(st)}${grpClose}
@@ -380,10 +379,10 @@ function settingsDeviceGroupsHtml(data) { const { st } = data;
  */
 function settingsMoneyGroupsHtml(data) { const { st } = data;
   return `${settingsHead(feat('invoicing') ? 'Kosten & Buchhaltung' : 'Kosten')}
-    ${grpOpen('costs', 'calculator', 'Preise für die Berechnung', 'Strompreis, Verbrauchsmaterial, Fehldruck-Aufschlag, Druckerpreis, Trocknen')}
+    ${grpOpen('costs', 'calculator', 'Preise für die Berechnung', 'Strom, Material, Aufschläge, Trocknen')}
     ${settingsCostFormHtml(st, data.rates)}${tariffSettingsHtml(st)}
     ${grpClose}
-    ${grpOpen('invoice', 'invoices', 'Rechnungen & Angebote', 'Absender, Steuernummer, Kleinunternehmer, Steuersätze, Bank, E-Rechnung, Textbausteine', 'invoicing')}
+    ${grpOpen('invoice', 'invoices', 'Rechnungen & Angebote', 'Absender, Steuern, Bank, Textbausteine', 'invoicing')}
     ${feat('invoicing') ? testModeCardHtml() + invoiceBizSettingsHtml(st) + taxRateSettingsHtml() + chnlSettingsHtml() + invoiceTplSettingsHtml(st) : ''}
     ${grpClose}`;
 }
@@ -395,15 +394,15 @@ function settingsMoneyGroupsHtml(data) { const { st } = data;
 function settingsLinkGroupsHtml(nf) {
   const loading = (id) => `<div id="${id}"><div class="empty">Lädt …</div></div>`;
   return `${settingsHead('Meldungen & Verbindungen')}
-    ${grpOpen('notify', 'bell', 'Benachrichtigungen & E-Mail', 'ntfy, Telegram oder E-Mail, was gemeldet wird, Ruhezeit, Mailserver', 'notify,email')}
+    ${grpOpen('notify', 'bell', 'Benachrichtigungen & E-Mail', 'ntfy, Telegram, E-Mail, Ruhezeit', 'notify,email')}
     ${settingsNotifyFormHtml(nf)}
     ${feat('email') && settingsIsAdminUser()
       ? `<div class="section-title"><span>E-Mail-Versand (Mailserver)</span></div>${loading('mail-settings')}` : ''}
     ${grpClose}
-    ${grpOpen('homeassistant', 'home', 'Home Assistant', 'Lager, Fächer, Drucker und Wartung als Sensoren', 'homeassistant')}${loading('ha-settings')}${grpClose}
-    ${grpOpen('spoolman', 'stock', 'Spoolman-Schnittstelle', 'Klipper/Moonraker, OctoPrint, OrcaSlicer lesen Rollen und melden Verbrauch', 'spoolman')}
+    ${grpOpen('homeassistant', 'home', 'Home Assistant', 'Lager und Drucker als Sensoren', 'homeassistant')}${loading('ha-settings')}${grpClose}
+    ${grpOpen('spoolman', 'stock', 'Spoolman-Schnittstelle', 'Für Klipper, OctoPrint und OrcaSlicer', 'spoolman')}
     ${loading('spoolman-settings')}${grpClose}
-    ${grpOpen('ki', 'robot', 'KI', 'Bestellmails, Belege, Etiketten, Bot-Fragen, Preise: eigene KI, Claude oder OpenAI', grpAiNeeds(nf))}${loading('ki-settings')}${grpClose}`;
+    ${grpOpen('ki', 'robot', 'KI', 'Mails, Belege, Etiketten, Bot-Fragen', grpAiNeeds(nf))}${loading('ki-settings')}${grpClose}`;
 }
 /**
  * Section system: data backup, disk space, model library.
@@ -414,9 +413,9 @@ function settingsSystemGroupsHtml(data) {
   return `${settingsHead('System')}${grpOpen('backup', 'disk', 'Datensicherung & Export', 'Nächtliche Kopien, NAS, Zurückspielen, CSV')}
     ${settingsBackupGroupHtml(data.st, data.backups, data.pre)}
     ${grpClose}
-    ${grpOpen('time', 'clock', 'Zeitzone', 'Tagesdatum, Nachtsicherung und Zeitpläne richten sich danach')}${settingsZoneHtml(data.st)}${grpClose}
-    ${grpOpen('storage', 'disk', 'Speicherplatz', 'Freier Platz, was wie viel braucht, Aufräumen')}<div id="storage-settings"><div class="empty">Lädt …</div></div>${grpClose}
-    ${grpOpen('libset', 'library', 'Modell-Bibliothek', 'Ablageort ändern, vorhandene Ordner verknüpfen oder übernehmen',
+    ${grpOpen('time', 'clock', 'Zeitzone', 'Datum, Nachtsicherung, Zeitpläne')}${settingsZoneHtml(data.st)}${grpClose}
+    ${grpOpen('storage', 'disk', 'Speicherplatz', 'Freier Platz und Aufräumen')}<div id="storage-settings"><div class="empty">Lädt …</div></div>${grpClose}
+    ${grpOpen('libset', 'library', 'Modell-Bibliothek', 'Ablageort und verknüpfte Ordner',
       'library')}<div id="lib-settings"><div class="empty">Lädt …</div></div>${grpClose}`;
 }
 /** Hides headings with no visible group below them (up to the next heading). @returns {void} */
@@ -430,17 +429,10 @@ function settingsUpdateHeads() {
     h.hidden = !any;
   });
 }
-/**
- * Search: in a matching group, expand the sub-items that contain the search text.
- * @param {HTMLDetailsElement} grp
- * @param {string} q search text in lower case
- * @returns {void}
- */
-function settingsOpenSubHits(grp, q) {
-  /** @type {HTMLDetailsElement[]} */ ($$('.sub-fold', grp)).forEach((s) => { if (searchMatches(s.textContent, q)) s.open = true; });
-}
 /** Is the search text in the title (header) of the group? @param {HTMLElement} d @param {string} q search text in lowercase @returns {boolean} */
-function settingsGroupTitleHit(d, q) { return ((d.querySelector('summary') || {}).textContent || '').toLowerCase().includes(q); }
+function settingsGroupTitleHit(d, q) {
+  return grpMeant(q) ? d.dataset.grp === grpMeant(q).group : ((d.querySelector('summary') || {}).textContent || '').toLowerCase().includes(q);
+}
 /**
  * Search on the settings page: groups whose title or content matches stay visible and expand.
  * Disabled groups (data-need) stay hidden; an empty search field restores the previous state.
@@ -452,19 +444,19 @@ function settingsWireSearch() {
   const inp = /** @type {HTMLInputElement|null} */ ($('#set-search'));
   if (!inp) return;
   const groups = /** @type {HTMLDetailsElement[]} */ ($$('.set-grp'));
-  const wasOpen = new Map(groups.map((d) => [d, d.open])), off = new Set(groups.filter((d) => d.hidden));
+  const off = new Set(groups.filter((d) => d.hidden));
   inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase();
-    let hits = 0;
+    let hits = 0; grpSearchKeeps(q);
     // If the search text is in a group's title, only that one expands; matches in other groups' content stay visible but closed (l2d2-10: "scale" opened account)
     const titleOnly = !!q && groups.some((d) => !off.has(d) && settingsGroupTitleHit(d, q));
     for (const d of groups) {
       if (off.has(d)) continue;
       const hit = !q || searchMatches(settingsGroupText(d), q);
       d.hidden = !hit; if (hit) hits++;
-      const openIt = q ? hit && (!titleOnly || settingsGroupTitleHit(d, q)) : !!wasOpen.get(d);
-      d.open = openIt;
-      if (q && openIt) settingsOpenSubHits(d, q);
+      if (!q) continue;
+      d.open = hit && (!titleOnly || settingsGroupTitleHit(d, q));
+      if (d.open) grpOpenSubHits(d, q);
     }
     const none = $('#set-search-none'); if (none) none.hidden = hits > 0;
     settingsFilterSwitches(q);
@@ -488,7 +480,7 @@ function settingsFilterSwitches(q) {
  * @param {CostRates} rates
  * @returns {string} HTML
  */
-function settingsCostFormHtml(st, rates) { const num = settingsNum, real = legacyValue('consumablesSource', rates.consumables_source) === 'real';
+function settingsCostFormHtml(st, rates) { const num = settingsNum, real = rates.consumables_source === 'real';
   return `<form id="set-form" class="card card-pad">
       <div class="section-title" data-css="margin-top:0"><span>Preise für die Berechnung</span></div>
       <p class="muted small" data-css="margin:0 0 6px">Kaufpreis, Lebensdauer und Leistung je Drucker stehen unter <b>Drucker</b> (aufklappen: „Kosten dieses Druckers“).</p>
@@ -496,7 +488,7 @@ function settingsCostFormHtml(st, rates) { const num = settingsNum, real = legac
         ${num('power_price', 'Strompreis (€/kWh)', st.power_price)}
         ${num('consumables_default_per_h', 'Verbrauchsmaterial-Pauschale (€/h)', st.consumables_default_per_h)}
         ${num('consumables_min_hours', 'Echte Kosten ab … Druckstunden', st.consumables_min_hours)}
-        ${num('failure_markup_pct', 'Fehldruck-Aufschlag (%)', st.failure_markup_pct)}
+        ${num('failure_markup_pct', 'Fehldruck-Aufschlag (%)', st.failure_markup_pct)}${abrasiveFieldsHtml(num, st)}
         ${featSlim() ? '' : num('default_margin_pct', 'Marge bei Verkauf (%)', st.default_margin_pct, 'nur für Drucke mit Zweck „Verkauf“')}
         ${feat('quotation') ? `${num('quote_hourly_rate', 'Stundensatz Kalkulation (€)', st.quote_hourly_rate ?? 20, 'eigene Arbeit: Nacharbeit, Konstruktion')}
         ${featSlim() ? '' : settingsVatFieldHtml(st)}` : ''}
@@ -539,7 +531,7 @@ function settingsBuyGroupHtml(st) {
   return `<div class="card card-pad"><div class="section-title" data-css="margin-top:0"><span>Was du im Einkauf nutzt</span></div>
       <p class="muted small" data-css="margin:0 0 6px">Dieselben Schalter wie unter Funktionen › Einkauf.</p>${rows}</div>
     <form id="buy-form" class="card card-pad" data-css="margin-top:10px">
-      <div class="section-title" data-css="margin-top:0"><span>Preisprüfung</span></div>
+      <div class="section-title" data-css="margin-top:0"><span>Preisprüfung${feat('purchase_vat') ? ' und MwSt.' : ''}</span></div>
       <div class="form-grid">
         <label class="check full"><input type="checkbox" name="price_check_enabled"${Number(st.price_check_enabled ?? 1) ? ' checked' : ''}> Preise auf dem
           Einkaufszettel automatisch prüfen</label>
@@ -548,7 +540,7 @@ function settingsBuyGroupHtml(st) {
         <label class="check full"><input type="checkbox" name="price_ki"${Number(st.price_ki ?? 1)
           ? ' checked' : ''}> KI (Einstellungen › KI) liest Preise, wo der Shop sie nicht maschinenlesbar angibt (langsamer, nur im Hintergrund)</label>
       </div>
-      ${suggestionSettingsHtml(st, num)}
+      ${suggestionSettingsHtml(st, num)}${vatSettingsHtml(st)}
       <button class="btn primary block" type="submit" data-css="margin-top:10px">Speichern</button></form>`;
 }
 /**
@@ -592,8 +584,8 @@ function settingsPrinterGlobalFormHtml(st) {
 function settingsPrinterGroupHtml(st, printers, units, hotends = []) {
   return `<p class="muted small" data-css="margin:0 2px 8px">Die App liest im Heimnetz mit, was ${terms('in der Mehrfarb-Einheit')} steckt und was jeder Drucker gerade macht. Sie
   steuert nichts,
-    außer du schaltest unter Funktionen die Live-Steuerung ein (auf eigene Gefahr). Je Drucker wählst du den Typ: Bambu Lab (LAN), Klipper (Moonraker), OctoPrint
-    oder PrusaLink. Zugangscode, API-Key und Passwort bleiben auf dem Rechner der App und werden nie angezeigt. Seriennummer und Kaufbeleg ${terms('der Mehrfarb-Einheiten')} stehen
+    außer du schaltest unter Funktionen die Live-Steuerung ein (auf eigene Gefahr). Je Drucker wählst du den Typ: ${drawingIfaceList()}.
+    Zugangscode, API-Key und Passwort bleiben auf dem Rechner der App und werden nie angezeigt. Seriennummer und Kaufbeleg ${terms('der Mehrfarb-Einheiten')} stehen
     in der Karte
     ihres Druckers.</p>
     ${prnSetCardsHtml(printers, units, hotends)}
@@ -657,7 +649,7 @@ function settingsQrBaseHtml(st) {
         nie ändert, z. B. <code>https://layerholm.meinname.ddnss.de</code> oder <code>http://layerholm.home</code>, keine IP (die kann sich ändern). Leer = die
         Adresse, unter der die App gerade geöffnet ist (jetzt: <code>${esc(
             location.origin)}</code>). Bereits gedruckte Deckel behalten ihre Adresse; der Scanner in der App liest alle.</p>
-      <div class="row" data-css="gap:8px;flex-wrap:wrap"><input type="text" id="qr-base" value="${esc(st.qr_base || '')}" placeholder="${esc(
+      <div class="row" data-css="gap:8px;flex-wrap:wrap"><input type="text" id="qr-base" aria-label="Adresse für die QR-Codes" value="${esc(st.qr_base || '')}" placeholder="${esc(
         location.origin)}" data-css="flex:1;min-width:220px"><button type="button" class="btn primary" id="qr-base-save">Speichern</button></div>
       <div class="small muted" id="qr-base-hint" data-css="margin-top:6px">${st.qr_base ? `Neue Codes: <code>${esc(String(st.qr_base).toLowerCase())}/R/7</code>` : ''}</div>
     </div>`;
@@ -735,18 +727,18 @@ function settingsAmsUnitFormHtml(u, activePrinters, types, defaultSlots) {
  */
 function settingsTareFormHtml() {
   return `<div class="section-title"><span>Leerspulen</span></div>
-    <form id="tare-form" class="card card-pad">
-      <p class="muted small" data-css="margin-top:0">Gewicht der leeren Spule je Hersteller. Beim Wiegen zieht die App es automatisch ab („Mit Spule gewogen“). Große
-        Rollen (z. B. 3 kg oder 5 kg) haben eine eigene Zeile, weil ihre Spule viel mehr wiegt. Ist kein eigener Wert eingetragen, nimmt die App den häufigsten Wert
-        aus der Filament-Datenbank für genau diese Größe (grau im Feld). Ein selbst gewogener Wert hat immer Vorrang. Einzelne Rollen mit anderer Spule bekommen beim
-        Bearbeiten einen eigenen Wert.</p>
+    <div><form id="tare-form" class="card card-pad">
+      <p class="muted small" data-css="margin-top:0">Gewicht der leeren Spule je Hersteller; für ein paar bringt die App Werte mit. Beim Wiegen zieht die App es ab
+        („Mit Spule gewogen“). Große Rollen (z. B. 3 kg oder 5 kg) haben eine eigene Zeile, weil ihre Spule viel mehr wiegt. Ist kein eigener Wert eingetragen, nimmt die
+        App den häufigsten Wert aus der Filament-Datenbank für genau diese Größe (grau im Feld). Ein selbst gewogener Wert hat immer Vorrang.
+        Einzelne Rollen mit anderer Spule bekommen beim Bearbeiten einen eigenen Wert.</p>
       <div class="form-grid">${(state.tare || []).map((t, i) => `<label class="field">${esc(t.manufacturer)}${(t.weight_g || DEFAULT_SPOOL_G) !== DEFAULT_SPOOL_G
-        ? ` <b>· ${fmtWeight(t.weight_g)} Rolle</b>` : ''} <small class="muted">${t.spools ? `${t.spools} ${t.spools === 1 ? 'Rolle' : 'Rollen'}` : ''}</small>
+        ? ` <b>· ${fmtWeight(t.weight_g)} Rolle</b>` : ''} <small class="muted">${t.spools ? `${t.spools} ${t.spools === 1 ? 'Rolle' : 'Rollen'}` : 'keine Rolle im Lager'}</small>
         <input type="text" ${QUANTITY_ATTRS} name="t${i}" value="${numberText(t.own)}" placeholder="${t.db != null
           ? `${fmtNum(t.db)} g aus Filament-Datenbank` : 'noch nicht gewogen'}">${t.db != null && t.own == null && t.db_variants > 1
             ? '<small class="muted">mehrere Spulenarten bekannt, im Zweifel einmal wiegen</small>' : ''}</label>`).join('')}</div>
       <button class="btn block" type="submit" data-css="margin-top:12px">Leerspulen speichern</button>
-    </form>`;
+    </form></div>`;
 }
 /** Group power: switches and price, smoke detector, outlets, idle. @param {PowerConfig} pw @param {NotifyConfig} nf @param {SettingsView} st @returns {string} */
 function settingsPowerGroupHtml(pw, nf, st) {
@@ -968,7 +960,7 @@ function settingsTelegramBoxHtml(nf) {
           ` zeigt alle Befehle (/bestand, /rolle, /ams, /drucker, /bild, /angebote, /warenkorb, /knapp, /kosten). „Wo ist PETG schwarz?“ oder „petg schwarz“ sucht ` +
             `sofort. Andere Fragen beantwortet die KI (eine eigene braucht ca. 1 Minute).${feat('tg_file')
               ? ' Eine geslicte Druckdatei (bis 20 MB) an den Bot geschickt landet in der Warteschlange.' : ''}</p>
-        ${feat('tg_group') ? settingsTelegramGroupHtml(nf) : ''}
+        ${featBoxHtml('tg_booking', 'tg-book-box')}${feat('tg_group') ? settingsTelegramGroupHtml(nf) : ''}
       </div>`;
 }
 /**
@@ -1091,12 +1083,15 @@ function settingsBackupGroupHtml(st, backups, pre) {
       <div class="btn-row"><button class="btn" id="backup-now">Jetzt sichern</button><a class="btn" href="/api/backup">Aktuelle Datenbank herunterladen</a></div>
       ${feat('backup_test') ? '<div id="backup-check" class="small" data-css="margin-top:10px"></div>' : ''}
     </div>
+    <div class="section-title"><span>Kopie auf Netzlaufwerk / NAS</span></div>
+    <div id="offsite-settings"><div class="empty">Lädt …</div></div>
+    <div class="section-title"><span>Vorhandene Sicherungen</span></div>
     <div id="backup-list">${settingsBackupListHtml(backups, pre)}</div>
 
     ${SETTINGS_MOVE_IMPORT_HTML}
     ${settingsExportHtml()}`;
 }
-// Fixed sections below the data backup: migration, copy to the NAS, import (contents are loaded by the scripts later)
+// Fixed sections below the data backup: migration, overview, receipts, import (contents are loaded by the scripts later)
 const SETTINGS_MOVE_IMPORT_HTML = `<div class="section-title"><span>Umziehen (andere Installation)</span></div>
     <div class="card card-pad">
       <p class="muted small" data-css="margin-top:0">In <b>einer Datei</b>: Datenbank mit Konten und Einstellungen, Modell-Bibliothek, Druckarchiv, Warteschlange, Fotos,
@@ -1109,9 +1104,6 @@ const SETTINGS_MOVE_IMPORT_HTML = `<div class="section-title"><span>Umziehen (an
       </div>
       <div class="small" id="move-prog"></div>
     </div>
-
-    <div class="section-title"><span>Kopie auf Netzlaufwerk / NAS</span></div>
-    <div id="offsite-settings"><div class="empty">Lädt …</div></div>
 
     <div class="section-title"><span>Was ist wo gesichert · Komplettsicherung · Aufbewahrung</span></div>
     <div id="backup-settings"><div class="empty">Lädt …</div></div>

@@ -39,6 +39,7 @@ export { checkModelFile } from '../library/model-check.js';
  *   also delete deleted wishes in the guest gateway, fetch the guest's newest state, is it reachable (lib/gateway/gateway-wishes.js)
  * @property {{ retrieve: (userId: number) => Promise<any> }|null} [gatewayInfo] gateway part of the guest information (lib/gateway/gateway-info.js)
  * @property {{ rememberWish: (id: number) => void }|null} [deleteList] deleted wishes survive a restore (lib/db/delete-list.js)
+ * @property {{ putRow: Function }} [trash] deleted small parts go here (lib/db/trash.js)
  */
 /**
  * What every workbench part gets: the dependencies (with defaults) and notifyQuietly.

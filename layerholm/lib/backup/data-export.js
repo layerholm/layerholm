@@ -8,7 +8,6 @@ import { README_FILE, dataExportName } from '../util/user-file-names.js';
 import { draftWithoutPhotos } from '../inventory/incoming-photos.js';
 import { zonedNow } from '../util/local-time.js';
 import { multicolorText } from '../core/terms.js';
-import { TABLE_RENAMES, COLUMN_RENAMES } from '../db/names-migration.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Tables that do NOT belong in the export (credentials, sessions, internal counters, large measurement series).
@@ -16,7 +15,7 @@ import { cutText } from '../../shared/cut-text.js';
 // Bookkeeping of the app, no data of the workshop: the marks of the sample and test data, the queues of the guest gateway, the list of archived copies.
 // Every new table must be named in tests/export-tables-test.mjs, as data or as bookkeeping.
 const BOOKKEEPING = 'demo_|test_project_state$|receipt_archive_files$|wish_traces$|'
-  + 'gateway_(reset_links|wish_ref)$|spoolman_job_use$|';
+  + 'gateway_(reset_links|wish_ref)$|spoolman_job_use$|shop_(orders|item_map)$|vat_undo$|';
 const SKIP = new RegExp('^(' + BOOKKEEPING + 'sqlite_|settings$|users?$|sessions?$|auth|api_keys?|tokens?|alert_state$|notify_queue$|power_log$|power_log_rev$'
   + '|power_price_log$|power_meter$|printfile_archived$|scale_log$|job_events$|spool_photos$|quote_photos$|label_map$|app_log|log$|trash$|ai_jobs$|lib_sources$|_)', 'i');
 // Columns with credentials (printers.code = Bambu access code / API key / password, login = user name on the printer)
@@ -26,7 +25,7 @@ const NICE = { spools: 'Rollen', prints: 'Drucke', print_items: 'Druck-Filamente
   locations: 'Lagerorte', sorts: 'Steckbriefe', hotends: 'Hotends', plates: 'Druckplatten', parts: 'Kleinteile', purchases: 'Einkäufe', planned_prints: 'Warteschlange',
   usage_log: 'Verbrauch', /** Sheet name with the current name of the multicolor unit. @returns {string} */
   get ams_units() { return multicolorText('Mehrfarb-Einheiten'); },
-  maint_tasks: 'Wartung', calib: 'Kalibrierung', wishes: 'Druckwünsche', shopping: 'Einkaufszettel', inventories:
+  passkeys: 'Passkeys', maint_tasks: 'Wartung', calib: 'Kalibrierung', wishes: 'Druckwünsche', shopping: 'Einkaufszettel', inventories:
   'Inventuren',
   accessory_stock: 'Zubehör-Bestand', overhead_contributions: 'Unkostenbeiträge' };
 // The other tables: a sheet only when they hold something. Every exported table has a German name here or above (tests/export-tables-test.mjs).
@@ -41,11 +40,12 @@ const MORE_NAMES = { ai_alias: 'KI-Zuordnungen', dry_log: 'Trocknungen', dunning
   model_profiles: 'Modell-Profile', models: 'Modelle', nfc_tags: 'NFC-Chips', own_kinds: 'Eigene Arten', parts_log: 'Kleinteile-Verlauf', payments: 'Zahlungen',
   planned_parts: 'Warteschlange Kleinteile', price_history: 'Preisverlauf', print_products: 'Drucke für den Vorrat', printer_jobs: 'Drucke vom Drucker',
   print_reprints: 'Nachdruck-Antworten', queue_ticks: 'Warteschlange abgehakt',
-  product_moves: 'Bestandsbuchungen', product_parts: 'Produkt-Teile', product_transfers: 'Umlagerungen fertiger Teile',
+  markets: 'Märkte', market_items: 'Markt-Posten', product_moves: 'Bestandsbuchungen', product_parts: 'Produkt-Teile', product_transfers: 'Umlagerungen fertiger Teile',
   product_variants: 'Produkt-Varianten', products: 'Produkte', purchase_receipt_devices: 'Kaufbelege Geräte',
   purchase_receipt_docs: 'Kaufbelege', project_slips: 'Auftragszettel', slip_steps: 'Auftragszettel-Schritte',
+  project_offers: 'Freigegebene Angebote', project_work_steps: 'Arbeitsschritte',
   repair_log: 'Reparatur-Verlauf', repairs: 'Reparaturen', shop_groups: 'Shop-Gruppen', shop_links: 'Shop-Links',
-  shop_shipping: 'Shop-Versandkosten', sort_codes: 'Sorten-Codes', sort_tags: 'Sorten-Chips', spool_tare: 'Leerspulen-Gewichte',
+  shop_shipping: 'Shop-Versandkosten', sort_codes: 'Sorten-Codes', sort_tags: 'Sorten-Chips', spool_moves: 'Weg der Rollen', spool_tare: 'Leerspulen-Gewichte',
   spool_tare_size: 'Leerspulen-Gewichte je Größe', webhooks: 'Webhooks', wish_images: 'Wunsch-Fotos', wish_messages: 'Wunsch-Nachrichten', wish_parts: 'Wunsch-Teile' };
 // Excel allows at most 31 characters per sheet name; duplicate names are shortened to 28 and get "_<number>" appended
 const MAX_SHEET_NAME = 31;
@@ -185,35 +185,6 @@ const sheetCsv = (sheet) => UTF8_BOM + [sheet.head.join(';'), ...sheet.rows.map(
 export const niceName = (table) => /** @type {Record<string, string>} */ (NICE)[table] ?? /** @type {Record<string, string>} */ (MORE_NAMES)[table];
 
 /**
- * Sheet name and table for the list of renamed names: "Drucke (prints)" or just the table name.
- * @param {string} table table (new name)
- * @returns {string}
- */
-const sheetLabel = (table) => (niceName(table) ? `Blatt „${niceName(table)}“ (Tabelle ${table})` : `Blatt ${table}`);
-
-/**
- * Rows "old → new" for the README: tables whose sheet is named after the table name, and columns of the sheets. The list comes from the
- * renames of the database (lib/db/names-migration.js), so new renames appear in it without further upkeep. Excluded is whatever the export never contains.
- * @returns {string[]}
- */
-export function renamedLines() {
-  const tables = Object.entries(TABLE_RENAMES).filter(([, now]) => !SKIP.test(now) && !(now in NICE)).map(([old, now]) => `Blatt ${old} → ${niceName(now) ?? now}`);
-  const named = Object.entries(MORE_NAMES).map(([table, now]) => `Blatt ${table} → ${now}`); // earlier exports called the sheet like the table
-  const columns = Object.entries(COLUMN_RENAMES).filter(([table]) => !SKIP.test(table))
-    .flatMap(([table, map]) => Object.entries(map).filter(([, now]) => !SECRET_COL.test(now)).map(([old, now]) => `${sheetLabel(table)}: Spalte ${old} → ${now}`));
-  return [...tables, ...named, ...columns];
-}
-
-/**
- * Section of the README about renamed sheets and column headers (empty if there is nothing to mention).
- * @returns {string}
- */
-const renamedText = () => {
-  const lines = renamedLines();
-  return lines.length ? `\r\nUmbenannt (alt → neu): Excel-Makros und Skripte, die diese Namen nutzen, brauchen die neuen Namen.\r\n${lines.join('\r\n')}\r\n` : '';
-};
-
-/**
  * Explanation in the ZIP of what is in it and what is not.
  * @param {string} day "YYYY-MM-DD"
  * @returns {string}
@@ -223,8 +194,7 @@ const readmeText = (day) => `Layerholm: alle Daten vom ${germanDay(day)}\r\n\r\n
   + 'csv/: dieselben Daten als CSV (Semikolon, UTF-8), für andere Programme.\r\n\r\n'
   + 'Nicht enthalten: Einstellungen mit Zugangsdaten, Benutzer und Passwörter, Fotos und Druckdateien.\r\n'
   + 'Zum Wiederherstellen ist die Datensicherung (Einstellungen › Datensicherung & Export) gedacht, nicht diese Datei.\r\n'
-  + 'Der Import der App liest diese CSV-Dateien nicht. Dafür gibt es unter „Export (Excel / CSV)“ die Knöpfe „Lager“, „Ausgaben“ und „Drucke“.\r\n'
-  + renamedText();
+  + 'Der Import der App liest diese CSV-Dateien nicht. Dafür gibt es unter „Export (Excel / CSV)“ die Knöpfe „Lager“, „Ausgaben“ und „Drucke“.\r\n';
 
 /**
  * Addresses may carry credentials. A camera address keeps everything but user, password and query; of a webhook only the server stays (the path
@@ -258,13 +228,31 @@ function exportTables(db) {
   return tables.sort((a, b) => (rank(a) - rank(b)) || a.localeCompare(b));
 }
 
+/** Columns of the passkey sheet */
+const PASSKEY_HEAD = ['account', 'name', 'rp_id', 'created_at', 'last_used'];
+
 /**
- * The columns a CSV of "All as ZIP" can have, per table: today's names and the ones of earlier versions.
+ * Head and rows of one sheet. Passkeys (data about people, for a disclosure) appear with the account name, without keys and ids.
  * @param {import('../core/types.js').Db} db
- * @returns {{ table: string, columns: string[], old: string[] }[]}
+ * @param {string} table
+ * @returns {{ head: string[], rows: Record<string, any>[] }}
  */
-export const rawTableHeads = (db) => exportTables(db).map((table) => ({ table, columns: exportColumns(db, table),
-  old: Object.keys(/** @type {Record<string, Record<string, string>>} */ (COLUMN_RENAMES)[table] || {}) }));
+function sheetData(db, table) {
+  if (table === 'passkeys') {
+    const rows = db.prepare('SELECT u.name AS account, p.name, p.rp_id, p.created_at, p.last_used FROM passkeys p JOIN users u ON u.id = p.user_id ORDER BY p.id').all();
+    return { head: PASSKEY_HEAD, rows };
+  }
+  const head = exportColumns(db, table);
+  return { head, rows: head.length ? db.prepare(`SELECT ${head.map((h) => `"${h}"`).join(', ')} FROM "${table}"`).all() : [] };
+}
+
+/**
+ * The columns a CSV of "All as ZIP" can have, per table.
+ * @param {import('../core/types.js').Db} db
+ * @returns {{ table: string, columns: string[] }[]}
+ */
+export const rawTableHeads = (db) => exportTables(db).map((table) => ({ table, columns: table === 'passkeys' ? PASSKEY_HEAD : exportColumns(db, table),
+  }));
 
 /**
  * Data export "All as ZIP".
@@ -293,9 +281,8 @@ export function createDataExport({ db, HttpError, featOn }) {
     const sheets = [];
     const usedNames = new Set();
     for (const table of exportTables(db)) {
-      const head = exportColumns(db, table);
+      const { head, rows } = sheetData(db, table);
       if (!head.length) continue;
-      const rows = db.prepare(`SELECT ${head.map((h) => `"${h}"`).join(', ')} FROM "${table}"`).all();
       if (table === 'incoming') for (const row of rows) row.draft = draftWithoutPhotos(row.draft);
       for (const row of rows) addressWithoutSecrets(table, row);
       if (!rows.length && !NICE[table]) continue;

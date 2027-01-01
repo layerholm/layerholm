@@ -23,20 +23,22 @@ function monthReviewLabel(month) {
  * @returns {{ id: string, title: string, big: string, lines: string[] }[]}
  */
 function monthReviewCards(r) {
+  const rated = r.prints - (r.unrated || 0) - (r.marked || 0); // prints that count in the success rate
   if (!r.prints) return [];
-  const color = r.colors[0], material = r.materials[0];
+  const color = r.colors[0], material = r.materials[0], meters = reviewPictureMeters(r);
   const cards = [
     { id: 'prints', title: plural(r.prints, 'Druck', 'Drucke'), big: fmtNum(r.prints, 0),
       lines: [`${fmtNum(r.ok, 0)} davon gelungen`, ...(r.unrated ? [`${fmtNum(r.unrated, 0)} noch nicht bewertet`] : [])] },
-    { id: 'hours', title: 'Druckstunden', big: pagesFmtHours(r.hours), lines: [`${countText(r.hours / MONTH_REVIEW_HOURS_PER_DAY, 1, 'Tag', 'Tage')} am Stück`] },
+    { id: 'hours', title: 'Druckstunden', big: pagesFmtHours(r.hours, true), lines: [`${countText(r.hours / MONTH_REVIEW_HOURS_PER_DAY, 1, 'Tag', 'Tage')} am Stück`] },
     { id: 'filament', title: 'Filament', big: fmtKg(r.kg, 2), lines: r.colors.map((c) => `${c.color || 'ohne Farbe'}: ${fmtNum(c.g, 1)} g`) },
+    { id: 'distance', title: 'Strecke', big: `ca. ${reviewPictureDistance(meters)}`, lines: [reviewPictureCompare(meters)].filter(Boolean) },
     { id: 'costs', title: 'Kosten', big: fmtEur(r.cost), lines: [...pagesCostParts(r).map(([name, eur]) => `${name} ${fmtEur(eur)}`),
       ...(r.own_kwh === null ? [] : [`${fmtNum(r.own_kwh, 1)} kWh aus eigenem Strom gespart`])] },
     r.waste ? wasteReviewCard(r.waste) : null,
     color ? { id: 'favourite', title: 'Beliebteste Farbe', big: color.color || 'ohne Farbe', lines: material ? [`Material: ${material.material}`] : [] } : null,
     r.longest_s ? { id: 'longest', title: 'Längster Druck', big: pagesFmtDur(r.longest_s), lines: [] } : null,
-    r.prints > (r.unrated || 0) ? { id: 'success', title: 'Erfolgsquote', big: `${Math.round((r.ok / (r.prints - (r.unrated || 0))) * MONTH_REVIEW_PERCENT)} %`,
-      lines: [`${fmtNum(r.ok, 0)} von ${fmtNum(r.prints - (r.unrated || 0), 0)} gelungen`] } : null,
+    rated ? { id: 'success', title: 'Erfolgsquote', big: fmtPct(Math.round((r.ok / rated) * MONTH_REVIEW_PERCENT)),
+      lines: [`${fmtNum(r.ok, 0)} von ${fmtNum(rated, 0)} gelungen`] } : null,
   ];
   return cards.filter((c) => c !== null).map((c) => ({ ...c, lines: c.lines.slice(0, MONTH_REVIEW_MAX_LINES) }));
 }
@@ -66,6 +68,15 @@ function monthReviewFit(g, text, y, size, maxWidth) {
   g.fillText(text, MONTH_REVIEW_PX.pad, y);
 }
 
+/** The empty square with its frame, as every picture of a review starts. @param {HTMLCanvasElement} canvas @param {CanvasRenderingContext2D} g @param {any} t */
+function monthReviewFrame(canvas, g, t) {
+  const P = MONTH_REVIEW_PX;
+  canvas.width = P.size; canvas.height = P.size;
+  g.fillStyle = t.bg; g.strokeStyle = t.line; g.lineWidth = P.border;
+  g.beginPath(); g.roundRect(P.border, P.border, P.size - 2 * P.border, P.size - 2 * P.border, P.radius); g.fill(); g.stroke();
+  g.textBaseline = 'alphabetic';
+}
+
 /**
  * Draw a card into a canvas.
  * @param {HTMLCanvasElement} canvas target
@@ -75,10 +86,7 @@ function monthReviewFit(g, text, y, size, maxWidth) {
  */
 function monthReviewDraw(canvas, card, label) {
   const P = MONTH_REVIEW_PX, t = monthReviewTheme(), g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
-  canvas.width = P.size; canvas.height = P.size;
-  g.fillStyle = t.bg; g.strokeStyle = t.line; g.lineWidth = P.border;
-  g.beginPath(); g.roundRect(P.border, P.border, P.size - 2 * P.border, P.size - 2 * P.border, P.radius); g.fill(); g.stroke();
-  g.textBaseline = 'alphabetic';
+  monthReviewFrame(canvas, g, t);
   g.fillStyle = t.muted; g.font = `600 ${P.title}px system-ui, sans-serif`; g.fillText(card.title, P.pad, P.pad + P.title);
   g.fillStyle = t.accent; monthReviewFit(g, card.big, P.pad + P.title + P.big + P.lineGap, P.big, P.size - 2 * P.pad);
   // many lines (all cost kinds) move closer together, so that they stay above the foot line
@@ -111,18 +119,39 @@ function monthReviewSave(canvas, name) {
 const monthReviewChipsHtml = (r) => (r.months.length <= 1 ? '' : `<div class="chips" data-css="margin-bottom:10px">${r.months.map((m) => `<button type="button" class="chip${
   m === r.month ? ' on' : ''}" data-mrm="${m}">${monthReviewLabel(m)}</button>`).join('')}</div>`);
 
+/** One card as a tile: title, number, one line under it. A tap opens its picture. @param {{ id: string, title: string, big: string, lines: string[] }} c */
+const monthReviewTileHtml = (c) => `<button type="button" class="card mr-tile" data-mropen="${c.id}" aria-haspopup="dialog">
+    <span class="mr-tile-title">${esc(c.title)}</span> <b class="mr-tile-big">${esc(c.big)}</b> <span class="mr-tile-line">${esc(c.lines.join(' · '))}</span>
+    <span class="mr-tile-open">Bild ansehen ›</span></button>`;
+
 /**
- * Page body: hint, one figure per card.
+ * The picture of one card in a window, with the button that saves it.
+ * @param {{ id: string, title: string, big: string, lines: string[] }} card content
+ * @param {string} month YYYY-MM
+ * @returns {void}
+ */
+function monthReviewOpen(card, month) {
+  const about = esc([`${card.title}: ${card.big}`, ...card.lines].join(', '));
+  formOpenModal({ title: card.title, submitLabel: 'Schließen', onSubmit: () => true,
+    body: `<figure class="mr-card mr-sum"><canvas data-mrc="${card.id}" role="img" aria-label="${about}"></canvas>
+      <button type="button" class="btn block" data-mrsave="${card.id}">Als Bild speichern</button></figure>` });
+  const canvas = /** @type {HTMLCanvasElement} */ ($(`[data-mrc="${card.id}"]`));
+  monthReviewDraw(canvas, card, monthReviewLabel(month));
+  $(`[data-mrsave="${card.id}"]`).addEventListener('click', () => monthReviewSave(canvas, `layerholm-${month}-${card.id}`));
+}
+
+/**
+ * Page body: hint, the summary picture, one tile per card.
  * @param {any} r answer of GET monthreview
- * @param {{ id: string, title: string, big: string }[]} cards cards of the month
+ * @param {{ id: string, title: string, big: string, lines: string[] }[]} cards cards of the month
  * @returns {string} HTML
  */
 function monthReviewHtml(r, cards) {
   if (!cards.length) return `<div class="card card-pad"><b>Für ${monthReviewLabel(r.month)} sind noch keine Drucke erfasst.</b></div>`;
   const note = r.complete ? '' : '<p class="muted small">Der Monat läuft noch. Die Zahlen wachsen mit jedem Druck.</p>';
   return `${note}<p class="muted small">Die Bilder entstehen auf deinem Gerät. Sie enthalten keine Namen von Drucken, Gästen oder Kunden.</p>
-    <div class="mr-grid">${cards.map((c) => `<figure class="mr-card"><canvas data-mrc="${c.id}" role="img" aria-label="${esc(`${c.title}: ${c.big}`)}"></canvas>
-      <button type="button" class="btn block" data-mrsave="${c.id}">Als Bild speichern</button></figure>`).join('')}</div>`;
+    ${reviewPictureHtml(r, monthReviewLabel(r.month))}
+    <div class="mr-grid">${cards.map(monthReviewTileHtml).join('')}</div>`;
 }
 
 /** Monthly review page for the chosen month. @returns {Promise<void>} */
@@ -130,16 +159,13 @@ async function renderMonthReview() {
   routerSetTitle('Monatsrückblick');
   let r;
   try {
-    r = await api('GET', `monthreview${monthReviewMonth ? `?month=${monthReviewMonth}` : ''}`);
+    [r, state.sorts] = await Promise.all([api('GET', `monthreview${monthReviewMonth ? `?month=${monthReviewMonth}` : ''}`), api('GET', 'sorts')]);
   } catch (e) { view.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   routerSetTopinfo(monthReviewLabel(r.month));
   const cards = monthReviewCards(r);
   view.innerHTML = `${monthReviewChipsHtml(r)}${monthReviewHtml(r, cards)}`;
-  cards.forEach((c) => {
-    const canvas = /** @type {HTMLCanvasElement} */ ($(`[data-mrc="${c.id}"]`));
-    monthReviewDraw(canvas, c, monthReviewLabel(r.month));
-    $(`[data-mrsave="${c.id}"]`).addEventListener('click', () => monthReviewSave(canvas, `layerholm-${r.month}-${c.id}`));
-  });
+  reviewPictureShow(r, monthReviewLabel(r.month), `layerholm-${r.month}`);
+  cards.forEach((c) => $(`[data-mropen="${c.id}"]`).addEventListener('click', () => monthReviewOpen(c, r.month)));
   $$('[data-mrm]').forEach((b) => b.addEventListener('click', () => { monthReviewMonth = b.dataset.mrm; renderMonthReview(); }));
 }
 ROUTES['monthreview'] = renderMonthReview;

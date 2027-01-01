@@ -239,7 +239,7 @@ if ($want -ne $cfg.firewall_set -and -not $NoDialog) {
     if ($cfg.https_port -gt 0) { $cmd += "; New-NetFirewallRule -DisplayName 'Layerholm (HTTPS)' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $($cfg.https_port) -Profile Private | Out-Null" }
   }
   try {
-    Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile', '-Command', $cmd
+    Start-Process "$([Environment]::SystemDirectory)\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile', '-Command', $cmd
     $cfg.firewall_set = $want
     $ports = "$($cfg.port)"; if ($cfg.https_port -gt 0) { $ports += " und $($cfg.https_port)" }
     Write-Host $(if ($cfg.firewall) { "✓ Windows-Firewall: Port $ports für das Heimnetz freigegeben" } else { '✓ Firewall-Regeln von Layerholm entfernt' })
@@ -269,8 +269,7 @@ try { $cfg | ConvertTo-Json | Set-Content -Path $InfoFile -Encoding UTF8 } catch
 
 # Autostart: task in the task scheduler at login (no window, no browser; paths from installation.json)
 if ($Autostart) {
-  # Old spelling on purpose: the stored task must also run after a rollback to an older version (the aliases accept it here).
-  $arg = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" $(Get-OldName 'flag' '-NoBrowser') $(Get-OldName 'flag' '-NoDialog')"
+  $arg = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -NoBrowser -NoDialog"
   $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $App
   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
   Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Description 'Layerholm beim Anmelden starten' -Force | Out-Null

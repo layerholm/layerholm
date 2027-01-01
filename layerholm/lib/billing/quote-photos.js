@@ -23,12 +23,12 @@ const HTTP = { OK: 200, CREATED: 201, BAD_REQUEST: 400, FORBIDDEN: 403, CONFLICT
 /**
  * Photos of a project as the quote needs them (with the picture as data URL). Empty while the feature is off.
  * @param {import('../core/types.js').Db} db
- * @param {(key: string) => boolean} functionAn feature check
+ * @param {(key: string) => boolean} featOn feature check
  * @param {number} projectId
  * @returns {Array<{ id: number, caption: string, image: string }>}
  */
-export function quotePhotosFor(db, functionAn, projectId) {
-  if (!functionAn('quote_photos')) return [];
+export function quotePhotosFor(db, featOn, projectId) {
+  if (!featOn('quote_photos')) return [];
   return db.prepare('SELECT id, caption, image FROM quote_photos WHERE project_id = ? ORDER BY id').all(projectId)
     .map((r) => ({ id: r.id, caption: r.caption, image: `data:image/jpeg;base64,${Buffer.from(r.image).toString('base64')}` }));
 }
@@ -36,12 +36,12 @@ export function quotePhotosFor(db, functionAn, projectId) {
 /**
  * Wrap a quote builder so that its result carries the product photos of the project.
  * @param {import('../core/types.js').Db} db
- * @param {(key: string) => boolean} functionAn feature check
+ * @param {(key: string) => boolean} featOn feature check
  * @param {(pid: number, body?: any) => Record<string, any>} offer quote builder (lib/billing/invoice-issue.js)
  * @returns {(pid: number, body?: any) => Record<string, any>}
  */
-export function withQuotePhotos(db, functionAn, offer) {
-  return (pid, body) => ({ ...offer(pid, body), photos: quotePhotosFor(db, functionAn, pid) });
+export function withQuotePhotos(db, featOn, offer) {
+  return (pid, body) => ({ ...offer(pid, body), photos: quotePhotosFor(db, featOn, pid) });
 }
 
 /**
@@ -63,11 +63,11 @@ function cleanCaption(value, HttpError) {
  * @returns {void}
  */
 export function createQuotePhotoRoutes(core) {
-  const { db, HttpError, getRow, readBody, reply, queryId, functionAn, logEvent } = core;
+  const { db, HttpError, getRow, readBody, reply, queryId, featOn, logEvent } = core;
 
   /** Feature switch. @returns {void} */
   function mustBeOn() {
-    if (!functionAn('quote_photos')) throw new HttpError(HTTP.FORBIDDEN, 'Produktfotos im Angebot sind unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('quote_photos')) throw new HttpError(HTTP.FORBIDDEN, 'Produktfotos im Angebot sind unter Einstellungen › Funktionen ausgeschaltet');
   }
   /** Project of ?project=. @param {URL} url @returns {Record<string, any>} */
   function projectOf(url) {
@@ -81,7 +81,7 @@ export function createQuotePhotoRoutes(core) {
   /** List of a project without the pictures. @param {{ res: any, url: URL }} route @returns {true} */
   function list({ res, url }) {
     const rows = db.prepare('SELECT id, caption, bytes FROM quote_photos WHERE project_id = ? ORDER BY id').all(projectOf(url).id);
-    return reply(res, HTTP.OK, { max: MAX_PHOTOS, photos: functionAn('quote_photos') ? rows : [] });
+    return reply(res, HTTP.OK, { max: MAX_PHOTOS, photos: featOn('quote_photos') ? rows : [] });
   }
   /** The picture. @param {{ res: any, url: URL }} route @returns {true} */
   function image({ res, url }) {

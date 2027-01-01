@@ -14,19 +14,22 @@ const PRINTERS = [{ id: 1, name: 'Eins' }, { id: 2, name: 'Zwei' }];
 const UNITS = [{ id: 5, name: 'Spule am Drucker', slots: 1, printer_id: 2 }, { id: 6, name: 'AMS 1', slots: 4, printer_id: 1 }];
 
 /** Label of a spool with these printers. @param {object} s spool @param {object[]} printers @returns {string} */
-const label = (s, printers = PRINTERS) => run('print-form.js', ['function pfSpoolPlace', 'function pfSpoolWhere', 'function pfSpoolLabel', 'pfSpoolLabel'], {
+const label = (s, printers = PRINTERS) => run('print-form.js', [...['Place', 'Lent', 'Where', 'Label'].map((n) => `function pfSpool${n}`), 'pfSpoolLabel'], {
+  /** Number of a roll as on its label. */
+  stockSpoolNo: (x) => `Rolle ${x.id}`,
+  feat: () => false,
   state: { printers, amsUnits: UNITS }, printersShown: (list) => list,
   stockSpoolTitle: () => 'Acme PLA Rot', stockRemainingInfo: (x) => (x.remaining_g == null ? null : { g: x.remaining_g }),
   fmtNum: (n) => String(n),
 })(s);
 
 test('Rollenauswahl: Drucker, Fach und Rest, bei einem Drucker ohne Druckernamen', () => {
-  const holder = { ams_unit_id: 5, ams_slot: 1, remaining_g: 300, location: 'Spule am Drucker' };
-  const slot = { ams_unit_id: 6, ams_slot: 3, remaining_g: 120 };
-  assert.equal(label(holder), 'Acme PLA Rot · Zwei · Spule am Drucker · 300 g');
-  assert.equal(label(slot), 'Acme PLA Rot · Eins · AMS 1 · Fach 3 · 120 g');
-  assert.equal(label(slot, [PRINTERS[0]]), 'Acme PLA Rot · AMS 1 · Fach 3 · 120 g');
-  assert.equal(label({ location: 'Regal A', status: 'opened' }), 'Acme PLA Rot · Regal A · Rest unbekannt');
+  const holder = { id: 1, ams_unit_id: 5, ams_slot: 1, remaining_g: 300, location: 'Spule am Drucker' };
+  const slot = { id: 2, ams_unit_id: 6, ams_slot: 3, remaining_g: 120 };
+  assert.equal(label(holder), 'Acme PLA Rot · Rolle 1 · Zwei · Spule am Drucker · 300 g');
+  assert.equal(label(slot), 'Acme PLA Rot · Rolle 2 · Eins · AMS 1 · Fach 3 · 120 g');
+  assert.equal(label(slot, [PRINTERS[0]]), 'Acme PLA Rot · Rolle 2 · AMS 1 · Fach 3 · 120 g');
+  assert.equal(label({ id: 3, location: 'Regal A', status: 'opened' }), 'Acme PLA Rot · Rolle 3 · Regal A · Rest unbekannt');
 });
 
 test('Verlauf: jede Überschrift zählt ihre Zeilen, laufende Drucke zählen nicht als „zu bewerten“', () => {
@@ -52,7 +55,7 @@ test('Warteschlange: pausiert und Fehler statt „kann los“, ohne Bericht „S
 });
 
 test('AMS-Seite und Lager: jede Auswahl einer Rolle nennt Platz und Rest', () => {
-  const globals = { iconHtml, dot: () => '', esc: (t) => t, stockSpoolTitle: () => 'Acme PLA Rot', pill: () => '', SPOOL_STATUS: {}, amsSameSortSp: () => false,
+  const globals = { iconHtml, dot: () => '', spoolDot: () => '', esc: (t) => t, stockSpoolTitle: () => 'Acme PLA Rot', pill: () => '', SPOOL_STATUS: {}, amsSameSortSp: () => false,
     pfSpoolWhere: () => 'Zwei · AMS 1 · Fach 3 · 120 g', lvTrayLabel: () => 'PLA' };
   const spool = { id: 4, manufacturer: 'Acme', material: 'PLA', color: 'Rot', location: 'alter Platz', status: 'opened', cap_no: null };
   const where = /Zwei · AMS 1 · Fach 3 · 120 g/;

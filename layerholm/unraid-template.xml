@@ -10,7 +10,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/layerholm/layerholm/issues</Support>
   <Project>https://github.com/layerholm/layerholm</Project>
-  <Overview>Layerholm verwaltet dein Filamentlager und liest mit, was deine 3D-Drucker im Heimnetz tun. Alle Daten liegen in dem Ordner, den du bei „Daten“ einträgst. Mehr musst du nicht sichern. Layerholm steht unter MIT. Das Abbild enthält Pakete unter GPL; Lizenzen und Quelltext-Angebot stehen im Container unter /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md.</Overview>
+  <Overview>Layerholm verwaltet dein Filamentlager und liest mit, was deine 3D-Drucker im Heimnetz tun. Alle Daten liegen in dem Ordner, den du bei „Daten“ einträgst. Mehr musst du nicht sichern. Layerholm ist Open Source unter der AGPL-3.0. Das Abbild enthält Pakete unter GPL; Lizenzen und Quelltext-Angebot stehen im Container unter /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md.</Overview>
   <Category>Tools:</Category>
   <WebUI>http://[IP]:[PORT:3000]/</WebUI>
   <Config Name="Web-Port" Target="3000" Default="3000" Mode="tcp" Description="Port, unter dem Layerholm im Browser erreichbar ist. Nie im Router ins Internet freigeben." Type="Port" Display="always" Required="true" Mask="false">3000</Config>

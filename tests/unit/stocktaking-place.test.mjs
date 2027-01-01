@@ -13,9 +13,9 @@ const PAGE_STUBS = {
   locationsSet: () => { }, routerSetTopinfo: () => { }, routerSetTitle: () => { }, loadSuggest: async () => { }, store: { set: () => { }, get: () => null },
   /** Stand-ins for what the page offers. */
   fail: (e) => { throw e; }, confirm: () => true, location: {}, today: () => '2026-12-25',
-  stockSpoolTitle: (s) => `Rolle ${s.id}`, scanSortName: (s) => s.color, scanAskSortForCode: async () => null,
+  stockSpoolNo: () => 'Rolle 1', stockSpoolTitle: (s) => `Rolle ${s.id}`, scanSortName: (s) => s.color, scanAskSortForCode: async () => null,
   /** Stand-ins for what the page offers. */
-  formModal: { close() { } }, esc: String, dot: () => '', termsName: () => 'AMS', plural: (_n, a) => a, PRESSABLE: '', fmtDate: String,
+  formModal: { close() { } }, esc: String, dot: () => '', spoolDot: () => '', termsName: () => 'AMS', plural: (_n, a) => a, PRESSABLE: '', fmtDate: String,
   /** Nobody else changed the spool (two devices: one-tap-two-devices-edge-test.mjs). */
   formChangesTap: async (seen) => seen,
   /** Stand-ins for what the page offers. */

@@ -1,7 +1,6 @@
 // More › Status: note on old tables, columns and settings that the names migration or the rollback set aside
-// (lib/db/names-migration.js, lib/db/names-steps.js, lib/db/names-aside.js).
-import { namesAsideList } from './names-migration.js';
-import { asideColumns, asideSettings } from './names-aside.js';
+// (lib/db/names-aside.js).
+import { namesAsideList, asideColumns, asideSettings } from './names-aside.js';
 import { BEFORE_DAYS } from './names-before.js';
 import { plural } from '../util/util.js';
 

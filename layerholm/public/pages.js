@@ -216,6 +216,7 @@
  * @property {boolean} [main]
  * @property {boolean} configured
  * @property {boolean} connected
+ * @property {boolean} [ready] all details for the connection are entered
  * @property {string} [state]
  * @property {number|null} [percent]
  * @property {string} [error] code of the print error the connected printer reports
@@ -229,11 +230,13 @@
  * @property {number} id
  * @property {string} name
  * @property {string} [type]
+ * @property {string} [surface]
  * @property {string} [size]
  * @property {number} [price]
  * @property {string} [purchase_date]
  * @property {string} [shop]
  * @property {number|null} [printer_id]
+ * @property {string|null} [other_printers] further printers it fits (JSON list)
  * @property {string} [color]
  * @property {boolean|number} [is_default]
  * @property {boolean|number} [retired]
@@ -317,6 +320,8 @@
  * @property {string} [state]
  * @property {boolean} [running]
  * @property {boolean} [fetching]
+ * @property {boolean} [can_fetch] the printer hands out the print file at this moment
+ * @property {number|null} [spool_id] the one spool the printer named or that was chosen when sending
  * @property {number|null} [percent]
  * @property {number|null} [duration_s]
  * @property {boolean} [start_exact]
@@ -329,6 +334,8 @@
  * @property {number|null} [energy_wh]
  * @property {PrintEvent[]} [events]
  * @property {PrinterJobReason[]} [auto_reasons] why not booked automatically (most important first)
+ * @property {number|null} [parts_count] parts on the plate, once one was left out
+ * @property {number|null} [parts_skipped] parts left out on the printer
  */
 /**
  * Reason why a job was not booked automatically (lib/printing/print-auto-booking.js BookingReason)
@@ -369,6 +376,7 @@
  * @property {string} result
  * @property {string} reason
  * @property {boolean} sale
+ * @property {string} mark '' = a normal print
  * @property {PrintFormPart[]} [parts]
  * @property {PrintFormPart[]} [partsAuto]
  */
@@ -418,6 +426,7 @@
  * @property {boolean|number} [flawed]
  * @property {number} [waste_pct]
  * @property {number} [review]  1 = rate, 2 = running
+ * @property {string|null} [mark] 'test' or 'aborted': outside every rate
  * @property {string|null} [fail_reason]
  * @property {number|null} [rating] stars 1 to 5 (empty = not rated)
  * @property {number|null} [parts_ok]
@@ -425,7 +434,7 @@
  * @property {boolean|number} [photo]
  * @property {boolean|number} [thumb]
  * @property {boolean|number} [timelapse]
- * @property {{id: number, spool_id: number, label?: string, grams: number, cost: number, color?: string, color_hex?: string}[]} items
+ * @property {{id: number, spool_id: number, label?: string, grams: number, cost: number, color?: string, color_hex?: string, more_colors?: string}[]} items
  * @property {number|null} [project_id]
  * @property {string} [project_name]
  * @property {number|null} [plate_id]
@@ -466,6 +475,8 @@
  * @property {number} ok
  * @property {number} bad
  * @property {number} [unrated]
+ * @property {number} [marked] test prints and prints aborted on purpose
+ * @property {number} nograms prints without a gram that are still to be completed
  * @property {number} hours
  * @property {number} cost
  * @property {PrintGroup[]} groups
@@ -523,6 +534,7 @@
  * @property {string} material
  * @property {string} color
  * @property {string} [color_hex]
+ * @property {string} [more_colors]
  * @property {number} need_g
  * @property {number} have_g
  * @property {number} missing_g
@@ -538,6 +550,7 @@
  * @property {number[]} expected  spool IDs
  * @property {number[]} found
  * @property {string} date
+ * @property {{ moved?: number[], weighed?: number[], booked?: number[] }} [saved] spools saved already during this run
  */
 /**
  * Working state of the stocktaking (count list, spools by number, saving, location check).
@@ -548,6 +561,7 @@
  * @property {function(): boolean} isNone  stocktaking “without location”
  * @property {function(Spool): boolean} atLoc
  * @property {Map<string, number>} [places]  numbers of the locations offered in the reconciliation
+ * @property {boolean} [toField]  the next redraw puts the cursor into the number field (after opening, typing, scanning)
  */
 /**
  * Type (e.g. from scanSortForCode)
@@ -734,7 +748,7 @@
 const pagesFmtDur = (seconds) => {
   const minutes = Math.round((seconds || 0) / 60);
   // no-break spaces: a figure never stands on another line than its unit
-  return minutes < PAGES_MIN_PER_H ? `${minutes}\u00a0min` : `${Math.floor(minutes / 60)}\u00a0h ${String(minutes % 60).padStart(2, '0')}\u00a0min`;
+  return minutes < PAGES_MIN_PER_H ? `${minutes}\u00a0min` : `${Math.floor(minutes / 60)}\u00a0h\u00a0${String(minutes % 60).padStart(2, '0')}\u00a0min`;
 };
 /** A remainder of the print costs below this is rounding of the parts. */
 const PAGES_ROUNDING_EUR = 0.1;
@@ -753,8 +767,9 @@ function pagesCostParts(r) {
   const rest = Math.round(((Number(r.cost) || 0) - parts.reduce((sum, [, eur]) => sum + eur, 0)) * 100) / 100;
   return rest === 0 ? parts : [...parts, [Math.abs(rest) < PAGES_ROUNDING_EUR ? 'Rundung' : 'Sonstiges', rest]];
 }
-/** Print time given in hours, written like every duration. @param {number} hours @returns {string} */
-const pagesFmtHours = (hours) => pagesFmtDur(hours * PAGES_S_PER_H);
+/** Print time given in hours, written like every duration. @param {number} hours @param {boolean} [tile] big number of a tile: no minutes from 100 hours on @returns {string} */
+const pagesFmtHours = (hours, tile = false) => (tile && hours >= PAGES_TILE_HOURS ? `${fmtNum(hours, 0)}\u00a0h` : pagesFmtDur(hours * PAGES_S_PER_H));
+const PAGES_TILE_HOURS = 100;
 const PAGES_S_PER_H = 3600, PAGES_MIN_PER_H = 60;
 const PAGES_UNKNOWN_SPOOL_COLOR = '#c9ced3';
 /**

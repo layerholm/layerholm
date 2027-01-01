@@ -31,7 +31,7 @@ function world(rows, { quiet = [], features = {} } = {}) {
     INSERT INTO printers VALUES (1, 'A', 1);
     INSERT INTO printer_jobs VALUES (1, 1, 'FINISH', 'x', NULL, 0);`);
   const core = { db, getSettings: () => ({ ui: { features: { delivery_date: true, wish_dates: true, ...features } } }) };
-  core.late = { functionAn: () => true, queueFit: () => rows, runtimes: () => new Map([[1, {}]]), isBusy: () => false,
+  core.late = { featOn: () => true, queueFit: () => rows, runtimes: () => new Map([[1, {}]]), isBusy: () => false,
     bambuLive: () => ({ status: 'connected', silent: false, print: { state: 'FINISH' } }), quietFor: () => (quiet.length ? 'q' : ''), windowsOf: () => quiet };
   createNextPrint(core);
   return core;
@@ -60,6 +60,21 @@ test('a date within two days comes first and is named; a later date does not jum
   const s = core.nextPrintList().printers[0].suggestion;
   assert.equal(s.id, 2);
   assert.match(s.why, /Wunschtermin \d\d\.\d\d\.\d{4}/);
+});
+
+test('without customer data the reason leaves out the guest\'s date; the order stays, who may see it keeps the date', () => {
+  const core = world([row(1), row(2, { wish: { id: 9 } })]);
+  core.db.prepare('INSERT INTO wishes VALUES (9, ?)').run(zonedNow().ymd);
+  /** Proposal for a reader @returns {Record<string, any>} */
+  const seen = (me) => core.nextPrintList(me).printers[0].suggestion;
+  for (const me of [{ role: 'view' }, { role: 'workshop', areas: { customers: false } }]) {
+    assert.equal(seen(me).id, 2);
+    assert.doesNotMatch(seen(me).why, /Wunschtermin|\d{4}/);
+  }
+  for (const me of [{ role: 'admin' }, { role: 'workshop' }, { role: 'view', areas: { customers: true } }]) {
+    assert.equal(seen(me).id, 2);
+    assert.match(seen(me).why, /Wunschtermin \d\d\.\d\d\.\d{4}/);
+  }
 });
 
 test('quiet time: a print that stays outside comes first, otherwise it is proposed with a warning', () => {
@@ -123,6 +138,9 @@ test('card: start through the send dialog only, without a direct way the slicer;
   const slicer = page({ canSend: false }).nextPrintHtml([entry], {});
   assert.match(slicer, /data-np-open="1"><svg[^>]*><\/svg> Im Slicer öffnen/);
   assert.doesNotMatch(slicer, /data-np-start/);
+  assert.match(slicer, /href="#queue">Warteschlange</);
+  assert.doesNotMatch(page({ canSend: false }).nextPrintHtml([entry], { onQueue: true }), /href="#queue"/, 'on the queue page the button would do nothing');
+  assert.match(fs.readFileSync(new URL('../../layerholm/public/queue.js', import.meta.url), 'utf8'), /nextPrintMount\([^\n]*onQueue: isPage/); // source guard: the page says so
   assert.doesNotMatch(page({ viewer: true }).nextPrintHtml([entry], {}), /<button/);
   assert.match(page().nextPrintHtml([{ printer_id: 1, printer: 'A', none: 'Grund' }], {}), /Kein Vorschlag\. Grund/);
   assert.match(page().nextPrintHtml([], { tile: true }), /nichts vorzuschlagen/);

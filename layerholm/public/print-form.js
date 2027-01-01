@@ -91,8 +91,7 @@ function pfInitialValues(p, job, failedAt, { plates, hotends, chosen }) {
   const scaleG = (g) => (unknownStop ? '' : failedAt !== null ? Math.round(g * failedAt) / 100 : g);
   // printer of the job: so the plate selection only shows matching plates (without a job: all)
   const printerId = job && job.printer_id ? job.printer_id : chosen;
-  const defaultPlate = printerPlatesForPrinter(plates, printerId).find((x) => x.is_default) || {};
-  const unseen = job?.state === 'UNKNOWN'; // nobody saw the end: the user says how it went
+  const defaultPlate = printerPlatesForPrinter(plates, printerId).find((x) => plateShareHere(x, printerId)) || {};
   const pf = {
     printer_id: printerId,
     name: job ? job.name : p ? p.name : '', date: job ? localIsoDate(new Date(job.started_at)) : today(),
@@ -101,11 +100,17 @@ function pfInitialValues(p, job, failedAt, { plates, hotends, chosen }) {
     plate_id: p ? p.plate_id : defaultPlate.id || null,
     hotend_ids: p ? [...p.hotend_ids] : pfDefaultHotends(hotends, printerId),
     project_id: '', new_project: '', notes: '',
-    items: p && p.filaments.length ? p.filaments.map((f) => ({ spool_id: f.best || '', grams: scaleG(f.used_g), f, ppk: '' })) : [pfEmptyItem()],
-    result: unseen ? '' : job && job.state === 'FAILED' ? 'failed' : 'good', reason: '', sale: false,
+    // without a file the spool the printer named or the one chosen when sending is preselected
+    items: p && p.filaments.length ? p.filaments.map((f) => ({ spool_id: f.best || '', grams: scaleG(f.used_g), f, ppk: '' }))
+      : [{ ...pfEmptyItem(), spool_id: job?.spool_id || '' }],
+    result: pfFirstResult(job), reason: '', sale: false, mark: '',
   };
   return pf;
 }
+/** Result the form starts with: parts left out on the printer propose "partly good". @param {PrinterJob|null|undefined} job @returns {string} */
+const pfFirstResult = (job) => (job?.state === 'UNKNOWN' ? '' : job?.state === 'FAILED' ? 'failed' : job?.parts_skipped ? 'partial' : 'good');
+/** Good and total parts the form starts with: what was left out, else one fewer than the file names. @param {any} job @param {number} count @returns {(number|string)[]} */
+const pfFirstParts = (job, count) => (job?.parts_skipped ? [job.parts_count - job.parts_skipped, job.parts_count] : [count > 1 ? count - 1 : '', count || '']);
 /** The hotend an entry starts with: the first one installed (in the chosen printer). @param {HotendEntry[]} hotends @param {number|null} printerId @returns {number[]} */
 const pfDefaultHotends = (hotends, printerId) => hotends.filter((h) => h.status === 'installed' && (!printerId || !h.printer_id || h.printer_id === printerId))
   .slice(0, 1).map((h) => h.id);
@@ -141,7 +146,7 @@ function pfChoosePrinter(pfx, printerId) {
   pf.printer_id = printerId;
   if (!pfx.calc) {
     const own = printerPlatesForPrinter(plates, printerId);
-    pf.plate_id = p ? p.plate_id : own.find((x) => x.is_default)?.id || null;
+    pf.plate_id = p ? p.plate_id : own.find((x) => plateShareHere(x, printerId))?.id || null;
     $('#pf-plate').innerHTML = pfPlateOptionsHtml(pf, plates);
     pf.hotend_ids = p ? pf.hotend_ids : pfDefaultHotends(hotends, printerId);
     $('#pf-hotends').closest('.field').outerHTML = pfHotendFieldHtml(p, pf, hotends);
@@ -152,7 +157,13 @@ function pfChoosePrinter(pfx, printerId) {
 }
 /** Plates of the printer and those without assignment. @param {PrintFormValues} pf @param {BuildPlate[]} plates @returns {string} HTML */
 const pfPlateOptionsHtml = (pf, plates) => `<option value="">–</option>${printerPlatesForPrinter(plates, pf.printer_id).map((x) => `<option value="${x.id}"${x.id
-  === pf.plate_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}`;
+  === pf.plate_id ? ' selected' : ''}>${esc(pfPlateName(x) + plateShareAway(x, pf.printer_id))}</option>`).join('')}`;
+/**
+ * A plate in a selection. The one that comes with the app is named „Druckplatte“ and would read like the label: its surface tells it apart.
+ * @param {BuildPlate} x
+ * @returns {string}
+ */
+const pfPlateName = (x) => (x.name === 'Druckplatte' && x.surface ? `${x.name} · ${x.surface}` : x.name);
 /** Where a spool is: its place in storage, or unit and slot; with several printers the printer first. @param {Spool} s @returns {string} */
 function pfSpoolPlace(s) {
   const unit = s.ams_unit_id ? (state.amsUnits || []).find((u) => u.id === s.ams_unit_id) : null;
@@ -161,10 +172,16 @@ function pfSpoolPlace(s) {
   const printer = printers.length < 2 ? null : unit.printer_id ? printers.find((p) => p.id === unit.printer_id) : printers[0];
   return [printer?.name, unit.name, unit.slots > 1 ? `Fach ${s.ams_slot}` : ''].filter(Boolean).join(' · ');
 }
-/** Where a spool is and how much is left, the same in every list to choose a spool from. @param {Spool} s @returns {string} */
+/** „verliehen an X“, without the right to see names just „verliehen“; '' if the spool is here. @param {Spool} s @returns {string} */
+function pfSpoolLent(s) {
+  if (!feat('lent') || !s.lent_to) return '';
+  return s.lent_to === 'verliehen' ? s.lent_to : `verliehen an ${s.lent_to}`;
+}
+/** Number, place and rest of a spool, the same in every list to choose a spool from. @param {Spool} s @returns {string} */
 function pfSpoolWhere(s) {
   const rest = stockRemainingInfo(s);
-  return `${pfSpoolPlace(s)} · ${rest ? `${fmtNum(rest.g, 0)} g` : s.status === 'empty' ? 'Rolle leer' : 'Rest unbekannt'}`;
+  const left = rest ? `${fmtNum(rest.g, 0)} g` : s.status === 'empty' ? 'Rolle leer' : 'Rest unbekannt';
+  return [stockSpoolNo(s), pfSpoolLent(s), pfSpoolPlace(s), left].filter(Boolean).join(' · ');
 }
 /** One spool in a select: name, place, rest. @param {Spool} s @returns {string} */
 function pfSpoolLabel(s) { return [stockSpoolTitle(s), pfSpoolWhere(s), s.is_sample ? 'Probe' : ''].filter(Boolean).join(' · '); }
@@ -323,18 +340,20 @@ const PF_PLATE_QTY_HTML = `<label class="field full" id="pf-plate-qty-wrap" hidd
  * @param {PrintFormContext} options
  * @returns {string} HTML
  */
-function pfSaveFieldsHtml({ p, pf, plates, projects, hotends }) {
+function pfSaveFieldsHtml({ p, pf, plates, projects, hotends, job }) {
   const objectCount = p ? (Array.isArray(p.objects) ? p.objects.length : Number(p.objects) || 0) : 0;
+  const [partsOk, partsAll] = pfFirstParts(job, objectCount);
   return `
         <div class="field full">Ergebnis<span class="seg">${PRINTS_RESULTS.map(([k, , l]) => [k, l]).map(([k, l]) => `<button type="button" data-res="${k}"${pf.result === k
           ? ' class="on"' : ''}>${l}</button>`).join('')}</span>${pf.result ? '' : PF_UNSEEN_HINT}</div>
+        ${printGramsMarkHtml('id="pf-mark"', pf.mark)}
         <div class="field full" id="pf-parts" hidden>Teile
-          <span class="hexrow"><input type="number" id="pf-pok" min="0" inputmode="numeric" aria-label="Teile gut" value="${objectCount > 1
-            ? objectCount - 1 : ''}"><span class="unit">gut von</span><input type="number" id="pf-ptot" min="1" inputmode="numeric" aria-label="Teile gesamt" value="${objectCount
-              || ''}"><span class="unit">Teilen</span></span></div>
+          <span class="hexrow"><input type="number" id="pf-pok" min="0" inputmode="numeric" aria-label="Teile gut" value="${
+            partsOk}"><span class="unit">gut von</span><input type="number" id="pf-ptot" min="1" inputmode="numeric" aria-label="Teile gesamt" value="${
+              partsAll}"><span class="unit">Teilen</span></span></div>
         <div class="field full" id="pf-reason-wrap"${['good', ''].includes(pf.result) ? ' hidden' : ''}>Grund <small class="muted">(optional)</small>
           <div class="chips wrap" id="pf-reason"></div>
-          <input type="text" id="pf-reason-new" placeholder="Neuer Grund, z. B. Warping" maxlength="60" hidden data-css="margin-top:6px"></div>
+          <input type="text" id="pf-reason-new" aria-label="Neuer Grund" placeholder="Neuer Grund, z. B. Warping" maxlength="60" hidden data-css="margin-top:6px"></div>
         <label class="field">Druckplatte<select id="pf-plate">${pfPlateOptionsHtml(pf, plates)}</select></label>
         <label class="field">Projekt<select id="pf-proj"><option value="">kein Projekt</option>${projects.filter((x) => !x.closed).map((x) => `<option value="${x.id}">${esc(
           x.name)}</option>`).join('')}<option value="__new">+ Neues Projekt …</option></select></label>
@@ -498,15 +517,21 @@ function pfDrawItems(pfx) {
   }));
   pfCheckAbrasive(pfx);
 }
-/** Warning: abrasive filament with a stainless steel nozzle @param {PrintFormContext} options @returns {void} */
+/** The two factors of abrasive filament in the price settings. @param {Function} num field of the settings page @param {Record<string, any>} st @returns {string} HTML */
+const abrasiveFieldsHtml = (num, st) => (feat('abrasive_wear')
+  ? num('abrasive_wear_maint', 'Abrasives Filament: Düsen-Wartung zählt … mal', st.abrasive_wear_maint, 'Richtwert 2')
+    + num('abrasive_wear_cost', 'Abrasives Filament: Verschleiß im Preis mal', st.abrasive_wear_cost, 'Richtwert 1,5; gilt für neue Drucke') : '');
+/** Their values from the form, only while it has them. @param {Record<string, any>} d @returns {Record<string, any>} */
+const abrasiveValues = (d) => Object.fromEntries(['abrasive_wear_maint', 'abrasive_wear_cost'].filter((k) => k in d).map((k) => [k, d[k]]));
+/** Warning: abrasive filament with a soft nozzle @param {PrintFormContext} options @returns {void} */
 function pfCheckAbrasive({ pf, active, hotends }) {
   const box = $('#pf-warn');
   if (!box) return;
   const abrasive = pf.items.map((it) => active.find((s) => String(s.id) === String(it.spool_id))).filter(Boolean).filter((s) => PAGES_ABRASIVE_RE.test(`${s.material} ${
     s.color}`));
-  const stainless = hotends.filter((h) => pf.hotend_ids.includes(h.id) && pagesIsStainless(h));
+  const stainless = hotends.filter((h) => pf.hotend_ids.includes(h.id) && (pagesIsStainless(h) || /brass|messing/i.test(h.nozzle_type || '')));
   box.innerHTML = abrasive.length && stainless.length
-    ? `<div class="notice warn" data-css="cursor:default">⚠ Abrasives Filament (${esc(abrasive.map((s) => s.material).join(', '))}) mit Edelstahl-Düse (${esc(stainless.map(
+    ? `<div class="notice warn" data-css="cursor:default">⚠ Abrasives Filament (${esc(abrasive.map((s) => s.material).join(', '))}) mit weicher Düse (${esc(stainless.map(
       pagesHotendLabel).join(', '))}). Das schleift die Düse schnell ab. Nimm besser gehärteten Stahl.</div>` : '';
 }
 /** Values for cost preview or saving @param {PrintFormContext} options @returns {PrintFormCollected} */
@@ -590,7 +615,8 @@ async function pfAddPart(pfx) {
 function pfPartRowHtml(partList, row, i) {
   const part = partList.find((x) => x.id === row.part_id);
   return `<div class="row" data-css="gap:6px;align-items:center;margin-bottom:6px">
-      <select data-pp="${i}" data-css="flex:1;min-width:0">${partList.map((x) => `<option value="${x.id}"${x.id === row.part_id ? ' selected' : ''}>${esc(x.name)}${x.price
+      <select data-pp="${i}" aria-label="Kleinteil" data-css="flex:1;min-width:0">${
+        partList.map((x) => `<option value="${x.id}"${x.id === row.part_id ? ' selected' : ''}>${esc(x.name)}${x.price
         ? ` · ${fmtEur(x.price)}/${esc(x.unit)}` : ' · ohne Preis'}</option>`).join('')}</select>
       <input data-ppq="${i}" inputmode="decimal" value="${esc(numberText(row.qty))}" data-css="width:4.5em" aria-label="Menge">
       <button type="button" class="icon-btn" data-ppdel="${i}" aria-label="Entfernen">${ICON.trash}</button></div>${part && !part.price
@@ -641,11 +667,11 @@ function pfCostHtml(pfx, c) {
         <table class="tbl" data-css="margin-top:6px">
           ${row('Material', c.material, `${fmtNum(c.items.reduce((s, i) => s + i.grams, 0), 1)} g`)}
           ${row('Anteil Druckerpreis', c.depreciation, `${fmtNum(c.hours, 2)} h × ${fmtEur(c.rates.depreciation_per_h)}`)}
-          ${row('Verbrauchsmaterial', c.consumables, legacyValue('consumablesSource', c.rates.consumables_source) === 'real' ? 'aus echten Kosten' : 'Pauschale')}
+          ${row('Verbrauchsmaterial', c.consumables, c.rates.consumables_source === 'real' ? 'aus echten Kosten' : 'Pauschale')}
             ${row('Strom', c.power, (c.energy_wh ? `${fmtNum(c.energy_wh / 1000, 2)} kWh gemessen` : `${c.rates.printer ? c.rates.printer.power_w : 0} W pauschal`)
             + tariffPriceHint(c))}
           ${c.parts ? row('Kleinteile', c.parts, c.part_items.map((x) => `${fmtNum(x.qty, x.qty % 1 ? 1 : 0)} × ${esc(x.name)}`).join(', ')) : ''}
-          ${c.markup ? row('Fehldruck-Aufschlag', c.markup, `${c.rates.markup_pct} %`) : ''}
+          ${c.markup ? row('Fehldruck-Aufschlag', c.markup, fmtPct(c.rates.markup_pct)) : ''}
         </table>${unpricedSpoolsHtml(c.items)}${c.settings_note ? `<p class="small warn-txt">${esc(c.settings_note)}</p>` : ''}
         ${featSlim() ? '' : pfx.pf.sale ? `<div data-css="margin-top:8px">Verkaufspreis bei ${fmtNum(margin, 2)} % Marge: <b>${fmtEur(sellingPrice(c.total,
     margin))}</b></div>` : '<div class="small muted" data-css="margin-top:8px">Privat: ohne Marge. Für einen Verkaufspreis oben „Verkauf“ wählen.</div>'}${license}`;
@@ -654,9 +680,12 @@ function pfCostHtml(pfx, c) {
 async function pfPreview(pfx) {
   try {
     const cost = await api('POST', 'prints/preview', pfCollect(pfx));
+    const box = $('#pf-cost'); if (!box) return; // the answer comes after the form was left
     pfDrawParts(pfx, cost.part_items);
-    $('#pf-cost').innerHTML = pfCostHtml(pfx, cost);
-  } catch (e) { $('#pf-cost').innerHTML = `<span class="bad-txt small">${esc(e.message)}</span>`; }
+    box.innerHTML = pfCostHtml(pfx, cost);
+  } catch (e) {
+    const box = $('#pf-cost'); if (box) box.innerHTML = `<span class="bad-txt small">${esc(e.message)}</span>`;
+  }
 }
 /** remembered print profile for this model (print statistics › models) @returns {Promise<void>} */
 async function pfShowProfile() {
@@ -671,6 +700,8 @@ async function pfShowProfile() {
       && `Düse ${pr.nozzle_temp}`, pr.bed_temp && `Bett ${pr.bed_temp}`].filter(Boolean).join(' · '))}${pr.notes ? `<br><i>${esc(pr.notes)}</i>` : ''}</div>`;
   } catch { box.hidden = true; } // without a remembered profile simply show nothing
 }
+/** Said after saving when the print took filament from a roll, as the detail window says it. @param {{ items?: { grams?: number }[] }} body @returns {string} */
+const pfBookedText = (body) => (body.items?.some((i) => Number(i.grams) > 0) ? ' · Filament abgebucht' : '');
 /** Preset for „Was kostet das?“ from the cost calculator. @param {PrintFormCollected} d @returns {WhatCostsDefault} */
 const pfWhatCosts = (d) => ({ name: d.name || '', grams: d.items.reduce((sum, it) => sum + (it.grams || 0), 0), seconds: d.duration_s, printer_id: d.printer_id,
   form: d });
@@ -727,6 +758,7 @@ function pfWireReasons({ pf }) {
 }
 /** Wires up the project selection (new project) and the hotend chips. @param {PrintFormContext} pfx @returns {void} */
 function pfWireProjectAndHotends(pfx) {
+  projectPickWire(selectionField('#pf-proj'), '#pf-newproj');
   pfWishWire('pf', selectionField('#pf-proj'));
   pfPlateQtyWire('pf', pfx);
   $$('[data-res]', view).forEach((b) => b.addEventListener('click', () => pfPlateQtyShow(pfx)));
@@ -776,7 +808,7 @@ function pfSaveBody(pfx, collected) {
     project_id: proj && proj !== '__new' ? Number(proj) : null, new_project_name: proj === '__new' ? inputValue('#pf-newproj') : null,
     notes: inputValue('#pf-notes'), file_name: src && src.file ? src.file : null,
     plate_index: src && src.plate ? src.plate.index : null,
-    sale: pf.sale, job_id: job ? job.id : null,
+    sale: pf.sale, job_id: job ? job.id : null, mark: inputValue('#pf-mark') || null,
   };
 }
 /**
@@ -829,7 +861,7 @@ async function pfSave(pfx, ev) {
     if (stock && r.id) await prodaSave(r.id, stock);
     await pfWishDoneReport(wish, done, pfx.pf.result);
     routerUpdatePrintBadge();
-    toast(`Druck gespeichert · ${fmtEur(r.cost.total)}`);
+    toast(`Druck gespeichert${pfBookedText(body)} · ${fmtEur(r.cost.total)}`);
     await pfAskEmptiedSpools(r.emptied, pfx.spools);
     if (r.unknown.length) toast(`Restgewicht unbekannt bei: ${r.unknown.map((u) => u.label).join(', ')}. Wiege die Rollen.`);
     location.hash = '#prints';

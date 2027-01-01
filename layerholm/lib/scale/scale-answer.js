@@ -2,7 +2,7 @@
 import { DEFAULT_SPOOL_G } from '../util/util.js';
 import { short, bytes, NAME_MAX, ANSWER_MAX_BYTE, LINE2_MAX } from './scale-level2.js';
 import { bookReason } from './scale-empty-spool.js';
-import { scaleBook } from './scale-book.js';
+import { scaleBook, scaleHeavierBy } from './scale-book.js';
 
 /**
  * Second display line: roll name and what became of the measurement. Only the name is shortened: the firmware reads the end ("nicht gebucht").
@@ -68,7 +68,10 @@ export function createScaleAnswer(x) {
     const prev = opts.level2 ? w2.before(spool.id, tare) : null; // state before this measurement (W4)
     const reason = tare === null ? null : bookReason(grams, tare, spool); // an implausible measurement is shown but never booked
     const booked = net !== null && !reason && (autoBook() || opts.book) ? 1 : 0;
-    if (booked) { scaleBook(updateRecord, spool, /** @type {number} */ (net)); if (entry) entry(`Waage hat Rolle ${spool.id} auf ${net} g gesetzt`); }
+    if (booked) {
+      scaleBook(updateRecord, spool, /** @type {number} */ (net), scaleHeavierBy(x, spool, Number(tare), Number(net)) > 0);
+      if (entry) entry(`Waage hat Rolle ${spool.id} auf ${net} g gesetzt`);
+    }
     const id = log(spool.id, booked, tare === null ? 'Leergewicht unbekannt' : reason);
     if (net !== null) db.prepare('UPDATE scale_log SET net = ? WHERE id = ?').run(net, id);
     const answer = {

@@ -57,6 +57,11 @@ const SHOPPING_LIST_SHOP_ICON = {
 /** Where the displayed price comes from. @param {AppShopItem} it @returns {string} */
 const shoppingListShopPriceSource = (it) => (it.price != null ? 'dein Preis' : it.tier_price != null && it.tier_price !== it.shop_price ? 'Staffelpreis' : it.shop_price != null ?
   'Shop' : '');
+/** Own kind the filament is wanted for, while own kinds are in use. @param {AppShopItem} it @returns {string} HTML */
+function shoppingListShopKindHtml(it) {
+  const kind = it.kind === 'spool' && ownKindsOn() ? state.ownKinds.find((k) => k.id === it.custom_kind) : null;
+  return kind ? `<div class="line2 small">${iconHtml('labels')} ${esc(kind.name)}</div>` : '';
+}
 /**
  * Info lines of an entry: stock, shop prices, last purchase, history, wish price.
  * @param {AppShopItem} it
@@ -72,7 +77,7 @@ function shoppingListShopItemInfoHtml(it) {
     it.hist_low) : `${fmtEur(it.hist_low)} – ${fmtEur(it.hist_high)}`}${lowest ? ' · <b class="ok-txt">Tiefstpreis</b>' : ''} ›</button></div>` : '';
   const target = it.target_price != null ? `<div class="line2 small ${it.target_hit ? 'ok-txt' : 'muted'}">Wunschpreis ${fmtEur(it.target_price)}${it.target_hit
     ? ' ✓ erreicht' : ''}</div>` : '';
-  return `${stock}
+  return `${stock}${shoppingListShopKindHtml(it)}
         ${purchaseShopLine(it)}
         <div class="line2">${purchasePriceCompare(it)}</div>
         ${history}
@@ -122,7 +127,7 @@ function shoppingListShopItemButtonsHtml(it, wishTab) {
 function shoppingListShopItemHtml(it, ctx) {
   return `
     <div class="item shop-item">
-      ${it.kind === 'spool' ? dot(it.color, '', it.color_hex) : ''}
+      ${it.kind === 'spool' ? spoolDot(it) : ''}
       <span class="grow">
         <div class="line1"><b>${it.qty > 1 ? `${it.qty}× ` : ''}${esc(purchaseShopTitle(it))}</b>${ctx.groupOf(it) ? '' : ` ${purchasePrioSel(`data-iprio="${it.id}"`,
           shoppingListShopPrioOf(it))}`}</div>
@@ -255,6 +260,9 @@ function shoppingListRowsMark(ctx, key, rows) {
   ctx.lists.set(key, rows);
   return `<template data-rows="${key}"></template>`;
 }
+/** Where the receipt of a printer goes: it is not booked in as goods. @returns {string} HTML */
+const shoppingListReceiptHintHtml = () => (isAdmin() && feat('purchase_receipts')
+  ? '<br><span class="small">Drucker gekauft, auch als Combo mit AMS? <a href="#settings?g=printer&f=purchase-receipt">Kaufbeleg eintragen</a></span>' : '');
 /**
  * Note for an empty shopping or wish list.
  * @param {boolean} wishTab wish list open
@@ -262,8 +270,9 @@ function shoppingListRowsMark(ctx, key, rows) {
  */
 function shoppingListShopEmptyHtml(wishTab) {
   return wishTab
-    ? '<div class="empty">Der Wunschzettel ist leer.<br><span class="small">Notiere hier, was du irgendwann haben willst, z. B. mit Wunschpreis.</span></div>'
-    : `<div class="empty">Der Einkaufszettel ist leer.<br><span class="small">Markierst du eine Rolle als verbraucht, setzt du sie hier gleich auf den Zettel.</span></div>`;
+    ? illustrationsEmptyHtml('Der Wunschzettel ist leer.<br><span class="small">Notiere hier, was du irgendwann haben willst, z. B. mit Wunschpreis.</span>', true)
+    : illustrationsEmptyHtml(`Der Einkaufszettel ist leer.<br><span class="small">Markierst du eine Rolle als verbraucht, setzt du sie gleich hier auf den Zettel.</span>${
+      shoppingListReceiptHintHtml()}`, true);
 }
 /**
  * Total at the bottom: wish list only goods, shopping list with shipping per shop and "to goods receipt"
@@ -299,20 +308,33 @@ function shoppingListPageHtml(ctx) {
   const hasUrls = all.some((i) => (i.links || []).length);
   return `
     ${purchaseTabsHtml(wishTab ? 'wish' : 'list', ctx.tabCounts)}
-    <div class="btn-row" data-css="margin-bottom:10px">
-      <button class="btn" id="s-add-spool">+ Filament</button>
-      <button class="btn" id="s-add-other">+ Zubehör / Sonstiges</button>
-      <button class="btn" id="s-add-group">${iconHtml('projects')} + Projekt</button>
-      ${wishTab ? '' : '<button class="btn" id="s-suggest">' + iconHtml('bulb') + ' Bestellvorschlag</button>'}
-      ${hasUrls ? '<button class="btn" id="s-check-all">↻ Preise prüfen</button><button class="btn" id="s-ship">' + iconHtml('truck') + ' Versandkosten</button>' : ''}
-    </div>
+    ${shoppingListAddHtml(wishTab, hasUrls)}
     ${wishTab ? `<p class="muted small" data-css="margin:0 2px 8px">Dinge für irgendwann. Layerholm prüft die Preise weiter; mit Wunschpreis bekommst du einen Hinweis,
       sobald es günstig ist. Mit ${iconHtml('purchase')} kommt ein Eintrag auf den Einkaufszettel.</p>` : ''}
-    ${items.length ? `<div class="legend small muted">Preis-Ampel: <span class="amp-green">●</span> ≤ zuletzt bezahlt · <span class="amp-yellow">●</span>` +
-      ` bis zum letzten Listenpreis · <span class="amp-red">●</span> teurer</div>` : ''}
     ${items.length || ctx.shownGroups.length ? '' : shoppingListShopEmptyHtml(wishTab)}
     ${shoppingListShopLevelsHtml(ctx)}
-    ${shoppingListShopTotalsHtml(ctx)}`;
+    ${shoppingListShopTotalsHtml(ctx)}
+    ${items.length ? `<div class="legend small muted">Preis-Ampel: <span class="amp-green">●</span> ≤ zuletzt bezahlt · <span class="amp-yellow">●</span>` +
+      ` bis zum letzten Listenpreis · <span class="amp-red">●</span> teurer</div>` : ''}`;
+}
+/**
+ * The ways onto the list. On a narrow screen one button opens them (folds.js, style.css); price check and shipping stay in sight.
+ * @param {boolean} wishTab
+ * @param {boolean} hasUrls
+ * @returns {string} HTML
+ */
+function shoppingListAddHtml(wishTab, hasUrls) {
+  const open = foldOpen.has('s-add');
+  const more = viewerOnly() ? '' : `<button type="button" class="btn primary block filt-btn" aria-controls="s-add" aria-expanded="${open}">${iconHtml('plus')} Auf den ${
+    wishTab ? 'Wunschzettel' : 'Einkaufszettel'}</button>`;
+  return `<div id="s-add" class="shop-add${open ? ' open' : ''}">${more}<div class="btn-row">
+    <button type="button" class="btn" id="s-add-spool">+ Filament</button>
+    <button type="button" class="btn" id="s-add-other">+ Zubehör / Sonstiges</button>
+    <button type="button" class="btn" id="s-add-group">${iconHtml('projects')} + Projekt</button>
+    ${wishTab ? '' : `<button type="button" class="btn" id="s-suggest">${iconHtml('bulb')} Bestellvorschlag</button>`}
+    ${wishTab || me?.role !== 'admin' ? '' : `<button type="button" class="btn" id="s-color-alarm">${iconHtml('colors')} Farb-Alarm</button>`}
+    ${hasUrls ? `<button type="button" class="btn keep" id="s-check-all">↻ Preise prüfen</button>
+    <button type="button" class="btn keep" id="s-ship">${iconHtml('truck')} Versandkosten</button>` : ''}</div></div>`;
 }
 /**
  * Compute all data of the page at once (the sub-functions receive it as ctx)
@@ -525,7 +547,8 @@ function shoppingListShoppingToReceipt(all) {
     ? { qty: it.buy_qty, price: it.line_total != null ? String(it.line_total).replace('.', ',') : '', price_mode: /** @type {const} */ ('total') }
     : { qty: it.qty, price: pr(it) });
   const lines = items.map((it) => (it.kind === 'spool'
-    ? { ...goodsReceiptNewSpoolLine(), manufacturer: it.manufacturer || '', material: it.material || '', color: it.color || '', ...bought(it), shopping_id: it.id }
+    ? { ...goodsReceiptNewSpoolLine(), manufacturer: it.manufacturer || '', material: it.material || '', color: it.color || '',
+      custom_kind: it.custom_kind || '', ...bought(it), shopping_id: it.id }
     : { ...goodsReceiptNewExpenseLine(), description: it.description || '', ...bought(it), shopping_id: it.id }));
   const first = goodsReceiptDraft.items[0];
   const draftIsEmpty = goodsReceiptDraft.items.length === 1 && !first.material && !first.manufacturer && !first.description && !first.name;
@@ -564,10 +587,12 @@ function shoppingListWireTotals(ctx) {
 /** Wire up all buttons of the shopping/wish list page. @param {AppPurchaseCtx} ctx @returns {void} */
 function shoppingListWirePage(ctx) {
   const { wishTab } = ctx;
+  foldWire('s-add');
   $('#s-add-spool').addEventListener('click', () => entryEdit({ kind: 'spool', qty: 1, wish: wishTab ? 1 : 0 }));
   $('#s-add-other').addEventListener('click', () => entryEdit({ kind: 'other', qty: 1, wish: wishTab ? 1 : 0 }));
   purchaseWireTabs();
   if ($('#s-suggest')) $('#s-suggest').addEventListener('click', () => suggestionDialog());
+  $('#s-color-alarm')?.addEventListener('click', () => colorAlarmDialog());
   $('#s-add-group').addEventListener('click', () => purchaseEditShopGroup({ prio: PURCHASE_DEFAULT_PRIO }, wishTab));
   shoppingListWireGroups(ctx);
   shoppingListWireTotals(ctx);

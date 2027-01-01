@@ -37,6 +37,7 @@ async function printWindow(page, id, width) {
 /** Overview card, look-up of older prints, both reviews. @param {any} page @param {number} width */
 async function reports(page, width) {
   ok(await page.open('#analysis', "document.querySelector('[data-waste-card] #waste-scan')"), 'overview with the card');
+  await page.inPage("(document.querySelector('[data-fold=\"analysis-prints\"]').open = true)"); // the card is in the folded part about the prints
   await page.inPage("document.querySelector('#waste-scan').click()");
   ok(await page.waitFor("/Drucken ergänzt|Druck ergänzt|keine Druckdatei|noch eine Druckdatei/.test(document.body.innerText)"), 'look-up reports its end');
   await page.check('overview', 'card', width);
@@ -45,7 +46,7 @@ async function reports(page, width) {
   ok(await page.open('#year-review', "document.querySelector('[data-waste-card]')"), 'year review with the card');
   await page.check('year review', 'card', width);
   await page.shot(`waste-year-${width}`);
-  ok(await page.open('#monthreview', `document.querySelector('[data-mrsave="waste"]')`), 'month review with the card'); // the cards are canvas images
+  ok(await page.open('#monthreview', `document.querySelector('[data-mropen="waste"]')`), 'month review with the card'); // the picture opens from the tile
   await page.check('month review', 'card', width);
   await page.shot(`waste-month-${width}`);
 }

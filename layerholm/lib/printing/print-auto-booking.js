@@ -73,7 +73,7 @@ const jobRunning = (db, printId) => !!db.prepare('SELECT 1 FROM printer_jobs WHE
  * @property {string|null} [color] color of the filament from the print file
  */
 // Order on the card: first what overrides everything else
-const REASON_RANG = ['off', 'same_print', 'unseen', 'offline', 'unwatched', 'too_short', 'ended', 'file', 'no_filament', 'no_spool',
+const REASON_RANG = ['off', 'skipped', 'same_print', 'unseen', 'offline', 'unwatched', 'too_short', 'ended', 'file', 'no_filament', 'no_spool',
   'uncertain', 'quantity', 'resolved', 'unknown'];
 // Reasons that only applied at the moment of automatic booking (the list cannot determine them again)
 const REASON_ONLY_AT_START = ['offline', 'unwatched', 'ended'];
@@ -83,6 +83,9 @@ const REASON_OUT = { code: 'off', text: 'Automatisch buchen ist in den Einstellu
 const REASON_NO_FILAMENT = { code: 'no_filament', text: 'Die Druckdatei nennt kein Filament (z. B. G-Code ohne Slicer-Angaben)' };
 /** @type {BookingReason} */
 const REASON_QUANTITY = { code: 'quantity', text: 'Die Druckdatei nennt über 5 kg Filament. Das stimmt wohl nicht, prüfe es und erfasse von Hand' };
+/** Parts were left out on the printer: booked by itself the print would count as good. @param {Record<string, any>} job @returns {BookingReason[]} */
+const skipReasons = (job) => (job.parts_skipped > 0
+  ? [{ code: 'skipped', text: `Abgewählte Teile: ${job.parts_skipped} von ${job.parts_count}. Erfasse den Druck als „teilweise gut“` }] : []);
 /** @type {BookingReason} */
 const REASON_UNSEEN = { code: 'unseen', text: 'Die App hat das Ende dieses Drucks nicht gesehen. Prüfe, ob er geklappt hat, und erfasse ihn dann' };
 /** @type {BookingReason} */
@@ -352,7 +355,7 @@ export function createPrintBooking(deps, shared) {
   function bookReasons(job, { atStart = false } = {}) {
     const reasons = [];
     if (Number(getSettings().auto_book ?? 1) !== 1) reasons.push(REASON_OUT);
-    reasons.push(...blindReasons(job));
+    reasons.push(...skipReasons(job), ...blindReasons(job));
     if (atStart && job.ended_at && job.state !== 'UNKNOWN') reasons.push(endReason(db, job));
     const plan = planFor(job);
     reasons.push(...(plan ? [...planReasons(plan), ...tooShort(db, job, plan.plate.duration_s)] : [fileReason(job)]));

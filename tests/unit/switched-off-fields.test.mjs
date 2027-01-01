@@ -3,25 +3,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import vm from 'node:vm';
+import { SMALL_AMOUNT } from '../../layerholm/lib/billing/invoice-basics.js';
 import { cut, source } from './browser-source.mjs';
 
 /** A page function with the switches that are on. @param {string} file @param {string} name @param {string[]} on @returns {any} */
 function page(file, name, on) {
   const context = vm.createContext({ feat: (k) => on.includes(k), esc: (t) => t, fmtEur: (n) => `${n} €`, featSlim: () => false, featUsageKind: () => 'selling',
     viewerOnly: () => true, state: { settings: {} }, dateAttrs: () => '', projectMarginHtml: () => '', projectBoardCheckHtml: () => '', byRole: (admin) => admin,
-    projectInvoiceHint: () => 'THE HINT' });
+    featSwitchHtml: () => 'LINK', INVOICE_SMALL_AMOUNT: 250 });
   vm.runInContext(cut(source(file), `function ${name}`), context);
   return context[name];
 }
 
-test('the new order before an invoice names the customer only with customers switched on', () => {
-  /** The hint of the window. @param {string[]} on @returns {string} */
-  const hint = (on) => page('projects.js', 'projectInvoiceHint', on)();
-  assert.match(hint([]), /^Trag Name und Preis ein\..*Soll ein Kunde darauf stehen, schalte zuerst .*„Kunden“ ein\.$/);
-  assert.equal(hint(['customers']), 'Trag Name, Kunde und Preis ein. Nach dem Speichern kommt die Rechnung.');
-  const project = page('projects.js', 'projectFormHtml', []);
-  assert.match(project({ invoice_next: true }, [], true), />THE HINT</, 'the window shows it');
-  assert.doesNotMatch(project({}, [], true), /THE HINT/);
+test('without „Kunden“ the invoice windows say what an invoice can carry, before anything is typed', () => {
+  /** The notice. @param {string[]} on @returns {string} */
+  const notice = (on) => page('invoice.js', 'invoiceNoCustomersHtml', on)();
+  assert.match(notice([]), /keine Anschrift.*250 €.*„Kunden“. LINK/);
+  assert.equal(notice(['customers']), '');
+});
+
+test('the limit of the page is the small amount of the server', () => {
+  // source guard: two constants of page and server must stay equal; the page script has no way to ask the server for it
+  assert.equal(Number(/const INVOICE_SMALL_AMOUNT = (\d+)/.exec(source('invoice.js'))?.[1]), SMALL_AMOUNT);
 });
 
 test('the note about locked fields before issuing names only what the project window has', () => {

@@ -3,7 +3,8 @@
 // Run: node --test tests/unit/comment-names-legacy.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { repository, unknownNames, split, namesIn } from '../../tools/comment-names.mjs';
+import { repository, unknownNames, namesIn } from '../../tools/comment-names.mjs';
+import { split } from '../../tools/source-text.mjs';
 
 test('every identifier and sync path in comments and developer docs exists in the code', (t) => {
   const found = repository();

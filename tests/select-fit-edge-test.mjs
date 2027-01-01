@@ -54,7 +54,7 @@ async function measureWidth(page, edge, width) {
 }
 
 await edgeSession('edge-select-', server, call, async (page, edge) => {
-  await page.open('#stock', "document.querySelector('#f-mat')");
+  await page.open('#stock', "document.querySelector('#f-sort')");
   for (const width of WIDTHS) {
     const found = await measureWidth(page, edge, width);
     ok(!found.length, `${width} px: every chosen option and button text is whole ${found.slice(0, 6).join(' | ')}`);

@@ -128,19 +128,19 @@ function toHex(rgb) {
  * @returns {void}
  */
 export function createColorMixerRoutes(core) {
-  const { db, HttpError, reply, functionAn, effRemaining } = core;
+  const { db, HttpError, reply, featOn, effRemaining } = core;
 
   /** Open spools with a colour code, fullest first. @returns {{ id: number, name: string, hex: string, remaining: number }[]} */
   function openSpools() {
     const rows = /** @type {Record<string, any>[]} */ (db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0 AND color_hex IS NOT NULL").all());
-    return rows.filter(onShelf(functionAn('lent'))).filter((r) => colorRgb(r.color_hex)).map((r) => ({
+    return rows.filter(onShelf(featOn('lent'))).filter((r) => colorRgb(r.color_hex)).map((r) => ({
       id: r.id, name: [r.manufacturer, r.material, r.color].filter(Boolean).join(' '), hex: String(r.color_hex).slice(0, HEX_LENGTH), remaining: effRemaining(r) || 0,
     })).filter((s) => s.remaining > 0).sort((a, b) => b.remaining - a.remaining);
   }
 
   /** Recipes for ?color= and ?grams=. @param {{ res: any, url: URL }} route @returns {true} */
   function recipe({ res, url }) {
-    if (!functionAn('color_mixer')) throw new HttpError(HTTP.FORBIDDEN, 'Der Farbmischer ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('color_mixer')) throw new HttpError(HTTP.FORBIDDEN, 'Der Farbmischer ist unter Einstellungen › Funktionen ausgeschaltet');
     const color = `#${String(url.searchParams.get('color') || '').replace('#', '')}`;
     if (!/^#[0-9a-f]{6}$/i.test(color)) throw new HttpError(HTTP.BAD_REQUEST, 'Die Zielfarbe fehlt oder ist ungültig (sechs Zeichen, zum Beispiel ff8800)');
     const grams = Number(url.searchParams.get('grams') || DEFAULT_GRAMS);

@@ -1,4 +1,0 @@
-{
- "note": "Name of the session cookie of earlier versions, see OLD_COOKIE in lib/auth/auth.js.",
- "name": "dw_s"
-}

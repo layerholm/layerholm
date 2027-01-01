@@ -7,6 +7,7 @@ import { BATCH_FILES } from '../backup/network-target.js';
 import { docType } from './invoice-basics.js';
 import { hasNoEInvoice } from './invoice-output.js';
 import { RECEIPTS_FOLDER } from '../util/user-file-names.js';
+import { SAMPLE_PREFIX } from '../db/sample-marks.js';
 import { cutText } from '../../shared/cut-text.js';
 import { tableExists } from '../util/util.js';
 
@@ -43,6 +44,9 @@ const NAME_PART_MAX_CHARS = 60;
  * @property {boolean} missingDir the folder does not exist yet (create it before the first write)
  */
 
+/** Reminders of real invoices: test and sample documents are no receipts. */
+const DUNNING_QUERY = `SELECT d.id, d.date, d.level, i.no FROM dunnings d JOIN invoices i ON i.id = d.invoice_id
+  WHERE i.is_test IS NOT 1 AND i.no NOT LIKE '${SAMPLE_PREFIX}%' ORDER BY d.id`;
 /**
  * Comparison value of a receipt: PDFs carry a creation time and a random ID – these do not count as "different content".
  * They are replaced with placeholders of equal length so that nothing else shifts.
@@ -118,10 +122,10 @@ export function createReceiptsStorage({ db, net, invoiceMod, dunning, needAccess
    */
   function receiptList() {
     const format = invoiceMod.defaultFormat();
-    const rows = db.prepare(`SELECT ${DOCUMENT_COLUMNS} FROM invoices WHERE is_test IS NOT 1 ORDER BY id`).all();
+    const rows = db.prepare(`SELECT ${DOCUMENT_COLUMNS} FROM invoices WHERE is_test IS NOT 1 AND no NOT LIKE '${SAMPLE_PREFIX}%' ORDER BY id`).all(); // samples are no receipts
     const files = rows.flatMap((r) => invoiceFiles(r, format));
     if (!tableExists(db, 'dunnings')) return files;
-    const dunnings = db.prepare('SELECT d.id, d.date, d.level, i.no FROM dunnings d JOIN invoices i ON i.id = d.invoice_id WHERE i.is_test IS NOT 1 ORDER BY d.id').all();
+    const dunnings = db.prepare(DUNNING_QUERY).all();
     return files.concat(dunnings.map(dunningFile));
   }
   /**

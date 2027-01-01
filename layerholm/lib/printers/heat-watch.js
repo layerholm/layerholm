@@ -63,7 +63,8 @@ function heatText(load) {
 /**
  * Watch the printers for heating at the same time and warn once per episode.
  * @param {Record<string, any>} deps from the server (see createAssist): db, getSettings, notify, bambuLive, printerIds, fresh, keyOf, roleOf
- * @returns {{ heatCheck: () => boolean }} heatCheck: one look at all printers (also called by the timer); true when a warning was sent
+ * @returns {{ heatCheck: () => boolean, heatOf: (pid: number) => { name: string, watts: number } }} heatCheck: one look at all printers (also called by the
+ *   timer), true when a warning was sent; heatOf: name and estimated watts of one printer
  */
 export function createHeatWatch(deps) {
   const { db, getSettings, notify, bambuLive, printerIds, fresh, keyOf, roleOf } = deps;
@@ -100,5 +101,5 @@ export function createHeatWatch(deps) {
   }
 
   setInterval(() => { try { heatCheck(); } catch (e) { console.error('Heiz-Warnung:', errorText(e)); } }, HEAT_TICK_MS).unref();
-  return { heatCheck };
+  return { heatCheck, heatOf: describe };
 }

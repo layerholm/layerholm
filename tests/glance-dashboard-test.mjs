@@ -53,6 +53,7 @@ try {
   ok(Array.isArray(a.tiles.printers.items) && Array.isArray(a.tiles.reorders.items) && Array.isArray(a.tiles.maintenance.items) && typeof a.tiles.wishes.count === 'number',
     'Drucker, Nachbestellungen, Wartung, Wünsche liefern Daten (auch leer)');
   ok(JSON.stringify(a.layout.order) === JSON.stringify(a.available) && !a.layout.hidden.length, 'ohne eigene Wahl: Standardreihenfolge, nichts versteckt');
+  ok(a.available[0] === 'printers' && a.available[1] === 'waiting' && a.layout.own === false, 'ohne eigene Wahl: Drucker zuerst, dann „Wartet auf dich“');
 
   // ---- Permissions per role: same check as the page ----
   const w = (await call('GET', 'glance', undefined, 'w')).body, v = (await call('GET', 'glance', undefined, 'v')).body;
@@ -76,7 +77,7 @@ try {
   // ---- save order and selection, per user ----
   const flipped = [...a.available].reverse();
   const saved = await call('PUT', 'glance/layout', { order: flipped, hidden: ['stock_total'] });
-  ok(saved.status === 200 && JSON.stringify(saved.body.order) === JSON.stringify(flipped) && saved.body.hidden[0] === 'stock_total',
+  ok(saved.status === 200 && JSON.stringify(saved.body.order) === JSON.stringify(flipped) && saved.body.hidden[0] === 'stock_total' && saved.body.own === true,
     'Admin: Reihenfolge und Versteckt gespeichert');
   const again = (await call('GET', 'glance')).body;
   ok(JSON.stringify(again.layout.order) === JSON.stringify(flipped) && !('stock_total' in again.tiles) && again.tiles.last_print,

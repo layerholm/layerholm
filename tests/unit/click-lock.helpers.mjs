@@ -1,13 +1,13 @@
 // Finds the click handlers of the pages that send something to the server, and says for each whether it keeps its button locked.
 // A handler "sends" when it posts itself or names a function that does (over any number of steps). Parts that are locked in themselves
-// (lockedClick, withBusy, guestWithLock, a window of formOpenModal) do not count. Used by click-lock.test.mjs.
+// (lockedClick, withBusy, tresRun, guestWithLock, a window of formOpenModal) do not count. Used by click-lock.test.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 
 /** Calls whose arguments run locked */
-const LOCKS = /\b(?:lockedClick|withBusy|guestWithLock|formOpenModal|formOpen|lockedSubmit)\(/g;
+const LOCKS = /\b(?:lockedClick|withBusy|tresRun|guestWithLock|formOpenModal|formOpen|lockedSubmit)\(/g;
 /** Calls whose arguments run later, when the person does something else */
-const LATER = /\b(?:lockedClick|withBusy|guestWithLock|formOpenModal|formOpen|addEventListener)\(/g;
+const LATER = /\b(?:lockedClick|withBusy|tresRun|guestWithLock|formOpenModal|formOpen|addEventListener)\(/g;
 /** A request that changes something: creates, books, sends, saves or deletes */
 const POSTS = new RegExp([
   /\bapi\(\s*(?:[\w.]+ \? )?['"`](?:POST|PUT|DELETE)\b/,

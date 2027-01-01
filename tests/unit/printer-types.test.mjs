@@ -166,3 +166,41 @@ test('Steuern: Typ ohne Steuerweg oder ohne Sende-Eintrag (J8-06) → Meldung st
     await rejectsUnderstandableAb(printerControl({ iface: 'moonraker', ip: '' }, null, 'pause'), /Beim Drucker fehlt die Adresse/);
   } finally { SEND_IFACES.moonraker = send; }
 });
+
+test('Browser: the introduction of the printer settings names every type', () => {
+  const list = browser('drawingIfaceList')();
+  const words = ['Bambu Lab', 'Klipper', 'OctoPrint', 'PrusaLink', 'Creality', 'Raise3D', 'Elegoo', 'Flashforge'];
+  for (const word of words) assert.ok(list.includes(word), `${word} missing in: ${list}`);
+  assert.match(list, /, .* oder [^,]+$/);
+  // the group of the settings page with its cards and forms left out
+  const stubs = 'prnSetCardsHtml = prnSetAddUnitHtml = settingsPrinterGlobalFormHtml = settingsTimelapseFormHtml = () => "", feat = () => false';
+  const group = browser(`${stubs}, settingsPrinterGroupHtml({}, [], [])`);
+  assert.ok(group.includes(list), group);
+});
+
+test('Browser: "fetch the print file" shows only for types that can; the box keeps its stored value', async () => {
+  for (const id of TYPES) {
+    const nodes = new Map(), box = { checked: true };
+    const form = { iface: { value: id }, ip: {}, code: { dataset: {}, closest: () => ({}) }, fetch: box, querySelectorAll: () => [],
+      querySelector: (/** @type {string} */ selector) => nodes.get(selector) || nodes.set(selector, {}).get(selector) };
+    browser('settingsEvApplyPrinterIface')(form, false);
+    const can = ['bambu', 'moonraker', 'octoprint', 'prusalink'].includes(id);
+    assert.equal(nodes.get('[data-ifonly="fetch"]').hidden, !can, id);
+    assert.equal(box.checked, true, `${id}: the value stays`);
+  }
+  // the four others really cannot: their connection refuses
+  for (const id of TYPES.filter((type) => ['creality', 'raise3d', 'elegoo', 'flashforge'].includes(type))) {
+    const connection = LINKS[id].create({ getConfig: () => ({}), feat: () => false });
+    await assert.rejects(() => connection.fetchFile({ name: 'x' }), /nicht abrufbar/, id);
+  }
+});
+
+test('Browser: the filament switch shows only for Bambu models with two nozzles, or where an answer is stored', () => {
+  /** Is the field hidden for this card? @param {string} model @param {string} [stored] @param {string} [iface] @returns {boolean} */
+  const hidden = (model, stored = '', iface = 'bambu') => {
+    const field = { hidden: false };
+    browser('settingsEvShowTrackSwitch')({ iface: { value: iface }, model: { value: model }, track_switch: { value: stored }, querySelector: () => field });
+    return field.hidden;
+  };
+  assert.deepEqual([hidden('P1S'), hidden(''), hidden('H2D'), hidden('P1S', 'no'), hidden('H2D', '', 'moonraker')], [true, true, false, false, true]);
+});

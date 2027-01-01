@@ -134,19 +134,22 @@ say "Layerholm installieren (dauert ein paar Minuten) …"
 pct push "$CTID" "$TMP/layerholm.tar.gz" /root/layerholm.tar.gz
 # C.UTF-8 exists in every Debian template; otherwise apt and perl warn for pages about missing languages (harmless, but confusing)
 pct exec "$CTID" -- env LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive WITH_PROXY="$WITH_PROXY" WITH_CLAMD="$WITH_CLAMD" "${SWITCH_ARGS[@]}" bash -c 'cd /root && rm -rf layerholm && tar -xzf layerholm.tar.gz && bash layerholm/install.sh' 2>&1 \
-  | grep -vE '^(perl: warning|locale: Cannot|dpkg-preconfigure: unable|apt-listchanges: Can|	LANGUAGE|	LC_ALL|	LANG|	are supported)' | sed 's/^/    /'
+  | grep -vE '^(perl: warning|locale: Cannot|dpkg-preconfigure: unable|apt-listchanges: Can|	LANGUAGE|	LC_ALL|	LANG|	are supported)' \
+  | sed -E '/^(Einrichtungscode für das erste Konto:|   (Adresse:|Fertiger Link|Der Browser fragt)|                         sonst:)/d; s/^(Fertig! Layerholm.*) läuft unter: .*/\1 ist installiert./; s/^/    /'
 
 echo
 printf '\033[1;32mFertig!\033[0m Layerholm läuft im Container %s.\n' "$CTID"
 echo "  Updates später: neues Paket in den Container kopieren und install.sh erneut ausführen (INSTALLATION.md, Abschnitt „Proxmox und Linux“)."
 
-# Last, so that it is on the screen: address and setup code. Only the characters of a code are printed (the file comes out of the container).
+# Last, so that it is on the screen: address and setup code (the same lines of install.sh are left out above, so each shows once). Only the characters of a code are printed (the file comes out of the container).
 CODE="$(pct exec "$CTID" -- head -n 1 /var/lib/layerholm/setup-code.txt 2>/dev/null | tr -cd 'A-Za-z0-9-' || true)"
 if [ "$WITH_PROXY" = "1" ]; then ADDRESS="http://$CT_NAME.local   oder   http://$IP"; else ADDRESS="http://$CT_NAME.local:3000   oder   http://$IP:3000"; fi
 echo
 echo "  ============================================================"
 echo "  Im Browser öffnen:  $ADDRESS"
 [ -z "$CODE" ] || echo "  Einrichtungscode:   $CODE"
+if [ "$WITH_PROXY" = "1" ]; then LINK="http://$IP"; else LINK="http://$IP:3000"; fi
+[ -z "$CODE" ] || echo "  Fertiger Link mit Einrichtungscode:  $LINK/#setup-code=$CODE"
 echo "  Zuerst fragt Layerholm den Code ab, dann legst du dein Konto an."
 echo "  Später nachlesen:   pct exec $CTID -- cat /var/lib/layerholm/setup-code.txt"
 echo "  ============================================================"

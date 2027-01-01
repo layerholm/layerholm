@@ -46,7 +46,7 @@ cat <<EOF
 # Pakete im Docker-Abbild (Alpine Linux $RELEASE)
 
 Diese Datei entsteht beim Bau des Abbilds aus der Paketdatenbank von apk. Sie nennt jedes mit \`apk\` installierte Paket mit Version, Lizenz und Quellpaket.
-Der Layerholm-Code selbst steht unter der MIT-Lizenz (\`/app/LICENSE\`). Die Pakete unten gehören ihren Autoren und stehen unter den jeweils genannten Lizenzen.
+Der Layerholm-Code selbst steht unter der AGPL-3.0 (\`/app/LICENSE\`, Zusatzbedingungen in \`/app/NOTICE\`). Quellcode: https://github.com/layerholm/layerholm. Die Pakete unten gehören ihren Autoren und stehen unter den jeweils genannten Lizenzen.
 Die vollständige Tabelle der Fremdteile von Layerholm steht in \`LICENSES.md\` im Projekt (\`docs/legal/\`). Das hier ist eine Auskunft, keine Rechtsberatung.
 
 ## Volltexte der Lizenzen

@@ -18,7 +18,7 @@ const overheadAllowed = () => feat('expense_share') && isAdmin();
  */
 function overheadHintHtml() {
   if (store.get(OVERHEAD_HINT_KEY, false)) return '';
-  return `<div class="notice" id="overhead-hint">${esc(USAGE_OVERHEAD_HINT)}
+  return `<div class="notice" id="overhead-hint"><b>${esc(USAGE_OVERHEAD_LEAD)}</b> <span>${esc(USAGE_OVERHEAD_HINT)}</span>
     <div data-css="margin-top:8px"><button type="button" class="btn sm" id="overhead-hint-remove">Nicht mehr zeigen</button></div></div>`;
 }
 /** Wire up „Nicht mehr zeigen“. @param {HTMLElement|Document} root @returns {void} */

@@ -1,9 +1,12 @@
 // QR code generator (version 1–6, error correction M) without a third-party library: module matrix for shelf holders, lids, labels
-// and the setup of two-factor login (otpauth link).
+// and the setup of two-factor login (otpauth link). The browser loads this very file as /gen/qr.js (lib/http/static.js), where a code must
+// not reach the server (WLAN of the scale): so no import and nothing that only Node has.
 
-const EC_M = { // version: [ec per block, [[number of blocks, data bytes per block], ...]]
+/** @type {Record<number, [number, number[][]]>} version: [ec per block, [[number of blocks, data bytes per block], ...]] */
+const EC_M = {
   1: [10, [[1, 16]]], 2: [16, [[1, 28]]], 3: [26, [[1, 44]]], 4: [18, [[2, 32]]], 5: [24, [[2, 43]]], 6: [16, [[4, 27]]],
 };
+/** @type {Record<number, number[]>} */
 const ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
 const ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
 const QR_MAX_VERSION = 6;
@@ -92,10 +95,10 @@ const qrCapacityBits = (version) => EC_M[version][1].reduce((sum, [blocks, bytes
  * @returns {number[]} Bits (0/1)
  */
 function qrPayloadBits(text) {
-  const bits = [];
+  /** @type {number[]} */ const bits = [];
   const isAlnum = [...text].every((c) => ALNUM.includes(c));
   if (!isAlnum) {
-    const bytes = [...Buffer.from(text, 'utf8')];
+    const bytes = [...new TextEncoder().encode(text)];
     pushBits(bits, QR_MODE_BYTE, 4);
     pushBits(bits, bytes.length, 8);
     bytes.forEach((byte) => pushBits(bits, byte, 8));
@@ -146,7 +149,7 @@ function qrInterleavedCodewords(data, version) {
       blocks.push({ data: blockData, ec: rsRemainder(blockData, divisor) });
     }
   }
-  const codewords = [];
+  /** @type {number[]} */ const codewords = [];
   const maxDataLength = Math.max(...blocks.map((b) => b.data.length));
   for (let i = 0; i < maxDataLength; i++) blocks.forEach((b) => { if (i < b.data.length) codewords.push(b.data[i]); });
   for (let i = 0; i < ecLength; i++) blocks.forEach((b) => codewords.push(b.ec[i]));
@@ -214,8 +217,8 @@ function qrDrawAlignment(grid, centerX, centerY) {
 function qrAlignmentCenters(version) {
   const positions = ALIGN[version];
   const last = positions.length - 1;
-  const overlapsFinder = (i, j) => (i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0);
-  return positions.flatMap((x, i) => positions.map((y, j) => (overlapsFinder(i, j) ? null : [x, y]))).filter(Boolean);
+  const overlapsFinder = (/** @type {number} */ i, /** @type {number} */ j) => (i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0);
+  return positions.flatMap((x, i) => positions.flatMap((y, j) => (overlapsFinder(i, j) ? [] : [/** @type {[number, number]} */ ([x, y])])));
 }
 
 /** Draw the timing lines, three finders and the alignment patterns of the version. @param {QrGrid} grid @param {number} version @returns {void} */
@@ -241,7 +244,7 @@ function qrDrawFormat(grid, mask) {
   let remainder = formatData;
   for (let i = 0; i < 10; i++) remainder = (remainder << 1) ^ ((remainder >>> 9) * QR_FORMAT_GENERATOR);
   const formatBits = ((formatData << 10) | remainder) ^ QR_FORMAT_MASK;
-  const bit = (i) => ((formatBits >>> i) & 1) === 1;
+  const bit = (/** @type {number} */ i) => ((formatBits >>> i) & 1) === 1;
   for (let i = 0; i <= 5; i++) qrSetFunction(grid, 8, i, bit(i));
   qrSetFunction(grid, 8, 7, bit(6));
   qrSetFunction(grid, 8, 8, bit(7));
@@ -291,6 +294,7 @@ function qrPlaceBitPair(grid, codewords, right, y, bitIndex, totalBits) {
   return bitIndex;
 }
 
+/** @type {((x: number, y: number) => boolean)[]} */
 const QR_MASKS = [
   (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
   (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,

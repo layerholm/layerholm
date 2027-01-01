@@ -47,8 +47,9 @@ function amsSlotSvg(spool) {
     ? `<g class="ring-sym ring-sym-${r.cls}"><circle cx="24" cy="24" r="10"/><text x="24" y="28.5" text-anchor="middle" font-size="13" font-weight="700">${AMS_SLOT_RING_SYMBOL[
       r.cls]
       || ''}</text></g>` : '';
+  const split = spoolSvgPaint(`slot${spool.id}`, spoolPaint(pagesSolidColor(spool), spool.more_colors));
   return `<svg viewBox="-36 -36 72 72" class="slot-svg"><circle r="${AMS_SLOT_RING_R}" fill="none" class="ring-track" stroke-width="6"/>${ring}
-    <circle r="20" fill="${pagesSolidColor(spool)}" stroke="rgba(128,128,128,.6)" stroke-width="1"/>${symbol}</svg>`;
+    ${split?.defs || ''}<circle r="20" ${split ? split.attr : `fill="${pagesSolidColor(spool)}"`} stroke="rgba(128,128,128,.6)" stroke-width="1"/>${symbol}</svg>`;
 }
 
 let amsLiveTimer = null, amsLoopId = 0;
@@ -75,9 +76,9 @@ if (typeof window !== 'undefined') {
  */
 function amsPrinterState(p) {
   const run = PRINTER_PRINT_BUSY_STATES.includes(p.state);
-  const off = !p.configured ? 'nicht eingerichtet' : p.silent ? 'keine Daten' : !p.connected ? 'nicht verbunden' : '';
+  const off = printerLinkWord(p);
   const warns = !off && printerWarns(p), mark = off ? '' : p.state === 'FAILED' ? 'bad' : warns ? 'warn' : '';
-  const word = off || `${AMS_PR_STATE[p.state] || 'bereit'}${run && p.percent != null ? ` ${p.percent} %` : ''}${warns ? ' · Meldung' : ''}`;
+  const word = off || `${AMS_PR_STATE[p.state] || 'bereit'}${run && p.percent != null ? ` ${fmtPct(p.percent)}` : ''}${warns ? ' · Meldung' : ''}`;
   const calm = run ? (p.state === 'PAUSE' ? 'warn' : 'run') : p.connected ? 'ok' : 'off';
   return { text: word, dot: mark || calm, mark };
 }
@@ -121,38 +122,23 @@ async function renderAms(printerMode = false) {
   const none = !plist.length && !units.length;
   routerSetTopinfo(printerMode || !total ? '' : `${filled} von ${total} ${plural(total, 'Fach', 'Fächern')} belegt`);
   const printer = none ? undefined : plist.find((p) => p.id === pid);
-  const boxHtml = amsBoxHtml({ none, viewMode, plates, units });
+  const boxHtml = amsBoxHtml({ none, viewMode, plates, units, printer });
   const seg = printerMode ? '' : `<div class="seg block-seg" data-css="margin-bottom:10px">${[['live', 'Live'], ['static', 'Liste']]
     .map(([k, t]) => `<button type="button" data-av="${k}" class="${viewMode === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   view.innerHTML = `${amsPrinterPickHtml(plist, pid)}${amsMisfitHtml(units, plist.find((p) => p.id === pid))}${seg}${printerMode ? '<div data-np-box></div>' : ''}
-    ${viewMode !== 'static' ? amsLiveSectionHtml(boxHtml(live), printerMode, printer, live, plist.length) : amsStaticSectionHtml(units, plist.length > 1 ? printer?.name : '')}
-    ${printerMode || none ? amsPrinterAddHtml(plist) : ''}`;
+    ${viewMode !== 'static' ? amsLiveSectionHtml(boxHtml(live), printerMode, printer, live, plist) : amsStaticSectionHtml(units, plist.length > 1 ? printer?.name : '')}
+    ${(printerMode && !printerPageConfigured(plist)) || (!printerMode && none) ? printerPageAddHtml(plist) : ''}`;
   amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml });
   if (printerMode) ppowWire(plist.find((p) => p.id === pid), again); // switch the outlet by hand (printer-power.js)
   nextPrintMount($('[data-np-box]', view), { printerId: pid, after: again }); // next-print.js
 }
 /** Draws the live box, or the note that no printer is set up. */
-const amsBoxHtml = ({ none, viewMode, plates, units }) => (/** @type {PrinterLive} */ l) => {
-  if (none) return AMS_NO_PRINTER_HTML;
-  return viewMode === 'printer' ? printerHtml(l, plates, { units }) + printerJobEventsHtml(l?.print?.events, 'Dieser Druck') : lvLiveAmsHtml(l, units);
+const amsBoxHtml = ({ none, viewMode, plates, units, printer }) => (/** @type {PrinterLive} */ l) => {
+  if (none) return amsNoPrinterHtml();
+  return viewMode === 'printer' ? printerHtml(l, plates, { units, overdue: printer?.overdue }) + printerJobEventsHtml(l?.print?.events, 'Dieser Druck') : lvLiveAmsHtml(l, units);
 };
-const AMS_NO_PRINTER_HTML = `<div class="card card-pad"><b>Noch kein Drucker eingerichtet.</b>
-  <p class="small muted" data-css="margin:6px 0 0">Trag deinen Drucker ein, dann siehst du hier, was er gerade macht. Drucke erfasst du auch ohne ihn.</p></div>`;
-/**
- * "Add printer" or "+ Add printer" button below the printer (audit run 6, Lb6-1: there was only a small link into the
- * settings) – jumps to the button in Settings › Printer & AMS. Not for "view only".
- * @param {PrinterListItem[]} plist
- * @returns {string} HTML
- */
-function amsPrinterAddHtml(plist) {
-  if (viewerOnly()) return '';
-  const none = !plist || !plist.some((p) => p.configured);
-  // entered but never connected: the button leads to that card
-  const open = none && (plist?.find((p) => p.id === amsCurPrinter) || plist?.[0]);
-  const [text, to] = open ? ['Drucker verbinden', jumpTarget('printer', '', open.id)]
-    : none ? ['Drucker eintragen', jumpTarget('printer')] : ['+ Drucker hinzufügen', jumpTarget('printer', 'prn-add')];
-  return `<a class="btn block pc-cap" href="${to}" data-css="margin-top:12px">${text}</a>`;
-}
+/** The page without any printer. The button to enter one stands below it (printerPageAddHtml). @returns {string} HTML */
+const amsNoPrinterHtml = () => illustrationsEmptyHtml('<b>Noch kein Drucker eingerichtet.</b><br>Mit Drucker siehst du hier, was er macht. Drucke erfasst du auch ohne ihn.', true);
 /**
  * Bind the events of the AMS/printer page and start the live loop while the connection is up.
  * @param {{ printerMode: boolean, viewMode: string, pid: number|null, again: function(): void, units: AmsUnitWithSlots[], live: PrinterLive|null, boxHtml: function(PrinterLive):
@@ -189,7 +175,7 @@ function amsWirePage({ printerMode, viewMode, pid, again, units, live, boxHtml }
  * @param {PrinterLive|null} live
  * @returns {boolean}
  */
-const amsLiveChanges = (live) => !!live && ((live.enabled && legacyValue('printerStatus', live.status) !== 'off') || !!$('#ppow-box'));
+const amsLiveChanges = (live) => !!live && ((live.enabled && live.status !== 'off') || !!$('#ppow-box'));
 /**
  * Choose the printer (remembered, otherwise the main printer) and load everything for the page
  * @param {string} viewMode live, static or printer
@@ -218,28 +204,13 @@ async function amsLoadPage(viewMode) {
  * @param {boolean} printerMode tab „Drucker“
  * @param {PrinterListItem|undefined} printer
  * @param {PrinterLive|null} live
- * @param {number} [printers] number of printers
+ * @param {PrinterListItem[]} [plist] all printers
  * @returns {string} HTML
  */
-function amsLiveSectionHtml(boxContent, printerMode, printer, live, printers = 1) {
-  return `<div id="ams-live-box">${boxContent}</div>${printerMode ? nozzlesTileHtml(printer, printers) : ''}<div class="pc-cap">
-      ${printerMode ? printerControlBarHtml(printer, live) : routeOff('printer') ? ''
-        : '<a class="btn primary block" href="#printer?t=record" data-css="margin-top:12px">' + iconHtml('printer') + ' Druck erfassen</a>'}
-      ${printerMode && printer ? amsPrinterRepairHtml(printer.id) : ''}
-      ${printerMode && printer ? psenseBoxHtml(printer.id) : ''}
-      ${printerMode ? pnoteTileHtml(printer) + plockButtonHtml(printer) + pstickerButtonHtml(printer)+ ppowBoxHtml(printer, live) : ''}
-      ${printerMode && feat('emergency_stop') && !viewerOnly()
-        ? `<button type="button" class="btn danger block" id="b-emergency-stop" data-css="margin-top:12px" disabled>${iconHtml('stop')} Notfall: alle Drucker
-          ausschalten</button><div class="muted small" id="b-emergency-stop-hint" data-css="margin:4px 2px 0"></div>` : ''}</div>`;
-}
-/**
- * "Report defect" or "Repair open" button below the printer card (outside the live box, which redraws constantly).
- * @param {number} printerId
- * @returns {string} HTML (empty without the "repairs" feature or write permission)
- */
-function amsPrinterRepairHtml(printerId) {
-  const button = repButtonHtml('printer', printerId);
-  return button ? `<div class="btn-row" data-css="margin-top:10px">${button}</div>` : '';
+function amsLiveSectionHtml(boxContent, printerMode, printer, live, plist = []) {
+  const below = printerMode ? printerPageBelowHtml(printer, live, plist) : routeOff('printer') ? ''
+    : '<a class="btn primary block" href="#printer?t=record" data-css="margin-top:12px">' + iconHtml('printer') + ' Druck erfassen</a>';
+  return `<div id="ams-live-box">${boxContent}</div>${printerMode ? nozzlesTileHtml(printer, plist.length) : ''}<div class="pc-cap">${below}</div>`;
 }
 /**
  * Units that cannot sit on this printer model (an old version created them): what is wrong and the way straight to the entry.
@@ -280,7 +251,7 @@ function amsUnitCardHtml(u, printerName = '') {
   return `<div class="card ams-unit">
         <button class="ams-head" data-ucollapse="${u.id}">
           <span class="grow"><b>${esc(u.name)}</b> <span class="muted small">${esc([u.type, printerName].filter(Boolean).join(' · '))}</span></span>
-          ${closed ? `<span class="mini-dots">${u.slot_list.map((x) => x.spool ? `<i data-css="background:${cssCol(pagesSolidColor(x.spool))}"></i>` :
+          ${closed ? `<span class="mini-dots">${u.slot_list.map((x) => x.spool ? `<i data-css="background:${colorFill(pagesSolidColor(x.spool), x.spool.more_colors)}"></i>` :
             '<i class="empty"></i>').join(
             '')}</span>` : ''}
           <span class="muted small">${used} / ${u.slots}</span><span class="chev${closed ? '' : ' open'}">›</span>
@@ -312,7 +283,7 @@ function amsSlotButtonHtml(u, x) {
             ${amsSlotSvg(s)}
             ${u.slots > 1 ? `<span class="slot-no">${x.slot}</span>` : ''}
             <span class="slot-l1">${s ? esc(s.material) : 'leer'}</span>
-            <span class="slot-l2 ${remainingCls}">${s ? (r ? `${r.pct} %` : '? %') : 'Rolle einlegen'}</span>
+            <span class="slot-l2 ${remainingCls}">${s ? (r ? fmtPct(r.pct) : '? %') : 'Rolle einlegen'}</span>
             ${s ? `<span class="slot-l2 ${remainingCls}">${r ? `${fmtNum(r.g, 0)} g` : '? g'}</span>` : ''}
             ${s ? `<span class="slot-l3 muted">${esc(s.color || '')}</span>` : ''}
           </button>`;
@@ -353,7 +324,7 @@ function amsOpenSlot(units, unitId, slotNo) {
   const slot = u && u.slot_list.find((x) => x.slot === slotNo);
   if (!slot) return;
   if (slot.spool) amsSlotMenu(u, slot);
-  else if (viewerOnly()) toast('Das Fach ist leer'); // choosing a spool writes
+  else if (viewerOnly() || areaOff('stock')) toast('Das Fach ist leer'); // choosing a spool writes
   else amsPickSpool(u, slot.slot, null);
 }
 /**
@@ -372,11 +343,7 @@ function amsWireLiveBox(units, again) {
   /** Set the chosen build plate as default and reload the view. @returns {Promise<void>} */
   if (plateSelect) plateSelect.onchange = async () => {
     if (!plateSelect.value) return;
-    try {
-      await api('PUT', `plates/${plateSelect.value}`, { is_default: true });
-      toast('Druckplatte gewechselt');
-      again();
-    } catch (e) { fail(e); }
+    try { await plateShareChoose(Number(plateSelect.value), Number(plateSelect.dataset.pid), again); } catch (e) { fail(e); }
   };
 }
 /**
@@ -455,7 +422,10 @@ function amsShowLiveBox(box, html, wireLive) {
   const oldG = /** @type {HTMLElement} */ (box.querySelector('.lv-gfx')), newG = /** @type {HTMLElement} */ (tmp.querySelector('.lv-gfx'));
   if (oldG && newG && oldG.dataset.sig === newG.dataset.sig) newG.replaceWith(oldG);
   keepOpenLists(box, tmp);
+  const fold = /** @type {HTMLElement|null|undefined} */ (document.activeElement?.closest('summary')?.parentElement),
+    focused = fold && box.contains(fold) ? fold.dataset.fold : '';
   box.replaceChildren(...tmp.childNodes);
+  if (focused) /** @type {HTMLElement|null} */ (box.querySelector(`[data-fold="${focused}"] > summary`))?.focus({ preventScroll: true }); // keyboard stays put
   wireLive();
 }
 /**
@@ -627,9 +597,9 @@ async function amsSlotMenu(u, x) {
  */
 function amsSlotMenuHtml(s, twins, weigh) {
   const r = stockRemainingInfo(s);
-  return `<div class="info-box">${dot(s.color, '', s.color_hex)}
+  return `<div class="info-box">${spoolDot(s)}
         <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><br>${r ? `${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${fmtNum(r.g,
-          0)} g · ${r.pct} %</span>` : '<span class="muted small">Restgewicht unbekannt</span>'}
+          0)} g · ${fmtPct(r.pct)}</span>` : '<span class="muted small">Restgewicht unbekannt</span>'}
         <br><span class="muted small">${fmtItemPrice(s.price)} · gekauft ${fmtDate(s.purchase_date)}${s.prev_location
           ? ` · vorher: ${esc(s.prev_location)}` : ''}</span></span></div>
       <div class="menu-list">
@@ -686,7 +656,7 @@ function amsAskOldHtml(s, offerNext, weigh) {
   const preselect = locationsPreselect(suggestion, s.prev_location || '');
   /** A checkbox in the dialog. @param {string} name field name @param {boolean} on pre-checked @param {string} text label @returns {string} HTML */
   const check = (name, on, text) => `<label class="check" data-css="margin-top:10px"><input type="checkbox" name="${name}"${on ? ' checked' : ''}> ${text}</label>`;
-  return `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>
+  return `<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>
       <p data-css="margin:0 0 10px">Wohin kommt die Rolle?</p>
       <label class="field">Lagerort${locPickWrap(`<select name="loc" data-place-target="ams">${locationOptions(preselect)}</select>`)}</label>
       ${locationsSuggestionHtml(suggestion, 'ams', preselect)}
@@ -781,7 +751,7 @@ async function amsOpenCheck(again) {
   const next = list.find((o) => o.key === asked) || list.find((o) => !amsOpenAsked.has(mark(o)));
   if (!next || formModal.open || amsOpenHoldBack()) return; // the tour may have started while the server answered
   amsOpenAsked.add(mark(next));
-  if (legacyValue('amsAdoptKind', next.kind) === 'out') amsOpenOut(next, again); else amsOpenNew(next, again);
+  if (next.kind === 'out') amsOpenOut(next, again); else amsOpenNew(next, again);
 }
 /**
  * Send the answer to the server and redraw the page.
@@ -833,7 +803,7 @@ function amsOpenOut(o, again) {
   const s = o.spool;
   const rest = s.remaining_g != null ? `${Math.round(s.remaining_g)} g` : 'unbekannt';
   formOpenModal({ title: 'Rolle ' + terms('aus der Mehrfarb-Einheit') + ' genommen?',
-    body: `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc([s.manufacturer, s.material, s.color].filter(Boolean).join(' '))}</b><br>
+    body: `<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc([s.manufacturer, s.material, s.color].filter(Boolean).join(' '))}</b><br>
       <span class="muted">Rest ${esc(rest)} · ${esc(o.where)}</span></span></div>
       <p data-css="margin:10px 0 0">Der Drucker meldet dieses Fach leer, die App führt die Rolle noch dort. Hast du sie herausgenommen?</p>
       <div class="btn-row" data-css="margin-top:12px"><button type="button" class="btn" id="out-stays">Nein, sie steckt noch drin</button></div>`,
@@ -880,7 +850,7 @@ function amsOpenCreate(o, again) {
 function amsOpenNew(o, again) {
   const found = o.candidates.length > 0;
   /** "Do not adopt": the app remembers the answer and does not ask again for the same foreign spool. */
-  const refuse = () => amsOpenAnswer({ key: o.key, action: 'nein' }, 'Die App ändert nichts', again);
+  const refuse = () => amsOpenAnswer({ key: o.key, action: 'no' }, 'Die App ändert nichts', again);
   formOpenModal({ title: 'Rolle ' + terms('in der Mehrfarb-Einheit') + ' erkannt', body: amsOpenNewHtml(o),
     submitLabel: found ? 'Nicht übernehmen' : 'Rolle anlegen', cancelLabel: 'Später',
     /** Without a fitting spool the button opens the spool window, which replaces this one. */
@@ -896,7 +866,7 @@ function amsOpenNew(o, again) {
 }
 /** Content of the question about a foreign spool. @param {AmsNewSlot} o @returns {string} HTML */
 function amsOpenNewHtml(o) {
-  const list = o.candidates.map((s) => `<button type="button" class="btn block" data-pick-spool="${s.id}" data-css="margin-bottom:6px">${dot(s.color, 'sm', s.color_hex)} ${esc(
+  const list = o.candidates.map((s) => `<button type="button" class="btn block" data-pick-spool="${s.id}" data-css="margin-bottom:6px">${spoolDot(s, 'sm')} ${esc(
     [s.manufacturer, s.material, s.color].filter(Boolean).join(' '))} · ${esc(pfSpoolWhere(s))}</button>`).join('');
   const other = list ? '<button type="button" class="btn" id="ams-new-create">Andere Rolle anlegen</button>'
     : '<button type="button" class="btn" id="ams-new-refuse">Nicht übernehmen</button>';
@@ -930,7 +900,7 @@ function amsPickSpool(u, slot, current) {
     || AMS_PICK_STATUS_ORDER[a.status] - AMS_PICK_STATUS_ORDER[b.status] || ((a.remaining_g ?? 1e9) - (b.remaining_g ?? 1e9)));
   formOpenModal({
     title: `Rolle für ${amsSlotName(u, slot)}`,
-    body: `<input type="search" id="pick-q" placeholder="Suchen: Farbe, Material, Hersteller, Nummer …" data-css="margin-bottom:8px">
+    body: `<input type="search" id="pick-q" aria-label="Rolle suchen" placeholder="Suchen: Farbe, Material, Hersteller, Nummer …" data-css="margin-bottom:8px">
       <div class="card pick-list" id="pick-list"></div>`,
     submitLabel: 'Schließen', cancelLabel: 'Abbrechen', onSubmit() {},
   });
@@ -1010,9 +980,21 @@ function amsPickSpoolChoose(u, slot, s, current) {
  */
 function amsPickSpoolItemHtml(s, current) {
   return `
-      <button type="button" class="item pick" data-pick="${s.id}">${dot(s.color, 'sm', s.color_hex)}
+      <button type="button" class="item pick" data-pick="${s.id}">${spoolDot(s, 'sm')}
         <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${current && amsSameSortSp(s, current) ? '<span class="pill new">gleiche Sorte</span> ' : ''}${pill(
           s.status, SPOOL_STATUS)} ${esc(pfSpoolWhere(s))}</div></span></button>`;
+}
+
+/** There is no unit to put the spool into: the notice leads to creating one, and back to the spool. @param {Spool} s */
+function amsNoneNotice(s) {
+  const none = 'Noch ' + terms('keine Mehrfarb-Einheit') + ' angelegt';
+  if (!isAdmin()) { toast(`${none}. Das macht ein Admin`); return; }
+  actionToast(none, terms('Mehrfarb-Einheit') + ' anlegen', () => amsCreateThenPlace(s));
+}
+/** The dialog „new unit“ right here; after saving the slot choice for the spool opens. @param {Spool} s @returns {Promise<void>} */
+async function amsCreateThenPlace(s) {
+  const [printers, units] = await Promise.all([api('GET', 'printers'), api('GET', 'ams_units')]);
+  prnSetEditAmsUnit({}, printers.filter((p) => p.active), units, () => amsPlaceIn(s));
 }
 
 // From stock: put a spool into an AMS slot (printer → unit → slot). Occupied slot: old spool back to stock or used up.
@@ -1030,8 +1012,7 @@ async function amsPlaceIn(s, opt = {}) {
   }
   units = units.filter((u) => !/extern/i.test(u.type || '') || u.slots > 0);
   if (!units.length && opt.offered) return; // the app asked by itself: without a unit there is nothing to offer, the notice before stays
-  if (!units.length) { toast('Noch ' + terms('keine Mehrfarb-Einheiten') + ' angelegt' +
-    byRole(' (Einstellungen › Drucker & ' + terms('Mehrfarb-Einheiten') + ')', '. Das macht ein Admin')); return; }
+  if (!units.length) { amsNoneNotice(s); return; }
   printers = printersShown(printers);
   const mainId = (printers.find((p) => p.main) || printers[0] || {}).id;
   const groups = printers.length > 1
@@ -1075,7 +1056,7 @@ function amsPlaceSlotButtonHtml(s, u, x) {
   const occupant = x.spool;
   const isThis = occupant && occupant.id === s.id;
   return `<button type="button" class="ams-place${occupant ? ' busy' : ''}${isThis ? ' me' : ''}" data-pu="${u.id}" data-ps="${x.slot}"${isThis ? ' disabled' : ''}>
-      <b>${u.slots > 1 ? `Fach ${x.slot}` : 'Fach'}</b>${occupant ? `<span>${dot(occupant.color, 'sm', occupant.color_hex)} ${esc([occupant.material, occupant.color].filter(
+      <b>${u.slots > 1 ? `Fach ${x.slot}` : 'Fach'}</b>${occupant ? `<span>${spoolDot(occupant, 'sm')} ${esc([occupant.material, occupant.color].filter(
         Boolean).join(' '))}</span>` : '<span class="muted">frei</span>'}</button>`;
 }
 /**
@@ -1085,7 +1066,7 @@ function amsPlaceSlotButtonHtml(s, u, x) {
  * @returns {string} HTML
  */
 function amsPlaceInHtml(s, groups) {
-  return `<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>${s.ams_unit_id
+  return `<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>${s.ams_unit_id
     ? '<br><span class="muted small">steckt schon ' + terms('in einer Mehrfarb-Einheit') + ', die App steckt sie um</span>' : ''}${amsIsBigSpool(s) ? `<br><span class="small
     warn-txt">${fmtNum(s.weight_g / 1000,
       1)}-kg-Rolle, passt nicht in ein Fach. Wähle am besten „Externe Spule“ bzw. „Spule am Drucker“.</span>` : ''}</span></div>

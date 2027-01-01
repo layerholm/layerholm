@@ -153,7 +153,7 @@ test('8/F5-5: Formel „redmean“ mit festen Werten – Server und Browser (/ge
 // source guard: forbidden pattern. No browser file may carry a second colour distance formula; the formula itself is run in the test above
 test('8/F5-5: Farbsuche, Lager-Treffer und Palette im Browser nutzen den empfundenen Abstand, keinen eigenen', async () => {
   const fs = await import('node:fs');
-  for (const file of ['stock-tools.js', 'stock.js', 'colors.js']) {
+  for (const file of ['stock-tools.js', 'stock-filters.js', 'colors.js']) {
     const text = fs.readFileSync(new URL(`../../layerholm/public/${file}`, import.meta.url), 'utf8');
     assert.ok(/d: colorDistancePerceived\((target|ziel), colorRgb\(/.test(text), `${file}: Treffer nach colorDistancePerceived`);
     assert.ok(!/Math\.(hypot|sqrt)\(/.test(text) && !/function colorDistancePerceived/.test(text), `${file}: keine eigene Abstandsformel`);

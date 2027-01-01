@@ -11,7 +11,7 @@ const FORM_CHANGES_NOT_FOUND = 404;
 const FORM_CHANGES_GONE = 'Diesen Eintrag gibt es nicht mehr, jemand hat ihn inzwischen gelöscht. Deine Eingaben stehen noch im Fenster. Schau im Papierkorb nach.';
 /** Names for fields the server knows under another name than the window */
 const FORM_CHANGES_NAMES = { extra: 'Eigene Felder', duration_s: 'Druckzeit', result: 'Ergebnis', lifetime_hours: 'Lebensdauer', closed: 'Abgeschlossen',
-  custom_kinds: 'Eigene Arten',
+  custom_kinds: 'Eigene Arten', other_printers: 'Passt auch in',
   stage: 'Stand des Projekts', hotend_ids: 'Hotends', is_dry: 'Trockenlager', is_default: 'Eingesetzt', show_board: 'Auf der Tafel zeigen', sale: 'Verkauf' };
 
 /** Value of a field as it can be compared and put back: the tick of a checkbox or choice, otherwise the text. @param {any} el @returns {any} */

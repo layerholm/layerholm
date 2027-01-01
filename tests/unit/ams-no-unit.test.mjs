@@ -26,12 +26,12 @@ test('a connected printer without a unit: says so and shows the roll, tappable l
   assert.match(html, /data-lu="3" data-ls="1"[^>]*>Spule am Drucker: PLA Rot · 800 g</);
 });
 
-test('an empty slot is named empty; a printer that is not reachable keeps its note', () => {
+test('an empty slot is named empty; a printer that is not reachable shows what the app has', () => {
   const empty = [{ ...units[0], slot_list: [{ slot: 1, spool: null }] }];
   assert.match(ctx.lvLiveAmsHtml(live, empty, null), />Spule am Drucker: leer</);
   const off = ctx.lvLiveAmsHtml({ ...live, status: 'off' }, units, null);
-  assert.doesNotMatch(off, /data-lu/);
-  assert.match(off, /sobald die App den Drucker erreicht/);
+  assert.match(off, /erreicht den Drucker gerade nicht\. In der App steht:/);
+  assert.match(off, /data-lu="3" data-ls="1"/);
 });
 
 test('beside a unit, the empty "Spule am Drucker" keeps its place in the drawing', () => {

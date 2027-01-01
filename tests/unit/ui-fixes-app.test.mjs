@@ -297,13 +297,6 @@ test('Löschtexte: Konto-Bereich der Pforte, Datenschutz 6a sagen dasselbe', () 
   assert.ok(app(false).includes('bleibt dort') && ds.includes('bleibt in der App'), '6b: App löscht nicht mit');
 });
 
-test('a draft stored under the former key with today\'s field names is taken over', () => {
-  const { f, storage } = draftTools(true);
-  const a = { ...f.empty(), title: 'Vase' };
-  storage.gp_draft = JSON.stringify(a);
-  assert.equal(f.read().request_id, a.request_id);
-});
-
 // ---------- archive download ----------
 // Round 11, G7: archive card with a "Herunterladen" (download) button (link to archive/download?id=<print ID>). Control check: red against the old state.
 

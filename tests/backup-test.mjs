@@ -82,9 +82,10 @@ const throws = (fn, status = 400) => { try { fn(); return false; } catch (e) { r
   ok(T('library/a/b.stl') === path.join('STAGE', 'library', 'a', 'b.stl') && T('timelapse/x.mp4') && T('clips/1.bin') && T('/photos/a.jpg')
     && T('print-graphic.png') === path.join('STAGE', '_files', 'print-graphic.png') && T('layerholm.db') === 'DB',
   'allowed: library, timelapse, clips, own graphics, database');
-  // Packages from older versions carry the German names: they land in the new folders (R32 stage 2)
-  const oldToNew = OLD_TO_NEW_PATHS;
-  ok(Object.entries(oldToNew).every(([old, parts]) => T(old) === path.join('STAGE', ...parts)), 'old names from older packages are mapped to the new folders');
+  // a package with the German names comes from before the beta: refused (lib/core/legacy/pre-beta.js)
+  /** Is the entry refused with the notice? @param {string} name entry @returns {boolean} */
+  const refused = (name) => { let said = ''; try { T(name); } catch (e) { said = e.message; } return /vor dem 26\.12\.2026/.test(said); };
+  ok(Object.keys(OLD_TO_NEW_PATHS).filter((n) => !n.endsWith('.db')).every(refused), 'old names from before the beta are refused with the notice');
 }
 
 // ---------------- Part 4: complete backup in-process – interval, postponed while printing, storage full ----------------
@@ -115,7 +116,7 @@ const throws = (fn, status = 400) => { try { fn(); return false; } catch (e) { r
   fs.mkdirSync(nas, { recursive: true }); // "mounted NAS": the app never creates the target folder itself
   const db = new DatabaseSync(':memory:');
   db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
-  const src = path.join(data, 'source.db'); { const q = new DatabaseSync(src); q.exec("CREATE TABLE spools (id INTEGER); CREATE TABLE settings (key TEXT, value TEXT); CREATE TABLE users (id INTEGER)"); q.close(); }
+  const src = path.join(data, 'source.db'); { const q = new DatabaseSync(src); q.exec("CREATE TABLE spools (id INTEGER); CREATE TABLE settings (key TEXT, value TEXT); CREATE TABLE users (id INTEGER); PRAGMA user_version = 23"); q.close(); }
   fs.mkdirSync(path.join(data, 'library'), { recursive: true }); fs.writeFileSync(path.join(data, 'library', 'part.stl'), 'solid x');
   const getSettings = () => Object.fromEntries(db.prepare('SELECT key, value FROM settings').all().map((r) => [r.key, JSON.parse(r.value)]));
   let printing = true, canWrite = true; const notes = [];

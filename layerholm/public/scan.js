@@ -218,7 +218,8 @@ function scanKnownSortsWithStock() {
  */
 function scanAskSortHtml(code, list) {
   return `<p class="muted small" data-css="margin-top:0">Den Code <b>${esc(code)}</b> kennt die App noch nicht. Wähle die Sorte einmal aus, dann erkennt die App ihn.</p>
-        <input class="search" type="search" id="sc-q" placeholder="Suchen: z. B. sunlu petg schwarz" data-css="width:100%;margin-bottom:8px" autocomplete="off">
+        <input class="search" type="search" id="sc-q" aria-label="Rolle suchen" placeholder="Suchen: z. B. sunlu petg schwarz" data-css="width:100%;margin-bottom:8px"
+        autocomplete="off">
         <div class="card" id="sc-list" data-css="max-height:45vh;overflow:auto">${list.map((s, i) => `<button type="button" class="item pick" data-sc="${i}" data-q="${esc(
           scanSortName(
           s).toLowerCase())}">
@@ -358,7 +359,8 @@ function scanAppJsQrPass(jsQR, img, max, blur) {
   return res && res.data ? res.data : null;
 }
 // page of each kind of link (lib/util/qr-link.js), the value follows
-const SCAN_PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=', G: 'printer?t=live&p=', J: 'slip?id=' };
+const SCAN_PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=',
+  G: 'printer?t=live&at=device&p=', J: 'slip?id=' };
 /**
  * Jumps to the page of a scanned Layerholm link (lid, shelf, spool, variety, print, small part, printer, job slip).
  * @param {string} text text that was read
@@ -380,8 +382,7 @@ const scanTypedLink = (text) => /^(?:https?:)?\//i.test(text) && !!parseQrLink(t
 /** Carton barcode: filter the stock to this variety @param {AppSortRef} s @returns {void} */
 function scanShowSortInStock(s) {
   stockUi.q = scanSortName(s);
-  stockUi.loc = '';
-  stockUi.status = 'present';
+  Object.assign(stockUi, { locs: [], states: [] });
   store.set('stockUi', stockUi);
   if (location.hash === '#stock') renderStock(); else location.hash = '#stock';
   toast(scanSortName(s));

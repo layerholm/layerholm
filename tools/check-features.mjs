@@ -1,5 +1,5 @@
 // Checks the list of features (layerholm/lib/core/features.js): every key only once, and every key that the
-// server or browser asks for (feat...('...') like feat/featOn/featureOn, functionAn('...'), ...FeatOn('...'), isOn(..., '...')) is in the list.
+// server or browser asks for (feat...('...') like feat/featOn/featureOn, featOn('...'), ...FeatOn('...'), isOn(..., '...')) is in the list.
 // Why: unknown keys count as "on", so a typo would silently never switch a feature off.
 // Also: nobody reads the stored choice (ui.features) themselves, otherwise they rebuild the defaults and drift
 // apart as soon as a defaultOn changes. Allowed only in DIRECT_ALLOWED (with a reason).
@@ -10,10 +10,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'layerholm');
 const { FEATURES } = await import(pathToFileURL(path.join(APP, 'lib', 'core', 'features.js')).href);
-// All queries with a fixed key: feat...('x') (feat, featOn, featureOn, featTitle ...), functionAn('x'), ...FeatOn('x')
-// and isOn(settings, 'x') - check run 8, J8-03: functionAn was missed before
+// All queries with a fixed key: feat...('x') (feat, featOn, featureOn, featTitle ...), ...FeatOn('x')
+// and isOn(settings, 'x') - check run 8, J8-03: the queries without the prefix feat were missed before
 // Key in '...', "..." or `...` (check run 9, J9-09: before, only single quotes)
-const QUERY = /\b(?:feat[A-Za-z]*|functionAn|[a-z]+FeatOn|isOn\([^,()]+,)\s*\(?\s*(['"`])([a-z_]+)\1/g;
+const QUERY = /\b(?:feat[A-Za-z]*|[a-z]+FeatOn|isOn\([^,()]+,)\s*\(?\s*(['"`])([a-z_]+)\1/g;
 /**
  * Direct access to the stored choice: ....features, ...['features'] and destructuring like const { features } = s.ui
  * (the check missed the last two until check run 9, J9-09).
@@ -23,8 +23,6 @@ const DIRECT = /\.features\b|\[\s*(['"`])features\1\s*\]|\{[^{}]*\bfeatures\b[^{
 const DIRECT_ALLOWED = {
   'lib/core/features.js': 'isOn selbst',
   'lib/core/settings.js': 'stores the choice (setSettings checks the keys)',
-  'lib/core/feature-names.js': 'table old → new and renaming of the stored choice (request and migration)',
-  'lib/db/values-json.js': 'migration of the keys in the stored choice at start and on the way back (NAMES_VERSION 4)',
   'lib/core/demo.js': 'switches features on for the sample data and restores the choice afterwards',
   'public/feature-switches.js': 'feat() in the browser and the switches under Settings › Features',
 };

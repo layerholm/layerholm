@@ -177,7 +177,7 @@ function chartsPie(spec) {
       <path class="ch-slice" d="${d}" data-css="fill:${CHARTS_COLORS[k % CHARTS_COLORS.length]}"/></g>`;
   }).join('');
   const legend = slices.map((p, k) => `<li><span class="ch-key" data-css="background:${CHARTS_COLORS[k % CHARTS_COLORS.length]}"></span><span class="grow">${esc(p.label)}</span>
-    <b>${esc(spec.format(p.value))}</b> <span class="muted small">${fmtNum((p.value / total) * CHARTS_PERCENT, 0)} %</span></li>`).join('');
+    <b>${esc(spec.format(p.value))}</b> <span class="muted small">${fmtPct(fmtNum((p.value / total) * CHARTS_PERCENT, 0))}</span></li>`).join('');
   return `<div class="ch-pie"><svg viewBox="0 0 180 180" class="ch-svg" role="img" aria-label="${esc(chartsSummary(spec, 'pie'))}">${arcs}</svg><ul
     class="ch-legend">${legend}</ul></div>`;
 }

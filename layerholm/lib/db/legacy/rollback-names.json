@@ -1,7 +1,0 @@
-{
-  "note": "Old names that the way back to the previous version still needs: the switches of the command line, the setting of the encryption and the tables of the guest gateway in the copy that is restored.",
-  "flags": { "--vorige": "--previous", "--pruefen": "--check", "--ja": "--yes", "--aside-loeschen": "--drop-aside" },
-  "encryptionSetting": "sicherung_verschluesselung",
-  "guestTables": [["pforte_gaeste", "user_id"], ["pforte_auskunft_offen", "ext_id"], ["pforte_loesch_wartend", "ext_id"]],
-  "wishRefTable": "pforte_wunsch_ref"
-}

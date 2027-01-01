@@ -1,85 +1,52 @@
 // german-all: allow legacy names (this test uses old names as test data: aliases, old stored words and the way back)
-// R32 stage 2: old German names in the data folder are renamed at start (lib/core/data-names.js), only if the new one is missing.
-// Control check: without the call of dataFoldersMigrate the old name stays and the check "new name there" is red.
+// Old German names in the data folder (lib/core/data-names.js): v2026.12.26 to v2026.12.29 rename them at start, this version only recognises them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { dataFoldersMigrate, dataNameNew, OLD_FOLDERS, OLD_FILES } from '../../layerholm/lib/core/data-names.js';
+import { envFoldersFollow, isOldDataName, OLD_FOLDERS, OLD_FILES } from '../../layerholm/lib/core/data-names.js';
 import { emptyMountHint } from '../../layerholm/lib/backup/docker-data.js';
 import { COMPLETE_FOLDER, PACKAGE_FILES, GATEWAY_FILES } from '../../layerholm/lib/core/package-info.js';
 import { tempDir } from '../../tools/temp-run.mjs';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 /** Log that outputs nothing. @returns {void} */
 function silent() { /* empty */ }
 
-/** Create a data folder with old names and one file each. @returns {string} */
-function oldData() {
-  const d = tempDir('lh-names-');
-  for (const folder of Object.keys(OLD_FOLDERS)) { fs.mkdirSync(path.join(d, folder)); fs.writeFileSync(path.join(d, folder, 'x.txt'), folder); }
-  for (const file of Object.keys(OLD_FILES)) fs.writeFileSync(path.join(d, file), file);
-  return d;
-}
+/** Release v2026.12.29: its way back asks which names the program it goes back to does not know */
+const V29 = 'b8b5549f5';
+const APP = path.resolve(import.meta.dirname, '../../layerholm');
 
-test('alle alten Namen werden umbenannt, Inhalt bleibt, der alte Name ist weg; ein zweiter Lauf ändert nichts', () => {
-  const d = oldData(), lines = [];
-  const r = dataFoldersMigrate(d, { log: lines.push.bind(lines), env: {} });
-  for (const [from, to] of Object.entries({ ...OLD_FOLDERS, ...OLD_FILES })) {
-    assert.equal(r[from], 'moved', from);
-    assert.ok(!fs.existsSync(path.join(d, from)), `${from} ist noch da`);
-    assert.ok(fs.existsSync(path.join(d, to)), `${to} fehlt`);
-  }
-  assert.equal(fs.readFileSync(path.join(d, 'purchase-receipts', 'x.txt'), 'utf8'), 'kaufbelege');
-  assert.equal(fs.readFileSync(path.join(d, 'device-id'), 'utf8'), 'geraet-kennung');
-  assert.equal(lines.length, Object.keys({ ...OLD_FOLDERS, ...OLD_FILES }).length);
-  const again = [];
-  assert.deepEqual(dataFoldersMigrate(d, { log: again.push.bind(again), env: {} }), {});
-  assert.deepEqual(again, [], 'zweiter Lauf: nichts zu tun, nichts im Protokoll');
-});
-
-test('Gegenprobe: ohne Umbenennung steht der neue Name nicht da', () => {
-  const d = oldData();
-  assert.ok(!fs.existsSync(path.join(d, 'library')) && fs.existsSync(path.join(d, 'bibliothek')));
-});
-
-test('beide Ordner da: nichts wird gemischt, der alte bleibt, das Protokoll sagt es laut', () => {
-  const d = tempDir('lh-names-');
-  fs.mkdirSync(path.join(d, 'kaufbelege')); fs.writeFileSync(path.join(d, 'kaufbelege', 'alt.pdf'), 'a');
-  fs.mkdirSync(path.join(d, 'purchase-receipts')); fs.writeFileSync(path.join(d, 'purchase-receipts', 'neu.pdf'), 'n');
-  const lines = [];
-  const r = dataFoldersMigrate(d, { log: lines.push.bind(lines), env: {} });
-  assert.equal(r.kaufbelege, 'both');
-  assert.deepEqual(fs.readdirSync(path.join(d, 'kaufbelege')), ['alt.pdf']);
-  assert.deepEqual(fs.readdirSync(path.join(d, 'purchase-receipts')), ['neu.pdf']);
-  assert.match(lines.join('\n'), /WARNUNG.*kaufbelege.*purchase-receipts.*beide/);
-});
-
-test('ein leerer, vorab angelegter neuer Ordner weicht dem alten (Installer, Docker-Mount); einer mit Inhalt nie', () => {
-  const d = tempDir('lh-names-');
-  fs.mkdirSync(path.join(d, 'bibliothek')); fs.writeFileSync(path.join(d, 'bibliothek', 'm.stl'), 'm');
-  fs.mkdirSync(path.join(d, 'library'));
-  assert.equal(dataFoldersMigrate(d, { log: silent, env: {} }).bibliothek, 'moved');
-  assert.deepEqual(fs.readdirSync(path.join(d, 'library')), ['m.stl']);
-  fs.mkdirSync(path.join(d, 'fotos')); fs.mkdirSync(path.join(d, 'photos')); fs.writeFileSync(path.join(d, 'photos', 'p.jpg'), 'p');
-  assert.equal(dataFoldersMigrate(d, { log: silent, env: {} }).fotos, 'both');
-});
-
-test('Standardpfade in PRINTFILES_DIR und LIBRARY_DIR ziehen mit, eigene Pfade bleiben', () => {
-  const d = oldData(), env = { PRINTFILES_DIR: path.join(d, 'druckdateien'), LIBRARY_DIR: path.join(os.tmpdir(), 'eigene-modelle') };
-  dataFoldersMigrate(d, { log: silent, env });
+test('PRINTFILES_DIR and LIBRARY_DIR with an old name follow once the folder carries the new one; a filled old folder keeps them', () => {
+  const d = tempDir('lh-names-'), own = path.join(os.tmpdir(), 'eigene-modelle');
+  const env = { PRINTFILES_DIR: path.join(d, 'druckdateien'), LIBRARY_DIR: own };
+  envFoldersFollow(d, { log: silent, env });
   assert.equal(env.PRINTFILES_DIR, path.join(d, 'printfiles'));
-  assert.equal(env.LIBRARY_DIR, path.join(os.tmpdir(), 'eigene-modelle'));
+  assert.equal(env.LIBRARY_DIR, own);
+  fs.mkdirSync(path.join(d, 'bibliothek'));
+  const kept = { LIBRARY_DIR: path.join(d, 'bibliothek') };
+  envFoldersFollow(d, { log: silent, env: kept });
+  assert.equal(kept.LIBRARY_DIR, path.join(d, 'bibliothek'), 'never point away from a folder that is still there');
 });
 
-test('dataNameNew bildet alte Namen ab, neue und fremde bleiben; die Paketlisten nennen nur neue Namen', () => {
-  assert.equal(dataNameNew('kaufbelege'), 'purchase-receipts');
-  assert.equal(dataNameNew('druck-grafik.png'), 'print-graphic.png');
-  assert.equal(dataNameNew('purchase-receipts'), 'purchase-receipts');
-  assert.equal(dataNameNew('clips'), 'clips');
-  assert.equal(dataNameNew('toString'), 'toString');
-  const listed = [...COMPLETE_FOLDER, ...PACKAGE_FILES, ...GATEWAY_FILES];
-  for (const n of listed) assert.equal(dataNameNew(n), n, `${n} ist ein alter Name in der Paketliste`);
+test('old folder and file names are recognised, new ones and database copies are not; the package lists name only new ones', () => {
+  for (const name of [...Object.keys(OLD_FOLDERS), ...Object.keys(OLD_FILES).filter((n) => !n.endsWith('.db'))]) assert.ok(isOldDataName(name), name);
+  for (const name of ['purchase-receipts', 'clips', 'toString', 'ha-sicherung.db', ...COMPLETE_FOLDER, ...PACKAGE_FILES, ...GATEWAY_FILES]) {
+    assert.ok(!isOldDataName(name), name);
+  }
+});
+
+test('the way back of v2026.12.29 to this version knows every new name and renames nothing back', async () => {
+  const d = tempDir('lh-v29-');
+  for (const file of ['lib/core/data-names.js', 'lib/core/legacy/data-files.json']) {
+    fs.mkdirSync(path.dirname(path.join(d, file)), { recursive: true });
+    fs.writeFileSync(path.join(d, file), spawnSync('git', ['show', `${V29}:layerholm/${file}`], { cwd: APP, encoding: 'utf8', timeout: 30000 }).stdout);
+  }
+  fs.writeFileSync(path.join(d, 'package.json'), '{"type":"module"}');
+  const { filesUnknownTo } = await import(pathToFileURL(path.join(d, 'lib/core/data-names.js')).href);
+  assert.deepEqual(filesUnknownTo(APP), []);
 });
 
 test('Docker: leerer Mount mit Host-Ordner „data“ → Hinweis auf „daten“; mit Inhalt, anderem Namen oder abgeschaltet → still', () => {

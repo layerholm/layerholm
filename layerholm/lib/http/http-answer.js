@@ -3,12 +3,13 @@
 // static files (static.js) also MIME, acceptsGzip and GZIP_MIN_BYTES.
 // Needs only HttpError; server.js imports send/readBody and passes them on to the factories (deps.send, deps.readBody).
 // Why a separate file: pure functions without state - every module can use them without the server having been created.
-import { onlyView, replacerForView } from '../core/view-visibility.js';
+import { replacerFor, bodyFor } from '../core/view-visibility.js';
 import { writeCause, writeCode } from '../core/write-failure.js';
 import zlib from 'node:zlib';
 import { HttpError, READ_ONLY } from './http-error.js';
 import { errorText } from '../util/util.js';
 import { fieldAliasBody } from './field-aliases.js';
+import { plainError } from '../util/plain-error.js';
 
 /** @typedef {import('../core/types.js').AppRequest} AppRequest Request, extended by the signed-in user and the origin */
 /**
@@ -52,8 +53,8 @@ function sendGzipAsync(res, status, head, body) {
   });
 }
 
-/** Filter for the answer: only `Nur ansehen` has one. @param {any} res @returns {ReturnType<typeof replacerForView>|undefined} */
-const viewReplacer = (res) => (onlyView(res.req?.me) ? replacerForView(res.req.url) : undefined);
+/** Filter for the answer: only an account that may not see names or amounts has one. @param {any} res */
+const viewReplacer = (res) => (res.req?.me ? replacerFor(res.req.me, res.req.url) : undefined);
 
 /**
  * Send a JSON response (gzipped from 2 KB if the browser supports it).
@@ -132,7 +133,8 @@ export async function readBody(req) {
   try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw new HttpError(400, 'Ungültiges JSON'); }
   // null, a number or a text as body gave 500 in many routes, even unauthenticated at auth/login (A9e-07); lists stay allowed
   if (body === null || typeof body !== 'object') throw new HttpError(400, 'Ungültige Anfrage: Objekt erwartet');
-  return fieldAliasBody(req, body); // old API field names -> new ones (field-aliases.tsv), only for a signed-in request with a rule
+  const named = fieldAliasBody(req, body); // old API field names -> new ones (field-aliases.tsv), only for a signed-in request with a rule
+  return bodyFor(req.me, req.url ?? '', named);
 }
 
 /**
@@ -218,7 +220,7 @@ export function sendRequestError(res, e) {
   if (status === 500) console.error(e);
   // For 500 give no internal messages (paths, SQL) to the outside; pass on extra fields such as need_code
   /** @type {Record<string, any>} */
-  const body = { error: status === 500 ? 'Interner Fehler. Einzelheiten stehen im Server-Protokoll' : e.message || 'Fehler' };
+  const body = { error: status === 500 ? 'Interner Fehler. Einzelheiten stehen im Server-Protokoll' : plainError(e.message || 'Fehler') };
   if (e.need_code) body.need_code = true;
   if (e.auth) body.auth = true;
   // duplicate = booked before: the app asks and sends again

@@ -11,21 +11,24 @@ const NEXT_PRINT_REFRESH_MS = 20000;
 
 /**
  * Where the box is and what happens after a start.
- * @typedef {{ printerId?: number|null, tile?: boolean, after?: () => void }} NextPrintOptions printerId = only this printer;
- *   tile = inside a dashboard tile (no card of its own, a note when there is nothing); after = redraw of the page after a start
+ * @typedef {{ printerId?: number|null, tile?: boolean, onQueue?: boolean, after?: () => void }} NextPrintOptions printerId = only this printer;
+ *   tile = inside a dashboard tile (no card of its own, a note when there is nothing); onQueue = on the page of the queue; after = redraw of the page after a start
  */
 
 /**
  * Buttons of a proposal; "view only" gets none.
  * @param {Record<string, any>} entry one printer of GET queue/next
+ * @param {boolean} [onQueue] the box stands on the page of the queue
  * @returns {string} HTML
  */
-function nextPrintButtonsHtml(entry) {
+function nextPrintButtonsHtml(entry, onQueue) {
   if (viewerOnly()) return '';
   const s = entry.suggestion, start = queueCanSend(s.printer, s.file);
+  // on the page of the queue the button would lead nowhere
+  const queue = onQueue ? '' : '<a class="btn sm" href="#queue">Warteschlange</a>';
   const main = start ? `<button type="button" class="btn sm primary" data-np-start="${entry.printer_id}">Starten …</button>`
     : `<button type="button" class="btn sm primary" data-np-open="${entry.printer_id}">${
-      iconHtml('play')} Im Slicer öffnen</button><a class="btn sm" href="#queue">Warteschlange</a>`;
+      iconHtml('play')} Im Slicer öffnen</button>${queue}`;
   const other = s.others ? `<button type="button" class="btn sm" data-np-other="${entry.printer_id}">Anderen vorschlagen</button>` : '';
   return `<div class="btn-row" data-css="margin-top:8px;flex-wrap:wrap">${main}${other}<button type="button" class="btn sm"
     data-np-today="${entry.printer_id}">Heute nicht mehr</button></div>`;
@@ -33,14 +36,15 @@ function nextPrintButtonsHtml(entry) {
 /**
  * The proposal with its reason, or why there is none.
  * @param {Record<string, any>} entry
+ * @param {boolean} [onQueue]
  * @returns {string} HTML
  */
-function nextPrintBodyHtml(entry) {
+function nextPrintBodyHtml(entry, onQueue) {
   const s = entry.suggestion;
   if (!s) return `<div class="small muted">Kein Vorschlag. ${esc(entry.none)}</div>`;
   const warn = s.warnings.map((/** @type {string} */ w) => `<div class="small warn-txt">⚠ ${esc(w)}</div>`).join('');
   return `<b>${esc(s.name)}</b>${s.duration_s ? ` <span class="small muted">${pagesFmtDur(s.duration_s)}</span>` : ''}
-    <div class="small muted">${esc(s.why)}</div>${warn}${nextPrintButtonsHtml(entry)}`;
+    <div class="small muted">${esc(s.why)}</div>${warn}${nextPrintButtonsHtml(entry, onQueue)}`;
 }
 /**
  * All printers of a box; on a page each in a card of its own.
@@ -50,9 +54,9 @@ function nextPrintBodyHtml(entry) {
  */
 function nextPrintHtml(entries, opt) {
   if (opt.tile && !entries.length) return '<div class="small muted">Gerade gibt es nichts vorzuschlagen.</div>';
-  return entries.map((e) => (opt.tile ? `<div data-css="margin-bottom:8px"><div class="small muted">${esc(e.printer)}</div>${nextPrintBodyHtml(e)}</div>`
+  return entries.map((e) => (opt.tile ? `<div data-css="margin-bottom:8px"><div class="small muted">${esc(e.printer)}</div>${nextPrintBodyHtml(e, opt.onQueue)}</div>`
     : `<div class="card card-pad" data-css="margin-bottom:10px"><div class="section-title" data-css="margin-top:0"><span>${iconHtml('next')} Nächster Druck · ${esc(
-      e.printer)}</span></div>${nextPrintBodyHtml(e)}</div>`)).join('');
+      e.printer)}</span></div>${nextPrintBodyHtml(e, opt.onQueue)}</div>`)).join('');
 }
 /**
  * Wire the buttons of a drawn box.

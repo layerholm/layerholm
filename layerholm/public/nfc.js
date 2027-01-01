@@ -257,15 +257,15 @@ const NFC_ASSIGN_MAX_HITS = 60; // more hits only make the list cluttered on the
  * @param {Spool} s
  * @returns {string} HTML
  */
-const nfcAssignItemHtml = (s) => `<button type="button" class="item pick" data-nfa="${s.id}">${dot(s.color, 'sm',
-  s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(pfSpoolWhere(s))}</div></span></button>`;
+const nfcAssignItemHtml = (s) => `<button type="button" class="item pick" data-nfa="${s.id}">${spoolDot(s, 'sm')}
+  <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(pfSpoolWhere(s))}</div></span></button>`;
 /** Assign an unknown chip (e.g. the Bambu chip in the spool) to a spool @param {NfcReadTag} tag @returns {void} */
 function nfcAssignDialog(tag) {
   const cands = state.spools.filter((s) => s.status !== 'empty').sort((a, b) => sortAZ(stockSpoolTitle(a), stockSpoolTitle(b)));
   formOpenModal({
     title: 'Neuer Chip',
     body: `<p class="muted small" data-css="margin-top:0">Chip ${esc(tag.uid || '?')} kennt die App noch nicht. Wähle die zugehörige Rolle.</p>
-      <input type="search" id="nfa-q" placeholder="Suchen …" data-css="margin-bottom:8px"><div class="card pick-list" id="nfa-list"></div>`,
+      <input type="search" id="nfa-q" aria-label="Rolle suchen" placeholder="Suchen …" data-css="margin-bottom:8px"><div class="card pick-list" id="nfa-list"></div>`,
     submitLabel: 'Schließen', cancelLabel: 'Abbrechen', onSubmit() {},
   });
   /** Redraw the hit list for the search text and wire the assign buttons. @returns {void} */

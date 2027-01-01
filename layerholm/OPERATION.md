@@ -6,7 +6,7 @@ Die Erweiterungen von Home Assistant heißen seit Version 2026.2 Apps (früher A
 
 ## Was Layerholm braucht und was install.sh einrichtet
 
-Das gilt für Linux und Proxmox. Layerholm läuft dort in einem eigenen Debian-Container (LXC, so heißen die Container von Proxmox; Debian ist eine Linux-Variante). Es braucht etwa 150 bis 300 MB RAM (Arbeitsspeicher).
+Das gilt für Linux und Proxmox. Layerholm läuft dort in einem eigenen Debian-Container (LXC, so heißen die Container von Proxmox; Debian ist eine Linux-Variante). Es braucht etwa 150 bis 350 MB RAM (Arbeitsspeicher).
 
 `install.sh` richtet alles Nötige selbst ein:
 
@@ -21,7 +21,7 @@ Den Webserver Caddy (ein Programm, das Seiten ausliefert) richtet es nur mit `WI
 
 Die Virensignaturen (die Liste bekannter Schädlinge) lädt ClamAV erst, wenn der Gast-Zugang an ist. Ohne Gast-Zugang lädst du sie mit `systemctl enable --now clamav-freshclam`.
 
-**Arbeitsspeicher:** Die App allein braucht 150 bis 300 MB. Mit ClamAV rechne ruhig mit rund 1 GB, beim Nachladen der Signaturen kurz mit bis zu 2 GB. Richtest du den Gast-Zugang mit `WITH_CLAMD=1` ein und hat der Rechner weniger als rund 3,5 GB, lädt ClamAV neue Signaturen nacheinander (`ConcurrentDatabaseReload no`). Dann braucht er weniger Speicher.
+**Arbeitsspeicher:** Die App allein braucht 150 bis 350 MB, bei 40 Druckern waren es im Test rund 310 MB. Mit ClamAV rechne ruhig mit rund 1 GB, beim Nachladen der Signaturen kurz mit bis zu 2 GB. Richtest du den Gast-Zugang mit `WITH_CLAMD=1` ein und hat der Rechner weniger als rund 3,5 GB, lädt ClamAV neue Signaturen nacheinander (`ConcurrentDatabaseReload no`). Dann braucht er weniger Speicher.
 
 Der Container, den `proxmox-install.sh` anlegt, hat 2048 MB. Für die App reicht das, für ClamAV nur knapp. Gib ihm dann mehr Speicher oder lass ClamAV weg (`NO_CLAMAV=1`).
 
@@ -217,6 +217,8 @@ schaltest du die Freigabe von vornherein ab, mit `SMB_FORCE=1` erzwingst du sie.
 - **Proxmox-Backup:** *Rechenzentrum → Backup → Hinzufügen*, den Container auswählen, z. B. täglich. Damit ist alles gesichert. Die Daten liegen im Container unter `/var/lib/layerholm/` (Datenbank, `backups/`, `printfiles/`).
 
 - **Festplatte vergrößern (Proxmox):** vorher prüfen, ob `local-lvm` genug frei hat, Backup machen. Container › *Ressourcen* › *Root-Disk* › *Volume-Aktion › Größe ändern* › Größenzuwachs z. B. `4` (GiB, wird dazugerechnet). Oder auf dem Host: `pct resize <CT-ID> rootfs +4G`. Geht im laufenden Betrieb, das Dateisystem wächst mit; prüfen im Container mit `df -h /`. Verkleinern geht nicht.
+- **Größe und Dauer:** Nach einem Jahr mit 40 Druckern ist die Datenbank rund 125 MB groß. Ein Nachtpaket ist nicht komprimiert und etwa so groß wie die Datenbank. Beim Zurückspielen kann die App einige Sekunden lang nicht antworten.
+- **Abgebrochenes Zurückspielen:** Scheitert es, legt die App die ersetzten Dateien zurück. Ging dabei der Rechner aus, liegen die Dateien von vorher in `backups/replaced-files-…`. Kopiere zurück, was dir fehlt, oder spiele die Sicherung noch einmal ein, und lösche den Ordner danach.
 
 ### Verschlüsselung ohne Oberfläche ausschalten
 
@@ -278,8 +280,6 @@ bash /var/lib/layerholm-update/package/layerholm/install.sh --rollback
 
 **Entfernen:** `bash layerholm/install.sh --remove-update-helper`. `--remove` entfernt den Helfer mit.
 
-**Testest du gerade das Verkaufen?** Beende den Testmodus vor einem Rückweg (Handbuch, Kapitel 16). Ältere Versionen zeigen Testrechnungen sonst wie echte. Der Rückweg unter Linux, Proxmox und Windows löscht die Testdaten selbst, unter Docker und Home Assistant passiert das nicht.
-
 ### Updates auf Klick einspielen (Windows, ab Werk aus)
 
 **Geprüft** in einer virtuellen Maschine mit Windows 11 mit einem nachgestellten Release, noch nicht mit einem echten Release von GitHub.
@@ -327,11 +327,7 @@ Das tauscht die beiden Fassungen, startet den Dienst und meldet, ob er läuft. N
 
 Hat der Gast-Zugang seine Datenbank inzwischen auf ein neueres Schema gehoben, setzt der Rückweg sie vor dem Tausch auf das Schema des vorigen Gast-Zugangs zurück (mit dem Programm der neuen Fassung, `server.js --names-back-for`); Gäste und Wünsche bleiben. Scheitert das, bleibt die neue Fassung installiert und die Meldung nennt den Grund.
 
-Kennt die vorige Fassung die englischen Tabellennamen, aber noch nicht die englischen Werte (Stand vom 15.12.2026 bis zur Umstellung der Werte), setzt der Rückweg auch die gespeicherten Werte zurück (Rolle `workshop` wird `werkstatt`, Spulenstatus `opened` wird `angebrochen` und so weiter).
-
-Das geschieht in einer Transaktion ohne Rückfrage und ohne Verlust; vorher liegt der Stand als `vorher-rueckweg-<Datum>.db` im Ordner `backups`. Ein späteres Update stellt die Werte wieder um.
-
-**Die Datenbank** bleibt bei Fassungen nach dem 15.12.2026 wie sie ist. Neue Fassungen ergänzen sie nur (neue Tabellen und Felder), eine ältere Fassung startet damit in der Regel weiter. Rückwege auf Fassungen von vor dem 15.12.2026 stehen in [LEGACY-NAMES.md](LEGACY-NAMES.md).
+**Die Datenbank** bleibt, wie sie ist. Neue Fassungen ergänzen sie nur (neue Tabellen und Felder), und jede Fassung seit v2026.12.26 startet damit.
 
 Die Fassung kommt aus dem Release-Paket. Installierst du aus einem Klon (mit Git) oder aus dem ZIP der Quelltexte, bildet Layerholm sie aus Git oder aus dem Inhalt der Programmdateien, zum Beispiel `2026-12-24 (Quelltext 1a2b3c4d)`. Jeder geänderte Stand bekommt eine neue Fassung. Eine Meldung zu einer neuen Version kommt dort erst, wenn das Release von einem späteren Tag ist.
 
@@ -369,7 +365,7 @@ Dort prüfst du nach dem Start mit `docker-compose ps`, ob der Container „heal
 
 Den Datenordner selbst nie ersetzen oder löschen. Auf Synology und anderen NAS geht dasselbe über den Container Manager: das Abbild `layerholm:vorige` bleibt dort in der Abbildliste liegen; die Befehle führst du in einem SSH-Fenster aus.
 
-**Auf Debian 12 mit Docker geprüft** (Release-Paket, Update und Rückweg auf einen Stand vor dem 15.12.2026, auch mit Verschlüsselung). Auf Synology und anderen NAS ist der Weg nicht geprüft, ebenso wenig auf ARM.
+**Auf Debian 12 mit Docker geprüft** (Release-Paket, Update und Rückweg, auch mit Verschlüsselung). Auf Synology und anderen NAS ist der Weg nicht geprüft, ebenso wenig auf ARM.
 
 ### Home Assistant
 
@@ -787,7 +783,7 @@ Aufbau und Variablen: [docs/architecture.md §5.11](https://github.com/layerholm
 
   Ohne Code geben das erste Konto, *Daten einspielen*, die Sicherungen vom NAS und von diesem Gerät sowie die Home-Assistant-Kopie die Antwort 403. Acht falsche Codes sperren die Eingabe auf diesem Gerät für zehn Minuten. Der Code bleibt über Neustarts gleich und verschwindet mit dem ersten Konto.
 
-  Wo du ihn findest: Linux und Proxmox am Ende von `install.sh` oder mit `cat /var/lib/layerholm/setup-code.txt`; Windows auf der letzten Seite des Setups oder in `setup-code.txt` im Datenordner; Docker mit `docker logs <Container>`; Home Assistant im Reiter *Protokoll*.
+  Wo du ihn findest: Linux und Proxmox am Ende von `install.sh` oder mit `cat /var/lib/layerholm/setup-code.txt`; Windows auf der letzten Seite des Setups, im Startmenü bei **Layerholm Einrichtungscode** oder in `setup-code.txt` im Datenordner; Docker mit `docker logs <Container>`; Home Assistant im Reiter *Protokoll*.
 
   Abschalten für automatische Einrichtung und Tests: `LAYERHOLM_SETUP_CODE=0` (in `/etc/default/layerholm`, in der Umgebung des Containers oder unter Windows als Systemvariable). Nach `--reset-password` zeigt der Befehl unter Linux und Docker den neuen Code an. Unter Windows legt Layerholm ihn beim nächsten Start an.
 
@@ -802,5 +798,5 @@ Aufbau und Variablen: [docs/architecture.md §5.11](https://github.com/layerholm
 
 ## Lizenz, Name, Veröffentlichung
 
-- **Lizenz:** MIT (Datei `LICENSE`, im Repo-Wurzelordner und gleichlautend in `layerholm/LICENSE`; beide gleich halten). Nutzen, ändern und weitergeben ist für alle erlaubt, auch gewerblich; der Lizenzhinweis muss erhalten bleiben. Ohne Gewähr. In der App unten in Einstellungen und Hilfe verlinkt (`/license`, `/third-party`).
+- **Lizenz:** AGPL-3.0-only mit Zusatzbedingungen nach § 7, bis v2026.12.29 MIT. Dateien `LICENSE` und `NOTICE`, im Repo-Wurzelordner, gleichlautend in `layerholm/` und als Kopie in `layerholm/gateway/public/` (der Gast-Zugang darf nur seinen Ordner lesen); alle gleich halten. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten. Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Ohne Gewähr. In der App unten in Einstellungen und Hilfe verlinkt (`/license`, `/notice`, `/third-party`), dazu „Quellcode“. Wer eine geänderte Fassung anbietet, trägt seine Quellcode-Adresse in `layerholm/public/source-link.js` und `layerholm/gateway/public/guest-head.js` ein.
 - **Fremde Inhalte und Marken:** `THIRD-PARTY.md` (jsQR, im Windows-Paket Node.js und WinSW, SpoolmanDB, TigerTag-Datenbank, Bambu-Meldungstexte, Shopseiten, genutzte Dienste, Markenhinweis) und [docs/legal/LICENSES.md](https://github.com/layerholm/layerholm/blob/main/docs/legal/LICENSES.md) (vollständiges Inventar).

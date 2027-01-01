@@ -13,6 +13,7 @@ import { encryptPower, KeyUnusableError } from '../auth/encryption.js';
 import { encryptionKeyForWriting } from '../auth/backup-setting.js';
 import { databasePath } from '../db/database-name.js';
 import { DUAL_COPIES } from '../core/data-names.js';
+import { BETA_SCHEMA } from '../core/legacy/pre-beta.js';
 
 /** Permissions of the copy: app user only. The gateway must not read it (bt11-1): the copy contains the whole app database. */
 const COPY_MODE = 0o600;
@@ -20,12 +21,8 @@ const COPY_MODE = 0o600;
 const ONLY_OWNER_UMASK = 0o077;
 /** Name of the copy in the data folder */
 export const HA_COPY = 'ha-backup.db';
-/**
- * Old name of the copy. backup_pre writes it next to HA_COPY so that an older add-on version, which only looks for the old name
- * after a restore, does not start empty. TEMPORARY: it may go one version after the beta (the beta users all run a version that knows
- * HA_COPY). Then remove this constant, the second write in copyWrite and "dualCopies" in lib/core/legacy/data-files.json.
- */
-export const HA_COPY_OLD = Object.keys(DUAL_COPIES).find((from) => DUAL_COPIES[from] === HA_COPY) ?? 'ha-backup.db';
+/** Second copy that v2026.12.29 and older wrote next to HA_COPY. Nothing updates it any more: a whole old database, deleted persons included */
+const HA_COPY_LEFT = String(Object.keys(DUAL_COPIES).find((from) => DUAL_COPIES[from] === HA_COPY));
 /**
  * Name under which the start sets aside an encrypted copy when the database is missing: the app needs the password and cannot restore it
  * on its own (the owner does that on the setup page, POST migration/ha-copy). Under the name of the copy, the next
@@ -67,27 +64,37 @@ async function copyWrite(dataDir) {
     key = backupKey(db); // before the copy: if encryption is on and the key unusable, this throws, and no file is created
     db.prepare('VACUUM INTO ?').run(tmp);
   } finally { db.close(); }
+  const complete = readable(tmp);
   if (key) await encrypt(tmp, key);
   const done = key ? `${tmp}.enc` : tmp;
   fs.chmodSync(done, COPY_MODE);
   fs.renameSync(done, target);
-  copyOld(dataDir, target);
+  if (complete) leftoverRemove(dataDir);
   return target;
 }
 
 /**
- * Second copy under the old name (see HA_COPY_OLD): first .tmp, then rename, so a reader never sees half a file. The content is the same,
- * so it is encrypted exactly when the first copy is.
+ * Can the new copy be read as a database of this app (checked before it is encrypted)?
+ * @param {string} file plaintext copy
+ * @returns {boolean}
+ */
+function readable(file) {
+  let copy;
+  try {
+    copy = new DatabaseSync(file, { readOnly: true });
+    return copy.prepare('PRAGMA quick_check').get()?.quick_check === 'ok' && Number(copy.prepare('PRAGMA user_version').get()?.user_version) >= BETA_SCHEMA;
+  } catch { return false; /* damaged: the old copy stays */ } finally { copy?.close(); }
+}
+
+/**
+ * Remove the second copy under the old name, now that HA_COPY is new. A failure does not stop the HA backup.
  * @param {string} dataDir
- * @param {string} target path of the copy under the new name
  * @returns {void}
  */
-function copyOld(dataDir, target) {
-  const old = path.join(dataDir, HA_COPY_OLD), tmp = `${old}.tmp`;
-  fs.rmSync(tmp, { force: true });
-  fs.copyFileSync(target, tmp, fs.constants.COPYFILE_EXCL);
-  fs.chmodSync(tmp, COPY_MODE);
-  fs.renameSync(tmp, old);
+function leftoverRemove(dataDir) {
+  try { fs.rmSync(path.join(dataDir, HA_COPY_LEFT), { force: true }); } catch (e) {
+    console.error(`HA-Sicherung: Die alte Kopie ${HA_COPY_LEFT} ließ sich nicht entfernen –`, /** @type {Error} */ (e).message);
+  }
 }
 
 /**

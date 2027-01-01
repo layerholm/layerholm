@@ -40,6 +40,7 @@ const PROJECTS = table({
   quote_basis: [CALC, CALC, OWN, OWN], quote_channel: [CALC, CALC, OWN, OWN], quote_packaging: [CALC, CALC, OWN, OWN],
   invoice_date: ['on the receipt, listed under receipts', RECEIPT, RECEIPT, RECEIPT], invoice_data: ['on the receipt, listed under receipts', RECEIPT, RECEIPT, RECEIPT],
   paid_at: ['payments are listed with their receipts', RECEIPT, RECEIPT, RECEIPT],
+  paid_channel: ['fee rates of the sales channel, kept at payment', CALC, OWN, OWN],
 });
 /** overhead_contributions: [access request customer, anonymizing and deleting] */
 const CONTRIBUTIONS = table({
@@ -49,7 +50,7 @@ const CONTRIBUTIONS = table({
 /** users with role guest: [access request] (deleting the guest removes the row) */
 const USERS = table({
   id: [KEY], name: [SHOWN], created_at: [SHOWN], last_login: [SHOWN], blocked_at: [SHOWN], extended_at: [SHOWN], permanent: [SHOWN], role: ['says guest, in the title'],
-  pass: [SECRET], totp_secret: [SECRET], totp_pending: [SECRET], totp_last: [SECRET], recovery: [SECRET], password_strong: [STATE],
+  pass: [SECRET], totp_secret: [SECRET], totp_pending: [SECRET], totp_last: [SECRET], recovery: [SECRET], password_strong: [STATE], rights: [STATE],
 });
 /** gateway_guests: [access request] */
 const GATEWAY_GUESTS = table({

@@ -84,7 +84,7 @@ test('Lagerliste: der Knopf rechts öffnet die Rollenkarte (data-act="card", ⋯
     stockRemainingInfo: empty, esc: String, iconCaption: (/** @type {string} */ i) => i,
     ICON: { scale: '', edit: 'STIFT', more: 'PUNKTE' }, stockPlaceName: empty,
   });
-  vm.runInContext(cut(ACTIONS, 'function spoolRowHtml('), ctx);
+  vm.runInContext([cut(ACTIONS, 'function spoolRowInfoHtml('), cut(ACTIONS, 'function spoolRowHtml(')].join('\n'), ctx);
   const html = ctx.spoolRowHtml({ id: 7, status: 'new', price: 1 });
   assert.doesNotMatch(html, /data-act="edit"/);
   assert.match(html, /<button[^>]*data-act="card"[^>]*data-id="7"[^>]*aria-label="Rollenkarte[^"]*"[^>]*>PUNKTE</);
@@ -125,9 +125,10 @@ test('Rollenkarte hat einen Platz für die Kachel und füllt ihn aus dem Verbrau
     ICON: { scale: '', edit: '' }, state: { spools: [], amsUnits: [] },
     $: () => null, $$: () => [],
     /** Stand-in of the page: formOpenModal. */
-    formOpenModal: (/** @type {any} */ o) => { body = o.body; }, feat: () => false, terms: String, esc: String, stockRemainingInfo: empty, dot: empty, spoolPill: empty,
-    locPath: String, fmtDate: String, fmtDateTime: (/** @type {string} */ i) => `ZEIT(${i})`, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
-    stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false,
+    formOpenModal: (/** @type {any} */ o) => { body = o.body; }, feat: () => false, terms: String, esc: String, stockRemainingInfo: empty, dot: empty, spoolDot: empty,
+    spoolPill: empty, locPath: String,
+    pfSpoolLent: () => '', fmtDate: String, fmtDateTime: (/** @type {string} */ i) => `ZEIT(${i})`, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
+    stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false, spoolHexGuessed: () => false,
     stockPlaceName: empty, location: { hash: '' }, formModal: {}, waitShort: (/** @type {Promise<any>[]} */ a) => Promise.allSettled(a),
     sphotoAsk: async () => '',
     /** Stand-in of the page: api. */
@@ -310,8 +311,7 @@ test('Rollenkarte: ohne Deckel „Deckel zuordnen“, mit Deckel „Deckel abneh
 
 /** Open the spool card and click the button with this data-card. @param {any} spool @param {string} act @returns {Promise<any[]>} */
 async function cardClick(spool, act) {
-  const log = /** @type {any[]} */ ([]), buttons = /** @type {any[]} */ ([]);
-  let body = '';
+  const log = /** @type {any[]} */ ([]), buttons = /** @type {any[]} */ ([]); let body = '';
   /** Fake building block without output. @returns {string} */
   const empty = () => '';
   /** Buttons as the card's HTML delivers them. @returns {any[]} */
@@ -322,11 +322,12 @@ async function cardClick(spool, act) {
   });
   const ctx = loadScripts(['spool-card.js'], { viewerOnly: () => false, stockPlaceName: () => '', // may write
     SPOOL_NEXT_ACTION: { new: ['opened', 'Anbrechen'] }, SPOOL_STATUS: {}, iconCaption: (/** @type {string} */ i) => i,
-    ICON: { scale: '', edit: '' }, state: { spools: [], amsUnits: [] }, $: () => null, lockedClick: (/** @type {Function} */ action) => action,
+    ICON: { scale: '', edit: '' }, state: { spools: [], amsUnits: [] }, $: () => null, lockedClick: (/** @type {Function} */ action) => action, spoolDot: () => '',
     /** Stand-in of the page: formOpenModal. */
     $$: rendered, formOpenModal: (/** @type {any} */ o) => { body = o.body; }, formModal: { close: () => log.push(['close']) }, feat: () => false, terms: String,
-    esc: String, stockRemainingInfo: empty, dot: empty, spoolPill: empty, locPath: String, fmtDate: String, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
-    stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false,
+    esc: String, stockRemainingInfo: empty, dot: empty, spoolPill: empty, locPath: String, pfSpoolLent: () => '',
+    fmtDate: String, fmtNum: String, fmtEur: String, cssCol: String, xfPairs: () => [],
+    stockSortInfo: () => null, stockIsAirtight: () => false, stockCanAirtight: () => false, isSampleSize: () => false, spoolReelPossible: () => false, spoolHexGuessed: () => false,
     location: { hash: '' }, waitShort: (/** @type {Promise<any>[]} */ a) => Promise.allSettled(a), sphotoAsk: async () => '', api: async () => ({ rows: [] }),
     spoolOfferCap: (/** @type {any} */ s) => log.push(['offer', s.id]), spoolUncap: (/** @type {any} */ s) => log.push(['uncap', s.id]),
   });
@@ -378,7 +379,8 @@ function remainderPage(yes) {
     formSendRecord: async (_table, rec, form) => { sent.push(form); return rec; }, typedNumber: () => 0 });
   const remaining = source('remaining-weight.js');
   const line = remaining.slice(remaining.indexOf('const remainingFits ='), remaining.indexOf(';', remaining.indexOf('confirm(`Auf die Rolle')) + 1);
-  vm.runInContext([line.replace('const ', 'var '), cut(remaining, 'function remainingFitsForm'), cut(remaining, 'async function remainingGramsFromForm'),
+  vm.runInContext([line.replace('const ', 'var '), cut(remaining, 'function remainingFitsForm'), 
+    cut(remaining, 'async function remainingGramsFromForm'),
     cut(FORMS, 'async function formSaveEditRecord')].join('\n'), box);
   return { asked, sent, box };
 }

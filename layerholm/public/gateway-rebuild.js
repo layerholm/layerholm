@@ -62,7 +62,7 @@ const REBUILD_KINDS = { admin: 'Admin', admin_account: 'Admin (Konto)', self: 'G
 function rebuildCounterText(z) {
   if (!z) return 'nicht beteiligt';
   const t = Object.entries(z).filter(([, n]) => Number(n) > 0).map(([k, n]) => {
-    const [invitation, more] = REBUILD_COUNTER[/** @type {keyof typeof REBUILD_COUNTER} */ (legacyValue('rebuildCounter', k))] || [k.replaceAll('_', ' '), k.replaceAll('_', ' ')];
+    const [invitation, more] = REBUILD_COUNTER[/** @type {keyof typeof REBUILD_COUNTER} */ (k)] || [k.replaceAll('_', ' '), k.replaceAll('_', ' ')];
     return `${n} ${Number(n) === 1 ? invitation : more}`;
   });
   return t.length ? t.join(' · ') : 'nichts vorhanden';

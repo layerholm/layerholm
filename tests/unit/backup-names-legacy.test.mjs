@@ -1,13 +1,14 @@
 // german-all: allow legacy names (this test uses old names as test data: aliases, old stored words and the way back)
 // R32 stage 2: new backups carry English names (layerholm-media-…, layerholm-complete-…, layerholm-migration-…,
 // identification file layerholm-migration.json). Packages with the old names ('layerholm-medien-…', '-komplett-…', '-umzug-…', 'layerholm-umzug.json',
-// old folders and files inside) stay readable and restorable. The full run with real old packages: tests/state-old-restore-legacy-test.mjs
-// and tests/old-names-legacy-test.mjs. Negative check: without the old alternatives in the patterns the "old" checks here would be red.
+// old folders and files inside) stay readable and restorable.
+// Negative check: without the old alternatives in the patterns the "old" checks here would be red.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MEDIA_RE, COMPLETE_RE, NIGHT_RE, createPackageReader, writePackage, tarHeader, tarPad } from '../../layerholm/lib/core/package-info.js';
+import { PRE_BETA_TEXT } from '../../layerholm/lib/core/legacy/pre-beta.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 import { HttpError } from './http-fakes.mjs';
 
@@ -45,19 +46,18 @@ test('Identification file: layerholm-migration.json and the earlier layerholm-um
   assert.equal(await reader.readInfo(other), null, 'foreign file: no identification');
 });
 
-test('tarTarget: old folder and file names and the prefix directory of old packages are mapped to the new ones, new ones stay', () => {
+test('tarTarget: a package with old names from before the beta is refused with the notice, new names are placed', () => {
   const reader = createPackageReader({ HttpError: /** @type {any} */ (HttpError) });
   /** Target of an entry in the staging folder. @param {string} name Name in the package @returns {string|null} */
   function target(name) { return reader.tarTarget(name, '0', 'DB', 'S', false); }
   /** Check the target. @param {string} a Name in the package @param {string[]|null} b expected target under S @returns {void} */
   function same(a, b) { assert.equal(target(a), b === null ? null : path.join('S', ...b)); }
-  same('layerholm-umzug-2026-12-14/kaufbelege/k.pdf', ['purchase-receipts', 'k.pdf']);
   same('layerholm-migration-2026-12-15/purchase-receipts/k.pdf', ['purchase-receipts', 'k.pdf']);
-  same('fotos/f1.jpg', ['photos', 'f1.jpg']);
   same('photos/f1.jpg', ['photos', 'f1.jpg']);
-  same('pforte-kapseln.json', ['_files', 'gateway-capsules.json']);
   same('gateway-capsules.json', ['_files', 'gateway-capsules.json']);
-  same('pforte/x.json', null);
+  for (const old of ['kaufbelege/k.pdf', 'fotos/f1.jpg', 'pforte-kapseln.json', 'layerholm-umzug.json']) {
+    assert.throws(() => target(old), (e) => e.message === PRE_BETA_TEXT, old);
+  }
 });
 
 test('writePackage writes the new identification file first', async () => {

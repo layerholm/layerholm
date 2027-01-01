@@ -1,10 +1,9 @@
 // Calibration values (K value/pressure advance, flow, temperatures, speed) per variety or per single spool and nozzle.
 // Values for the whole variety without a specific nozzle also end up in the profile of the variety (table sorts), where
 // the same data lives; they should not be maintained twice.
-import { readNumber, readText, nowIso, strictNumber } from '../core/input-values.js';
+import { readNumber, readText, nowIso, strictChoice, strictNumber } from '../core/input-values.js';
 import { varietyKey, varietyLabel, varietyWhere } from '../inventory/varieties.js';
 import { mustExist, mustChange } from '../http/http-error.js';
-import { acceptValue } from '../core/legacy-values.js';
 
 /** allowed range per calibration value [smallest, largest] */
 /** Calibration values: [smallest, largest, name] @type {Record<string, [number, number, string]>} */
@@ -100,7 +99,7 @@ export function createCalibration({ db, HttpError, send, readBody, getRow, liveK
    * @returns {object} all values of the spool (like calibFor)
    */
   function calibSave(body) {
-    const kind = acceptValue('calib.kind', body.kind) === 'spool' ? 'spool' : 'variety';
+    const kind = strictChoice(body.kind, ['spool', 'variety'], 'Gilt für') === 'spool' ? 'spool' : 'variety';
     const spool = getRow('spools', readNumber(body.spool_id, 1));
     if (!spool) throw new HttpError(400, 'Rolle fehlt');
     const nozzle = readText(body.nozzle, 20);

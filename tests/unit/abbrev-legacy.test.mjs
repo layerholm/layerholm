@@ -1,15 +1,11 @@
-// german-all: allow legacy names (old browser storage keys and jump field ids of earlier releases)
-// Choices and jump links that earlier releases stored under abbreviated German names still work under the English names.
+// german-all: allow legacy names (jump field ids of earlier releases)
+// Jump links that earlier releases stored under abbreviated German names still work under the English names.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
 const SOURCE = fs.readFileSync(new URL('../../layerholm/public/legacy/old-names.js', import.meta.url), 'utf8');
-/** Old storage key -> key the pages read today. */
-const KEYS = { reStatus: 'invoiceStatus', reYear: 'invoiceYear', etFormat: 'labelFormat', etLayout: 'labelLayout', dpPrinter: 'printStatsPrinter',
-  dpGal: 'printStatsGal', dpPersYear: 'printStatsPersYear' };
-
 /** The script of the old names, run with a browser storage holding the given entries. @param {Record<string, string>} entries */
 function loaded(entries) {
   const data = new Map(Object.entries(entries));
@@ -18,15 +14,6 @@ function loaded(entries) {
   vm.runInContext(SOURCE, ctx);
   return { data, ctx };
 }
-
-// source guard: wiring of the names: the script above is run; here each new key must be one a page actually reads
-test('choices stored under abbreviated keys move to the English keys and are read there', () => {
-  const { data } = loaded(Object.fromEntries(Object.keys(KEYS).map((k) => [k, `value of ${k}`])));
-  assert.deepEqual(Object.fromEntries(data), Object.fromEntries(Object.entries(KEYS).map(([old, key]) => [key, `value of ${old}`])));
-  const pages = fs.readdirSync(new URL('../../layerholm/public/', import.meta.url)).filter((f) => f.endsWith('.js'))
-    .map((f) => fs.readFileSync(new URL(`../../layerholm/public/${f}`, import.meta.url), 'utf8')).join('\n');
-  for (const key of Object.values(KEYS)) assert.ok(pages.includes(`store.get('${key}'`), `${key} is read`);
-});
 
 // source guard: wiring of the names: the script above is run; here the renamed jump field must exist on the settings page
 test('stored jump links to the backup fields reach the renamed fields', () => {

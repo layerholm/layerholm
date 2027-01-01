@@ -7,6 +7,7 @@ import { consumedSql } from './spool-facts.js';
 import { dryBase, airtightDays } from './airtight.js';
 import { errorText, hourInTimeZone, TZ, plural } from '../util/util.js';
 import { MINUTE_MS, DAY_MS } from '../bot/assist-shared.js';
+import { sampleIds } from '../db/sample-marks.js';
 // Weeks until drying again per material: one version for server and browser (/gen/rules.js)
 import { matWeeks } from './drying-rules.js';
 import { shownPlace } from '../db/slot-place.js';
@@ -104,6 +105,9 @@ export function createDryingAdvice(deps, shared) {
     return !(features.airtight && spool.airtight_since);
   }
 
+  /** A lent roll is not at home: nobody can dry or use it up. @param {Record<string, any>} spool @returns {boolean} */
+  const atHome = (spool) => !(featOn('lent') && spool.lent_to);
+
   /**
    * Open spools that should be dried – the longest open first.
    * @param {Record<string, any>} settings settings
@@ -117,7 +121,7 @@ export function createDryingAdvice(deps, shared) {
     const rows = db.prepare(`SELECT * FROM spools WHERE ams_unit_id IS NULL AND (status = 'opened'
       OR (status = 'new' AND COALESCE(sealed, 0) = 0 AND unpacked_at IS NOT NULL))`).all();
     const out = [];
-    for (const spool of rows.filter((s) => isDryingCandidate(s, hygroscopic, dryLocations, features))) {
+    for (const spool of rows.filter((s) => atHome(s) && isDryingCandidate(s, hygroscopic, dryLocations, features))) {
       const weeks = matWeeks(String(spool.material || '').toLowerCase(), fallbackWeeks);
       const days = daysOpen(spool, dryBase(spool), localDay(), features.airtight);
       if (days === null || days > weeks * DAYS_PER_WEEK) out.push({ id: spool.id, label: spoolLabel(spool), location: spool.location, days, weeks });
@@ -171,10 +175,10 @@ export function createDryingAdvice(deps, shared) {
     const rows = db.prepare(`SELECT s.*, (SELECT MAX(date) FROM usage_log u WHERE u.spool_id = s.id AND ${consumedSql(db, 'u.')}) AS last_use
       FROM spools s WHERE s.status = 'opened' AND COALESCE(s.is_sample, 0) = 0`).all();
     const today = localDay();
-    const spools = rows.map((s) => {
+    const spools = rows.filter(atHome).map((s) => {
       const idle = daysOpen(s, s.last_use || s.opened_at, today, false); // calendar days, whatever the time of day
       const where = shownPlace(db, s) || 'ohne Lagerort';
-      return { id: s.id, label: spoolLabel(s), rest: effRemaining(s), where, idle, last_use: s.last_use, color: s.color, color_hex: s.color_hex };
+      return { id: s.id, label: spoolLabel(s), rest: effRemaining(s), where, idle, last_use: s.last_use, color: s.color, color_hex: s.color_hex, more_colors: s.more_colors };
     }).filter((s) => s.idle !== null && s.idle > days).sort((a, b) => b.idle - a.idle);
     return { days, spools };
   }
@@ -185,7 +189,8 @@ export function createDryingAdvice(deps, shared) {
    * @returns {void}
    */
   function notifyShelfWarmers(week) {
-    const warmers = shelfWarmers();
+    const warmers = shelfWarmers(), samples = sampleIds(db, 'spools');
+    warmers.spools = warmers.spools.filter((/** @type {any} */ s) => !samples.has(s.id)); // invented rolls raise no message
     if (!warmers.spools.length) return;
     const count = warmers.spools.length;
     notify('shelf', `shelf:${week}`, { title: `📦 ${count} ${count === 1 ? 'Rolle liegt' : 'Rollen liegen'} offen herum`, hash: '#stock',
@@ -215,7 +220,8 @@ export function createDryingAdvice(deps, shared) {
     if (localHourNow() !== DRY_CHECK_HOUR) return;
     const advice = dryAdvice();
     const week = isoWeek();
-    if (advice.spools.length) notifySpoolsToDry(advice.spools, week);
+    const samples = sampleIds(db, 'spools'), own = advice.spools.filter((/** @type {any} */ s) => !samples.has(s.id));
+    if (own.length) notifySpoolsToDry(own, week);
     for (const ams of advice.ams) {
       notify('dryrec', `amshum:${ams.id}:${localDay()}`, { title: `💧 ${ams.name} ist feucht (${ams.humidity} %)`, hash: '#ams',
         text: `Darin: ${ams.mats.join(', ')}. Trocknen starten oder Trockenmittel tauschen.` });

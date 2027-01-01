@@ -90,7 +90,7 @@ async function cardStandsStill(width, ms) {
   const first = await page.inPage('window.__first'), last = await page.inPage(SPOTS('#modal [data-card]'));
   ok(first === last, `${tag}: kein Knopf der Rollenkarte springt (${first} → ${last})`);
   const above = await page.inPage(`Boolean(document.querySelector('#modal #card-usage').compareDocumentPosition(document.querySelector('#modal [data-card=edit]')) & 4)`);
-  ok(above === ms < 400, `${tag}: ${ms < 400 ? 'Zusätze stehen wie gewohnt über den Knöpfen' : 'späte Zusätze stehen unter den Knöpfen'}`);
+  ok(!above, `${tag}: die Zusätze stehen in ihrem Abschnitt unter den Knöpfen, ob rechtzeitig oder spät`);
   ok(await page.inPage("!!document.querySelector('#modal #card-photo [data-sphoto=del]')"), `${tag}: Fotoknöpfe da`);
 }
 
@@ -250,7 +250,7 @@ async function atWidth(width) {
     await stockStandsStill(width, ms);
   }
   await windowStandsStill('#projects', 'Projekt anlegen', '[name=name]', '#pj-sales .card');
-  await windowStandsStill('#invoices', 'Neue Rechnung', '[name=ledger_pick_q]', '#ledger-new-order');
+  await windowStandsStill('#invoices', 'Neue Rechnung', '[name=ledger_pick_q]', '#ledger-pick .card');
   await previewReserved();
   await loadedWindowsStay(width);
 }

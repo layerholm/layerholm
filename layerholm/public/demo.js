@@ -141,9 +141,9 @@ function demoActiveHtml(s) {
  */
 function demoInactiveHtml(s) {
   const ownAny = s.own.spools + s.own.prints + s.own.projects + s.own.customers + (s.own.wishes || 0) > 0;
-  return `<p data-css="margin-top:0">Zum Ausprobieren legt die App <b>erfundene</b> Daten an: drei Drucker als Attrappen, Rollen, Drucke, Projekte,
-    Kunden, Ausgaben und Druckwünsche.
-    Die Drucker haben keine Verbindung, die App verschickt keine Nachrichten. Mit einem Klick entfernst du alles wieder. Deine eigenen Einträge bleiben.</p>
+  return `<p data-css="margin-top:0">Zum Ausprobieren legt die App <b>erfundene</b> Daten an, passend zu deiner Nutzungsart:
+    drei Beispieldrucker, Rollen, Drucke, Projekte und Warteschlange, je nachdem auch Wünsche, Kunden und Rechnungen.
+    Die Beispieldrucker starten nichts, die App verschickt keine Nachrichten. Mit einem Klick entfernst du alles wieder. Deine eigenen Einträge bleiben.</p>
       ${ownAny ? '<p class="small warn-txt"><b>Du hast schon eigene Einträge.</b> Die Beispiele mischen sich dazwischen, die App fragt vorher nach. ' +
         'Viele Beispiele erkennst du am Wort „Beispiel“ im Namen oder in der Notiz.</p>' : ''}
       <div class="btn-row"><button type="button" class="btn" id="demo-seed">${iconHtml('flask')} Beispieldaten laden</button></div>`;
@@ -159,9 +159,10 @@ function demoSectionHtml(s) {
     <hr data-css="margin:14px 0;border:0;border-top:1px solid var(--line)">
     <p data-css="margin:0"><b>Alles zurücksetzen</b></p>
     <p class="muted small">Löscht alle Rollen, Drucke, Projekte, Kunden, Rechnungen, Ausgaben, Einkaufszettel … und stellt den Zustand einer Neuinstallation her.
-      <b>Bleibt:</b> die Benutzerkonten, die Drucker (samt Zugang), die Modell-Bibliothek und, wenn du willst, die Einstellungen. Der
+      <b>Bleibt:</b> die Benutzerkonten, die Drucker (samt Zugang), die Modell-Bibliothek und, wenn du willst, die Einstellungen.
+      <b>Weg sind auch:</b> API-Schlüssel, Webhooks und verbundene Assistenten. Der
       <b>Werkszustand</b> (optional) löscht auch Konten und Drucker. Vorher legt die App automatisch eine Sicherung an („Stand vorher“ oben in der Liste),
-      mit der du das rückgängig machst.</p>
+      mit der du die Daten zurückholst. Schlüssel, Webhooks und Assistenten richtest du danach neu ein.</p>
     <div class="btn-row"><button type="button" class="btn danger" id="demo-reset">${iconHtml('alert')} Alles zurücksetzen …</button></div>
   </div>`;
 }
@@ -170,7 +171,8 @@ function demoRemoveDialog(s) {
   formOpenModal({
     title: 'Beispieldaten entfernen', submitLabel: 'Entfernen',
     body: `<p data-css="margin-top:0">${plural(s.rows, '1 Beispiel-Eintrag wird', `Alle ${s.rows} Beispiel-Einträge werden`)} gelöscht. Deine eigenen Einträge bleiben.</p>
-      <ul class="small"><li>Hast du beim Ausprobieren eine <b>Rechnung</b> zu einem Beispielprojekt gestellt, löscht die App sie mit.</li>
+      <ul class="small"><li><b>Rechnungen</b> zu Beispielprojekten (Nummer BEISPIEL-…) löscht die App mit. Deine Rechnungsnummern bleiben unberührt.</li>
+      <li>Hast du Eigenes mit einem Beispiel verknüpft, bleibt es. Nur die Verknüpfung fällt weg.</li>
       <li>Eigene Drucke mit einer <b>Beispielrolle</b> behalten nur den Anteil eigener Rollen.</li></ul>`,
     /** Delete the sample data on the server and then reload the app. @returns {Promise<void>} */
     async onSubmit() {
@@ -186,7 +188,9 @@ function demoRemoveDialog(s) {
  * @returns {string} HTML
  */
 function demoResetBodyHtml(s) {
-  return `<p data-css="margin-top:0">Die App löscht alle Daten. Konten, Drucker und Modell-Bibliothek bleiben. Vorher legt sie eine Sicherung an.</p>
+  return `<p data-css="margin-top:0">Die App löscht alle Daten, auch API-Schlüssel, Webhooks und ` +
+        `verbundene Assistenten. Konten, Drucker und Modell-Bibliothek bleiben. Vorher legt sie eine Sicherung an. Schlüssel, Webhooks und Assistenten ` +
+        `richtest du auch nach dem Zurückspielen neu ein.</p>
       <div class="ki-privacy" data-css="margin:8px 0"><span><b>Auf eigene Verantwortung.</b> Prüfe vorher, ob du alles gesichert hast, was du noch brauchst, vor allem <b>` +
         `Rechnungen</b>` +
           `: Die musst du in der Regel 8 Jahre aufbewahren (Finanzamt). Die automatische Sicherung liegt danach unter „Stand vorher“. Lade sie herunter und bewahre sie ` +

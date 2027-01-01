@@ -4,9 +4,10 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, setFeatures } from './helpers.mjs';
+import { localDay } from './local-day.mjs';
 
 const S = await startServer(), call = client(S.H);
-const YEAR = new Date().getFullYear(), TODAY = `${YEAR}-01-02`;
+const TODAY = localDay(), YEAR = Number(TODAY.slice(0, 4)); // the app's day: between midnight and 1 or 2 o'clock the UTC day is the one before
 /** The annual list as text. @returns {Promise<string>} */
 const list = async () => String((await call('GET', `sales/year.csv?year=${YEAR}`)).text);
 /** The note about sample data in the list. */
@@ -36,7 +37,7 @@ try {
   await call('PUT', `projects/${project.id}`, { customer_id: customer.id, price_agreed: 20 });
   mark('projects', project.id);
   const invoice = (await call('POST', `invoices/project/${project.id}`, { service_date: TODAY })).body;
-  const paid = await call('POST', `invoices/${invoice.id}/payment`, { amount: invoice.total, date: new Date().toISOString().slice(0, 10), method: 'bar' });
+  const paid = await call('POST', `invoices/${invoice.id}/payment`, { amount: invoice.total, date: TODAY, method: 'bar' });
   const text = await list();
   ok(paid.status < 300 && NOTE.test(text),`a payment for an invoice of a sample project: the list says so (${paid.status})`);
 } catch (e) { ok(false, e.stack); } finally { await S.stop(); }

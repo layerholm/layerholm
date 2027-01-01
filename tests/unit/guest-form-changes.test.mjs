@@ -184,7 +184,7 @@ async function loginFromOutside(reset) {
 test('from outside without a second factor the message asks for a new link of the workshop, with what the workshop can send', async () => {
   await assert.rejects(loginFromOutside('1'), (/** @type {Error} */ e) => {
     assert.match(e.message, /neuen Link zum Zurücksetzen/);
-    assert.doesNotMatch(e.message, /im Heimnetz ein/);
+    assert.match(e.message, /im Heimnetz unter „Mein Konto“ ein/);
     return true;
   });
   await assert.rejects(loginFromOutside(''), /neuen Link\. Dafür muss sie „Zugang zurücksetzen“ einschalten/);

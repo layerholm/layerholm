@@ -1,18 +1,20 @@
 // Stock tools: leftover use, compare varieties, cleanup hints, lot, price development, lent spools.
 // Read-only or via the existing paths (sorts/rename, spools PUT) – no new data is created here.
-//   GET stockplus/reste[?max=250]        opened spools with little left + what was printed with so little in the past
-//   GET stockplus/vergleich?a=…&b=…      two varieties (key "manufacturer|material|color") side by side
-//   GET stockplus/aufraeumen             old profiles, empty storage locations, duplicate color spellings
-//   GET stockplus/batch?lot= …           spools of the same lot
-//   GET stockplus/preise?key=…           prices paid per kg over time (+ price check, if on a list)
-//   GET stockplus/verliehen              lent spools
-//   DELETE stockplus/sorte?key=…         delete a profile without spools
+//   GET stockplus/remnants[?max=250]   opened spools with little left + what was printed with so little in the past
+//   GET stockplus/sorts                all varieties that exist as a spool (to choose from)
+//   GET stockplus/compare?a=…&b=…      two varieties (key "manufacturer|material|color") side by side
+//   GET stockplus/tidy                 old profiles, empty storage locations, duplicate color spellings
+//   GET stockplus/batch?lot= …         spools of the same lot
+//   GET stockplus/prices?key=…         prices paid per kg over time (+ price check, if on a list)
+//   GET stockplus/lent                 lent spools
+//   DELETE stockplus/sort?key=…        delete a profile without spools
 
+import { usedRow } from './vat-price.js';
 import { varietyWhere } from './varieties.js';
 import { HISTORY_PACK_SQL } from './purchase-index.js';
 import { consumedSql, spoolFacts } from './spool-facts.js';
 import { round2, DEFAULT_SPOOL_G, groupBy, isSampleSize, onShelf } from '../util/util.js';
-import { onlyView, spoolForView } from '../core/view-visibility.js';
+import { peopleHidden, spoolForView } from '../core/view-visibility.js';
 import { mustChange } from '../http/http-error.js';
 import { failedSql, openOutcomeSql, ratedSql } from '../db/open-print.js';
 import { placedSpool } from '../db/slot-place.js';
@@ -67,6 +69,9 @@ const normalSpool = (s) => !s.is_sample && !isSampleSize(s.weight_g);
 const VARIETIES_SQL = "SELECT DISTINCT manufacturer, material, COALESCE(color, '') AS color FROM spools"
   + ' ORDER BY sortkey(material), sortkey(manufacturer), sortkey(color)';
 
+/** What a roll looks like. @param {Record<string, any>} s @returns {{ color_hex: any, more_colors: any }} */
+const colorsOf = (s) => ({ color_hex: s.color_hex, more_colors: s.more_colors });
+
 /**
  * Stock tools.
  * @param {object} deps  { db, HttpError, send, effRemaining, spoolLabel }
@@ -106,7 +111,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
    */
   function printedModels() {
     spoolFacts(db);
-    const history = db.prepare(`SELECT p.name, p.grams, p.success, ${openOutcomeSql('p')} AS unrated, sp.material FROM prints p
+    const history = db.prepare(`SELECT p.name, p.grams, p.success, p.mark, ${openOutcomeSql('p')} AS unrated, sp.material FROM prints p
       LEFT JOIN print_items pi ON pi.print_id = p.id LEFT JOIN spool_facts sp ON sp.id = pi.spool_id
       WHERE p.grams > 0 AND p.date >= date('now', local_offset(), '-3 years')`).all();
     const byName = new Map();
@@ -114,8 +119,8 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
       const key = `${print.name}|${materialFamily(print.material)}`;
       if (!byName.has(key)) byName.set(key, { name: print.name, fam: materialFamily(print.material), g: [], ok: 0, n: 0 });
       const entry = byName.get(key);
-      entry.g.push(print.grams); entry.n++;
-      if (print.success && !print.unrated) entry.ok++;
+      entry.g.push(print.grams); if (print.mark && !print.unrated) continue; // test and aborted on purpose: in no rate
+      entry.n++; if (print.success && !print.unrated) entry.ok++;
     }
     return [...byName.values()].map((entry) => ({ ...entry, grams: round2(sum(entry.g) / entry.g.length) }));
   }
@@ -135,7 +140,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
       const fits = models.filter((model) => model.ok > 0 && model.grams <= usable && (!model.fam || model.fam === family))
         .sort((a, b) => b.grams - a.grams).slice(0, MAX_SUGGESTIONS)
         .map((model) => ({ name: model.name, grams: model.grams, times: model.n, copies: Math.max(1, Math.floor(usable / model.grams)) }));
-      return { id: spool.id, label: spoolLabel(spool), color: spool.color, color_hex: spool.color_hex, location: spool.location, rest: Math.round(rest), fits };
+      return { id: spool.id, label: spoolLabel(spool), color: spool.color, ...colorsOf(spool), location: spool.location, rest: Math.round(rest), fits };
     });
   }
   // ---------- Compare varieties ----------
@@ -171,7 +176,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
   function sortStats(key) {
     const list = sortSpools(key);
     if (!list.length) return null;
-    const perKg = list.filter((s) => s.price > 0 && s.weight_g > 0 && normalSpool(s)).map((s) => pricePerKg(s.price, s.weight_g));
+    const perKg = list.filter((s) => s.price > 0 && s.weight_g > 0 && normalSpool(s)).map((s) => pricePerKg(usedRow(db, s).price, s.weight_g));
     const { used, prints } = usageOf(list.map((s) => s.id));
     const parts = splitKey(key);
     const sort = db.prepare(`SELECT * FROM sorts WHERE ${varietyWhere()}`).get(parts.manufacturer, parts.material, parts.color) || {};
@@ -179,7 +184,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
     const spools = list.filter((s) => !s.is_sample); // a sample is no bought spool
     const boughtG = spools.reduce((total, s) => total + (s.weight_g || DEFAULT_SPOOL_G), 0);
     return {
-      key, ...parts, hex: (list.find((s) => s.color_hex) || {}).color_hex || null,
+      key, ...parts, hex: (list.find((s) => s.color_hex) || {}).color_hex || null, more: (list.find((s) => s.more_colors) || {}).more_colors || null,
       spools: spools.length, in_stock: spools.filter((s) => s.status !== 'empty').length, bought_kg: round2(boughtG / GRAMS_PER_KG),
       per_kg_avg: perKg.length ? round2(sum(perKg) / perKg.length) : null, per_kg_min: perKg.length ? round2(Math.min(...perKg)) : null,
       used_g: Math.round(used), prints: prints.n, unrated: prints.unrated, fails: prints.fail, fail_pct: prints.n ? Math.round((prints.fail / prints.n) * 100) : null,
@@ -289,7 +294,7 @@ export function createStockTools({ db, HttpError, send, effRemaining, spoolLabel
     if (method === 'GET' && action === 'tidy') { send(res, 200, cleanup()); return true; }
     if (method === 'GET' && action === 'batch') { send(res, 200, lotSpools(query('lot'))); return true; }
     if (method === 'GET' && action === 'prices') { send(res, 200, prices(query('key'))); return true; }
-    if (method === 'GET' && action === 'lent') { send(res, 200, onlyView(req.me) ? lentSpools().map(spoolForView) : lentSpools()); return true; }
+    if (method === 'GET' && action === 'lent') { send(res, 200, peopleHidden(req.me) ? lentSpools().map(spoolForView) : lentSpools()); return true; }
     if (method === 'DELETE' && action === 'sort') { send(res, 200, deleteSort(query('key'))); return true; }
     return false;
   }

@@ -17,8 +17,9 @@ import { errorText, quietReport, TZ } from '../util/util.js';
 import { createReceiptsStorage, stableHash } from './receipt-archive-receipts.js';
 import { createCustomersStates, dropCsvRows } from './receipt-archive-customers.js';
 import { settingSet, settingDelete } from '../core/setting-save.js';
+import { strictChoice } from '../core/input-values.js';
 import { RECEIPTS_FOLDER, CUSTOMERS_FOLDER } from '../util/user-file-names.js';
-import { wordNew } from '../backup/old-words.js';
+import { plainError } from '../util/plain-error.js';
 
 export { stableHash, dropCsvRows };
 
@@ -105,7 +106,6 @@ export function planDue(plan, st, now = new Date()) {
  */
 export function checkPlan(input, current, modes, HttpError) {
   const p = { ...current, ...(input && typeof input === 'object' ? input : {}) };
-  p.mode = wordNew('modes', p.mode); // an old word of a request or stored plan
   if (!modes.includes(p.mode)) throw new HttpError(400, 'Häufigkeit unbekannt');
   if (!validTime(p.time)) throw new HttpError(400, 'Uhrzeit wie 02:30 angeben');
   const day = Number(p.day);
@@ -204,7 +204,7 @@ function createReceiptArchiveSchedule({ featOn, cfg, access, status, runReceipts
  */
 function archiveConfig(s) {
   const o = s.receipt_archive && typeof s.receipt_archive === 'object' ? s.receipt_archive : {};
-  return { destination: wordNew('destinations', o.destination) === 'own' ? 'own' : 'nas', target: o.target || '', user: o.user || '', domain: o.domain || '',
+  return { destination: o.destination === 'own' ? 'own' : 'nas', target: o.target || '', user: o.user || '', domain: o.domain || '',
     pass: typeof s.receipt_archive_pass === 'string' ? s.receipt_archive_pass : '',
     receipts: { ...DEFAULT_RECEIPTS, ...(o.receipts || {}) }, customers: { ...DEFAULT_CUSTOMERS, ...(o.customers || {}) } };
 }
@@ -229,7 +229,7 @@ function statusOf(s) {
  * @returns {string} receipts, customers or both
  */
 function partOf(value) {
-  const part = wordNew('parts', value);
+  const part = value;
   return part === 'receipts' || part === 'customers' ? part : 'both';
 }
 /**
@@ -344,7 +344,7 @@ export function createReceiptArchive({ db, DATA_DIR, getSettings, notify, HttpEr
   function save(body) {
     assertOn();
     const c = cfg();
-    const target = wordNew('destinations', body.destination ?? c.destination) === 'own' ? 'own' : 'nas';
+    const target = strictChoice(body.destination, ['nas', 'own'], 'Ziel') || (c.destination === 'own' ? 'own' : 'nas');
     const own = checkAccessInput(body, c, HttpError);
     if (target === 'own') checkOwnTarget(own, DATA_DIR, HttpError);
     const receiptsPlan = checkPlan(body.receipts, c.receipts, RECEIPT_MODES, HttpError);
@@ -411,7 +411,7 @@ export function createReceiptArchive({ db, DATA_DIR, getSettings, notify, HttpEr
    */
   function failed(part, e, manual) {
     // previous details (including ok_at = last success) stay; failed_at controls the hourly retry
-    setStatus(part, { ...(status()[part] || {}), ok: false, error: e.message, failed_at: new Date().toISOString() });
+    setStatus(part, { ...(status()[part] || {}), ok: false, error: plainError(e.message), failed_at: new Date().toISOString() });
     const label = part === 'receipts' ? RECEIPTS_FOLDER : CUSTOMERS_FOLDER;
     console.error(`Belegarchiv (${label}):`, errorText(e));
     if (!manual) sendAlert(`receipt-archive:${part}:${today()}`, `🗄️ Belegarchiv: ${label} nicht gesichert`, `${e.message}\n${CHECK_ARCHIVE}`);

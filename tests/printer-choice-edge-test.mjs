@@ -2,7 +2,7 @@
 // preview and saved print, the printer of a recorded print can be changed, spool lists name printer and place. Phone and PC, light and dark.
 // Stand-ins only.
 import { client, ok, startServer } from './helpers.mjs';
-import { edgeSession, requireEdge } from './edge-page.mjs';
+import { edgeSession, requireEdge, OPEN_ANALYSIS } from './edge-page.mjs';
 
 requireEdge();
 
@@ -31,13 +31,14 @@ async function checkRecording(page, edge, width, scheme) {
   ok(await page.waitFor(FORM), `${tag}: form with printer choice`);
   ok(await page.inPage(`document.querySelector('#pf-printer').value === '${second.id}'`), `${tag}: the printer used last is preselected`);
   const label = await page.inPage(`document.querySelector('#pf-items option[value="${spool.id}"]').textContent`);
-  ok(label === 'Acme PLA Rot · Neuer Drucker · Spule am Drucker · 995 g', `${tag}: spool list names printer, place and rest (${label})`);
+  ok(label === 'Acme PLA Rot · Rolle 1 · Neuer Drucker · Spule am Drucker · 995 g', `${tag}: spool list names number, printer, place and rest (${label})`);
   await page.inPage("document.querySelector('#pf-h').value = '1'; document.querySelector('#pf-h').dispatchEvent(new Event('input'))");
   ok(await page.waitFor(`${costText}.includes('1 h × 0,20')`), `${tag}: preview with the rates of the new printer`);
   await page.inPage(`const s = document.querySelector('#pf-printer'); s.value = '${first.id}'; s.dispatchEvent(new Event('change'))`);
   ok(await page.waitFor(`${costText}.includes('1 h × 0,00') && ${costText}.includes('100 W')`), `${tag}: another printer, other rates`);
   await page.shot(`form-${width}-${scheme}`);
   await page.check(tag, 'record form', width);
+  await page.inPage(OPEN_ANALYSIS);
   await page.inPage("location.hash = '#analysis'");
   ok(await page.waitFor("document.querySelector('#view').innerText.includes('Neuer Drucker: Anteil Druckerpreis')"), `${tag}: overview names the rates of each printer`);
   await page.shot(`analysis-${width}-${scheme}`);

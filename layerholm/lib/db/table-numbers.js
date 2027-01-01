@@ -18,6 +18,11 @@ export const UNIT_SLOTS_MAX = 12;
 /** A discount may take the whole price, not more */
 const MARGIN_MIN_PCT = -100;
 
+/** Desiccant of a dry box: grams, days until a change, humidity in percent (0 = no reminder) */
+const DESICCANT_MAX_G = 100_000, DESICCANT_MAX_DAYS = 3650;
+/** Days a spool has spent packed airtight: a hundred years */
+const AIRTIGHT_MAX_DAYS = 36_500;
+
 /** Allowed ranges per field, "table.field" wins over "field"; fields without an entry take any number
  * @type {Record<string, { min?: number, max?: number }>} */
 const RANGES = {
@@ -29,6 +34,8 @@ const RANGES = {
   printer_id: { min: 0 }, parent_id: { min: 0 }, group_id: { min: 0 }, customer_id: { min: 0 }, project_id: { min: 0 }, reel_id: { min: 0 },
   remaining_g: { min: 0, max: MAX_QUANTITY }, tare_g: { min: 0, max: MAX_QUANTITY }, lifetime_hours: { min: 0, max: MAX_QUANTITY },
   power_w: { min: 0, max: MAX_QUANTITY },
+  desiccant_g: { min: 0, max: DESICCANT_MAX_G }, desiccant_days: { min: 0, max: DESICCANT_MAX_DAYS }, desiccant_rh: { min: 0, max: 100 },
+  airtight_days: { min: 0, max: AIRTIGHT_MAX_DAYS },
 };
 
 /** Columns without "empty": a change must not clear them (on create the defaults fill them) */

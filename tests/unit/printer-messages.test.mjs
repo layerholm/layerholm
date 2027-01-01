@@ -6,9 +6,12 @@ import assert from 'node:assert/strict';
 import { snapshot } from '../../layerholm/lib/printers/bambu.js';
 import { glanceSources } from '../../layerholm/lib/guests/friends.js';
 
+/** Windows needs about two seconds until a closed port of this computer answers, more under load */
+const PATIENCE_MS = 20000;
+
 /** Error text of a camera picture from a printer with closed ports. @param {string|undefined} model @returns {Promise<string>} */
 const cameraMessage = async (model) => {
-  try { await snapshot({ ip: '127.0.0.1', code: 'x', model }, 3000); } catch (e) { return /** @type {Error} */ (e).message; }
+  try { await snapshot({ ip: '127.0.0.1', code: 'x', model }, PATIENCE_MS); } catch (e) { return /** @type {Error} */ (e).message; }
   return '';
 };
 

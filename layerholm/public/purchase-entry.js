@@ -32,7 +32,7 @@ function entryFindPriceHtml(f, kg, isBestKg) {
  * @returns {string} HTML
  */
 function entryFindRowHtml(f, i, bestKg) {
-  const level = legacyValue('matchLevel', f.match);
+  const level = f.match;
   const kg = purchasePerKg(f.price, purchaseGramsFromText(f.title));
   const isBestKg = bestKg != null && kg != null && Math.abs(kg - bestKg) < PRICE_EPSILON;
   // preselected is what certainly matches and has a price
@@ -130,23 +130,25 @@ function entryFormFields(spool) {
       { k: 'color', l: 'Farbe', list: 'color' }, { k: 'qty', l: 'Anzahl', type: 'number' },
     ]
     : [
-      { k: 'description', l: 'Was?', req: true, full: true },
-      { k: 'qty', l: 'Anzahl', type: 'number' },
+      { k: 'description', l: 'Was?', req: true, full: true }, { k: 'qty', l: 'Anzahl', type: 'number' },
     ];
   fields.push(
     { k: 'url', l: 'Link zum Shop', full: true, hint: 'Layerholm holt den Preis. Bei Amazon geht das nicht.', below: true },
     { k: 'url2', l: 'Link 2 (anderer Shop)', full: true, hint: 'Freiwillig. Layerholm zeigt den günstigeren Preis.', below: true },
     ...(spool ? ENTRY_PACK_FIELDS : []),
     { k: 'price', l: 'Dein Preis pro Stück (€)', type: 'money', hint: 'Leer: Es gilt der Preis aus dem Shop.', below: true },
-    { k: 'target_price', l: 'Wunschpreis (€)', type: 'money', hint: 'Du bekommst einen Hinweis, sobald der Preis darunter liegt.', below: true },
+    ...(feat('purchase_vat') ? [ENTRY_VAT_FIELD] : []), { k: 'target_price', l: 'Wunschpreis (€)', type: 'money', below: true,
+      hint: 'Du bekommst einen Hinweis, sobald der Preis darunter liegt.' },
     { k: 'group_id', l: 'Projekt', type: 'select', options: { '': 'kein Projekt', ...Object.fromEntries(purchaseShopGroups.map((g) => [String(g.id), `📁 ${g.name}`])) } },
     { k: 'prio', l: 'Wichtigkeit', type: 'select', options: PURCHASE_PRIO_OPTS, hint: 'Im Projekt zählt die Wichtigkeit des Projekts.', below: true },
     { k: 'notes', l: 'Notiz', type: 'textarea', full: true },
     { k: 'wish', l: 'Nur Wunschzettel (irgendwann, wenn der Preis stimmt)', type: 'checkbox', full: true },
-    ...(spool ? [{ k: 'refill', l: 'Refill (ohne eigene Spule)', type: 'checkbox', full: true }] : []),
+    ...(spool ? [{ k: 'custom_kind', l: 'Eigene Art', type: 'ownkind' }, { k: 'refill', l: 'Refill (ohne eigene Spule)', type: 'checkbox', full: true }] : []),
   );
   return fields;
 }
+/** The choice with or without VAT beside the own price (vat.js) @type {AppField} */
+const ENTRY_VAT_FIELD = { k: 'vat_mode', l: 'MwSt.', type: 'vat' };
 /** Fields for sets: spools per pack for link 1 and link 2 */
 const ENTRY_PACK_FIELDS = [{ k: 'pack_qty', l: 'Rollen im Set (Link 1)', type: 'number', hint: '1 bedeutet: einzelne Rolle.', below: true },
   { k: 'pack_qty2', l: 'Rollen im Set (Link 2)', type: 'number', hint: '1 bedeutet: einzelne Rolle.', below: true }];
@@ -185,9 +187,10 @@ function entryExtraLinksHtml(xlinks) {
  */
 async function entrySave(it, isNew, d, form, stored) {
   const force = Object.entries(ENTRY_LINK_PACKS).filter(([link]) => (d[link] || '') !== (stored[link] || '')).map(([, pack]) => pack);
-  const edit = isNew ? null : await formChangesCheck(form, { build: (x) => entryBody(it, x), seen: stored, load: () => api('GET', `shopping/${it.id}`), force });
+  const edit = isNew ? null : await formChangesCheck(form, { build: (x) => entryBody(it, x), seen: stored, load: () => api('GET', `shopping/${it.id}`).then(vatTyped), force });
   if (!isNew && !edit) return false;
   d = entryBody(it, d);
+  if (edit) edit.body = vatTogether(edit.body, d);
   let id = it.id;
   if (isNew) {
     const r = await api('POST', 'shopping', d);
@@ -209,6 +212,7 @@ function entryBody(it, x) {
   d.wish = d.wish === 'on';
   d.group_id = d.group_id ? Number(d.group_id) : null;
   d.prio = Number(d.prio) || PURCHASE_DEFAULT_PRIO;
+  if ('custom_kind' in d) d.custom_kind = d.custom_kind ? Number(d.custom_kind) : null;
   if (!d.url2) d.url2 = null;
   for (const key of ['pack_qty', 'pack_qty2']) if (d[key] === '') d[key] = 1;
   if (!d.price) d.price = null;
@@ -246,11 +250,11 @@ function entryEdit(it) {
   const isNew = !it.id;
   const spool = it.kind === 'spool';
   const xlinks = (it.links || []).filter((l) => l.extra);
-  const fields = entryFormFields(spool), stored = it;
-  it = { ...it, group_id: it.group_id && purchaseShopGroups.some((g) => g.id === it.group_id) ? String(it.group_id) : '', prio: String(it.prio || PURCHASE_DEFAULT_PRIO) };
+  const fields = entryFormFields(spool), stored = vatTyped(it);
+  it = { ...stored, group_id: it.group_id && purchaseShopGroups.some((g) => g.id === it.group_id) ? String(it.group_id) : '', prio: String(it.prio || PURCHASE_DEFAULT_PRIO) };
   formOpenModal({
     title: (isNew ? 'Neu: ' : '') + (spool ? 'Filament' : 'Zubehör / Sonstiges') + (it.wish ? ' (Wunschzettel)' : ''),
-    body: `<div class="form-grid">${fields.map((f) => formFieldHtml(f, it[f.k])).join('')}</div>
+    body: `<div class="form-grid">${fields.map((f) => (f.type === 'vat' ? vatFieldHtml(it) : formFieldHtml(f, it[f.k]))).join('')}</div>
       ${spool ? `<p class="muted small" data-css="margin:8px 0 0">Tipp: Klick im Shop zuerst die Farbe oder Variante an und kopiere dann den Link.
         So holt Layerholm den richtigen Preis.</p>` : ''}
       ${entryExtraLinksHtml(xlinks)}`,
@@ -262,5 +266,6 @@ function entryEdit(it) {
       return true;
     },
   });
+  projectPickWire(selectionField('#modal [name=group_id]'));
   entryWireForm(it);
 }

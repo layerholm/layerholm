@@ -29,6 +29,7 @@ function page({ features, admin = true, nf }) {
   const ctx = vm.createContext({
     feat: (k) => !!features[k], settingsIsAdminUser: () => admin, grpOpen: () => '<details>', grpClose: '</details>', settingsHead: () => '',
     esc: (x) => String(x ?? ''), settingsNotifyTypesHtml: () => '', settingsTelegramGroupHtml: () => '', settingsEvMailNoteHtml: () => '', settingsEvTokenDeleteHtml: () => '',
+    featBoxHtml: () => '',
     html: '',
   });
   vm.runInContext(`${NOTIFY_CHANNEL_BOX}\n${AI_NEEDS}\n${parts.join('\n')}\nhtml = settingsLinkGroupsHtml(${JSON.stringify(nf)});`, ctx);
@@ -81,6 +82,7 @@ test('Häkchen nur bei ntfy/Telegram sichtbar, Empfängerfeld bei E-Mail oder ge
 function switchPage(onSettingsPage, more = {}) {
   const redraws = /** @type {number[]} */ ([]);
   const ctx = vm.createContext({
+    vatSwitchWarning: () => '',
     /** Stand-in of the page: scrollTo. */
     window: { scrollY: 7, scrollTo: () => {} }, renderSettings: async () => redraws.push(1), fail: (/** @type {Error} */ e) => { throw e; },
     $: (/** @type {string} */ sel) => (sel === '#set-features' && onSettingsPage ? {} : null), $$: () => [], ...more,

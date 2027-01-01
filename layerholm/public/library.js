@@ -6,7 +6,7 @@
 /**
  * Types of the model library (responses of GET library …).
  * @typedef {{ yaw: number, pitch: number, zoom: number }} LibraryCamera  viewing direction and zoom of the 3D view
- * @typedef {{ count: number, ok: number, unrated?: number, last: string, avg_g?: number|null, avg_cost?: number|null, avg_s?: number }} LibraryModelStats
+ * @typedef {{ count: number, ok: number, unrated?: number, marked?: number, last: string, avg_g?: number|null, avg_cost?: number|null, avg_s?: number }} LibraryModelStats
  *   evaluation from the print archive for a model
  * @typedef {{ id: number, name: string, file: string, kind: string, kind_label: string, size: number, created_at: string,
  *   tags: string[], folder?: string|null, is_new?: boolean, linked?: boolean, thumb?: boolean, bbox?: number[]|null,
@@ -140,7 +140,7 @@ function libraryPageHtml(page, storage) {
     ${libraryFolderChipsHtml(data, cur)}
     ${libraryIsPath(cur) ? libraryCrumbsHtml(cur) : ''}
     <div class="row" data-css="gap:8px;margin:6px 0 8px;flex-wrap:wrap">` +
-      `<input type="search" id="lib-q" placeholder="Suchen (Name, Schlagwort, Notiz)" value="${esc(libraryUi.q)}" data-css="flex:1;min-width:160px">
+      `<input type="search" id="lib-q" aria-label="Modelle suchen" placeholder="Suchen (Name, Schlagwort, Notiz)" value="${esc(libraryUi.q)}" data-css="flex:1;min-width:160px">
       <select id="lib-sort" aria-label="Sortierung">${Object.entries(LIBRARY_SORT).map(([k, l]) => `<option value="${k}"${libraryUi.sort === k ? ' selected' :
         ''}>${l}</option>`).join(
         '')}</select>
@@ -183,7 +183,8 @@ function libraryDropHtml(data, cur, onWindows) {
       <!-- Einzelheiten zusammengeklappt, solange schon Modelle da sind – die Bibliothek selbst steht im Vordergrund -->
       <details class="small muted lib-more"${data.count ? '' : ' open'}><summary>Dateiarten, Schlagworte, Druckordner</summary>
         <div data-css="margin-top:6px">` +
-          `STL, 3MF, OBJ (mit 3D-Ansicht), STEP, SCAD, F3D (nur aufbewahren). Schlagworte für alle: <input type="text" id="lib-tags" placeholder="z. B. halter, werkstatt" ` +
+          `STL, 3MF, OBJ (mit 3D-Ansicht), STEP, SCAD, F3D (nur aufbewahren). Schlagworte für alle: <input type="text" id="lib-tags" aria-label="Schlagworte"
+        placeholder="z. B. halter, werkstatt" ` +
             `data-css="max-width:220px"></div>
         ${data.inbox ? libraryInboxHtml(data, onWindows) : ''}
       </details>
@@ -274,7 +275,8 @@ function libraryDrawGrid(page) {
   const grid = $('#lib-grid');
   page.shown = libraryFilterItems(page);
   const drawn = page.shown.slice(0, libraryUi.limit);
-  grid.innerHTML = drawn.length ? drawn.map((m) => libraryCardHtml(m, page.cur)).join('') : `<div class="empty">${libraryEmptyText(page)}</div>`;
+  grid.innerHTML = drawn.length ? drawn.map((m) => libraryCardHtml(m, page.cur)).join('')
+    : page.data.items.length ? `<div class="empty">${libraryEmptyText(page)}</div>` : illustrationsEmptyHtml(libraryEmptyText(page), true);
   libraryDrawMoreButton(page, drawn.length);
   $$('[data-lib]', grid).forEach((c) => c.addEventListener('click', () => {
     const id = Number(c.dataset.lib);
@@ -715,9 +717,9 @@ function libraryModelOriginHtml(m) {
  * @returns {string} HTML
  */
 function libraryModelStatsHtml(st) {
-  return `<div class="info-box small" data-css="display:block">${iconHtml('drawers')} Im Druckarchiv: ${st.count}× gedruckt${st.count > 1 && st.count > (st.unrated || 0) ? ` (${
-    Math.round((
-    st.ok / (st.count - (st.unrated || 0))) * 100)} % gut)` : ''}${st.unrated ? ` · ${st.unrated} noch nicht bewertet` : ''},
+  return `<div class="info-box small" data-css="display:block">${iconHtml('drawers')} Im Druckarchiv: ${st.count}× gedruckt${
+    st.count > 1 && st.count > (st.unrated || 0) + (st.marked || 0) ? ` (${
+      Math.round((st.ok / (st.count - (st.unrated || 0) - (st.marked || 0))) * 100)} % gut)` : ''}${st.unrated ? ` · ${st.unrated} noch nicht bewertet` : ''},
       zuletzt ${fmtDate(st.last)}${st.avg_g != null ? ` · Ø ${fmtNum(st.avg_g, 1)} g` : ''}${st.avg_cost != null ? ` · ${fmtEur(
       st.avg_cost)}` : ''}${st.avg_s ? ` · ${pagesFmtDur(st.avg_s)}` : ''}</div>`;
 }
@@ -753,6 +755,7 @@ function libraryModelButtonsHtml(m, meshable) {
         ${m.sliced && feat('queue') ? '<button type="button" class="btn sm primary" id="lib-queue">' + iconHtml('queue') + ' In die Warteschlange</button>' : ''}
         ${m.sliced && queueAnySendOn() ? '<button type="button" class="btn sm" id="lib-send">' + iconHtml('upload') + ' Direkt drucken …</button>' : ''}
         <button type="button" class="btn sm" id="lib-share">${iconHtml('upload')} In den Druckordner</button>
+        ${m.sliced ? layersButton('library', m.id, m.file) : ''}
         ${libraryModelSourceHtml(m)}
         ${meshable ? '<button type="button" class="btn sm" id="lib-reset">↺ Ansicht</button><button type="button" class="btn sm" id="lib-thumb">' + iconHtml('image') +
           ' Als Vorschaubild</button>' : ''}

@@ -19,7 +19,10 @@ import { decidesPickup, waitingWishes } from '../guests/wish-attention.js';
 import { varietyLabel } from '../inventory/varieties.js';
 
 /**
- * @typedef {{ key: string, text: string, link: string, since?: string|null, pressing?: boolean, sticky?: boolean }} WaitingEntry
+ * @typedef {{ key: string, text: string, link: string, since?: string|null, pressing?: boolean, sticky?: boolean,
+ *   done?: { url: string, before: string|null }, clear?: number, stop?: string }} WaitingEntry  done = a button that settles it (desiccant.js);
+ *   clear = printer whose plate somebody clears: the printer cannot tell, so "Erledigt" settles it for everybody;
+ *   stop = key of a suggested variety, for "Nicht mehr bestellen" (order-stopped.js)
  * @typedef {object} WaitingDeps
  * @property {import('./types.js').Db} db
  * @property {(k: string) => boolean} featOn
@@ -56,20 +59,46 @@ function lastJob(db, printerId) {
   return { id: job.id, ended: job.ended_at, paused: pause?.ts };
 }
 
+/** Setting: which finished print of a printer was cleared away, { printer id: key of the entry } */
+export const CLEARED_SETTING = 'waiting_cleared';
+/** What was cleared away. @param {import('./types.js').Db} db @returns {Record<string, string>} */
+export function clearedPlates(db) {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(CLEARED_SETTING);
+  try { return row ? JSON.parse(String(row.value)) || {} : {}; } catch { return {}; /* unreadable: the reminder shows again */ }
+}
+
+/** Offers a customer answered on the status page and nobody has read yet. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
+function offerAnswers({ db }) {
+  return db.prepare(`SELECT o.id, o.version, o.state, o.answered_at, p.id AS project_id, p.name FROM project_offers o JOIN projects p ON p.id = o.project_id
+    WHERE o.answered_at IS NOT NULL AND o.seen_at IS NULL AND p.closed IS NOT 1 AND p.invoice_no IS NULL ORDER BY o.answered_at`).all()
+    .map((/** @type {any} */ o) => ({ key: `offer:${o.id}`, link: `#projects?id=${o.project_id}`, since: o.answered_at,
+      text: `Das Angebot für ${quoted(o.name)} ${o.state === 'accepted' ? 'wurde angenommen' : 'wurde abgelehnt'}. Sieh es dir im Projekt an.` }));
+}
+
+/** Key of the point "the plate of this finished print" (null: this state leaves nothing on the plate). @returns {string|null} */
+export const plateKey = (/** @type {number} */ pid, /** @type {unknown} */ state, /** @type {number|undefined} */ jobId) => (
+  jobId && (state === 'FINISH' || state === 'FAILED') ? `printer:${pid}:${state}:${jobId}` : null);
+
 /** What a printer state asks for; null = nothing. @param {Record<string, any>} p printer @param {Record<string, any>} job @returns {WaitingEntry|null} */
 function printerEntry(p, job) {
   const link = `#printer?p=${p.id}`, key = `printer:${p.id}:${p.state}:${job.id ?? 0}`, name = quoted(p.name);
   if (p.state === 'PAUSE') {
     return { key, link, text: `Der Druck auf ${name} ist pausiert. Sieh nach und setz ihn fort.`, since: job.paused, pressing: true, sticky: true };
   }
+  const clear = job.id ? { clear: p.id } : {}; // without a job the next print would have the same key
   // a failed print stays reported until the next one starts, so it can be put off
-  if (p.state === 'FAILED') return { key, link, text: `Auf ${name} ist ein Druck abgebrochen. Sieh nach und räume die Platte ab.`, since: job.ended, pressing: true };
-  if (p.state === 'FINISH') return { key, link, text: `${name} ist fertig. Räume die Platte ab.`, since: job.ended };
+  if (p.state === 'FAILED') {
+    return { key, link, text: `Auf ${name} ist ein Druck abgebrochen. Sieh nach und mach die Druckplatte frei.`, since: job.ended, pressing: true, ...clear };
+  }
+  if (p.state === 'FINISH') return { key, link, text: `${name} ist fertig. Nimm das Teil von der Druckplatte.`, since: job.ended, ...clear };
   return null;
 }
 
 /** Paused, failed and finished printers. A printer without connection says nothing: its last state is old. @param {WaitingDeps} deps */
-const printers = (deps) => deps.printers().filter((p) => p.connected).flatMap((p) => printerEntry(p, lastJob(deps.db, p.id)) ?? []);
+function printers(deps) {
+  const cleared = clearedPlates(deps.db);
+  return deps.printers().filter((p) => p.connected).flatMap((p) => printerEntry(p, lastJob(deps.db, p.id)) ?? []).filter((e) => !e.clear || cleared[e.clear] !== e.key);
+}
 
 /** Question about a hotend the printer no longer (or still) reports. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
 function hotends(deps) {
@@ -134,8 +163,20 @@ const wishes = (deps, me) => waitingWishes(deps.db, deps.featOn('guest_gateway_p
 
 /** Varieties to reorder. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
 const reorders = (deps) => deps.orderSuggest().items.map((i) => ({
-  key: `order:${varietyLabel(i)}:${i.need}`, link: `#purchase?suggest=${encodeURIComponent(varietyLabel(i))}`, text: `Bestell ${varietyLabel(i)} nach (${i.need}×).`,
+  key: `order:${varietyLabel(i)}:${i.need}`, link: `#purchase?suggest=${encodeURIComponent(varietyLabel(i))}`, text: reorderText(i), stop: i.key,
 }));
+
+/** The sentence of one suggestion; a colour alarm says what runs short. @param {Record<string, any>} i @returns {string} */
+function reorderText(i) {
+  const a = i.alarm, order = `Bestell ${varietyLabel(i)} nach (${i.need}×).`;
+  const unit = a?.unit === 'g' ? 'g' : a?.min === 1 ? 'Rolle' : 'Rollen';
+  return a ? `${a.material} in ${a.color} wird knapp (${a.have.toLocaleString('de-DE')} von ${a.min.toLocaleString('de-DE')} ${unit}). ${order}` : order;
+}
+
+/** Spools the scale booked clearly heavier than before, not answered yet. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
+const heavier = (deps) => deps.db.prepare("SELECT * FROM spools WHERE heavier_from IS NOT NULL AND status <> 'empty'").all()
+  .map((s) => ({ key: `heavier:${s.id}:${s.remaining_g}`, link: `#spool?id=${s.id}`,
+    text: `Prüf die Rolle ${deps.spoolLabel(s)}: Die Waage hat ${Math.round(Number(s.remaining_g) - Number(s.heavier_from))} g mehr gespeichert als vorher.` }));
 
 /** Lent spools past their return date. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
 const lent = (deps) => deps.db.prepare(`SELECT * FROM spools WHERE COALESCE(lent_to, '') <> '' AND status <> 'empty' AND lent_until IS NOT NULL AND lent_until < ?`)
@@ -154,6 +195,24 @@ function humidity(deps) {
         text: `In ${quoted(s.location)} ist es zu feucht (${Math.round(s.rh)} %). Tausch das Trockenmittel.` };
     });
 }
+
+/** Days are over, or the newest reading of the place (from the day after the change on) lies above the value. */
+const DESICCANT_SQL = `SELECT * FROM (SELECT id, name, desiccant_at AS at, date(desiccant_at, '+' || desiccant_days || ' days') AS due,
+    desiccant_days > 0 AND desiccant_at IS NOT NULL AND julianday(?) - julianday(desiccant_at) >= desiccant_days AS late, %RH% AS rh, %LIMIT% AS max_rh
+  FROM %TABLE%) WHERE late OR rh > max_rh ORDER BY name`;
+const DESICCANT_RH = `(SELECT rh FROM humidity_log h WHERE h.location = locations.name AND h.ts > COALESCE(date(locations.desiccant_at, '+1 day'), '')
+  ORDER BY h.ts DESC LIMIT 1)`;
+
+/** Desiccant that is due, of storage places or of multi-colour units. @param {'locations'|'ams_units'} table @returns {(deps: WaitingDeps) => WaitingEntry[]} */
+const desiccant = (table) => (deps) => {
+  const places = table === 'locations';
+  const sql = DESICCANT_SQL.replace('%TABLE%', table).replace('%RH%', places ? DESICCANT_RH : 'NULL')
+    .replace('%LIMIT%', places ? 'NULLIF(desiccant_rh, 0)' : 'NULL');
+  return deps.db.prepare(sql).all(deps.today()).map((d) => ({ key: `desiccant:${table}:${d.id}:${d.at || ''}`, since: d.late ? d.due : null,
+    link: places ? '#settings?g=stock&f=loc-list' : '#settings?g=printer', done: { url: `${table}/${d.id}`, before: d.at },
+    text: d.late ? `Das Trockenmittel in ${quoted(d.name)} ist fällig. Wechsle oder trockne es.`
+      : `In ${quoted(d.name)} sind es ${Math.round(d.rh)} %. Wechsle oder trockne das Trockenmittel.` }));
+};
 
 /** Overdue invoices whose next reminder is due. @param {WaitingDeps} deps @returns {WaitingEntry[]} */
 const dunning = (deps) => deps.dueReminders().map((i) => ({ key: `dunning:${i.id}:${i.next_level}`, link: `#dunnings?no=${encodeURIComponent(i.no)}`,
@@ -188,6 +247,7 @@ const defects = (deps) => deps.db.prepare(DEFECTS_SQL).all().map((r) => ({ key: 
 
 /** @type {WaitingSource[]} */
 export const WAITING_SOURCES = [
+  { id: 'offers', label: 'Angebote', feats: ['offer_accept'], can: ['PUT', ['sales', 'offer', '1']], load: offerAnswers },
   { id: 'overdue', label: 'Liefertermine', feats: ['delivery_date'], can: ['PUT', ['projects', '1']], load: overdue },
   { id: 'defects', label: 'Defekte Drucker', feats: ['repairs'], can: ['PUT', ['repairs', '1']], load: defects },
   { id: 'pickup', label: 'Abholung', feats: ['pickup_reminder'], can: ['POST', ['pickup', 'later']], load: pickups },
@@ -200,8 +260,11 @@ export const WAITING_SOURCES = [
   { id: 'maintenance', label: 'Wartung', feats: ['maintenance'], can: ['POST', ['maintenance', '1', 'done']], load: maintenance },
   { id: 'wishes', label: 'Druckwünsche', feats: ['wishes'], can: ['PUT', ['wishes', '1']], load: wishes },
   { id: 'reorders', label: 'Nachbestellen', feats: ['shopping'], can: ['POST', ['shopping']], load: reorders },
+  { id: 'heavier', label: 'Schwerere Rollen', feats: ['tidy_hints'], can: ['PUT', ['spools', '1']], load: heavier },
   { id: 'lent', label: 'Verliehene Rollen', feats: ['lent'], can: ['PUT', ['spools', '1']], load: lent },
   { id: 'humidity', label: 'Luftfeuchte', feats: ['humidity'], can: ['POST', ['humidity']], load: humidity },
+  { id: 'desiccant', label: 'Trockenmittel', feats: ['desiccant'], can: ['PUT', ['locations', '1']], load: desiccant('locations') },
+  { id: 'desiccant_units', label: 'Trockenmittel', feats: ['desiccant'], can: ['PUT', ['ams_units', '1']], load: desiccant('ams_units') },
   { id: 'dunning', label: 'Mahnungen', feats: ['invoicing', 'dunning'], can: ['POST', ['invoices', 'reminders']], load: dunning },
   { id: 'backup', label: 'Sicherungskopie', feats: [], can: ['PUT', ['offsite']], load: backupCopy },
 ];

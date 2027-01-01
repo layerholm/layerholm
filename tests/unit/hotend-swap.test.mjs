@@ -21,7 +21,7 @@ function world() {
   const third = Number(add.run('Dritte', 0.2, 'Standard', 'ERFUNDENDRI', 'stock', null, null).lastInsertRowid);
   /** Run fn in one transaction. */
   const transaction = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
-  const detection = createHotendDetection({ db, functionAn: () => true });
+  const detection = createHotendDetection({ db, featOn: () => true });
   let n = 0;
   /** The printer says this serial number sits left (extruder 1 = left on the H2). */
   const reports = (sn, size = 0.4) => detection.report(pid, 'H2C', { print: { device: { nozzle: { exist: 2, info: [{ id: 1, sn, diameter: size, type: 'HS01', p_t: n++ }] } } } });

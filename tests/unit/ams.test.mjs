@@ -32,7 +32,7 @@ const stubs = {
   printerKTxtOf: (/** @type {any} */ t) => (t.k > 0 ? `K ${t.k}` : ''), printerAmsKValues: {},
 };
 const ctx = vm.createContext({ ...stubs, Object, Set, Array, Number, String, Math, Map, esc, document: { addEventListener() {} },
-  state: { settings: { ui: {} } }, cssCol: (c) => c, fmtNum: (n) => String(Math.round(n)) });
+  state: { settings: { ui: {} } }, cssCol: (c) => c, fmtNum: (n) => String(Math.round(n)), spoolSvgPaint: () => null, spoolPaint: (c) => c });
 vm.runInContext(textCutSource(), ctx);
 // like in the browser: first the colour rules of the server (/gen/rules.js), then the scripts of the app
 const FILES = ['terms.js', 'legacy/old-names.js', 'gfx.js', 'gfx-ams.js', 'ams-graphic.js'].filter((f) => fs.existsSync(path.join(PUBLIC, f))); // gfx-ams.js: not in the old state
@@ -312,16 +312,6 @@ function questionCode() {
 async function api(method) { return method === 'GET' ? QUESTIONS : { ok: true }; }
 
 /**
- * Stand-in for the old-name helper of the browser: the value stays as it is.
- * @param {string} _kind kind of value
- * @param {any} value the value
- * @returns {any}
- */
-function legacyValue(_kind, value) {
-  return value;
-}
-
-/**
  * Environment with those functions and fakes for everything else.
  * @param {{ wizard?: boolean, tour?: boolean }} [screen] what has the screen at the start
  * @returns {{ shown: string[], modal: any, run: (code: string) => any, screen: { wizard?: boolean, tour?: boolean } }}
@@ -333,7 +323,7 @@ function setupOpenAfterClose(screen = {}) {
   /** @param {{ key: string }} question A question dialog opens (and with it the modal). @returns {void} */
   const show = (question) => { shown.push(question.key); modal.open = true; };
   const ctx = vm.createContext({ formAfterClose: (then) => modal.addEventListener('close', then, { once: true }),
-    legacyValue, formModal: modal, amsOpenHeld: false,
+    formModal: modal, amsOpenHeld: false,
     /** Stand-in of the router: the redraw after a question that waited. */
     route() {},
     sessionStorage: { getItem: () => (screen.wizard ? '1' : null) },

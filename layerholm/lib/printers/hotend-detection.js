@@ -18,7 +18,6 @@
 // If the hotend shows up again, the question disappears. "Later" = 'later': only in the hotend list from then on, not asked again.
 import { monoMs } from '../util/clock.js';
 import { HttpError, mustExist } from '../http/http-error.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { usedHotends, hotendShort, changerCompartments, shelfHeads, CHANGER_FIRST_ID, CHANGER_EXTRUDER } from './bambu-nozzles.js';
 import { toolFromPrinterId, seriesNorm } from './hotend-slot.js';
 import { putAway, occupantsOf, WHEREABOUTS } from './hotend-place.js';
@@ -235,13 +234,13 @@ function createAssignment(db) {
 
 /**
  * Hotend detection per printer (state in memory only).
- * @param {{ db: Db, functionAn: (key: string) => boolean, log?: Console }} deps
+ * @param {{ db: Db, featOn: (key: string) => boolean, log?: Console }} deps
  * @returns {{ report: (pid: number, model: string|undefined, raw: Record<string, any>|null|undefined) => number,
  *   known: (sns: string[]) => Record<string, { id: number, name: string }>, entered: (pid: number) => Record<string, DbRow|null>,
  *   reported: () => Array<ReportedHotend & { printer_id: number }>,
  *   questions: (pid?: number|null, withLater?: boolean) => DbRow[], answer: (id: number, reply: string) => DbRow }}
  */
-export function createHotendDetection({ db, functionAn, log = console }) {
+export function createHotendDetection({ db, featOn, log = console }) {
   /** @type {Map<number, { sig: string, checkedAt: number }>} */
   const last = new Map();
   /** @type {Map<number, ReportedHotend[]>} */
@@ -258,7 +257,7 @@ export function createHotendDetection({ db, functionAn, log = console }) {
    */
   function report(pid, model, raw) {
     const nozzle = raw && raw.print && raw.print.device && raw.print.device.nozzle;
-    if (!nozzle || typeof nozzle !== 'object' || !functionAn('hotend_detect')) return 0;
+    if (!nozzle || typeof nozzle !== 'object' || !featOn('hotend_detect')) return 0;
     const sig = JSON.stringify([model, nozzle.exist, nozzle.info]), now = monoMs();
     const old = last.get(pid);
     if (old && old.sig === sig && now - old.checkedAt < NEW_CHECK_MS) return 0;
@@ -296,7 +295,7 @@ export function createHotendDetection({ db, functionAn, log = console }) {
    * @returns {DbRow[]}
    */
   function questions(pid = null, withLater = false) {
-    if (!functionAn('hotend_detect')) return [];
+    if (!featOn('hotend_detect')) return [];
     const states = withLater ? ['open', 'later'] : ['open'];
     return db.prepare(`SELECT id, name, size, serial, status, printer_id, tool_slot, changer, slot_compartment, missing FROM hotends
       WHERE missing IS NOT NULL ORDER BY id`).all()
@@ -316,12 +315,11 @@ export function createHotendDetection({ db, functionAn, log = console }) {
    * Answer to "where did it go?": to stock (printer, slot, compartment cleared), defective or disposed (slot/compartment cleared, date retired)
    * or later (question only in the hotend list). For "the printer still reports it": inside or kept.
    * @param {number} id hotend
-   * @param {string} rawReply answer key (see WHEREABOUTS, plus "later", "inside", "kept"); the old German words are accepted too
+   * @param {string} reply answer key (see WHEREABOUTS, plus "later", "inside", "kept")
    * @returns {DbRow} hotend afterwards
    * @throws {HttpError} 400 on an unknown answer, 404 without an open question
    */
-  function answer(id, rawReply) {
-    const reply = acceptValue('hotend.answer', rawReply);
+  function answer(id, reply) {
     if (!['later', 'inside', 'kept'].includes(reply) && !WHEREABOUTS[reply]) throw new HttpError(400, 'Antwort: stock, defective, discarded oder later');
     const row = mustExist(db.prepare('SELECT * FROM hotends WHERE id = ? AND missing IS NOT NULL').get(id), 'Zu diesem Hotend gibt es keine offene Frage');
     if (row.missing === 'reported') answerReported(row, reply);

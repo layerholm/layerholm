@@ -10,9 +10,14 @@
 // Prefix: none – basic names without a prefix (exception: the list of prefix-free files in tools/global-names.mjs)
 
 /* ---------- Fixed values ---------- */
-const TOAST_MS = 2200;              // normal notice at the bottom
+const TOAST_MS = 6000;              // normal notice at the bottom
+const TOAST_ERROR_MS = 10000;       // an error stays longer
+const TOAST_LETTER_MS = 80;         // a long sentence stays as long as it takes to read …
+const TOAST_LONG_MS = 15000;        // … but no longer than this
+/** How long a notice stays. @param {string} msg @param {number} [least] @returns {number} */
+const toastTime = (msg, least = TOAST_MS) => Math.min(TOAST_LONG_MS, Math.max(least, String(msg).length * TOAST_LETTER_MS));
 const TOAST_FREE_MS = 1000;         // a notice nobody asked for looks again after this time whether the place is free
-const TOAST_BUTTON_MS = 7000;       // notice with a button (undo) stays longer so it can be caught
+const TOAST_BUTTON_MS = 12000;      // notice with a button (undo) stays longer so it can be caught
 const SPOOLS_MAX_AGE_MS = 60000;    // how long the cached spool list in ensureSpools() stays valid
 const DEFAULT_SPOOL_G = 1000;       // spool without weight = 1 kg
 const SAMPLE_MAX_G = 50;            // up to here a roll is a sample without its own spool (server: lib/util/util.js)
@@ -161,9 +166,9 @@ const eur = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' 
  * @param {number|string|null} n amount
  * @returns {string}
  */
-const fmtEur = (n) => eur.format(Number(n) || 0).replace('-', '−');
+const fmtEur = (n) => (typeof me !== 'undefined' && me?.areas?.prices === false ? '– €' : eur.format(Number(n) || 0).replace('-', '−'));
 /** Price of a stored item: 0 is the column default, so it reads "ohne Preis". @param {number|string|null} n amount @returns {string} */
-const fmtItemPrice = (n) => (Number(n) ? fmtEur(n) : 'ohne Preis');
+const fmtItemPrice = (n) => (Number(n) || fmtEur(n) === '– €' ? fmtEur(n) : 'ohne Preis');
 /**
  * Note where costs contain a spool without a price: its material counts as 0 €, nothing is estimated.
  * @param {Array<{ spool_id?: number|null, grams?: number, cost?: number, label?: string }>} items filament items of one or more prints
@@ -188,6 +193,8 @@ const fmtPaid = (n) => (n === undefined || Number.isNaN(n) ? '' : fmtEur(n));
  * @returns {string}
  */
 const fmtNum = (n, d = 1) => (Number(n) || 0).toLocaleString('de-DE', { maximumFractionDigits: d });
+/** Percent with a no-break space: the sign never stands on another line than its figure. @param {number|string} n @returns {string} */
+const fmtPct = (n) => `${n}\u00a0%`;
 /** Grams per kilogram; from BELOW_KG_G on a weight reads as "1 kg" (999.6 g rounds up). */
 const KG_G = 1000, BELOW_KG_G = 999.5;
 /**
@@ -404,7 +411,8 @@ const MAX_AMOUNT_INPUT = 1e9;
  */
 function readNumberText(v, thousandDots) {
   if (typeof v === 'number') return v;
-  const s = String(v ?? '').trim().replace(/\s|€/g, '');
+  // "7,-" and "7.–" mean whole euros, like the server (lib/util/util.js wholeEuros)
+  const s = String(v ?? '').trim().replace(/\s|€/g, '').replace(/(\d[.,])[-‐-―−]{1,2}$/, '$100');
   if (!s) return NaN;
   if (thousandDots && /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ''));
   const decimalSep = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.';
@@ -452,13 +460,13 @@ function apiMarkOffline(res) {
   offlineMark(apiSwHeader(res, 'offline') ? apiSwHeader(res, 'cached-at') || '?' : null);
 }
 /**
- * Marker header of sw.js. An answer stored (or a service worker still running) from an earlier version carries the old name.
+ * Marker header of sw.js.
  * @param {Response} res
  * @param {'offline'|'cached-at'} name
  * @returns {string|null}
  */
 function apiSwHeader(res, name) {
-  return res.headers.get(`x-layerholm-${name}`) || res.headers.get(LEGACY_SW_HEADERS[name]);
+  return res.headers.get(`x-layerholm-${name}`);
 }
 /**
  * Session expired or signed out → clear the offline storage and show the sign-in
@@ -491,30 +499,39 @@ function apiSaved(sent) { document.dispatchEvent(new CustomEvent('layerholm:save
  * @throws {Error} error message of the server; booking queued offline: error with `queued: true`
  */
 async function api(method, url, body) {
-  const wire = body ? legacyRequest(url, body) : body, sent = performance.now();
+  const sent = performance.now();
   let res, data = null;
   try {
     res = await fetch('/api/' + url, { method,
       headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: wire ? JSON.stringify(wire) : undefined,
+      body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) {
     // server not reachable: queue the booking on the device, ask again later
-    if (apiQueueOffline(method, url, wire)) throw queuedError();
+    if (apiQueueOffline(method, url, body)) throw queuedError();
     throw new Error(errorText(e.message), { cause: e });
   }
   apiMarkOffline(res);
   try { data = await res.json(); } catch { /* empty answer or no JSON: data stays null */ }
-  if (!data && PROXY_DOWN_STATUS.includes(res.status) && apiQueueOffline(method, url, wire)) throw queuedError();
+  if (!data && PROXY_DOWN_STATUS.includes(res.status) && apiQueueOffline(method, url, body)) throw queuedError();
   if (res.status === 401 && data && data.auth) apiSessionExpired(data);
   if (!res.ok) {
-    legacyErrorAnswer(data);
-    if (data && data.alarm) return apiDespiteAlarm(method, url, body, apiError(data, res.status));
+    if (data && (data.alarm || data.reason === 'bin_taken')) return apiAsks(method, url, body, apiError(data, res.status));
     throw apiError(data, res.status);
   }
-  if (method !== 'GET') apiSaved(sent);
-  return legacyAnswer(url, data);
+  if (method !== 'GET' && !url.startsWith('invoices/preview/')) apiSaved(sent); // a preview stores nothing, what was typed stays unsaved
+  return data;
 }
+
+/**
+ * The server asks before it does it: a smoke alarm, or a taken compartment (bins.js).
+ * @param {'GET'|'POST'|'PUT'|'DELETE'} method
+ * @param {string} url
+ * @param {any} body
+ * @param {any} question
+ * @returns {Promise<any>}
+ */
+const apiAsks = (method, url, body, question) => (question.alarm ? apiDespiteAlarm : binsAskTaken)(method, url, body, question);
 
 /**
  * The server asks first: the smoke detector reports an alarm. With a yes the request goes out again.
@@ -617,7 +634,24 @@ let appToastEl = null; // kept here: a window that is redrawn or removed takes t
 const appToastWindows = new Set(); // windows the action of the notice has opened: its time does not run while one is open
 let appToastOwn = false; // false once the person did something outside those windows: a later window belongs to another action
 /** The element of the notice, also while it is out of the page. @returns {HTMLElement} */
-const toastNode = () => appToastEl || (appToastEl = $('#toast'));
+const toastNode = () => appToastEl || (appToastEl = toastHold($('#toast')));
+/**
+ * The notice waits while the mouse is moved onto it; one that appears below a resting pointer or finger runs out as usual.
+ * A tap closes it, unless it has a button.
+ * @param {HTMLElement} t the message element
+ * @returns {HTMLElement}
+ */
+function toastHold(t) {
+  t?.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') clearTimeout(appToastTimer); });
+  t?.addEventListener('pointerleave', () => { if (t.classList.contains('has-btn')) toastRunOut(t); else toastLeave(t, TOAST_MS); });
+  t?.addEventListener('click', () => { if (!t.classList.contains('has-btn')) t.classList.remove('show'); });
+  return t;
+}
+/** Take the notice away after this time. @param {HTMLElement} t the message element @param {number} ms @returns {void} */
+function toastLeave(t, ms) {
+  clearTimeout(appToastTimer);
+  appToastTimer = setTimeout(() => t.classList.remove('show', 'has-btn'), ms);
+}
 /** The window opened last, the only one that takes taps and keys (forms.js numbers them). @returns {HTMLElement|null} */
 const toastWindow = () => /** @type {any[]} */ ([...document.querySelectorAll('dialog[open]')]).sort((a, b) => (b.formOpened || 0) - (a.formOpened || 0))[0] || null;
 /**
@@ -648,10 +682,10 @@ function toastPlace(t = appToastEl, mayPad = true) {
   t.classList.toggle('over', !below);
   const foot = /** @type {HTMLElement|null} */ (dlg.querySelector('.m-foot'));
   t.style.bottom = below ? '' : `${(foot ? foot.offsetHeight : 0) + TOAST_GAP_PX}px`;
-  if (mayPad && !below && t.classList.contains('has-btn')) toastMakeRoom(t, dlg);
+  if (mayPad && !below) toastMakeRoom(t, dlg); // a plain notice as well: what it covers can be scrolled into sight
 }
 /**
- * A notice with a button stays: what lies under it can be scrolled into sight. The space is never taken back while the window is open,
+ * A notice stays a while: what lies under it can be scrolled into sight. The space is never taken back while the window is open,
  * because that would move the content.
  * @param {HTMLElement} t the message element
  * @param {HTMLElement} dlg window
@@ -662,31 +696,35 @@ function toastMakeRoom(t, dlg) {
   if (body && body.scrollHeight > body.clientHeight) body.style.paddingBottom = `${t.offsetHeight + 2 * TOAST_GAP_PX}px`;
 }
 if (typeof window !== 'undefined') window.addEventListener?.('resize', () => toastPlace(appToastEl, false));
-/** Short notice at the bottom of the screen. An offer to undo stays: the notice then appears above it. @param {string} msg @returns {void} */
-function toast(msg) {
+/**
+ * Short notice at the bottom of the screen. An offer to undo stays: the notice then appears above it.
+ * @param {string} msg
+ * @param {number} [least] shortest time in ms
+ * @returns {void}
+ */
+function toast(msg, least = TOAST_MS) {
   const t = toastNode();
-  if (t.classList.contains('show') && t.classList.contains('has-btn')) { toastAbove(t, msg); return; }
+  if (t.classList.contains('show') && t.classList.contains('has-btn')) { toastAbove(t, msg, least); return; }
   toastLift(t);
   t.classList.remove('has-btn');
   t.classList.add('show');
   t.textContent = msg;
   toastPlace(t);
-  clearTimeout(appToastTimer);
-  appToastTimer = setTimeout(() => t.classList.remove('show'), TOAST_MS);
+  toastLeave(t, toastTime(msg, least));
 }
-/** A further line on the notice that offers "undo". @param {HTMLElement} t the message element @param {string} msg @returns {void} */
-function toastAbove(t, msg) {
+/** A further line on the notice that offers "undo". @param {HTMLElement} t the message element @param {string} msg @param {number} least @returns {void} */
+function toastAbove(t, msg, least) {
   toastLift(t);
   t.querySelector('.toast-note')?.remove();
   t.insertAdjacentHTML('afterbegin', `<span class="toast-note">${esc(msg)}</span>`);
   const note = t.querySelector('.toast-note');
   toastPlace(t);
-  setTimeout(() => { note.remove(); toastPlace(t); }, TOAST_MS);
+  setTimeout(() => { note.remove(); toastPlace(t); }, toastTime(msg, least));
 }
 /** Let the notice with a button run out, unless a window of its action is open. @param {HTMLElement} t the message element @returns {void} */
 function toastRunOut(t) {
   clearTimeout(appToastTimer);
-  if (!appToastWindows.size) appToastTimer = setTimeout(() => t.classList.remove('show', 'has-btn'), TOAST_BUTTON_MS);
+  if (!appToastWindows.size) toastLeave(t, TOAST_BUTTON_MS);
 }
 /** A window has opened: does it belong to the action of the notice? @param {HTMLElement} dlg @returns {void} */
 function toastWindowOpened(dlg) {
@@ -800,7 +838,7 @@ function actionToast(msg, label, fn) {
   });
 }
 /** Write an error to the console and show it as a notice. @param {Error} e @returns {void} */
-function fail(e) { console.error(e); toast(errorText(e.message)); }
+function fail(e) { console.error(e); toast(errorText(e.message), TOAST_ERROR_MS); }
 /**
  * Translate English technical messages into an understandable sentence (run 10, l10-15: "bad port"); everything else stays as it is.
  * @param {string|undefined} text message
@@ -879,6 +917,9 @@ function colorCss(name) {
 /** Color code of a spool for comparing: the stored one, without one that of the color dot; '' = the app does not know the name. */
 const spoolHex = (s) => normHex(s.color_hex) || normHex(/#[0-9a-f]{6}|#[0-9a-f]{3}/i.exec(COLOR_WORDS.find(([w]) => String(s.color || '').toLowerCase()
   .includes(w))?.[1] || '')?.[0]);
+/** Is the color of this spool only a guess from its name? Said while the tidy hints are on. */
+const spoolHexGuessed = (s) => feat('tidy_hints') && !s.color_hex && Boolean(spoolHex(s));
+const SPOOL_HEX_GUESS_TEXT = 'Farbe aus dem Namen geschätzt';
 /** Note that names the spools whose color the app cannot compare. @param {string[]|undefined} names @returns {string} */
 const noColorCodeText = (names) => (!names?.length ? '' : names.length === 1 ? `Rolle ${names[0]} hat keinen Farbcode` : `Rollen ${names.join(', ')} haben keinen Farbcode`);
 // Color codes: #RGB, #RGBA, #RRGGBB or #RRGGBBAA (AA = opacity, e.g. for clear filament)
@@ -902,11 +943,12 @@ const isClearHex = (h) => normHex(h).length === 9;
  * @param {string|null|undefined} color color name
  * @param {string} [cls=''] additional CSS class
  * @param {string|null} [hex=null] color code
+ * @param {string|null} [more=null] further colors of the roll (spool-colors.js): the dot is split into fields
  * @returns {string} HTML
  */
-const dot = (color, cls = '', hex = null) => {
-  const c = normHex(hex) || colorCss(color);
-  return `<span class="dot ${cls}${c.length === 9 || /^#[0-9a-f]{8}$/i.test(c) ? ' clear' : ''}" data-css="--c:${cssCol(c)}"></span>`;
+const dot = (color, cls = '', hex = null, more = null) => {
+  const c = normHex(hex) || colorCss(color), split = moreColors(more).length ? `;background:${colorFill(c, more)}` : '';
+  return `<span class="dot ${cls}${c.length === 9 || /^#[0-9a-f]{8}$/i.test(c) ? ' clear' : ''}" data-css="--c:${cssCol(c)}${split}"></span>`;
 };
 /**
  * Start value for <input type=color> (#rrggbb) from a color code or color name.
@@ -953,7 +995,7 @@ const ICON = {
 // fetch the spools themselves with ensureSpools().
 const state = { suggest: {}, spools: [], hotends: [], expenses: [], purchases: [], stats: null, locations: /** @type {StorageLocation[]} */ ([]),
   /** Locations only for accessories and spare parts (no filament), see locationsSet */
-  accessoryLocations: /** @type {StorageLocation[]} */ ([]), productLocations: /** @type {StorageLocation[]} */ ([]), sorts: [], settings: {}, amsUnits: [], tare: [],
+  accessoryLocations: /** @type {StorageLocation[]} */ ([]), productLocations: /** @type {StorageLocation[]} */ ([]), sorts: [], settings: {}, amsUnits: [], tare: [], reels: [],
   /** Own kinds under „Nur für“ (own-kinds.js) */
   ownKinds: /** @type {{ id: number, name: string }[]} */ ([]),
   /** Network share to the print folder (samba, ha, none), '' until read; see termsShareAddress */

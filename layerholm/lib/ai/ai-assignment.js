@@ -1,7 +1,6 @@
 // Recognised order (result of the shop parsers or the AI) → proposal for goods receipt.
 // Assigns manufacturers, shops, types and colours to the entries that already exist, so that no duplicates
 // with a different spelling arise, and remembers the user's corrections when booking (table ai_alias).
-import { orderWithWords } from './ai-words.js';
 import { currencyCode, currencyName, UNKNOWN_CURRENCY, isPlausibleDate, latestDocumentDate, groupThousands } from '../util/util.js';
 
 /** Comparison key: lower case, umlauts spelled out, "+" = "plus", only letters and digits. @param {unknown} s @returns {string} */
@@ -401,7 +400,7 @@ export function createAiMatching(ctx) {
    * @returns {object}
    */
   function mapOrder(stored, noHeader = false) {
-    const order = orderWithWords(stored); // a job stored before names version 17 carries the old words
+    const order = stored;
     // an order number without a digit is a word fragment, e.g. "wurde" from a subject without a number
     if (order.order_number && !/\d/.test(order.order_number)) order.order_number = null;
     order.currency = currencyCode(order.currency) || 'EUR';

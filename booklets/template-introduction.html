@@ -56,19 +56,21 @@
   .cols-3 > div { border-top: .8mm solid var(--orange); padding-top: 3mm; }
   .cols-3 h3 { font-size: 13pt; color: var(--teal); margin-bottom: 1.5mm; }
   .cols-3 p { font-size: 10pt; color: #34464a; }
-  .list { margin-top: 11mm; display: grid; grid-template-columns: 1fr 1fr; gap: 0 9mm; }
-  .list > div { padding: 4mm 0; border-bottom: .25mm solid var(--line); display: grid; grid-template-columns: 8mm 1fr; }
-  .list .n { font-family: Bahnschrift, sans-serif; font-weight: 700; color: var(--orange-text); font-size: 13pt; line-height: 1.2; }
-  .list b { display: block; font-size: 10.5pt; }
-  .list p { font-size: 9.3pt; color: var(--muted); }
   .problem { margin-top: 8mm; background: var(--cream); border-left: 1.2mm solid var(--teal); padding: 4mm 5mm; font-size: 11pt; color: #34464a; max-width: 170mm; }
+
+  /* more than filament: six areas with a picture each */
+  .areas { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 7mm; margin-top: 5mm; }
+  .areas .pic { height: 39mm; overflow: hidden; border-radius: 2.5mm; border: .3mm solid #b9ae93; background: #fffdf6; box-shadow: 0 1mm 3.5mm rgba(15,60,70,.18); }
+  .areas .pic img { display: block; width: 100%; height: auto; }
+  .areas h3 { font-size: 12.5pt; color: var(--teal); margin: 2.4mm 0 .6mm; }
+  .areas p { font-size: 9.6pt; line-height: 1.42; color: #34464a; }
 
   /* feature pages */
   .points { list-style: none; padding: 0; display: grid; gap: 2.6mm; }
   .points li { padding-left: 5.5mm; position: relative; font-size: 10.3pt; }
   .points li::before { content: ""; position: absolute; left: 0; top: 2.2mm; width: 2.6mm; height: 1.4mm; background: var(--orange); border-radius: .7mm; }
   .cols-2 { display: grid; gap: 7mm; align-items: start; }
-  .status-box { margin-top: 5mm; border: .3mm solid var(--line); border-left: 1.2mm solid var(--orange); background: #fff; padding: 3mm 4mm; font-size: 9.3pt; color: #34464a; }
+  .status-box { margin-top: 3.5mm; border: .3mm solid var(--line); border-left: 1.2mm solid var(--orange); background: #fff; padding: 2.4mm 4mm; font-size: 9.3pt; color: #34464a; }
   .status-box b { color: var(--ink); }
   .table-wrap { width: 100%; border-collapse: collapse; margin-top: 7mm; font-size: 9.6pt; }
   .table-wrap th { text-align: left; font-family: Bahnschrift, sans-serif; font-size: 8.5pt; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: 0 3mm 2mm 0; border-bottom: .5mm solid var(--teal); }
@@ -85,16 +87,16 @@
   .price .gross small { display: block; font-size: 10pt; color: var(--sand); letter-spacing: .12em; text-transform: uppercase; margin-top: 1.5mm; font-weight: 400; }
   .price p { font-size: 10pt; color: #d4e6e4; }
   .price b { color: #fff; }
-  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm 9mm; margin-top: 4mm; }
+  .limits { display: grid; grid-template-columns: 1fr 1fr; gap: 2.4mm 9mm; margin-top: 3mm; }
   .limits h3 { font-size: 11.5pt; color: var(--teal); margin-bottom: 1mm; }
   .limits p { font-size: 9.6pt; color: #34464a; }
-  .tested { margin-top: 7mm; display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
-  .tested > div { border-radius: 3mm; padding: 4.5mm 5mm; font-size: 9.6pt; }
+  .tested { margin-top: 5mm; display: grid; grid-template-columns: 1fr 1.12fr; gap: 5mm; }
+  .tested > div { border-radius: 3mm; padding: 4mm 4.5mm; font-size: 9.4pt; }
   .tested h3 { font-size: 11pt; margin-bottom: 1.5mm; }
   .tested .yes { background: var(--cream); } .tested .yes h3 { color: var(--teal); }
   .tested .no { background: #fff; border: .3mm dashed #b9ae93; } .tested .no h3 { color: #8a5a12; }
   .tested ul { margin: 0; padding-left: 4.5mm; } .tested li { margin: .6mm 0; }
-  .with { margin-top: 8mm; background: var(--teal); color: #fff; border-radius: 3mm; padding: 6mm 7mm; }
+  .with { margin-top: 5mm; background: var(--teal); color: #fff; border-radius: 3mm; padding: 4.5mm 6mm; }
   .with h3 { font-size: 15pt; color: #fff; margin-bottom: 2mm; }
   .with p { font-size: 10.3pt; color: #d4e6e4; } .with p + p { margin-top: 1.5mm; }
   .with b { color: var(--orange-hell); }
@@ -109,7 +111,7 @@
     .fuss { position: static; margin-top: 8mm; }
     h2 { font-size: 20pt; max-width: none; }
     .lead, .problem { max-width: none; }
-    .cols-3, .list, .steps, .limits, .tested { grid-template-columns: 1fr; }
+    .areas, .cols-3, .steps, .limits, .tested { grid-template-columns: 1fr; }
     .cols-2 { grid-template-columns: 1fr !important; }
     .cols-2 > div:has(.phone) { max-width: 60mm; }
     .price { grid-template-columns: 1fr; }

@@ -6,8 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, setFeatures, tempDir } from './helpers.mjs';
-import { TIMELAPSE_PRINT1, TIMELAPSE_NONE, PRINT_SHARE_FOLDER, PHOTO_PRINT1, OLD_STORAGE_PARTS, OLD_STORAGE_KINDS, OLD_STORAGE_FIELDS, OLD_STORAGE_KIND_FIELD,
-  OLD_STORAGE_DELETED_FIELD } from './legacy/german-data.mjs';
+import { TIMELAPSE_PRINT1, TIMELAPSE_NONE, PRINT_SHARE_FOLDER, PHOTO_PRINT1, OLD_STORAGE_PARTS, OLD_STORAGE_KINDS, OLD_STORAGE_KIND_FIELD } from './legacy/german-data.mjs';
 
 const PW = crypto.randomBytes(9).toString('hex');
 const data = tempDir('lh-cleanup-');
@@ -139,21 +138,14 @@ try {
   ok(/Aufräumen/.test(log) && log.includes(TIMELAPSE_PRINT1) && /chef/.test(log) && /mit Verknüpfung/.test(log), 'Protokoll: Art, Dateiname, Konto, Hinweis auf Verknüpfung');
   ok(!new RegExp(`${TIMELAPSE_NONE}.*mit Verknüpfung`).test(log), 'Gegenprobe: freie Löschung ohne Hinweis auf Verknüpfung');
 
-  // ---- Old request fields (F3): `art` still applies, the response knows only the new names ----
-  const oldQuery = await call('GET', `storage/files?${OLD_STORAGE_KIND_FIELD}=${OLD_STORAGE_KINDS[0][0]}`);
-  ok(oldQuery.status === 200 && oldQuery.body.kind === 'timelapse' && typeof oldQuery.body.count === 'number' && Array.isArray(oldQuery.body.entries),
-    `alte Abfrage ?art= gilt weiter, Antwort mit kind, count, entries (${oldQuery.status})`);
-  // Old kind values (until 17.12.2026): still accepted, answered with the new key. Counter-check: without LEGACY_KINDS in lib/core/cleanup.js these are 400.
-  for (const [old, now] of OLD_STORAGE_KINDS) {
-    const answer = await call('GET', `storage/files?kind=${old}`);
-    ok(answer.status === 200 && answer.body.kind === now, `alter Wert kind=${old} gilt weiter, Antwort sagt ${now} (${answer.status})`);
-  }
-  const oldNames = OLD_STORAGE_FIELDS;
-  ok(!oldNames.some((n) => n in oldQuery.body) && !oldQuery.body.entries.some((/** @type {any} */ e) => oldNames.some((n) => n in e)),
-    'Antwort trägt keinen alten Namen');
-  const oldBody = await call('POST', 'storage/files', { [OLD_STORAGE_KIND_FIELD]: OLD_STORAGE_KINDS[0][0], ids: ['does-not-exist.mp4'] });
-  ok(oldBody.status === 200 && oldBody.body.deleted === 0 && oldBody.body.skipped.length === 1 && oldBody.body.skipped[0].reason && !(OLD_STORAGE_DELETED_FIELD in oldBody.body),
-    `alter Körper { art } gilt weiter, Antwort mit deleted, skipped, reason (${oldBody.status})`);
+  // ---- Old request words: refused, nothing is listed or deleted by guessing ----
+  const oldKind = OLD_STORAGE_KINDS[0][0];
+  const asked = [
+    await call('GET', `storage/files?${OLD_STORAGE_KIND_FIELD}=${oldKind}`),
+    await call('POST', 'storage/files', { [OLD_STORAGE_KIND_FIELD]: oldKind, ids: ['a.mp4'] }),
+  ];
+  for (const [old] of OLD_STORAGE_KINDS) asked.push(await call('GET', `storage/files?kind=${old}`));
+  ok(asked.every((r) => r.status === 400), `alte Wörter für die Art werden abgelehnt (${asked.map((r) => r.status).join(',')})`);
 
   // ---- can be switched off ----
   await setFeatures(call, { data_cleanup: false });

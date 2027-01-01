@@ -7,7 +7,7 @@ import { createReprint } from '../../layerholm/lib/printing/reprint.js';
 
 /** The tables the questions read. */
 const SCHEMA = `CREATE TABLE prints (id INTEGER PRIMARY KEY, name TEXT, date TEXT, project_id INTEGER, file_name TEXT, file_plate INTEGER, parts_ok INTEGER,
-    parts_total INTEGER, success INTEGER, flawed INTEGER DEFAULT 0, review INTEGER DEFAULT 0, open_outcome INTEGER DEFAULT 0, created_at TEXT);
+    parts_total INTEGER, success INTEGER, flawed INTEGER DEFAULT 0, review INTEGER DEFAULT 0, open_outcome INTEGER DEFAULT 0, created_at TEXT, mark TEXT);
   CREATE TABLE printer_jobs (id INTEGER PRIMARY KEY, print_id INTEGER, plate INTEGER, started_at TEXT, ended_at TEXT, printer_id INTEGER, state TEXT);
   CREATE TABLE queue_ticks (job_id INTEGER, planned_id INTEGER, planned_created TEXT, at TEXT);
   CREATE TABLE planned_prints (id INTEGER PRIMARY KEY, name TEXT, created_at TEXT, done INTEGER DEFAULT 0, plate INTEGER, file TEXT, wish_id INTEGER);

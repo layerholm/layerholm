@@ -674,9 +674,11 @@ const STATE_FILE = path.join(TOOLS, 'code-state.json');
  * @returns {{ file: string, full: string }[]}
  */
 export function filesCollect() {
+  // a copy of a file that is measured at its source (byte equality: layerholm/shared/sync-check.mjs) does not count a second time
+  const COPIES = new Set(['gateway/lib/qr.js']);
   const app = ['server.js', ...filesUnder(APP, 'lib', true), ...filesUnder(APP, 'public', false)].filter((n) => n.endsWith('.js'))
     .map((file) => ({ file, full: path.join(APP, file) }));
-  const gateway = filesUnder(APP, 'gateway', true).filter((n) => /\.m?js$/.test(n) && !/^gateway\/(data|node_modules)\//.test(n))
+  const gateway = filesUnder(APP, 'gateway', true).filter((n) => /\.m?js$/.test(n) && !/^gateway\/(data|node_modules)\//.test(n) && !COPIES.has(n))
     .map((file) => ({ file, full: path.join(APP, file) }));
   const rest = [...filesUnder(ROOT, 'tools', false), ...filesUnder(ROOT, 'tests', true)]
     .filter((n) => /\.m?js$/.test(n) && !n.startsWith('tests/data/')).map((file) => ({ file, full: path.join(ROOT, file) }));
@@ -942,8 +944,17 @@ function listOutput(result, argv) {
   // the real violations first: exempt ones and warnings must not hide them
   result.violations.filter((v) => !v.exempt).forEach((v) => console.log(formatLine(v)));
   result.style.filter((v) => v.level === 'error').forEach(style);
-  result.violations.filter((v) => v.exempt).forEach((v) => console.log(formatLine(v)));
   if (argv.includes('--warnings')) result.style.filter((v) => v.level !== 'error').forEach(style);
+}
+
+/**
+ * Print the functions that are exempt and exceptions without a match. Comes last: on red, what has to be fixed stands above.
+ * @param {Record<string, any>} result
+ * @returns {void}
+ */
+function closingOutput(result) {
+  result.violations.filter((v) => v.exempt).forEach((v) => console.log(formatLine(v)));
+  result.unusedExceptions.forEach((a) => console.log(`Note: exception without a match: ${a.file} ${a.function}`));
 }
 
 /**
@@ -967,12 +978,12 @@ function main(argv) {
   result.exceptionError = out.error;
   if (json) console.log(JSON.stringify(result, null, 2));
   else listOutput(result, argv);
-  if (report) return 0;
+  if (report) { if (!json) closingOutput(result); return 0; }
   const styleError = result.style.filter((v) => v.level === 'error').length;
   const namesError = names.length ? 0 : globalNamesDuplicate();
   const stateError = names.length ? 0 : stateCheck(result.state, json);
   const notExempt = (json ? result.violations.filter((v) => !v.exempt).length : sums(result, out.error)) + styleError + namesError + stateError;
-  if (!json) result.unusedExceptions.forEach((a) => console.log(`Note: exception without a match: ${a.file} ${a.function}`));
+  if (!json) closingOutput(result);
   if (result.measureErrors.length || out.error.length) return 2;
   return notExempt ? 1 : 0;
 }

@@ -23,12 +23,13 @@ import { statusNamesHints } from '../db/names-hints.js';
 import { httpsStatusRow } from '../http/https-state.js';
 import { legacyUseReport } from './legacy-use.js';
 import { printShare } from './print-share.js';
+import { plainError } from '../util/plain-error.js';
 
 /**
  * What createStatus registers in the core (for the areas see the core in lib/core/core.js).
  * @typedef {object} CoreStatus
  * @property {() => { kind: string; label: string; host?: string; }} platformInfo Environment the app runs in (for matching instructions).
- * @property {(k: string) => boolean} functionAn Is the feature switched on? (saved choice, otherwise the default from lib/core/features.js)
+ * @property {(k: string) => boolean} featOn Is the feature switched on? (saved choice, otherwise the default from lib/core/features.js)
  * @property {() => { at: string; platform: object; items: object[]; drives: object[]; updates: object; legacy_use: object;
  *   }} systemStatus Overview 'Mehr › Status': one line per area with state ok/warn/error/off/info, plus storage per drive.
  */
@@ -164,7 +165,7 @@ export function createStatus(core) {
    * @param {string} k key of the feature
    * @returns {boolean}
    */
-  const functionAn = (k) => isOn(settingsView(), k);
+  const featOn = (k) => isOn(settingsView(), k);
   /** Version older than this many days → yellow (`bitte aktualisieren`) */
   const VERSION_WARN_DAYS = 120;
   // quick_check reads the whole database (almost half a second at 100 MB, during which the server does nothing else) –
@@ -193,7 +194,7 @@ export function createStatus(core) {
       }
       const verdict = dbCheck.v;
       add('Programm', 'Datenbank', verdict === 'ok' ? 'ok' : 'error', verdict === 'ok' ? 'in Ordnung' : `Prüfung meldet: ${verdict}`);
-    } catch (e) { add('Programm', 'Datenbank', 'error', e.message); }
+    } catch (e) { add('Programm', 'Datenbank', 'error', plainError(e.message)); }
   }
   /** Status: nightly backup and copy to the NAS. @param {StatusAddFn} add @returns {void} */
   function statusBackups(add) {
@@ -204,7 +205,7 @@ export function createStatus(core) {
         const hours = (Date.now() - new Date(latest.mtime).getTime()) / MS_PER_HOUR;
         add('Sicherung', 'Nächtliche Sicherung', stateSince(latest.mtime, hours < BACKUP_WARN_HOURS), `zuletzt ${ago(latest.mtime)}`, '#settings?g=backup&f=backup-list');
       }
-    } catch (e) { add('Sicherung', 'Nächtliche Sicherung', 'error', e.message); }
+    } catch (e) { add('Sicherung', 'Nächtliche Sicherung', 'error', plainError(e.message)); }
     const off = offsite.publicConfig();
     if (!off.enabled) add('Sicherung', 'Kopie auf NAS', 'off', 'nicht eingerichtet', '#settings?g=backup&f=offsite-settings');
     else if (off.status && off.status.ok === false) add('Sicherung', 'Kopie auf NAS', 'error', `fehlgeschlagen${off.status.at ? ` (${ago(off.status.at)})` :
@@ -230,10 +231,10 @@ export function createStatus(core) {
   }
   /** Status: per printer connected or not. @param {StatusAddFn} add @returns {void} */
   function statusPrinters(add) {
-    const printers = printersOverview().filter((p) => !p.empty);
+    const printers = printersOverview().filter((p) => !p.empty && !p.sample);
     if (!printers.length) add('Drucker', 'Drucker', 'off', 'noch keiner eingerichtet', '#settings?g=printer&f=prn-add');
     for (const p of printers) {
-      if (!p.configured) add('Drucker', p.name, 'off', 'keine Adresse eingetragen', '#printer');
+      if (!p.configured || p.ready === false) add('Drucker', p.name, 'off', p.configured ? 'nicht eingerichtet' : 'nicht eingerichtet: keine Adresse eingetragen', '#printer');
       else add('Drucker', p.name, ...printerLink(p), '#printer');
     }
   }
@@ -273,13 +274,13 @@ export function createStatus(core) {
     if (nc.channel === 'off') add('Dienste', 'Benachrichtigungen', 'off', 'aus', '#settings?g=notify&f=nf-form');
     else if (notifications.lastError()) add('Dienste', 'Benachrichtigungen', 'error', mailPrefix(nc) + notifications.lastError(), '#settings?g=notify&f=nf-form');
     else add('Dienste', 'Benachrichtigungen', 'ok', `${NOTIFY_CHANNEL_NAMES[nc.channel] || nc.channel} eingerichtet`, '#settings?g=notify&f=nf-form');
-    if (!functionAn('homeassistant')) add('Dienste', 'Home Assistant (MQTT)', 'off', 'Funktion aus');
+    if (!featOn('homeassistant')) add('Dienste', 'Home Assistant (MQTT)', 'off', 'Funktion aus');
     else {
       const s = ha.publicConfig().status || {};
       add('Dienste', 'Home Assistant (MQTT)', s.ok === true ? 'ok' : s.ok === false ? 'error' : 'warn', s.ok === true ? `${s.sensors || 0} Sensoren` : s.error ||
         'noch nicht verbunden', '#settings?g=homeassistant');
     }
-    if (!functionAn('spoolman')) add('Dienste', 'Spoolman-Schnittstelle', 'off', 'Funktion aus');
+    if (!featOn('spoolman')) add('Dienste', 'Spoolman-Schnittstelle', 'off', 'Funktion aus');
     else {
       const sm = spoolmanApi.publicConfig();
       add('Dienste', 'Spoolman-Schnittstelle', sm.enabled ? 'ok' : 'off', sm.enabled ? '/api/v1 bereit' : 'nicht freigegeben', '#settings?g=spoolman');
@@ -329,7 +330,7 @@ export function createStatus(core) {
     return { at: new Date().toISOString(), platform, items, drives, updates: core.late.updateState(platform.kind === 'windows'), legacy_use: legacyUseReport(core.DATA_DIR) };
   }
 
-  Object.assign(core, /** @satisfies {CoreStatus} */ ({ platformInfo, functionAn, systemStatus }));
+  Object.assign(core, /** @satisfies {CoreStatus} */ ({ platformInfo, featOn, systemStatus }));
 }
 
 /** Status: stored numbers that are unreadable, only when there are some. @param {Core} core @param {StatusAddFn} add @returns {void} */
@@ -346,7 +347,7 @@ function statusHttps(add) {
 
 /** Status: smoke detectors (only with the feature on); a detector that is out watches nothing. @param {Core} core @param {StatusAddFn} add @returns {void} */
 function statusSmokeDetectors(core, add) {
-  if (!core.functionAn('smoke_alarm')) return;
+  if (!core.featOn('smoke_alarm')) return;
   const smoke = /** @type {{ entities: string[], outages: { name: string, long: boolean }[] }} */ (/** @type {any} */ (core.security.status()).smoke);
   const { entities, outages } = smoke, hash = '#settings?g=power&f=smoke-form';
   if (!entities.length) add('Dienste', 'Rauchmelder', 'off', 'keine Melder eingetragen', hash);
@@ -359,16 +360,16 @@ function statusSmokeDetectors(core, add) {
  * @param {Core} core
  */
 function statusUpdates(core) {
-  const { db, notify, functionAn, platformInfo } = core;
+  const { db, notify, featOn, platformInfo } = core;
   const version = core.appVersion || '';
-  const updates = updateStart({ db, notify, functionAn, version });
+  const updates = updateStart({ db, notify, featOn, version });
   const appDir = fileURLToPath(new URL('../../', import.meta.url));
   let packageText = '';
   try { packageText = fs.readFileSync(path.join(appDir, 'package.json'), 'utf8'); } catch { /* without package.json no project page */ }
   /** Is any printer printing right now? @returns {boolean} */
-  const printing = () => [...core.late.runtimes().values()].some((rt) => core.late.isBusy(rt.conn.live()));
+  const printing = () => [...core.late.runtimes().values()].some((rt) => !rt.sample && core.late.isBusy(rt.conn.live()));
   const repo = repoAddress(environment('REPO'), packageText);
-  const updateHelper = createUpdateHelper({ dataDir: core.DATA_DIR, appDir, on: () => functionAn('self_update'), printing,
+  const updateHelper = createUpdateHelper({ dataDir: core.DATA_DIR, appDir, on: () => featOn('self_update'), printing,
     platform: platformInfo, backup: () => core.backupBefore(), logEvent: core.logEvent, load: () => settingRead(db, UPDATE_REQUEST),
     save: (value) => settingSet(db, UPDATE_REQUEST, value) });
   followSetupChoice(core, updateHelper);
@@ -395,12 +396,12 @@ function settingRead(db, key) {
 
 /**
  * Status lines for virus scanner, external data, access and workbench; plus the timers for outdated
- * virus signatures and for refreshing the filament database. Reads functionAn from createStatus.
+ * virus signatures and for refreshing the filament database. Reads featOn from createStatus.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
  * @returns {void}
  */
 export function createStatusSecurity(core) {
-  const { db, notify, library, filamentDb, virusScan, stockWorkshop, functionAn } = core;
+  const { db, notify, library, filamentDb, virusScan, stockWorkshop, featOn } = core;
   // virus signatures: yellow from 3 days, red from 14 days
   const VIRUS_SIG_WARN_DAYS = 3, VIRUS_SIG_ERROR_DAYS = 14;
   // Virus scanner (for guest uploads): age of the signatures
@@ -453,7 +454,7 @@ export function createStatusSecurity(core) {
     try {
       const av = virusScan.info();
       const ageDays = virusSigAge(av);
-      const needed = functionAn('wishes');
+      const needed = featOn('wishes');
       add('Sicherheit', 'Virenscanner', virusScannerState(av, ageDays, needed), virusScannerText(av, needed), '', av.engine ? 'virus_scan' : '');
     } catch { add('Sicherheit', 'Virenscanner', 'warn', NOT_LOADED); /* the rest of the overview counts */ }
   }
@@ -465,7 +466,7 @@ export function createStatusSecurity(core) {
         'Sorte', 'Sorten')}${fi.at ? `, Stand ${ago(fi.at)}` : ''}${fi.error ? `, letzte Aktualisierung fehlgeschlagen: ${fi.error}` : ''}` :
       (fi.error || 'noch nicht geladen. Sie kommt, sobald du Rollen anlegst oder darin suchst');
     add('Daten', 'Filament-Datenbank', fi.count && !fi.error ? stateSince(fi.at) : fi.error ? 'warn' : 'off', filamentText); // never loaded is no fault
-    if (!functionAn('library')) return;
+    if (!featOn('library')) return;
     let writable = true;
     try { fs.mkdirSync(library.DIR, { recursive: true }); fs.accessSync(library.DIR, fs.constants.W_OK); } catch { writable = false; } // this is exactly what the check should show
     const models = db.prepare('SELECT COUNT(*) AS n FROM models').get().n;
@@ -507,10 +508,10 @@ export function createStatusSecurity(core) {
   function statusWorkbench(add) {
     try {
       const wb = stockWorkshop.status();
-      if (functionAn('humidity')) for (const h of wb.humidity) add('Lager', `Luftfeuchte ${h.loc}`, h.error ? 'error' : 'ok', h.error || `${germanDecimal(h.rh)} %${h.temp != null ?
+      if (featOn('humidity')) for (const h of wb.humidity) add('Lager', `Luftfeuchte ${h.loc}`, h.error ? 'error' : 'ok', h.error || `${germanDecimal(h.rh)} %${h.temp != null ?
         ` · ${germanDecimal(h.temp)} °C` : ''}`, '#humidity');
-      if (functionAn('small_parts') && wb.parts_low) add('Lager', 'Kleinteile', 'info', `${wb.parts_low} unter Mindestmenge`, '#small-parts');
-      if (functionAn('wishes') && wb.wishes) add('Lager', 'Druckwünsche', 'info', `${wb.wishes} neu`, '#wishes');
+      if (featOn('small_parts') && wb.parts_low) add('Lager', 'Kleinteile', 'info', `${wb.parts_low} unter Mindestmenge`, '#small-parts');
+      if (featOn('wishes') && wb.wishes) add('Lager', 'Druckwünsche', 'info', `${wb.wishes} neu`, '#wishes');
     } catch { add('Lager', 'Lager und Wünsche', 'warn', NOT_LOADED); }
   }
   /** Status lines of this part in a fixed order: virus scanner, data, access, workbench. @param {StatusAddFn} add @returns {void} */
@@ -527,7 +528,7 @@ export function createStatusSecurity(core) {
   // Virus signatures older than 3 days → notification (only if print wishes are on; at most every 3 days)
   /** Check the age of the virus signatures and report if needed. @returns {void} */
   function checkVirusAge() {
-    if (!functionAn('wishes')) return;
+    if (!featOn('wishes')) return;
     const av = virusScan.info();
     if (!av.engine) return;
     const age = virusSigAge(av);
@@ -546,6 +547,6 @@ export function createStatusSecurity(core) {
   const { updates, updatePrompt, updateHelper, repo, byHand } = statusUpdates(core);
   /** State for the status page, with the hint about installing on a click. @param {boolean} [withSetup] */
   const updateState = (withSetup) => ({ ...updates.state(withSetup),
-    self: byHand() ? null : helperHint(updateHelper, repo, updates.release(), core.platformInfo().host, core.functionAn('self_update')) });
+    self: byHand() ? null : helperHint(updateHelper, repo, updates.release(), core.platformInfo().host, core.featOn('self_update')) });
   Object.assign(core, /** @satisfies {CoreStatusSafety} */ ({ statusSecurityAndStock, updateState, updatePrompt, updateHelper }));
 }

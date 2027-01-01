@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rankSpools, pickSpools, sameSort, unsureSpool } from '../../layerholm/lib/printing/spool-pick.js';
-import { readHistory, shares, takeovers, wrongSpools, twinOrder } from '../../layerholm/lib/printing/tray-usage.js';
+import { onlySpool, plateOfJob, readHistory, shares, takeovers, wholePrint, wrongSpools, twinOrder } from '../../layerholm/lib/printing/tray-usage.js';
+import { chosenTrays, mergeBambu } from '../../layerholm/lib/printers/printer-state.js';
 
 const want = { color: '#ff0000', word: 'red' };
 /** @param {number} id @param {object} [extra] */
@@ -120,4 +121,33 @@ test('two filaments that nothing fits in colour: a named spool is neither of the
 test('the reason for an unsure spool never names one of another colour', () => {
   const list = [{ label: 'Rot', other_color: true }];
   assert.deepEqual(unsureSpool(list), { here: [], away: 0, detail: '' });
+});
+
+test('the slots chosen when sending: AMS HT, external holder, unused filaments, printers without the field', () => {
+  assert.deepEqual(chosenTrays({ mapping: [0x8000, 0xffff, 0x0102, 0xfe00] }),
+    [{ ams: 128, slot: 1, ext: false }, null, { ams: 1, slot: 3, ext: false }, { ams: 254, slot: 1, ext: true }]);
+  for (const mapping of [undefined, 'x', {}, Array(65).fill(0)]) assert.deepEqual(chosenTrays({ mapping }), []);
+  const state = mergeBambu({ print: { mapping: [1] } }, { print: { mapping: [] } });
+  assert.deepEqual(state.print.mapping, [], 'an empty list takes the choice of the print before away');
+  const job = { tray_log: JSON.stringify([[0, 'chosen', null, [0, 7]], [0, '0:0:1', 3]]) };
+  const { plate, reported } = plateOfJob({ filaments: [{ id: 2 }] }, job);
+  assert.deepEqual([plate.filaments[0].chosen, [...reported]], [7, [7]], 'the project filament of the plate names its slot');
+  assert.deepEqual([...plateOfJob({ filaments: [{ id: 1 }] }, job).reported], [3], 'nothing chosen for it: the slot printed from');
+});
+
+test('a trace of another filament does not keep a print on the wrong spool', () => {
+  const grey = spool(5, { color: 'Grey', color_hex: '#888888' }), petg = spool(6, { material: 'PETG', color: 'Black', color_hex: '#000000' });
+  const all = new Map([...spools, [5, grey], [6, petg]]);
+  /** History of a print whose slots held these spools. @param {any[]} entries */
+  const only = (entries) => onlySpool(JSON.stringify(entries));
+  const whole = [[0, '0:0:1', 5]], traces = [item(1, 17.5, 0), item(6, 0.5, 1)];
+  const { to, grams, main } = wholePrint(traces, only(whole), all);
+  assert.deepEqual([to, grams, main.spool_id], [5, 18, 1]);
+  assert.equal(wholePrint([item(1, 17.5, 0), item(5, 0.5, 1)], only(whole), all)?.to, 5, 'the trace already stands on the spool used');
+  assert.equal(wholePrint([item(5, 17.5, 0), item(6, 0.5, 1)], only(whole), all)?.grams, 18, 'the main filament is right: only the trace moves');
+  assert.equal(wholePrint([item(1, 17.5, 0), item(6, 6, 1)], only(whole), all), null, 'a real second filament stays');
+  assert.equal(wholePrint([item(6, 17.5, 0), item(1, 0.5, 1)], only(whole), all), null, 'another material stays');
+  assert.equal(only([...whole, [40, 'unseen', null]]), null, 'not watched all the time');
+  assert.equal(only([...whole, [40, '0:0:2', null]]), null, 'an unknown spool took part');
+  assert.equal(only([...whole, [40, '0:0:2', 1]]), null, 'two spools took part');
 });

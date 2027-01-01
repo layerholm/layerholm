@@ -5,11 +5,9 @@
 //   - Company, authority: flat rate under § 288 Abs. 5 BGB once per invoice, at most 40 € (setting dun_flat_fee,
 //     can only be lowered); no further fees after that.
 // The customer kind is a fixed field on the customer (customers.customer_type, selectable in the customer dialog, default 'private'). It is
-// no longer guessed from name, contact person or 'Ihr Zeichen'. customerKindDetect is only used for the one-time prefill
-// when the column is created (lib/db/schema.js) and is deliberately cautious: when in doubt, 'private'.
+// not guessed from name, contact person or 'Ihr Zeichen'.
 import { round2, parseAmount } from '../util/util.js';
-import { frozenField, euroText } from './invoice-basics.js';
-import { newValue } from '../db/values-migration.js';
+import { frozenField, frozenWord, euroText } from './invoice-basics.js';
 
 /** Maximum total of all fees per invoice for private customers and clubs (actual costs only) */
 export const MAX_PRIVATE_TOTAL = 5;
@@ -23,27 +21,6 @@ const WITH_FLAT_RATE = ['company', 'authority'];
 // Only for the one-time prefill: legal forms in fixed spelling (otherwise 'KG' would also match '5 kg'), club words,
 // routing ID ('Leitweg-ID': coarse address 2–12 digits, optional fine address, check digits 2 digits, e.g. 04011000-1234512345-06).
 // The form alone is not enough (otherwise 'Ihr Zeichen' 12-34 would be an authority); the check digits must also be correct.
-const CLUB_RE = /\be\.\s?V\.|verein\b|\bclub\b|\bgenossenschaft\b/i;
-const COMPANY_RE = /\bGmbH\b|\bmbH\b|\bAG\b|\bUG\b|\bKG\b|\bOHG\b|\bGbR\b|\be\.\s?K\.|\bSE\b|\bLtd\b|\bInc\b|\bLLC\b|\bB\.V\.|\bS\.A\./;
-const ROUTING_RE = /^\d{2,12}(-[A-Za-z0-9]{1,30})?-\d{2}$/;
-/** Remainder for which the check digits are correct under ISO/IEC 7064 Mod 97-10 */
-const MOD97_OK = 1;
-/** Value of a letter in the check digit calculation (A = 10 … Z = 35) */
-const LETTER_OFFSET = 55;
-
-/**
- * Real routing ID ('Leitweg-ID')? Form as above and check digits under ISO/IEC 7064 Mod 97-10 (letters A = 10 … Z = 35, remainder 1).
- * @param {string} text 'Ihr Zeichen' or buyer reference
- * @returns {boolean}
- */
-function isRoutingId(text) {
-  const s = String(text || '').trim().toUpperCase();
-  if (!ROUTING_RE.test(s)) return false;
-  const digits = s.replace(/-/g, '').replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - LETTER_OFFSET));
-  let rest = 0;
-  for (const z of digits) rest = (rest * 10 + Number(z)) % 97;
-  return rest === MOD97_OK;
-}
 
 /**
  * Customer kind of an invoice or customer: only customer_type counts (old documents: 'kundenart' via frozenField); missing or unknown → private.
@@ -52,24 +29,8 @@ function isRoutingId(text) {
  */
 export function customerKindFrom(to) {
   // issued documents keep their own data: a receipt written before E1b3 carries the German word in its field customer_type (read through frozenField)
-  const kind = to && newValue('customers', 'customer_type', frozenField(to, 'customer_type'));
+  const kind = to && frozenWord('customer_type', frozenField(to, 'customer_type'));
   return kind && CUSTOMER_KINDS.includes(String(kind)) ? /** @type {any} */ (kind) : 'private';
-}
-
-/**
- * One-time prefill of the customer kind for existing customers (schema step in lib/db/schema.js). Club before authority, authority
- * only with a routing ID, company only with a VAT ID or a legal form in the name; contact person or 'Ihr Zeichen' alone
- * never count. When in doubt, private.
- * @param {{ name?: string|null, vat_id?: string|null, buyer_ref?: string|null }|null|undefined} customer Kundenzeile
- * @returns {'private'|'company'|'club'|'authority'}
- */
-export function customerKindDetect(customer) {
-  const k = customer || {};
-  const name = String(k.name || '');
-  if (CLUB_RE.test(name)) return 'club';
-  if (isRoutingId(String(k.buyer_ref || ''))) return 'authority';
-  if (String(k.vat_id || '').trim() || COMPANY_RE.test(name)) return 'company';
-  return 'private';
 }
 
 /** Name of the customer kind for notices. @type {(kind: string) => string} */

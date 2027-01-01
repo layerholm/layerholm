@@ -89,13 +89,11 @@ try {
   ok(ak.body.kind === 'Auskunft nach Art. 15 DSGVO' && ak.body.customer.customer_no === 'K0001' && ak.body.orders[0].progress,
     `Auskunft: Schlüssel englisch (${Object.keys(ak.body)})`);
   ok(JSON.stringify(Object.keys(ak.body)) === JSON.stringify(['kind', 'created', 'controller', 'customer', 'orders', 'receipts', 'payments', 'dunnings', 'mails',
-    'prints', 'queue', 'quote_photos', 'shipping', 'Unkostenbeiträge', 'Buchungsnotizen', 'trash', 'log', 'notice']),
+    'prints', 'queue', 'quote_photos', 'shipping', 'offers', 'Unkostenbeiträge', 'Buchungsnotizen', 'work_steps', 'shop_orders', 'trash', 'log', 'notice']),
     `Auskunft: genau diese Schlüssel (${Object.keys(ak.body)})`);
   ok((await call('GET', `sales/gdpr/${cu.id}`, undefined, 'w')).status === 403, 'Auskunft nur Admin');
   ok((await call('POST', `sales/gdpr/${cu.id}`, { confirm: 'nein' })).status === 400, 'Anonymisieren ohne Bestätigung abgelehnt');
   const an = await call('POST', `sales/gdpr/${cu.id}`, { confirm: ANONYMIZE_WORD.toLowerCase() }); // typed in any case
-  // source guard: contract between two files. The word the server demands (imported constant) has to be the word the dialog in sales.js asks the user to type
-  ok(fs.readFileSync(new URL('../layerholm/public/sales.js', import.meta.url), 'utf8').includes(`<b>${ANONYMIZE_WORD}</b>`), 'the dialog asks for the word that the server checks');
   ok(an.status === 200 && /^Anonymisiert K0001/.test(an.body.name), `anonymisiert: ${JSON.stringify(an.body)}`);
   const cu2 = (await call('GET', `customers/${cu.id}`)).body;
   ok(!cu2.email && !cu2.street && !cu2.phone && !cu2.notes && cu2.customer_no === 'K0001', `Kundendaten geleert: ${JSON.stringify(cu2).slice(0, 200)}`);

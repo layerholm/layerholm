@@ -14,4 +14,4 @@ export const BEARER_KEY_PATTERN = new RegExp(`^Bearer\\s+(${ANY_PREFIX}[A-Za-z0-
  * A key anywhere in a text; group 1 = its beginning. Shorter than a key can be (16 characters), so a cut off key is blanked too;
  * the start that the list of keys shows (7 characters) stays readable.
  */
-export const KEY_IN_TEXT = new RegExp(`(?<![A-Za-z0-9])(${ANY_PREFIX})[A-Za-z0-9_-]{16,}`, 'g');
+export const KEY_IN_TEXT = new RegExp(`(?<![A-Za-z0-9])(${ANY_PREFIX}|lh[arc]_)[A-Za-z0-9_-]{16,}`, 'g'); // lha_, lhr_, lhc_: assistant tokens and codes

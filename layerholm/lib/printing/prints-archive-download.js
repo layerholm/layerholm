@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sendFileStream } from '../http/routes-helper.js';
 import { attachmentHeader } from '../util/util.js';
-import { oldHeaderNames } from '../core/legacy-values.js';
 
 /**
  * What the archive download needs from the print archive part.
@@ -38,8 +37,7 @@ export function archiveFile(id, t) {
 }
 
 /**
- * GET archive/download?id=<print ID>: archived file for download. Header X-Printable 1/0 (0 = preview copy only, without motion commands);
- * the old header name is sent too (legacy/aliases-p6.tsv).
+ * GET archive/download?id=<print ID>: archived file for download. Header X-Printable 1/0 (0 = preview copy only, without motion commands).
  * @param {import('node:http').ServerResponse} res
  * @param {URL} url
  * @param {ArchiveDownloadParts} t parts from createPrintArchive
@@ -52,6 +50,5 @@ export function serveArchiveDownload(res, url, t) {
   /** @type {Record<string, string|number>} */
   const headers = { 'Content-Type': 'application/octet-stream', 'Content-Length': f.size, 'Content-Disposition': attachmentHeader(f.name),
     'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'X-Printable': printable };
-  for (const old of oldHeaderNames('X-Printable')) headers[old] = printable;
   return sendFileStream(res, headers, f.full);
 }

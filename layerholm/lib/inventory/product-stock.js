@@ -81,8 +81,9 @@ export function variantStock(variant, parts, prints, moves) {
   const made = (printed.get(0) || 0) + printSets, start = (opening.get(0) || 0) + allSets - printSets;
   const out = OUT_KINDS.reduce((sum, k) => sum + kinds[k], 0);
   const stored = made + start + kinds.correction - out, free = stored - kinds.reserved;
+  const market = moves.filter((m) => m.kind === 'reserved' && m.market_id).reduce((sum, m) => sum + Number(m.qty), 0);
   const partStock = parts.map((p) => ({ id: p.id, name: p.name, pieces: (printed.get(Number(p.id)) || 0) + (opening.get(Number(p.id)) || 0) }));
-  return { ...variant, printed: made, ...kinds, opening: start, stored, free, waiting, parts: partStock,
+  return { ...variant, printed: made, ...kinds, market, opening: start, stored, free, waiting, parts: partStock,
     low: variant.min_stock !== null && variant.min_stock !== undefined && free < Number(variant.min_stock) };
 }
 

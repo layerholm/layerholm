@@ -8,10 +8,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { walkSource } from '../../tools/source-walk.mjs';
 import { segments } from '../../tools/js-segments.mjs';
-import { VALUE_RENAMES } from '../../layerholm/lib/db/values-migration.js';
-import { VALUES as GATEWAY_VALUES } from '../../layerholm/gateway/legacy/db-names.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// source guard: false hit. The words of the list are read as data and searched for in SQL text below
+/** Old words per column (lib/db/legacy/old-trash.json), in the shape table → column → old word */
+const VALUE_RENAMES = Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(ROOT, 'layerholm', 'lib', 'db', 'legacy', 'old-trash.json'), 'utf8')).values)
+  .map(([table, columns]) => [table, Object.fromEntries(Object.entries(columns).map(([column, words]) => [column, Object.fromEntries(words.map((w) => [w, w]))]))]));
 
 /**
  * Every (column, old word) pair of the renames that hold a plain word.
@@ -65,13 +68,21 @@ function oldLiterals(text, pairs) {
 }
 
 /** Old words of the gateway's database (its columns are not tied to one list here: no SQL of the gateway may name any of them). */
-const GATEWAY_OLD = [...new Set(Object.values(GATEWAY_VALUES).flatMap((list) => Object.entries(list).filter(([old, now]) => old !== now).map(([old]) => old)))];
+/** Words the gateway stored before the beta (its databases are refused now, v2026.12.29 converts them) */
+const GATEWAY_OLD = [
+  'konto_angelegt', 'konto_geaendert', 'konto_geloescht', 'wunsch_neu', 'wunsch_geaendert', 'wunsch_zurueckgezogen', 'nachricht_neu', 'termin_gast',
+  'datei_bereit', 'datei_virus', 'eingegangen', 'rueckfrage', 'angenommen', 'fertig', 'abholbereit', 'abgeholt', 'abgelehnt', 'zurueckgezogen', 'gast',
+  'werkstatt', 'frage', 'aenderung', 'aktiv', 'gesperrt', 'vorgeschlagen', 'bestaetigt', 'sauber', 'uebersprungen', 'fehler', 'offen', 'geprueft', 'modell',
+  'upload_wunsch', 'bytes_konto', 'hinweis', 'anmeldung_ok', 'anmeldung_fehlgeschlagen', 'anmeldung_gesperrt', 'einladung_gesperrt', 'einladung_fehlgeschlagen',
+  'bremse_greift', 'funktion_wuensche', 'funktion_bilder', 'funktion_katalog', 'funktion_abholung', 'angebot', 'katalog', 'loesch_tage', 'zeitzone',
+  'sicherung_monate', 'ip_tage', 'app_loeschen', 'absicherung', 'von_aussen', 'gast_kunden', 'kontakt', 'recht_impressum', 'recht_datenschutz', 'notfall_sperre'];
 
 /** Source files below a folder of the app. @param {string} dir @returns {string[]} */
 const sources = (dir) => walkSource(path.join(ROOT, 'layerholm', dir)).filter((f) => f.endsWith('.js') && !/[\\/]legacy[\\/]/.test(f));
 /** The files that move stored words name the old ones on purpose. */
 const MOVES = /(?:values-|names-|rollback|values-json)[\w-]*\.js$/;
 
+// source guard: the SQL texts of the app are the thing under test; no run can show that a word is never asked for
 test('no SQL text of the app names a renamed column together with its old word, in any table and in any form', () => {
   const pairs = oldPairs(/** @type {any} */ (VALUE_RENAMES));
   assert.ok(pairs.length > 60, `${pairs.length} old words`);

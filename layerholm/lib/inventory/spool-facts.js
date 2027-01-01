@@ -10,7 +10,8 @@ import { labelledSpools } from './spool-label-parts.js';
 /** SQL: this used-up spool was booked out by a stocktaking (older versions left only the note). @param {string} [a] alias with dot */
 export const lostSql = (a = '') => `(${a}status = 'empty' AND (${a}missing_at IS NOT NULL OR COALESCE(${a}notes, '') LIKE '%bei Inventur % nicht gefunden%'))`;
 
-const COLUMNS = ['id', 'manufacturer', 'material', 'color', 'color_hex', 'price', 'weight_g', 'is_sample', 'status', 'emptied_at', 'missing_at', 'notes'];
+const COLUMNS = ['id', 'manufacturer', 'material', 'color', 'color_hex', 'more_colors', 'price', 'vat_mode', 'vat_pct', 'price_net', 'weight_g',
+  'is_sample', 'status', 'emptied_at', 'missing_at', 'notes'];
 /** Spools the prints or the log name that are not in the stock any more */
 const GONE_SQL = `SELECT spool_id AS id FROM print_items WHERE spool_id IS NOT NULL AND spool_id NOT IN (SELECT id FROM spools)
   UNION SELECT spool_id FROM usage_log WHERE spool_id NOT IN (SELECT id FROM spools)`;
@@ -33,7 +34,8 @@ function goneRows(db) {
  * @returns {void}
  */
 export function spoolFacts(db) {
-  db.exec(`CREATE TEMP TABLE IF NOT EXISTS gone_spools (${COLUMNS.join(', ')});
+  // the type of the id matters: without it SQLite uses no index of the view and reads every spool for every print
+  db.exec(`CREATE TEMP TABLE IF NOT EXISTS gone_spools (${COLUMNS.map((c) => (c === 'id' ? 'id INTEGER' : c)).join(', ')});
     CREATE TEMP VIEW IF NOT EXISTS spool_facts AS SELECT ${COLUMNS.join(', ')} FROM spools UNION ALL SELECT ${COLUMNS.join(', ')} FROM gone_spools`);
   const rows = goneRows(db), state = JSON.stringify(rows);
   if ((written.get(db) || '[]') === state) return;

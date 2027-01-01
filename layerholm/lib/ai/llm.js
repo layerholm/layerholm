@@ -5,7 +5,6 @@
 //   provider 'off'       – no AI
 // The API key stays in the container (setting ai_api_key) and is never given to the browser.
 
-import { providerWord } from './ai-words.js';
 import { cutText } from '../../shared/cut-text.js';
 
 export const PROVIDERS = ['off', 'ollama', 'anthropic', 'openai'];
@@ -65,7 +64,7 @@ const TOO_LARGE = 'KI-Antwort zu groß (höchstens 2 MB). Stimmt die Adresse der
  * @returns {LlmConfig}
  */
 export function llmConfig(settings, aiDefaults) {
-  const stored = String(providerWord(settings.ai_provider) ?? ''); // an old stored word must not fall through to Ollama
+  const stored = String(settings.ai_provider ?? '');
   const provider = PROVIDERS.includes(stored) ? stored : 'ollama';
   if (provider === 'ollama') {
     return {

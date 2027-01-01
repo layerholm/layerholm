@@ -1,11 +1,11 @@
 // Small parts stock (screws, magnets, heat-set inserts …): stock with history, minimum quantity with hint,
 // shopping list, assignment to expense items, bills of materials per library model, split sets and merge duplicates.
-import { germanDay } from '../util/util.js';
-import { acceptValue } from '../core/legacy-values.js';
-import { newValue } from '../db/values-migration.js';
+import { applyVat } from './vat-price.js';
+import { germanDay, germanDecimal } from '../util/util.js';
 import { readNumber, readQuantity, readText, nowIso, strictNumber } from '../core/input-values.js';
-import { mustExist, mustChange } from '../http/http-error.js';
+import { mustExist } from '../http/http-error.js';
 import { putPartOnList } from './small-part-list.js';
+import { spelledPlaces } from '../db/place-spelling.js';
 
 /** Store unit prices with this many decimal places (fractions of a cent: screws often cost 0.0123 €) */
 const UNIT_PRICE_FACTOR = 1000;
@@ -37,6 +37,37 @@ const partNumber = (value, label) => strictNumber(value, label, { min: 0 });
  */
 const partFields = (body, name, url) => ({ name, category: readText(body.category, 40), unit: readText(body.unit, 10) || 'Stk', stock: partNumber(body.stock, 'Bestand') ?? 0,
   min: partNumber(body.min, 'Mindestbestand'), location: readText(body.location, 60), url, price: partNumber(body.price, 'Preis'), note: readText(body.note, 500) });
+
+/**
+ * Kind, rate and net unit price of a part, for every place that writes a price.
+ * @param {import('../core/types.js').Db} db
+ * @param {number} id
+ * @param {{ vat_mode?: any, vat_pct?: any, price_net?: any }} vat
+ */
+function partVat(db, id, vat) {
+  db.prepare('UPDATE parts SET vat_mode = ?, vat_pct = ?, price_net = ? WHERE id = ?').run(vat.vat_mode ?? null, vat.vat_pct ?? null, vat.price_net ?? null, id);
+}
+
+/**
+ * The unit price without VAT of pieces bought as one expense.
+ * @param {Record<string, any>} expense
+ * @param {number} qty
+ */
+const unitNet = (expense, qty) => (expense.price_net === null || expense.price_net === undefined ? null
+  : Math.round((expense.price_net / qty) * UNIT_PRICE_FACTOR) / UNIT_PRICE_FACTOR);
+
+/**
+ * What a merged part says about VAT: the amounts without it averaged like the price, only if both say something.
+ * @param {Record<string, any>} target
+ * @param {Record<string, any>} source
+ * @returns {{ vat_mode: any, vat_pct: any, price_net: number|null }}
+ */
+function mergedVat(target, source) {
+  const stock = (target.stock || 0) + (source.stock || 0);
+  if (target.price_net === null || source.price_net === null || !(stock > 0)) return { vat_mode: null, vat_pct: null, price_net: null };
+  const net = (target.price_net * target.stock + source.price_net * source.stock) / stock;
+  return { vat_mode: target.vat_mode, vat_pct: target.vat_pct, price_net: Math.round(net * MERGED_PRICE_FACTOR) / MERGED_PRICE_FACTOR };
+}
 
 /**
  * Stock of small parts: create, change, book in and out, shopping list, overview and assignment to expense items.
@@ -76,7 +107,8 @@ export function createSmallPartStock(ctx) {
     if (!id && !name) throw new HttpError(400, 'Name fehlt');
     const url = readText(body.url, 500);
     if ('url' in input && url && !/^https?:\/\//i.test(url)) throw new HttpError(400, 'Link mit https:// oder http:// angeben');
-    const f = partFields(body, name, url);
+    const f = /** @type {Record<string, any>} */ (partFields(body, name, url));
+    applyVat({ db, table: 'parts', body: input, rec: f, existing: id ? partById(id) : undefined });
     if (id) {
       const p = mustExist(partById(id), 'Nicht gefunden');
       if (f.stock !== p.stock) logPartChange(id, f.stock - p.stock, 'corrected');
@@ -87,6 +119,7 @@ export function createSmallPartStock(ctx) {
       id = Number(db.prepare('INSERT INTO parts (name, category, unit, stock, min, location, url, price, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(f.name, f.category, f.unit, f.stock, f.min, f.location, f.url, f.price, f.note, nowIso(), nowIso()).lastInsertRowid);
     }
+    if ('vat_mode' in f) partVat(db, id, f);
     return partPublic(partById(id));
   }
 
@@ -135,6 +168,7 @@ export function createSmallPartStock(ctx) {
    * @returns {{ items: object[], bought: object[], categories: string[] }}
    */
   function partsOverview() {
+    /** @type {Record<string, any>[]} */
     let bought = [];
     try {
       bought = db.prepare(`SELECT e.id, e.date, e.description, e.price, e.shop, e.part_id, p.name AS part_name FROM expenses e LEFT JOIN parts p ON p.id = e.part_id
@@ -142,7 +176,7 @@ export function createSmallPartStock(ctx) {
     } catch { /* without cost table (tests) */ }
     const categories = db.prepare("SELECT DISTINCT category FROM parts WHERE category IS NOT NULL AND category <> '' ORDER BY sortkey(category)")
       .all().map((x) => x.category);
-    const items = db.prepare('SELECT * FROM parts ORDER BY sortkey(category), sortkey(name)').all().map(partPublic);
+    const items = spelledPlaces(db, db.prepare('SELECT * FROM parts ORDER BY sortkey(category), sortkey(name)').all()).map(partPublic);
     return { items, bought, categories };
   }
 
@@ -170,16 +204,19 @@ export function createSmallPartStock(ctx) {
       const unitPrice = qty > 0 && expense.price > 0 ? Math.round((expense.price / qty) * UNIT_PRICE_FACTOR) / UNIT_PRICE_FACTOR : null;
       const note = [expense.shop && `gekauft bei ${expense.shop}`, germanDay(expense.date)].filter(Boolean).join(', ');
       partId = partSave(null, { name: readText(body.name, 80) || readText(expense.description, 80) || 'Kleinteil', stock: qty, price: unitPrice, note }).id;
+      if (unitPrice !== null && expense.vat_mode) partVat(db, partId, { ...expense, price_net: unitNet(expense, qty) });
     }
     db.prepare('UPDATE expenses SET part_id = ? WHERE id = ?').run(partId, expense.id);
     return { ok: true, part_id: partId };
   }
 
-  /** Delete a small part (including bill-of-materials rows). @param {number} id @returns {void} */
-  const partDelete = (id) => {
-    mustChange(db.prepare('DELETE FROM parts WHERE id = ?').run(id), 'Nicht gefunden');
-    db.prepare('DELETE FROM model_parts WHERE part_id = ?').run(id);
-  };
+  /** Into the trash; its bill-of-materials rows stay and come back with it (part numbers are never reused). @param {number} id */
+  const partDelete = (id) => transaction(() => {
+    const row = mustExist(db.prepare('SELECT * FROM parts WHERE id = ?').get(id), 'Nicht gefunden');
+    const trash_id = ctx.trash.putRow('parts', row);
+    db.prepare('DELETE FROM parts WHERE id = ?').run(id);
+    return { ok: true, trash_id };
+  });
 
   return { partById, logPartChange, partSave, partMove, partShop, partsOverview, partFromExpense, partDelete };
 }
@@ -278,6 +315,7 @@ function createSmallPartBoms(ctx, stock) {
       const newId = Number(insert.run(r.name, r.category || set.category, set.unit, r.qty, set.location, set.url, r.price ?? set.price, `aus „${set.name}“`, nowIso(), nowIso())
         .lastInsertRowid);
       logPartChange(newId, r.qty, `aus Set „${set.name}“`);
+      if (set.vat_mode && (r.price ?? set.price) === set.price) partVat(db, newId, set); // the set's price, so what it says holds as well
       return newId;
     });
   }
@@ -325,6 +363,7 @@ function createSmallPartBoms(ctx, stock) {
       : (target.price ?? source.price);
     db.prepare('UPDATE parts SET stock = ?, price = ?, min = COALESCE(min, ?), location = COALESCE(location, ?), url = COALESCE(url, ?), updated_at = ? WHERE id = ?')
       .run(stock, price, source.min, source.location, source.url, nowIso(), target.id);
+    partVat(db, target.id, mergedVat(target, source));
     partRelink(source.id, target.id);
     logPartChange(target.id, source.stock || 0, `zusammengeführt mit „${source.name}“`);
     db.prepare('DELETE FROM parts WHERE id = ?').run(source.id);
@@ -362,6 +401,20 @@ export function createSmallParts(ctx) {
   }
 
   /**
+   * Booking by hand: taking more than is there is refused, as with accessories. Bills of materials take what is there
+   * and name what was missing (bomUse).
+   * @param {number} id
+   * @param {unknown} delta
+   * @param {unknown} reason
+   * @returns {Record<string, any>}
+   */
+  function partMoveByHand(id, delta, reason) {
+    const part = mustExist(partById(id), 'Nicht gefunden');
+    if (-readQuantity(delta) > part.stock) throw new ctx.HttpError(400, `Nur ${germanDecimal(part.stock)} ${part.unit} vorhanden`);
+    return partMove(id, delta, reason);
+  }
+
+  /**
    * Actions on a small part: parts/<id>/move|shop|split|merge|log.
    * @param {any} req
    * @param {any} res
@@ -373,8 +426,8 @@ export function createSmallParts(ctx) {
     const method = req.method;
     if (!id) return false;
     if (sub === 'move' && method === 'POST') {
-      const body = await readBody(req), reason = newValue('parts_log', 'reason', acceptValue('parts.reason', body.reason));
-      send(res, 200, partMove(id, body.delta, reason));
+      const body = await readBody(req), { reason } = body;
+      send(res, 200, partMoveByHand(id, body.delta, reason));
       return true;
     }
     if (sub === 'shop' && method === 'POST') { send(res, 200, partShop(id)); return true; }
@@ -407,7 +460,7 @@ export function createSmallParts(ctx) {
     if (action === 'from-expense' && method === 'POST') { send(res, 200, partFromExpense(await readBody(req))); return true; }
     if (!action && method === 'POST') { send(res, 201, partSave(null, await readBody(req))); return true; }
     if (id && !sub && method === 'PUT') { send(res, 200, partSave(id, await readBody(req))); return true; }
-    if (id && !sub && method === 'DELETE') { partDelete(id); send(res, 200, { ok: true }); return true; }
+    if (id && !sub && method === 'DELETE') { send(res, 200, partDelete(id)); return true; }
     if (await handlePartActions(req, res, id, sub)) return true;
     if (action === 'bom' && sub && /^\d+$/.test(sub)) return handleBomRoutes(req, res, Number(sub));
     return false;

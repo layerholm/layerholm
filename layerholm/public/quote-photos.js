@@ -11,7 +11,8 @@
 function qphotoRowHtml(photo) {
   return `<div class="row" data-css="gap:8px;align-items:center;margin-bottom:8px;flex-wrap:nowrap" data-qphoto-row="${photo.id}">
     <img src="/api/quotephoto/image?id=${photo.id}" alt="Produktfoto" data-css="width:72px;height:54px;object-fit:cover;border-radius:6px">
-    <input type="text" class="grow" data-css="min-width:0" maxlength="120" value="${esc(photo.caption)}" placeholder="Beschriftung (z. B. Farbe Rot)"
+    <input type="text" class="grow" aria-label="Beschriftung des Fotos" data-css="min-width:0" maxlength="120" value="${esc(photo.caption)}"
+        placeholder="Beschriftung (z. B. Farbe Rot)"
       data-qphoto-caption="${photo.id}">
     <button type="button" class="btn sm" data-qphoto-del="${photo.id}" title="Foto löschen" aria-label="Foto löschen">${iconHtml('trash')}</button></div>`;
 }

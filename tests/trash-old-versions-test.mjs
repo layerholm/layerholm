@@ -3,6 +3,8 @@
 // spools, a unit, a nozzle, a plate, an expense that booked small parts, a project, a storage location, a list entry. A printer cannot be
 // deleted in any version (400), so none lies in the trash. Brought back with today's code, stock, consumption per month and costs are as
 // before the deletions; one spool was weighed while its print lay in the trash and keeps that weight.
+// The databases were converted once as v2026.12.29 converts them. The entries of c739183e still carry the column names from before the beta: they
+// stay in the trash and say so.
 // Run: node tests/trash-old-versions-test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,6 +12,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, startServer, client, tempDir, TESTS } from './helpers.mjs';
+import { OLD_ENTRY_TEXT } from '../layerholm/lib/db/legacy/old-trash.js';
 
 const FIX = path.join(TESTS, 'fixtures', 'old-trash');
 /** The same invented history in both old versions: ids of the spools, the trash entries in the order of deletion, the state before. */
@@ -94,6 +97,26 @@ async function bringBack(rev, reversed, gap = false) {
   }
 }
 
-for (const rev of ['c739183e', 'ffb26f63']) for (const reversed of [true, false]) await bringBack(rev, reversed);
+/** Entries with column names from before the beta are refused with the reason and stay in the trash. */
+async function refused() {
+  const data = tempDir('lh-old-trash-'), file = path.join(data, 'layerholm.db');
+  fs.writeFileSync(file, zlib.gunzipSync(fs.readFileSync(path.join(FIX, 'trash-c739183e.db.gz'))));
+  const server = await startServer({ data });
+  try {
+    const call = client(server.H, { strictMode: true });
+    await call('POST', 'auth/setup', { name: 'owner', password: crypto.randomUUID() });
+    const { failed } = await restoreAll(call, false);
+    ok(failed.length > 0 && failed.every((line) => line.endsWith(`409 ${OLD_ENTRY_TEXT}`)), `old entries are refused with the reason: ${failed.join(' | ')}`);
+    const db = new DatabaseSync(file, { readOnly: true });
+    const left = Number(db.prepare('SELECT COUNT(*) AS n FROM trash WHERE restored_at IS NULL').get()?.n);
+    db.close();
+    ok(left === failed.length, `the refused entries stay in the trash (${left} of ${failed.length})`);
+  } finally {
+    await server.stop();
+  }
+}
+
+await refused();
+for (const reversed of [true, false]) await bringBack('ffb26f63', reversed);
 await bringBack('ffb26f63', true, true);
 process.exit(process.exitCode || 0);

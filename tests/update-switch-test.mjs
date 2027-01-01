@@ -15,6 +15,8 @@ async function wizardFinish(api, checked) {
     formEl: () => ({ dataset: {} }),
     /** The guided tour (tour.js): the wizard tells it that it is over. */
     tourOffer() {}, tourAsk() {},
+    /** The mark „Update da“ in the menu (update-notice.js), and an error shown to the person. */
+    updMarkRefresh() {}, fail: (/** @type {Error} */ e) => { throw e; },
     /** Stand-in of the page: the dialog of the wizard and its close buttons. */
     $$: () => [], formModal: { oncancel: null, querySelector: () => null }, formAfterClose() {}, localStorage: { getItem: () => null, removeItem() {} },
     /** Stand-in of the page: formOpenModal. */
@@ -33,7 +35,7 @@ async function statusToggle(api, updates) {
     /** Stand-in of the page: addEventListener. */
     $: (sel) => (sel === '#st-update-toggle' ? { addEventListener: (_t, fn) => { click = fn; } } : { addEventListener() {} }), $$: () => [],
     /** Stand-in of the page: fail. */
-    fail: (e) => { throw e; }, statusReload: () => done(),
+    fail: (e) => { throw e; }, statusReload: () => done(), updMarkRefresh() {},
   });
   vm.runInContext(lockSource(), page);
   page.statusWire();

@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createAi, DEFAULTS } from '../../layerholm/lib/ai/ai.js';
 import { createAiSettings } from '../../layerholm/lib/ai/ai-settings.js';
-import { SETTING_RENAMES } from '../../layerholm/lib/db/names-migration.js';
 import http from 'node:http';
 import { llmChat, llmTest } from '../../layerholm/lib/ai/llm.js';
 import { createAiQueue } from '../../layerholm/lib/ai/ai-queue.js';
@@ -97,23 +96,14 @@ test('f12d3-3: the former default address is removed only once; the same address
   assert.equal(value(db, 'ai_url'), former, 'typed in by the user: survives the next start');
 });
 
-test('f12d3-4: PUT ai/settings translates old ki_* names, refuses unknown keys with 400 and saves nothing then', () => {
+test('f12d3-4: PUT ai/settings refuses unknown keys with 400 and saves nothing then', () => {
   const db = startDb();
   const { saveSettings } = createAiSettings({ db, HttpError });
-  saveSettings({ ki_model: 'm1' });
-  assert.equal(value(db, 'ai_model'), 'm1', 'old name saved under the new one');
-  assert.equal(value(db, 'ki_model'), undefined, 'no old key in the database');
-  saveSettings({ ki_model: 'old-value', ai_model: 'new-value' });
-  assert.equal(value(db, 'ai_model'), 'new-value', 'new name wins');
+  saveSettings({ ai_model: 'm1' });
   assert.throws(() => {
-    saveSettings({ nonsense: 1 });
+    saveSettings({ ai_model: 'x', nonsense: 1 });
   }, /Unbekannte Einstellung: nonsense/);
-  const [oldOcr] = Object.entries(/** @type {Record<string, string>} */ (SETTING_RENAMES)).find(([, now]) => now === 'receipt_ocr') || [];
-  assert.ok(oldOcr, 'the old name of receipt_ocr is known');
-  assert.throws(() => {
-    saveSettings({ ai_model: 'x', [oldOcr]: 1 });
-  }, new RegExp(`${oldOcr} \\(heißt jetzt receipt_ocr\\)`));
-  assert.equal(value(db, 'ai_model'), 'new-value', 'a refused request changes nothing');
+  assert.equal(value(db, 'ai_model'), 'm1', 'a refused request changes nothing');
   assert.doesNotThrow(() => {
     saveSettings({ ai_provider: 'ollama', ki_api_key_clear: true });
   }, 'public name ki_api_key_clear stays valid');
@@ -267,7 +257,7 @@ test('429 stays "busy" with many retries', async () => {
 function visible(on, channel) {
   const groups = source('settings-groups.js');
   const needs = groups.slice(groups.indexOf('const grpAiNeeds'), groups.indexOf('\n', groups.indexOf('const grpAiNeeds')));
-  const ctx = vm.createContext({ iconHtml, feat: (k) => on.includes(k), grpSetOpen: {} });
+  const ctx = vm.createContext({ iconHtml, feat: (k) => on.includes(k), grpSetOpen: {}, grpWords: () => '' });
   vm.runInContext(`${cut(groups, 'function grpOpen')}\n${needs}\nglobalThis.html = grpOpen('ki', '', 'KI', '', grpAiNeeds({ channel: '${channel}' }));`, ctx);
   return !/ hidden>/.test(ctx.html);
 }

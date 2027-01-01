@@ -105,7 +105,7 @@ const GUEST_ADMIN_CLOSED_INVITE = 'So kommt gerade kein Gast herein. Die Einladu
 /** The gateway cannot tell the home network (older gateways do not say). @param {GuestAdminStatus} s @returns {boolean} */
 const guestAdminNoHome = (s) => s.home_network_unknown === true;
 /** Access from outside as it holds now: what the gateway has set, else the choice of the app. @param {GuestAdminAccess} z @returns {string} */
-const guestAdminAccessNow = (z) => legacyValue('protection', z.gateway) || legacyValue('protection', z.choice) || 'off';
+const guestAdminAccessNow = (z) => z.gateway || z.choice || 'off';
 /** Why nobody gets in and what to do, per installation: the add-on takes the proxy in an option, Docker in the compose file */
 const GUEST_ADMIN_CLOSED_ADDON = 'Der Gast-Zugang im Home-Assistant-Add-on erkennt das Heimnetz nicht und behandelt jeden Gast wie einen von außen. Richte zuerst einen '
   + 'HTTPS-Proxy ein und trag seine Adresse beim Add-on unter Konfiguration bei <code>guest_proxy</code> ein. Schalte dann unten bei <b>Zugang von außen</b> '
@@ -365,9 +365,9 @@ function guestAdminAccessOptions(choice, noHome) {
  * @returns {string} HTML
  */
 function guestAdminAccessHtml(z, noHome = false) {
-  const choice = legacyValue('protection', z.choice) || 'off';
+  const choice = z.choice || 'off';
   const options = guestAdminAccessOptions(choice, noHome);
-  const gatewayKind = legacyValue('protection', z.gateway);
+  const gatewayKind = z.gateway;
   const shown = noHome && gatewayKind === 'off' ? 'aus, so kommt kein Gast herein' : GUEST_ADMIN_ACCESS_GATEWAY[gatewayKind] || z.gateway;
   const situation = z.gateway ? `<p class="small" data-css="margin:6px 0 0">${z.adopted ? 'Zurzeit gilt' : 'Die Gast-Seite nutzt noch'}: ${esc(shown)}.</p>` : '';
   // the server's note for "nothing chosen" promises guests from the home network
@@ -566,7 +566,7 @@ function guestAdminAccessFree(choice, seen) {
   /** The title of a choice. */
   const shown = (/** @type {string} */ v) => `„${GUEST_ADMIN_ACCESS.find(([k]) => k === v)?.[1] || v}“`;
   /** The value as the server holds it now. */
-  const load = async () => legacyValue('protection', (await api('GET', 'gateway/access')).choice) || 'off';
+  const load = async () => (await api('GET', 'gateway/access')).choice || 'off';
   return formChangesOne('Zugang von außen', { typed: choice, seen, load, shown });
 }
 /**

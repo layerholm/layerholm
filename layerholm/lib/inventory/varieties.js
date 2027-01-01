@@ -70,7 +70,7 @@ export function createVarieties({ db, HttpError, send, getRow, qrBase }) {
   function varietyView(id) {
     const tag = mustExist(db.prepare('SELECT * FROM sort_tags WHERE id = ?').get(id), 'Sorte nicht gefunden');
     const keyParts = tag.sort_key.split('|');
-    const spools = db.prepare(`SELECT id, cap_no, status, remaining_g, weight_g, location, ams_unit_id, ams_slot, opened_at, color_hex FROM spools
+    const spools = db.prepare(`SELECT id, cap_no, status, remaining_g, weight_g, location, ams_unit_id, ams_slot, opened_at, color_hex, more_colors FROM spools
       WHERE namekey(trim(IFNULL(manufacturer, ''))) = namekey(?) AND namekey(trim(IFNULL(material, ''))) = namekey(?) AND namekey(trim(IFNULL(color, ''))) = namekey(?)
       ORDER BY status = 'empty', id`).all(...keyParts);
     const calib = db.prepare("SELECT * FROM calib WHERE kind = 'variety' AND sort_key = ? ORDER BY nozzle").all(tag.sort_key);

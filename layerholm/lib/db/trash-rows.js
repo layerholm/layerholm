@@ -1,16 +1,6 @@
 // Changes rows that lie inside trash entries (names of persons must not come back with a restore).
 
 import { tableExists } from '../util/util.js';
-import { newTableName, newColumnName } from './names-migration.js';
-
-/**
- * The key of a trashed row that stands for this column; entries from before the names migration carry old names.
- * @param {string} table new table name
- * @param {Record<string, any>} row trashed row
- * @param {string} column new column name
- * @returns {string|undefined}
- */
-export const trashKey = (table, row, column) => Object.keys(row).find((key) => newColumnName(table, key) === column);
 
 /** Rows of a trash entry per table; null for an unreadable entry. @param {unknown} data JSON of the entry @returns {Record<string, any>|null} */
 function parsed(data) {
@@ -29,7 +19,7 @@ export function trashRowsEdit(db, edit) {
   for (const entry of /** @type {any[]} */ (db.prepare('SELECT id, data FROM trash').all())) {
     const data = parsed(entry.data);
     if (!data) continue;
-    const changed = Object.entries(data.rows).flatMap(([table, rows]) => rows.map((/** @type {Record<string, any>} */ row) => edit(newTableName(table), row))).includes(true);
+    const changed = Object.entries(data.rows).flatMap(([table, rows]) => rows.map((/** @type {Record<string, any>} */ row) => edit(table, row))).includes(true);
     if (changed) update.run(JSON.stringify(data), entry.id);
   }
 }

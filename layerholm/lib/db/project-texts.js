@@ -1,10 +1,10 @@
-// Free texts beside a project that can name its customer or guest: cost contributions and notes on bookings of finished parts.
+// Free texts beside a project that can name its customer or guest: cost contributions, notes on bookings of finished parts and work steps.
 
 import { tableExists } from '../util/util.js';
-import { trashRowsEdit, trashKey } from './trash-rows.js';
+import { trashRowsEdit } from './trash-rows.js';
 
 /** Table → columns that can carry the name */
-const PROJECT_TEXTS = { overhead_contributions: ['person', 'note'], product_moves: ['note'] };
+const PROJECT_TEXTS = { overhead_contributions: ['person', 'note'], product_moves: ['note'], project_work_steps: ['name'] };
 
 /**
  * Apply clean to these texts of one row.
@@ -54,8 +54,8 @@ export function projectTextsClean(db, ids, clean) {
   liveSolve(db, projects, clean);
   trashRowsEdit(db, (table, row) => {
     const columns = PROJECT_TEXTS[/** @type {keyof typeof PROJECT_TEXTS} */ (table)];
-    if (!columns || !projects.has(Number(row[trashKey(table, row, 'project_id') ?? 'project_id']))) return false;
-    const next = changes(row, columns.map((c) => [c, trashKey(table, row, c)]), clean);
+    if (!columns || !projects.has(Number(row['project_id']))) return false;
+    const next = changes(row, columns.map((c) => [c, c]), clean);
     for (const [key, value] of next) row[key] = value;
     return next.length > 0;
   });

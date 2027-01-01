@@ -223,7 +223,10 @@ test('extra camera: wrong login and a transfer that breaks off', async () => {
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
-    await assert.rejects(extraCameraImage(`${base}/locked`), { message: 'Zusatzkamera lehnt die Anmeldung ab (HTTP 401). Prüfe Benutzer und Passwort in der Adresse' });
+    // the advice has to be something the address check accepts: never "name:passwort@", but parameters
+    await assert.rejects(extraCameraImage(`${base}/locked`), { message: /verlangt eine Anmeldung \(HTTP 401\)\. name:passwort@ .* geht nicht\..*\?user=…&password=…/ });
+    assert.throws(() => cameraUrlCheck('http://name:secret@192.168.1.50/x'), /ohne name:passwort@/);
+    assert.equal(cameraUrlCheck('http://192.168.1.50/x?user=a&password=b'), 'http://192.168.1.50/x?user=a&password=b');
     await assert.rejects(extraCameraImage(`${base}/half`), { message: 'Zusatzkamera: Bild kam nicht vollständig an (Übertragung abgebrochen)' });
   } finally { server.closeAllConnections(); server.close(); }
 });

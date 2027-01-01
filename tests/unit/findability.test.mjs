@@ -111,7 +111,7 @@ test('the search offers only the buttons and switches this account may use', () 
   assert.ok(addresses('admin').includes('#status?t=updates&f=st-update-check'));
   // the tools of the roll list that only read are for "Nur ansehen" too; "Werkstatt" has all of them
   // the view of this device and the own account are for every role
-  const own = ['#settings?g=display', '#settings?g=account'];
+  const own = ['#settings?g=display&f=theme', '#settings?g=account'];
   assert.equal(addresses('view').filter((g) => !g.startsWith('#printer')).join(), ['#stock?do=space', '#stock?do=mix', ...own].join());
   assert.ok(addresses('workshop').every((g) => g.startsWith('#printer?t=live&f=') || g.startsWith('#stock?') || own.includes(g)));
 });
@@ -127,7 +127,8 @@ function everydayTargets() {
 
 test('everyday words lead straight to their place, also when the rest of the search only finds parts', () => {
   const targets = everydayTargets();
-  const wanted = { '#settings?g=display': ['Dunkelmodus', 'Dark Mode', 'Nachtmodus', 'dunkles Design'], '#settings?g=backup': ['Sicherung', 'Backup', 'Daten sichern', 'Excel'],
+  const wanted = { '#settings?g=display&f=theme': ['Dunkelmodus', 'Dark Mode', 'Nachtmodus', 'dunkles Design'],
+    '#settings?g=backup': ['Sicherung', 'Backup', 'Daten sichern', 'Excel'],
     '#settings?g=account': ['Passwort', 'Kennwort', 'Abmelden', 'Benutzer'], '#settings?g=stock&f=loc-add': ['Lagerort', 'Regal'],
     '#settings?g=printer': ['Drucker hinzufügen', 'Drucker anlegen', 'Drucker löschen'], '#settings?g=invoice': ['Steuernummer', 'Mehrwertsteuer', 'IBAN', 'Absender'],
     '#settings?g=power&f=power_price': ['Stromkosten', 'Strompreis'], '#settings?g=time': ['Uhrzeit'], '#stock?f=add-single': ['Neue Spule', 'Rolle hinzufügen', 'Restgewicht'] };
@@ -137,7 +138,7 @@ test('everyday words lead straight to their place, also when the rest of the sea
 test('an everyday sentence with a verb at the end or an inflected adjective finds its button', () => {
   const targets = everydayTargets();
   const wanted = {
-    '#settings?g=display': ['dunkle Ansicht', 'dunklen Modus einschalten', 'helle Ansicht', 'Dunkelmodus aktivieren', 'dunkles Design einstellen'],
+    '#settings?g=display&f=theme': ['dunkle Ansicht', 'dunklen Modus einschalten', 'helle Ansicht', 'Dunkelmodus aktivieren', 'dunkles Design einstellen'],
     '#settings?g=backup': ['Sicherung machen', 'eine Sicherung erstellen', 'ich will ein Backup machen'],
     '#settings?g=account': ['Passwort ändern', 'neues Passwort setzen', 'mein Kennwort wechseln'],
     '#settings?g=printer': ['einen neuen Drucker anlegen', 'Drucker verbinden', 'neuen Drucker einrichten'],
@@ -154,16 +155,19 @@ test('an everyday sentence with a verb at the end or an inflected adjective find
 
 /** Switches with nothing to set up and no button of their own elsewhere: they work where their data already is. */
 const NOTHING_ELSEWHERE = new Set([
-  'invoice_stock color_mixer spool_photo stocktake qr usb_scanner barcode_rotate label_number sealed airtight drying_log empty_spools empty_forecast color_charts',
-  'calibration small_parts accessories product_stock labels humidity hotends plates length_meters lot lent leftovers color_search storage_rules profile_gaps',
+  'offer_accept work_steps',
+  'invoice_stock market_sales',
+  'color_mixer spool_photo stocktake qr usb_scanner barcode_rotate label_number sealed airtight drying_log empty_spools empty_forecast color_charts',
+  'calibration small_parts accessories product_stock labels humidity hotends plates length_meters lot lent leftovers color_search storage_rules spool_moves profile_gaps',
   'profile_mapping sort_compare tidy_hints undo learn_empty_weight material_guide material_traits merge_partial ams ams_auto ams_manual ams_import printing ams_overview',
-  'archive queue queue_order printer_pick hotend_detect queue_schedule next_print reprint_missing printer_timeline spool_enough material_check',
+  'archive layer_preview queue queue_order printer_pick hotend_detect queue_schedule next_print reprint_missing printer_timeline spool_enough material_check',
   'plate_question part_traceback maintenance maintenance_hint repairs purchase_receipts license_hint gallery history_photo printer_relocate tab_progress',
   'print_hints print_rating model_history print_profile maintenance_links spare_parts spool_swap solar_printing error_help hide_hms illustrations',
   'part_label cfs_debit wishlist goods_receipt order_mail mail_share unpack_scan shipments price_history projects calculator overview waiting_list',
   'what_costs expense_share progress parts_list delivery_date job_slip pickup_reminder board board_selection wish_dates wish_progress calendar',
   'guest_link customers quotation quote_photos dunning yearly_list costs evaluation year_review month_review badges print_stats per_person',
-  'printer_compare waste failure_stats tg_file hueforge report_issue scaling_tool companion offline wish_multicolor network_search',
+  'printer_compare waste failure_stats tg_file hueforge report_issue scaling_tool companion offline wish_multicolor network_search quick_search',
+  'skip_objects piece_texts fume_hint',
 ].join(' ').split(' '));
 
 test('every switch with its setup elsewhere links to it: a new switch must be decided', () => {
@@ -181,4 +185,16 @@ test('a window never has two buttons that only close it', () => {
   const buttons = (submit, cancel) => [...ctx.formAppModalHtml('T', '', false, submit, cancel).split('m-foot')[1].matchAll(/<button[^>]*>([^<]*)</g)].map((m) => m[1]);
   assert.deepEqual(buttons('Schließen', 'Zurück'), ['Schließen']); // sticker of a printer, workshop tablet
   assert.deepEqual(buttons('Zurück', 'Schließen'), ['Schließen', 'Zurück']); // here "Zurück" does something else
+});
+
+test('the search leads to the purchase receipt of the printer: Combo, Kaufbeleg, AMS Preis', () => {
+  const app = loadScripts(['search-words.js', 'terms.js', 'help.js', 'help-targets.js'], {
+    FEAT_INFOS: [], isAdmin: () => true, feat: () => true, viewerOnly: () => false, routeOff: () => false, esc: (t) => t, state: { units: [], printers: [] },
+    document: { getElementById: () => null }, terms: (t) => t, MORE_GROUPS: [], ROUTES: {},
+  });
+  for (const query of ['combo', 'kaufbeleg', 'ams preis']) {
+    const words = app.helpQueryWords(query);
+    const hits = app.helpRank(app.helpTargetList(), words, words.length).map((h) => h.go);
+    assert.ok(hits.includes('#settings?g=printer&f=purchase-receipt'), `${query}: ${hits.join(' ')}`);
+  }
 });

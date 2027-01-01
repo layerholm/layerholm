@@ -36,7 +36,7 @@ const scaleRemainingButtonHtml = (info) => (info ? '<button type="button" class=
  * @returns {string} HTML
  */
 function scaleRemainingHtml(s, scale) {
-  return `${illustrationsHtml('weigh')}<div class="info-box">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b><br>
+  return `${illustrationsHtml('weigh')}<div class="info-box">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b><br>
       <span class="muted small">Waage: ${esc(scale)}</span></span></div>
     <div id="sr-status" aria-live="polite" data-css="margin-top:10px;display:flow-root"></div>`;
 }
@@ -48,7 +48,7 @@ function scaleRemainingHtml(s, scale) {
  */
 function scaleRemainingResultHtml(e, message) {
   const hint = e.hint ? `<div class="info-box" role="alert"><b>${esc(e.hint)}</b></div>` : '';
-  const rest = e.net === null ? '' : `<br>Rest: <b>${fmtNum(e.net, 0)} g</b> · ${e.pct} %`;
+  const rest = e.net === null ? '' : `<br>Rest: <b>${fmtNum(e.net, 0)} g</b> · ${fmtPct(e.pct)}`;
   const emptyLine = e.tare ? `<br>minus Leerspule: ${fmtNum(e.tare, 0)} g` : '';
   return `${hint}<p data-css="margin:8px 0">Gewogen${e.tare === 0 ? '' : ' mit Spule'}: ${fmtNum(e.grams, 0)} g${emptyLine}${rest}</p>
     <p class="small" data-css="margin:0">Wird gebucht auf: <b>${esc(e.target_label)}</b></p>
@@ -77,13 +77,13 @@ function scaleRemainingWaitHtml(restS) {
  */
 function scaleRemainingStateHtml(a) {
   if (!a) return '<p>Das Wiegen wurde beendet. Nichts gespeichert.</p>';
-  if (legacyValue('scaleOrderState', a.state) === 'expired') return `<p class="bad-txt"><b>${esc(a.message)}</b></p>`;
-  if (legacyValue('scaleOrderState', a.state) === 'ready') return scaleRemainingResultHtml(a.result, a.message);
+  if (a.state === 'expired') return `<p class="bad-txt"><b>${esc(a.message)}</b></p>`;
+  if (a.state === 'ready') return scaleRemainingResultHtml(a.result, a.message);
   return scaleRemainingWaitHtml(a.rest_s);
 }
 /**
  * Shows the status in the window and enables save-as-remainder only for a result that can be booked.
- * @param {{ nr: number|null }} state state of the window (nr = result the button saves)
+ * @param {{ nr: number|null, more?: number }} state state of the window (nr = result the button saves)
  * @param {any} a job
  * @returns {void}
  */
@@ -92,13 +92,14 @@ function scaleRemainingShow(state, a) {
   if (!box) return;
   box.style.minHeight = `${box.offsetHeight}px`; // a shorter result must not pull the buttons of the window up under the finger
   box.innerHTML = scaleRemainingStateHtml(a);
-  state.nr = a && legacyValue('scaleOrderState', a.state) === 'ready' && a.result.bookable ? a.result.nr : null;
+  state.nr = a && a.state === 'ready' && a.result.bookable ? a.result.nr : null;
+  state.more = state.nr === null ? 0 : a.result.more;
   const buttonEl = /** @type {HTMLButtonElement|null} */ ($('#modal button[type=submit]'));
   if (buttonEl) buttonEl.disabled = state.nr === null;
 }
 /**
  * Fetches the app's status once and shows it.
- * @param {{ done: boolean, nr: number|null }} state
+ * @param {{ done: boolean, nr: number|null, more?: number }} state
  * @returns {Promise<boolean>} true if polling should continue (the job is still running)
  */
 async function scaleRemainingFetch(state) {
@@ -106,12 +107,12 @@ async function scaleRemainingFetch(state) {
     const a = (await api('GET', 'scale/rest')).job;
     if (state.done) return false;
     scaleRemainingShow(state, a);
-    return !!a && legacyValue('scaleOrderState', a.state) !== 'expired';
+    return !!a && a.state !== 'expired';
   } catch (e) { scaleRemainingShow(state, null); toast(e.message); return false; }
 }
 /**
  * Polls the app periodically for the status until the window is closed or the job ends (expired, finished).
- * @param {{ done: boolean, nr: number|null }} state
+ * @param {{ done: boolean, nr: number|null, more?: number }} state
  * @returns {Promise<void>}
  */
 async function scaleRemainingPoll(state) {
@@ -119,12 +120,12 @@ async function scaleRemainingPoll(state) {
 }
 /**
  * Saves the displayed result as the spool's remainder (only after clicking the button).
- * @param {{ done: boolean, nr: number|null, saved?: boolean }} state
+ * @param {{ done: boolean, nr: number|null, more?: number, saved?: boolean }} state
  * @param {function(): (void|Promise<void>)} after redraw afterwards
  * @returns {Promise<false|void>}
  */
 async function scaleRemainingSave(state, after) {
-  if (state.nr === null) return false;
+  if (state.nr === null || !remainingHeavierOk(state.more)) return false;
   const r = await api('POST', 'scale/rest/confirm', { nr: state.nr });
   state.saved = true;
   state.done = true;

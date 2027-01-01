@@ -9,11 +9,11 @@
  *   small?: boolean, hot?: boolean, tools?: number, screen?: 'top'|'low', body?: string, trim?: string, accent?: string,
  *   label?: string, amsName?: string }} PrModel  Printer model from DRAWING_MODELS (kind = build type of the drawing)
  * @typedef {{ id: string, name: string, addr: string, addrPh: string, code: string, codePh: string, hint: string,
- *   serial?: boolean, login?: boolean, nocode?: boolean, feat?: string, pickLabel?: string }} PrIface  Interface from DRAWING_IFACES
+ *   serial?: boolean, login?: boolean, nocode?: boolean, nofetch?: boolean, feat?: string, pickLabel?: string }} PrIface  Interface from DRAWING_IFACES
  * @typedef {{ id: number, active?: boolean }} PrNozzle  Nozzle for the drawing (id 1 = left, otherwise right)
  *   trayOf is written as a method: it always receives a nozzle from nozzles of the same object (e.g. LiveNozzle
  *   in printer.js) – so a function for the more specific nozzle type may be substituted.
- * @typedef {{ color?: string, empty?: boolean, pct?: number|null, run?: boolean }} PrTray  Tray of the large AMS (H3C/P3C)
+ * @typedef {{ color?: string, paint?: string, empty?: boolean, pct?: number|null, run?: boolean }} PrTray  Tray of the large AMS (H3C/P3C)
  * @typedef {{ model?: string, plateCol: string, nozzles: PrNozzle[], trayOf?(z: PrNozzle): ({ color?: string }|null),
  *   printing?: boolean, paused?: boolean, finished?: boolean, pct?: number|null, colorLog?: Array<[number, string]>|null, objCol: string,
  *   amsTrays?: PrTray[], tool?: number, chamberTgt?: number|null, heats?: boolean }} PrKindState
@@ -65,6 +65,10 @@ const DRAWING_MODELS = [
     screen: 'top', body: '#25292d', trim: '#4a5057', label: 'PRO2' },
   { id: 'PRO2PLUS', name: 'Raise3D Pro2 Plus (zwei Düsen)', brand: 'other', kind: 'pro2', nozzles: 2, ams: 'Spule am Drucker', note: 'geschlossen · zwei Düsen · höherer Bauraum',
     screen: 'top', body: '#25292d', trim: '#4a5057', label: 'PRO2+' },
+  { id: 'CC', name: 'Elegoo Centauri Carbon', brand: 'other', kind: 'box', nozzles: 1, ams: 'Spule am Drucker', note: 'geschlossen · CoreXY', screen: 'low',
+    body: '#2b2f34', trim: '#3b4046', label: 'CC' },
+  { id: 'AD5M', name: 'Flashforge Adventurer 5M / 5M Pro', brand: 'other', kind: 'open', nozzles: 1, ams: 'Spule am Drucker', note: 'CoreXY', label: '5M' },
+  { id: 'AD5X', name: 'Flashforge AD5X (4 Farben)', brand: 'other', kind: 'open', nozzles: 1, ams: 'Spule am Drucker', note: 'CoreXY · vier Fächer', label: 'AD5X' },
   { id: 'ENDER', name: 'Ender 3 V3 / Neptune 4 / Kobra (Klipper)', brand: 'other', kind: 'ender', nozzles: 1, ams: 'Spule am Drucker', note: 'offen · Bett fährt · Profilrahmen',
     label: ' ' },
   { id: 'COREXY', name: 'CoreXY offen (allgemein)', brand: 'other', kind: 'open', nozzles: 1, ams: 'Spule am Drucker', note: 'offener Rahmen', label: ' ' },
@@ -77,7 +81,7 @@ const DRAWING_MODELS = [
 // tests/unit/printer-types.test.mjs with lib/printers/printer-types.js (the models above likewise with the server's model list).
 const DRAWING_IFACES = [
   { id: 'bambu', name: 'Bambu Lab (LAN-Modus)', addr: 'IP-Adresse', addrPh: '192.168.1.50', code: 'Zugangscode', codePh: '8 Zeichen vom Display', serial: true,
-    hint: 'Läuft im Heimnetz: MQTT zum Mitlesen (Port 8883), FTPS zum Senden von Dateien (Port 990). Zugangscode: am Drucker unter Einstellungen › Netzwerk (LAN-Zugangscode). ' +
+    hint: 'Läuft im Heimnetz: Die App liest den Stand mit und kann Druckdateien senden. ' +
       'Lehnt der Drucker trotz richtigem Code ab, schalte dort den LAN-Modus mit Entwicklermodus ein.' },
   { id: 'moonraker', name: 'Klipper (Moonraker)', pickLabel: 'Klipper (Moonraker): auch Creality K1/K2, Voron, Sovol',
     addr: 'Adresse (IP oder Name, Port 7125)', addrPh: '192.168.1.60 oder voron.local:7125', code: 'API-Key (optional)',
@@ -91,17 +95,32 @@ const DRAWING_IFACES = [
   { id: 'prusalink', name: 'PrusaLink (MK4, XL, MINI, CORE One)', addr: 'IP-Adresse', addrPh: '192.168.1.80', code: 'Passwort', codePh: 'vom Drucker-Display', login: true,
     hint: 'Benutzer und Passwort stehen am Drucker unter Einstellungen › Netzwerk › PrusaLink (Benutzer meist „maker“). Ältere Firmware mit API-Key: Benutzer leer lassen ' +
       `und den Key als Passwort eintragen. ${TERMS_UNCHECKED}` },
-  { id: 'creality', name: 'Creality K1 / K2 ohne Root', addr: 'IP-Adresse', addrPh: '192.168.1.90', code: '', codePh: '', feat: 'creality', nocode: true,
+  { id: 'creality', name: 'Creality K1 / K2 ohne Root', addr: 'IP-Adresse', addrPh: '192.168.1.90', code: '', codePh: '', feat: 'creality', nocode: true, nofetch: true,
     hint: 'Liest den Stand, den die Original-Firmware im Heimnetz auf Port 9999 sendet (wie Creality Print). Die App liest nur und braucht kein Root. ' +
       'Die Druckdatei kann die App so nicht holen: Gramm und Kosten kommen aus dem Druckerstand bzw. werden beim Buchen eingetragen. Kamera nur bei der K1-Serie. Mit Root ' +
         `(Klipper/Moonraker) besser „Klipper (Moonraker)“ wählen. ${TERMS_UNCHECKED}` },
   { id: 'raise3d', name: 'Raise3D Pro2 / Pro2 Plus (lokal, nur lesen)', addr: 'IP-Adresse', addrPh: '192.168.1.95', code: 'Zugriffspasswort',
-    codePh: 'Machine › Developer › Access password', feat: 'raise3d',
+    codePh: 'Machine › Developer › Access password', feat: 'raise3d', nofetch: true,
     hint: 'Liest Stand, Fortschritt, Restzeit, beide Düsen, Bett und Dateiname über die lokale „Remote Access API“ (Port 10800). Die App liest nur und ' +
       'steuert nichts. ' +
       'Am Drucker erst einschalten: Machine › Developer › Enable Remote Access API (ggf. mit dem Sicherheitspasswort); das Zugriffspasswort steht dort unter Access password. ' +
         TERMS_UNCHECKED },
+  { id: 'elegoo', name: 'Elegoo Centauri Carbon (Beta)', addr: 'IP-Adresse', addrPh: '192.168.1.96', code: '', codePh: '',
+    feat: 'elegoo', nocode: true, nofetch: true,
+    hint: `Beta: ${TERMS_UNCHECKED} Liest Stand, Fortschritt, Restzeit, Temperaturen und Dateiname im Heimnetz (Port 3030). ` +
+      `Die App liest nur und steuert nichts. Die IP-Adresse zeigt dein Drucker oder dein Router an. Gramm und Kosten trägst du beim Buchen selbst ein. ` +
+      `Die Farben einer CANVAS-Einheit liest die App noch nicht.` },
+  { id: 'flashforge', name: 'Flashforge 5M / AD5X (Beta)', addr: 'IP-Adresse', addrPh: '192.168.1.97', serial: true,
+    code: 'Zugangscode', codePh: 'vom Drucker-Display', feat: 'flashforge', nofetch: true,
+    hint: `Beta: ${TERMS_UNCHECKED} Schalte am Drucker den Modus „Nur LAN“ ein; dort steht auch der Zugangscode. Die Seriennummer steht in den ` +
+      `Geräteangaben. Die App liest Stand, Fortschritt, Restzeit, Temperaturen, Dateiname und beim AD5X die Farben (Port 8898). Sie steuert nichts. ` +
+      `Im Modus „Nur LAN“ sind die Hersteller-App und die Cloud aus.` },
 ];
+/**
+ * All printer types for running text, without the additions in brackets: "A, B oder C".
+ * @returns {string}
+ */
+const drawingIfaceList = () => DRAWING_IFACES.map((x) => x.name.replace(/ \(.*\)$/, '')).join(', ').replace(/, (?=[^,]*$)/, ' oder ');
 /**
  * Interface for the ID; an unknown ID falls back to Bambu (first entry).
  * @param {string} id ID from DRAWING_IFACES
@@ -114,6 +133,12 @@ const drawingIface = (id) => DRAWING_IFACES.find((x) => x.id === id) || DRAWING_
  * @returns {PrModel}
  */
 const drawingModel = (id) => DRAWING_MODELS.find((m) => m.id === id) || DRAWING_MODELS.find((m) => m.id === 'H2C');
+/** The filament switch exists on two nozzles only; a stored answer stays in sight. @param {HTMLFormElement} f printer card @returns {void} */
+function settingsEvShowTrackSwitch(f) {
+  const model = DRAWING_MODELS.find((m) => m.id === f.model?.value); // no model chosen yet: nothing to ask
+  const fits = f.iface.value === 'bambu' && ((model?.nozzles || 0) > 1 || !!f.track_switch?.value);
+  /** @type {HTMLElement} */ (f.querySelector('[data-ifonly="switch"]')).hidden = !fits;
+}
 
 /**
  * shared print head: housing, nozzle(s) with filament color, moves back and forth while printing
@@ -319,7 +344,9 @@ const DRAWING_CFS_COLORS = ['#c9ced3', '#e2574c', '#4c8fe2', '#e2c44c'];
  */
 function drawingCfsSpool(cx, cy, col) {
   const r = DRAWING_CFS_RADII;
-  return `<circle cx="${cx}" cy="${cy}" r="${r.outer}" fill="#15181b"/><circle cx="${cx}" cy="${cy}" r="${r.inner}" fill="${col}"/>`
+  const split = spoolSvgPaint(`cfs${cx}-${cy}`, col);
+  return `<circle cx="${cx}" cy="${cy}" r="${r.outer}" fill="#15181b"/>${split?.defs || ''}<circle cx="${cx}" cy="${cy}" r="${r.inner}" ${
+    split ? split.attr : `fill="${col}"`}/>`
     + `<circle cx="${cx}" cy="${cy}" r="${r.hub}" fill="#0f1113"/>`;
 }
 /**
@@ -333,7 +360,7 @@ function drawingCfs(o, m) {
   const y = -DRAWING_CFS_EDGE + DRAWING_CFS_SPACING, h = DRAWING_CFS_EDGE - DRAWING_CFS_SPACING, tray = (/** @type {number} */ i) => (o.amsTrays && o.amsTrays[i]) || null;
   const spools = DRAWING_CFS_COLORS.map((std, i) => {
     const t = tray(i);
-    return drawingCfsSpool(x + w * DRAWING_CFS_MIDDLE[i], y + h * DRAWING_CFS_MIDDLE_Y, t ? (t.empty ? '#1c1f23' : t.color || '#8a9096') : std);
+    return drawingCfsSpool(x + w * DRAWING_CFS_MIDDLE[i], y + h * DRAWING_CFS_MIDDLE_Y, t ? (t.empty ? '#1c1f23' : t.paint || t.color || '#8a9096') : std);
   }).join('');
   return `<g aria-label="CFS"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${DRAWING_CFS_ROUNDING}" fill="#1f2226" stroke="${m.trim}"
     stroke-width="${DRAWING_CFS_FRAME}"/>${spools}</g>`;
@@ -492,9 +519,10 @@ function drawingH3Spool(uid, x, cy, w, h, t, back) {
       1)}" width="${w - 2}" height="${h - 4}" fill="none" stroke="#6b7178" stroke-dasharray="3 3"/></g>`;
   const fill = t.pct == null ? 1 : Math.max(0, Math.min(100, t.pct)) / 100;
   const core = 10, windingH = core + (h - 4 - core) * fill;
+  const split = spoolSvgPaint(uid, t.paint || t.color);
   return `<g opacity="${back ? 0.78 : 1}">
       <rect x="${x0}" y="${(cy - 5).toFixed(1)}" width="${w}" height="10" fill="#2a2e33"/>
-      <rect x="${x0}" y="${(cy - windingH / 2).toFixed(1)}" width="${w}" height="${windingH.toFixed(1)}" fill="${cssCol(t.color)}"/>
+      <rect x="${x0}" y="${(cy - windingH / 2).toFixed(1)}" width="${w}" height="${windingH.toFixed(1)}" ${split ? split.attr : `fill="${cssCol(t.color)}"`}/>${split?.defs || ''}
       <rect x="${x0}" y="${(cy - windingH / 2).toFixed(1)}" width="${w}" height="${windingH.toFixed(1)}" fill="url(#${uid}-wind)"/>
       ${flange(x0 - flangeW)}${flange(x0 + w)}
       ${t.run ? `<rect x="${(x0 - flangeW - 1.5).toFixed(1)}" y="${(cy - h / 2 - 1.5).toFixed(1)}" width="${(w + 2 * flangeW + 3).toFixed(1)}" height="${h +

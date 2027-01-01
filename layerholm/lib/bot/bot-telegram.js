@@ -3,6 +3,7 @@
 
 import { splitTelegramMessage } from '../mail/notify.js';
 import { readWithLimit } from '../util/util.js';
+import { plainError } from '../util/plain-error.js';
 
 /** Largest answer of the Bot API that is read (getUpdates has at most 100 entries) */
 const API_ANSWER_BYTES = 10 * 1024 * 1024;
@@ -65,7 +66,7 @@ export const telegramOptional = (token, method, body) => telegramCall(token, met
  * @returns {Promise<void>}
  */
 export async function reply(cfg, chat, html) {
-  for (const p of splitTelegramMessage(html)) {
+  for (const p of splitTelegramMessage(plainError(html))) {
     await telegramCall(cfg.tg_token, 'sendMessage', { chat_id: chat, text: p, parse_mode: 'HTML', disable_web_page_preview: true });
   }
 }

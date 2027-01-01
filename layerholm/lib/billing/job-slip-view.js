@@ -1,7 +1,7 @@
 // What one job slip shows (screen and paper): order, parts with "x of y printed", pieces from stock, steps and shipping. No prices.
 // `Nur ansehen` gets no customer, no note, no shipping service, no tracking number and no typed step names.
 import { progressFrom } from './sales.js';
-import { allPrinted, defaultSteps, ensureSlip, isDone, stepsOf, syncPrinted, viewerStepName } from './job-slip.js';
+import { allPrinted, defaultSteps, ensureSlip, missingWork, isDone, stepsOf, syncPrinted, viewerStepName } from './job-slip.js';
 import { isOn } from '../core/features.js';
 import { mustExist } from '../http/http-error.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -50,7 +50,11 @@ function filamentsOf(db, item) {
  * @param {boolean} counts
  * @returns {Record<string, any>[]}
  */
-const partsOf = (db, items, counts) => items.map((it) => ({ name: it.name, total: it.total, ready: counts ? it.ready : null, filaments: filamentsOf(db, it) }));
+const partsOf = (db, items, counts) => items.map((it) => ({ id: it.id, name: it.name, qty: it.qty, total: it.total, ready: counts ? it.ready : null,
+  filaments: filamentsOf(db, it), piece_texts: it.piece_texts }));
+
+/** The entries without their texts per piece. @param {Record<string, any>[]} items @returns {Record<string, any>[]} */
+const withoutTexts = (items) => items.map((it) => ({ ...it, piece_texts: [] }));
 
 /** Pieces taken from the stock of finished products for this project. @param {SlipDeps} deps @param {number} projectId @returns {Record<string, any>[]} */
 function stockOf({ db, getSettings }, projectId) {
@@ -101,7 +105,8 @@ export function slipView(deps, id, viewer) {
   const state = progressFrom(project).stage;
   const view = { project: { id: project.id, name: project.name, closed: !!project.closed, stage: project.stage ?? null, handover: project.handover ?? null,
     delivered: state === 'handed_over', due_date: isOn(settings, 'delivery_date') ? project.due_date ?? null : null },
-  parts: partsOf(db, items, isOn(settings, 'parts_list')), stock: stockOf(deps, id), steps, done: steps.filter((s) => s.done).length,
+  parts: partsOf(db, viewer || !isOn(settings, 'piece_texts') ? withoutTexts(items) : items, isOn(settings, 'parts_list')),
+  stock: stockOf(deps, id), steps, done: steps.filter((s) => s.done).length,
   shipping: shippingOf(db, id, viewer) };
-  return viewer ? view : { ...view, customer: customerOf(db, project), note: project.notes ?? '' };
+  return viewer ? view : { ...view, customer: customerOf(db, project), note: project.notes ?? '', work: missingWork(db, settings, id) };
 }

@@ -14,9 +14,14 @@ li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 
 li:first-child { border-top: 0; }
 li i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; font-style: normal; font-size: .8rem; }
 li.done { color: var(--fg); } li.done i { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-li.now { color: var(--fg); font-weight: 600; } li.now i { border-color: var(--accent); }
+li.now { color: var(--fg); font-weight: 600; } li.now i { border-color: var(--accent); color: var(--accent-text); }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-top: 6px; } .prog, .as-of { margin-top: 10px; } .foot { text-align: center; margin-top: 14px; }
+.source-foot { text-align: center; font-size: .85rem; } .source-foot a { color: inherit; display: inline-block; padding: 12px 4px; }
 .bar b { display: block; height: 100%; background: var(--accent); }
+h2 { font-size: 1.1rem; margin: 22px 0 6px; border-top: 1px solid var(--line); padding-top: 14px; }
+.offer { width: 100%; border-collapse: collapse; } .offer td { padding: 6px 0; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.offer .amount { text-align: right; white-space: nowrap; padding-left: 10px; } .offer .sum td { font-weight: 700; }
+button.second { background: transparent; color: var(--accent-text); border: 1px solid var(--line); margin-top: 8px; } .err { color: var(--err); margin: 8px 0 0; }
 .note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--bg); border-left: 3px solid var(--accent); }
 /* Invitation page (invitation.html: create guest account) */
 svg { display: block; margin: 10px auto; max-width: 220px; height: auto; } code { word-break: break-all; }

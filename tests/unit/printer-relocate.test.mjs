@@ -30,7 +30,7 @@ function fakes(db, { shows, found, on }) {
   const deps = {
     db, runtimes: new Map([[1, { iface: 'bambu', conn }]]), logEvent: Function.prototype,
     /** The switch of the function. */
-    functionAn() { return on; },
+    featOn() { return on; },
     /** Clock of the test. */
     now() { return clock.at; },
     /** Nothing to sync here. */

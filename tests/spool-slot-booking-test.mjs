@@ -33,9 +33,9 @@ const PAIR = { slots: [{ rest: 900 }, { rest: 300 }] };
  * @param {any} spec slots or units, file, tray at the start, steps [percent, change], end state
  * @returns {Promise<number[]>} the spools in the slots
  */
-async function print(name, { slots = [], units = null, file = [{ g: 100 }], tray = 255, steps = [], state = 'FINISH' }) {
+async function print(name, { slots = [], units = null, file = [{ g: 100 }], tray = 255, mapping = null, steps = [], state = 'FINISH' }) {
   const ids = await load(w, units || [slots]);
-  await start(w, { name, file, tray });
+  await start(w, { name, file, tray, mapping });
   for (const [percent, change] of steps) await go(w, percent, change);
   await finish(w, state);
   return ids;
@@ -102,6 +102,50 @@ await scenario('B1 Wahl von Hand', async (name) => {
   await go(w, 20, { tray: ids.indexOf(item.spool_id) });
   await finish(w);
   left('B1: selbst gewählte Rolle bleibt', ids, ids.map((id) => (id === other ? 800 : 900)));
+  return ids;
+});
+
+/** Main filament of the file and a trace of black, as a calibration print has it */
+const TRACE = [{ g: 17.5 }, { g: 0.5, color: BLACK }], GREY = '#8E8E8E';
+await scenario('Anderes Fach beim Senden', async (name) => {
+  const ids = await print(name, { slots: [{ rest: 900 }, { rest: 800, color: BLACK }, { rest: 700, color: GREY }], file: TRACE, tray: 2 });
+  left('Der Drucker nahm alles aus Fach 3: nur diese Rolle zahlt', ids, [900, 800, 682]);
+  const booked = rows(w, 'SELECT spool_id AS s, grams AS g FROM print_items WHERE print_id = ?', job(w).print_id);
+  ok(booked.length === 1 && booked[0].s === ids[2] && booked[0].g === 18, `eine Rolle steht im Druck: ${JSON.stringify(booked)}`);
+  ok(said('Rolle umgebucht'), 'der Verlauf sagt es');
+  await remove();
+  left('Löschen gibt alles zurück', ids, [900, 800, 700]);
+  return ids;
+});
+await simple('Zwei Filamente, der Drucker nahm beide: nichts wird zusammengelegt',
+  { slots: [{ rest: 900 }, { rest: 800, color: BLACK }], file: TRACE, tray: 0, steps: [[50, { tray: 1 }], [55, { tray: 0 }]] }, [882.5, 799.5]);
+await scenario('Fach beim Senden gewählt', async (name) => {
+  const ids = await load(w, [[{ rest: 900, color: BLACK }, { rest: 800 }]]);
+  await start(w, { name, file: [{ g: 40, color: GREY }], tray: 0, mapping: [1] });
+  const booked = rows(w, 'SELECT spool_id AS s FROM print_items WHERE print_id = ?', job(w).print_id);
+  ok(booked.length === 1 && booked[0].s === ids[1], `gebucht wird sofort das gewählte Fach, nicht die noch geladene Rolle: ${JSON.stringify(booked)}`);
+  await go(w, 6, { tray: 1 });
+  await finish(w);
+  left('Die Rolle vom Druck davor zahlt nichts, auch wenn der Drucker sie bis 6 % meldet', ids, [900, 760]);
+  return ids;
+});
+await scenario('Gemeldete Wahl ist veraltet', async (name) => {
+  const ids = await load(w, [FOUR_ONE.slots]);
+  await start(w, { name, file: [{ g: 100 }], tray: 0, mapping: [1] });
+  await go(w, 90);
+  await finish(w);
+  left('Gedruckt hat Fach 1, gemeldet war Fach 2: am Ende zahlt Fach 1', ids, [700, 900]);
+  return ids;
+});
+await simple('Gewählt war Fach 2, Wechsel erst bei 50 %: beide zahlen', { ...FOUR_ONE, tray: 0, mapping: [1], steps: [[50, { tray: 1 }]] }, [750, 850]);
+await simple('Hauptrolle stimmt, die Kleinstmenge kam nie dran', { slots: [{ rest: 900 }, { rest: 800, color: BLACK }], file: TRACE, tray: 0 }, [882, 800]);
+await scenario('Position entfernen', async (name) => {
+  const ids = await print(name, { slots: [{ rest: 900 }, { rest: 800, color: BLACK }], file: TRACE });
+  const id = job(w).print_id, trace = rows(w, 'SELECT id FROM print_items WHERE print_id = ? AND spool_id = ?', id, ids[1])[0];
+  await must(w, 'PUT', `prints/${id}`, { items: [{ id: trace.id, remove: true }] });
+  left('Entfernt: das Filament ist zurück auf der Rolle', ids, [882.5, 800]);
+  const now = rows(w, 'SELECT grams FROM prints WHERE id = ?', id)[0].grams;
+  ok(now === 17.5, `der Druck zählt nur noch die andere Rolle (${now} g)`);
   return ids;
 });
 

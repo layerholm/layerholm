@@ -1,2 +1,2 @@
 # Marks a program version whose install.sh keeps the folders next to the program folder as .new, .old, .previous and .failed.
-# install.sh looks for this file after putting a version back, to name the folder of the version before for the script of that version. Keep it.
+# The install.sh of v2026.12.26 to v2026.12.29 looks for this file after putting a version back: without it, it would move the version before under an older name. Keep it.

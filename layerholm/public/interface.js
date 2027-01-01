@@ -91,7 +91,7 @@ function interfaceHtml(keys, hookInfo) {
           `kein Schlüssel heran.</p>
     <div class="card">${keys.map(interfaceApiKeyRowHtml).join('') || '<div class="empty small">Noch keine Schlüssel.</div>'}</div>
     <div class="row" data-css="gap:8px;flex-wrap:wrap;margin-top:8px">` +
-      `<input type="text" id="key-name" placeholder="Name, z. B. Home Assistant" maxlength="40" data-css="flex:1;min-width:180px">
+      `<input type="text" id="key-name" aria-label="Name des Schlüssels" placeholder="Name, z. B. Home Assistant" maxlength="40" data-css="flex:1;min-width:180px">
       <select id="key-rights" aria-label="Rechte des Schlüssels"><option value="read">nur lesen</option><option value="write">lesen und schreiben</option></select>` +
         `<button type="button" class="btn sm primary" id="key-add">Schlüssel anlegen</button></div>
     <div id="key-out"></div>
@@ -260,6 +260,7 @@ async function interfaceSection(box) {
   $('#key-add', box).addEventListener('click', lockedClick(() => interfaceApiKeyCreate(box)));
   interfaceWireRows(box);
   $('#hook-add', box).addEventListener('click', () => interfaceWebhookDialog(box, hookInfo.events));
+  if (feat('mcp_oauth')) await assistantListShow(box).catch(fail);
 }
 
 /* ---------- E-mail sending: set up the mail server (feature “email”, admin only) ---------- */
@@ -335,7 +336,7 @@ const interfaceSmtpPinShort = (fingerprint) => `${fingerprint.split(':').slice(0
  * @returns {string} HTML (texts escaped)
  */
 function interfaceSmtpCertificateHtml(zert) {
-  const until = zert.valid_until ? new Date(zert.valid_until).toLocaleDateString('de-DE') : '';
+  const until = zert.valid_until ? fmtDate(new Date(zert.valid_until).toLocaleDateString('sv-SE')) : '';
   return `<div class="mail-zert" id="mail-zert"><dl class="mail-cert-data">
     <dt>Aussteller</dt><dd>${esc(zert.issuer || 'unbekannt')}</dd><dt>Name</dt><dd>${esc(zert.name || 'unbekannt')}</dd>
     ${until ? `<dt>Gültig bis</dt><dd>${esc(until)}</dd>` : ''}<dt>Fingerabdruck</dt><dd class="mail-zert-fp" id="mail-zert-fp">${esc(zert.fingerprint256)}</dd></dl>

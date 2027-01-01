@@ -1,8 +1,10 @@
 // Helpers for the import (lib/util/import-export.js): detect duplicates, create varieties from temperatures and undo them, read Spoolman in the home network.
+import { saveVat } from '../inventory/vat-price.js';
 import { hostPrivate } from '../power/power-scan.js';
 import { varietyWhere } from '../inventory/varieties.js';
 import { isSlotPlaceName } from '../db/slot-place.js';
 import { plainText } from './importer.js';
+import { nameKey } from './name-key.js';
 import { ensureKind } from '../inventory/own-kinds.js';
 import { round2, DEFAULT_SPOOL_G } from './util.js';
 import { SECONDS_PER_HOUR } from './time-units.js';
@@ -76,6 +78,29 @@ export function createDuplicateFilter(db, allCosts) {
 }
 
 /**
+ * Where an imported roll can lie. A slot of a multicolor unit is no storage place: the roll comes without one. A compartment stays only if
+ * the place has it and it is free (also against the rows before); otherwise bin_lost says so.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>[]} items converted spools
+ * @returns {Record<string, any>[]}
+ */
+export function fitPlaces(db, items) {
+  const units = new Set(db.prepare('SELECT name FROM ams_units').all().map((u) => nameKey(u.name)));
+  const places = new Map(db.prepare('SELECT id, name, bins FROM locations').all().map((l) => [nameKey(l.name), l]));
+  const taken = new Set(db.prepare(`SELECT s.bin_place, s.bin FROM spools s JOIN locations l ON l.id = s.bin_place AND namekey(l.name) = namekey(s.location)
+    WHERE s.bin IS NOT NULL AND s.status <> 'empty' AND s.ams_unit_id IS NULL`).all().map((r) => `${r.bin_place}:${r.bin}`));
+  return items.map((x) => {
+    const name = nameKey(x.location), inUnit = !!x.location && (isSlotPlaceName(x.location) || (units.has(name) && !places.has(name)));
+    const at = { ...x, location: inUnit ? null : x.location, bin: null, bin_place: null };
+    if (inUnit || !x.bin || x.status === 'empty') return at;
+    const place = places.get(name), slot = `${place?.id}:${x.bin}`;
+    if (!place || x.bin > Number(place.bins || 0) || taken.has(slot)) return { ...at, bin_lost: true };
+    taken.add(slot);
+    return { ...at, bin: x.bin, bin_place: place.id };
+  });
+}
+
+/**
  * Creates the variety for a spool with a nozzle or bed temperature if it does not exist yet.
  * @param {import('../core/types.js').Db} db
  * @returns {(spool: Record<string, any>, created: number[]) => void} adds the ID of a new variety to created
@@ -101,17 +126,20 @@ export function createSpoolInserter(db, transaction) {
   const ensureSort = createSortEnsurer(db);
   const insertLocation = db.prepare('INSERT INTO locations (name, sort) SELECT ?1, 999 WHERE NOT EXISTS (SELECT 1 FROM locations WHERE namekey(name) = namekey(?1))');
   const insert = db.prepare(`INSERT INTO spools (manufacturer, material, color, color_hex, weight_g, remaining_g, price, list_price, purchase_date, shop, location, status,
-    notes, opened_at, emptied_at, dried_at, custom_kind, is_sample)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    notes, opened_at, emptied_at, dried_at, custom_kind, is_sample, more_colors, refill, bin, bin_place)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
   return (spools, newSorts = [], newLocations = [], newKinds = []) => {
     const ids = [];
     transaction(() => {
       for (const s of spools) {
-        const made = s.location && !isSlotPlaceName(s.location) ? insertLocation.run(s.location) : null; // a slot text is no storage location
+        const made = s.location ? insertLocation.run(s.location) : null;
         if (made?.changes) newLocations.push({ id: Number(made.lastInsertRowid), name: s.location });
         ensureSort(s, newSorts);
-        ids.push(Number(insert.run(s.manufacturer, s.material, s.color, s.color_hex, s.weight_g, s.remaining_g, s.price, s.list_price, s.purchase_date, s.shop,
-          s.location, s.status, s.notes, s.opened_at, s.emptied_at, s.dried_at, ensureKind(db, s.own_kind, newKinds), s.is_sample ? 1 : 0).lastInsertRowid));
+        const id = Number(insert.run(s.manufacturer, s.material, s.color, s.color_hex, s.weight_g, s.remaining_g, s.price, s.list_price, s.purchase_date, s.shop,
+          s.location, s.status, s.notes, s.opened_at, s.emptied_at, s.dried_at, ensureKind(db, s.own_kind, newKinds), s.is_sample ? 1 : 0,
+          s.more_colors || null, s.refill ? 1 : 0, s.bin ?? null, s.bin_place ?? null).lastInsertRowid);
+        saveVat(db, 'spools', id, s.vat);
+        ids.push(id);
       }
     });
     return ids;
@@ -154,7 +182,7 @@ function plateId(db, name, created) {
 
 /** Columns of an imported print, in the order of the values */
 const PRINT_COLUMNS = ['printer_id', 'name', 'date', 'duration_s', 'success', 'project_id', 'plate_id', 'notes', 'grams', 'cost_material', 'cost_depreciation',
-  'cost_consumables', 'cost_power', 'cost_parts', 'cost_markup', 'cost_total', 'review', 'open_outcome'];
+  'cost_consumables', 'cost_power', 'cost_parts', 'cost_markup', 'cost_total', 'review', 'open_outcome', 'mark'];
 
 /**
  * Creates imported prints with their filament items without a spool; `mark` in the note says that they were imported (not for the own export,
@@ -168,7 +196,7 @@ export function createPrintInserter(db, { printerId, projectId, plates, mark }) 
   const addItem = db.prepare('INSERT INTO print_items (print_id, spool_id, label, grams, cost) VALUES (?, NULL, ?, ?, ?)');
   return (x) => {
     const row = { ...x, printer_id: printerId(x.printer), success: x.success ? 1 : 0, review: x.open_outcome ? 1 : 0, open_outcome: x.open_outcome ? 1 : 0,
-      project_id: projectId(x.project), plate_id: plateId(db, x.plate, plates),
+      project_id: projectId(x.project), plate_id: plateId(db, x.plate, plates), mark: x.mark ?? null,
       notes: [x.notes, x.own_export ? '' : mark].filter(Boolean).join(' · ') || null };
     const id = Number(insert.run(...PRINT_COLUMNS.map((c) => row[c])).lastInsertRowid);
     const items = printItems(x), grams = items.reduce((sum, i) => sum + i.grams, 0);

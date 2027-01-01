@@ -107,3 +107,26 @@ export function marksAfterRestore(db, { today, backupHasMarks, kept }) {
     for (const row of rows) markBack(db, today.has(`${table}:${row.id}`) ? [`${table}:${row.id}`] : [], table, row.id);
   }
 }
+
+/** Rows of a table that the sample data made. @param {import('../core/types.js').Db} db @param {string} table @returns {Set<number>} */
+export const sampleIds = (db, table) => new Set(hasTable(db, 'demo_rows')
+  ? db.prepare('SELECT rid FROM demo_rows WHERE tbl = ?').all(table).map((r) => Number(r.rid)) : []);
+
+/** Did the sample data make this row? @param {import('../core/types.js').Db} db @param {string} table @param {unknown} id @returns {boolean} */
+export const isSample = (db, table, id) => sampleIds(db, table).has(Number(id));
+
+/** Start of the numbers of sample documents (user text, German): their own range, it never meets the real one. */
+export const SAMPLE_PREFIX = 'BEISPIEL-';
+const NUMBER_DIGITS = 3;
+
+/**
+ * Next number of a sample document. No counter is stored: after removing the sample data the range starts over.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} year
+ * @returns {string} prefix, year and a running number
+ */
+export function nextSampleNo(db, year) {
+  const start = `${SAMPLE_PREFIX}${year}-`;
+  const used = db.prepare('SELECT no FROM invoices WHERE no LIKE ?').all(`${start}%`).map((r) => Number(String(r.no).slice(start.length)) || 0);
+  return `${start}${String(Math.max(0, ...used) + 1).padStart(NUMBER_DIGITS, '0')}`;
+}

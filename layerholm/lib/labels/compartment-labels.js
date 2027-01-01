@@ -9,6 +9,7 @@ import { previewSvg } from './preview-svg.js';
 import { clipParts } from '../inventory/own-clip.js';
 import { LABEL_CODE_RE, MOUNTS, MOUNT_BY_PREFIX, FLAT_FIXINGS, byNaturalCode } from './compartment-label-inputs.js';
 import { qrLink } from '../util/qr-link.js';
+import { binOfCode } from '../inventory/bins.js';
 
 /** at most this many own clips in one 3MF (one print plate) */
 const MAX_CLIPS_PER_FILE = 30;
@@ -197,8 +198,8 @@ export function createCompartmentLabels(ctx, clips) {
   /** GET labels/map?code=K-1 → { code, location }. @param {import('./labels-routes.js').Route} route @returns {boolean} */
   function readLabelMapping({ res, url }) {
     const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
-    const row = db.prepare('SELECT location FROM label_map WHERE code = ?').get(code);
-    return send(res, 200, { code, location: row ? row.location : null }), true;
+    const row = db.prepare('SELECT location FROM label_map WHERE code = ?').get(code) || binOfCode(db, code);
+    return send(res, 200, { code, location: row ? row.location : null, ...(row?.bin ? { bin: row.bin } : {}) }), true;
   }
   /** PUT labels/map { code, location } ('' = delete the assignment). @param {import('./labels-routes.js').Route} route @returns {Promise<boolean>} */
   async function saveLabelMapping({ req, res }) {

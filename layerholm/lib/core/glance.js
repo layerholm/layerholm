@@ -1,6 +1,6 @@
 // Dashboard page (feature "overview", route #glance, can be chosen as start page): tiles with the most important facts from what the app already holds.
 //   GET glance         → { available: string[], layout: { order, hidden }, tiles: { <id>: data } }   (only tiles this user may see)
-//   PUT glance/layout  → { order: string[], hidden: string[] }   own tile order and choice, saved per user (setting "glance_layout")
+//   PUT glance/layout  → { order: string[], hidden: string[] }   own tile order and choice, saved per user (setting "glance_layout"); { reset: true } forgets it
 // A tile shows up only when its feature is on and the user's role may read the area of the matching page (same rule as that page, lib/auth/auth.js).
 import { allowed } from '../auth/auth.js';
 import { requireObjectBody } from '../http/routes-helper.js';
@@ -15,9 +15,9 @@ const LAYOUT_SETTING = 'glance_layout';
  * @type {Array<{ id: string, feats: string[], also?: string[], area: string, method?: string }>}
  */
 export const GLANCE_TILES = [
+  { id: 'printers', feats: ['printing'], area: 'printer' },
   // POST: only for those who can settle something
   { id: 'waiting', feats: ['waiting_list'], area: 'waiting', method: 'POST' },
-  { id: 'printers', feats: ['printing'], area: 'printer' },
   { id: 'next_print', feats: ['next_print'], also: ['queue'], area: 'queue' },
   { id: 'low_spools', feats: [], area: 'spools' },
   { id: 'reorders', feats: ['shopping'], area: 'order' },
@@ -55,15 +55,15 @@ export function createGlance({ db, HttpError, send, readBody, featOn, sources })
   const availableFor = (me) => GLANCE_TILES.filter((t) => (!t.feats.length || t.feats.some(featOn)) && (t.also || []).every(featOn)
     && allowed(me, t.method || 'GET', [t.area])).map((t) => t.id);
   /**
-   * Own order and choice, limited to the available tiles; new tiles come last.
+   * Own order and choice, limited to the available tiles; new tiles come last. `own` = this account has saved a choice.
    * @param {any} me
    * @param {string[]} available
-   * @returns {{ order: string[], hidden: string[] }}
+   * @returns {{ order: string[], hidden: string[], own: boolean }}
    */
   function layoutOf(me, available) {
-    const own = (me && me.id != null && savedLayouts()[String(me.id)]) || {};
+    const saved = me && me.id != null ? savedLayouts()[String(me.id)] : null, own = saved || {};
     const order = [...new Set([...(Array.isArray(own.order) ? own.order : []).filter((id) => available.includes(id)), ...available])];
-    return { order, hidden: (Array.isArray(own.hidden) ? own.hidden : []).filter((id) => available.includes(id)) };
+    return { order, hidden: (Array.isArray(own.hidden) ? own.hidden : []).filter((id) => available.includes(id)), own: !!saved };
   }
   /** Everything for the page; hidden tiles are not loaded. @param {any} me @returns {Record<string, any>} */
   function data(me) {
@@ -96,10 +96,18 @@ export function createGlance({ db, HttpError, send, readBody, featOn, sources })
     stored(old && old.order).forEach((id, i) => { if (!available.includes(id)) order.splice(i, 0, id); });
     return { order, hidden: [...next.hidden, ...stored(old && old.hidden).filter((id) => !available.includes(id))] };
   }
+  /** Back to the standard order: nothing saved for this account any more. @param {any} req @param {any} res @returns {void} */
+  function forgetLayout(req, res) {
+    const all = savedLayouts();
+    delete all[String(req.me.id)];
+    settingSet(db, LAYOUT_SETTING, all);
+    send(res, 200, layoutOf(req.me, availableFor(req.me)));
+  }
   /** PUT glance/layout. @param {any} req @param {any} res @returns {Promise<void>} */
   async function saveLayout(req, res) {
     if (!req.me || req.me.api || req.me.id == null) throw new HttpError(403, 'Nur für angemeldete Benutzer');
     const body = requireObjectBody(await readBody(req), HttpError);
+    if (body.reset === true) return forgetLayout(req, res);
     const available = availableFor(req.me);
     const layout = { order: idList(body.order ?? available, available), hidden: idList(body.hidden ?? [], available) };
     const all = savedLayouts(); // read after the body: two users saving at once must not overwrite each other

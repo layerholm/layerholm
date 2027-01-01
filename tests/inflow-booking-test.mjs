@@ -186,8 +186,8 @@ async function importingCosts() {
     `the preview names every row with line, value and reason (${p.skipped_lines?.length} ${p.skipped_lines?.[0]?.why})`);
   ok(p.today_dates === 1 && p.count === 2, `one row without a date gets today (${p.today_dates}, ${p.count})`);
   ok(r.body.created === 2 && r.body.skipped_lines?.length === 11 && r.body.skipped_lines.at(-1).line === 14, `the result names them too (${r.body.skipped_lines?.length})`);
-  /** This file's expenses in the year view. @returns {Promise<any[]>} */
-  const year = () => call('GET', 'expenses').then((a) => a.body.filter((e) => /^2026-/.test(e.date) && /Düse|Leim|Öl|Ding|Letztes/.test(e.description)));
+  /** This file's expenses (the one without a date is booked today). @returns {Promise<any[]>} */
+  const year = () => call('GET', 'expenses').then((a) => a.body.filter((e) => /Düse|Leim|Öl|Ding|Letztes/.test(e.description)));
   const skippedSum = 5 + 9 * 1 + 2;
   ok(total(await year(), 'price') + skippedSum === 5 + 7 + 11 + 9 + 2, `file = year + skipped (${total(await year(), 'price')} + ${skippedSum})`);
   const again = await upload('costs', file.replaceAll('31.02.2026', '28.02.2026').replace(/bald|irgendwann/g, '01.03.2026'));

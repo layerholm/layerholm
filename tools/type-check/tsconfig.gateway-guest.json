@@ -2,6 +2,6 @@
   "//": "Type check of the guest pages of the gateway (layerholm/gateway/public/*.js, check run 11 j11-10): guest.html, invitation.html and privacy.html. Classic <script> files without modules; every page has its own namespace, but the prefixes differ, so one shared project is enough. Same strictness as tsconfig.browser.json. /gen/password.js (invitation.js) is declared in password-globals.d.ts. Usage: node tools/type-check.mjs --only browser",
   "extends": "./tsconfig.browser.json",
   "files": ["password-globals.d.ts", "../../layerholm/gateway/public/guest-head.js", "../../layerholm/gateway/public/guest-file.js", "../../layerholm/gateway/public/guest-image.js", "../../layerholm/gateway/public/privacy-text.js",
-    "../../layerholm/gateway/public/guest-pickup.js", "../../layerholm/gateway/public/guest-new.js", "../../layerholm/gateway/public/legacy/draft-old.js", "../../layerholm/gateway/public/guest-wishes.js", "../../layerholm/gateway/public/guest.js",
+    "../../layerholm/gateway/public/guest-pickup.js", "../../layerholm/gateway/public/guest-new.js", "../../layerholm/gateway/public/guest-wishes.js", "../../layerholm/gateway/public/guest-two-factor.js", "../../layerholm/gateway/public/guest.js",
     "../../layerholm/gateway/public/invitation.js", "../../layerholm/gateway/public/privacy.js", "../../layerholm/gateway/public/legal.js"]
 }

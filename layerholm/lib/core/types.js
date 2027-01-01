@@ -31,7 +31,7 @@
  */
 
 /** @typedef {import('node:http').IncomingMessage & { me?: AppUser | null, isExternal?: boolean, internal?: boolean }} AppRequest Request with signed-in user */
-/** @typedef {{ name: string, role: string, api?: boolean, id?: number }} AppUser signed-in user or API key (lib/auth/auth.js) */
+/** @typedef {{ name: string, role: string, api?: boolean, id?: number, areas?: Record<string, boolean> | null }} AppUser signed-in user or API key (lib/auth/auth.js) */
 /** @typedef {import('node:http').ServerResponse & { staticPage?: boolean }} AppResponse Response (staticPage = page without scripts) */
 
 /** @typedef {(res: import('node:http').ServerResponse, status: number, data?: any) => any} SendFn send a JSON response (lib/http/http-answer.js send) */

@@ -4,6 +4,14 @@
 // Prefix: sales – global names in this file start with sales… or SALES_… (tools/global-names.mjs checks this)
 
 const SALES_STAGE_LABEL = { request: 'Anfrage', quote: 'Angebot', printing: 'In Druck', finished: 'Fertig', delivered: 'Abgeholt / verschickt' };
+/** „Nur für mich“: the same columns in words without selling (as the server names them). @returns {Record<string, string>} */
+const salesStageLabels = () => (featUsageKind() === 'personal' ? { ...SALES_STAGE_LABEL, request: 'Idee', quote: 'Geplant', delivered: 'Erledigt' } : SALES_STAGE_LABEL);
+/** The sentence below the bar that explains the columns. @returns {string} HTML */
+function salesBoardLegendHtml() {
+  const names = salesStageLabels(), open = featUsageKind() === 'personal' ? '' : ' (beim Wunsch „Angenommen“)';
+  return `<p class="small muted" data-css="margin:4px 2px 8px">Die Stände: <b>${names.request}, ${names.quote}, ${names.printing}</b> = noch offen${open},
+    <b>${names.finished}</b> = gedruckt, <b>${names.delivered}</b> = ${open ? 'übergeben' : 'fertig damit'} (die App schließt das Projekt dabei ab).</p>`;
+}
 // In these columns the order is done: show no due date any more, no order-value total
 const SALES_BOARD_DONE_STAGES = ['finished', 'delivered'];
 // Reload the search only after a short typing pause, otherwise every keystroke reloads the page
@@ -281,8 +289,7 @@ function salesBoardBarHtml(board, mode) {
       ${openCount ? `<button type="button" class="chip${salesBoardUi.filter === 'open' ? ' on' : ''}" data-boardfilter="open">unbezahlt ${openCount}</button>` : ''}
       ${overdueCount ? `<button type="button" class="chip${salesBoardUi.filter === 'overdue' ? ' on' : ''}" data-boardfilter="overdue">überfällig ${overdueCount}</button>` : ''}
       <button class="btn primary" id="salesboard-add">+ Projekt</button></div>
-      <p class="small muted" data-css="margin:4px 2px 8px">Die Stände: <b>Anfrage, Angebot, In Druck</b> = noch offen (beim Wunsch „Angenommen“),
-        <b>Fertig</b> = gedruckt, <b>Abgeholt / verschickt</b> = übergeben (die App schließt das Projekt dabei ab).</p>`;
+      ${salesBoardLegendHtml()}`;
 }
 
 /** Wire up view, quick filters, "show all", search and "+ order". @returns {void} */
@@ -303,7 +310,7 @@ function salesWireBoardControls() {
     salesBoardUi.q = /** @type {HTMLInputElement} */ (e.target).value;
     salesRerenderAfterTyping(renderOrders, '#salesboard-query');
   });
-  $('#salesboard-add').addEventListener('click', () => projectEdit({ stage: 'request' }, [], renderOrders));
+  $('#salesboard-add').addEventListener('click', () => projectEdit({ stage: 'request', show_board: 1 }, [], renderOrders));
   $('[data-resetfilter]', view)?.addEventListener('click', () => {
     Object.assign(salesBoardUi, { q: '', filter: '' });
     renderOrders();
@@ -435,7 +442,7 @@ async function renderCustomers() {
   view.innerHTML = `<div class="btn-row" data-css="margin-bottom:10px;flex-wrap:wrap"><button class="btn primary" id="customer-add">+ Kunde</button>${feat('board')
     ? '<a class="btn" href="#board">' + iconHtml('board') + ' Tafel</a>' : ''}${feat('invoicing') ? '<a class="btn" href="#invoices">' + iconHtml('invoices') +
       ' Rechnungen</a>' : ''}</div>
-    <input type="search" class="search" id="customer-query" placeholder="Kunde suchen (Name, Ort, E-Mail)"
+    <input type="search" class="search" id="customer-query" aria-label="Kunde suchen" placeholder="Kunde suchen (Name, Ort, E-Mail)"
       value="${esc(store.get('customersQuery', ''))}" data-css="margin-bottom:8px">
     <p class="muted small" data-css="margin:0 2px 8px">Bezahlt = eingegangene Zahlungen (bei Projekten ohne Rechnung: „bezahlt“ im Projekt). Offen = noch nicht
       bezahlte Rechnungen und vereinbarte Preise ohne Rechnung. Die Daten bleiben auf deinem Server.</p>
@@ -611,7 +618,7 @@ function salesCustomerActionsHtml(c) {
 function salesCustomerProjectsHtml(c) {
   if (!c.projects || !c.projects.length) return '';
   /** Row of one order. */
-  const row = (p) => `<div class="item"><span class="grow">${esc(p.name)}<div class="line2">${SALES_STAGE_LABEL[p.stage] || (p.closed ? 'abgeschlossen' : 'offen')}${p.invoice_no
+  const row = (p) => `<div class="item"><span class="grow">${esc(p.name)}<div class="line2">${salesStageLabels()[p.stage] || (p.closed ? 'abgeschlossen' : 'offen')}${p.invoice_no
     ? ` · Rechnung ${esc(p.invoice_no)}` : p.paid ? ' · bezahlt' : ''}</div></span>${p.price_agreed != null ? `<span class="price">${fmtEur(p.price_agreed)}</span>` : ''}</div>`;
   return `<div class="section-title"><span>Projekte</span></div><div class="card">${c.projects.map(row).join('')}</div>`;
 }
@@ -706,7 +713,7 @@ function salesCustomerAnonymizeDialog(c) {
  */
 async function salesProjectHtml(p) {
   if (featSlim()) return friendProjectHtml(p); // Only for me / friends: person, progress, stage link instead of price and documents
-  if (!p.id || viewerOnly() || !(feat('board') || feat('customers') || feat('guest_link') || feat('invoicing'))) return '';
+  if (!p.id || viewerOnly() || areaOff('customers') || !(feat('board') || feat('customers') || feat('guest_link') || feat('invoicing'))) return '';
   const customers = feat('customers') ? await salesLoadCustomers() : [];
   // Invoice issued → customer and price locked (the server rejects changes anyway)
   const lock = p.invoice_no ? ' disabled title="Gesperrt: es gibt eine Rechnung"' : '';
@@ -722,22 +729,23 @@ async function salesProjectHtml(p) {
     ${p.invoice_no ? '<div class="field small muted" data-css="align-self:end;padding-bottom:10px">„bezahlt“ ergibt sich aus den Zahlungen zur Rechnung</div>' : `<label ` +
       `class="check" data-css="align-self:end;padding-bottom:10px"><input type="checkbox" name="paid"${p.paid ? ' checked' : ''}> bezahlt</label>`}</div>
     ${await invoiceProjectDocsHtml(p)}
+    ${offerShownFor(p) ? '<div id="pj-offer"></div>' : ''}
     <div class="btn-row" data-css="margin-top:8px;flex-wrap:wrap">
       ${salesGuestLinkButtonsHtml(p)}
     </div></div>`;
 }
 /**
  * „Sales“ section of a new project („Ich verkaufe“): customer (also a new one) and price, so that an invoice can follow right away.
- * @param {SalesProject & { invoice_next?: boolean }} p
+ * @param {SalesProject} p
  * @returns {Promise<string>} HTML (empty when switched off)
  */
 async function salesNewOrderHtml(p) {
   const selling = !featSlim() && (feat('board') || feat('customers') || feat('invoicing'));
-  if (!selling && !p.invoice_next) return '';
+  if (!selling) return '';
   const customers = feat('customers') ? await salesLoadCustomers(true) : [];
   return `<div class="section-title"><span>${iconHtml('invoices')} Verkauf</span></div><div class="card card-pad"><div class="form-grid">
     ${salesCustomerSelectHtml(p, customers, '', '<option value="new">➕ Neu …</option>')}
-    <label class="field">Vereinbarter Preis (€)<input type="text" inputmode="decimal" name="price_agreed" placeholder="gesamt"${p.invoice_next ? ' required' : ''}></label>
+    <label class="field">Vereinbarter Preis (€)<input type="text" inputmode="decimal" name="price_agreed" placeholder="gesamt"></label>
     ${feat('customers') ? SALES_NEW_CUSTOMER_HTML : ''}</div></div>`;
 }
 /** Fields of a new customer inside the new order; the address is what an invoice above 250 € needs. */
@@ -791,7 +799,7 @@ function salesCustomerSelectHtml(p, customers, lock, extra = '') {
  */
 function salesStageSelectHtml(p) {
   if (!feat('board')) return '';
-  const options = Object.entries(SALES_STAGE_LABEL).map(([k, l]) => `<option value="${k}"${(p.stage || 'request') === k ? ' selected' : ''}>${l}</option>`).join('');
+  const options = Object.entries(salesStageLabels()).map(([k, l]) => `<option value="${k}"${(p.stage || 'request') === k ? ' selected' : ''}>${l}</option>`).join('');
   return `<label class="field">Stand<select name="stage">${options}</select></label>`;
 }
 /**
@@ -813,6 +821,7 @@ function salesWireGuestLink(p) {
 function salesWireProject(p) {
   if (featSlim()) { friendWireProject(p); return; }
   salesWireGuestLink(p);
+  offerLoad(p);
   invoiceWireProjectDocs(p, () => route());
 }
 /** Show the link buttons of the open project window as the project now is; the rest of the window stays. @param {SalesProject} p @returns {void} */
@@ -839,7 +848,7 @@ async function salesCopyGuestLink(p) {
   // without clipboard access (e.g. http without TLS) show it for copying by hand
   try {
     await navigator.clipboard.writeText(url);
-    toast('Stand-Link kopiert (nur lesend: Name, Stand, Termin)');
+    toast(feat('offer_accept') ? 'Stand-Link kopiert (Stand und freigegebenes Angebot)' : 'Stand-Link kopiert (nur lesend: Name, Stand, Termin)');
   } catch { prompt('Stand-Link:', url); }
 }
 /** Delete the guest link after confirmation. @param {SalesProject} p @returns {Promise<void>} */

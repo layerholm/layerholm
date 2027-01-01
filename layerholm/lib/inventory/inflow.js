@@ -1,4 +1,6 @@
 // Incoming: ordered but not there yet (table incoming = draft of the goods receipt; booked only on arrival).
+import { paidOf } from './receipt-vat.js';
+import { vatConfig } from './vat-price.js';
 import { round2, today } from '../util/util.js';
 import { draftPhotos, draftWithoutPhotos } from './incoming-photos.js';
 import { createIncomingBooking, withLineIds } from './incoming-booking.js';
@@ -32,7 +34,8 @@ export function createInflow({ parseMoney, itemQuantity, db, cleanValue, getRow,
    */
   function draftLineTotal(item) {
     const price = parseMoney(item.price) || 0;
-    return item.price_mode === 'total' ? price : price * itemQuantity(item.qty);
+    const typed = item.price_mode === 'total' ? price : price * itemQuantity(item.qty);
+    return paidOf(vatConfig(db), typed, (/** @type {any} */ (item)).vat_mode, (/** @type {any} */ (item)).vat_pct);
   }
 
   /**
@@ -43,7 +46,8 @@ export function createInflow({ parseMoney, itemQuantity, db, cleanValue, getRow,
   function draftTotal(draft) {
     const items = Array.isArray(draft.items) ? draft.items : [];
     const sum = items.reduce((total, item) => total + draftLineTotal(item), 0);
-    return round2(sum + (parseMoney(draft.shipping) || 0));
+    const { shipping_vat_mode: mode, shipping_vat_pct: pct } = /** @type {any} */ (draft);
+    return round2(sum + paidOf(vatConfig(db), parseMoney(draft.shipping) || 0, mode, pct));
   }
 
   /**

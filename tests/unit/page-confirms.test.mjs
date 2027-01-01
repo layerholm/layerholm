@@ -89,7 +89,8 @@ for (const yes of [true, false]) {
     /** Keep the options of the dialog. @param {any} options */
     const formOpenModal = (options) => { dialog = options; };
     const rest = Object.fromEntries(['printsPrintDetailLoadEvents',
-      'pfWishWire', 'printsPrintDetailWireReason', 'printsPrintDetailWireHotends', 'selectionField', '$'].map((name) => [name, () => null]));
+      'pfWishWire', 'projectPickWire', 'printGramsWireBox', 'printGramsWireOut',
+      'printsPrintDetailWireReason', 'printsPrintDetailWireHotends', 'selectionField', '$'].map((name) => [name, () => null]));
     const { ctx, calls } = page(yes, { ...rest, printsPrintDetailData: async () => ({}), printsPrintDetailHtml: () => '', formOpenModal,
       inputEl: () => ({ checked: true }), $$: () => [], prodaMount: settle, prodaDeleteHint: String });
     load(ctx, 'prints.js', 'async function printsPrintDetail(');

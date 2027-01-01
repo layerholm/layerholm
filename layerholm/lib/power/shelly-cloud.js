@@ -5,6 +5,7 @@ import { sleep, TZ, fetchExplained, isPlausibleDate, readWithLimit, germanDecima
 import { DAY_MS } from '../bot/assist-shared.js';
 import { settingDelete } from '../core/setting-save.js';
 import { zoneInstant } from '../util/local-time.js';
+import { plainError } from '../util/plain-error.js';
 
 const CLOUD_TIMEOUT_MS = 30000;
 /** Largest answer of the Shelly Cloud: a whole history of power readings is well below */
@@ -109,7 +110,7 @@ export function createShellyCloud(deps, shared) {
   const { db, getSettings, HttpError, outlets, powerConfig, shellyGet } = deps;
   const { setSetting } = shared;
   // State of the running import - the UI queries it via publicCloud()
-  const cloud = { running: false, log: [], done: null, error: null };
+  const cloud = { running: false, log: [], done: null, error: /** @type {string|null} */ (null) };
   // Index of the fetch way that worked once (null = none yet)
   let cloudWay = null;
   // Device ID (MAC) per outlet address
@@ -261,7 +262,7 @@ export function createShellyCloud(deps, shared) {
       const sum = result.series.reduce((total, e) => total + e.v, 0);
       const { series } = result;
       return { ok: true, endpoint: result.endpoint, points: series.length, first: series[0], last: series[series.length - 1], sum, sample: result.sample };
-    } catch (e) { return { ok: false, error: e.message }; }
+    } catch (e) { return { ok: false, error: plainError(e.message) }; }
   }
 
   /** Line into the import log (for the UI and the console). @param {string} text @returns {void} */
@@ -364,7 +365,7 @@ export function createShellyCloud(deps, shared) {
     const from = new Date(`${fromDay || DEFAULT_IMPORT_FROM}T00:00:00`);
     if (!(from.getTime() > 0) || (fromDay && !isPlausibleDate(fromDay))) throw new HttpError(400, 'Startdatum ungültig');
     Object.assign(cloud, { running: true, log: [], done: null, error: null });
-    runCloudImport(config, from).catch((e) => { cloud.error = e.message; }).finally(() => { cloud.running = false; });
+    runCloudImport(config, from).catch((e) => { cloud.error = plainError(e.message); }).finally(() => { cloud.running = false; });
     return publicCloud();
   }
 

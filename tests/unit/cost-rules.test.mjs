@@ -226,7 +226,8 @@ const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..
  */
 function calculationCore(o = {}) {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, margin_pct REAL, customer_id INTEGER);
+  db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, margin_pct REAL, customer_id INTEGER);
     CREATE TABLE customers (id INTEGER PRIMARY KEY, vat_pct REAL);
     CREATE TABLE prints (id INTEGER PRIMARY KEY, project_id INTEGER, cost_total REAL, grams REAL, duration_s INTEGER, parts_ok INTEGER);
     CREATE TABLE spools (id INTEGER PRIMARY KEY, material TEXT, price REAL, weight_g REAL, is_sample INTEGER DEFAULT 0);

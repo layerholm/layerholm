@@ -70,13 +70,13 @@ export const withoutMoved = (overview, me) => (onlyView(me) || me?.api ? overvie
 
 /**
  * The periodic look for lost printers.
- * @param {{ db: import('../core/types.js').Db, functionAn: (key: string) => boolean, runtimes: Map<number, any>,
+ * @param {{ db: import('../core/types.js').Db, featOn: (key: string) => boolean, runtimes: Map<number, any>,
  *   printerConfig: (pid: number) => any, syncPrinters: () => void, logEvent: Function, notify: Function,
  *   discover?: () => Promise<Array<{ ip: string, serial: string }>>, peer?: (host: string) => Promise<string|null>, now?: () => number }} deps
  * @returns {{ check: () => Promise<void> }}
  */
 export function createRelocate(deps) {
-  const { functionAn, runtimes, printerConfig, discover = () => discoverBambu(), now = monoMs } = deps;
+  const { featOn, runtimes, printerConfig, discover = () => discoverBambu(), now = monoMs } = deps;
   /** printer → since when it is out of reach */
   const downSince = new Map();
   let searched = -Infinity, busy = false;
@@ -95,7 +95,7 @@ export function createRelocate(deps) {
 
   /** One round: search, if a printer is lost and the last search is long enough ago. @returns {Promise<void>} */
   async function check() {
-    if (busy || !functionAn('printer_relocate')) return;
+    if (busy || !featOn('printer_relocate')) return;
     const missing = lost();
     if (!missing.length || now() - searched < SEARCH_GAP_MS) return;
     searched = now();
@@ -201,7 +201,7 @@ function answer({ db, syncPrinters, runtimes }, printer, action) {
 /**
  * Route POST printer/moved { id, action: 'adopt'|'ignore'|'seen' } (admin only, lib/auth/auth.js).
  * @param {{ db: any, getRow: Function, readBody: Function, reply: Function, logEvent: Function, syncPrinters: () => void,
- *   runtimes: Map<number, any>, functionAn: (key: string) => boolean }} deps
+ *   runtimes: Map<number, any>, featOn: (key: string) => boolean }} deps
  * @returns {{ POST: (route: { req: any, res: any }) => Promise<any> }}
  */
 export function createMovedRoutes(deps) {
@@ -210,7 +210,7 @@ export function createMovedRoutes(deps) {
    * @param {{ req: any, res: any }} route
    */
   async function post({ req, res }) {
-    if (!deps.functionAn('printer_relocate')) throw new HttpError(403, 'Das Wiederfinden ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!deps.featOn('printer_relocate')) throw new HttpError(403, 'Das Wiederfinden ist unter Einstellungen › Funktionen ausgeschaltet');
     const body = await deps.readBody(req);
     const printer = deps.getRow('printers', Number(body.id));
     if (!printer) throw new HttpError(404, 'Drucker nicht gefunden');

@@ -27,11 +27,10 @@ test('aliasApply: Bereich und Unterpfade werden umgeschrieben, Zahlen und Kennun
   const rewritten = (p) => aliasApply(p).pathname;
   assert.equal(rewritten('/api/rechnung/12/storno'), '/api/invoices/12/cancel');
   assert.equal(rewritten('/api/rechnung/buch.csv'), '/api/invoices/ledger.csv');
-  assert.equal(rewritten('/api/pforte/wunsch/7/abholung'), '/api/gateway/wish/7/pickup');
   assert.equal(rewritten('/api/umzug/nas/einspielen'), '/api/migration/nas/restore');
   assert.equal(rewritten('/api/labels/deckel.3mf'), '/api/labels/cap.3mf');
-  assert.equal(rewritten('/api/public/auftrag/abcdefghijklmnopqrstu'), '/api/public/order/abcdefghijklmnopqrstu');
-  assert.equal(rewritten('/api/sicherung/verschluesselung-einrichten'), '/api/backup-plan/encryption-setup');
+  assert.equal(rewritten('/api/verkauf/kunden'), '/api/sales/customers');
+  assert.equal(rewritten('/api/schnittstelle/keys'), '/api/interface/keys');
   for (const same of ['/api/spools/5', '/api/v1/spool', '/api/scale/recent', '/api/spooltag/raw', '/api/auth/login', '/api/invoices/12/cancel', '/sync/stand', '/gast', '/api']) {
     assert.deepEqual(aliasApply(same), { pathname: same, changed: false, lasting: false }, same);
   }
@@ -47,7 +46,14 @@ test('aliasApply: Namen wie constructor oder __proto__ sind kein Bereich; der ne
 test('aliasApply: permanent = Bereiche, die Dritte nutzen (Umzugspaket, Exporte, Etiketten)', () => {
   assert.equal(aliasApply('/api/umzug/export').lasting, true);
   assert.equal(aliasApply('/api/export/lager.csv').lasting, true);
-  assert.equal(aliasApply('/api/kaufbeleg/beleg').lasting, false);
+});
+
+test('paths that only our own browser used before v2026.12.29 are gone: they stay as they are and only lasting ones are left', () => {
+  for (const old of ['/api/pforte/wunsch/7/abholung', '/api/kaufbeleg/beleg', '/api/sicherung/komplett', '/api/zubehoer/bestand', '/api/public/auftrag/x',
+    '/api/unkosten', '/api/profiles/abdeckung']) {
+    assert.equal(aliasApply(old).changed, false, old);
+  }
+  for (const [area, rule] of API_ALIASES) assert.equal(rule.lasting, true, area);
 });
 
 test('aliasLogger: eine Zeile je alter Pfad und Zeitraum, Kennungen zählen als *, danach wieder', () => {
@@ -93,9 +99,9 @@ test('Tabelle: Pfade, die nicht angefasst werden (Spoolman, Waage, Chip-Leser, A
 });
 
 test('aliasShape: freie Pfadteile werden *, bekannte Unterpfade und Kennungen bleiben als Form (s12-2)', () => {
-  assert.equal(aliasShape('/api/zubehoer/x1'), '/api/zubehoer/*');
-  assert.equal(aliasShape('/api/zubehoer/x1/y/z'), '/api/zubehoer/*', 'freier Text beendet den Pfad');
-  assert.equal(aliasShape('/api/zubehoer/bestand'), '/api/zubehoer/bestand');
+  assert.equal(aliasShape('/api/verkauf/x1'), '/api/verkauf/*');
+  assert.equal(aliasShape('/api/verkauf/x1/y/z'), '/api/verkauf/*', 'freier Text beendet den Pfad');
+  assert.equal(aliasShape('/api/verkauf/kunden'), '/api/verkauf/kunden');
   assert.equal(aliasShape('/api/rechnung/12/storno'), '/api/rechnung/*/storno');
   assert.equal(aliasShape('/api/rechnung/1/2/3/4/5/6'), '/api/rechnung/*', 'aufeinanderfolgende Kennungen: ein *');
   assert.equal(aliasShape('/api/rechnung'), '/api/rechnung');
@@ -223,12 +229,9 @@ test('the address in the browser is replaced at load and on every change', () =>
   assert.deepEqual(calls, ['#stock?x=1', '#prints?id=5']);
 });
 
-test('stored page names: old and new names are read as new names; the wire carries the new name as it is', () => {
+test('stored page names: an old name is read as the new one', () => {
   assert.equal(vm.runInContext("legacyValue('route', 'auftraege')", ctx), 'board');
   assert.equal(vm.runInContext("legacyValue('route', 'board')", ctx), 'board');
-  assert.equal(vm.runInContext("legacyWireValue('route', 'board')", ctx), 'board');
-  assert.equal(vm.runInContext("legacyWireValue('route', 'print-statistics')", ctx), 'print-statistics');
-  assert.equal(vm.runInContext("legacyWireValue('route', 'ams')", ctx), 'ams');
 });
 
 // ---------- error hint alias ----------

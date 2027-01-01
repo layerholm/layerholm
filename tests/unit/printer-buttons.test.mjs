@@ -8,12 +8,13 @@ import { cut, source } from './browser-source.mjs';
 const HIDDEN = '0300_0100_0002_0001';
 /** The builder of the buttons. */
 function page() {
-  const ctx = vm.createContext({ PRINTER_PRINT_BUSY_STATES: ['RUNNING', 'PAUSE', 'PREPARE'], esc: String, iconHtml: () => '',
+  const ctx = vm.createContext({ PRINTER_PRINT_BUSY_STATES: ['RUNNING', 'PAUSE', 'PREPARE'], esc: String, iconHtml: () => '', fmtPct: (n) => `${n} %`,
     printerHmsVisible: (l, list) => list.filter((h) => !(l.printer.id === 1 && h.code === HIDDEN)) });
   const text = source('ams.js');
   vm.runInContext([/^const AMS_PR_STATE = .*$/m, /^const AMS_PR_GRID_FROM = .*$/m].map((line) => text.match(line)[0].replace('const', 'var')).join('\n'), ctx);
   vm.runInContext(['function amsPrinterState', 'function amsPrinterChipHtml', 'function amsPrinterPickHtml'].map((start) => cut(text, start)).join('\n'), ctx);
   const page = source('printer.js');
+  vm.runInContext(source('printer-help.js').match(/^const printerLinkWord = .*$/m)[0].replace('const', 'var'), ctx);
   vm.runInContext(page.match(/^const PRINTER_HMS_INFO = .*$/m)[0] + '\n' + cut(page, 'function printerWarns'), ctx);
   return /** @type {any} */ (ctx);
 }

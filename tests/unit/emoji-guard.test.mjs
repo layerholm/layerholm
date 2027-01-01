@@ -26,6 +26,7 @@ const ALLOWED = [
   ['public/accessories.js', 'value="">📍', OPTION],
   ['public/forms.js', '🔒 gesperrt', OPTION],
   ['public/printer.js', 'value="new">➕', OPTION],
+  ['public/invoice-ledger.js', 'value="new">➕', OPTION],
   ['public/sales.js', 'value="new">➕', OPTION],
   ['public/prints.js', '>📁 ', OPTION],
   ['public/purchase-entry.js', '`📁 ', OPTION],

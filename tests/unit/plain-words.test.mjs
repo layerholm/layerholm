@@ -78,6 +78,16 @@ test('booking kinds: without selling no „Verschenkt“ beside „Weggegeben“
   assert.ok(options("proddKindOptions('opening')").includes('Verschenkt'));
 });
 
+test('finished parts: without selling the column counts every piece that left, also the ones used by oneself', () => {
+  const page = vm.createContext({ sells: false });
+  vm.runInContext(`const prodsSells = () => sells;\n${source('product-stock.js').match(/const prodsGone = .*;/)[0]}`, page);
+  /** @returns {string} */
+  const gone = () => vm.runInContext('prodsGone({ sold: 1, own_use: 2, gift: 3 }).join()', page);
+  assert.equal(gone(), 'Entnommen,6');
+  page.sells = true;
+  assert.equal(gone(), 'Verkauft,1');
+});
+
 test('nozzle costs: the new name, and a stored expense or an old CSV line with the old one counts there', () => {
   assert.equal(categoryNow('Hotends & Düsen'), 'Düsen & Hotends');
   assert.equal(categoryNow('Versand'), 'Versand');

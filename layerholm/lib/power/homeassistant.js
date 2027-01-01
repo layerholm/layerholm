@@ -17,6 +17,7 @@ import { haConnection } from './ha-connection.js';
 import { isOn } from '../core/features.js';
 import { mqttString, packet, publishPacket, subscribePacket, readRemainingLength } from '../printers/mqtt-packets.js';
 import { settingSet, settingDelete } from '../core/setting-save.js';
+import { plainError } from '../util/plain-error.js';
 
 // ---------- small MQTT 3.1.1 client (only what we need: connect, publish, subscribe; packets: lib/printers/mqtt-packets.js) ----------
 const KEEPALIVE = 60;
@@ -276,7 +277,7 @@ export function createHomeAssistant({ db, getSettings, HttpError, collect, versi
   const { setKey, cfg } = createHaSettings({ db, getSettings });
   const { discovery, stateText } = createHaSensorText(version);
   const { test } = createHaConnectionTest({ HttpError, collect, cfg });
-  let status = { ok: null, at: null, error: null, sensors: 0 };
+  let status = { ok: null, at: null, error: /** @type {string|null} */ (null), sensors: 0 };
   /** Setting for the browser (without password and token) including status. @returns {object} */
   const publicConfig = () => {
     const c = cfg();
@@ -388,7 +389,7 @@ export function createHomeAssistant({ db, getSettings, HttpError, collect, versi
       if (sensors.length !== status.sensors) sendDiscovery(cfg(), sensors);
       sendStates(cfg(), sensors);
       status = { ok: true, at: new Date().toISOString(), error: null, sensors: sensors.length };
-    } catch (e) { status = { ...status, ok: false, error: e.message }; }
+    } catch (e) { status = { ...status, ok: false, error: plainError(e.message) }; }
   }
   /**
    * Start MQTT operation: connect, report online, register sensors, ping and clock; on error retry with a growing pause.
@@ -411,7 +412,7 @@ export function createHomeAssistant({ db, getSettings, HttpError, collect, versi
       ping = setInterval(() => { try { s.write(MQTT_PINGREQ); } catch { /* socket is closing - close cleans up */ } }, (KEEPALIVE - PING_MARGIN_S) * MS_PER_S);
       timer = setInterval(refreshStates, c.interval * MS_PER_S);
     } catch (e) {
-      if (attempt !== generation) return; status = { ok: false, at: new Date().toISOString(), error: e.message, sensors: 0 };
+      if (attempt !== generation) return; status = { ok: false, at: new Date().toISOString(), error: plainError(e.message), sensors: 0 };
       if (!stopped) { retry = setTimeout(() => startMqtt(cfg()), backoff); backoff = Math.min(backoff * 2, RETRY_MAX_MS); }
     }
   }
@@ -469,7 +470,7 @@ export function createHomeAssistant({ db, getSettings, HttpError, collect, versi
       try {
         const sensors = collect(); await restPushOnce(cfg(), sensors); status = { ok: true, at: new Date().toISOString(), error: null, sensors: sensors.length };
       } catch (e) {
-        const error = e.cause && e.cause.code === 'ECONNREFUSED' ? 'Home Assistant nicht erreichbar' : e.message;
+        const error = e.cause && e.cause.code === 'ECONNREFUSED' ? 'Home Assistant nicht erreichbar' : plainError(e.message);
         status = { ok: false, at: new Date().toISOString(), error, sensors: 0 }; lastSent = new Map();
       }
     };

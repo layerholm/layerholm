@@ -30,14 +30,12 @@ function folderProblem(folder, error) {
 /**
  * Create a folder the app needs; if that fails, say why and end the start.
  * @param {string} folder
- * @param {{ mode?: number, undo?: () => void }} [options] mode: rights for newly created folders; undo: what the start has already changed and has to
- *   take back before it ends
+ * @param {{ mode?: number }} [options] mode: rights for newly created folders
  * @returns {void}
  */
-export function startFolder(folder, { mode, undo } = {}) {
+export function startFolder(folder, { mode } = {}) {
   try { fs.mkdirSync(folder, { recursive: true, mode }); } catch (e) {
     console.error(folderProblem(folder, /** @type {NodeJS.ErrnoException} */ (e)));
-    if (undo) undo();
     process.exit(1);
   }
 }

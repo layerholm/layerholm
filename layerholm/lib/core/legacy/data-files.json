@@ -1,5 +1,5 @@
 {
- "note": "Old names in the data folder (old -> new). dualCopies: files that backup_pre still writes under the old name next to the new one, for an add-on version that does not know the new name yet (both exist on purpose, no warning). keyCopy: the key copy for the guest gateway exists under both names on purpose (the installers write both, the old one is for a previous version; the app reads either). folders and files are renamed at start (dataFoldersMigrate); e2Files came later (same rules); the way back renames every folder and file whose new name the previous version does not know; entrypointFolders are renamed by docker-entrypoint.sh; envFolders: environment variables that may point to an old folder.",
+ "note": "Old names in the data folder (old -> new), read by lib/core/data-names.js. v2026.12.26 to v2026.12.29 rename them at start and read this file in the program they go back to: a new name that is missing here is renamed back to German, so the file must stay. dualCopies and keyCopy exist under both names on purpose; entrypointFolders are renamed by docker-entrypoint.sh; envFolders: environment variables that may point to an old folder.",
  "folders": {
   "kaufbelege": "purchase-receipts",
   "bibliothek": "library",

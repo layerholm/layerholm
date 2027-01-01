@@ -15,6 +15,7 @@ const tableThere = (db) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type 
  */
 export function apiKeysRevoke(db) {
   const n = tableThere(db) ? Number(db.prepare('DELETE FROM api_keys').run().changes) : 0;
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'auth_assistant_grants'").get()) db.exec('DELETE FROM auth_assistant_grants');
   return `${n} ${plural(n, 'API-Schlüssel', 'API-Schlüssel')} widerrufen.`;
 }
 

@@ -14,7 +14,7 @@ const SLIPDEF_SPECIAL = Object.freeze({
 /** One row of the list. @param {{ kind: string, name: string }} step @returns {string} */
 function slipdefRowHtml(step) {
   const hint = SLIPDEF_SPECIAL[step.kind]?.[1];
-  return `<li class="slipdef-row" data-kind="${esc(step.kind)}"><input aria-label="Name des Schritts" maxlength="60" required value="${esc(step.name)}">
+  return `<li class="slipdef-row" data-kind="${esc(step.kind)}"><input aria-label="Name des Schritts" maxlength="60" required list="slip-suggest" value="${esc(step.name)}">
     <button type="button" class="btn sm" data-slipup aria-label="Nach oben">↑</button><button type="button" class="btn sm" data-slipdown aria-label="Nach unten">↓</button>
     <button type="button" class="btn sm" data-slipout aria-label="Weglassen">✕</button>${hint ? `<span class="muted small slipdef-hint">${hint}</span>` : ''}</li>`;
 }
@@ -49,7 +49,7 @@ async function slipdefDialog() {
   const steps = await slipdefLoad();
   formOpenModal({ title: 'Schritte für neue Zettel', submitLabel: 'Speichern',
     body: `<p class="muted small">Zettel, die schon geöffnet waren, behalten ihre Schritte.</p><ol id="slipdef-list" class="slip-list">${steps.map(slipdefRowHtml).join('')}</ol>
-      <div id="slipdef-add" class="btn-row"></div>`,
+      <div id="slipdef-add" class="btn-row"></div>${slipSuggestHtml()}`,
     /** Store the list in the order shown. */
     async onSubmit() {
       const rows = $$('#slipdef-list li', formModal);

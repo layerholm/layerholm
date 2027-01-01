@@ -63,7 +63,7 @@ try {
   // 4. Receipt archive: old request names, new answer names
   await setFeatures(call, { invoicing: true, customers: true, receipt_archive: true });
   const put = note(await call('PUT', 'receipt-archive', {
-    ziel: 'eigen', target: dir, belege: { mode: 'hand', time: '02:30', day: 0 }, kunden: { mode: 'hand', time: '03:30', day: 0, keep: 2 } }));
+    ziel: 'own', target: dir, belege: { mode: 'manual', time: '02:30', day: 0 }, kunden: { mode: 'manual', time: '03:30', day: 0, keep: 2 } }));
   ok(put.status === 200 && put.body.destination === 'own' && put.body.receipts.mode === 'manual' && put.body.customers.keep === 2,
     `PUT receipt-archive mit alten Feldern (${put.text.slice(0, 100)})`);
   ok(!['ziel', 'belege', 'kunden'].some((k) => k in put.body) && !('belege' in (put.body.status || {})), 'Antwort ohne ziel/belege/kunden');
@@ -73,8 +73,8 @@ try {
   const onlyNew = Object.keys(stored).every((k) => ['destination', 'target', 'user', 'domain', 'receipts', 'customers'].includes(k));
   ok(stored.destination === 'own' && stored.receipts?.mode === 'manual' && stored.customers?.keep === 2 && onlyNew,
     'gespeicherte Einstellung receipt_archive trägt die neuen Namen und Werte');
-  ok((await call('POST', 'receipt-archive/run', { was: 'belege' })).status < 300 && (await counted('was')) >= 1, 'POST run mit altem Feld was wirkt und wird gezählt');
-  ok((await call('PUT', 'receipt-archive', { ziel: 'eigen', target: dir }, 'leser')).status === 403, 'Rolle „Nur ansehen“: Belegarchiv mit altem Feld bleibt verboten');
+  ok((await call('POST', 'receipt-archive/run', { was: 'receipts' })).status < 300 && (await counted('was')) >= 1, 'POST run mit altem Feld was wirkt und wird gezählt');
+  ok((await call('PUT', 'receipt-archive', { ziel: 'own', target: dir }, 'leser')).status === 403, 'Rolle „Nur ansehen“: Belegarchiv mit altem Feld bleibt verboten');
 
   // 5. Move routes: old fields work for the admin only
   const list = note(await call('POST', 'migration/nas/list', { lokal: true }));

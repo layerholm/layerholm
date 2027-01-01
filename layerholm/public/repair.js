@@ -128,7 +128,8 @@ function repWireButtons(root, after) {
  */
 function repDeviceFilterHtml(devices) {
   if (devices.length <= 1) return '';
-  return `<select id="rep-dev"><option value="">Alle Geräte</option>${devices.map(([k, n]) => `<option value="${esc(k)}"${repUi.device === k ? ' selected' : ''}>${esc(
+  return `<select id="rep-dev" aria-label="Gerät filtern"><option
+        value="">Alle Geräte</option>${devices.map(([k, n]) => `<option value="${esc(k)}"${repUi.device === k ? ' selected' : ''}>${esc(
     n)}: Verlauf</option>`).join('')}</select>`;
 }
 /** Addition to the warranty for the row of the case. @param {boolean|null} warranty @returns {string} */

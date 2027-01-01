@@ -12,7 +12,7 @@ FROM node:24-alpine
 # "source" links the package on ghcr.io to the repository. The workflow .github/workflows/docker-image.yml adds version and commit.
 LABEL org.opencontainers.image.source="https://github.com/layerholm/layerholm" \
       org.opencontainers.image.title="Layerholm" \
-      org.opencontainers.image.licenses="MIT AND LicenseRef-THIRD-PARTY-IMAGE.md"
+      org.opencontainers.image.licenses="AGPL-3.0-only AND LicenseRef-THIRD-PARTY-IMAGE.md"
 
 # python3: read order mails · samba-client: backup copy to the NAS · ffmpeg: camera image H2D/H2C/X1
 # tzdata: local time · su-exec: keep running without root after the start · wget: health check
@@ -42,7 +42,7 @@ ENV NODE_ENV=production \
     GATEWAY_DOCKER=1
 
 WORKDIR /app
-COPY server.js package.json LICENSE THIRD-PARTY.md CHANGELOG.md VERSION* ./
+COPY server.js package.json LICENSE NOTICE THIRD-PARTY.md CHANGELOG.md VERSION* ./
 COPY public ./public
 COPY lib ./lib
 COPY ai ./ai

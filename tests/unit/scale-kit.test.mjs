@@ -135,7 +135,7 @@ test('Verdrahtung: Windows-Setup und Linux-Paket benutzen die Liste, install.sh 
   assert.match(read('tools/windows/build.ps1'), /package-contents\.mjs'\) copy windows/);
   assert.match(read('tools/build-packages.mjs'), /packageCopy\('main'/);
   assert.match(read('tools/build-packages.mjs'), /packageCopy\('homeassistant'/);
-  assert.match(read('layerholm/install.sh'), /^SWAP_ITEMS="[^"]* scale-kit \$GW_FOLDER_OLD gateway"/m);
+  assert.match(read('layerholm/install.sh'), /^SWAP_ITEMS="[^"]* scale-kit gateway"/m);
   assert.match(read('layerholm/install.sh'), /cp -r "\$SRC_DIR\/scale-kit" "\$NEW_DIR\/"/);
   assert.match(read('layerholm/Dockerfile'), /^COPY LICENSE scale-kit\* \.\/scale-kit\/$/m);
   assert.match(read('homeassistant/layerholm/Dockerfile'), /^COPY app\/ \.\/$/m, 'das Add-on nimmt den ganzen Ordner app/ mit, darin liegt scale-kit/');

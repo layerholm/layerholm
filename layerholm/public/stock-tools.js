@@ -22,6 +22,7 @@
  * @typedef {object} StockToolCompareSort
  * @property {string} [color]
  * @property {string} [hex]
+ * @property {string} [more]
  * @property {number|null} [per_kg_avg]
  * @property {number|null} [per_kg_min]
  * @property {number} [spools]
@@ -60,6 +61,7 @@
  * @typedef {object} StockToolMergeGroup
  * @property {string} label
  * @property {string} [color_hex]
+ * @property {string} [more_colors]
  * @property {number} total_g
  * @property {Array<{ id: number, remaining_g: number, location?: string }>} spools  by remainder descending
  */
@@ -70,7 +72,7 @@ const STOCK_TOOL_TABS = [['leftovers', 'Reste', 'leftovers'], ['color', 'Farbe s
   'tidy_hints'],
   ['prices', 'Preise', 'price_history'], ['lent', 'Verliehen', 'lent'], ['guide', 'Material', 'material_guide']];
 /** Tabs whose function is switched on. @returns {string[][]} */
-const stockToolTabsOn = () => STOCK_TOOL_TABS.filter(([, , f]) => feat(f));
+const stockToolTabsOn = () => STOCK_TOOL_TABS.filter(([key, , f]) => feat(f) && !(key === 'prices' && areaOff('prices')));
 let stockToolTab = null;
 
 /** Time of day as „hh:mm“. @param {Date} date @returns {string} */
@@ -122,7 +124,7 @@ function stockToolRemainingRowHtml(rest) {
   const fits = rest.fits.length
     ? rest.fits.map((f) => `${esc(f.name)} <span class="muted">(${fmtNum(f.grams, 0)} g${f.copies > 1 ? `, ${f.copies}×` : ''})</span>`).join(' · ')
     : '<span class="muted">Noch nichts Passendes gedruckt. Testwürfel, Kalibrierdrucke oder Farbmuster passen fast immer.</span>';
-  return `<div class="item" data-css="align-items:flex-start">${dot(rest.color, 'sm', rest.color_hex)}
+  return `<div class="item" data-css="align-items:flex-start">${spoolDot(rest, 'sm')}
       <span class="grow"><b>${esc(rest.label)}</b> <span class="muted small">${fmtNum(rest.rest, 0)} g · ${esc(rest.location || 'ohne Lagerort')}</span>
       <div class="line2">${fits}</div></span></div>`;
 }
@@ -149,8 +151,10 @@ const STOCK_TOOL_COLOR_HITS = 15;
 function stockToolColorHitHtml({ s, d }) {
   const rest = stockRemainingInfo(s);
   const similarity = d < COLOR_SAME_DISTANCE ? 'fast gleich' : d < COLOR_SIMILAR_DISTANCE ? 'ähnlich' : 'entfernt';
-  return `<button class="item pick" data-lpcard="${s.id}">${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
-      <div class="line2">${esc(stockPlaceName(s) ? locPath(stockPlaceName(s)) : 'ohne Lagerort')} · ${s.status}${rest ? ` · ${fmtNum(rest.g, 0)} g` : ''}</div></span>
+  const guess = spoolHexGuessed(s) ? ` · ${SPOOL_HEX_GUESS_TEXT}` : '';
+  return `<button class="item pick" data-lpcard="${s.id}">${spoolDot(s)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
+      <div class="line2">${esc(stockSpoolNo(s))} · ${esc(stockPlaceName(s) ? locPath(stockPlaceName(s)) : 'ohne Lagerort')} ·
+        ${s.status}${rest ? ` · ${fmtNum(rest.g, 0)} g` : ''}${guess}</div></span>
       <span class="muted small">${similarity}</span></button>`;
 }
 
@@ -180,9 +184,9 @@ function stockToolColor(box) {
   const last = store.get('lpColor', '#d32f2f');
   box.innerHTML = `<p class="muted small" data-css="margin:0 2px 8px">Farbe wählen oder Farbcode einfügen (z. B. aus dem Slicer). Die App zeigt die ähnlichsten
     Rollen im Lager.</p>
-    <div class="card card-pad" data-css="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="color" id="lp-col" value="${esc(
+    <div class="card card-pad" data-css="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input type="color" id="lp-col" aria-label="Farbe wählen" value="${esc(
       last)}" data-css="width:52px;height:40px">
-      <input type="text" id="lp-hex" value="${esc(last)}" placeholder="#RRGGBB" data-css="width:8em" autocomplete="off" spellcheck="false"></div>
+      <input type="text" id="lp-hex" aria-label="Farbcode" value="${esc(last)}" placeholder="#RRGGBB" data-css="width:8em" autocomplete="off" spellcheck="false"></div>
     <div id="lp-hits" data-css="margin-top:10px"></div>`;
   $('#lp-col').addEventListener('input', (e) => {
     inputEl('#lp-hex').value = /** @type {HTMLInputElement} */ (e.target).value;
@@ -230,11 +234,11 @@ function stockToolCompareTableHtml(a, b) {
     return `<tr><td>${label}</td><td${styleA}>${format(shown(a, field))}</td><td${styleB}>${format(shown(b, field))}</td></tr>`;
   };
   const eur = orDash(fmtEur);
-  return `<div class="card card-pad" data-css="overflow-x:auto"><table class="tbl"><tr><th></th><th>${a ? dot(a.color, 'sm', a.hex) : ''} A</th><th>${b ? dot(b.color, 'sm',
-    b.hex) : ''} B</th></tr>
+  return `<div class="card card-pad" data-css="overflow-x:auto"><table class="tbl"><tr><th></th><th>${a ? dot(a.color, 'sm', a.hex, a.more) : ''} A</th><th>${b ? dot(b.color, 'sm',
+    b.hex, b.more) : ''} B</th></tr>
       ${row('Preis je kg (Schnitt)', 'per_kg_avg', eur, true)}${row('günstigster Kauf je kg', 'per_kg_min', eur, true)}
       ${row('Rollen gekauft / im Lager', 'spools')}${row('verdruckt (g)', 'used_g', orDash((z) => fmtNum(z, 0)))}
-      ${row('Drucke, bewertet', 'prints')}${row('Noch nicht bewertet', 'unrated')}${row('Fehldrucke', 'fail_pct', orDash((z) => `${z} %`), true)}
+      ${row('Drucke, bewertet', 'prints')}${row('Noch nicht bewertet', 'unrated')}${row('Fehldrucke', 'fail_pct', orDash((z) => fmtPct(z)), true)}
       ${row('Düse', 'nozzle_temp')}${row('Bett', 'bed_temp')}${row('K-Wert', 'k_value')}${row('Flow', 'flow_ratio')}${row('TD-Wert', 'td')}
       ${row('zuletzt gekauft', 'last_bought', orDash(fmtDate))}</table>
       <p class="muted small" data-css="margin:6px 0 0">Grün = besser (günstiger bzw. weniger Fehldrucke). Als Fehldruck zählt nur ein Druck, bei dem du eine Rolle dieser
@@ -255,7 +259,7 @@ async function stockToolCompare(box) {
   const sorts = await whenShown(box, api('GET', 'stockplus/sorts'));
   const preselected = store.get('lpCmp', []);
   /** Select field with all varieties. */
-  const select = (id, value) => `<select id="${id}"><option value="">Sorte wählen</option>${sorts.map((s) => `<option value="${esc(s.key)}"${s.key === value
+  const select = (id, value) => `<select id="${id}" aria-label="Sorte"><option value="">Sorte wählen</option>${sorts.map((s) => `<option value="${esc(s.key)}"${s.key === value
     ? ' selected' : ''}>${esc(s.label)}</option>`).join('')}</select>`;
   box.innerHTML = `<div class="form-grid"><label class="field">Sorte A${select('lp-a', preselected[0])}</label><label class="field">Sorte B${select('lp-b', preselected[
     1])}</label></div><div id="lp-cmp" data-css="margin-top:10px"></div>`;
@@ -469,7 +473,7 @@ function stockToolPriceChart(p) {
 function stockToolLentRowHtml(s) {
   const since = s.lent_at ? ` · seit ${fmtDate(s.lent_at)}` : '';
   const until = s.lent_until ? ` · <span class="${s.lent_until < today() ? 'warn-txt' : ''}">zurück bis ${fmtDate(s.lent_until)}</span>` : '';
-  return `<div class="item">${dot(s.color, 'sm', s.color_hex)}<span class="grow"><b>${esc(s.label)}</b><div class="line2">an ${esc(s.lent_to)}${since}${until}</div></span>
+  return `<div class="item">${spoolDot(s, 'sm')}<span class="grow"><b>${esc(s.label)}</b><div class="line2">an ${esc(s.lent_to)}${since}${until}</div></span>
       <button class="btn sm" data-lpback="${s.id}">Zurück</button></div>`;
 }
 
@@ -536,7 +540,7 @@ async function stockToolShowLot(s) {
     return;
   }
   /** Row of a lent spool. */
-  const row = (x) => `<div class="item">${dot(x.color, 'sm', x.color_hex)}<span class="grow"><b>${esc(x.label)}</b><div class="line2">${esc([x.status, x.location, x.purchase_date
+  const row = (x) => `<div class="item">${spoolDot(x, 'sm')}<span class="grow"><b>${esc(x.label)}</b><div class="line2">${esc([x.status, x.location, x.purchase_date
     ? fmtDate(x.purchase_date) : '', x.shop].filter(Boolean).join(' · '))}</div></span></div>`;
   formOpenModal({
     title: `Charge ${s.lot}`,
@@ -677,8 +681,8 @@ function stockToolMergeGroupHtml(group, groupIndex) {
         <span>#${s.id} · <b>${fmtNum(s.remaining_g, 0)} g</b>${stockPlaceName(s) ? ` · ${esc(stockPlaceName(s))}` : ''}${i === 0
           ? ' <span class="pill new">Ziel (größter Rest)</span>' : ''}</span></label>`;
   return `<div class="card card-pad" data-css="margin-bottom:8px">
-      <div data-css="display:flex;align-items:center;gap:8px"><i data-css="display:inline-block;width:14px;height:14px;border-radius:50%;background:${cssCol(group.color_hex
-        || '#888')};border:1px solid var(--dot-ring)"></i>
+      <div data-css="display:flex;align-items:center;gap:8px"><i data-css="display:inline-block;width:14px;height:14px;border-radius:50%;background:${colorFill(group.color_hex
+        || '#888', group.more_colors)};border:1px solid var(--dot-ring)"></i>
         <b class="grow">${esc(group.label)}</b><span class="muted small">zusammen ${fmtNum(group.total_g, 0)} g</span></div>
       ${group.spools.map(spoolRow).join('')}
       <div class="btn-row"><button type="button" class="btn sm primary" data-mgo="${groupIndex}">${iconHtml('compare')} Angehakte zusammenführen</button></div>

@@ -1,6 +1,6 @@
 // Read inputs from forms (JSON body of the request): numbers with a comma, truncated texts, text for HTML/SVG.
 // Shared by the workbench modules (print wishes, calibration, small parts, humidity, label sheet).
-import { parseAmount } from '../util/util.js';
+import { parseAmount, round2 } from '../util/util.js';
 import { HttpError } from '../http/http-error.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -32,6 +32,9 @@ export function readAmount(value, min = -Infinity, max = Infinity) {
   return Number.isFinite(amount) ? Math.min(max, Math.max(min, amount)) : null;
 }
 
+/** A money amount as it is stored: whole cents, empty stays empty. @param {number|null} amount @returns {number|null} */
+export const toCents = (amount) => (amount === null ? null : round2(amount));
+
 /** This many characters of a refused input are repeated in the message */
 const REFUSED_SHOW = 20;
 
@@ -51,6 +54,20 @@ export function strictNumber(value, label, { min = -Infinity, max = Infinity, wh
   if (whole && !Number.isInteger(number)) throw new HttpError(400, `${label}: nur ganze Zahlen`);
   if (number < min || number > max) throw new HttpError(400, `${label}: ${rangeWords(min, max)}`);
   return number;
+}
+
+/**
+ * One of the allowed words. An unknown word is refused: replaced by the usual one, the entry would say something nobody chose.
+ * @param {unknown} value input
+ * @param {string[]} allowed
+ * @param {string} label German name of the field, for the message
+ * @returns {string} '' for empty input
+ * @throws {HttpError} 400 on any other word
+ */
+export function strictChoice(value, allowed, label) {
+  if (value === null || value === undefined || value === '') return '';
+  if (typeof value === 'string' && allowed.includes(value)) return value;
+  throw new HttpError(400, `${label}: „${cutText(String(value), REFUSED_SHOW)}“ gibt es nicht`);
 }
 
 /** The allowed range in words. @param {number} min @param {number} max @returns {string} */

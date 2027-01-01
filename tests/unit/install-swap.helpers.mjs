@@ -15,7 +15,7 @@ if (R0 < 0 || R1 < 0) throw new Error('install.sh: Abschnitt „Start-Prüfung u
 export const REGION = SCRIPT.slice(R0, R1);
 // data folder renaming (bt12d3-1): the functions from install.sh that the swap block calls after the trial start. An older install.sh
 // (counter-test) has no such section; there the renaming sits as plain lines in front of the block, and they run in front of it here too.
-const D0 = SCRIPT.indexOf('data_dirs_rename() {'), D1 = SCRIPT.indexOf('# ---- End rename data folders');
+const D0 = SCRIPT.indexOf('data_dirs_prepare() {'), D1 = SCRIPT.indexOf('# ---- End data folders');
 const DIRS = SCRIPT.slice(D0, D1 >= 0 ? D1 : START);
 export const BASH = spawnSync('bash', ['-c', 'echo ok'], { timeout: 300000, encoding: 'utf8' }).stdout?.trim() === 'ok';
 export const CURL = BASH && spawnSync('bash', ['-c', 'curl --version'], { timeout: 300000, encoding: 'utf8' }).status === 0;
@@ -106,11 +106,15 @@ const PROGRAM_FOLDERS = ['public', 'lib', 'ai', 'shared', 'legacy'];
  */
 export function versionCreate(dir, version, real, withoutModule, folders = PROGRAM_FOLDERS) {
   // a current version carries the marker of the folder names (shared/install-folders.txt)
-  if (folders === PROGRAM_FOLDERS) { fs.mkdirSync(path.join(dir, 'shared'), { recursive: true }); fs.writeFileSync(path.join(dir, 'shared', 'install-folders.txt'), 'x'); }
+  if (folders === PROGRAM_FOLDERS) {
+    fs.mkdirSync(path.join(dir, 'shared'), { recursive: true }); fs.writeFileSync(path.join(dir, 'shared', 'install-folders.txt'), 'x');
+    // and the marker of every version since the beta, without which the way back refuses it
+    fs.mkdirSync(path.join(dir, 'lib', 'db'), { recursive: true }); fs.writeFileSync(path.join(dir, 'lib', 'db', 'names-migration.js'), 'export const NAMES_VERSION = 23;\n');
+  }
   for (const d of folders) {
     fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, 'a.js'), version);
   }
-  for (const f of ['server.js', 'package.json', 'LICENSE', 'THIRD-PARTY.md', 'VERSION']) fs.writeFileSync(path.join(dir, f), version);
+  for (const f of ['server.js', 'package.json', 'LICENSE', 'NOTICE', 'THIRD-PARTY.md', 'VERSION']) fs.writeFileSync(path.join(dir, f), version);
   if (!real) return;
   fs.writeFileSync(path.join(dir, 'server.js'), serverJs(version, withoutModule));
   fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');

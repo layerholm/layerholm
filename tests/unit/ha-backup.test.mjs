@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { haCopyWrite, HA_COPY } from '../../layerholm/lib/backup/ha-backup.js';
 import { databaseOpen } from '../../layerholm/lib/db/database-start.js';
 import { oldEncryption, HA_COPY_OLD_NAME } from '../legacy/german-data.mjs';
-import { namesBoth, dataFoldersMigrate } from '../../layerholm/lib/core/data-names.js';
+import { namesBoth } from '../../layerholm/lib/core/data-names.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -24,7 +24,7 @@ const LINES = 500;
 function runningApp() {
   const dir = tempDir('ha-backup-');
   const db = new DatabaseSync(path.join(dir, 'layerholm.db'));
-  db.exec('PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
+  db.exec('PRAGMA user_version = 23; PRAGMA journal_mode = WAL; CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)');
   const ins = db.prepare('INSERT INTO t (v) VALUES (?)');
   for (let i = 0; i < LINES; i++) ins.run(`Row ${i}`);
   return { dir, db };
@@ -41,52 +41,44 @@ test('Copy is intact and complete while the app is open', async () => {
   } finally { db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('backup_pre writes both names (a previous add-on version starts from the old one, not empty); no warning at start', async () => {
+test('backup_pre writes the copy under one name only and removes the copy v2026.12.29 left under the old name', async () => {
   const { dir, db } = runningApp();
   try {
-    const copy = await haCopyWrite(dir);
-    const old = path.join(dir, HA_COPY_OLD_NAME);
-    assert.ok(fs.existsSync(old), 'copy under the old name');
-    assert.ok(fs.readFileSync(copy).equals(fs.readFileSync(old)), 'same content');
-    assert.ok(!fs.existsSync(`${old}.tmp`), 'no temp file left over');
-    // what the previous add-on version does after a restore: it only looks for the old name
-    const prev = new DatabaseSync(old, { readOnly: true });
-    assert.equal(prev.prepare('SELECT COUNT(*) AS n FROM t').get().n, LINES);
-    prev.close();
-    // both are there on purpose: no warning, no "both" entry, nothing is renamed
-    /** @type {string[]} */ const lines = [];
-    assert.deepEqual(dataFoldersMigrate(dir, { log: (l) => lines.push(l) }), {});
-    assert.deepEqual(lines, []);
+    const old = path.join(dir, HA_COPY_OLD_NAME), neighbour = path.join(dir, 'other.db');
+    await haCopyWrite(dir);
+    assert.ok(!fs.existsSync(old), 'no second copy');
+    for (const file of [old, neighbour]) fs.writeFileSync(file, 'from v2026.12.29');
+    await haCopyWrite(dir);
+    assert.ok(!fs.existsSync(old), 'the leftover is gone');
+    assert.ok(fs.existsSync(neighbour), 'only this one file');
     assert.deepEqual(namesBoth(dir), []);
-    assert.ok(fs.existsSync(old) && fs.existsSync(copy));
   } finally { db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('only the old copy is there (made by a previous add-on version): the start adopts it under the new name', () => {
+test('the leftover stays when no new copy was written, or when the database is older than the beta', async () => {
   const { dir, db } = runningApp();
   try {
-    db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    const file = path.join(dir, 'layerholm.db');
-    fs.copyFileSync(file, path.join(dir, HA_COPY_OLD_NAME));
+    const old = path.join(dir, HA_COPY_OLD_NAME);
+    fs.writeFileSync(old, 'last good copy');
+    db.exec('PRAGMA user_version = 22');
+    await haCopyWrite(dir);
+    assert.ok(fs.existsSync(old), 'data from before the beta: nothing is deleted');
     db.close();
-    for (const ext of ['', '-wal', '-shm']) fs.rmSync(file + ext, { force: true });
-    dataFoldersMigrate(dir, { log: () => {} });
-    const { db: fresh, outHaCopy } = databaseOpen(file);
-    try {
-      assert.equal(outHaCopy, true);
-      assert.equal(fresh.prepare('SELECT COUNT(*) AS n FROM t').get().n, LINES);
-    } finally { fresh.close(); }
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    fs.writeFileSync(path.join(dir, 'layerholm.db'), 'broken');
+    for (const ext of ['-wal', '-shm']) fs.rmSync(path.join(dir, `layerholm.db${ext}`), { force: true });
+    await assert.rejects(haCopyWrite(dir));
+    assert.equal(fs.readFileSync(old, 'utf8'), 'last good copy');
+  } finally { try { db.close(); } catch { /* closed above */ } fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('encrypted: both copies are encrypted, the old one too', async () => {
+test('encrypted: the copy is encrypted', async () => {
   const { keyCreate: keyCreate, isEncrypted } = await import('../../layerholm/lib/auth/encryption.js');
   const { dir, db } = runningApp();
   try {
     db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
     db.prepare('INSERT INTO settings VALUES (?, ?)').run('backup_encryption', JSON.stringify({ enabled: true, key: await keyCreate('Password for the test 3') }));
     await haCopyWrite(dir);
-    assert.ok(isEncrypted(path.join(dir, HA_COPY)) && isEncrypted(path.join(dir, HA_COPY_OLD_NAME)));
+    assert.ok(isEncrypted(path.join(dir, HA_COPY)));
   } finally { db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

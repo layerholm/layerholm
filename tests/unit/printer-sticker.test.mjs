@@ -34,7 +34,7 @@ test('server: sticker image, redirect, chip and link resolve to the printer, no 
     assert.doesNotMatch(String(sticker.body), /87654321|192\.168\.1\.50|SERIAL0001/);
     assert.equal((await call('GET', 'labels/printer.svg?id=999')).status, 404);
     const redirect = await fetch(new URL(`/G${id}`, S.H), { redirect: 'manual' });
-    assert.deepEqual([redirect.status, redirect.headers.get('location')], [302, `/#printer?t=live&p=${id}`]);
+    assert.deepEqual([redirect.status, redirect.headers.get('location')], [302, `/#printer?t=live&at=device&p=${id}`]);
     await setFeatures(call, { nfc: true });
     const resolved =(await call('POST', 'nfc/resolve', { url: `${S.H}/G${id}` })).body;
     assert.equal(resolved.label ?? resolved.error, 'Drucker H2C Keller');

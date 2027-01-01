@@ -1,12 +1,13 @@
 // j13-3, j13-6, j13-7, j13-10: the names the developer docs write in backticks have to exist in the code. Checked are identifiers, routes, command
-// options and the old German route names of lib/http/api-aliases.tsv. File names and links: tools/doc-links.mjs.
+// options and the old German route names of lib/http/api-aliases.tsv. In the code blocks (diagrams) of architecture.md: names that look like code
+// (dotted chain, camelCase, snake_case) and old route names. File names and links: tools/doc-links.mjs.
 //   node tools/doc-names.mjs          checks the repository, exit code 1 on a finding
 // The test tests/unit/doc-names.test.mjs calls checkDocNames with the repository and with broken examples (counterproof).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listFiles } from './doc-links.mjs';
-import { split, backticked } from './comment-names.mjs';
+import { split, backticked } from './source-text.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** Docs for developers and Claude; the handbook and the install guides speak German to users */
@@ -23,6 +24,11 @@ const TYPE_NAME = /@typedef\s[^\n]*?\b(\w+)\s*(?:\*\/)?$|^\s*\*.*\}\s+([A-Z]\w+)
 const WORD = /[\p{L}_][\p{L}\p{N}_]*/gu;
 /** The list of removed things names what no longer exists, on purpose */
 const HISTORY_LINE = /^- \*\*Removed:\*\*/;
+/** The docs whose code blocks are diagrams with names of the code (the others hold shell commands and examples) */
+const DIAGRAMS = /^docs\/architecture\.md$/;
+/** A name in a diagram, alone or as a dotted chain */
+const CHAIN = /[\p{L}_][\p{L}\p{N}_-]*(?:\.[\p{L}_][\p{L}\p{N}_-]*)*/gu;
+const FILE_END = /\.(js|mjs|md|json|html|css|sh|tsv|py|ps1|iss|db|log)$/;
 /** Names that are deliberately not in the code, each with the reason */
 const EXCEPTIONS = new Map([
   ['POST /api/dateien', 'guest route of the gateway: its own names, not in the alias table of the app'],
@@ -82,6 +88,41 @@ function judge(span, { words, old, tool }) {
 }
 
 /**
+ * Findings of one line of a diagram. A dotted chain and a camelCase or snake_case word claim to be code; so does a word that was a route name.
+ * @param {string} line
+ * @param {{ words: Set<string>, old: Map<string, string> }} known
+ * @returns {string[]}
+ */
+function judgeDiagram(line, { words, old }) {
+  return [...line.matchAll(CHAIN)].map((m) => m[0]).filter((name) => !FILE_END.test(name)).flatMap((name) => {
+    const parts = name.split('.');
+    return parts.flatMap((part) => {
+      if (old.has(part)) return [`old route name "${part}" in the diagram, now "${old.get(part)}"`];
+      const looksLikeCode = parts.length > 1 ? !part.includes('-') : /_|\p{Ll}\p{Lu}/u.test(part);
+      return looksLikeCode && !words.has(part) && !EXCEPTIONS.has(part) ? [`"${part}" in the diagram is no name in the code`] : [];
+    });
+  });
+}
+
+/**
+ * The findings of one document: names in backticks, and in the diagrams of the documents listed in DIAGRAMS.
+ * @param {string} file path of the document
+ * @param {string} content its text
+ * @param {any} known names of the code, as judge expects them
+ * @returns {string[]}
+ */
+function checkDoc(file, content, known) {
+  let fenced = false;
+  const diagram = [];
+  const asked = content.split('\n').map((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return ''; }
+    if (fenced && DIAGRAMS.test(file)) diagram.push(...judgeDiagram(line, known).map((f) => `${file}:${i + 1}: ${f}`));
+    return fenced || HISTORY_LINE.test(line) ? '' : line;
+  });
+  return [...backticked(file, asked.join('\n'), null).flatMap(({ place, text }) => judge(text.trim(), known).map((f) => `${place}: ${f}`)), ...diagram];
+}
+
+/**
  * Checks the names in the developer docs below a root.
  * @param {string} [root] root of the repository
  * @returns {string[]} findings, empty = fine
@@ -100,15 +141,7 @@ export function checkDocNames(root = ROOT) {
   }
   const table = paths.find((p) => p.endsWith('lib/http/api-aliases.tsv'));
   const known = { words, old: oldNames(table ? read(table) : ''), tool: (file) => (paths.includes(file) ? read(file) : null) };
-  return paths.filter((p) => CHECKED.test(p)).flatMap((file) => {
-    const lines = read(file).split('\n');
-    let fenced = false;
-    const asked = lines.map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return ''; }
-      return fenced || HISTORY_LINE.test(line) ? '' : line;
-    });
-    return backticked(file, asked.join('\n'), null).flatMap(({ place, text }) => judge(text.trim(), known).map((f) => `${place}: ${f}`));
-  });
+  return paths.filter((p) => CHECKED.test(p)).flatMap((file) => checkDoc(file, read(file), known));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

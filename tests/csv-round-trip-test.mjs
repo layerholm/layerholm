@@ -1,8 +1,8 @@
 // p16f B3/B4: each CSV the app writes, read into an empty installation and written again, gives the same rows. What the import
 // does not take over is named in the preview. Edge values: comma, quote, line break, empty, 0, negative, long, transparent color.
-import { ok } from './helpers.mjs';
+import { ok, setFeatures } from './helpers.mjs';
 import { freshInstall, previewFile } from './fresh-install.mjs';
-import { readTable } from '../layerholm/lib/util/importer.js';
+import { readTable, guessMapping } from '../layerholm/lib/util/importer.js';
 
 const servers = [];
 /** A fresh installation, stopped at the end. */
@@ -11,8 +11,12 @@ const fresh = () => freshInstall(servers);
 const add = (at, table, row) => at.db(`INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, ...Object.values(row));
 /** The export of one kind. */
 const csv = async (at, kind) => String(await at.call('GET', `export/${kind}.csv`));
-/** Rows of a CSV without the header, as sorted texts. */
-const rows = (text) => readTable(Buffer.from(text), 'x.csv').slice(1).map((r) => JSON.stringify(r)).sort();
+/** Rows of a CSV without the header, as sorted texts; the roll number is new after an import. */
+const rows = (text) => {
+  const [header, ...list] = readTable(Buffer.from(text), 'x.csv');
+  return list.map((r) => JSON.stringify(r.filter((_, i) => header[i] !== 'Rollennummer'))).sort();
+};
+
 /** Import a file and return the preview. */
 async function load(at, kind, text) {
   const p = await previewFile(at, kind, text);
@@ -29,6 +33,25 @@ async function roundTrip(source, kind, before = [], printer = '') {
   const lost = a.filter((r) => !b.includes(r)), gained = b.filter((r) => !a.includes(r));
   ok(a.length === b.length && !lost.length && !gained.length, `${kind}: ${a.length} Zeilen hin und zurück\nfehlt: ${lost.join('\n')}\nneu: ${gained.join('\n')}`);
   return { target, preview: p, first };
+}
+
+/** Export columns the import takes under no name of their own, each with the reason */
+const NOT_IMPORTED = {
+  // the number belongs to this installation (an import gives new ones); a loan is not carried over, only its name would be left without the dates
+  stock: ['Rollennummer', 'Verliehen an'],
+  // waste per filament of a print (feature "waste"): an import books one filament text per print and no waste; the preview names these columns
+  prints: ['Spülung g', 'Wischturm g', 'Abfall €'],
+};
+/** A column added to an export needs a name in the import (lib/util/importer.js) or a reason in NOT_IMPORTED. */
+async function everyColumnHasAName() {
+  const at = await fresh();
+  await setFeatures(at.call, { purchase_vat: true, waste: true });
+  for (const [kind, importKind] of [['stock', 'spools'], ['costs', 'costs'], ['prints', 'prints']]) {
+    const header = readTable(Buffer.from(await csv(at, kind)), 'x.csv')[0];
+    const taken = new Set(Object.values(guessMapping(header, importKind)));
+    const open = header.filter((name, i) => !taken.has(i) && !NOT_IMPORTED[kind]?.includes(name));
+    ok(!open.length, `${kind}: jede Spalte des Exports hat einen Namen im Import (ohne: ${open.join(', ')})`);
+  }
 }
 
 const AWKWARD = 'Grau, "matt"\nzweite Zeile; Ende';
@@ -121,4 +144,5 @@ try {
   const signs = await previewFile(B, 'costs', `Beschreibung;Notiz\r\n-10 Prozent;${'y'.repeat(2100)}\r\n`);
   ok(signs.notes.some((n) => /gekürzt/.test(n)) && !signs.notes.some((n) => /Zeichen = \+ - @/.test(n)), `gekürzt genannt, keine Zeichen gestrichen: ${signs.notes}`);
   await signsSurvive();
+  await everyColumnHasAName();
 } catch (e) { ok(false, e.stack); } finally { for (const S of servers) await S.stop(); }

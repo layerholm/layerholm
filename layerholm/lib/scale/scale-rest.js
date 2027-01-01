@@ -4,11 +4,10 @@
 // Switch scale_rest (on by default, Settings › Scale). Without chip the scale sends only for an open job (firmware 2.8): it learns about the job from
 // POST /api/scale/pending, field rest { nr } (see pendingFor).
 import { bookReason } from './scale-empty-spool.js';
-import { scaleBook } from './scale-book.js';
+import { scaleBook, scaleHeavierBy } from './scale-book.js';
 import { DEFAULT_SPOOL_G } from '../util/util.js';
 import { createScales, scaleName } from './scale-scales.js';
 import { targetSpool, answerToScale } from './scale-rest-target.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { nextJobNr } from './scale-rest-poll.js';
 
 export { scaleName, STANDARD_SCALE } from './scale-scales.js';
@@ -87,7 +86,7 @@ export function createScaleRest(x) {
     const rest = a.state === 'waiting' ? Math.max(0, Math.ceil((a.expires - now()) / MS_S)) : 0;
     const e = a.result;
     return { state: a.state, spool_id: a.spool_id, scale: a.scale, rest_s: rest, message: messageFor(a), result: e ? { nr: e.nr, grams: e.grams, tare: e.tare, net: e.net,
-      pct: e.pct, target_id: e.target_id, target_label: e.target_label, chosen_id: e.chosen_id, hint: e.hint, bookable: e.bookable } : null };
+      pct: e.pct, target_id: e.target_id, target_label: e.target_label, chosen_id: e.chosen_id, hint: e.hint, bookable: e.bookable, more: e.more } : null };
   }
   /** State for the app: switch, known scales, running job. @returns {{ enabled: boolean, stock: boolean, scales: object[], job: object|null }} */
   const status = () => ({ enabled: enabled(), stock: stockWeigh(x.getSettings()), scales: scales(), job: display() });
@@ -152,7 +151,7 @@ export function createScaleRest(x) {
     const e = { nr: ++counter, grams: m.grams, tare, net, pct: net === null ? null : Math.round((net / (Number(target.spool.weight_g) || DEFAULT_SPOOL_G)) * PERCENT),
       target_id: target.spool.id, target_label: spoolLabel(target.spool), chosen_id: a.spool_id, hint: target.hint, reason, bookable: net !== null && !reason, uid:
         m.uid, url: m.url,
-      expires: now() + REST_RESULT_MIN * MS_MIN };
+      expires: now() + REST_RESULT_MIN * MS_MIN, more: net === null ? 0 : scaleHeavierBy(x, target.spool, /** @type {number} */ (tare), net) };
     Object.assign(a, { state: 'ready', result: e });
     return answerToScale(e, target.spool, e.target_label);
   }
@@ -192,16 +191,15 @@ export function createScaleRest(x) {
     if (!enabled()) cancel();
   }
   /**
-   * Routes under /api/scale/rest: GET state, POST start, POST cancel, POST confirm (old paths 'abbruch' and 'bestaetigen' still work).
+   * Routes under /api/scale/rest: GET state, POST start, POST cancel, POST confirm.
    * Permissions are checked by the server (view-only may only read).
    * @param {any} req
    * @param {any} res
-   * @param {string|undefined} rawParam 'cancel', 'confirm' or empty (an old path name is accepted too)
+   * @param {string|undefined} param 'cancel', 'confirm' or empty
    * @param {string} method
    * @returns {Promise<boolean>}
    */
-  async function handle(req, res, rawParam, method) {
-    const param = acceptValue('scale.rest.path', rawParam);
+  async function handle(req, res, param, method) {
     if (req.device) throw new HttpError(403, 'Nur in der App');
     if (!param && method === 'GET') return send(res, 200, status()), true;
     if (!param && method === 'POST') { start(await readBody(req)); return send(res, 200, status()), true; }

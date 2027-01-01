@@ -207,14 +207,33 @@ export function linkTarget(db, wish, noteId, ids, HttpError) {
   const notes = /** @type {Record<string, any>[]} */ (db.prepare('SELECT * FROM planned_prints WHERE wish_id = ? AND file IS NULL AND COALESCE(done, 0) = 0')
     .all(wish.id)).filter((n) => !ids.includes(n.id));
   const rows = partsLoad(db, wish), several = rows.length > 1;
-  if (noteId && !notes.some((n) => n.id === Number(noteId))) throw new HttpError(409, 'Diesen Merkposten gibt es nicht mehr. Lade die Seite neu.');
+  if (noteId && !notes.some((n) => n.id === Number(noteId))) throw new HttpError(409, 'Diesen Eintrag gibt es nicht mehr. Lade die Seite neu.');
   if (!noteId && notes.length > 1) {
-    throw new HttpError(400, 'Dieser Wunsch hat mehrere Merkposten. Tippe in der Warteschlange beim passenden Teil auf „Druckdatei verknüpfen“.');
+    throw new HttpError(400, 'Dieser Wunsch hat mehrere Einträge ohne Datei. Tippe in der Warteschlange beim passenden Teil auf „Druckdatei verknüpfen“.');
   }
   const note = notes.find((n) => n.id === Number(noteId)) ?? notes[0] ?? null;
   if (note) return { note, partId: note.wish_part_id ?? null, qty: Math.max(1, Number(note.qty) || 1), exact: several };
   const open = rows.filter((r) => openOf(r) > 0);
-  if (several && open.length !== 1) throw new HttpError(400, 'Bei mehreren offenen Zeilen verknüpfst du die Datei am Merkposten der Zeile.');
+  if (several && open.length !== 1) throw new HttpError(400, 'Bei mehreren offenen Zeilen verknüpfst du die Datei am Eintrag der Zeile.');
   const qty = several ? openOf(open[0]) : Math.max(1, Number(wish.qty) || 1);
   return { note: null, partId: several ? open[0].id : null, qty, exact: several };
+}
+
+/**
+ * Queue a sliced file for a wish: one set of entries per row with open pieces, each linked to its row, so finished pieces count for that row.
+ * Without stored rows (or with nothing open: print everything again) one set over the whole quantity, without a link.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} wish
+ * @param {(qty: number) => number[]} add puts the file into the queue, returns the new entries
+ * @returns {number[]}
+ */
+export function planFile(db, wish, add) {
+  const rows = partsLoad(db, { ...wish, status: 'accepted' }).filter((r) => r.id !== null && openOf(r) > 0);
+  if (!rows.length) return add(Number(wish.qty));
+  const link = db.prepare('UPDATE planned_prints SET wish_part_id = ?, name = name || ? WHERE id = ?');
+  return rows.flatMap((r) => {
+    const ids = add(openOf(r));
+    for (const id of ids) link.run(r.id, rows.length > 1 ? ` · ${rowLabel(r)}` : '', id);
+    return ids;
+  });
 }

@@ -53,7 +53,7 @@ async function withReceipt(page, edge, width) {
   await pressDelete(page);
   const [asked, told] = await page.inPage('[window.asked, window.told]');
   ok(asked.length === 0, `${width}: cancelled invoice: no delete question, asked: ${asked}`);
-  ok(/Rechnung \S+\. Es kann nicht gelöscht werden/.test(told.join(' ')), `${width}: cancelled invoice: says why: ${told}`);
+  ok(/Rechnung \S+\. Löschen kannst du es nicht/.test(told.join(' ')), `${width}: cancelled invoice: says why: ${told}`);
   for (const scheme of ['light', 'dark']) {
     await edge.dispatch('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
     await screenShot(edge, `project-delete-cancelled-${width}-${scheme}`);

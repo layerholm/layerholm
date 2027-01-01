@@ -1,8 +1,12 @@
 // Core > API routes around the roll: traceback per print, merging partial rolls, consumption history of a roll.
 //   GET traceback/<print> · GET/POST partial-spools · GET spoolusage/<roll>[?sort=1]   (entry in lib/http/routes-table.js)
 // Core parts createTracebackRoutes and createConsumptionHistory (lib/core/core.js). Varieties and barcodes: lib/inventory/variety-profile.js.
+import { usedRow } from '../inventory/vat-price.js';
 import { DEFAULT_SPOOL_G, germanDay } from '../util/util.js';
-import { onlyView } from '../core/view-visibility.js';
+import { restricted } from '../core/view-visibility.js';
+import { restValue } from '../inventory/rest-value.js';
+import { spoolHistory, spoolUsedGrams, SCALE_LEAD_MS } from '../inventory/spool-history.js';
+import { spoolMoves } from '../inventory/spool-moves.js';
 import { remainingSave } from '../inventory/spool-booking.js';
 import { HttpError, mustExist } from './http-error.js';
 import { multicolorText } from '../core/terms.js';
@@ -33,19 +37,22 @@ function refuseOtherSort(source, differs) {
 function refuseLent(s, on, label) {
   if (on && s.lent_to) throw new HttpError(400, `${label} (#${s.id}) ist verliehen. Hole die Rolle erst zurück`);
 }
+/** What a roll looks like. @param {Record<string, any>} s @returns {{ color_hex: any, more_colors: any }} */
+const colorsOf = (s) => ({ color_hex: s.color_hex, more_colors: s.more_colors });
+
 /**
  * API routes for traceback per part and merging partial rolls.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
  * @returns {void}
  */
 export function createTracebackRoutes(core) {
-  const { ctx, db, getRow, HttpError, transaction, today, readBody, logEvent, norm, effRemaining, spoolLabel, reply, functionAn } = core;
+  const { ctx, db, getRow, HttpError, transaction, today, readBody, logEvent, norm, effRemaining, spoolLabel, reply, featOn } = core;
 
   // ---------- Traceback per part (feature "part_traceback"): everything about one print on one page ----------
   // Printer, rolls with batch/purchase/drying, nozzle and plate, job from the printer, maintenance before the print, project, person
   /** Roll for the traceback (view-only role: without shop). @param {DbRow} spool @param {boolean} viewer @returns {Record<string, any>} */
   function traceSpool(spool, viewer) {
-    return { id: spool.id, manufacturer: spool.manufacturer, material: spool.material, color: spool.color, color_hex: spool.color_hex,
+    return { id: spool.id, manufacturer: spool.manufacturer, material: spool.material, color: spool.color, ...colorsOf(spool),
       lot: spool.lot || null, purchase_date: spool.purchase_date || null, shop: viewer ? null : spool.shop || null, opened_at: spool.opened_at || null,
       dried_at: spool.dried_at || null, status: spool.status, deleted: false };
   }
@@ -85,7 +92,7 @@ export function createTracebackRoutes(core) {
   /** Result of a print (unrated, good, flawed, partial, failed). @param {DbRow} print @returns {string} */
   function traceResult(print) {
     if (db.prepare(`SELECT 1 FROM prints WHERE id = ? AND ${openOutcomeSql('prints')}`).get(print.id)) return 'unrated';
-    return print.success ? (print.flawed ? 'flawed' : 'good') : print.waste_pct > 0 && print.waste_pct < 100 ? 'partial' : 'failed';
+    return print.mark || (print.success ? (print.flawed ? 'flawed' : 'good') : print.waste_pct > 0 && print.waste_pct < 100 ? 'partial' : 'failed');
   }
   /**
    * Project including customer (view-only role: without customer).
@@ -127,8 +134,8 @@ export function createTracebackRoutes(core) {
   /** GET traceback/:id @param {ApiRoute} route @returns {boolean} */
   function traceRoute({ req, res, method, numericId }) {
     if (!numericId || method !== 'GET') return false;
-    if (!functionAn('part_traceback')) throw new HttpError(404, 'Diese Funktion ist unter Einstellungen › Funktionen ausgeschaltet');
-    return reply(res, 200, traceView(numericId, onlyView(req.me)));
+    if (!featOn('part_traceback')) throw new HttpError(404, 'Diese Funktion ist unter Einstellungen › Funktionen ausgeschaltet');
+    return reply(res, 200, traceView(numericId, restricted(req.me)));
   }
 
   // ---------- Merge partial rolls (feature "merge_partial"): rewind leftovers of the same variety onto one roll ----------
@@ -140,12 +147,12 @@ export function createTracebackRoutes(core) {
   /**
    * One group of opened rolls of the same variety, largest remainder first.
    * @param {DbRow[]} spools
-   * @returns {{ label: string, color_hex: string, total_g: number, spools: Record<string, any>[] }}
+   * @returns {{ label: string, color_hex: string, more_colors?: string, total_g: number, spools: Record<string, any>[] }}
    */
   function partialSpoolGroup(spools) {
-    const list = spools.sort((x, y) => (y.remaining_g || 0) - (x.remaining_g || 0)).map((s) => ({ id: s.id, label: spoolLabel(s), color_hex: s.color_hex,
+    const list = spools.sort((x, y) => (y.remaining_g || 0) - (x.remaining_g || 0)).map((s) => ({ id: s.id, label: spoolLabel(s), ...colorsOf(s),
       location: shownPlace(db, s), remaining_g: Math.round(s.remaining_g || 0), weight_g: s.weight_g || DEFAULT_SPOOL_G }));
-    return { label: list[0].label, color_hex: list[0].color_hex, total_g: list.reduce((sum, s) => sum + s.remaining_g, 0), spools: list };
+    return { label: list[0].label, ...colorsOf(list[0]), total_g: list.reduce((sum, s) => sum + s.remaining_g, 0), spools: list };
   }
   /**
    * Groups of opened rolls of the same variety for merging.
@@ -154,7 +161,7 @@ export function createTracebackRoutes(core) {
   function partialSpoolGroups() {
     const rows = db.prepare("SELECT * FROM spools WHERE status = 'opened' AND ams_unit_id IS NULL AND remaining_g IS NOT NULL AND COALESCE(is_sample, 0) = 0").all();
     const groups = new Map();
-    for (const spool of rows.filter((s) => !(functionAn('lent') && s.lent_to))) {
+    for (const spool of rows.filter((s) => !(featOn('lent') && s.lent_to))) {
       const key = partialSortKey(spool);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(spool);
@@ -192,13 +199,13 @@ export function createTracebackRoutes(core) {
    * @returns {Record<string, any>}
    */
   function mergePartialSpools(body) {
-    if (!functionAn('merge_partial')) throw new HttpError(404, 'Funktion „Teilrollen zusammenführen“ ist ausgeschaltet');
+    if (!featOn('merge_partial')) throw new HttpError(404, 'Funktion „Teilrollen zusammenführen“ ist ausgeschaltet');
     const target = getRow('spools', Number(body.target_id));
     const sourceIds = [...new Set((Array.isArray(body.source_ids) ? body.source_ids : []).map(Number))].filter((id) => id && id !== (target && target.id));
     const sources = sourceIds.map((id) => getRow('spools', id));
     if (!target || target.status === 'empty') throw new HttpError(404, 'Zielrolle nicht gefunden oder leer');
     if (!sources.length || sources.some((s) => !s)) throw new HttpError(400, 'Mindestens eine weitere Rolle wählen');
-    for (const s of [target, ...sources]) refuseLent(s, functionAn('lent'), spoolLabel(s));
+    for (const s of [target, ...sources]) refuseLent(s, featOn('lent'), spoolLabel(s));
     for (const source of sources) checkMergeSource(source, target);
     const before = effRemaining(target);
     if (before === null) throw new HttpError(400, 'Bei der Zielrolle ist der Rest unbekannt. Erst wiegen oder schätzen');
@@ -221,12 +228,15 @@ export function createTracebackRoutes(core) {
 }
 
 /**
+ * Answer of GET spoolusage/<roll>.
+ * @typedef {{ rows: Record<string, any>[], spools: DbRow[], total_g: number, last_weighed: { at: string, via: string } | null,
+ *   history: Record<string, any>[], moves: Record<string, any>[], used_g: number, rest_value?: number }} UsageAnswer
+ */
+/**
  * What createConsumptionHistory registers in the core (for the areas see the core in lib/core/core.js).
  * @typedef {object} CoreUsageHistory
- * @property {(spoolId: number, url: URL) => { rows: Record<string, any>[]; spools: DbRow[]; total_g: number; last_weighed: { at: string; via: string } | null; }} spoolUsage
+ * @property {(spoolId: number, url: URL, me?: import('../core/types.js').AppUser|null) => UsageAnswer} spoolUsage
  */
-/** If the scale books and the log writes "manual" right after, the two are so close together that it counts as the scale (seconds) */
-const SCALE_LEAD_MS = 60000;
 /**
  * Latest weighing of a roll from the scale log (ISO time, UTC) and the consumption log (SQLite time "YYYY-MM-DD HH:MM:SS", UTC).
  * @param {string|null|undefined} scale time of the last booked scale measurement
@@ -246,23 +256,24 @@ export function lastWeighing(scale, hand) {
  * @returns {void}
  */
 export function createConsumptionHistory(core) {
-  const { db, getRow } = core;
+  const { db, getRow, effRemaining, featOn } = core;
 
   // Consumption history of a roll (or with ?sort=1 of all rolls of the same variety): prints + corrections when weighing
   /**
    * Consumption log of a roll (with ?sort=1 of all rolls of the variety).
    * @param {number} spoolId
    * @param {URL} url ?sort=1 = all rolls of the variety
-   * @returns {{ rows: Record<string, any>[], spools: DbRow[], total_g: number, last_weighed: { at: string, via: string } | null }}
+   * @param {import('../core/types.js').AppUser|null} [me] reader: without the area 'prices' there is no residual value
+   * @returns {UsageAnswer}
    */
-  function spoolUsage(spoolId, url) {
+  function spoolUsage(spoolId, url, me) {
     const spool = mustExist(getRow('spools', spoolId), 'Rolle nicht gefunden');
     const ids = url.searchParams.get('sort') === '1'
       ? db.prepare("SELECT id FROM spools WHERE namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?) AND namekey(COALESCE(color,'')) = namekey(?)")
         .all(spool.manufacturer, spool.material, spool.color || '').map((x) => x.id)
       : [spool.id];
     const placeholders = ids.map(() => '?').join(',');
-    const prints = db.prepare(`SELECT p.id AS print_id, p.name, p.date, p.success, ${openOutcomeSql('p')} AS unrated, pr.name AS project,
+    const prints = db.prepare(`SELECT p.id AS print_id, p.name, p.date, p.success, p.mark, ${openOutcomeSql('p')} AS unrated, pr.name AS project,
       i.spool_id, SUM(i.grams) AS grams, SUM(i.cost) AS cost
       FROM print_items i JOIN prints p ON p.id = i.print_id LEFT JOIN projects pr ON pr.id = p.project_id
       WHERE i.spool_id IN (${placeholders}) GROUP BY p.id, i.spool_id`).all(...ids).map((x) => /** @type {DbRow} */ ({ kind: 'print', ...x }));
@@ -273,7 +284,10 @@ export function createConsumptionHistory(core) {
     const spools = db.prepare(`SELECT id, cap_no, status, purchase_date FROM spools WHERE id IN (${placeholders})`).all(...ids);
     const scale = db.prepare('SELECT ts FROM scale_log WHERE spool_id = ? AND booked = 1 ORDER BY id DESC LIMIT 1').get(spool.id);
     const hand = db.prepare("SELECT created_at FROM usage_log WHERE spool_id = ? AND source = 'manual' ORDER BY id DESC LIMIT 1").get(spool.id);
-    return { rows, spools, total_g: prints.reduce((sum, x) => sum + (x.grams || 0), 0), last_weighed: lastWeighing(scale?.ts, hand?.created_at) };
+    const restEur = restValue(usedRow(db, spool), effRemaining(spool), me);
+    return { rows, spools, total_g: prints.reduce((sum, x) => sum + (x.grams || 0), 0), last_weighed: lastWeighing(scale?.ts, hand?.created_at),
+      history: spoolHistory(db, spool.id), moves: featOn('spool_moves') ? spoolMoves(db, spool.id) : [],
+      used_g: spoolUsedGrams(db, spool.id), ...(restEur === null ? {} : { rest_value: restEur }) };
   }
 
   Object.assign(core, /** @satisfies {CoreUsageHistory} */ ({ spoolUsage }));

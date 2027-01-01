@@ -172,9 +172,11 @@ function deviceBuildSidebar() {
   routerMarkActiveTab();
   const moreBox = deviceSidebarEnsureParts(nav);
   deviceSidebarTop(nav);
+  quickMenuDraw();
   if (deviceMode() !== 'pc') {
     moreBox.innerHTML = '';
     deviceMarkSidebar();
+    updMarkDraw();
     return;
   }
   moreBox.innerHTML = moreMenuGroups().map(deviceSidebarGroupHtml).join('') + deviceSidebarLogoutHtml();
@@ -182,6 +184,7 @@ function deviceBuildSidebar() {
   void waitingUpdateBadge();
   $('#side-logout', moreBox)?.addEventListener('click', lockedClick(() => authLogout()));
   deviceMarkSidebar();
+  updMarkDraw();
 }
 
 /** Marks the link of the current page and remembers the page on the root element (for the width rules in style.css). @returns {void} */

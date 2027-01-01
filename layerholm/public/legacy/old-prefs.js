@@ -10,13 +10,6 @@ var LEGACY_PREF_VALUES = {
   theme: { zeit: 'time' },
   aurora: { eigene: 'own', ozean: 'ocean', wald: 'forest', lila: 'purple', sonne: 'sunset', graphit: 'graphite' },
 };
-/** Old browser storage key -> current key, per storage (early.js moves a saved value once, before anything reads it). */
-var LEGACY_BROWSER_KEYS = {
-  local: { dsDevice: 'deviceView' },
-  session: { dsDeviceLater: 'deviceViewLater', dsLiabilityAsked: 'liabilityAsked', dw_wizard: 'setupWizard' },
-};
-/** Old saved device view -> current word. */
-var LEGACY_DEVICE_VALUES = { handy: 'phone' };
 /** Old field name of the saved appearance -> current name. */
 var LEGACY_PREF_FIELDS = { lhGlas: 'lhGlass' };
 

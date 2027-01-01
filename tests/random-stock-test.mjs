@@ -54,6 +54,7 @@ async function add(w) {
 /** Open a new roll. @param {any} w @param {any} m */
 async function open(w, m) {
   await must('PUT', `spools/${m.id}`, { status: 'opened' });
+  if (m.status === 'new') m.rest = m.rest ?? m.nominal; // a full new roll keeps its full weight
   m.status = 'opened';
   m.rest = m.rest ?? null;
 }

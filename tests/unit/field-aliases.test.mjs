@@ -128,13 +128,13 @@ test('fieldAliasLogger: one line per field and hour, capped per period', () => {
 /** Scale routes that only the browser calls (a device key is refused there); every other scale route is a device way and stays frozen. */
 const BROWSER_ONLY_SCALE = ['scale/config', 'scale/rest'];
 
-test('real table: no device way is aliased (scale, spooltag, v1), the browser-only scale routes are', () => {
+test('real table: no device way is aliased (scale, spooltag, v1), and only lasting rules are left', () => {
   for (const r of FIELD_ALIASES) {
     const path = `/api/${r.route.replace(/^[A-Z]+ /, '')}`;
     const hit = DEVICE_PATHS.some((w) => (typeof w.path === 'string' ? w.path === path : w.path.test(path)));
     assert.equal(hit, false, `${r.route} is a device way: the firmware sends its own names there`);
+    assert.equal(r.lasting, true, `${r.route} ${r.old}: fields that only our own browser sent are gone`);
   }
-  assert.ok(FIELD_ALIASES.some((r) => r.route === 'PUT scale/config'), 'B2 rows exist');
 });
 
 // source guard: contract on the shipped alias table: the app's parser is run on the whole file and must accept every line
@@ -160,30 +160,10 @@ const real = (method, parts, body) => {
   return fieldAliasBody(req, body);
 };
 
-test('map rule: the field is renamed, an object inside is a free map keyed by data and keeps its keys; a list is still walked', () => {
-  const t = fieldAliasParse('POST m\told_answers\tanswers\tdeep,map\tuebergang\nPOST m\told_kind\tkind\tdeep\tuebergang');
-  /** Run a body through the probe table. @param {any} body @returns {any} */
-  const run = (/** @type {any} */ body) => { const req = {}; fieldAliasBegin(req, 'POST', ['m'], new URL('http://x/'), t); return fieldAliasBody(req, body); };
-  assert.deepEqual(run({ old_answers: { old_kind: 'a', other: 'b' } }), { answers: { old_kind: 'a', other: 'b' } }, 'old field name, keys of the map untouched');
-  assert.deepEqual(run({ answers: { old_kind: 'a' } }), { answers: { old_kind: 'a' } }, 'new field name: the map is opaque as well');
-  assert.deepEqual(run({ q: [{ old_answers: [{ old_kind: 1 }] }] }), { q: [{ answers: [{ kind: 1 }] }] }, 'a list under the same name is walked');
-  assert.equal(fieldAliasParse('POST m\ta\tb\tmap\tuebergang')[0].body, true, 'map alone still renames the field at the top level');
-});
-
-test('real table, catalog: IDs spelled like an old field survive for a new and for an old client, a real old client is still translated', () => {
-  const ids = { kurz: 'punkte', punkte: 'kurz', ausschluss: 'fragen' }; // question ID -> answer ID, spelled like old fields
-  assert.deepEqual(real('POST', ['gateway', 'catalog', 'preview'], { answers: { ...ids } }), { answers: ids }, 'new client: question IDs stay');
-  assert.deepEqual(real('POST', ['gateway', 'catalog', 'preview'], { antworten: { ...ids } }), { answers: ids }, 'old client: only the field is renamed, the IDs stay');
-  const newCatalog = { catalog: { questions: [{ id: 'kurz', text: 'T', answers: [{ id: 'punkte', text: 'A', points: { PLA: 1 }, exclude: [], query: false, short: 'k' }] }] } };
-  assert.deepEqual(real('PUT', ['gateway', 'catalog'], structuredClone(newCatalog)), newCatalog, 'new client saves a catalog with IDs kurz and punkte: unchanged');
-  const old = { katalog: { fragen: [{ id: 'kurz', text: 'T', antworten: [{ id: 'punkte', text: 'A', punkte: { PLA: 1 }, ausschluss: [], rueckfrage: false, kurz: 'k' }] }] } };
-  assert.deepEqual(real('PUT', ['gateway', 'catalog'], old), newCatalog, 'old client with katalog/fragen is translated as before');
-  const preview = real('POST', ['gateway', 'catalog', 'preview'], { ...structuredClone(old), antworten: { kurz: 'punkte' } });
-  assert.deepEqual(preview, { ...newCatalog, answers: { kurz: 'punkte' } }, 'old preview: catalog translated, answer map keeps the ID kurz');
-});
-
-test('real table: every deep rule names fixed fields; a free map (field with map) is only the preview answers', () => {
-  const deep = FIELD_ALIASES.filter((r) => r.deep);
-  assert.ok(deep.length > 0);
-  assert.deepEqual(FIELD_ALIASES.filter((r) => r.map).map((r) => r.route + ' ' + r.old), ['POST gateway/catalog/preview antworten']);
+test('real table: a field that only our own browser sent before v2026.12.29 is no longer rewritten; a script field still is', () => {
+  for (const [method, path, body] of [['PUT', 'scale/config', { stufe2: 1 }], ['POST', 'what-costs', { gramm: 1 }], ['POST', 'demo/reset', { verschluesselung_aus: true }],
+    ['PUT', 'gateway/catalog', { katalog: {} }]]) {
+    assert.deepEqual(real(method, path.split('/'), { ...body }), body, `${method} ${path}`);
+  }
+  assert.deepEqual(real('POST', ['customers'], { kundenart: 'private' }), { customer_type: 'private' });
 });

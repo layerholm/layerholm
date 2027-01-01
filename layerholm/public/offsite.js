@@ -40,7 +40,7 @@ function offsiteStatusHtml(status) {
  */
 function offsiteFormHtml(o, admin) {
   return `<form class="card card-pad" id="off-form">
-    <p class="muted small" data-css="margin-top:0">Die Sicherungen oben liegen auf dem Rechner der App. Fällt er aus, sind sie mit weg. Die App kopiert hier jede
+    <p class="muted small" data-css="margin-top:0">Die nächtlichen Sicherungen liegen auf dem Rechner der App. Fällt er aus, sind sie mit weg. Die App kopiert hier jede
       nächtliche Sicherung zusätzlich auf ein NAS oder eine Windows-Freigabe.</p>
     <label class="check" data-css="margin-bottom:8px"><input type="checkbox" name="enabled"${o.enabled ? ' checked' : ''}> Jede Nacht eine Kopie ablegen</label>
     <div class="form-grid">
@@ -53,10 +53,10 @@ function offsiteFormHtml(o, admin) {
     <p class="small" data-css="margin:8px 0">${offsiteStatusHtml(o.status || {})}</p>
     ${admin ? `<div class="btn-row"><button class="btn primary" type="submit">Speichern</button><button class="btn" type="button" id="off-test">Verbindung testen</button>` +
       `<button class="btn" type="button" id="off-run">Jetzt kopieren</button>${secretDeleteHtml('offsite-pass', 'Passwort löschen', o.pass_set)}</div>` : ''}
-    <p class="muted small" data-css="margin-bottom:0">Freigabe z. B. <code>\\\\NAS\\Backups\\Layerholm</code>. Die App legt fehlende Ordner an. Sie kopiert die nächtliche
-      Sicherung (Datenbank mit allen Einträgen, Kaufbelege) und, ohne Komplettsicherung, das neueste Medienpaket (Fotos, Clips; dort bleiben die zwei neuesten). Bibliothek und
-      Druckarchiv fehlen darin, dafür gibt es unten die Komplettsicherung. Die Aufbewahrung unten bestimmt, wie viele nächtliche Kopien bleiben. Das Passwort bleibt auf dem
-      Rechner der App.</p>
+    <p class="muted small" data-css="margin-bottom:0">Freigabe z. B. <code>\\\\NAS\\Backups\\Layerholm</code>. In einer Freigabe legt die App fehlende Ordner an, einen
+      Ordner auf dem Rechner musst du selbst anlegen. Die App kopiert die nächtliche Sicherung (Datenbank mit allen Einträgen, Kaufbelege) und, ohne Komplettsicherung, das
+      neueste Medienpaket (Fotos, Clips; dort bleiben die zwei neuesten). Bibliothek und Druckarchiv fehlen darin, dafür gibt es unten die Komplettsicherung. Die
+      Aufbewahrung unten bestimmt, wie viele nächtliche Kopien bleiben. Das Passwort bleibt auf dem Rechner der App.</p>
   </form>`;
 }
 /** Saves the changed fields of the NAS copy. @param {HTMLFormElement} form @param {Object<string, any>} o values as drawn @returns {() => Promise<boolean>} */
@@ -79,13 +79,9 @@ function offsiteWire(box, o) {
   }));
   // testing and copying save first, so that exactly the shown details apply
   const testButton = buttonEl('#off-test', box);
-  testButton?.addEventListener('click', () => withBusy(testButton, async () => {
-    if (!await save()) return;
-    const r = await api('POST', 'offsite/test');
-    toast(r.message);
-  }));
+  testButton?.addEventListener('click', () => tresRun(testButton, async () => await save() && (await api('POST', 'offsite/test')).message));
   const runButton = buttonEl('#off-run', box);
-  runButton?.addEventListener('click', () => withBusy(runButton, async () => {
+  runButton?.addEventListener('click', () => tresRun(runButton, async () => {
     if (!await save()) return;
     await api('POST', 'offsite/run');
     toast('Kopie abgelegt');

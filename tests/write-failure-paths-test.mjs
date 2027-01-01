@@ -1,7 +1,7 @@
 // Failed writes (full disk ENOSPC, missing permission EACCES, faulty drive EIO): nothing is lost, no half file counts as good, older backups stay,
 // the app names the cause in German and works again once writing succeeds. Fault injection: tests/write-fault-preload.mjs, no disk is filled.
 // Ways: nightly package ("back up now"), media package, copy to a folder target, restore, uploads (library, print files), library move, photos of
-// wishes, the state before the move to the English names, the move itself at startup, the Home Assistant copy.
+// wishes, the state before the move to the English names, the Home Assistant copy.
 // Run: node tests/write-failure-paths-test.mjs
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -20,7 +20,6 @@ const PRELOAD = pathToFileURL(path.join(TESTS, 'write-fault-preload.mjs')).href;
 await import(PRELOAD);
 const { photoSave } = await import('../layerholm/lib/guests/wish-photo.js');
 const { createPhotoStorage } = await import('../layerholm/lib/gateway/gateway-pickup.js');
-const { beforeUpdateTryEncrypted } = await import('../layerholm/lib/core/package-info.js');
 const { databaseOpen } = await import('../layerholm/lib/db/database-start.js');
 const { nightRun } = await import('../layerholm/lib/backup/backups.js');
 const { HA_COPY } = await import('../layerholm/lib/backup/ha-backup.js');
@@ -55,20 +54,6 @@ async function photos() {
   ok(db.prepare('SELECT finished_photo AS f FROM wishes').get().f.endsWith('.jpg'), 'Fotos: der Wunsch zeigt weiter auf das bisherige Foto');
 }
 
-/** The state before the move to the English names: no copy without its markers. */
-async function stateBefore() {
-  const dir = tempDir('lh-state-'), backups = path.join(dir, 'backups'), db = new DatabaseSync(path.join(dir, 'layerholm.db'));
-  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); INSERT INTO settings VALUES ('last_version', '\"0.9.0\"')");
-  /** Try to save the state. @returns {Promise<boolean>} */
-  const save = () => beforeUpdateTryEncrypted(db, backups, () => '2026-12-23', '1.0.0', { names: true });
-  breakWrites('ENOSPC', '.names');
-  const failed = await save(), left = files(backups);
-  heal();
-  ok(failed === false && !left.length, `Stand vor dem Umstieg: ohne Markierung bleibt keine Kopie liegen (${failed}, ${left.length} Dateien ${left.join()})`);
-  const again = await save();
-  ok(again === true && files(backups).some((f) => f.includes('names')), `Stand vor dem Umstieg: nach freiem Platz mit Markierung (${files(backups).join()})`);
-  db.close();
-}
 
 /** The database from the Home Assistant copy: a half copy must not become the database. */
 async function haCopy() {
@@ -210,30 +195,8 @@ async function move(call, data) {
   ok(second.status === 200 && files(target).some((f) => f.endsWith('Holder.stl')), `Umzug: zweiter Versuch gelingt (${second.status})`);
 }
 
-/** The move to the English names at startup fails: German message, database and folders as before, next start fine. */
-async function startSwitch() {
-  const data = tempDir('lh-switch-');
-  fs.copyFileSync(path.join(TESTS, 'fixtures', 'old-state', 'names-old.db'), path.join(data, 'layerholm.db'));
-  /** Names of all tables of the database. @returns {string} */
-  const tables = () => {
-    const db = new DatabaseSync(path.join(data, 'layerholm.db'));
-    try { return String(db.prepare("SELECT group_concat(name) AS n FROM sqlite_master WHERE type = 'table'").get()?.n); } finally { db.close(); }
-  };
-  const before = tables(), env = { NODE_OPTIONS: `--import=${PRELOAD}`, WRITE_FAULT_FILE: control };
-  breakWrites('SQL', 'PRAGMA user_version');
-  const s = await startServer({ data, env, keepData: true });
-  heal();
-  const log = s.log();
-  await s.stop();
-  ok(!s.isReady && /konnte beim Start nicht angepasst werden \(der Speicher ist voll/.test(log), `Start: Meldung auf Deutsch (${log.trim().split('\n').pop()?.slice(0, 200)})`);
-  ok(tables() === before, 'Start: die Datenbank ist wie vorher');
-  const next = await startServer({ data, env, keepData: true });
-  ok(next.isReady && tables() !== before, 'Start: nach freiem Platz läuft der Umstieg');
-  await next.stop();
-}
-
 try {
-  for (const part of [photos, stateBefore, haCopy, night]) await part();
+  for (const part of [photos, haCopy, night]) await part();
   const s = await startServer({ env: { NODE_OPTIONS: `--import=${PRELOAD}`, WRITE_FAULT_FILE: control } });
   try {
     const call = client(s.H);
@@ -246,7 +209,6 @@ try {
     await copyTarget(call);
     await uploads(call, s.data);
   } finally { await s.stop(); }
-  await startSwitch();
 } catch (err) {
   ok(false, `Abbruch: ${err.stack || err.message}`);
 } finally { heal(); }

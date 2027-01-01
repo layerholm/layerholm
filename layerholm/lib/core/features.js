@@ -36,8 +36,13 @@
  * @property {string} [warning] text of the confirmation prompt when switching on (features that control printers or sockets)
  * @property {'personal'|'friends'|'selling'} [usage] from which usage type it belongs to the preset
  * @property {true} [usageFree] freely selectable from this usage type (off below)
+ * @property {true} [onlySelling] the switch is only offered while `Ich verkaufe` is chosen
  * @property {string} [titleSlim] name as long as `Ich verkaufe` is not chosen
  * @property {string} [descriptionSlim] description as long as `Ich verkaufe` is not chosen
+ * @property {string} [parent] main switch this one is folded under (SUBPOINTS)
+ * @property {string} [short] name in the folded line of the main switch
+ * @property {true} [alone] works while the main switch is off, too
+ * @property {true} [outward] controls a printer or power, or sends or takes data: the folded line names it while it is on
  * @property {string[]} [needs] features that are switched on along with it (and when one of them is switched off, this one goes off too)
  * @property {[string, string]} [settingsJump] jump target to the settings of the feature: [group, field] (public/settings-jump.js)
  * @property {string[]} [pageJump] button or page of the feature elsewhere: [address, link text]
@@ -58,6 +63,11 @@ const WARNING_SELF_UPDATE = '⚠ Achtung: Ein Helfer mit allen Rechten auf dem R
 /** Warning when switching on features that switch sockets. */
 const WARNING_POWER = '⚠ Achtung: Die App schaltet dann Steckdosen von Druckern und Trocknern. Das ersetzt keinen Rauchmelder und keine Brandschutzvorkehrung ' +
   'und kann ausfallen. Nutzung auf eigene Verantwortung; die Autoren übernehmen keine Haftung.\n\nWirklich einschalten?';
+
+/** What switching on the sign-in for assistants means. */
+const WARNING_ASSISTANTS = 'Damit kann sich ein KI-Assistent bei deiner App anmelden, auch über das Internet, wenn deine App von dort erreichbar ist. ' +
+  'Wer als Admin zustimmt, gibt diesem Assistenten Lesezugriff auf Lager, Drucker, Warteschlange, Drucke (mit Kosten) und Einkaufszettel. Der Anbieter ' +
+  'des Assistenten erhält diese Daten. Verbundene Assistenten siehst und trennst du unter Einstellungen › Datensicherung & Export.\n\nEinschalten?';
 
 /** @type {FeatureDef[]} */
 export const FEATURES = [
@@ -109,6 +119,8 @@ export const FEATURES = [
     description: 'Du druckst auf Vorrat? Je Produkt siehst du, was gedruckt, lagernd, reserviert und verkauft oder weggegeben ist, mit Mindestbestand (Lager › Fertige Teile)' },
   { key: 'invoice_stock', group: 'stock', title: 'Bei Rechnung nach dem Bestand fragen', needs: ['product_stock'],
     description: 'Fertige Teile: Beim Stellen einer Rechnung fragt die App, ob Stücke aus dem Bestand gehen, beim Storno, ob sie zurück sollen' },
+  { key: 'market_sales', group: 'stock', title: 'Marktverkauf', needs: ['product_stock'], defaultOn: false, usage: 'selling', usageFree: true,
+    description: 'Fertige Teile: Kiste für den Markt packen, abends den Rest zählen und den Tag in einem Rutsch buchen. Nur bei „Ich verkaufe“, keine Kasse' },
   { key: 'labels', group: 'stock', title: 'Etiketten & Farbmuster', routes: ['labels'],
     description: 'Etikettenbögen (Etikettendrucker, A4) und Farbmuster-Plättchen (3MF)' },
   { key: 'humidity', group: 'stock', title: 'Luftfeuchte im Lager', routes: ['humidity'], defaultOn: false,
@@ -129,6 +141,11 @@ export const FEATURES = [
     description: 'Je Lagerort „nur neue“, „nur angebrochene“ Rollen, „nur Proben“ oder „nur neue Refills“ und bestimmte Materialien; ' +
       '„Ware einbuchen“ und „zurück ins Lager“ schlagen ' +
       'dann einen passenden Platz vor' },
+  { key: 'bins', group: 'stock', title: 'Fächer in einem Lagerort',
+    description: 'Gib einem Lagerort eine Zahl von Fächern. Jede Rolle liegt dann in einem Fach oder nur am Ort. Im Lager siehst du die Fächer und ' +
+      'ziehst Rollen an einen anderen Platz' },
+  { key: 'spool_moves', group: 'stock', title: 'Weg der Rolle',
+    description: 'Die Karte einer Rolle zeigt, wann sie wohin kam: von Hand, per Scan oder durch die Mehrfarb-Einheit. Ohne Namen von Personen' },
   { key: 'profile_gaps', group: 'stock', title: 'Auf fehlende Slicer-Profile hinweisen',
     description: 'Im Lager „kein Profil“ oder „Profil fehlt für Düse 0,2“, geprüft gegen die verbauten Hotends (auch High Flow); dazu ein Filter' },
   { key: 'profile_mapping', group: 'stock', title: 'Profile den Sorten zuordnen',
@@ -136,7 +153,8 @@ export const FEATURES = [
   { key: 'sort_compare', group: 'stock', title: 'Sorten vergleichen',
     description: 'Zwei Sorten nebeneinander: Preis je kg, Verbrauch, Fehldrucke, Druckwerte' },
   { key: 'tidy_hints', group: 'stock', title: 'Aufräum-Hinweise',
-    description: 'Doppelte Farb-Schreibweisen zusammenführen, alte Steckbriefe und leere Lagerorte löschen' },
+    description: 'Doppelte Farb-Schreibweisen zusammenführen, alte Steckbriefe und leere Lagerorte löschen. ' +
+      'Dazu der Hinweis „Farbe aus dem Namen geschätzt“ und die Rückfrage, wenn eine Rolle beim Wiegen schwerer ist als vorher' },
   { key: 'bulk_actions', group: 'stock', title: 'Sammelaktionen im Lager',
     description: '„Auswählen“ im Lager: mehrere Rollen anhaken und auf einmal umlagern, als getrocknet oder luftdicht markieren, auf den Einkaufszettel ' +
       'setzen oder als verbraucht buchen' },
@@ -180,11 +198,20 @@ export const FEATURES = [
     description: 'Kleine Übersicht unter dem Drucker: alle AMS und die externe Spule mit Farbe und Material. Ein Tipp auf ein Fach öffnet die Rolle' },
   { key: 'archive', group: 'printing', title: 'Druckarchiv', routes: ['archive'],
     description: 'Gedruckte Dateien aufheben und nachdrucken' },
+  { key: 'layer_preview', group: 'printing', title: 'Schichtvorschau',
+    description: 'Knopf „Schichten“ bei einer geslicten Datei (Warteschlange, Bibliothek, Druckarchiv): Schicht für Schicht von oben, ohne Slicer. ' +
+      'Die App liest nur. Mit echten Dateien aus den Slicern noch nicht erprobt' },
   { key: 'queue', group: 'printing', title: 'Warteschlange', routes: ['queue'],
     description: 'Geplante Drucke, welcher Drucker passt' },
   { key: 'queue_order', group: 'printing', title: 'Priorität und Reihenfolge in der Warteschlange', needs: ['queue'],
     description: 'Jeder Eintrag hat eine Priorität (normal, hoch, eilig). Mit ↑ und ↓ verschiebst du ihn. Die Liste sortiert erst nach Priorität, dann nach Reihenfolge. ' +
       'Aus: Die Liste zeigt die Einträge in der Reihenfolge, in der du sie angelegt hast' },
+  { key: 'batch_start', group: 'printing', title: 'Mehrere Drucker auf einmal starten', defaultOn: false, needs: ['queue'], warning: WARNING_PRINTER,
+    description: '⚠ Auf eigene Gefahr: „Mehrere starten“ in der Warteschlange schlägt je freiem Drucker einen Eintrag vor. Du hakst je Drucker „Bett ist frei“ an, ' +
+      'dann startet die App nacheinander. Braucht „Datei direkt senden“ oder „Datei an Bambu senden“. ' + UNTESTED_TEXT },
+  { key: 'operator_view', group: 'printing', title: 'Bediener-Ansicht am Drucker', defaultOn: false, needs: ['queue', 'tablet'],
+    description: 'Große Seite für die Person am Gerät: was läuft, was als Nächstes kommt, die Schritte zum Abhaken, Rolle per Scan prüfen. Erreichbar über den ' +
+      'QR-Aufkleber des Druckers und das Werkstatt-Tablet. ' + UNTESTED_TEXT },
   { key: 'printer_pick', group: 'printing', title: 'Warteschlange wählt den Drucker',
     description: 'Prüft zusätzlich die Düse (Datei gegen verbaute Düse) und empfiehlt je Eintrag den passenden Drucker: Filament geladen, Düse passt, frei' },
   { key: 'hotend_detect', group: 'printing', title: 'Hotends am Drucker erkennen (Bambu H2C)',
@@ -200,6 +227,9 @@ export const FEATURES = [
       'bestätigst den Start und hakst ab, dass das Druckbett frei ist. Die Meldung dazu schickt sie über Telegram, ntfy oder E-Mail' },
   { key: 'reprint_missing', group: 'printing', title: 'Fehlende Teile nachdrucken', defaultOn: false, needs: ['queue'], routes: ['reprints'],
     description: 'Ging ein Druck schief oder nur zum Teil gut, fragt die App, ob die Teile zurück in die Warteschlange sollen. Sie startet nichts von selbst' },
+  { key: 'print_refetch', group: 'printing', title: 'Druckdatei nachholen', defaultOn: false,
+    description: 'Am Druck ohne Gramm holt ein Knopf die Druckdatei noch einmal vom Drucker (Bambu, Klipper, OctoPrint) und schlägt die Gramm vor. Die App ' +
+      'liest nur am Drucker und bucht erst, wenn du zustimmst. ' + UNTESTED_TEXT },
   { key: 'printer_timeline', group: 'printing', title: 'Zeitleiste je Drucker', defaultOn: false, needs: ['queue', 'queue_schedule', 'printer_link'],
     description: 'Die Warteschlange zeigt je Drucker eine Zeile mit Balken: den laufenden Druck und danach die geplanten Einträge, mit Terminen und dem ' +
       'Zeitpunkt, ab dem der Drucker frei ist. Die Zeitleiste zeigt nur an und startet nichts. ' + UNTESTED_TEXT },
@@ -218,6 +248,10 @@ export const FEATURES = [
     description: 'Aufgaben je Drucker nach Stunden, kg, Drucken, Tagen' },
   { key: 'maintenance_hint', group: 'printing', title: 'Fällige Wartung am Drucker zeigen',
     description: 'Die Kachel des Druckers und das Fenster vor dem Start nennen Aufgaben, die fällig sind. Der Hinweis sperrt nichts' },
+  { key: 'desiccant', group: 'printing', title: 'Trockenmittel', defaultOn: false,
+    description: 'Je Trockenbox und Mehrfarb-Einheit: Sorte, Menge, zuletzt gewechselt, und eine Erinnerung unter „Wartet auf dich“' },
+  { key: 'abrasive_wear', group: 'printing', title: 'Höherer Verschleiß', defaultOn: false,
+    description: 'Carbon, Glasfaser, Leucht- und Metallfilament: Neue Drucke zählen beim Verschleiß im Preis und bei der Düsen-Wartung stärker' },
   { key: 'repairs', group: 'printing', title: 'Reparaturen', routes: ['repairs'],
     description: 'Drucker und Mehrfarb-Einheiten als defekt melden, Stand bis „wieder OK“, Ersatzteile nach „Unterwegs“, Kosten beim Drucker (ohne Garantie), Verlauf je Gerät' },
   { key: 'purchase_receipts', group: 'printing', title: 'Kaufbelege',
@@ -253,6 +287,9 @@ export const FEATURES = [
     description: 'Ist ein eingerichteter Bambu-Drucker länger nicht erreichbar, sucht die App im Heimnetz nach seiner Seriennummer. Sie stellt die Adresse ' +
       'nur um, wenn dort dasselbe Zertifikat antwortet, sonst fragt sie dich. In Docker und anderen Netzen kommt die Suche oft nicht durch. ' +
       UNTESTED_TEXT },
+  { key: 'skip_objects', group: 'printing', title: 'Misslungenes Teil abwählen', defaultOn: false, needs: ['printer_link'], warning: WARNING_PRINTER,
+    description: 'Liegen mehrere Teile auf der Platte und eines löst sich, lässt du den Rest weiterdrucken (Bambu Lab und Klipper). Die App bietet es nur ' +
+      'an, wenn Drucker und Druckdatei die Teile sicher nennen. ' + UNTESTED_TEXT },
   { key: 'printer_memo', group: 'printing', title: 'Notizzettel je Drucker',
     description: 'Ein kurzer Zettel mit Datum und Name („linke Düse tauschen“) auf der Kachel, der Druckerseite und vor dem Start. Abhaken mit einem Tipp. ' +
       'Gäste sehen ihn nicht' },
@@ -261,6 +298,11 @@ export const FEATURES = [
   { key: 'print_hints', group: 'printing', title: 'Hinweise im Druck bei Fortschritt',
     description: 'Je geplanten Druck Hinweise festlegen („bei 40 %: Magnete einlegen“). Die App meldet sie über Telegram, ntfy oder E-Mail, ' +
       'wenn der Druck so weit ist. Sie steuert den Drucker nicht' },
+  { key: 'piece_texts', group: 'printing', title: 'Wunschtexte und Nummern je Stück', defaultOn: false, needs: ['queue'],
+    description: 'Je geplantem Druck ein kurzer Text pro Stück (Gravur „Anna“) oder fortlaufende Nummern (VS-001). Sichtbar in Projekt, Warteschlange, ' +
+      'Bediener-Ansicht und Auftragszettel, abhakbar je Stück. Für Konten ohne Kundendaten unsichtbar' },
+  { key: 'fume_hint', group: 'printing', title: 'Ans Lüften erinnern',
+    description: 'Bei ABS, ASA, HIPS, PC und PA zeigt die App beim Start und in der Bediener-Ansicht „Raum lüften oder Filter einschalten“' },
   { key: 'print_rating', group: 'printing', title: 'Drucke mit Sternen bewerten',
     description: 'Je Druck 1 bis 5 Sterne vergeben und die Liste der Drucke nach Sternen und Material filtern („gute Drucke mit PETG Weiß“)' },
   { key: 'model_history', group: 'printing', title: 'Verlauf je Modell',
@@ -294,7 +336,7 @@ export const FEATURES = [
     description: 'Eigene Kamera neben dem Drucker (z. B. Raspberry Pi oder IP-Kamera): Einzelbild-Adresse unter Einstellungen › Drucker & Mehrfarb-Einheiten eintragen; ' +
       'ersetzt das Kamerabild des Druckers' },
   { key: 'part_label', group: 'printing', title: 'Etikett fürs fertige Teil',
-    description: 'Im Druck „Etikett fürs Teil“: QR-Aufkleber (62 × 29 mm) mit Name, Material, Farbe, Datum, Druckwerten. Scannen öffnet den Druck' },
+    description: 'Im Druck „Etikett fürs Teil“: QR-Aufkleber mit Name, Material, Farbe, Datum, Druckwerten. Scannen öffnet den Druck' },
   { key: 'multi_slot', group: 'printing', title: 'Mehrere Fächer bei Klipper & Creality', defaultOn: false,
     description: 'MMU (Happy Hare), Toolchanger und Creality CFS erscheinen wie eine Mehrfarb-Einheit: Rollen den Fächern zuordnen, Verbrauch je Fach. ' +
       `Am Creality K2 teilweise geprüft. MMU und Toolchanger: ${UNTESTED_TEXT}` },
@@ -311,6 +353,9 @@ export const FEATURES = [
     description: 'Was gekauft werden soll, Preisvergleich, Angebote (Preisprüfung selbst: Einstellungen › Einkauf & Bestellwesen)' },
   { key: 'wishlist', group: 'purchasing', title: 'Wunschzettel',
     description: 'Eigener Reiter „Wunsch“ im Einkauf: Sorten und Farben, die du irgendwann haben möchtest, getrennt vom Einkaufszettel' },
+  { key: 'purchase_vat', group: 'purchasing', title: 'Einkaufspreise mit oder ohne MwSt.', defaultOn: false,
+    description: 'Beim Eintragen eines Einkaufspreises wählst du mit oder ohne MwSt. und den Satz. Sinnvoll, wenn du Vorsteuer abziehst. ' +
+      'Bist du Kleinunternehmer oder druckst privat, lass es aus.' },
   { key: 'goods_receipt', group: 'purchasing', title: 'Ware einbuchen', routes: ['goods-receipt'],
     description: 'Bestellungen buchen' },
   { key: 'order_mail', group: 'purchasing', title: 'Bestellmails & KI', routes: ['order-mail', 'mailjob'],
@@ -356,19 +401,28 @@ export const FEATURES = [
   { key: 'board_selection', group: 'projects', title: 'Tafel nur für ausgewählte Projekte', needs: ['board'],
     description: 'Im Projekt entscheidest du mit dem Haken „Auf der Tafel zeigen“, was auf die Tafel kommt. Projekte aus Druckwünschen sind automatisch dabei, ' +
       'selbst angelegte nicht (bei „Ich verkaufe“ schon). Aus: alle Projekte stehen auf der Tafel' },
-  { key: 'wish_dates', group: 'projects', title: 'Termine am Druckwunsch', needs: ['wishes', 'delivery_date'], usage: 'friends',
+  { key: 'wish_dates', group: 'comfort', title: 'Termine am Druckwunsch', needs: ['wishes', 'delivery_date'], usage: 'friends',
     description: '„Fertig bis“ direkt am Wunsch setzen (steht im Projekt und im Kalender, im Gast-Zugang sieht der Gast den Tag nicht) und der Wunschtermin ' +
       'des Gasts: bis wann er es gern hätte. Beim Annehmen prüft die App, ob bis dahin Platz ist' },
-  { key: 'wish_progress', group: 'projects', title: 'Wunsch „In Bearbeitung“', needs: ['wishes'], usage: 'friends',
+  { key: 'wish_progress', group: 'comfort', title: 'Wunsch „In Bearbeitung“', needs: ['wishes'], usage: 'friends',
     description: 'Sobald dem angenommenen Wunsch ein Druck zugeordnet ist, steht am Wunsch „In Bearbeitung“, bei mehreren Teilen „5 von 12 fertig“. Der Gast sieht das nicht' },
   { key: 'calendar', group: 'projects', title: 'Kalender', routes: ['calendar'], usage: 'personal', needs: ['board'],
     description: 'Liefertermine als Tag/Woche/Monat; Hinweis, wenn an einem Tag zu viel ansteht (braucht die Tafel)' },
   { key: 'guest_link', group: 'projects', title: 'Stand-Link für Kunden', titleSlim: 'Stand-Link', defaultOn: false, usage: 'friends',
     description: 'Ein Link je Projekt, über den ein Kunde ohne Anmeldung den Stand sieht (nur Name, Stand, Termin, Fortschritt). '
       + 'Solange das Projekt abgeschlossen ist, öffnet der Link nicht mehr' },
+  { key: 'offer_accept', group: 'projects', title: 'Angebot per Link annehmen', defaultOn: false, usage: 'selling', usageFree: true,
+    onlySelling: true, needs: ['guest_link', 'invoicing'],
+    description: 'Du gibst im Projekt ein Angebot frei. Der Kunde sieht über den Stand-Link Positionen, Summe und Gültigkeit und nimmt an oder lehnt ab. ' +
+      'Die App speichert Zeit, Fassung, Betrag und Namen, keine IP-Adresse. Es startet kein Druck, keine Rechnung und keine Buchung. ' +
+      'Verkaufst du an Privatleute, kümmere dich selbst um Pflichtangaben und Widerrufsbelehrung' },
   // ---- Customers, invoices & bookkeeping ----
   { key: 'customers', group: 'accounting', title: 'Kunden', routes: ['customers'], defaultOn: false, usage: 'selling',
     description: 'Kunden, Verein, Familie mit Anschrift: Projekten zuordnen, Umsatz je Kunde (Mehr › Geld › Kunden)' },
+  { key: 'shop_orders', group: 'projects', title: 'Shop-Bestellungen einlesen', routes: ['shop-orders'], defaultOn: false, usage: 'selling', usageFree: true,
+    needs: ['projects'], onlySelling: true,
+    description: 'Bestellungen aus Etsy, Shopify, eBay oder einer eigenen CSV-Datei als Projekte anlegen, erst nach deinem Klick. Beta, mit nachgebauten Dateien ' +
+      'geprüft, nicht mit einem echten Shop' },
   { key: 'quotation', group: 'accounting', title: 'Kalkulation / Angebot', titleSlim: 'Kalkulation', routes: ['calculation'], usage: 'personal',
     description: 'Im Projekt: Stückpreis aus Druckkosten, eigener Arbeit, Extras, Marge und MwSt., auch vorab aus den geplanten Dateien, Angebotstext zum ' +
       'Kopieren (Mehr › Preis ausrechnen › Für ein Projekt führt hin)',
@@ -383,6 +437,9 @@ export const FEATURES = [
   { key: 'sales_channels', group: 'accounting', title: 'Verkaufskanäle und Verpackung', defaultOn: false, needs: ['quotation'],
     description: 'Lege Verkaufskanäle mit Gebühren an (Prozent und fester Betrag). In der Kalkulation wählst du Kanal und Verpackung. Die App rechnet die Gebühren in den Preis ' +
       'und zeigt, was dir bleibt. Angebot und Rechnung führen Verpackung und Gebühren als eigene Zeilen auf' },
+  { key: 'work_steps', group: 'accounting', title: 'Arbeitsschritte mit Zeit', defaultOn: false, needs: ['quotation'],
+    description: 'In der Kalkulation mehrere Schritte erfassen (Name, Minuten, Anzahl), zum Beispiel „Lackieren 20 Min mal 4“. Ihre Summe ist die eigene Arbeit. ' +
+      'Auf Angebot, Rechnung und Stand-Link stehen sie nur, wenn du es je Projekt ankreuzt' },
   { key: 'dunning', group: 'accounting', title: 'Mahnwesen', routes: ['dunnings'], usage: 'selling',
     description: 'Überfällige Rechnungen: Zahlungserinnerung, 1. und 2. Mahnung als PDF oder E-Mail, mit Mahngebühr und neuer Frist (Rechnungen › Mahnungen). '
       + BILLING_BETA_TEXT },
@@ -422,6 +479,9 @@ export const FEATURES = [
       'Rechnungen mit XRechnung im Anhang. Einrichten unter Einstellungen › Meldungen & Verbindungen › Benachrichtigungen & E-Mail' },
   { key: 'tg_group', group: 'integrations', title: 'Telegram-Gruppe', defaultOn: false,
     description: 'Bot zusätzlich in einer Gruppe (Familie, Werkstatt): Befehle dort erlaubt, ausgewählte Meldungen auch in die Gruppe' },
+  { key: 'tg_booking', group: 'integrations', title: 'Verbrauch per Telegram buchen', defaultOn: false,
+    description: 'Schreib dem Bot „40 g vom schwarzen PLA“. Er zeigt Rolle und Rest und bucht erst nach dem Knopf „Buchen“, mit „Rückgängig“. ' +
+      'Nur in deinem eigenen Chat, nicht in der Gruppe' },
   { key: 'tg_file', group: 'integrations', title: 'Druckdatei per Telegram',
     description: 'Geslicte Datei (.3mf/.gcode/.bgcode, bis 20 MB) an den Bot schicken → liegt in der Warteschlange' },
   { key: 'monthly_report', group: 'integrations', title: 'Monatsbericht',
@@ -481,6 +541,10 @@ export const FEATURES = [
   { key: 'mcp', group: 'integrations', title: 'KI-Assistent-Schnittstelle (MCP)', defaultOn: false,
     description: 'Ein KI-Assistent (z. B. Claude) fragt Lager, Drucker, Warteschlange und Drucke ab, über /mcp mit einem API-Schlüssel (braucht ' +
       '„API-Schlüssel und Webhooks“). Nur lesen; Einkaufszettel nur mit Schreib-Schlüssel' },
+  { key: 'mcp_oauth', group: 'integrations', title: 'Assistenten mit Anmeldung verbinden', defaultOn: false, needs: ['mcp', 'api_keys'],
+    routes: ['connect-assistant'], warning: WARNING_ASSISTANTS,
+    description: 'Du trägst im Assistenten (Browser oder Handy) die Adresse deiner App ein, tippst dort auf „Verbinden“ und erlaubst es hier als Admin, ohne Schlüssel. ' +
+      'Nur über https://, von außen nur mit eingeschaltetem „Zugriff von außen“. Mit einem echten Assistenten noch nicht erprobt' },
   // ---- Comfort & security ----
   { key: 'scaling_tool', group: 'printing', title: 'Maßstab-Rechner', routes: ['scaling'],
     description: 'Rechnet aus Ist-Maß und Soll-Maß oder einem Maßstab 1:x die Prozent für den Slicer, auch je Achse (Mehr › Maßstab). Rechnet nur auf dem Gerät' },
@@ -502,6 +566,9 @@ export const FEATURES = [
   { key: 'bottom_bar', group: 'comfort', title: 'Eigene Leiste unten',
     description: 'Jeder Benutzer wählt unter Einstellungen › Darstellung bis zu 5 Bereiche und ihre Reihenfolge für die Leiste unten (Tablet: links, PC: oben ' +
       'im Menü), gilt auf allen Geräten des Kontos. Aus: alle haben die Standard-Leiste' },
+  { key: 'quick_search', group: 'comfort', title: 'Schnellsuche und Tastenkürzel',
+    description: 'Strg+K (Mac: Cmd+K) oder „/“ öffnet die Suche als Fenster: Seiten, Rollen, Projekte, Drucker und Einstellungen. „?“ zeigt alle Tastenkürzel. ' +
+      'In Eingabefeldern und beim Scannen passiert nichts' },
   { key: 'backup_test', group: 'comfort', title: 'Sicherung prüfen',
     description: 'Einmal pro Woche die neueste Sicherung in eine Kopie einspielen und prüfen. Ist sie kaputt, gibt es eine Meldung und sofort eine neue ' +
       'Sicherung' },
@@ -528,6 +595,12 @@ export const FEATURES = [
     description: 'Zusätzliche Drucker-Schnittstelle: liest Stand, Fortschritt, Restzeit, beide Düsen, Bett und Dateiname vom Raise3D Pro2 / Pro2 Plus über dessen ' +
       'lokale „Remote Access API“ (Port 10800; am Drucker unter Machine › Developer einschalten). Nur lesen: keine Steuerung, kein Senden von Dateien. ' +
       UNTESTED_TEXT },
+  { key: 'elegoo', group: 'expert', title: 'Elegoo Centauri Carbon (nur lesen, Beta)', defaultOn: false,
+    description: 'Beta, an keinem echten Gerät geprüft. Zusätzliche Drucker-Schnittstelle: liest Stand, Fortschritt, Restzeit, Temperaturen und Dateiname ' +
+      'im Heimnetz (Port 3030). Nur lesen: keine Steuerung, kein Senden von Dateien.' },
+  { key: 'flashforge', group: 'expert', title: 'Flashforge Adventurer 5M / AD5X (nur lesen, Beta)', defaultOn: false,
+    description: 'Beta, an keinem echten Gerät geprüft. Zusätzliche Drucker-Schnittstelle: liest Stand, Fortschritt, Restzeit, Temperaturen, Dateiname ' +
+      'und beim AD5X die eingelegten Farben (Port 8898; am Drucker „Nur LAN“ einschalten). Nur lesen: keine Steuerung, kein Senden von Dateien.' },
   { key: 'diagnostics', group: 'expert', title: 'Diagnose-Aufzeichnung für Drucker',
     description: 'Nur für Admins: Knopf „Diagnose aufzeichnen“ je Drucker unter Einstellungen › Drucker & ' +
       'Mehrfarb-Einheiten. Zeichnet 1, 2 oder 5 Minuten auf, was der Drucker der App ' +
@@ -544,19 +617,24 @@ export const FEATURES = [
  * @type {Record<string, string[]>}
  */
 const SETTINGS_PLACES = {
+  bins: ['stock', 'loc-list'], desiccant: ['stock', 'loc-list'], abrasive_wear: ['costs', 'set-form'],
   nfc: ['stock'], scale: ['scale'], label_printer: ['stock', 'lp-settings'], custom_fields: ['stock', 'xf-set'], label_photo: ['ki'],
   library: ['libset'], heat_warning: ['power', 'heat-form'], power_meter: ['power', 'pw-outlets'], power_button: ['power', 'pw-outlets'],
   dryer: ['power', 'pw-outlets'], emergency_stop: ['power', 'pw-outlets'], smoke_alarm: ['power', 'smoke-form'], pv: ['pv'],
-  printer_sensors: ['printer'], status_light: ['printer', 'slight-form'], data_cleanup: ['storage'], shopping: ['purchase', 'buy-form'],
+  printer_sensors: ['printer'], status_light: ['printer', 'slight-form'], data_cleanup: ['storage'], shopping: ['purchase', 'buy-form'], purchase_vat: ['purchase', 'buy-form'],
   invoicing: ['invoice', 'biz-form'], receipt_archive: ['backup', 'receipt-archive-settings'], notify: ['notify', 'nf-form'],
-  email: ['notify', 'mail-form'], tg_group: ['notify', 'tg-group-box'], homeassistant: ['homeassistant'], spoolman: ['spoolman'],
+  email: ['notify', 'mail-form'], tg_group: ['notify', 'tg-group-box'], tg_booking: ['notify', 'tg-book-box'], homeassistant: ['homeassistant'], spoolman: ['spoolman'],
   prometheus: ['backup', 'metrics-settings'], api_keys: ['backup', 'api-settings'], mcp: ['backup', 'api-settings'],
-  printer_link: ['printer', 'prn-add'], creality: ['printer', 'prn-add'], raise3d: ['printer', 'prn-add'], multi_slot: ['printer'], diagnostics: ['printer'],
+  mcp_oauth: ['backup', 'api-settings'],
+  printer_link: ['printer', 'prn-add'], creality: ['printer', 'prn-add'], raise3d: ['printer', 'prn-add'],
+  elegoo: ['printer', 'prn-add'], flashforge: ['printer', 'prn-add'], multi_slot: ['printer'], diagnostics: ['printer'],
   custom_clip: ['stock'], import: ['backup', 'import-settings'], export: ['backup'], backup_test: ['backup', 'backup-check'], bottom_bar: ['display', 'tab-bar'],
   home_page: ['account', 'acc-start'], monthly_report: ['notify', 'nf-form'], sales_channels: ['invoice', 'chnl-form'],
 };
 /** Button or page per switch that stands elsewhere: [address, link text]. @type {Record<string, string[]>} */
 const PAGE_PLACES = {
+  print_refetch: ['#printer?t=history&f=nograms', 'Zum Verlauf'],
+  shop_orders: ['#shop-orders', 'Zum Einlesen'],
   power_button: ['#printer', 'Zum Knopf'], emergency_stop: ['#printer', 'Zum Knopf'], update_check: ['#status?t=updates', 'Zum Knopf'],
   self_update: ['#status?t=updates', 'Zum Knopf'], nfc: ['#nfc', 'Zur Seite'], library: ['#library', 'Zur Seite'], tablet: ['#tablet', 'Zur Seite'],
   wall_display: ['#wall', 'Zur Seite'], guest_gateway: ['#guests', 'Zur Seite'], wishes: ['#wishes', 'Zur Seite'],
@@ -564,11 +642,62 @@ const PAGE_PLACES = {
   guest_gateway_photos: ['#guests', 'Zur Seite'], guest_gateway_pickup: ['#guests', 'Zur Seite'], guest_gateway_catalog: ['#guests', 'Zur Seite'],
   printer_lock: ['#printer', 'Zum Knopf'], printer_memo: ['#printer', 'Zum Knopf'], live_control: ['#printer', 'Zum Knopf'],
   bulk_actions: ['#stock', 'Zum Knopf'], direct_send: ['#queue', 'Zum Knopf'], bambu_send: ['#queue', 'Zum Knopf'], ams_slot_edit: ['#ams', 'Zum Knopf'],
-  migration_helper: ['#switchover', 'Zur Seite'],
+  migration_helper: ['#switchover', 'Zur Seite'], batch_start: ['#queue', 'Zum Knopf'], operator_view: ['#tablet', 'Zur Seite'],
 };
 for (const feature of FEATURES) {
   if (SETTINGS_PLACES[feature.key]) feature.settingsJump = [SETTINGS_PLACES[feature.key][0], SETTINGS_PLACES[feature.key][1] || ''];
   if (PAGE_PLACES[feature.key]) feature.pageJump = PAGE_PLACES[feature.key];
+}
+
+/**
+ * The one assignment of subpoints: main switch → { subpoint: name in the folded line }. One level, same group. A subpoint means nothing
+ * without its main switch or refines it; this only changes the list, never a key, a default or what a switch does.
+ * @type {Record<string, Record<string, string>>}
+ */
+const SUBPOINTS = {
+  material_guide: { material_traits: 'Merkmale als Filter', sort_compare: 'Sorten vergleichen' },
+  profile_mapping: { profile_gaps: 'Fehlende Profile' },
+  sealed: { airtight: 'Luftdicht verpackt' },
+  storage_rules: { bins: 'Fächer', spool_moves: 'Weg der Rolle' },
+  product_stock: { invoice_stock: 'Frage bei Rechnung', market_sales: 'Marktverkauf' },
+  ams: { ams_auto: 'Automatisch erkennen', ams_manual: 'Wechsel von Hand', ams_import: 'Belegung übernehmen' },
+  printing: { ams_overview: 'Eingelegte Rollen', history_photo: 'Foto im Verlauf', print_rating: 'Sterne', print_refetch: 'Datei nachholen',
+    hide_hms: 'Meldungen ausblenden', fume_hint: 'Lüften-Hinweis' },
+  queue: { queue_order: 'Reihenfolge', queue_schedule: 'Zeitplan', printer_pick: 'Druckerwahl', next_print: 'Nächster Druck',
+    reprint_missing: 'Teile nachdrucken', printer_timeline: 'Zeitleiste', batch_start: 'Mehrere starten', print_hints: 'Hinweise im Druck',
+    spool_swap: 'Rollentausch', piece_texts: 'Wunschtexte' },
+  maintenance: { maintenance_hint: 'Fällige Wartung', maintenance_links: 'Anleitungen', spare_parts: 'Ersatzteile', desiccant: 'Trockenmittel',
+    abrasive_wear: 'Abrasives Filament' },
+  library: { license_hint: 'Lizenz-Hinweis' },
+  power_meter: { power_button: 'Drucker aus und ein' },
+  printer_link: { printer_relocate: 'Neue IP finden', skip_objects: 'Teil abwählen' },
+  multi_slot: { cfs_debit: 'Creality-Verbrauch' },
+  shopping: { wishlist: 'Wunschzettel', purchase_vat: 'Einkauf mit MwSt.' },
+  mcp: { mcp_oauth: 'Anmeldung für Assistenten' },
+  order_mail: { mail_share: 'Mail teilen' },
+  projects: { progress: 'Fortschritt', parts_list: 'Stückliste', job_slip: 'Auftragszettel' },
+  board: { board_selection: 'Ausgewählte Projekte' },
+  quotation: { sales_channels: 'Verkaufskanäle', work_steps: 'Arbeitsschritte' },
+  guest_link: { offer_accept: 'Angebot annehmen' },
+  invoicing: { quote_photos: 'Produktfotos' },
+  printer_compare: { failure_stats: 'Fehldrucke je Sorte' },
+  notify: { tg_group: 'Telegram-Gruppe', tg_booking: 'Buchen per Telegram', tg_file: 'Datei per Telegram' },
+  update_check: { self_update: 'Updates auf Klick' },
+  guest_gateway: { guest_gateway_files: 'Modelle', guest_gateway_reset: 'Anmeldung zurücksetzen', guest_gateway_wish_for: 'Wunsch für Gast',
+    guest_gateway_photos: 'Fotos', guest_gateway_pickup: 'Abholung', guest_gateway_catalog: 'Katalog-Editor' },
+  wishes: { wish_dates: 'Termine', wish_progress: '„In Bearbeitung“', wish_multicolor: 'Mehrere Farben' },
+};
+/** Subpoints that do something while their main switch is off (nothing on the server or elsewhere asks for the main switch). */
+const ALONE = new Set(['bins', 'spool_moves', 'desiccant', 'abrasive_wear', 'ams_auto', 'ams_manual', 'ams_import', 'material_traits', 'sort_compare', 'profile_gaps', 'airtight',
+  'purchase_vat']);
+/** Subpoints besides those with a warning that send or take data: the folded line names them while they are on. */
+const OUTWARD = new Set(['offer_accept', 'next_print', 'tg_group', 'tg_booking', 'guest_gateway_files', 'guest_gateway_reset',
+  'guest_gateway_wish_for', 'guest_gateway_photos', 'guest_gateway_pickup', 'guest_gateway_catalog']);
+for (const [parent, children] of Object.entries(SUBPOINTS)) {
+  for (const [key, short] of Object.entries(children)) {
+    const feature = /** @type {FeatureDef} */ (FEATURES.find((f) => f.key === key));
+    Object.assign(feature, { parent, short }, ALONE.has(key) && { alone: true }, (feature.warning || OUTWARD.has(key)) && { outward: true });
+  }
 }
 
 /** Default value per key (true = on as long as nobody has chosen) */
@@ -586,6 +715,14 @@ export function isOn(settings, key) {
   if (features && key in features) return !!features[key];
   return STANDARD.get(key) ?? true;
 }
+
+/**
+ * Has someone switched this feature on or off themselves (as against the preset)?
+ * @param {Record<string, any>|null|undefined} settings all settings
+ * @param {string} key key from FEATURES
+ * @returns {boolean}
+ */
+export const isChosen = (settings, key) => Object.hasOwn(settings?.ui?.features || {}, key);
 
 /**
  * The setting `ui` with one feature switched on, everything else as it was.

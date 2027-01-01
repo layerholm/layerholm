@@ -21,7 +21,9 @@ try {
   const lib = new URL('../layerholm/lib/', import.meta.url);
   const tables = ['http/routes-table.js', 'core/extra-modules.js'].map((f) => fs.readFileSync(new URL(f, lib), 'utf8')).join('\n');
   // areas that are only read never reach the log
-  const routed = [...tables.matchAll(/^ {4}'?([a-z][a-z_-]+)'?: (.*)$/gm)].filter((m) => /^(async )?\(/.test(m[2]) && !m[2].includes("method === 'GET'")).map((m) => m[1]);
+  // `(items)` is a helper of the bot, not a route
+  const routed = [...tables.matchAll(/^ {4}'?([a-z][a-z_-]+)'?: (.*)$/gm)]
+    .filter((m) => /^(async )?\(/.test(m[2]) && !m[2].includes("method === 'GET'") && !m[2].startsWith('(items)')).map((m) => m[1]);
   // source guard: precondition only, the areas were found
   ok(routed.length > 20, `Bereiche aus den Routentabellen (${routed.length})`);
   const firsts = [...FEATURES.flatMap((f) => f.routes || []), ...Object.keys(TABLES), ...routed, 'pickup', 'waste', 'slips'];

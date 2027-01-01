@@ -1,5 +1,5 @@
 // Issuing documents (lib/billing/invoice.js): invoice for a project, cancellation invoice, credit note and offer (preview only).
-// Every document gets a number from the same number range and is frozen on creation (invoices.data).
+// Every document gets a number from the same number range (documents of sample projects from their own) and is frozen on creation (invoices.data).
 import { round2, parseAmount, isPlausibleDate, dateProblem, formatEuro } from '../util/util.js';
 import { documentLines } from './offer-extras.js';
 import { agreedPrice, offerBasis } from './agreed-price.js';
@@ -8,6 +8,7 @@ import { SMALL_AMOUNT, isTaxFree, parseJsonOr, taxModeFor, addDays, vatRateOk, m
 import { trackProject, markIfTest, fitsMode, testActive } from './test-data.js';
 import { projectBook } from './project-money.js';
 import { setProjectPaid } from './invoice-payments.js';
+import { isSample, nextSampleNo } from '../db/sample-marks.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Tax may deviate by one cent from net × rate (BR-S-09) – with some leeway for floating point
@@ -16,6 +17,7 @@ const OFFER_VALID_DAYS = 30;
 const MAX_NOTE_CHARS = 300;
 const MAX_REASON_CHARS = 200;
 const MAX_BUYER_REF_CHARS = 60;
+const PREVIEW_NO = 'Vorschau'; // stands where the number would: a preview takes none
 
 /**
  * Number of the valid (not cancelled) invoice of a project according to the invoice ledger – in addition to the note on the project,
@@ -92,6 +94,79 @@ function bookEarlierPayment(db, project, id, data) {
   if (data.paid_on && !Number(project.paid)) setProjectPaid(db, { project_id: project.id, no: data.no }, true);
 }
 
+/** Number of a new document; samples have their own range. @param {any} db @param {unknown} sample @param {() => string} next @param {string} date @returns {string} */
+const numberFor = (db, sample, next, date) => (sample ? nextSampleNo(db, date.split('-')[0]) : next());
+/**
+ * A document as it would be, marked as preview. Without the logo store: nothing is written.
+ * @param {(no: string, from: Record<string, any>) => Record<string, any>} build
+ * @param {Record<string, any>} s seller
+ * @returns {Record<string, any>}
+ */
+function preview(build, s) {
+  const data = build(PREVIEW_NO, { ...s, logo: '' });
+  return { ...data, from: { ...data.from, logo: s.logo }, preview: true };
+}
+/**
+ * Save the invoice and note it on the project.
+ * @param {import('../core/types.js').Db} db
+ * @param {any} project
+ * @param {any} b Buyer
+ * @param {any} data Document data
+ * @returns {number} id
+ */
+function saveInvoice(db, project, b, data) {
+  const id = Number(db.prepare('INSERT INTO invoices (no, type, project_id, customer_id, date, total, data, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(data.no, 'invoice', project.id, b.customer_id, data.date, data.total, JSON.stringify(data), data.due_date).lastInsertRowid);
+  db.prepare('UPDATE projects SET invoice_no = ?, invoice_date = ? WHERE id = ?').run(data.no, data.date, project.id);
+  // Money received before the invoice (cash on pickup, or left on a cancelled invoice) becomes a payment, so the ledger and status are correct
+  bookEarlierPayment(db, project, id, data);
+  return id;
+}
+/**
+ * Save a correction document (cancellation, credit note) referring to the invoice.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} type
+ * @param {any} inv Invoice
+ * @param {any} data
+ * @returns {number} id
+ */
+function insertCorrection(db, type, inv, data) {
+  return markIfTest(db, data.no, Number(db.prepare('INSERT INTO invoices (no, type, project_id, customer_id, date, total, ref_id, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(data.no, type, inv.project_id, inv.customer_id, data.date, data.total, inv.id, JSON.stringify(data)).lastInsertRowid));
+}
+/**
+ * Amounts of the cancellation: rest = original minus credit notes – subtract net and tax likewise (do not split anew),
+ * so that cancellation + credit notes together cancel the original invoice exactly, down to the cent.
+ * @param {{ db: import('../core/types.js').Db, split: Function }} deps
+ * @param {number} invoiceId
+ * @param {any} orig Data of the invoice
+ * @param {number} rest open gross amount
+ * @returns {{ net: number, tax: number, total: number }}
+ */
+function cancelAmounts({ db, split }, invoiceId, orig, rest) {
+  const credits = db.prepare("SELECT data FROM invoices WHERE ref_id = ? AND type = 'credit_note'").all(invoiceId).map((r) => parseJsonOr(r.data || '{}', {}));
+  /** Sum of a field over the credit notes. @param {string} field @returns {number} */
+  const creditedPart = (field) => credits.reduce((sum, c) => sum + (Number(c[field]) || 0), 0);
+  const amounts = { net: round2(orig.net - creditedPart('net')), tax: round2(orig.tax - creditedPart('tax')), total: rest };
+  // After several credit notes, rounding can add up: tax must match net (± 1 cent, BR-S-09) –
+  // otherwise split the rest anew (gross stays exact, net/tax then deviate at most 1–2 cents from the sum); likewise tax on net 0 (F9c-12)
+  if (orig.vat && ((amounts.net === 0 && amounts.tax !== 0) || Math.abs(amounts.tax - round2(amounts.net * orig.vat / 100)) > TAX_MATCH_TOLERANCE)) return split(rest, orig.vat);
+  return amounts;
+}
+/**
+ * Check amount and reason of a credit note.
+ * @param {import('../core/types.js').HttpErrorClass} HttpError
+ * @param {any} body { amount, reason }
+ * @returns {{ amount: number, reason: string }}
+ */
+function creditNoteInput(HttpError, body) {
+  const amount = round2(parseAmount(body.amount));
+  const reason = cutText(String(body.reason || '').trim(), MAX_REASON_CHARS);
+  if (!(amount > 0)) throw new HttpError(400, 'Betrag der Gutschrift (brutto) angeben');
+  if (!reason) throw new HttpError(400, 'Grund der Gutschrift angeben (z. B. Preisnachlass wegen Mängeln)');
+  return { amount, reason };
+}
+
 /**
  * Issue documents.
  * @param {object} ctx
@@ -99,8 +174,8 @@ function bookEarlierPayment(db, project, id, data) {
  * @param {import('../core/types.js').HttpErrorClass} ctx.HttpError
  * @param {import('../core/types.js').TodayFn} ctx.today
  * @param {(fn: Function) => any} ctx.transaction all or nothing (invoice + project, cancellation + mark)
- * @param {Record<string, any>} ctx.blocks lib/billing/invoice-blocks.js plus HttpError, getSettings, functionAn for offer-extras.js
- * @returns {Record<string, any>} issue, cancel, creditNote, offer, suggestedTaxMode
+ * @param {Record<string, any>} ctx.blocks lib/billing/invoice-blocks.js plus HttpError, getSettings, featOn for offer-extras.js
+ * @returns {Record<string, any>} issue, cancel, creditNote, offer, suggestedTaxMode, previewInvoice, previewCreditNote
  */
 export function createReceiptCreation({ db, HttpError, today, transaction, blocks }) {
   const { seller, buyer, split, nextNo, missing, projectOf, vatOf, docBase, singleLine, getInv, dataOf, credited } = blocks;
@@ -132,12 +207,12 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
   }
   /**
    * Project for which an invoice may be issued. If the 'issue invoice' window brings its own tax rate
-   * (vat), it is saved on the order – it then overrides customer and setting, also when the offer is
+   * (vat), issuing saves it on the order – it then overrides customer and setting, also when the offer is
    * reprinted. As a small business there is no rate (stays unchanged).
    * @param {number} pid
    * @param {any} body Request (vat optional)
    * @param {any} s Seller
-   * @returns {any} Project, with a new quote_vat if applicable
+   * @returns {any} Project; with a new rate it carries quote_vat and new_vat (not stored here)
    * @throws {HttpError} 400 on an invalid rate
    */
   function invoiceableProject(pid, body, s) {
@@ -147,16 +222,15 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     if (s.small || body.vat === undefined || body.vat === null || body.vat === '') return project;
     const rate = parseAmount(body.vat);
     if (!Number.isFinite(rate) || !mwstInputOk(rate)) throw new HttpError(400, `${MWST_ERROR} (eingetragen: ${body.vat})`);
-    db.prepare('UPDATE projects SET quote_vat = ? WHERE id = ?').run(rate, project.id);
-    return { ...project, quote_vat: rate };
+    return { ...project, quote_vat: rate, new_vat: rate };
   }
   /**
-   * Issue an invoice for a project (without a transaction).
+   * Everything a new invoice says, checked and worked out without storing anything: issuing and preview share it.
    * @param {number} pid
-   * @param {any} [body] { service_date, buyer_ref?, note?, tax_mode?, vat?, price_seen? }
-   * @returns {Record<string, any>} Document with id
+   * @param {any} body { service_date, buyer_ref?, note?, tax_mode?, vat?, price_seen? }
+   * @returns {{ project: any, b: Record<string, any>, s: Record<string, any>, sample: boolean, build: (no: string, from: Record<string, any>) => Record<string, any> }}
    */
-  function issueRaw(pid, body = {}) {
+  function drawUp(pid, body) {
     const s = seller();
     const project = invoiceableProject(pid, body, s);
     const b = buyer(project);
@@ -164,13 +238,13 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     const { tax_mode, vat } = invoiceTax(project, s, b, body);
     // tax-free: the agreed price is the net amount (no VAT)
     const amounts = split(agreedPrice(project), vat);
-    const gaps = missing(s, b, amounts.total, 'invoice', tax_mode);
+    const sample = isSample(db, 'projects', project.id); // a sample document is a try-out: it needs no complete sender
+    const gaps = sample ? [] : missing(s, b, amounts.total, 'invoice', tax_mode);
     if (gaps.length) throw new HttpError(400, `Für eine Rechnung fehlt noch: ${gaps.join(' · ')}`);
     if (body.service_date && !isPlausibleDate(body.service_date)) throw new HttpError(400, dateProblem(body.service_date, 'Leistungsdatum'));
-    const service = body.service_date || today();
-    const date = today();
-    const no = nextNo();
-    const data = docBase('invoice', s, b, {
+    const service = body.service_date || today(), date = today();
+    /** The document under a number. @param {string} no @param {Record<string, any>} from @returns {Record<string, any>} */
+    const build = (no, from) => docBase('invoice', from, b, {
       no, date, service_date: service, due_date: addDays(date, s.pay_days), project_id: project.id, project: project.name, ref: null,
       lines: documentLines(blocks, project, project.quote_qty, amounts, vat, body), vat, small: s.small, tax_mode, ...amounts,
       // There is no small-amount invoice for tax-free deliveries abroad (VAT ID and address are mandatory)
@@ -179,24 +253,25 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
       // money received already is frozen on the document, which then asks for no transfer or only for the rest
       ...received(db, project, date, amounts.total),
     });
-    return { id: markIfTest(db, data.no, saveInvoice(project, b, data)), ...data };
+    return { project, b, s, build, sample };
   }
   /**
-   * Save the invoice and note it on the project.
-   * @param {any} project
-   * @param {any} b Buyer
-   * @param {any} data Document data
-   * @returns {number} id
+   * Issue an invoice for a project (without a transaction).
+   * @param {number} pid
+   * @param {any} [body] see drawUp
+   * @returns {Record<string, any>} Document with id
    */
-  function saveInvoice(project, b, data) {
-    const id = Number(db.prepare('INSERT INTO invoices (no, type, project_id, customer_id, date, total, data, due_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(data.no, 'invoice', project.id, b.customer_id, data.date, data.total, JSON.stringify(data), data.due_date).lastInsertRowid);
-    db.prepare('UPDATE projects SET invoice_no = ?, invoice_date = ? WHERE id = ?').run(data.no, data.date, project.id);
-    // Money received before the invoice (cash on pickup, or left on a cancelled invoice) becomes a payment, so the ledger and status are correct
-    bookEarlierPayment(db, project, id, data);
-    return id;
+  function issueRaw(pid, body = {}) {
+    const { project, b, s, build, sample } = drawUp(pid, body);
+    if (project.new_vat !== undefined) db.prepare('UPDATE projects SET quote_vat = ? WHERE id = ?').run(project.new_vat, project.id);
+    const data = build(numberFor(db, sample, nextNo, today()), s);
+    return { id: markIfTest(db, data.no, saveInvoice(db, project, b, data)), ...data };
   }
-
+  /** The invoice issuing would make now. @param {number} pid @param {any} [body] see drawUp @returns {Record<string, any>} */
+  function previewInvoice(pid, body = {}) {
+    const { build, s } = drawUp(pid, body);
+    return preview(build, s);
+  }
 
   // ---------- Cancellation and credit note ----------
   /**
@@ -212,34 +287,6 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     if (inv.type !== 'invoice') throw new HttpError(400, notInvoiceText);
     if (inv.cancelled_by) throw new HttpError(409, cancelledText);
     return inv;
-  }
-  /**
-   * Save a correction document (cancellation, credit note) referring to the invoice.
-   * @param {string} type
-   * @param {any} inv Invoice
-   * @param {any} data
-   * @returns {number} id
-   */
-  function insertCorrection(type, inv, data) {
-    return markIfTest(db, data.no, Number(db.prepare('INSERT INTO invoices (no, type, project_id, customer_id, date, total, ref_id, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(data.no, type, inv.project_id, inv.customer_id, data.date, data.total, inv.id, JSON.stringify(data)).lastInsertRowid));
-  }
-  /**
-   * Amounts of the cancellation: rest = original minus credit notes – subtract net and tax likewise (do not split anew),
-   * so that cancellation + credit notes together cancel the original invoice exactly, down to the cent.
-   * @param {number} invoiceId
-   * @param {any} orig Data of the invoice
-   * @param {number} rest open gross amount
-   * @returns {{ net: number, tax: number, total: number }}
-   */
-  function cancelAmounts(invoiceId, orig, rest) {
-    const credits = db.prepare("SELECT data FROM invoices WHERE ref_id = ? AND type = 'credit_note'").all(invoiceId).map((r) => parseJsonOr(r.data || '{}', {}));
-    const creditedPart = (field) => credits.reduce((sum, c) => sum + (Number(c[field]) || 0), 0);
-    const amounts = { net: round2(orig.net - creditedPart('net')), tax: round2(orig.tax - creditedPart('tax')), total: rest };
-    // After several credit notes, rounding can add up: tax must match net (± 1 cent, BR-S-09) –
-    // otherwise split the rest anew (gross stays exact, net/tax then deviate at most 1–2 cents from the sum); likewise tax on net 0 (F9c-12)
-    if (orig.vat && ((amounts.net === 0 && amounts.tax !== 0) || Math.abs(amounts.tax - round2(amounts.net * orig.vat / 100)) > TAX_MATCH_TOLERANCE)) return split(rest, orig.vat);
-    return amounts;
   }
   /**
    * Cancellation invoice for the full open amount; the project is free again afterwards. Dunning fees lapse unless
@@ -258,14 +305,14 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     const rest = round2(orig.total - credited(id));
     if (rest <= 0) throw new HttpError(409, 'Diese Rechnung ist durch Gutschriften vollständig erstattet');
     const s = seller();
-    const amounts = cancelAmounts(id, orig, rest);
-    const no = nextNo(), date = today();
+    const amounts = cancelAmounts({ db, split }, id, orig, rest);
+    const date = today(), no = numberFor(db, orig.sample, nextNo, date);
     const data = docBase('cancellation', s, orig.to, {
       no, date, service_date: orig.service_date, project_id: orig.project_id, project: orig.project, ref: { id, no: inv.no, date: inv.date }, reason, sample: orig.sample,
       lines: rest === orig.total ? orig.lines : singleLine(`Storno Rechnung ${inv.no}`, orig.project, amounts),
       vat: orig.vat, small: orig.small, tax_mode: orig.tax_mode, ...amounts, small_amount: frozenField(orig, 'small_amount'), ...(keepFees ? { keep_fees: true } : {}),
     });
-    const cancelId = insertCorrection('cancellation', inv, data);
+    const cancelId = insertCorrection(db, 'cancellation', inv, data);
     db.prepare('UPDATE invoices SET cancelled_by = ?, keep_fees = ? WHERE id = ?').run(cancelId, keepFees ? 1 : 0, id);
     // Project is free again (new invoice possible) if this invoice was the current one
     // … and reset 'paid', otherwise the payment of the cancelled invoice would count for the next one
@@ -273,26 +320,14 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     return { id: cancelId, ...data };
   }
   /**
-   * Check amount and reason of a credit note.
-   * @param {any} body { amount, reason }
-   * @returns {{ amount: number, reason: string }}
-   */
-  function creditNoteInput(body) {
-    const amount = round2(parseAmount(body.amount));
-    const reason = cutText(String(body.reason || '').trim(), MAX_REASON_CHARS);
-    if (!(amount > 0)) throw new HttpError(400, 'Betrag der Gutschrift (brutto) angeben');
-    if (!reason) throw new HttpError(400, 'Grund der Gutschrift angeben (z. B. Preisnachlass wegen Mängeln)');
-    return { amount, reason };
-  }
-  /**
-   * Credit note for a partial amount (refers to the invoice).
+   * Everything a new credit note says, checked without storing anything: creating and preview share it.
    * @param {number} id Invoice
-   * @param {any} [body] { amount, reason }
-   * @returns {Record<string, any>}
+   * @param {any} body { amount, reason }
+   * @returns {{ inv: any, s: Record<string, any>, sample: unknown, build: (no: string, from: Record<string, any>) => Record<string, any> }}
    */
-  function creditNoteRaw(id, body = {}) {
+  function drawUpCredit(id, body) {
     const inv = correctableInvoice(id, 'Eine Gutschrift bezieht sich immer auf eine Rechnung', 'Diese Rechnung ist storniert');
-    const { amount, reason } = creditNoteInput(body);
+    const { amount, reason } = creditNoteInput(HttpError, body);
     // the same credit note twice in quick succession (double click, two tabs) is a mistake – it could not be cancelled
     if (db.prepare(`SELECT 1 FROM invoices WHERE type = 'credit_note' AND ref_id = ? AND ABS(total) = ? AND json_extract(data, '$.reason') = ?
       AND created_at >= datetime('now', '-${DUPLICATE_SECONDS} seconds')`).get(id, amount, reason)) {
@@ -303,14 +338,25 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     if (amount > rest) throw new HttpError(400, `Höchstens ${formatEuro(rest)} (Rechnungsbetrag abzüglich bisheriger Gutschriften)`);
     // credit the whole rest = cancel the invoice → that is what the cancellation is for (it also frees the project again)
     if (amount === rest) throw new HttpError(400, 'Das wäre der gesamte offene Rechnungsbetrag. Nimm dafür „Stornieren“');
-    const s = seller(), amounts = split(amount, orig.vat);
-    const no = nextNo(), date = today();
-    const data = docBase('credit_note', s, orig.to, {
+    const s = seller(), amounts = split(amount, orig.vat), date = today();
+    /** The document under a number. @param {string} no @param {Record<string, any>} from @returns {Record<string, any>} */
+    const build = (no, from) => docBase('credit_note', from, orig.to, {
       no, date, service_date: orig.service_date, project_id: orig.project_id, project: orig.project, ref: { id, no: inv.no, date: inv.date }, reason, sample: orig.sample,
       lines: singleLine(reason, `zu Rechnung ${inv.no}: ${orig.project}`, amounts),
       vat: orig.vat, small: orig.small, tax_mode: orig.tax_mode, ...amounts, small_amount: frozenField(orig, 'small_amount'),
     });
-    return { id: insertCorrection('credit_note', inv, data), ...data };
+    return { inv, s, build, sample: orig.sample };
+  }
+  /** Credit note for a partial amount (refers to the invoice). @param {number} id @param {any} [body] { amount, reason } @returns {Record<string, any>} */
+  function creditNoteRaw(id, body = {}) {
+    const { inv, s, build, sample } = drawUpCredit(id, body);
+    const data = build(numberFor(db, sample, nextNo, today()), s);
+    return { id: insertCorrection(db, 'credit_note', inv, data), ...data };
+  }
+  /** The credit note creating would make now. @param {number} id @param {any} [body] { amount, reason } @returns {Record<string, any>} */
+  function previewCreditNote(id, body = {}) {
+    const { build, s } = drawUpCredit(id, body);
+    return preview(build, s);
   }
 
   /**
@@ -335,13 +381,13 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     try { return taxModeFor(HttpError, s, b, ''); } catch { return s.small ? 'E' : 'S'; }
   }
   /**
-   * Offer (preview, not saved).
+   * Offer (preview, not saved). withNote false = without the project note (offer by link: whoever has the link reads it).
    * @param {number} pid
    * @param {any} [body] { total?, qty?, vat?, channel?, packaging? }; total is ignored while a price is agreed
    * @returns {Record<string, any>}
    */
-  function offer(pid, body = {}) {
-    const project = projectOf(pid);
+  function offer(pid, body = {}, withNote = true) {
+    const project = withNote ? projectOf(pid) : { ...projectOf(pid), notes: null };
     const s = seller(), b = buyer(project);
     const { total, calc } = offerBasis(project, body, HttpError);
     // Offer to a customer abroad: suggest the tax mode as for the later invoice
@@ -359,5 +405,5 @@ export function createReceiptCreation({ db, HttpError, today, transaction, block
     return docBase('quote', s, b, { date: today(), valid_until: addDays(today(), OFFER_VALID_DAYS), project_id: project.id, project: project.name,
       lines: documentLines(blocks, project, calc.qty ?? project.quote_qty, amounts, vat, calc), vat, small: s.small, tax_mode, ...amounts });
   }
-  return { issue, cancel, creditNote, offer, suggestedTaxMode };
+  return { issue, cancel, creditNote, offer, suggestedTaxMode, previewInvoice, previewCreditNote };
 }

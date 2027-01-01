@@ -91,7 +91,7 @@ test('issuing sends the amount the window showed', async () => {
     if (method === 'POST') sent = { path, data };
     return path.startsWith('projectsummary') ? [{ id: 5, price_agreed: 1234.5 }] : { no: '2027-002', invoice: [], xml: [], small: true };
   }
-  const ctx = loadScripts(['invoice.js'], { ...page({}, true, String), api, toast: String, $: String.prototype.at.bind(''),
+  const ctx = loadScripts(['invoice.js'], { ...page({}, true, String), api, toast: String, $: String.prototype.at.bind(''), featSwitchHtml: () => '', invoicePreviewWire: String,
     /** Keep the window instead of showing it. */
     formOpenModal(o) { dialog = o; } });
   await ctx.invoiceIssueDialog({ id: 5, name: 'Halter', price_agreed: 20 }, String);

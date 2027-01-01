@@ -1,4 +1,5 @@
 // Fake Moonraker printer for tests: answers the status calls like an idle printer and counts file uploads.
+import fs from 'node:fs';
 import http from 'node:http';
 import { waitUntil } from './helpers.mjs';
 
@@ -10,12 +11,14 @@ const OBJECTS = ['print_stats', 'virtual_sdcard', 'extruder', 'heater_bed'];
 /**
  * Start a fake Moonraker printer on a free local port.
  * @param {string} label Name of the fake
- * @returns {Promise<{ label: string, port: number, srv: http.Server, got: { print: boolean, size: number }[], polls: number, progress: number|null, nozzle: number }>}
+ * @returns {Promise<{ label: string, port: number, srv: http.Server, got: { print: boolean, size: number }[], polls: number,
+ *   progress: number|null, nozzle: number, target: number }>}
  *   uploads are collected in `got`; set `progress` (0 to 1) to let the fake print
  */
 export function startFakeMoonraker(label) {
   return new Promise((resolve) => {
-    const fake = { label, got: [], polls: 0, port: 0, srv: http.createServer(), progress: /** @type {number|null} */ (null), state: '', nozzle: 0 };
+    const fake = { label, got: [], polls: 0, port: 0, srv: http.createServer(), progress: /** @type {number|null} */ (null), state: '', nozzle: 0, target: 0,
+      scripts: /** @type {string[]} */ ([]), exclude: /** @type {any} */ (undefined), deaf: false };
     fake.srv.on('request', (req, res) => {
       const chunks = [];
       req.on('data', (c) => chunks.push(c));
@@ -37,8 +40,9 @@ export function statePolls(fake, count = 2) {
   return waitUntil(() => fake.polls >= seen + count, 30000);
 }
 
-/** Printer status of the fake; `nozzle` heats it to this temperature. @param {any} fake @returns {object} */
+/** Printer status of the fake; `nozzle` heats it to this temperature, `target` lets it heat up. @param {any} fake @returns {object} */
 function statusOf(fake) {
+  if (fake.target) return { ...jobStatusOf(fake), extruder: { temperature: STATUS.extruder.temperature, target: fake.target } };
   return fake.nozzle ? { ...jobStatusOf(fake), extruder: { temperature: fake.nozzle, target: 0 } } : jobStatusOf(fake);
 }
 
@@ -55,12 +59,22 @@ function answer(fake, req, res, body) {
   const url = req.url || '';
   if (url.startsWith('/printer/objects/list')) return void res.end(JSON.stringify({ result: { objects: OBJECTS } }));
   if (url.startsWith('/printer/objects/query')) fake.polls += 1;
-  if (url.startsWith('/printer/objects/query')) return void res.end(JSON.stringify({ result: { status: statusOf(fake) } }));
+  const skip = fake.exclude ? { exclude_object: fake.exclude } : {};
+  if (url.startsWith('/printer/objects/query')) return void res.end(JSON.stringify({ result: { status: { ...statusOf(fake), ...skip } } }));
+  if (url.startsWith('/printer/gcode/script')) scriptTake(fake, url);
   if (req.method === 'POST' && url === '/server/files/upload') {
     fake.got.push({ print: /name="print"\r\n\r\ntrue/.test(body), size: body.length });
     return void res.end(JSON.stringify({ result: { item: { path: 'x' } } }));
   }
   res.end(JSON.stringify({ result: {} }));
+}
+
+/** Remember a G-code script; EXCLUDE_OBJECT takes the object away unless the fake is deaf. @param {any} fake @param {string} url @returns {void} */
+function scriptTake(fake, url) {
+  const script = new URL(url, 'http://fake').searchParams.get('script') || '';
+  fake.scripts.push(script);
+  const name = script.match(/^EXCLUDE_OBJECT NAME=(\S+)$/)?.[1];
+  if (name && fake.exclude && !fake.deaf) fake.exclude = { ...fake.exclude, excluded_objects: [...fake.exclude.excluded_objects, name] };
 }
 
 /**
@@ -126,3 +140,70 @@ export async function startTwoPrinterApp(password) {
   await setFeatures(call, { direct_send: true, printer_pick: true });
   return { A, B, s, call, pA: await addFakePrinter(call, 'Voron A', A), pB: await addFakePrinter(call, 'Voron B', B) };
 }
+
+/** Close the fakes and remove the data of startTwoPrinterApp. @param {{ A: any, B: any, s: { data: string } }} app */
+export function endTwoPrinterApp({ A, B, s }) {
+  fs.rmSync(s.data, { recursive: true, force: true, maxRetries: 5 });
+  A.srv.close();
+  B.srv.close();
+}
+
+/**
+ * Load a red PLA roll onto the holder of a printer.
+ * @param {(...a: any[]) => Promise<any>} call API client
+ * @param {number} printerId Printer
+ * @returns {Promise<{ unit_id: number, slot: number, spool_id: number }>} what was loaded, to load it again
+ */
+export async function redSpoolOn(call, printerId) {
+  const { spoolCreate } = await import('./mqtt-stub.mjs');
+  const holder = bodyOf(await call('GET', 'ams_units')).find((u) => u.printer_id === printerId);
+  const spool = await spoolCreate(async (...a) => call(...a), { manufacturer: 'Acme' });
+  const load = { unit_id: holder.id, slot: 1, spool_id: spool.id };
+  await call('POST', 'ams/load', load);
+  return load;
+}
+
+/**
+ * Let a fake print once and end in `state` ("complete" or "cancelled"); the app has seen it printing first.
+ * @param {any} fake Fake from startFakeMoonraker
+ * @param {string} state End state
+ * @param {() => Promise<any>} proposed What "next print" proposes for it (nothing while it prints)
+ * @returns {Promise<boolean>} true = nothing was proposed while printing
+ */
+export async function printOnce(fake, state, proposed) {
+  fake.state = ''; fake.progress = 0.4;
+  const quiet = await waitUntil(async () => !(await proposed()), 30000, 300);
+  await statePolls(fake);
+  fake.progress = null; fake.state = state;
+  return quiet;
+}
+
+/**
+ * Reading and fixing queue entries (POST planned/<id>/pin).
+ * @param {(...a: any[]) => Promise<any>} call API client
+ */
+export function pinCalls(call) {
+  /** Row of an entry in queue/fit. @param {number} id @returns {Promise<any>} */
+  const row = async (id) => bodyOf(await call('GET', 'queue/fit')).find((r) => r.id === id);
+  /** Fix (printer number) or release (null) an entry. @param {number} id @param {number|null} printer @param {boolean} [anyway] @param {string} [who] */
+  const pin = (id, printer, anyway, who) => call('POST', `planned/${id}/pin`, { printer_id: printer, anyway }, who);
+  return { row, pin };
+}
+
+/**
+ * The mark of a printer's bed, as the send dialog gets it when it opens and sends it back with a start.
+ * @param {(...a: any[]) => Promise<any>} call API client
+ * @param {number} entry queue entry
+ * @param {number} printerId printer
+ * @returns {Promise<string>}
+ */
+export async function bedMark(call, entry, printerId) {
+  return bodyOf(await call('GET', `planned/${entry}/notes?printer_id=${printerId}`)).mark;
+}
+
+/**
+ * Open the folding bars of the queue entries by their headings: the printers of an entry, the order and the rare buttons stand behind them.
+ * @param {any} page Page helpers of edge-page.mjs
+ * @returns {Promise<unknown>}
+ */
+export const openEntryFolds = (page) => page.inPage("document.querySelectorAll('.q-card > .sub-fold:not([open]) > summary').forEach((s) => s.click())");

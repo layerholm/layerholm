@@ -4,6 +4,7 @@
 // Layout:
 //   bot-telegram.js   calls to the Telegram API
 //   bot-stock.js      commands for stock, spools, AMS, small parts …
+//   bot-booking.js   booking consumption by chat (the sentence is read in bot-booking-text.js)
 //   bot-workshop.js  commands for printers, purchasing, costs, maintenance, system …
 //   bot-ai.js         free-form questions to the AI
 //   bot.js            accepts and dispatches messages, buttons, polling loop
@@ -12,6 +13,7 @@ import { telegramCall, telegramOptional, reply, sendPhoto, sendVideo, downloadFi
 import { createBotStockCommands } from './bot-stock.js';
 import { createBotWorkshopCommands, zoneTime } from './bot-workshop.js';
 import { createBotAi } from './bot-ai.js';
+import { createBotBooking, keyboardOf } from './bot-booking.js';
 import { namesStock } from './bot-format.js';
 import { multicolorText } from '../core/terms.js';
 import { BOT_NEEDS, BOT_INPUT_NEEDS, needsMet, offNotice } from '../core/feature-needs.js';
@@ -97,11 +99,13 @@ const BUTTON_ANSWER_MAX = 180;
 const VIDEO_CAPTION_MAX = 1000;
 /** Commands whose feature is switched on, with their descriptions. @param {(key: string) => boolean} featOn @returns {string[][]} */
 const offeredCommands = (featOn) => botCommands().filter(([id]) => needsMet(BOT_NEEDS[id], featOn));
+/** Help line about booking; only in the own chat and with the feature on. @param {(key: string) => boolean} featOn @param {boolean} inGroup @returns {string} */
+const bookingHelp = (featOn, inGroup) => (!inGroup && featOn('tg_booking') ? '\n\nVerbrauch buchen: Schreib z. B. „40 g vom schwarzen PLA“.' : '');
 /** Help text of the bot; a group only hears what works there. @param {(key: string) => boolean} featOn @param {boolean} [inGroup] @returns {string} HTML */
 function helpText(featOn, inGroup = false) {
   const lines = offeredCommands(featOn).filter(([id]) => !inGroup || GROUP_COMMANDS.has(id)).map(([id, text]) => `/${commandWord(id)}: ${escHtml(text)}`);
   const ask = inGroup ? '' : '\n\nOder schreib eine Frage, z. B. „Wie viel schwarzes PETG habe ich noch?“ Die KI antwortet, wenn eine eingerichtet ist.';
-  return `<b>Das kann Layerholm</b>\n${lines.join('\n')}${ask}`;
+  return `<b>Das kann Layerholm</b>\n${lines.join('\n')}${bookingHelp(featOn, inGroup)}${ask}`;
 }
 
 /**
@@ -113,6 +117,11 @@ const looksLikeOrder = (t) => t.length >= 300 && /bestell|order|auftrag|rechnung
 
 /** Strip HTML markup and shorten (for texts that Telegram shows without HTML). @param {string} html @param {number} maxLength @returns {string} */
 const stripTags = (html, maxLength) => cutText(String(html).replace(/<[^<>]+>/g, ''), maxLength);
+
+/** The reply to a button; an error is the reply. @param {() => any} run @returns {Promise<Record<string, any>>} */
+async function buttonResult(run) {
+  try { return await run(); } catch (e) { return { html: `Fehler: ${escHtml(e.message)}`, done: false }; /* the reason is the reply */ }
+}
 
 /**
  * Answer to an unknown command.
@@ -160,6 +169,7 @@ export function createBot({ getConfig, getKi: getAi, data, log = console }) {
   const featureOn = (key) => !data.feat || data.feat(key);
   const { context, askKi: askAi, noAiNote } = createBotAi({ data, getKi: getAi, sorts: stock.sorts, cmdPrinter: workshop.cmdPrinter, featureOn });
 
+  const booking = createBotBooking({ data, findSpools: stock.findSpools, featureOn });
   /**
    * Commands for additional features; key = command name. Whether they may run is decided in one place (answerCommand).
    * @param {string} arg argument of the command
@@ -362,6 +372,7 @@ export function createBot({ getConfig, getKi: getAi, data, log = console }) {
       await (command ? runCommand(cfg, chat, command, inGroup) : unknown()); return;
     }
     if (looksLikeOrder(text) && data.mailJob) { await onOrderMail(cfg, chat, text); return; }
+    if (!inGroup && await booking.message(cfg, msg, text)) return;
     if (await trySpoolSearch(cfg, chat, text)) return;
     await answerWithAi(cfg, chat, text);
   }
@@ -374,21 +385,18 @@ export function createBot({ getConfig, getKi: getAi, data, log = console }) {
    */
   async function onButton(cfg, callbackQuery) {
     const msg = callbackQuery.message;
-    const chat = msg && msg.chat ? String(msg.chat.id) : '';
+    const chat = String(msg?.chat?.id ?? '');
     const answerButton = (text) => telegramOptional(cfg.tg_token, 'answerCallbackQuery', { callback_query_id: callbackQuery.id, text });
     if (chat !== String(cfg.tg_chat)) { await answerButton('Nicht erlaubt'); return; }
-    let result;
-    try { result = await data.onButton(String(callbackQuery.data || '')); } catch (e) { result = { html: `Fehler: ${escHtml(e.message)}`, done: false }; }
+    let result = await buttonResult(() => booking.press(cfg, callbackQuery) || data.onButton(String(callbackQuery.data || '')));
     await answerButton(stripTags(result.html, BUTTON_ANSWER_MAX));
     if (result.done) await telegramOptional(cfg.tg_token, 'editMessageReplyMarkup', { chat_id: chat, message_id: msg.message_id, reply_markup: { inline_keyboard: [] } });
     if (result.video) {
       if (await sendVideo(cfg, chat, msg.message_id, result.video, stripTags(result.html, VIDEO_CAPTION_MAX))) return;
       result = { ...result, html: '🎞 Das Video ließ sich nicht senden. Sieh es in der App beim Druck an.' };
     }
-    const inlineKeyboard = result.buttons && result.buttons.length ? result.buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) : null;
-    const keyboard = inlineKeyboard ? { reply_markup: { inline_keyboard: inlineKeyboard } } : {};
-    await telegramCall(cfg.tg_token, 'sendMessage', { chat_id: chat, text: result.html, parse_mode: 'HTML', reply_to_message_id: msg.message_id,
-      disable_web_page_preview: true, ...keyboard });
+    await telegramCall(cfg.tg_token, 'sendMessage', { chat_id: chat, text: result.html, parse_mode: 'HTML', disable_web_page_preview: true,
+      reply_to_message_id: msg.message_id, ...keyboardOf(result.buttons) });
   }
 
   /**

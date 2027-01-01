@@ -1,8 +1,0 @@
-{
-  "step": "p9",
-  "note": "Step 22: the reasons the app itself wrote into the stock history of empty spools and small parts. An entry with prefix:true also moves the texts 'word: note'.",
-  "values": [
-    { "table": "empty_spool_log", "column": "reason", "map": { "Refill eingelegt": "refill_loaded", "Refill aufgebraucht, Spule wieder frei": "refill_used_up", "Rolle aufgebraucht": "spool_used_up" } },
-    { "table": "parts_log", "column": "reason", "map": { "Wartung": "maintenance" }, "prefix": true }
-  ]
-}

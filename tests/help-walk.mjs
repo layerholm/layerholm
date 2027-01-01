@@ -11,7 +11,8 @@ const PASSWORD = 'walk-password-1234';
 /** Reasons a note may give per account; „unknown“ is never one. */
 const ALLOWED = { admin: [], workshop: ['admin'], view: ['admin', 'role'] };
 /** Places the demo data cannot show: the note is the right answer there. */
-const ALSO_ALLOWED = { '#settings?g=notify&f=tg-group-box': ['empty'] }; // needs Telegram chosen as the service
+const ALSO_ALLOWED = { '#printer?t=history&f=nograms': ['empty'], // every demo print has its grams
+  '#settings?g=notify&f=tg-group-box': ['empty'], '#settings?g=notify&f=tg-book-box': ['empty'] }; // needs Telegram chosen as the service
 const LAND_MS = 9000, STEP_MS = 100;
 
 /** Every address the help offers to this account, made with the functions that draw the help. */

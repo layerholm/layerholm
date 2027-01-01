@@ -13,6 +13,7 @@ function Start-Release($Exe, [string]$Damaged = '') {
   Stop-Release
   Copy-Item -LiteralPath "$App\runtime\node.exe" (Join-Path $Work 'release-node.exe') -Force
   $script:ReleaseTag = 'v' + ([Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).ProductVersion.Trim() -replace '^(\d+)-(\d+)-(\d+(-\d+)?).*$', '$1.$2.$3')
+  if ($script:ReleaseTag -notmatch '^v\d{4}\.\d{1,2}\.\d{1,2}') { throw "the setup carries no version with a date ($script:ReleaseTag): build it with setup-check-build.ps1" }
   $out = Join-Path $Work 'release.txt'
   Remove-Item -LiteralPath $out -ErrorAction SilentlyContinue
   $list = @("`"$PSScriptRoot\setup-check-release.mjs`"", "`"$HelperFolder`"", "`"$Exe`"", $script:ReleaseTag, $HelperPort, $Damaged) | Where-Object { $_ }
@@ -40,7 +41,13 @@ function Invoke-App($Method, $Route, $Body = $null, $More = @{}) {
   $headers = @{ Origin = 'http://127.0.0.1:3000' } + $More
   $call = @{ UseBasicParsing = $true; TimeoutSec = 90; Method = $Method; Uri = "http://127.0.0.1:3000/api/$Route"; Headers = $headers; WebSession = $script:Session }
   if ($null -ne $Body) { $call.ContentType = 'application/json'; $call.Body = ($Body | ConvertTo-Json -Depth 6) }
-  return (Invoke-WebRequest @call).Content | ConvertFrom-Json
+  # a refusal without the sentence of the app cannot be explained afterwards
+  try { $answer = Invoke-WebRequest @call } catch {
+    $said = ''
+    if ($_.Exception.Response) { $said = (New-Object IO.StreamReader($_.Exception.Response.GetResponseStream(), [Text.Encoding]::UTF8)).ReadToEnd() }
+    throw "$Method ${Route}: $($_.Exception.Message) $said"
+  }
+  return $answer.Content | ConvertFrom-Json
 }
 function New-HelperLogin {
   $script:Session = New-Object Microsoft.PowerShell.Commands.WebRequestSession

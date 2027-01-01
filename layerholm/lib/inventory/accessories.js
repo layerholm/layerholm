@@ -10,8 +10,10 @@
 //   POST accessories/<id>/withdrawal      move pieces { qty, state, location, printer_id, note, from }
 //   PUT  accessories/<id>/stock/<line>    correct row { qty, state, location, printer_id, note }
 //   POST accessories/<id>/merge           merge item <id> into { into } (stock added up, unit price averaged)
+import { applyVat } from './vat-price.js';
 import { TABLES, createTablesAccess } from '../db/tables.js';
 import { rootOf, absorbParts } from './accessory-moves.js';
+import { spelledPlaces } from '../db/place-spelling.js';
 import { round2 } from '../util/util.js';
 import { readNumber, readQuantity, readText, nowIso } from '../core/input-values.js';
 import { mustExist } from '../http/http-error.js';
@@ -281,7 +283,7 @@ function createAccessoryOutput(deps) {
   function listReads() {
     const printer = new Map(db.prepare('SELECT id, name FROM printers').all().map((p) => [p.id, p.name]));
     const rows = new Map();
-    for (const z of db.prepare('SELECT * FROM accessory_stock ORDER BY id').all()) {
+    for (const z of spelledPlaces(db, db.prepare('SELECT * FROM accessory_stock ORDER BY id').all())) {
       const list = rows.get(z.expense_id);
       if (list) list.push(z); else rows.set(z.expense_id, [z]);
     }
@@ -365,6 +367,7 @@ export function createAccessories({ db, HttpError, send, readBody, transaction }
     const rec = {};
     for (const [field, type] of Object.entries(TABLES.expenses.fields)) rec[field] = cleanValue(type, body[field], field);
     if (!isAccessoriesCategory(rec.category)) throw new HttpError(400, `Erlaubte Kategorien: ${ACCESSORIES_CATEGORIES.join(', ')}`);
+    applyVat({ db, table: 'expenses', body, rec });
     const piece = stock.pieceOut(body.pack_qty ?? 1, 1);
     const columns = Object.keys(rec);
     const id = Number(db.prepare(`INSERT INTO expenses (${columns.join(', ')}, pack_qty) VALUES (${columns.map(() => '?').join(', ')}, ?)`)

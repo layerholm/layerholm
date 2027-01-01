@@ -3,7 +3,7 @@
 //   revision wins).
 // Started by hand (Settings > Printing for others) or automatically (switch gateway_rebuild_auto); the reservation is a file gateway-rebuild.pending next to the
 //   database.
-// The rebuild covers every guest for whom the app knows a shadow account (role "gast") and the gateway has a capsule.
+// The rebuild covers every guest for whom the app knows a shadow account (role "guest") and the gateway has a capsule.
 // Entry point: createGatewayRebuild(deps) -> { run, reserve, checkReserved, newDatabase, status, handle }. Routes (admin only): GET and POST gateway/rebuild.
 import fs from 'node:fs';
 import path from 'node:path';

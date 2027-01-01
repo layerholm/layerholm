@@ -148,11 +148,12 @@ function goodsReceiptHtml() {
  * @returns {string} HTML
  */
 function goodsReceiptAppHeadHtml() {
-  return `<div class="card card-pad">
+  return `<div class="card card-pad" data-vat-scope>
       <div class="form-grid">
         <label class="field">Datum<input type="date" data-h="date" value="${esc(goodsReceiptDraft.date)}"${documentDateAttrs()}></label>
         <label class="field">Shop<input type="text" data-h="shop" list="dl-shop" value="${esc(goodsReceiptDraft.shop)}" autocomplete="off"></label>
         <label class="field">Versand (€)<input type="text" inputmode="decimal" data-h="shipping" value="${esc(goodsReceiptDraft.shipping)}" placeholder="0,00"></label>
+        ${vatShippingHtml(goodsReceiptDraft)}
         <label class="check full"><input type="checkbox" data-h="distribute_shipping"${goodsReceiptDraft.distribute_shipping
           ? ' checked' : ''}> Versand auf Rollen verteilen</label>
         <p class="small muted full" id="shipping-share" data-css="margin:0" hidden></p>
@@ -289,7 +290,8 @@ function goodsReceiptAiYellow(it, k) {
  * @returns {AppReceiptLine}
  */
 function goodsReceiptConvertLine(it, kind) {
-  const base = { qty: it.qty, price: it.price, price_mode: it.price_mode, ki: it.ki, line_id: it.line_id };
+  const base = { qty: it.qty, price: it.price, price_mode: it.price_mode, shipping_in: it.shipping_in, ki: it.ki, line_id: it.line_id,
+    vat_mode: it.vat_mode, vat_pct: it.vat_pct };
   const label = it.kind === 'spool' ? [it.manufacturer, it.material, it.color].filter(Boolean).join(' ') : it.kind === 'hotend' ? it.name : it.description;
   if (kind === 'spool') return { ...goodsReceiptNewSpoolLine(), ...base, manufacturer: it.manufacturer || '', material: '', color: '' };
   if (kind === 'hotend') return { ...goodsReceiptNewHotendLine(), ...base, manufacturer: it.manufacturer || 'BambuLab', name: label || '' };
@@ -314,9 +316,10 @@ function goodsReceiptLineSpoolFieldsHtml(it, i, f) {
     f('color', 'Farbe', 'list="dl-color"', true) + f('weight_g', 'Gewicht (g)', 'inputmode="numeric"', true).replace('</label>', `${formWeightChips(it.weight_g)}</label>`) +
     `<div class="field full">Farbcode <span class="muted small">(optional, bekannte Farben übernimmt die App)</span>
           <span class="hexrow"><input type="color" data-hpick="${i}" value="${esc(pickerValue(it.color_hex, it.color))}" aria-label="Farbe wählen">
-          <input type="text" data-i="${i}" data-k="color_hex" value="${esc(it.color_hex || '')}" placeholder="#RRGGBB" maxlength="9" autocomplete="off" spellcheck="false"></span>
+          <input type="text" data-i="${i}" data-k="color_hex" aria-label="Farbcode" value="${esc(it.color_hex || '')}" placeholder="#RRGGBB" maxlength="9" autocomplete="off"
+        spellcheck="false"></span>
           <label class="check small" data-css="margin-top:6px"><input type="checkbox" data-hclear="${i}"${isClearHex(it.color_hex)
-            ? ' checked' : ''}> klar / durchsichtig</label></div>` +
+            ? ' checked' : ''}> klar / durchsichtig</label>${moreColorsHtml(it.more_colors, `data-i="${i}" data-k="more_colors"`)}</div>` +
     `<label class="check full"><input type="checkbox" data-chk="is_sample" data-i="${i}"${it.is_sample
       ? ' checked' : ''}> Probe <span class="muted small">(zählt nicht zum Bestand, Preis darf 0 sein)</span></label>` +
     `<label class="check full"><input type="checkbox" data-chk="refill" data-i="${i}"${isRefill
@@ -358,7 +361,8 @@ function goodsReceiptLineSumText(it) {
   const qty = goodsReceiptLineQty(it);
   const tot = goodsReceiptLineTotal(it);
   if (!tot) return ''; // no price yet: a sum of 0,00 € says nothing
-  return `${qty} Stück = ${fmtEur(tot)}${qty > 1 ? ` · ${fmtEur(tot / qty)} pro Stück` : ''}`;
+  const paid = vatPaid(tot, it.vat_mode, it.vat_pct);
+  return `${qty} Stück = ${fmtEur(tot)}${qty > 1 ? ` · ${fmtEur(tot / qty)} pro Stück` : ''}${paid === tot ? '' : ` · bezahlt ${fmtEur(paid)}`}`;
 }
 /**
  * Header of a line: number and kind (from the mail as a selection to switch it).
@@ -369,7 +373,8 @@ function goodsReceiptLineSumText(it) {
 function goodsReceiptLineHeadHtml(it, i) {
   if (!it.ki) return `<span class="num">${i + 1}. ${GOODS_RECEIPT_KIND_LABEL[it.kind] || 'Filament'}</span>`;
   // from the mail: the kind of the line can still be switched
-  return `<span class="num">${i + 1}. <select class="kind-sel" data-kind="${i}">${Object.entries(GOODS_RECEIPT_KIND_LABEL).map(([k, l]) => `<option value="${k}"${k === it.kind
+  return `<span class="num">${i + 1}. <select class="kind-sel" aria-label="Art der Zeile"
+        data-kind="${i}">${Object.entries(GOODS_RECEIPT_KIND_LABEL).map(([k, l]) => `<option value="${k}"${k === it.kind
     ? ' selected' : ''}>${l}</option>`).join('')}</select></span>`;
 }
 /**
@@ -505,7 +510,7 @@ function goodsReceiptLineCardHtml(it, i) {
   const fields = (GOODS_RECEIPT_LINE_FIELDS_OF_KIND[it.kind] || goodsReceiptLineHotendFieldsHtml)(it, i, f);
   const isExpense = it.kind === 'expense';
   return `
-      <div class="card card-pad" data-line="${i}">
+      <div class="card card-pad" data-line="${i}" data-vat-scope>
         <div class="pos-head">
           ${goodsReceiptLineHeadHtml(it, i)}
           <span class="btn-row" data-css="flex:none">
@@ -515,8 +520,8 @@ function goodsReceiptLineCardHtml(it, i) {
         </div>
         <div class="form-grid">
           ${fields}
-          ${f('qty', 'Anzahl', 'inputmode="numeric"')}
-          ${goodsReceiptAppLinePriceHtml(it, i)}
+          ${f('qty', it.kind === 'spool' ? 'Anzahl <small class="muted">gleiche Rollen, auch vorhandene</small>' : 'Anzahl', 'inputmode="numeric"')}
+          ${goodsReceiptAppLinePriceHtml(it, i)}${vatLineHtml(it, i)}
           ${isExpense ? '' : goodsReceiptLineLocationHtml(it, i)}
         </div>
         <div class="pos-foot"><span data-linesum="${i}">${goodsReceiptLineSumText(it)}</span></div>
@@ -678,8 +683,8 @@ const GOODS_RECEIPT_LINE_FOCUS_AFTER_DUP = { spool: 'color', hotend: 'size', exp
  * @returns {void}
  */
 function goodsReceiptDuplicateLine(i) {
-  const copy = { ...goodsReceiptDraft.items[i], keep: undefined }; // a lid number or a history belongs to one piece
-  if (copy.kind === 'spool') { copy.color = ''; copy.color_hex = ''; if (feat('storage_rules')) copy.location = ''; }
+  const copy = { ...goodsReceiptDraft.items[i], keep: undefined, shipping_in: undefined }; // lid number, history, paid shipping: one piece
+  if (copy.kind === 'spool') { copy.color = ''; copy.color_hex = ''; copy.more_colors = ''; if (feat('storage_rules')) copy.location = ''; }
   if (copy.kind === 'expense') copy.description = '';
   goodsReceiptDraft.items.splice(i + 1, 0, copy);
   goodsReceiptSaveDraft();
@@ -726,6 +731,7 @@ function goodsReceiptDrawLines(scrollToEnd) {
   locationsWireSuggestion(box);
   goodsReceiptWireLocationWarning(box);
   goodsReceiptWireLineButtons(box);
+  vatShowAll();
   goodsReceiptUpdateSum();
   if (scrollToEnd) goodsReceiptScrollToLastLine(box);
 }
@@ -768,7 +774,8 @@ function goodsReceiptUpdateSum() {
   const he = countOf('hotend');
   const ex = goodsReceiptDraft.items.filter((i) => i.kind === 'expense').length;
   const shipping = goodsReceiptShowShipping();
-  const total = goodsReceiptDraft.items.reduce((s, i) => s + goodsReceiptLineTotal(i), 0) + shipping;
+  const total = goodsReceiptDraft.items.reduce((s, i) => s + vatPaid(goodsReceiptLineTotal(i), i.vat_mode, i.vat_pct), 0)
+    + vatPaid(shipping, goodsReceiptDraft.shipping_vat_mode, goodsReceiptDraft.shipping_vat_pct); // the sum is what gets paid
   $('#sum-info').textContent = [sp ? `${sp} ${plural(sp, 'Rolle', 'Rollen')}` : '', he ? `${he} ${plural(he, 'Hotend', 'Hotends')}` : '',
     ex ? `${ex} Zubehör` : '', shipping ? 'inkl. Versand' : ''].filter(
     Boolean).join(' · ') || 'Nichts eingetragen';
@@ -783,7 +790,8 @@ function goodsReceiptDraftValidationError() {
     const pos = `Position ${i + 1}`;
     if (it.kind === 'spool' && (!String(it.manufacturer).trim() || !String(it.material).trim())) return `${pos}: Hersteller und Material fehlen`;
     if (it.kind === 'hotend' && !String(it.name).trim()) return `${pos}: Bezeichnung fehlt`;
-    if (it.kind === 'spool' && it.color_hex && !HEX_RE.test(String(it.color_hex).trim())) return `${pos}: Farbcode als #RRGGBB angeben (durchsichtig #RRGGBBAA)`;
+    if (it.kind === 'spool' && (it.color_hex && !HEX_RE.test(String(it.color_hex).trim()) || !moreColorsValid(it.more_colors)))
+      return `${pos}: Farbcode als #RRGGBB angeben (durchsichtig #RRGGBBAA)`;
     if (it.kind === 'expense' && !String(it.description).trim()) return `${pos}: Beschreibung fehlt`;
   }
   return goodsReceiptDraft.items.length ? null : 'Keine Positionen';

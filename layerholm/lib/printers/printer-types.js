@@ -20,6 +20,7 @@
 //   fields         which fields the setup shows: serial, user, code
 //   send           file directly to the printer (lib/printers/print-send.js): { name, extensions } – null = cannot do that
 //                  (Bambu Lab has its own way: lib/printers/bambu-send.js, function "bambu_send")
+//   files          when the printer hands out the print file: 'always' (also after the print), 'running' (only while it prints), null = never
 //   controls       live control (lib/printers/print-control.js): allowed actions – [] = cannot do that
 //   feature        feature switch without which the type cannot be newly chosen (null = always)
 
@@ -33,6 +34,10 @@ const PORT_HTTP = 80;
 const PORT_CREALITY_WS = 9999;
 /** Raise3D Pro2: local Remote Access API */
 const PORT_RAISE3D = 10800;
+/** Elegoo Centauri Carbon: WebSocket of the local protocol SDCP */
+const PORT_ELEGOO = 3030;
+/** Flashforge Adventurer 5M / AD5X: local HTTP interface */
+const PORT_FLASHFORGE = 8898;
 /** All control actions (pause, resume, cancel, heat nozzle and bed) */
 const CONTROL_FULL = Object.freeze(['pause', 'resume', 'stop', 'nozzle', 'bed']);
 /** Control without heating */
@@ -43,26 +48,32 @@ const NO_CONTROL = Object.freeze([]);
 const FIELDS_CODE = Object.freeze({ serial: false, user: false, code: true });
 
 export const PRINTER_TYPES = Object.freeze({
-  bambu: Object.freeze({ name: 'Bambu Lab (LAN)', port: PORT_BAMBU_MQTT, missing: 'IP, Seriennummer und Zugangscode eintragen', defaultModel: 'H2C', http: false,
+  bambu: Object.freeze({ files: 'always', name: 'Bambu Lab (LAN)', port: PORT_BAMBU_MQTT, missing: 'IP, Seriennummer und Zugangscode eintragen', defaultModel: 'H2C', http: false,
     secret: 'ZUGANGSCODE', fields: Object.freeze({ serial: true, user: false, code: true }), send: null, controls: CONTROL_FULL, feature: null }),
-  moonraker: Object.freeze({ name: 'Klipper (Moonraker)', port: PORT_MOONRAKER, missing: 'Adresse eintragen', defaultModel: 'COREXY', http: true,
+  moonraker: Object.freeze({ files: 'always', name: 'Klipper (Moonraker)', port: PORT_MOONRAKER, missing: 'Adresse eintragen', defaultModel: 'COREXY', http: true,
     secret: 'API_KEY', fields: FIELDS_CODE, send: Object.freeze({ name: 'Klipper', extensions: ['.gcode'] }), controls: CONTROL_FULL, feature: null }),
-  octoprint: Object.freeze({ name: 'OctoPrint', port: PORT_HTTP, missing: 'Adresse und API-Key eintragen', defaultModel: 'COREXY', http: true,
+  octoprint: Object.freeze({ files: 'always', name: 'OctoPrint', port: PORT_HTTP, missing: 'Adresse und API-Key eintragen', defaultModel: 'COREXY', http: true,
     secret: 'API_KEY', fields: FIELDS_CODE, send: Object.freeze({ name: 'OctoPrint', extensions: ['.gcode'] }), controls: CONTROL_FULL, feature: null }),
-  prusalink: Object.freeze({ name: 'PrusaLink', port: PORT_HTTP, missing: 'Adresse und Passwort eintragen', defaultModel: 'COREXY', http: true,
+  prusalink: Object.freeze({ files: 'running', name: 'PrusaLink', port: PORT_HTTP, missing: 'Adresse und Passwort eintragen', defaultModel: 'COREXY', http: true,
     secret: 'API_KEY', fields: Object.freeze({ serial: false, user: true, code: true }),
     send: Object.freeze({ name: 'PrusaLink', extensions: ['.gcode', '.bgcode'] }), controls: CONTROL_WITHOUT_HEAT, feature: null }),
-  creality: Object.freeze({ name: 'Creality K1/K2 (ohne Root)', port: PORT_CREALITY_WS, missing: 'IP-Adresse eintragen', defaultModel: 'COREXY', http: false,
+  creality: Object.freeze({ files: null, name: 'Creality K1/K2 (ohne Root)', port: PORT_CREALITY_WS, missing: 'IP-Adresse eintragen', defaultModel: 'COREXY', http: false,
     secret: 'API_KEY', fields: Object.freeze({ serial: false, user: false, code: false }), send: null, controls: NO_CONTROL,
     feature: 'creality' }),
-  raise3d: Object.freeze({ name: 'Raise3D Pro2 (lokal, nur lesen)', port: PORT_RAISE3D, missing: 'Adresse und Zugriffspasswort eintragen', defaultModel: 'PRO2', http: true,
+  raise3d: Object.freeze({ files: null, name: 'Raise3D Pro2 (lokal, nur lesen)', port: PORT_RAISE3D, missing: 'Adresse und Zugriffspasswort eintragen', defaultModel: 'PRO2',
+    http: true,
     secret: 'PASSWORT', fields: FIELDS_CODE, send: null, controls: NO_CONTROL, feature: 'raise3d' }),
+  elegoo: Object.freeze({ files: null, name: 'Elegoo Centauri Carbon (nur lesen, Beta)', port: PORT_ELEGOO, missing: 'IP-Adresse eintragen', defaultModel: 'CC',
+    http: false, secret: 'API_KEY', fields: Object.freeze({ serial: false, user: false, code: false }), send: null, controls: NO_CONTROL, feature: 'elegoo' }),
+  flashforge: Object.freeze({ files: null, name: 'Flashforge Adventurer 5M / AD5X (nur lesen, Beta)', port: PORT_FLASHFORGE,
+    missing: 'IP-Adresse, Seriennummer und Zugangscode eintragen', defaultModel: 'AD5M', http: false, secret: 'ZUGANGSCODE',
+    fields: Object.freeze({ serial: true, user: false, code: true }), send: null, controls: NO_CONTROL, feature: 'flashforge', serialInLogin: true }),
 });
 
 // Models (drawing in the live view): Bambu Lab and generic designs for other manufacturers – in the browser with name
 // and design in public/printer-drawings.js (DRAWING_MODELS; the test compares both)
 export const PRINTER_MODELS = Object.freeze(['A1M', 'A1', 'A2L', 'P1P', 'P1S', 'P2S', 'X1C', 'X1E', 'X2D', 'H2S', 'H2D', 'H2C', 'H3C', 'P3C',
-  'MK4', 'MK3', 'MINI', 'XL', 'CORE1', 'VORON', 'K1', 'K2', 'K2PLUS', 'K2PRO', 'U1', 'PRO2', 'PRO2PLUS', 'ENDER', 'COREXY', 'SLINGER', 'BOX']);
+  'MK4', 'MK3', 'MINI', 'XL', 'CORE1', 'VORON', 'K1', 'K2', 'K2PLUS', 'K2PRO', 'U1', 'PRO2', 'PRO2PLUS', 'CC', 'AD5M', 'AD5X', 'ENDER', 'COREXY', 'SLINGER', 'BOX']);
 
 /** Added to every "not reachable" of a printer: what to look at next */
 export const PRINTER_UNREACHABLE_HINT = 'Ist er eingeschaltet und im selben Netz? Prüfe auch die IP-Adresse am Drucker.';
@@ -70,7 +81,8 @@ export const PRINTER_UNREACHABLE_HINT = 'Ist er eingeschaltet und im selben Netz
 /** Visible names of the connection fields a type needs, in the order of the form */
 const NEEDED_FIELDS = Object.freeze({ bambu: { ip: 'IP-Adresse', serial: 'Seriennummer', code: 'Zugangscode' }, moonraker: { ip: 'Adresse' },
   octoprint: { ip: 'Adresse', code: 'API-Key' }, prusalink: { ip: 'Adresse', code: 'Passwort' }, creality: { ip: 'IP-Adresse' },
-  raise3d: { ip: 'Adresse', code: 'Zugriffspasswort' } });
+  raise3d: { ip: 'Adresse', code: 'Zugriffspasswort' }, elegoo: { ip: 'IP-Adresse' },
+  flashforge: { ip: 'IP-Adresse', serial: 'Seriennummer', code: 'Zugangscode' } });
 
 /**
  * Sentence naming exactly the fields that are still empty, so nobody has to guess.
@@ -94,11 +106,44 @@ export function missingFields(iface, cfg) {
 export const printerType = (iface) => (iface && Object.hasOwn(PRINTER_TYPES, iface) ? PRINTER_TYPES[/** @type {keyof typeof PRINTER_TYPES} */ (iface)] : null);
 
 /**
+ * Can the app get the print file from a printer of this type?
+ * @param {string|null|undefined} iface identifier
+ * @param {boolean} running is the print still running?
+ * @returns {boolean}
+ */
+export const handsOutFile = (iface, running) => {
+  const files = printerType(iface)?.files;
+  return files === 'always' || (files === 'running' && running);
+};
+
+/**
  * Identifiers of all types that fulfil a property.
  * @param {(typ: typeof PRINTER_TYPES[keyof typeof PRINTER_TYPES]) => boolean} condition check per type
  * @returns {string[]} identifiers in the order of the list
  */
 export const printerTypesWith = (condition) => Object.entries(PRINTER_TYPES).filter(([, type]) => condition(type)).map(([id]) => id);
+
+// serialInLogin: the serial number sits in the column "login". A version before this type takes such a row for a Bambu printer;
+// without a value in "serial" it counts as not set up: no connection, no access code sent, no search for it in the network.
+/**
+ * Row of the table printers with the serial number in `serial`, wherever the type keeps it.
+ * @param {Record<string, any>} row
+ * @returns {Record<string, any>}
+ */
+export const serialRow = (row) => (/** @type {any} */ (printerType(row.iface))?.serialInLogin ? { ...row, serial: row.login, login: null } : row);
+
+/**
+ * Columns to write: moves a serial number to "login" if the type keeps it there.
+ * @param {string} iface
+ * @param {Record<string, any>} sets column → value, gets changed
+ * @returns {void}
+ */
+export function keepSerialApart(iface, sets) {
+  if (!(/** @type {any} */ (printerType(iface))?.serialInLogin)) return;
+  delete sets.login;
+  if ('serial' in sets) sets.login = sets.serial || null;
+  sets.serial = null;
+}
 
 /**
  * File extensions a type accepts directly (lower case); empty = sending does not work for this type.

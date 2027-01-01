@@ -213,7 +213,7 @@ export function createGatewayWishes({ db, gateway, notify, reconcileState: state
       refReserve(db, Number(w.id), String(w.gateway_ref));
       db.prepare('UPDATE wishes SET gateway_ref = NULL WHERE id = ?').run(w.id);
     }
-    if (way.length) log(`Gast-Zugang: Er kennt ${counted(way.length, 'Wunsch', 'Wünsche')} nicht mehr (neu aufgebaut?) – ${stays(way.length)} in der App; `
+    if (way.length) log(`Gast-Zugang: Er kennt ${counted(way.length, 'Wunsch', 'Wünsche')} nicht mehr (neu aufgebaut?), ${stays(way.length)} in der App; `
       + '„Gast-Zugang neu aufbauen“ schickt sie zurück');
   }
   /** After every successful pickup: state, parts, messages and offer to the gateway. */

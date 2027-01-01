@@ -29,7 +29,6 @@ import { createNetworkTarget } from './network-target.js';
 import { oldPartFiles } from './network-target-smb.js';
 import { settingSet } from '../core/setting-save.js';
 import { NAS_TO_MIGRATION, migrationConfirmed } from '../db/trash.js';
-import { wordNew } from './old-words.js';
 import { DEVICE_KEY } from '../util/device-id.js';
 import { legacyNamesOf } from '../library/library-legacy.js';
 import { inOneStep } from '../db/all-or-nothing.js';
@@ -175,7 +174,7 @@ export function completeDue(plan, status, now = new Date(), timeZone = TZ) {
  * @returns {CompletePlan}
  */
 export function checkCompletePlan(b, cur, HttpError) {
-  const mode = String(wordNew('modes', b.mode ?? cur.mode)), time = String(b.time ?? cur.time);
+  const mode = String(b.mode ?? cur.mode), time = String(b.time ?? cur.time);
   const day = Number(b.day ?? cur.day), mday = Number(b.mday ?? cur.mday);
   if (!MODES.includes(mode)) throw new HttpError(400, 'Intervall: täglich, wöchentlich oder monatlich');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new HttpError(400, 'Uhrzeit wie 02:30');

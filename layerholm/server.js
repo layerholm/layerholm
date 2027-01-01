@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Die Layerholm-Autoren. Additional terms and origin: see the file NOTICE.
 // Layerholm – small server without external dependencies (Node 24, node:sqlite)
 import './lib/core/env-start.js'; // first: carry old environment variables over to the new names (R32)
 import fs from 'node:fs';
@@ -7,10 +9,9 @@ import { databaseSet, databaseOpen, databaseRights, schemaFailText } from './lib
 import { HA_RESTORED } from './lib/backup/ha-backup.js';
 import { deviceId, deviceMirror } from './lib/util/device-id.js';
 import { setupSchema, ensureIndexes } from './lib/db/schema.js';
-import { namesMigrationNeeded } from './lib/db/names-migration.js';
-import { legacyStoredNote } from './lib/core/legacy-use.js';
-import { dataFoldersMigrate, dataFoldersBack } from './lib/core/data-names.js';
+import { envFoldersFollow } from './lib/core/data-names.js';
 import { startHintSet } from './lib/core/start-hints.js';
+import { preBetaFind, preBetaStop, PRE_BETA_TEXT } from './lib/core/legacy/pre-beta.js';
 import { startFolder } from './lib/core/start-folders.js';
 import { emptyMountHint } from './lib/backup/docker-data.js';
 import { lockOrExit, writableOrExit } from './shared/data-guard.js';
@@ -29,11 +30,11 @@ import { createAuth, brakeAddressOf } from './lib/auth/auth.js';
 import { REVOKE_KEYS_FLAG, apiKeysKeptNote, apiKeysRevoke } from './lib/auth/reset-keys.js';
 import { oneLineFor } from './lib/util/log.js';
 import { announceAfterReset, createSetupCode } from './lib/auth/setup-code.js';
-import { ENCRYPTION_OFF_FLAG, ENCRYPTION_OFF_HELP, encryptionOffRun, startAbortKeyText } from './lib/auth/encryption-off.js';
-import { KeyUnusableError } from './lib/auth/encryption.js';
+import { ENCRYPTION_OFF_FLAG, ENCRYPTION_OFF_HELP, encryptionOffRun } from './lib/auth/encryption-off.js';
 import { createMigration } from './lib/backup/migration.js';
 import { createDemo } from './lib/core/demo.js';
 import { createMcp } from './lib/ai/mcp.js';
+import { createAssistants } from './lib/auth/assistants.js';
 import { round2, today, errorText, quietReport, TZ, setTimeZone, plural } from './lib/util/util.js';
 import { zoneStart } from './lib/core/time-zone.js';
 import { isOn } from './lib/core/features.js';
@@ -59,6 +60,9 @@ import { HttpError } from './lib/http/http-error.js';
 import { createTablesAccess } from './lib/db/tables.js';
 import { createTablesChecks, createTablesCreate, createTablesChange } from './lib/db/tables-rules.js';
 import { createStorageLocationKind } from './lib/inventory/storage-location-kind.js';
+import { createBins } from './lib/inventory/bins.js';
+import { installSpoolMoves } from './lib/inventory/spool-moves.js';
+import { installPlaceSpelling } from './lib/db/place-spelling.js';
 import { createTablesRoutes } from './lib/db/tables-routes.js';
 import { createReceiptBooking, createGoodsReceiptList, createGoodsReceiptBack, createGoodsReceiptRoutes } from './lib/inventory/goods-receipt.js';
 import { createInflow } from './lib/inventory/inflow.js';
@@ -92,20 +96,17 @@ const VERSION = versionOf(__dirname);
 if (process.argv.includes(ENCRYPTION_OFF_FLAG) && process.argv.includes('--help')) { console.log(ENCRYPTION_OFF_HELP); process.exit(0); }
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-/** Old German switches (lib/auth/legacy/cli-flags.json): old -> new */
-const CLI_FLAGS = /** @type {Record<string, string>} */ (JSON.parse(fs.readFileSync(new URL('./lib/auth/legacy/cli-flags.json', import.meta.url), 'utf8')).flags);
-/** Is the switch on the command line? The old German name (lib/auth/legacy/cli-flags.json) counts too. @param {string} flag new name @returns {boolean} */
-function cliFlag(flag) {
-  const old = Object.entries(CLI_FLAGS).find(([, now]) => now === flag)?.[0];
-  return process.argv.includes(flag) || (!!old && process.argv.includes(old));
-}
+/** Is the switch on the command line? @param {string} flag @returns {boolean} */
+const cliFlag = (flag) => process.argv.includes(flag);
+// Data from before the beta: nothing is touched, a notice stands in for the app (lib/core/legacy/pre-beta.js).
+const preBeta = preBetaFind(DATA_DIR);
+if (preBeta && process.argv.length > 2) { console.error(`FEHLER: ${PRE_BETA_TEXT}`); process.exit(1); } // maintenance commands change data as well
+if (preBeta) await preBetaStop({ found: preBeta, port: PORT, hosts: bindPlan().hosts });
 startFolder(DATA_DIR);
 // Only one server per data folder, taken before anything is renamed, converted or cleared away. The maintenance commands stay usable next to
 // the running app (Docker: `docker exec ... --reset-password`); they end before the clean-up steps of the modules.
 if (!['--reset-2fa', '--reset-password', REVOKE_KEYS_FLAG, ENCRYPTION_OFF_FLAG].some(cliFlag)) lockOrExit(DATA_DIR, { name: 'Layerholm' });
-const renamedNow = dataFoldersMigrate(DATA_DIR); // rename old German folder and file names in the data folder (lib/core/data-names.js, R32)
-/** The start ends here: what it has just renamed goes back, otherwise the previous version would not find its folders. @returns {void} */
-const renamedBack = () => { dataFoldersBack(DATA_DIR, { only: Object.keys(renamedNow).filter((name) => /moved|linked/.test(renamedNow[name])) }); };
+envFoldersFollow(DATA_DIR);
 { // check before creating the database; the setup page shows the hint (lib/auth/auth.js), the log gets it too
   const emptyHint = emptyMountHint({ dataDir: DATA_DIR });
   startHintSet('data-folder-empty', emptyHint);
@@ -119,11 +120,11 @@ const PRINTFILES_DIR = path.join(SHARE_DIR, 'Drucke');
 const PASSWORD = process.env.APP_PASSWORD || '';
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-startFolder(path.join(DATA_DIR, 'backups'), { undo: renamedBack });
+startFolder(path.join(DATA_DIR, 'backups'));
 const PRINT_FILE_RE = /\.(3mf|gcode|bgcode|stl|obj|step|stp)$/i;
 // Share folder writable for everyone (default): other users also write into it via the network share; with druckordner_privat only for the app and group (bk3-F)
 const SHARE_MODE = inboxFolderMode(process.env);
-startFolder(PRINTFILES_DIR, { mode: SHARE_MODE, undo: renamedBack });
+startFolder(PRINTFILES_DIR, { mode: SHARE_MODE });
 
 /** Move loose print files from earlier (directly in the share) once into `Drucke`. @returns {void} */
 function moveLoosePrintFiles() {
@@ -141,7 +142,7 @@ function moveLoosePrintFiles() {
 }
 try { moveLoosePrintFiles(); } catch (e) { console.log('Druckordner aufräumen:', e.message); }
 const DB_FILE = databasePath(DATA_DIR);
-writableOrExit(DB_FILE, { name: 'Layerholm', undo: renamedBack }); // before the first write: a sentence instead of a stack
+writableOrExit(DB_FILE, { name: 'Layerholm' }); // before the first write: a sentence instead of a stack
 // damaged file: set it aside and start empty instead of a restart loop (lib/db/database-start.js)
 const { db: opened, aside: dbAside, outHaCopy } = databaseOpen(DB_FILE);
 /** @type {import('./lib/core/types.js').Db} */
@@ -155,7 +156,6 @@ databaseRights(DB_FILE); // set the database permissions tight right away, inste
 // because exactly then the app does not start and the button in the UI is not reachable (lib/auth/encryption-off.js)
 if (process.argv.includes(ENCRYPTION_OFF_FLAG)) {
   const code = encryptionOffRun(db);
-  if (namesMigrationNeeded(db)) dataFoldersBack(DATA_DIR); // the start already renamed the folders, the database still has the old names
   db.close();
   process.exit(code);
 }
@@ -172,30 +172,10 @@ try {
   console.error('Stand vorher nicht gesichert, die Sorten werden diesmal nicht zusammengeführt –', errorText(e));
 }
 // new version: back up the state before the start extends the database – way back to the previous version (lib/core/package-info.js, BT9-09);
-// failed → LAST_VERSION stays, the next start tries again (BT9e-06). If the start also converts the old German names
-// (lib/db/names-migration.js), it is the same single copy (with a marker file for the way back); if it is not created (disk full), the app does
-// not start and leaves the database untouched (bt12-8): the previous version keeps running, install.sh restores it itself on an update
-const namesNeeded = namesMigrationNeeded(db);
-/** @type {unknown} */ let saveError = null;
-/**
- * Remember the error during the backup for the abort message.
- * @param {unknown} e error
- * @returns {void}
- */
-const saveFailed = (e) => { saveError = e; };
-const updateSaved = await beforeUpdateTryEncrypted(db, path.join(DATA_DIR, 'backups'), today, VERSION, { names: namesNeeded, onError: saveFailed });
-if (namesNeeded && !updateSaved) {
-  console.error(saveError instanceof KeyUnusableError
-    ? startAbortKeyText({ platform: PLATFORM, nodePath: process.execPath, appDir: __dirname, dataDir: DATA_DIR })
-    : `FEHLER: Der Stand vor dem Umstieg auf die englischen Namen konnte nicht gesichert werden (${saveError instanceof HttpError ? saveError.message : errorText(saveError)}). `
-    + 'Die App startet so nicht und ändert nichts an der Datenbank. Behebe die Ursache (meist zu wenig Platz: Sicherungen aufräumen) und starte neu.');
-  // The database keeps the old names, so the folders renamed at startup go back too (the previous version would not find them; f12d3-1)
-  dataFoldersBack(DATA_DIR);
-  process.exit(1);
-}
-// Create tables and bring older databases up to date (lib/db/schema.js); what the start converted of old names is shown under 'Mehr › Status › Alte Namen'
-try { legacyStoredNote(setupSchema(db)); } catch (e) { // rolled back; the folders renamed at startup go back with the old names
-  if (namesMigrationNeeded(db)) dataFoldersBack(DATA_DIR);
+// failed → LAST_VERSION stays, the next start tries again (BT9e-06)
+const updateSaved = await beforeUpdateTryEncrypted(db, path.join(DATA_DIR, 'backups'), today, VERSION);
+// Create tables and bring older databases up to date (lib/db/schema.js)
+try { setupSchema(db); } catch (e) { // rolled back
   console.error(schemaFailText(e));
   process.exit(1);
 }
@@ -247,7 +227,7 @@ const {
 // Create a record (prepareCreate, createRecord) including the shopping list reconciliation after a booking (tickShopping)
 const { createRecord: createRecordRaw, itemQuantity, tickShopping } = createTablesCreate({
   db, checkLocationParent, nextSort, getRow, PRINTER_DEFAULTS, DEFAULT_AMS_TYPE, clampAmsSlots, REFILL_RE, requirePlatePrinter, cleanRecord,
-  fixShopFields, applyStatusRules, inheritHex, checkCustomer, transaction, insert, nextCustomerNo, clearOtherDefaultPlates, parseNumber,
+  fixShopFields, applyStatusRules, inheritHex, checkCustomer, transaction, insert, nextCustomerNo, clearOtherDefaultPlates, parseNumber, fetchCore: () => core,
 });
 // Change a record (prepareUpdate, updateRecord): invoice lock, spool follow-up, AMS slots, renaming a storage location
 const { stripProjectForViewer, updateRecord: updateRecordRaw } = createTablesChange({
@@ -256,8 +236,10 @@ const { stripProjectForViewer, updateRecord: updateRecordRaw } = createTablesCha
 });
 // Storage location kind for accessories and spare parts: no filament there (lib/inventory/storage-location-kind.js)
 const storageLocationKind = createStorageLocationKind({ db });
-const createRecord = storageLocationKind.forCreate(createRecordRaw);
-const updateRecord = storageLocationKind.forChange(updateRecordRaw);
+const bins = createBins({ db, transaction });
+const createRecord = storageLocationKind.forCreate(bins.forCreate(createRecordRaw));
+const updateRecord = storageLocationKind.forChange(bins.forChange(updateRecordRaw));
+installSpoolMoves(db, featOn);
 
 // Trash + restore a backup
 const trash = createTrash({ db, HttpError, transaction, deviceId: DEVICE });
@@ -279,7 +261,7 @@ const migration = createMigration({ db, DATA_DIR, HttpError, send, trash, userCo
 // Emergency: phone with the authenticator app gone → `node server.js --reset-2fa` switches two-factor sign-in off for everyone
 if (cliFlag('--reset-2fa')) {
   auth.reset2fa();
-  console.log('Zwei-Faktor-Anmeldung für alle Konten abgeschaltet, Zugriff von außen ausgeschaltet.');
+  console.log('Zwei-Faktor-Anmeldung für alle Konten abgeschaltet, Passkeys gelöscht, Zugriff von außen ausgeschaltet.');
   process.exit(0);
 }
 if (cliFlag('--reset-password')) {
@@ -297,7 +279,7 @@ const deleteList = createDeleteList({ db, DATA_DIR, HttpError, transaction, dele
   protocol: (e) => gatewayDelete.logEntry(e) });
 // Extensions (AMS, prints, prices, notices, backups …)
 const core = createCore({
-  db, HttpError, today, round2, parseNumber, cleanValue, transaction, getRow, send, readBody, trash, deleteList,
+  db, HttpError, today, round2, parseNumber, cleanValue, transaction, getRow, send, readBody, trash, deleteList, createRecord,
   // Wishes of the guest gateway: the deletion path of the wishes calls onDeleted (the wishes are created only below, the call comes later)
   gatewayWishes: { onDeleted: (wishId) => gatewayWishes.onDeleted(wishId), refresh: gatewayRefresh, connected: gatewayConnected },
   // Gateway part of the information response (M7; the gateway information is created below, the call comes later)
@@ -306,6 +288,7 @@ const core = createCore({
   // Evaluate an order mail from the Telegram bot (ai is created only below, the call comes later)
   mailJob: (text) => ai.createJob({ text }),
 });
+installPlaceSpelling(db); // after all tables are there
 // Empty the database journal after guest deletions and every six hours (bk3-B, lib/db/wal-clear.js)
 const walEmpty = createWalEmpty({ db, log: (m) => console.log(m) });
 // (onRestore accepts only one function: the marker `Pforte neu aufbauen` (rebuild gateway) hangs on the same one; gatewayRebuild is created further down)
@@ -418,10 +401,13 @@ certificateReporterSet((text) => {
 const ai = createAi({ db, HttpError, send, round2 });
 // Import / remove sample data, reset everything (admin only)
 const demo = createDemo({ db, HttpError, send, readBody, transaction, call: (...a) => internalApi(...a), checkPassword: auth.checkPassword,
-  makeBackup: async () => core.backupBefore(), afterReset: () => core.syncPrinters() });
+  makeBackup: async () => core.backupBefore(), afterReset: () => core.syncPrinters(), core });
+// Sign-in for AI assistants (OAuth for /mcp, feature `mcp_oauth`, lib/auth/assistants.js)
+const assistants = createAssistants({ db, featOn: (k) => core.featOn(k), secure: (req) => auth.secure(req), userCount: () => auth.userCount(), send, readBody,
+  HttpError, logEvent: (...a) => core.logEvent(...a) });
 // AI assistant interface (MCP, feature `mcp`): tools call the own interface with the rights of the API key
 const mcp = createMcp({ featOn: (k) => core.featOn(k), apiUser: (req) => core.apiEntry.apiUser(req), call: (...a) => internalApi(...a),
-  allowed: (u, m, p) => auth.allowed(u, m, p), version: VERSION });
+  allowed: (u, m, p) => auth.allowed(u, m, p), assistant: assistants.mcpAccess, version: VERSION });
 // ---------- Goods receipt and inflow (lib/inventory/goods-receipt.js, lib/inventory/inflow.js) ----------
 // Inflow (ordered, not there yet): list, save, delete and the route /api/incoming
 const { listIncoming, saveIncoming, handleIncoming, openDelivery, settleDelivery } = createInflow({
@@ -469,11 +455,11 @@ const { sendPublicPages, sendLegalText } = createPublicPages({ core, serveStatic
 // lib/http/request-chain.js): sample data and MCP call the own interface in the same process (lib/http/internal-api.js) –
 // with the checks of the chain (internalReject, distributeToRights)
 const security = createRequestSecurity({ auth, db, password: PASSWORD });
-const { handleApiRequest, internalReject, distributeToRights } = createApiChain({ core, auth, ai, migration, demo, gatewayRebuild, gatewayGuests,
+const { handleApiRequest, internalReject, distributeToRights } = createApiChain({ core, auth, ai, migration, demo, assistants, gatewayRebuild, gatewayGuests,
   gatewayPickup, gatewayCatalog, uiSetting, handleTrash, handleSpoolBulk, handleSpoolUndo, rejectBlockedDeletes, handleShopGroup, handleTable, handlePurchaseRoutes,
   handleIncoming, handleInfoRoutes, handleLocationOrder });
 const { internalApi } = createInternalApi({ apiParts, reject: internalReject, forward: distributeToRights });
-const { handleRequest } = createRequestHandler({ core, mcp, security, handleApiRequest, sendPublicPages, sendLegalText, serveStatic });
+const { handleRequest } = createRequestHandler({ core, mcp, assistants, security, handleApiRequest, sendPublicPages, sendLegalText, serveStatic });
 
 // Create the server, Spoolman WebSocket, shutdown and safety net (lib/http/server-start.js)
 const server = createHttpServer(handleRequest);

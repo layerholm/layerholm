@@ -31,10 +31,24 @@ function slotTaken(db, row) {
   return null;
 }
 
+/** The compartment of a spool, taken meanwhile or gone: it comes back at the place without one. @param {Db} db @param {Row} row @returns {string|null} note */
+function binTaken(db, row) {
+  if (!row.bin || row.ams_unit_id || row.status === 'empty') return null;
+  const place = db.prepare('SELECT id, name, bins FROM locations WHERE id = ?').get(row.bin_place);
+  if (!place || nameKey(place.name) !== nameKey(row.location)) return null; // the number does not count without its place
+  const taken = db.prepare(`SELECT 1 FROM spools WHERE bin_place = ? AND bin = ? AND status <> 'empty' AND ams_unit_id IS NULL AND namekey(location) = namekey(?)`)
+    .get(place.id, row.bin, place.name);
+  if (!taken && row.bin <= Number(place.bins || 0)) return null;
+  const why = taken ? 'ist inzwischen belegt' : 'gibt es nicht mehr';
+  return `Fach ${row.bin} ${why}. Die Rolle liegt ohne Fach in „${place.name}“.`;
+}
+
 /** Slot, lid and chip of a spool. @param {Db} db @param {Row} row @returns {string[]} */
 function spool(db, row) {
   const notes = [], slot = slotTaken(db, row);
   if (slot) { row.ams_unit_id = null; row.ams_slot = null; row.location = row.prev_location ?? null; notes.push(slot); }
+  const bin = binTaken(db, row);
+  if (bin) { row.bin = null; row.bin_place = null; notes.push(bin); }
   if (row.cap_no && db.prepare('SELECT 1 FROM spools WHERE cap_no = ?').get(row.cap_no)) {
     notes.push(`Deckel ${row.cap_no} steckt inzwischen auf einer anderen Rolle. Die Rolle kommt ohne Deckel zurück.`);
     row.cap_no = null;

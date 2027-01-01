@@ -24,7 +24,7 @@ const STOCK_BY_MATERIAL_SQL = `SELECT COALESCE(NULLIF(TRIM(material), ''), '?') 
         SUM(CASE WHEN status = 'empty' THEN 0 WHEN remaining_g IS NOT NULL THEN remaining_g
           WHEN status = 'new' THEN COALESCE(weight_g, ${DEFAULT_SPOOL_G}) ELSE 0 END) AS g, COUNT(*) AS n
       FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0 GROUP BY 1 ORDER BY 1`;
-const PRINTS_BY_RESULT_SQL = `SELECT CASE WHEN ${openOutcomeSql('prints')} THEN 'unrated'
+const PRINTS_BY_RESULT_SQL = `SELECT CASE WHEN ${openOutcomeSql('prints')} THEN 'unrated' WHEN mark IS NOT NULL THEN mark
   WHEN success = 0 AND COALESCE(waste_pct, 100) >= 100 THEN 'failed' WHEN success = 0 THEN 'partial'
           WHEN flawed = 1 THEN 'flawed' ELSE 'good' END AS result,
         COUNT(*) AS n, COALESCE(SUM(grams), 0) AS g, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(cost_total), 0) AS c FROM prints GROUP BY 1`;

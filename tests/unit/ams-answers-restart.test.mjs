@@ -49,7 +49,7 @@ function see(app, tray) {
 test('"Nicht übernehmen" survives the restart and counts only for this spool in this slot', () => {
   const { db } = world();
   let app = start(db);
-  app.amsOpenSolve({ key: see(app, GREEN)[0].key, action: 'nein' });
+  app.amsOpenSolve({ key: see(app, GREEN)[0].key, action: 'no' });
   app = start(db);
   assert.deepEqual(see(app, GREEN), [], 'the same report after a restart: not asked again');
   assert.equal(see(app, RED).length, 1, 'another spool in the slot: asked');
@@ -59,7 +59,7 @@ test('"Nicht übernehmen" survives the restart and counts only for this spool in
 test('"Nicht übernehmen" is forgotten once the slot was empty', () => {
   const { db } = world();
   let app = start(db);
-  app.amsOpenSolve({ key: see(app, GREEN)[0].key, action: 'nein' });
+  app.amsOpenSolve({ key: see(app, GREEN)[0].key, action: 'no' });
   see(app, EMPTY);
   assert.equal(see(start(db), GREEN).length, 1);
 });

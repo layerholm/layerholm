@@ -54,7 +54,7 @@ let accItems = [];
 let accCategories = [];
 
 /** May the account write? (like costs: not “view only”, not guest) @returns {boolean} */
-const accMayEdit = () => !me || me.role !== 'view';
+const accMayEdit = () => !me || me.areas?.stock === true || (me.role !== 'view' && me.areas?.stock !== false);
 /** Name for comparing duplicate items. @param {string} name @returns {string} */
 const accNormName = (name) => calibNormName(String(name || '').replace(ACC_PACK_SUFFIX, ''));
 /** Is anything left (in stock or in use)? @param {AccessoryItem} it @returns {boolean} */
@@ -134,7 +134,7 @@ function accFilterHtml() {
   const locations = [...new Set([...(state.accessoryLocations || []).map((l) => l.name), ...(state.locations || []).map((l) => l.name), ...accItems.flatMap(accLocationsOf)])];
   return `<div class="chips wrap" data-css="margin-bottom:8px">${chip('', 'Alle')}${cats.map((c) => chip(c, c)).join('')}</div>
     <div class="row" data-css="gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <input type="search" id="accessories-q" placeholder="Suchen: Artikel, Shop, Drucker …" value="${esc(accUi.q)}" data-css="flex:1;min-width:150px">
+      <input type="search" id="accessories-q" aria-label="Zubehör suchen" placeholder="Suchen: Artikel, Shop, Drucker …" value="${esc(accUi.q)}" data-css="flex:1;min-width:150px">
       <select id="accessories-location" aria-label="Lagerort"><option value="">📍 alle Lagerorte</option>
         ${locations.map((o) => `<option${accUi.place === o ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="accessories-all"${accUi.all ? ' checked' : ''}> auch aufgebrauchte</label></div>`;
@@ -432,6 +432,7 @@ function accNewFormHtml() {
       <label class="field">Kategorie<select name="category">${cats}</select></label>
       <label class="field">Datum<input type="date" name="date" value="${today()}"${dateAttrs()} required></label>
       <label class="field">Preis der Packung (€)<input name="price" inputmode="decimal" required></label>
+      ${feat('purchase_vat') ? vatFieldHtml({}) : ''}
       <label class="field">Stück je Packung<input name="pack_qty" inputmode="numeric" value="1"></label>
       <label class="field">Shop<input name="shop" list="dl-shop"></label>
       <label class="field">Lagerort<select name="location"><option value="">–</option>${locations}</select></label>

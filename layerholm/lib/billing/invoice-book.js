@@ -1,6 +1,5 @@
 // Outgoing invoice book (lib/billing/invoice.js): list of all documents with status and sums, as CSV, sums per customer and the
 // income for the annual list by payment receipt (cash-basis principle, with proportional VAT).
-import { legacyNamesOf } from '../library/library-legacy.js';
 import { round2, csvCell, germanDay } from '../util/util.js';
 import { TYPES, METHODS, euroText, parseJsonOr } from './invoice-basics.js';
 import { queryMatcher } from '../http/routes-helper.js';
@@ -40,7 +39,7 @@ const dunningsOf = (db, invoiceId) => (hasDunnings(db) ? db.prepare('SELECT id, 
  * @param {import('../core/types.js').Db} db
  * @param {any} d frozen data of the invoice (total, tax)
  * @param {number} invoiceId
- * @returns {{ taxes: Map<number, number>, shifts: { date: string, tax: number, returned: boolean }[] }}
+ * @returns {{ taxes: Map<number, number>, shifts: import('./payment-tax.js').Shift[] }}
  */
 function taxesOf(db, d, invoiceId) {
   if (!d || !d.total || !d.tax) return { taxes: new Map(), shifts: [] };
@@ -56,14 +55,16 @@ function taxesOf(db, d, invoiceId) {
   return invoiceTaxes(d, invoiceId, payments, corrections, dunningsOf(db, invoiceId));
 }
 
-/** What happened to the money in a row without money. @param {{ tax: number, returned: boolean }} shift @param {boolean} dunned @returns {string} */
+/** What happened to the money in a row without money. @param {import('./payment-tax.js').Shift} shift @param {boolean} dunned @returns {string} */
 function shiftText(shift, dunned) {
+  if (shift.rounding) return 'Rundungsausgleich der USt';
   if (shift.tax < 0) return shift.returned ? 'Zurückgenommene Gebührenzahlung zählte zur Rechnung' : 'Zahlung deckt jetzt die Mahngebühr';
   return dunned ? 'Zahlung der Mahngebühr zählt jetzt zur Rechnung' : 'Überzahlung zählt jetzt zur Rechnung';
 }
 
 /**
- * Rows without money: the day on which money already received became the payment of a dunning fee (or the other way round).
+ * Rows without money: the day on which money already received became the payment of a dunning fee (or the other way round), or a cent of
+ * VAT was evened out.
  * @param {import('../core/types.js').Db} db
  * @param {string} year
  * @returns {any[][]} date, type, category, text, amount (0), VAT
@@ -122,8 +123,7 @@ export function createInvoiceBook({ db, status, loadMaps }) {
    */
   function statusCounts(rows) {
     /** @type {Record<string, number>} */
-    // a tab left open over the update still reads the old key
-    const counts = { all: rows.length, ...Object.fromEntries(legacyNamesOf('count-field', 'all').map((old) => [old, rows.length])) };
+    const counts = { all: rows.length };
     for (const r of rows) counts[r.status] = (counts[r.status] || 0) + 1;
     counts.open = rows.filter((r) => OPEN_STATES.includes(r.status)).length;
     return counts;

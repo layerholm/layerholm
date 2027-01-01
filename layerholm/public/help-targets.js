@@ -11,6 +11,7 @@ const helpTargetSwitchGroup = { power_button: 'power', emergency_stop: 'power' }
 
 /** Buttons the search can lead to: [title, note, search words, address, may see it]. @type {[string, string, string, string, () => boolean][]} */
 const helpTargetButtons = [
+  ['Neue Rolle anlegen', 'Knopf im Lager', 'rolle spule neu neue anlegen hinzufügen eintragen filament restgewicht', '#stock?f=add-single', () => !viewerOnly()],
   ['Updates suchen', 'Knopf „Jetzt prüfen“ auf Status', 'updates update version neue status aktualisieren suchen', '#status?t=updates&f=st-update-check',
     () => isAdmin()],
   ['Alle Drucker ausschalten (Notfall)', 'Knopf auf der Seite Drucker', 'notfallknopf notaus not-aus alle drucker aus steckdose',
@@ -28,18 +29,20 @@ const helpTargetButtons = [
   ['Preise für die Berechnung', 'Karte in den Einstellungen', 'druckkosten strompreis marge verbrauchsmaterial anteil am druckerpreis abschreibung', '#settings?g=costs&f=set-form',
     () => isAdmin()],
   ['Hell oder Dunkel einstellen', 'Einstellungen › Darstellung', 'darstellung hell helles dunkel dunkles dunkelmodus dark mode darkmode nachtmodus theme design aussehen',
-    '#settings?g=display', () => true],
+    '#settings?g=display&f=theme', () => true],
   ['Datensicherung & Export', 'Bereich in den Einstellungen', 'sicherung sichern daten backup export exportieren excel csv zurückspielen wiederherstellen kopie nas',
     '#settings?g=backup', () => isAdmin()],
   ['Passwort und Konto', 'Einstellungen › Konto', 'passwort kennwort abmelden ausloggen anmelden benutzer konto nutzer name ändern', '#settings?g=account', () => true],
   ['Lagerort anlegen', 'Einstellungen › Lager', 'lagerort lagerorte regal schrank kiste fach neu neuen anlegen hinzufügen', '#settings?g=stock&f=loc-add',
     () => isAdmin()],
+  ['Kaufbeleg eintragen, Combo-Preis aufteilen', 'Knopf in der Karte des Druckers',
+    'combo kombi bundle kaufbeleg kaufpreis rechnung quittung garantie drucker ams preis aufteilen', '#settings?g=printer&f=purchase-receipt',
+    () => isAdmin() && feat('purchase_receipts')],
   ['Drucker anlegen oder ändern', 'Einstellungen › Drucker', 'drucker hinzufügen anlegen einrichten verbinden neu neuen löschen entfernen name ändern',
     '#settings?g=printer', () => isAdmin()],
   ['Absender und Steuernummer', 'Einstellungen › Rechnungen & Angebote', 'absender steuernummer mehrwertsteuer umsatzsteuer bankdaten iban kleinunternehmer',
     '#settings?g=invoice', () => isAdmin() && feat('invoicing')],
   ['Zeit und Zeitzone', 'Einstellungen › Zeitzone', 'zeit uhrzeit zeitzone umstellen datum', '#settings?g=time', () => isAdmin()],
-  ['Neue Rolle anlegen', 'Knopf im Lager', 'rolle spule neu neue anlegen hinzufügen eintragen filament restgewicht', '#stock?f=add-single', () => !viewerOnly()],
 ];
 
 /**

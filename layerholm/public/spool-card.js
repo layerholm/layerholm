@@ -6,6 +6,12 @@
 // Prefix: card (spool card) – global names in this file are called card… or CARD_… (tools/global-names.mjs checks this)
 
 /* ---------- QR lid and spool card ---------- */
+/** Paid price, its amount without VAT and the price per kg as the calculations take it. @param {Spool} s @returns {string} HTML */
+function cardPriceText(s) {
+  if (!s.price) return '';
+  const extra = [vatNote(s), s.weight_g ? `${fmtEur((vatUsedPrice(s) / s.weight_g) * 1000)}/kg` : ''].filter(Boolean).join(', ');
+  return `${fmtEur(s.price)}${extra ? ` <small class="muted">(${extra})</small>` : ''}`;
+}
 /**
  * Line „label: value“ in the spool card; empty values are dropped
  * @param {string} k label
@@ -26,15 +32,22 @@ function cardPackText(s) {
   return s.sealed ? 'eingeschweißt' : s.unpacked_at ? `ausgepackt ${cardDateOnly(s.unpacked_at)}` : '';
 }
 /**
- * What a sample sits on: nothing, a spool from the empty spools or a core of its own weight.
+ * What a sample or refill sits on: nothing, a spool from the empty spools or a core of its own weight.
  * @param {Spool} s
  * @returns {string} empty for other rolls and as long as the question is open
  */
 function cardReelText(s) {
-  if (!isSampleSize(s.weight_g)) return '';
+  if (!isSampleSize(s.weight_g) && !(s.refill && s.reel_id > 0)) return '';
   const weight = Number(s.tare_g) > 0 ? `${fmtNum(Number(s.tare_g), 0)} g` : '';
-  if (s.reel_id > 0) return `aus dem Leerspulen-Lager, ${weight}`;
+  if (s.reel_id > 0) return ['aus dem Leerspulen-Lager', weight].filter(Boolean).join(', ');
   return weight || (spoolReelOpen(s) ? 'noch offen' : 'ohne Spule');
+}
+/** Color of the spool: the stored code, or the guess from its name, said as such. @param {Spool} s @returns {string} HTML */
+function cardColorHtml(s) {
+  /** The dot in front of the value. @param {string} hex @returns {string} HTML */
+  const swatch = (hex) => `<i class="card-sw" data-css="background:${colorFill(hex, s.more_colors)}"></i> `;
+  if (s.color_hex) return swatch(s.color_hex) + esc([s.color_hex, ...moreColors(s.more_colors)].join(' + ').toUpperCase());
+  return spoolHexGuessed(s) ? swatch(spoolHex(s)) + SPOOL_HEX_GUESS_TEXT : '';
 }
 /**
  * everything about the spool at a glance (data, profile, extra fields) – without having to go into submenus
@@ -50,15 +63,16 @@ function cardFactsHtml(s) {
     cardCardKv('Deckel', s.cap_no ? `Nr. ${esc(s.cap_no)}` : ''),
     cardCardKv('Rollengewicht', s.weight_g ? `${fmtNum(s.weight_g, 0)} g` : ''),
     cardCardKv('Spule', cardReelText(s)),
-    cardCardKv('Preis', s.price ? `${fmtEur(s.price)}${s.weight_g ? ` <small class="muted">(${fmtEur((s.price / s.weight_g) * 1000)}/kg)</small>` : ''}` : ''),
+    cardCardKv('Preis', cardPriceText(s)),
     cardCardKv('Gekauft', [s.purchase_date ? fmtDate(s.purchase_date) : '', s.shop ? esc(s.shop) : ''].filter(Boolean).join(' · ')),
     cardCardKv('Verpackung', cardPackText(s)),
     cardCardKv('Angebrochen', s.opened_at ? cardDateOnly(s.opened_at) : ''),
     cardCardKv('Getrocknet', s.dried_at ? cardDateOnly(s.dried_at) : ''),
     feat('lot') && s.lot ? `<div class="card-kv"><span class="muted">Charge</span><b><button type="button" class="linkbtn" data-card="lot">${esc(
       s.lot)} ›</button></b></div>` : '',
-    feat('lent') && s.lent_to ? cardCardKv('Verliehen', `an ${esc(s.lent_to)}${s.lent_until ? ` · zurück bis ${fmtDate(s.lent_until)}` : ''}`) : '',
-    cardCardKv('Farbe', s.color_hex ? `<i class="card-sw" data-css="background:${cssCol(s.color_hex)}"></i> ${esc(String(s.color_hex).toUpperCase())}` : ''),
+    feat('lent') && s.lent_to ? cardCardKv('Verliehen', [s.lent_to === 'verliehen' ? 'ja' : `an ${esc(s.lent_to)}`,
+      s.lent_until ? `zurück bis ${fmtDate(s.lent_until)}` : ''].filter(Boolean).join(' · ')) : '',
+    cardCardKv('Farbe', cardColorHtml(s)),
     cardCardKv('Druckwerte', [so.nozzle_temp && `Düse ${esc(so.nozzle_temp)}`, so.bed_temp && `Bett ${esc(so.bed_temp)}`, so.plate && esc(so.plate)].filter(Boolean).join(' · ')),
     cardCardKv('Profil', so.studio_profile ? esc(so.studio_profile) : ''),
     ...[...xfPairs('spool', s.extra), ...xfPairs('sort', so.extra)].map(([l, w]) => cardCardKv(esc(l), esc(w))),
@@ -70,7 +84,7 @@ function cardFactsHtml(s) {
  * @returns {string} HTML
  */
 function cardWeighedKv(w) {
-  return w ? cardCardKv('Zuletzt gewogen', `${fmtDateTime(w.at)} · ${legacyValue('weighedVia', w.via) === 'scale' ? 'Waage' : 'von Hand'}`) : '';
+  return w ? cardCardKv('Zuletzt gewogen', `${fmtDateTime(w.at)} · ${w.via === 'scale' ? 'Waage' : 'von Hand'}`) : '';
 }
 /**
  * Buttons for sealed/unpacked and airtight/unpacked (depending on state and feature).
@@ -85,86 +99,160 @@ function cardPackButtonsHtml(s) {
             ' Luftdicht verpackt'}</button>` : ''}`;
 }
 /**
- * Action buttons of the spool card; disabled features are left out.
+ * The other actions of the spool card, the frequent ones first; disabled features are left out.
  * @param {Spool} s
  * @returns {string} HTML
  */
 function cardButtonsHtml(s) {
-  const next = SPOOL_NEXT_ACTION[s.status];
   const inUse = s.status !== 'empty';
-  return `<div class="btn-row" data-css="flex-wrap:wrap">
-        <button type="button" class="btn" data-card="${next[0]}">${next[1]}</button>
-        ${cardPackButtonsHtml(s)}
+  return `<div class="btn-row card-actions">
+        <button type="button" class="btn" data-card="edit">${ICON.edit} Bearbeiten</button>
         ${inUse ? `<button type="button" class="btn" data-card="ams">${iconHtml('ams')} ${s.ams_unit_id ? 'Anderes Fach' : terms('In die Mehrfarb-Einheit') +
           ' legen'}</button>` : ''}
-        <button type="button" class="btn" data-card="edit">${ICON.edit} Bearbeiten</button>
-        ${spoolReelPossible(s) ? '<button type="button" class="btn" data-card="reel">' + iconHtml('empty-spool') + ' Auf Leerspule?</button>' : ''}
+        <button type="button" class="btn" data-card="label">${iconHtml('labels')} Etikett</button>
         ${s.cap_no ? '<button type="button" class="btn" data-card="uncap">Deckel abnehmen</button>'
           : inUse ? '<button type="button" class="btn" data-card="cap">Deckel zuordnen</button>' : ''}
-        <button type="button" class="btn" data-card="label">${iconHtml('labels')} Etikett</button> <button type="button" class="btn" data-card="nfc">${iconHtml('nfc')} NFC</button>
-        <button type="button" class="btn" data-card="sort">${iconHtml('clipboard')} Steckbrief & Profil</button>
-        <button type="button" class="btn" data-card="usage">${iconHtml('clock')} Verbrauch</button>
-        ${feat('calibration') ? '<button type="button" class="btn" data-card="calib">' + iconHtml('target') + ' Kalibrierung</button>' : ''}
+        ${spoolReelPossible(s) ? '<button type="button" class="btn" data-card="reel">' + iconHtml('empty-spool') + ' Auf Leerspule?</button>' : ''}
         ${feat('drying_log') ? `<button type="button" class="btn" data-card="drylog">${iconHtml('drop')} Trocknen${s.dried_at ? ` <small class="muted">${fmtDate(
           s.dried_at)}</small>` : ''}</button>` : ''}
         ${feat('dryer') && inUse ? '<button type="button" class="btn" data-card="dryer">' + iconHtml('plug') + ' In den Trockner</button>' : ''}
+        ${cardPackButtonsHtml(s)}
+        <button type="button" class="btn" data-card="usage">${iconHtml('clock')} Verbrauch</button>
+        <button type="button" class="btn" data-card="sort">${iconHtml('clipboard')} Steckbrief & Profil</button>
+        <button type="button" class="btn" data-card="nfc">${iconHtml('nfc')} NFC</button>
+        ${feat('calibration') ? '<button type="button" class="btn" data-card="calib">' + iconHtml('target') + ' Kalibrierung</button>' : ''}
         ${feat('lent') && inUse ? `<button type="button" class="btn" data-card="${s.lent_to ? 'lendback' : 'lend'}">${iconHtml('lend')} ${s.lent_to
           ? 'Zurückbekommen' : 'Verleihen'}</button>` : ''}
         ${feat('price_history') ? '<button type="button" class="btn" data-card="prices">' + iconHtml('trend') + ' Preise</button>' : ''}
+        ${s.status === 'new' && !viewerOnly() ? '<button type="button" class="btn" data-card="empty">Verbraucht</button>' : ''}
         ${viewerOnly() ? '' : '<button type="button" class="btn danger" data-card="delete">Löschen</button>'}
       </div>`;
 }
 /**
- * What is asked for most often, right under the head of the card: remaining weight and storage location.
+ * The three things done most, always in sight: weigh, subtract the consumption and the next state (used up, opened, taken back).
  * @param {Spool} s
- * @returns {string} HTML, empty for a used-up spool
+ * @returns {string} HTML
  */
 function cardQuickHtml(s) {
-  if (s.status === 'empty') return '';
-  const place = s.ams_unit_id ? '' : '<button type="button" class="btn" data-card="place">' + iconHtml('pin') + ' Lagerort</button>'; // in a unit the slot says where
-  return `<div class="btn-row card-quick"><button type="button" class="btn primary" data-card="rest">${ICON.scale} Wiegen</button>${place}</div>`;
+  const next = SPOOL_NEXT_ACTION[s.status];
+  if (s.status === 'empty') return `<div class="card-quick"><button type="button" class="btn primary" data-card="${next[0]}">${next[1]}</button></div>`;
+  const use = stockRemainingInfo(s) ? '<button type="button" class="btn" data-card="deduct">Verbrauch abziehen</button>' : ''; // nothing to subtract from an unknown rest
+  return `<div class="card-quick"><button type="button" class="btn primary" data-card="rest">${ICON.scale} Wiegen</button>${use}
+    <button type="button" class="btn" data-card="${next[0]}">${next[1]}</button></div>`;
 }
 /** Window with just the storage location of a spool. @param {Spool} s @returns {void} */
 function cardPlaceDialog(s) {
   formOpenModal({
     title: 'Lagerort',
-    body: `<label class="field">Lagerort${locPickWrap(`<select name="location">${locationOptions(s.location)}</select>`)}</label>`,
-    onSubmit: (data) => cardSavePlace(s, String(/** @type {any} */ (data).location) || null),
+    body: `<label class="field">Lagerort${locPickWrap(`<select name="location">${locationOptions(s.location)}</select>`)}</label>${binsFieldHtml(s)}`,
+    onSubmit: (/** @type {any} */ data) => cardSavePlace(s, String(data.location) || null, data.bin),
   });
 }
-/** Store the location; asks first if it was changed elsewhere meanwhile. @param {Spool} s @param {string|null} location @returns {Promise<void>} */
-async function cardSavePlace(s, location) {
+/**
+ * Store the location and compartment; asks first if it was changed elsewhere meanwhile.
+ * @param {Spool} s
+ * @param {string|null} location
+ * @param {string} [bin]
+ * @returns {Promise<void>}
+ */
+async function cardSavePlace(s, location, bin) {
   try {
     if (!await spoolStill(s, null, ['location'])) return;
-    await api('PUT', `spools/${s.id}`, { location });
+    await api('PUT', `spools/${s.id}`, { location, ...(bin === undefined ? {} : { bin: bin || null }) });
     toast('Lagerort gespeichert');
     await stockRefresh();
   } catch (e) { fail(e); }
 }
+/** Note after the scale booked clearly more than before, with the two answers. @param {Spool} s @returns {string} HTML */
+function cardHeavierHtml(s) {
+  const before = s.heavier_from;
+  if (before === null || before === undefined || !feat('tidy_hints') || s.status === 'empty') return '';
+  const buttons = viewerOnly() ? '' : '<div class="btn-row"><button type="button" class="btn" data-card="heavierUndo">Rückgängig</button>'
+    + '<button type="button" class="btn" data-card="heavierOk">Passt so</button></div>';
+  return `<div class="info-box" data-css="display:block"><p data-css="margin:0 0 6px">Die Waage hat ${fmtNum(s.remaining_g - before, 0)} g mehr gespeichert als vorher
+    (${fmtNum(before, 0)} g). Richtige Rolle?</p>${buttons}</div>`;
+}
+/** Answer to that note: take the old remainder back, or keep the weighed one. @param {Spool} s @param {object} body @param {string} done toast @returns {Promise<void>} */
+async function cardHeavierAnswer(s, body, done) {
+  if (!await spoolStill(s, null, ['remaining_g'])) return;
+  await api('PUT', `spools/${s.id}`, body);
+  toast(done);
+  await stockRefresh();
+}
 /**
- * Content of the spool card: header, facts, the places of the extras and buttons.
+ * Head of the card: what the spool is, its state and where it is (the place opens its window).
+ * @param {Spool} s
+ * @returns {string} HTML
+ */
+function cardHeadHtml(s) {
+  const where = stockPlaceName(s) ? locPath(stockPlaceName(s)) + binsSuffix(s) : 'ohne Lagerort';
+  const movable = s.status !== 'empty' && !s.ams_unit_id && !viewerOnly(); // in a unit the slot says where; „Nur ansehen“ reads it
+  const place = movable ? `<button type="button" class="linkbtn" data-card="place" title="Lagerort ändern">${iconHtml('pin')} ${esc(where)} ›</button>`
+    : `<span class="muted small">${esc(where)}</span>`;
+  const lent = pfSpoolLent(s);
+  return `<div class="info-box card-head">${spoolDot(s)}
+        <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}<br>
+          ${spoolPill(s)}${lent ? ` <span class="pill">${iconHtml('lend')} ${esc(lent)}</span>` : ''} ${place}</span></div>`;
+}
+/** One tile of the four numbers. @param {string} label @param {string} value HTML @param {string} [more] HTML below the value @returns {string} HTML */
+const cardTile = (label, value, more = '') => `<div class="stat"><span>${label}</span><b>${value}</b>${more}</div>`;
+/** Tile of the remainder: grams, bar, percent and length, and what it is worth. @param {Spool} s @param {string} worth HTML @returns {string} HTML */
+function cardRestTile(s, worth) {
+  const r = stockRemainingInfo(s), slot = `<span class="card-worth" id="card-worth">${worth}</span>`;
+  if (s.status === 'empty') return cardTile('Rest', '0 g');
+  if (!r) return cardTile('Rest', 'unbekannt', `<span class="card-sub">noch nicht gewogen</span>${slot}`);
+  const full = s.status === 'new' && s.remaining_g == null ? 'voll' : fmtPct(r.pct);
+  return cardTile('Rest', `${fmtNum(r.g, 0)} g`, `${stockRemainingBar(r)}<span class="card-sub rest-txt ${r.cls}">${full}${stockMeterTxt(s, r.g)}</span>${slot}`);
+}
+/**
+ * Rest, used, per week and empty in about: the numbers that answer „how long does it last“. Drawn at once, filled in by id.
+ * @param {Spool} s
+ * @param {Object<string, string>} x HTML of the extras that are there already
+ * @returns {string} HTML
+ */
+function cardKpisHtml(s, x) {
+  const slot = (/** @type {string} */ id) => `<span class="card-num" id="${id}">${x[id] ?? '…'}</span>`;
+  const forecast = feat('empty_forecast') && s.status !== 'empty' ? cardTile('Je Woche', slot('card-week')) + cardTile('Leer etwa', slot('card-eta')) : '';
+  return `<div class="card-kpis">${cardRestTile(s, x['card-worth'] ?? '')}<button type="button" class="stat" data-card="usage" title="Alle Buchungen ansehen">
+    <span>Bisher verbraucht</span><b>${slot('card-used')}</b></button>${forecast}</div>`;
+}
+/** A part of the card that folds away. @param {string} title @param {string} body HTML @param {boolean} open @returns {string} HTML */
+const cardSection = (title, body, open) => `<details class="card-sec"${open ? ' open' : ''}><summary>${title}</summary>${body}</details>`;
+const CARD_WIDE = '(min-width: 700px)';
+/** An empty forecast further away than this is „über 1 Jahr“, a near one is said in words */
+const CARD_YEAR_DAYS = 365, CARD_NEAR_DAYS = 13;
+/** On a wide screen there is room: facts and actions are open. On the phone the card stays short. @returns {boolean} */
+const cardWide = () => typeof matchMedia === 'function' && matchMedia(CARD_WIDE).matches;
+/**
+ * Facts, notes, calibration and photo of the spool.
+ * @param {Spool} s
+ * @param {Object<string, string>} x extras
+ * @returns {string} HTML
+ */
+function cardDetailsHtml(s, x) {
+  return `<div class="card-facts">${cardFactsHtml(s)}<div id="card-wg">${x['card-wg'] || ''}</div></div>
+      <div id="card-calib">${x['card-calib'] || ''}</div>
+      <div id="card-photo" data-css="margin:6px 0">${x['card-photo'] || ''}</div>${s.rfid ? '<p class="muted small" data-css="margin:8px 0 0">' + iconHtml('labels') +
+        ' Bambu-Chip verknüpft. Die App erkennt die Rolle im AMS selbst.</p>' : ''}`;
+}
+/**
+ * Content of the spool card: head, four numbers, the frequent actions, the history chart and the folded parts.
  * @param {Spool} s
  * @param {Object<string, string>} [extras] HTML of the extras that are there already, by the id of their place
  * @returns {string} HTML
  */
 function cardHtml(s, extras = {}) {
-  const r = stockRemainingInfo(s);
-  const info = [stockPlaceName(s) ? locPath(stockPlaceName(s)) : 'ohne Lagerort', s.purchase_date ? `gekauft ${fmtDate(s.purchase_date)}` : '', s.shop].filter(Boolean).join(' · ');
-  return `
-      <div class="info-box">${dot(s.color, '', s.color_hex)}
-        <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}<br>
-          ${spoolPill(s)} <span class="muted small">${esc(info)}</span>
-          ${r ? `<br>${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${spoolRemainingText(s, r)}</span>` : ''}
-        </span></div>
+  const wide = cardWide();
+  return `${cardHeadHtml(s)}
+      ${cardHeavierHtml(s)}
+      ${cardKpisHtml(s, extras)}
       ${cardQuickHtml(s)}
-      <div class="card-facts">${cardFactsHtml(s)}<div id="card-fc">${extras['card-fc'] || ''}</div><div id="card-wg">${extras['card-wg'] || ''}</div></div>
-      ${s.notes ? `<p class="small" data-css="margin:6px 0"><i>${esc(s.notes)}</i></p>` : ''}
-      <div id="card-calib">${extras['card-calib'] || ''}</div>
-      <div id="card-usage">${extras['card-usage'] || ''}</div>
-      <div id="card-photo" data-css="margin:6px 0">${extras['card-photo'] || ''}</div>
-      ${cardButtonsHtml(s)}${s.rfid ? '<p class="muted small" data-css="margin:8px 0 0">' + iconHtml('labels') +
-        ' Bambu-Chip verknüpft. Die App erkennt die Rolle im AMS selbst.</p>' : ''}
-      <div id="card-late"><div class="card-facts"></div></div>`;
+      ${s.notes ? `<p class="small" data-css="margin:6px 0"><span class="muted">Notiz:</span> <i>${esc(s.notes)}</i></p>` : ''}
+      <div id="card-chart" class="card-chart">${extras['card-chart'] ? '' : '<span class="muted small">Verlauf lädt …</span>'}</div>
+      ${cardSection('Weitere Aktionen', cardButtonsHtml(s), wide)}
+      ${cardSection('Daten zur Rolle', cardDetailsHtml(s, extras), wide)}
+      ${cardSection('Zuletzt gedruckt', `<div id="card-usage">${extras['card-usage'] || ''}</div>`, false)}
+      ${feat('spool_moves') ? cardSection('Weg der Rolle', `<div id="card-moves">${extras['card-moves'] || ''}</div>`, false) : ''}`;
 }
 // Extras of the card: calibration values per nozzle, empty prediction, last weighing, latest prints and the photo (all extras only –
 // if something is missing, the place stays empty)
@@ -177,11 +265,13 @@ async function cardCalibHtml(s) {
     || 'alle')}</b> <span class="muted">(${x.w})</span>: ${[x.k != null && `K ${fmtNum(x.k, 3)}`, x.flow != null && `Flow ${fmtNum(x.flow, 3)}`, x.temp != null && `${fmtNum(
       x.temp, 0)} °C`].filter(Boolean).join(' · ') || '–'}</div>`).join('')}</div>` : '';
 }
-/** Empty prediction of the spool. @param {Spool} s @returns {Promise<string>} HTML */
-async function cardForecastHtml(s) {
-  if (s.status === 'empty' || !feat('empty_forecast')) return '';
-  const fc = (await api('GET', 'forecast'))?.[s.id];
-  return fc ? `<div class="card-kv"><span class="muted">Leer</span><b>${stockFcTxt(fc)} <small class="muted">(${fmtNum(fc.per_week_g, 0)} g/Woche)</small></b></div>` : '';
+/** Value below „Leer etwa“: a near end in words, a later one as a date, so that it fits a narrow tile. @param {AppForecast} fc @returns {string} */
+const cardEtaText = (fc) => (fc.days > CARD_YEAR_DAYS ? 'in über 1 Jahr' : fc.days <= CARD_NEAR_DAYS ? stockFcTxt(fc) : fmtDate(fc.date));
+/** What the two forecast tiles say. @param {Spool} s @param {any} d answer of GET spoolusage @returns {Object<string, string>} */
+function cardForecastTiles(s, d) {
+  const fc = d.forecast, none = '<span class="card-sub">noch zu wenig Daten</span>';
+  if (!fc) return { 'card-week': none, 'card-eta': stockRemainingInfo(s)?.g === 0 ? 'jetzt' : none };
+  return { 'card-week': `${fmtNum(fc.per_week_g, 0)} g`, 'card-eta': cardEtaText(fc) };
 }
 const CARD_RECENT_PRINTS = 4;
 /** The latest prints with this spool. @param {Spool} s @param {any} d answer of GET spoolusage @returns {string} HTML */
@@ -189,36 +279,63 @@ function cardRecentHtml(s, d) {
   const prints = (d.rows || []).filter((x) => x.kind === 'print' && x.spool_id === s.id);
   if (!prints.length) return '';
   const g = prints.reduce((a, x) => a + (x.grams || 0), 0);
-  return `<div class="section-title"><span>${iconHtml('clock')} Zuletzt gedruckt</span><span>${prints.length} · ${fmtNum(g, 1)} g</span></div><div class="card">${prints.slice(0,
+  return `<p class="muted small">${prints.length} ${plural(prints.length, 'Druck', 'Drucke')} · ${fmtNum(g, 1)} g</p><div class="card">${prints.slice(0,
     CARD_RECENT_PRINTS).map((x) => `<div class="item"><span class="grow"><b>${esc(x.name)}</b><div class="line2">${fmtDate(x.date)}</div></span><b>${fmtNum(x.grams,
       0)} g</b></div>`).join('')}</div>`;
+}
+/** How a change of place happened */
+const CARD_MOVE_WAYS = { hand: 'von Hand', scan: 'per Scan' };
+/** @param {string} way @returns {string} */
+const cardMoveWay = (way) => (way === 'ams' ? terms('durch die Mehrfarb-Einheit') : CARD_MOVE_WAYS[way] || '');
+/** Where the roll came, newest first (GET spoolusage: moves). @param {any} d @returns {string} HTML */
+function cardMovesHtml(d) {
+  const moves = d.moves || [];
+  if (!moves.length) return '<p class="muted small">Noch kein Wechsel aufgezeichnet.</p>';
+  const older = moves.at(-1).older;
+  return `<div class="card">${moves.map((m) => `<div class="item"><span class="grow"><b>${esc(m.location ? locPath(m.location) : 'ohne Lagerort')}${
+    m.bin ? ` · Fach ${m.bin}` : ''}</b><div class="line2">${fmtDateTime(`${m.at.replace(' ', 'T')}Z`)} · ${esc(cardMoveWay(m.way))}</div></span></div>`).join('')}</div>${
+    older ? `<p class="muted small">Davor ${older} ${plural(older, 'älterer Wechsel', 'ältere Wechsel')}, nicht mehr einzeln.</p>` : ''}`;
 }
 /**
  * Ask for every extra at once.
  * @param {Spool} s
- * @returns {Object<string, Promise<string>>} HTML by the id of its place in the card, empty when there is nothing to show
+ * @returns {{ usage: Promise<any>, html: Object<string, Promise<string>> }} the log and the HTML by the id of its place, empty when there is nothing to show
  */
 function cardAsk(s) {
   const usage = api('GET', `spoolusage/${s.id}`);
-  const asked = { 'card-fc': cardForecastHtml(s), 'card-wg': usage.then((d) => cardWeighedKv(d.last_weighed)), 'card-calib': cardCalibHtml(s),
-    'card-usage': usage.then((d) => cardRecentHtml(s, d)), 'card-photo': sphotoAsk(s) };
-  return Object.fromEntries(Object.entries(asked).map(([id, p]) => [id, p.catch(() => '')])); // without an answer the place stays empty
+  const tiles = usage.then((d) => cardForecastTiles(s, d));
+  const asked = { 'card-used': usage.then((d) => `${fmtNum(d.used_g, 0)} g`), 'card-worth': usage.then((d) => (d.rest_value > 0 ? `Restwert ${fmtEur(d.rest_value)}` : '')),
+    'card-week': tiles.then((t) => t['card-week']), 'card-eta': tiles.then((t) => t['card-eta']), 'card-wg': usage.then((d) => cardWeighedKv(d.last_weighed)),
+    'card-calib': cardCalibHtml(s), 'card-usage': usage.then((d) => cardRecentHtml(s, d)), 'card-photo': sphotoAsk(s),
+    'card-moves': usage.then(cardMovesHtml),
+    'card-chart': usage.then(() => 'ready') };
+  const failed = /** @type {Record<string, string>} */ ({ 'card-used': '–', 'card-week': '–', 'card-eta': '–' }); // without an answer the place stays empty
+  return { usage, html: Object.fromEntries(Object.entries(asked).map(([id, p]) => [id, p.catch(() => failed[id] || '')])) };
 }
 /**
- * What was not there in time gets its place below the buttons, so that no button moves when it arrives.
+ * The chart is drawn into its place once the log is there.
+ * @param {Spool} s
+ * @param {Promise<any>} usage
+ * @returns {void}
+ */
+function cardPlaceChart(s, usage) {
+  const box = $('#card-chart');
+  usage.then((d) => { if (box) histChartMount(box, s, d); }, () => { if (box) box.innerHTML = ''; });
+}
+/**
+ * What was not there in time is filled in where it belongs; the window stays put, so that no button moves.
  * @param {Spool} s
  * @param {Object<string, Promise<string>>} asked
  * @param {Object<string, string>} there what had arrived when the card opened
  * @returns {void}
  */
 function cardPlaceLate(s, asked, there) {
-  const late = Object.keys(asked).filter((id) => there[id] === undefined);
-  if (!late.length) return;
+  const late = Object.keys(asked).filter((id) => there[id] === undefined && id !== 'card-chart');
+  if (!late.length && there['card-chart']) return;
   formPinTop();
   for (const id of late) {
     const box = $(`#${id}`);
-    $(id === 'card-fc' || id === 'card-wg' ? '#card-late .card-facts' : '#card-late').appendChild(box); // facts keep their grid
-    asked[id].then((html) => {
+    if (box) asked[id].then((html) => {
       box.innerHTML = html;
       if (id === 'card-photo') sphotoWire(s, box);
     });
@@ -247,8 +364,11 @@ const CARD_ACTIONS = {
   nfc: (s) => cardShowNfc(s),
   sort: (s) => varietyEdit(s),
   usage: (s) => cardShowSpoolUsage(s, false, () => cardShow(s)),
+  deduct: (s) => remainingEdit(s, stockRefresh, 'used'),
   drylog: (s) => dryingShowLog(s),
   calib: (s) => calibDialog(s),
+  heavierUndo: (s) => cardHeavierAnswer(s, { remaining_g: s.heavier_from }, 'Alter Rest wieder eingetragen'),
+  heavierOk: (s) => cardHeavierAnswer(s, { heavier_from: null }, 'Gespeichert'),
   ams: (s) => amsPlaceIn(s),
   /** Change whether the sample is on a spool, then show the card with the new values. @param {any} s spool @returns {Promise<void>} */
   reel: (s) => spoolReelDialog(s, () => cardShow(state.spools.find((x) => x.id === s.id) || s)),
@@ -292,7 +412,7 @@ async function cardAction(s, act) {
   if (handler) { await handler(s); return; }
   // spool may have come from elsewhere (scanned lid) – spoolAction looks it up in state.spools
   if (!state.spools.find((x) => x.id === s.id)) state.spools.push(s);
-  spoolAction(s.id, act, s);
+  await spoolAction(s.id, act, s); // the button stays locked until the booking is done
 }
 /** Counts the calls of cardShow: only the latest one opens its window */
 let cardTurn = 0;
@@ -303,7 +423,7 @@ let cardTurn = 0;
  */
 async function cardShow(s) {
   const turn = ++cardTurn, page = location.hash, before = formModal.firstElementChild;
-  const asked = cardAsk(s), there = /** @type {Record<string, string>} */ ({});
+  const { usage, html: asked } = cardAsk(s), there = /** @type {Record<string, string>} */ ({});
   for (const [id, p] of Object.entries(asked)) p.then((html) => { there[id] = html; });
   await waitShort(Object.values(asked));
   // meanwhile: tapped again, gone to another page or another window opened – then this card is no longer wanted
@@ -315,6 +435,7 @@ async function cardShow(s) {
     onSubmit() {},
   });
   if (there['card-photo']) sphotoWire(s, $('#card-photo'));
+  cardPlaceChart(s, usage);
   cardPlaceLate(s, asked, there);
   $$('#modal [data-card]').forEach((b) => b.addEventListener('click', lockedClick(() => cardAction(s, b.dataset.card))));
 }
@@ -355,7 +476,8 @@ function cardSpoolUsageRowHtml(x, ctx) {
   const which = !ctx.pick && ctx.multi ? ` · ${esc(cardSpoolUsageLabel(ctx.d, x.spool_id))}` : '';
   if (x.kind === 'print') {
     return `<div class="item"><span class="grow"><b>${esc(x.name)}</b>
-      ${x.unrated ? ' <span class="pill opened">noch nicht bewertet</span>' : x.success ? '' : ' <span class="pill bad">fehlgeschlagen</span>'}
+      ${x.unrated ? ' <span class="pill opened">noch nicht bewertet</span>' : x.mark ? ` ${printGramsMarkPill(x)}`
+        : x.success ? '' : ' <span class="pill bad">fehlgeschlagen</span>'}
         <div class="line2">${fmtDate(x.date)}${x.project ? ` · ${iconHtml('projects')} ${esc(x.project)}` : ''}${which}</div></span>
         <span data-css="text-align:right"><b>${fmtNum(x.grams, 1)} g</b>${x.cost ? `<div class="small muted">${fmtEur(x.cost)}</div>` : ''}</span></div>`;
   }
@@ -507,40 +629,40 @@ function cardAppWireNfc(s, link) {
   });
 }
 /**
- * Print paper labels (62 × 29 mm, e.g. Brother label roll) in a new window
+ * Print paper labels of spools on the label printer or through the print page
  * @param {number[]} ids spool IDs
  * @returns {void}
  */
 function cardPrintLabels(ids) {
   // with a network label printer: first ask where to (label-printers.js); otherwise straight to the print dialog
-  if (labelPrinterReady()) { labelPrinterPrintUrls(ids.map((id) => `/api/labels/label.svg?id=${id}`), () => cardPrintLabelsDialog(ids)); return; }
+  if (labelPrinterReady()) { labelPrinterPrintUrls(ids.map((id) => cardLabelImage('spool', id)), () => cardPrintLabelsDialog(ids)); return; }
   cardPrintLabelsDialog(ids);
 }
 /**
- * Show label images in a new window and open the print dialog
- * @param {string} title window title
- * @param {string} svgPath path of the label SVG (without ?id=)
+ * Image of one label for the label printer. The layout chosen on the labels page ("Aufbau") counts here too.
+ * @param {'spool'|'print'} kind
+ * @param {number} id
+ * @returns {string} address
+ */
+function cardLabelImage(kind, id) {
+  const layout = store.get('labelLayout', 'standard');
+  if (layout === 'standard') return kind === 'spool' ? `/api/labels/label.svg?id=${id}` : `/api/labels/part.svg?id=${id}`;
+  const format = encodeURIComponent(store.get('labelFormat', '62x29'));
+  return `/api/labels/item.svg?kind=${kind}&id=${id}&format=${format}&layout=${encodeURIComponent(layout)}`;
+}
+/**
+ * Open the print page with the labels: the paper chosen last on this device, to be changed there.
+ * @param {'spool'|'print'} kind spools or finished parts
  * @param {number[]} ids
  * @returns {void}
  */
-function cardOpenLabelPrintWindow(title, svgPath, ids) {
-  const w = window.open('', '_blank');
-  if (!w) { toast('Pop-up blockiert, im Browser erlauben'); return; }
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-    <link rel="stylesheet" href="/print-label.css"></head><body>
-    <div class="hint"><div class="bar"><button type="button" data-back>← Zurück</button><button type="button" data-print>Drucken</button></div>
-    Der Druckdialog öffnet sich. Papier: 62 × 29 mm (oder auf A4 drucken und ausschneiden).</div>
-    ${ids.map((id) => `<img src="${svgPath}?id=${id}" alt="Etikett">`).join('')}
-    <script src="/print-page.js"></script></body></html>`);
-  w.document.close();
-  cardPrintWhenReady(w);
+function cardOpenLabelSheet(kind, ids) {
+  const format = encodeURIComponent(store.get('labelFormat', '62x29'));
+  const layout = encodeURIComponent(store.get('labelLayout', 'standard'));
+  if (!window.open(`/api/labels/sheet.html?kind=${kind}&format=${format}&layout=${layout}&ids=${ids.join(',')}`, '_blank')) toast('Pop-up blockiert, im Browser erlauben');
 }
-/**
- * Print spool labels via the browser's print dialog.
- * @param {number[]} ids spool IDs
- * @returns {void}
- */
-function cardPrintLabelsDialog(ids) { cardOpenLabelPrintWindow('Etikett', '/api/labels/label.svg', ids); }
+/** Print spool labels via the browser's print dialog. @param {number[]} ids spool IDs @returns {void} */
+function cardPrintLabelsDialog(ids) { cardOpenLabelSheet('spool', ids); }
 /**
  * Open the print dialog in the new window as soon as the images are loaded. Runs from the main window,
  * because the content security policy (CSP) does not allow inline code in the print window.
@@ -570,11 +692,11 @@ function cardPrintWhenReady(w, delay = 300) {
  * @returns {void}
  */
 function cardPrintPartLabels(ids) {
-  if (labelPrinterReady()) { labelPrinterPrintUrls(ids.map((id) => `/api/labels/part.svg?id=${id}`), () => cardPrintPartLabelsDialog(ids)); return; }
+  if (labelPrinterReady()) { labelPrinterPrintUrls(ids.map((id) => cardLabelImage('print', id)), () => cardPrintPartLabelsDialog(ids)); return; }
   cardPrintPartLabelsDialog(ids);
 }
 /** Print part labels via the browser's print dialog. @param {number[]} ids @returns {void} */
-function cardPrintPartLabelsDialog(ids) { cardOpenLabelPrintWindow('Teile-Etikett', '/api/labels/part.svg', ids); }
+function cardPrintPartLabelsDialog(ids) { cardOpenLabelSheet('print', ids); }
 /**
  * Spool opened via QR /S/<id> (label without lid)
  * @param {URLSearchParams|null} qs ?id=<spool ID>
@@ -607,16 +729,13 @@ function cardPickSpoolForCap(no, last = null) {
   const cand = state.spools.filter((s) => s.status !== 'empty').sort((a, b) => Number(!!a.cap_no) - Number(!!b.cap_no) || sortAZ(stockSpoolTitle(a), stockSpoolTitle(b)));
   /** Option entry of a spool. */
   const row = (s) => `<button type="button" class="item pick" data-pick="${s.id}" data-q="${
-    esc(spoolPickText(s))}">${dot(
-    s.color, 'sm', s.color_hex)}
-      <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc([SPOOL_STATUS[s.status], pfSpoolWhere(s), s.cap_no ? `hat Deckel ${s.cap_no}` :
-        ''].filter(Boolean).join(
-        ' · '))}</div></span></button>`;
+    esc(spoolPickText(s))}">${spoolDot(s, 'sm')}
+      <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc([SPOOL_STATUS[s.status], pfSpoolWhere(s)].filter(Boolean).join(' · '))}</div></span></button>`;
   formOpenModal({
     title: `Deckel ${no} zuordnen`,
     body: `<p class="muted small" data-css="margin-top:0">${last ? `Steckte zuletzt auf <b>${esc(stockSpoolTitle(
       last))}</b> (verbraucht). ` : 'Dieser Deckel ist noch keiner Rolle zugeordnet. '}Wähle die Rolle, auf die er kommt.</p>
-      <input class="search" type="search" id="cap-q" placeholder="Suchen: Farbe, Hersteller, Material …" data-css="width:100%;margin-bottom:8px">
+      <input class="search" type="search" id="cap-q" aria-label="Rolle suchen" placeholder="Suchen: Farbe, Hersteller, Material …" data-css="width:100%;margin-bottom:8px">
       <div class="card" id="cap-list" data-css="max-height:50vh;overflow:auto">${cand.map(row).join('') || '<div class="empty">Keine Rollen im Lager</div>'}</div>`,
     submitLabel: 'Schließen', cancelLabel: 'Abbrechen',
     onSubmit() {},

@@ -93,6 +93,9 @@ async function editing(page, edge) {
   await mouseClick(page, edge, row, 'Rollenkarte');
   ok(await page.waitFor(`!!document.querySelector('#modal [data-card="edit"]')`), 'Rollenkarte ist offen');
   await page.settled();
+  const more = '#modal .card-sec:has([data-card="edit"]) > summary'; // „Weitere Aktionen“, folded on the phone
+  await edge.evalInPage(`document.querySelector('${more}').scrollIntoView({ block: 'center' })`);
+  await mouseClick(page, edge, more, 'Weitere Aktionen');
   await edge.evalInPage(`document.querySelector('#modal [data-card="edit"]').scrollIntoView({ block: 'center' })`);
   await mouseClick(page, edge, '#modal [data-card="edit"]', 'Rolle bearbeiten');
   ok(await page.waitFor("!!document.querySelector('#modal [name=price]')"), 'Fenster zum Bearbeiten');

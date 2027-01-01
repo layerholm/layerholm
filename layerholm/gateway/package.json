@@ -4,7 +4,7 @@
   "description": "Gast-Zugang von Layerholm (eigenes kleines Programm für Gäste)",
   "type": "module",
   "main": "server.js",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "private": true,
   "scripts": {
     "prestart": "node -e \"require('node:fs').mkdirSync('data', { recursive: true })\"",

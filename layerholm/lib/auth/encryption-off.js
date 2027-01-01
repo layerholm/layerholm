@@ -3,17 +3,13 @@
 // move to the English names, the app does not start at all, so the owner cannot reach the button in the settings. This command does what the
 // button for switching the encryption off on purpose does (same setting, same log line) and works only in the state "broken". With a good key it
 // refuses and names the way through the settings (that needs the password); with the encryption off or never set up there is nothing to do.
-// It works before the move to the English names: the setting may still be stored under its old name.
 import { createLog } from '../util/log.js';
 import { settingSet } from '../core/setting-save.js';
 import { ENCRYPTION_SETTING, encryptionMode, encryptionStored } from './backup-setting.js';
 import { SWITCHED_OFF_TEXT } from './backup-key.js';
-import { oldSettingName } from '../db/names-migration.js';
 
 /** The command line switch */
 export const ENCRYPTION_OFF_FLAG = '--encryption-off';
-/** Name of the setting before NAMES_VERSION 9 (the move to the English names renames it) */
-const OLD_SETTING = oldSettingName(ENCRYPTION_SETTING);
 /** Return values: done or nothing to do, refused (key is fine), failed */
 export const EXIT = Object.freeze({ done: 0, refused: 1, failed: 2 });
 
@@ -22,50 +18,13 @@ const WAY_THROUGH_SETTINGS = 'Einstellungen › Datensicherung & Export › Sich
   + '(dafür brauchst du das Passwort oder den Wiederherstellungscode)';
 
 /**
- * The lines to type to run the command, for the kind of installation (how the installation guide starts the app).
- * @param {{ platform: string, nodePath?: string, appDir: string, dataDir: string }} where platform is 'Windows', 'Docker', 'Home Assistant' or 'Linux'
- * @returns {string[]}
- */
-export function encryptionOffCall({ platform, nodePath = 'node', appDir, dataDir }) {
-  const script = `${appDir.replace(/[\\/]+$/, '')}/server.js`;
-  if (platform === 'Windows') {
-    const winScript = script.replaceAll('/', '\\');
-    return ['PowerShell als Administrator öffnen, dann nacheinander:', 'Stop-Service Layerholm',
-      `$env:DATA_DIR = '${dataDir}'`, `& '${nodePath}' --disable-warning=ExperimentalWarning '${winScript}' ${ENCRYPTION_OFF_FLAG}`, 'Start-Service Layerholm'];
-  }
-  if (platform === 'Docker') {
-    return ['Im Ordner mit der docker-compose.yml:', `docker compose run --rm -e GATEWAY_ENABLED=0 layerholm node server.js ${ENCRYPTION_OFF_FLAG}`,
-      'docker compose up -d'];
-  }
-  if (platform === 'Home Assistant') {
-    return ['Im Container des Add-ons (zum Beispiel über SSH):', `docker exec -it $(docker ps -qf 'name=_layerholm$') node server.js ${ENCRYPTION_OFF_FLAG}`,
-      'Danach das Add-on neu starten.'];
-  }
-  return ['Auf dem Rechner bzw. im Container, als root:', 'systemctl stop layerholm', 'set -a; . /etc/default/layerholm; set +a',
-    `runuser -u layerholm -- node ${script} ${ENCRYPTION_OFF_FLAG}`, 'systemctl start layerholm'];
-}
-
-/**
- * Text of the abort at the start when the key is unusable and the move to the English names needs a snapshot. Names the command word for word.
- * @param {Parameters<typeof encryptionOffCall>[0]} where see encryptionOffCall
- * @returns {string}
- */
-export function startAbortKeyText(where) {
-  return 'FEHLER: Der Stand vor dem Umstieg auf die englischen Namen konnte nicht gesichert werden: Die Verschlüsselung der Sicherungen ist eingeschaltet, '
-    + 'aber ihr Schlüssel fehlt oder ist beschädigt. Layerholm startet so nicht und ändert nichts an der Datenbank. Es entsteht nie eine unverschlüsselte Kopie. '
-    + `Ausweg: Schalte die Verschlüsselung bewusst aus, mit dem Befehl ${ENCRYPTION_OFF_FLAG}. Neue Sicherungen liegen dann im Klartext, schon geschriebene `
-    + 'verschlüsselte bleiben mit ihrem Passwort lesbar. Danach richtest du die Verschlüsselung in der Oberfläche neu ein. So rufst du den Befehl auf:\n'
-    + encryptionOffCall(where).map((line) => `  ${line}`).join('\n');
-}
-
-/**
- * Stored text of the setting, the new name first (same order as keyForWritingDatabase in lib/core/package-info.js).
+ * Stored text of the setting.
  * @param {import('../core/types.js').Db} db
  * @returns {{ names: string[], value: string|null }} names of the rows that exist, value of the first
  */
 function settingRows(db) {
   const rows = /** @type {{ key: string, value: string }[]} */ (db.prepare(
-    `SELECT key, value FROM settings WHERE key IN ('${ENCRYPTION_SETTING}', '${OLD_SETTING}') ORDER BY key = '${ENCRYPTION_SETTING}' DESC`).all());
+    'SELECT key, value FROM settings WHERE key = ?').all(ENCRYPTION_SETTING));
   return { names: rows.map((r) => r.key), value: rows.length ? rows[0].value : null };
 }
 

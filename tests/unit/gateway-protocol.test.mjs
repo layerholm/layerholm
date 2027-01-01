@@ -10,10 +10,10 @@ import { putKeyOn, loadKey } from '../../layerholm/gateway/lib/keys.js';
 import { createNonceStorage, checkRequest, signedHeaders } from '../../layerholm/gateway/lib/signature.js';
 import { readSelfTest, checkSeparation, writeSeparation } from '../../layerholm/gateway/lib/self-test.js';
 import { startGateway } from '../../layerholm/gateway/lib/start.js';
-import { PROTOCOL_LATEST, PROTOCOL_OLDEST } from '../../layerholm/gateway/lib/protocol.js';
+import { PROTOCOL_LATEST } from '../../layerholm/gateway/lib/protocol.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 import crypto from 'node:crypto';
-import { headerNames } from '../../layerholm/gateway/lib/sync-names.js';
+import { HEADERS } from '../../layerholm/gateway/lib/protocol.js';
 import { DatabaseSync } from 'node:sqlite';
 import { accessKey } from '../../layerholm/lib/db/trash.js';
 import { OLD_GATEWAY_MOVE_SETTINGS } from '../legacy/german-data.mjs';
@@ -30,16 +30,16 @@ const folder = () => tempDir('lh-gateway-m5-');
 
 /** Request with another protocol version in the header (signature valid or not). */
 function requestWith(log, key = KEY) {
-  const head = Object.fromEntries(Object.entries(signedHeaders(key, { httpMethod: 'GET', path: '/sync/events', payload: Buffer.alloc(0), now: NOW, dialect: PROTOCOL_LATEST }))
+  const head = Object.fromEntries(Object.entries(signedHeaders(key, { httpMethod: 'GET', path: '/sync/events', payload: Buffer.alloc(0), now: NOW }))
     .map(([k, v]) => [k.toLowerCase(), v]));
   head['x-gateway-protocol'] = log;
-  return { httpMethod: 'GET', path: '/sync/events', payload: Buffer.alloc(0), headers: head, dialect: PROTOCOL_LATEST };
+  return { httpMethod: 'GET', path: '/sync/events', payload: Buffer.alloc(0), headers: head };
 }
 
 test('Protokollversion: erst die Signatur, dann der Grund „protokoll“ (ohne gültige Signatur erfährt niemand etwas); die Nonce bleibt frei', () => {
   const ctx = { key: KEY, nonces: createNonceStorage(120, NOW - 1000), windowSec: 120, nowSec: NOW };
-  assert.deepEqual(checkRequest(ctx, requestWith(String(PROTOCOL_OLDEST - 1))), { ok: false, reason: 'protocol' });
-  assert.deepEqual(checkRequest(ctx, requestWith(String(PROTOCOL_OLDEST - 1), Buffer.alloc(32, 9))), { ok: false, reason: 'signature' },
+  assert.deepEqual(checkRequest(ctx, requestWith(String(PROTOCOL_LATEST - 1))), { ok: false, reason: 'protocol' });
+  assert.deepEqual(checkRequest(ctx, requestWith(String(PROTOCOL_LATEST - 1), Buffer.alloc(32, 9))), { ok: false, reason: 'signature' },
     'fremder Schlüssel: kein Hinweis auf die Version');
   assert.equal(ctx.nonces.count(), 0, 'abgelehnt ohne Nonce zu verbrauchen');
   assert.deepEqual(checkRequest(ctx, requestWith(String(PROTOCOL_LATEST))), { ok: true });
@@ -53,17 +53,17 @@ async function sendToGateway(log, requestKey) {
   const p = await startGateway(config, { dbFile: ':memory:' });
   try {
     const key = requestKey || loadKey(config.keyFile).key;
-    const head = { ...signedHeaders(key, { httpMethod: 'GET', path: '/sync/events?since=0', payload: Buffer.alloc(0), dialect: PROTOCOL_LATEST }), 'X-Gateway-Protocol': log };
+    const head = { ...signedHeaders(key, { httpMethod: 'GET', path: '/sync/events?since=0', payload: Buffer.alloc(0) }), 'X-Gateway-Protocol': log };
     const r = await fetch(`http://127.0.0.1:${p.ports.internal}/sync/events?since=0`, { headers: head });
     return { status: r.status, body: await r.json() };
   } finally { await p.stop(); }
 }
 
 test('Pforte: 401 mit Grund „protokoll“ nur bei gültiger Signatur, sonst die gleiche nüchterne Antwort; Selbsttest steht in der Antwort', async () => {
-  const wrongVersion = await sendToGateway(String(PROTOCOL_OLDEST - 1));
+  const wrongVersion = await sendToGateway(String(PROTOCOL_LATEST - 1));
   assert.equal(wrongVersion.status, 401);
   assert.deepEqual(wrongVersion.body, { error: 'nicht erlaubt', reason: 'protocol', gateway_protocol: PROTOCOL_LATEST });
-  const foreign = await sendToGateway(String(PROTOCOL_OLDEST - 1), Buffer.alloc(32, 5));
+  const foreign = await sendToGateway(String(PROTOCOL_LATEST - 1), Buffer.alloc(32, 5));
   assert.deepEqual(foreign.body, { error: 'nicht erlaubt' }, 'Fremde erfahren die Version nicht');
   const good = await sendToGateway(String(PROTOCOL_LATEST));
   assert.equal(good.status, 200);
@@ -187,7 +187,6 @@ test('bt11-1: die Kopien der App-Datenbank für die HA-Sicherung zählen beim Se
 const KEY_SIGNATURE = Buffer.alloc(32, 7);
 const WINDOW = 120;
 const PATH = '/sync/events?since=0';
-const HEADERS = headerNames(PROTOCOL_LATEST);
 
 /** Test environment with a fresh nonce store (start of the gateway: second `startSec`). */
 function environment(nowSec = NOW, key = KEY_SIGNATURE, startSec = NOW - 1000) {
@@ -199,10 +198,10 @@ function request(opt = {}) {
   const method = opt.httpMethod || 'GET';
   const path = opt.path || PATH;
   const body = opt.payload || Buffer.alloc(0);
-  const signed = signedHeaders(opt.key || KEY_SIGNATURE, { httpMethod: method, path, payload: body, now: opt.now ?? NOW, nonce: opt.nonce, dialect: PROTOCOL_LATEST });
+  const signed = signedHeaders(opt.key || KEY_SIGNATURE, { httpMethod: method, path, payload: body, now: opt.now ?? NOW, nonce: opt.nonce });
   const head = Object.fromEntries(Object.entries(signed).map(([k, v]) => [k.toLowerCase(), v]));
   return { httpMethod: opt.override?.httpMethod || method, path: opt.override?.path || path, payload: opt.override?.payload || body, headers: { ...head, ...(opt.headers || {}) },
-    dialect: PROTOCOL_LATEST };
+  };
 }
 
 test('a valid request is accepted', () => {
@@ -291,7 +290,7 @@ test('missing or invalid headers and a wrong protocol number', () => {
 });
 
 test('a request without any signature header is refused', () => {
-  const r = checkRequest(environment().ctx, { httpMethod: 'GET', path: PATH, payload: Buffer.alloc(0), headers: {}, dialect: PROTOCOL_LATEST });
+  const r = checkRequest(environment().ctx, { httpMethod: 'GET', path: PATH, payload: Buffer.alloc(0), headers: {} });
   assert.equal(r.ok, false);
 });
 

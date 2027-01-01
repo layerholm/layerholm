@@ -1,22 +1,20 @@
 // K1c: if encrypting a snapshot fails although the key is good (disk full, target read-only), the process stops. The unencrypted snapshot is deleted,
 // no plain file stays (not even a .tmp), the running or old version is untouched, and the German message names the cause.
-// Ways: before the update, before the move to the English names (start), before the way back (--values-back), before restoring, before "reset everything",
+// Ways: before the update, before restoring, before "reset everything",
 // before importing a package, before merging the varieties (start). Fault injection: tests/enospc-preload.mjs (every write of `*.enc.tmp` fails).
 // Counter-check: with the code of K1b (0d88cf96) the snapshot stays as a plain file, the update/start goes on, and these checks turn red.
 // Run: node tests/encrypt-fail-test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { ok, startServer, client, tempDir, TESTS, APP } from './helpers.mjs';
+import { ok, startServer, client, tempDir, TESTS } from './helpers.mjs';
 import { settingsImStorage } from './backup-stub.mjs';
 import { createBackupKey } from '../layerholm/lib/auth/backup-key.js';
 import { beforeEncrypt, beforeStateCreate, beforeUpdateTryEncrypted, LAST_VERSION } from '../layerholm/lib/core/package-info.js';
 import { isEncrypted } from '../layerholm/lib/auth/encryption.js';
 import { encryptionStored } from '../layerholm/lib/auth/backup-setting.js';
-import { OLD_BEFORE_PREFIX, OLD_BACKUP_ENCRYPTION_ECHO, OLD_BACKUP_ENCRYPTION_SETTING } from './legacy/german-data-slice2.mjs';
-import { OLD_ASIDE } from './legacy/german-data.mjs';
+import { OLD_BEFORE_PREFIX } from './legacy/german-data-slice2.mjs';
 import { DB_NAME } from '../layerholm/lib/db/database-name.js';
 
 const PASSWORD = 'Password for the backup 1';
@@ -24,7 +22,6 @@ const ACCOUNT = 'Account-password-for-test-9';
 const SETTING = 'backup_encryption';
 const TODAY = '2026-12-16';
 const PRELOAD = `--import=${pathToFileURL(path.join(TESTS, 'enospc-preload.mjs')).href}`;
-const FIXTURE = path.join(TESTS, 'fixtures', 'old-state', 'names-old.db');
 const PLAIN_DB = `${OLD_BEFORE_PREFIX}2020-05-05-050505.db`;
 const KEY_ENC = { 'password': PASSWORD, 'confirmed': true };
 const PLAIN_TEXT = 'SQLite format 3 Kunde Alpha';
@@ -122,15 +119,6 @@ async function setupEncrypted(folder) {
 async function withApp(folder, args, check) {
   const s = await startServer({ data: folder, 'keepData': true, args });
   try { await check(s); } finally { await s.stop(); }
-}
-/**
- * Names of all tables of a database file.
- * @param {string} file
- * @returns {string}
- */
-function tableNames(file) {
-  const x = new DatabaseSync(file);
-  try { return x.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r['name']).join(); } finally { x.close(); }
 }
 /**
  * Number of rows in the table `sorts`.
@@ -280,31 +268,6 @@ try {
   });
   fs.rmSync(data, { recursive: true, force: true });
 
-  // ======================================================= part 3: start, move to the English names (old names, good key, disk full)
-  {
-    const folder = tempDir('lh-k1c-names-');
-    const file = path.join(folder, DB_NAME);
-    fs.copyFileSync(FIXTURE, file);
-    const d = new DatabaseSync(file);
-    const stored = JSON.stringify({ [OLD_BACKUP_ENCRYPTION_ECHO.enabled]: true, [OLD_BACKUP_ENCRYPTION_ECHO.key]: good.key, [OLD_BACKUP_ENCRYPTION_ECHO.since]: good.since });
-    d.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(OLD_BACKUP_ENCRYPTION_SETTING, stored);
-    d.close();
-    const tablesBefore = tableNames(file);
-    const failing = await startServer({ data: folder, 'keepData': true, args: [PRELOAD], 'awaitState': false });
-    const code = await exitOf(failing);
-    const log = failing.log();
-    ok(code === 1 && /Der Stand vor dem Update konnte nicht verschlüsselt werden/.test(log) && /Speicher ist voll/.test(log) && /startet so nicht/.test(log),
-      `names start, disk full: the app stops (exit ${code}) with the cause in German`);
-    ok(!hasTraces(path.join(folder, 'backups')), 'names start, disk full: no snapshot, no marker, no plain file left');
-    ok(tableNames(file) === tablesBefore, 'names start, disk full: the database is unchanged (old names)');
-    await withApp(folder, NO_FAULT, async (again) => {
-      const made2 = leftovers(path.join(folder, 'backups')).filter((f) => /^before-update-.*\.db$/.test(f));
-      const encrypted = made2.length === 1 && isEncrypted(path.join(folder, 'backups', made2[0]));
-      ok(again['isReady'] && encrypted, `names start, control without the fault: starts, the snapshot is encrypted (${made2.join(', ')})`);
-    });
-    fs.rmSync(folder, { recursive: true, force: true });
-  }
-
   // ======================================================= part 4: start, merging the varieties (good key, disk full)
   {
     const folder = tempDir('lh-k1c-merge-');
@@ -329,36 +292,6 @@ try {
       const encrypted = made3.length === 1 && isEncrypted(path.join(folder, 'backups', made3[0]));
       ok(again['isReady'] && sortCount(file) === 1 && encrypted, 'merge, control without the fault: merged, the snapshot before is encrypted');
     });
-    fs.rmSync(folder, { recursive: true, force: true });
-  }
-
-  // ======================================================= part 5: the way back (--values-back), good key, disk full
-  {
-    const folder = tempDir('lh-k1c-back-');
-    await setupEncrypted(folder);
-    const tool = path.join(APP, 'lib', 'db', 'names-rollback.js');
-    const toolArgs = [tool, '--data', folder, '--names-version', '1', '--values-back'];
-    /**
-     * Run the way-back tool.
-     * @param {string[]} options node options before the script
-     * @returns {import('node:child_process').SpawnSyncReturns<string>}
-     */
-    const run = (options) => spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', ...options, ...toolArgs],
-      { timeout: 300000, encoding: 'utf8', env: { ...process.env, LAYERHOLM_NO_PROMPT: '1' } });
-    const failing = run([PRELOAD]);
-    const out = `${failing.stdout}${failing.stderr}`;
-    const named = /Die laufende Datenbank konnte nicht verschlüsselt werden/.test(out) && /Speicher ist voll/.test(out);
-    ok(failing.status !== 0 && named, `way back, disk full: stops with the cause (exit ${failing.status})`);
-    const copiesLeft = leftovers(path.join(folder, 'backups')).filter((f) => /rueckweg/.test(f));
-    ok(copiesLeft.length === 0 && plainDatabases(path.join(folder, 'backups')).length === 0, 'way back, disk full: no copy, no .tmp, no plain file');
-    const db1 = new DatabaseSync(path.join(folder, DB_NAME));
-    const hasEnglish = db1.prepare("SELECT value FROM settings WHERE key = 'backup_encryption'").get();
-    db1.close();
-    ok(hasEnglish, 'way back, disk full: the settings are unchanged (the English setting is still there)');
-    const control = run(NO_FAULT);
-    const copies = filesIn(path.join(folder, 'backups')).filter((f) => f.startsWith(OLD_ASIDE) && f.endsWith('.db'));
-    const encrypted = copies.length === 1 && isEncrypted(path.join(folder, 'backups', copies[0]));
-    ok(control.status === 0 && encrypted, `way back, control without the fault: runs, the copy is encrypted (exit ${control.status})`);
     fs.rmSync(folder, { recursive: true, force: true });
   }
 } finally { fs.rmSync(root, { recursive: true, force: true }); }

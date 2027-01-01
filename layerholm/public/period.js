@@ -4,7 +4,7 @@
  * month, last 6 or 12 months, a year, a month of a year or all. The choice counts for all three pages (saved under "period"); without a
  * choice every page takes its default (Overview and Costs: all, Print statistics: 6 months). The server checks the value
  * (lib/util/period.js) and delivers the bars and the selectable years.
- * Words: month, last_month, all (before: three German words, still read from the saved choice and from answers, see legacy/old-names.js).
+ * Words: month, last_month, all (before: three German words, still read from the saved choice, see legacy/old-names.js).
  */
 // Prefix: period – the global names of this file start with period or PERIOD_ (tools/global-names.mjs checks this)
 
@@ -135,4 +135,55 @@ function periodBind(box, reload) {
   if (!kind) return;
   kind.addEventListener('change', () => { store.set(PERIOD_STORE, kind.value); reload(); });
   if (month) month.addEventListener('change', () => { store.set(PERIOD_STORE, month.value ? `${kind.value}-${month.value}` : kind.value); reload(); });
+}
+
+/* ---------- Key figures of a period with the comparison to the stretch before (lib/billing/period-compare.js) ---------- */
+/**
+ * @typedef {{ prints: number, hours: number, grams: number, cost: number, rated: number, ok: number, emptied: number }} PeriodFigures
+ * @typedef {{ now: PeriodFigures, before: PeriodFigures|null, previous: { from: string, last: string }|null, weeks: number|null }} PeriodCompare
+ */
+const PERIOD_PERCENT = 100, PERIOD_GRAMS_PER_KG = 1000;
+/** The change in percent as a short sentence; nothing without a value before. @param {number} now @param {number|undefined} before @returns {string} */
+function periodChange(now, before) {
+  if (!(before > 0)) return '';
+  const pct = Math.round(((now - before) / before) * PERIOD_PERCENT);
+  return pct ? `${fmtPct(fmtNum(Math.abs(pct), 0))} ${pct > 0 ? 'mehr' : 'weniger'} als davor` : 'wie davor';
+}
+/** Success rate in percent; null while nothing is rated. @param {PeriodFigures|null} f @returns {number|null} */
+const periodRate = (f) => (f && f.rated ? Math.round((f.ok / f.rated) * PERIOD_PERCENT) : null);
+/** The rate is compared in points, not in percent of a percentage. @param {number|null} now @param {number|null} before @returns {string} */
+function periodRateChange(now, before) {
+  if (now === null || before === null) return '';
+  const points = now - before;
+  return points ? `${Math.abs(points)} ${plural(Math.abs(points), 'Punkt', 'Punkte')} ${points > 0 ? 'mehr' : 'weniger'} als davor` : 'wie davor';
+}
+/** One large tile. @param {string} value @param {string} label @param {string} change @returns {string} HTML */
+const periodTileHtml = (value, label, change) => `<div class="stat"><b>${value}</b><span>${label}</span>${change ? `<span class="stat-change">${change}</span>` : ''}</div>`;
+/**
+ * The five tiles of the prints; `first` goes before them (spending on the overview page).
+ * @param {PeriodCompare} c
+ * @param {string} [first] HTML of a tile in front
+ * @returns {string} HTML
+ */
+function periodTilesHtml(c, first = '') {
+  const { now, before } = c, rate = periodRate(now);
+  return `<div class="stats-row stats-main">${first}${periodTileHtml(String(now.prints), plural(now.prints, 'Druck', 'Drucke'), periodChange(now.prints, before?.prints))}${
+    periodTileHtml(pagesFmtHours(now.hours, true), 'Druckzeit', periodChange(now.hours, before?.hours))}${
+    periodTileHtml(fmtKg(now.grams / PERIOD_GRAMS_PER_KG), 'Filament gedruckt', periodChange(now.grams, before?.grams))}${
+    periodTileHtml(fmtEur(now.cost), 'Druckkosten', periodChange(now.cost, before?.cost))}${
+    periodTileHtml(rate === null ? '–' : fmtPct(rate), 'Erfolgsquote', periodRateChange(rate, periodRate(before)))}</div>`;
+}
+/**
+ * Below the tiles: the average per week, the used-up rolls and what "davor" is.
+ * @param {PeriodCompare} c
+ * @param {boolean} rolls show the used-up rolls (they belong to no printer)
+ * @returns {string} HTML
+ */
+function periodNotesHtml(c, rolls) {
+  const { now, weeks, previous } = c;
+  const perWeek = weeks ? fmtNum(now.prints / weeks, 1) : '';
+  const lines = [weeks && `Im Schnitt je Woche: ${perWeek} ${plural(perWeek === '1' ? 1 : 0, 'Druck', 'Drucke')} · ${
+    pagesFmtHours(now.hours / weeks)} · ${fmtKg(now.grams / weeks / PERIOD_GRAMS_PER_KG)}`,
+    rolls && `${counted(now.emptied, 'Rolle', 'Rollen')} leer geworden`, previous && `„Davor“: ${fmtDate(previous.from)} bis ${fmtDate(previous.last)}`];
+  return `<div class="muted small stats-notes">${lines.filter(Boolean).map((l) => `<div>${l}</div>`).join('')}</div>`;
 }

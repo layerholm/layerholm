@@ -142,7 +142,7 @@ end;
 
 // The entries of [Icons], pointing into the folder that runs again and to the previous data folder
 procedure ShortcutsBack(Folder: String);
-var Programs, Icon, Script: String;
+var Programs, Icon, Script, Code: String;
 begin
   Programs := ExpandConstant('{autoprograms}\');
   Icon := Folder + '\layerholm.ico';
@@ -155,6 +155,12 @@ begin
     ShortcutBack(Programs + 'Layerholm Vorige Fassung wiederherstellen.lnk', 'Die Fassung vor dem letzten Update wiederherstellen',
       ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -ExecutionPolicy Bypass -File "' + Script + '"', Folder, Icon)
   else DeleteFile(Programs + 'Layerholm Vorige Fassung wiederherstellen.lnk');
+  // the version before the start menu entry for the set-up code has no script in its folder: no dead entry
+  Code := Folder + '\setup-code-windows.ps1';
+  if FileExists(Code) then
+    ShortcutBack(Programs + 'Layerholm Einrichtungscode.lnk', 'Den Code für das erste Konto anzeigen',
+      ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -ExecutionPolicy Bypass -File "' + Code + '"', Folder, Icon)
+  else DeleteFile(Programs + 'Layerholm Einrichtungscode.lnk');
   if BeforeData <> '' then
     ShortcutBack(Programs + 'Layerholm Bibliothek (Modelle).lnk', '', BeforeData + '\library', '', '', '');
 end;

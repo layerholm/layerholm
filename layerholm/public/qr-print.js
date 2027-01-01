@@ -169,7 +169,7 @@ function qrCapsReprintHtml(info) {
         ${info.caps.length
           ? `<div class="small muted" data-css="margin-bottom:4px">Antippen, was nachgedruckt werden soll (unter der Nummer: Rolle, auf der der Deckel steckt):</div>
         <div class="cap-grid">${info.caps.map((c) => `<button type="button" class="cap-chip" data-capno="${c.no}" title="${esc(c.spool || 'frei')}">
-          <b>${c.no}</b><small>${c.spool ? `${dot(c.color, 'sm', c.color_hex)}${esc(c.spool)}` : '<span class="muted">frei</span>'}</small></button>`).join(
+          <b>${c.no}</b><small>${c.spool ? `${spoolDot(c, 'sm')}${esc(c.spool)}` : '<span class="muted">frei</span>'}</small></button>`).join(
             '')}</div>` : '<div class="empty small">Noch keine Deckel erzeugt.</div>'}
         <label class="field full" data-css="margin-top:8px">Nummern <small class="muted">(oder eintippen, z. B. „12-16“; die App vergibt keine neuen
           Nummern)</small><input type="text" name="nos" autocomplete="off"></label>
@@ -183,9 +183,9 @@ function qrCapsReprintHtml(info) {
  */
 function qrCapsCandidateHtml(s, hotList) {
   const hot = stockHotDry(s.material, hotList);
-  return `<label class="item check" data-lid="${s.id}">${dot(s.color, 'sm', s.color_hex)}<input type="checkbox" name="s${s.id}"${
+  return `<label class="item check" data-lid="${s.id}">${spoolDot(s, 'sm')}<input type="checkbox" name="s${s.id}"${
     hot ? ' data-hot' : ''}> <span class="grow">${esc(stockSpoolTitle(s))}${hot ? ` ${iconHtml('flame')}` : ''}
-    <div class="line2">${esc([`Nr. ${s.id}`, SPOOL_STATUS[s.status], stockPlaceName(s),
+    <div class="line2">${esc([stockSpoolNo(s), SPOOL_STATUS[s.status], stockPlaceName(s),
       hot ? 'braucht hitzefesten Deckel' : ''].filter(Boolean).join(' · '))}</div></span></label>`;
 }
 /**
@@ -531,7 +531,8 @@ function qrCompartmentPrintedHtml(rows, list, curSet) {
          <div class="map-list">${rows.map((p) => `<div class="map-row">
            ${p.fresh ? `<span class="chip on" title="neu">${esc(p.code)}</span>` : `<button type="button" class="chip${curSet.has(p.code) ? ' on' : ''}" data-pcode="${esc(
              p.code)}" title="erzeugt am ${fmtDate(p.printed_at)}">${esc(p.code)}</button>`}
-           <span class="muted">→</span><select data-mapcode="${esc(p.code)}">${qrCompartmentLocOptions(p.location)}</select></div>`).join('')}</div>`;
+           <span class="muted">→</span><select
+        data-mapcode="${esc(p.code)}" aria-label="Lagerort des Etiketts">${qrCompartmentLocOptions(p.location)}</select></div>`).join('')}</div>`;
 }
 /**
  * already generated labels of the selected mount (tile = reprint) and new ones from the text field, each with storage location

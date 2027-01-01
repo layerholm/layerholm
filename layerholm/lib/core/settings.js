@@ -5,26 +5,26 @@ import { normalizeChannels } from '../billing/offer-extras.js';
 import { GATEWAY_SETTINGS, IP_DAYS_DEFAULT } from '../gateway/gateway-settings.js';
 import { MAX_PRIVATE_TOTAL, MAX_FLAT_RATE, flatRateOut } from '../billing/dunning-fees.js';
 import { FEATURES, USAGE_KINDS, usageDefaults } from './features.js';
-import { SETTING_JSON_MAPS, SETTING_VALUE_MAPS } from '../db/values-json.js';
-import { featureKeysNew, FEATURE_KEY_RE } from './feature-names.js';
+import { FEATURE_KEY_RE } from './feature-key.js';
 import { materialHelpNormalize, MATERIAL_HELP_DEFAULT } from '../inventory/material-help.js';
 import { settingFor } from './settings-audience.js';
-import { strictNumber } from './input-values.js';
+import { strictNumber, toCents } from './input-values.js';
 import { WIZARD_OPEN } from './update-check.js';
 import { settingInstruction, SECRET_KEY, settingDelete } from './setting-save.js';
-import { SETTING_RENAMES } from '../db/names-migration.js';
 import { readAmount } from './input-values.js';
 import { HttpError } from '../http/http-error.js';
 import { MULTICOLOR_CHOICE } from './terms.js';
 import { guestAddress } from '../gateway/gateway-guests.js';
 import { legalText } from '../billing/legal-texts.js';
 import { shopLeadTimesText, LEAD_SETTING_KEYS } from '../inventory/lead-times.js';
+import { colorAlarmsChecked } from '../inventory/color-alarms.js';
 import { TARIFF_SETTING_KEYS, tariffChecks } from '../power/tariff.js';
+import { VAT_SETTING_KEYS, VAT_NORMALIZERS } from '../inventory/vat-price.js';
+import { STOPPED_SETTING } from '../inventory/order-stopped.js';
 import { zoneChecked, zoneActive, zoneAfterSave, ZONE_SETTING, OFFSET_SETTING } from './time-zone.js';
-import { oldSettingName } from '../db/names-migration.js';
 import { fieldLabel } from '../util/field-labels.js';
 import { numberRepair } from './stored-numbers.js';
-import { brokenAddress, schemeMissing, schemeMissingText } from '../util/util.js';
+import { brokenAddress, schemeMissing, schemeMissingText, round2 } from '../util/util.js';
 import { cutText } from '../../shared/cut-text.js';
 /** What the address of the QR codes may look like. */
 const QR_BASE_FORM = 'Adresse für QR-Codes ungültig: nur Anfang der Adresse, z. B. https://layerholm.meinname.ddnss.de oder http://layerholm.home';
@@ -71,7 +71,7 @@ function dunningParse(value, max, money, HttpError) {
     throw new HttpError(400, money ? `Mahngebühren für Privatkunden: 0 bis ${max} € je Stufe. Du darfst nur deine tatsächlichen Kosten verlangen`
       : `Mahnstufen als ganze Tage von 0 bis ${max}`);
   }
-  const read = /** @type {number[]} */ (numbers);
+  const read = /** @type {number[]} */ (numbers).map((n) => (money ? round2(n) : n));
   if (!money && read.some((n, i) => i > 0 && n < read[i - 1])) throw new HttpError(400, 'Mahnstufen aufsteigend, z. B. 7;14;21');
   return read;
 }
@@ -132,8 +132,10 @@ function flatFeeIn(value) {
   if (fee !== null && !(fee >= 0 && fee <= MAX_FLAT_RATE)) {
     throw new HttpError(400, `Pauschale (€): 0 bis ${MAX_FLAT_RATE} €. Mehr erlaubt § 288 Abs. 5 BGB nicht`);
   }
-  return flatRateOut(value);
+  return round2(flatRateOut(value));
 }
+/** Amounts that are no rate per unit: stored in whole cents */
+const CENT_SETTINGS = new Set(['default_shipping']);
 /** Money amounts among the numeric settings: `1.000` = 1000 € as everywhere (audit run 9, F9b-04) */
 const MONEY_SETTINGS = new Set(['power_price', 'quote_hourly_rate', 'default_shipping', 'feed_in_price', 'consumables_default_per_h']);
 /**
@@ -145,14 +147,15 @@ const MONEY_SETTINGS = new Set(['power_price', 'quote_hourly_rate', 'default_shi
  * @returns {number} throws 400 on an invalid value
  */
 function numberSetting(key, value, parseNumber, HttpError) {
-  const n = typeof value === 'boolean' ? Number(value) : (MONEY_SETTINGS.has(key) ? readAmount : parseNumber)(value);
+  const read = typeof value === 'boolean' ? Number(value) : (MONEY_SETTINGS.has(key) ? readAmount : parseNumber)(value);
+  const n = CENT_SETTINGS.has(key) ? toCents(read) : read;
   const [lo, hi] = NUMBER_AREA[key] || (YES_NO.has(key) ? [0, 1] : [0, MAX_NUMBER_SETTING]);
   if (n === null || (YES_NO.has(key) && n !== 0 && n !== 1)) throw new HttpError(400, `Ungültiger Wert für „${fieldLabel(key)}“`);
   if (n < lo || n > hi) throw new HttpError(400, `„${fieldLabel(key)}“: Zahl von ${lo} bis ${hi}`);
   return n;
 }
 /** Yes/no switches among the numeric settings: only 0 or 1 (before, 5 or 0.5 were saved – F9c-08) */
-const YES_NO = new Set(['price_check_enabled', 'price_ki', 'printer_live', 'printer_fetch', 'pv_enabled', 'ha_grid_invert', 'printer_snapshot', 'auto_book',
+const YES_NO = new Set(['price_check_enabled', 'price_ki', 'pv_enabled', 'ha_grid_invert', 'printer_snapshot', 'auto_book',
   'rfid_autocreate', 'camera_gate']);
 const MAX_KWH_PRICE = 10;
 const MAX_MARGIN_PCT = 1000;
@@ -163,7 +166,8 @@ const MAX_AMOUNT = 10000;
  * prices with an upper limit that only a typo passes.
  * @type {Record<string, [number, number]>}
  */
-const NUMBER_AREA = { failure_markup_pct: [0, 100], price_check_hours: [1, MAX_NUMBER_SETTING], ams_hum_max: [0, 100], default_margin_pct: [0, MAX_MARGIN_PCT],
+const NUMBER_AREA = { abrasive_wear_cost: [1, 10], abrasive_wear_maint: [1, 10], failure_markup_pct: [0, 100], price_check_hours: [1, MAX_NUMBER_SETTING],
+  ams_hum_max: [0, 100], default_margin_pct: [0, MAX_MARGIN_PCT],
   power_price: [0, MAX_KWH_PRICE], feed_in_price: [0, MAX_KWH_PRICE], quote_hourly_rate: [0, MAX_AMOUNT], default_shipping: [0, MAX_AMOUNT],
   consumables_default_per_h: [0, MAX_AMOUNT],
   // Storage limits in MB: at most 10 TB – 999999999 would otherwise block every write (audit run 9, F9d-04)
@@ -255,14 +259,14 @@ export function normalizeVatRates(value, HttpError) {
 /**
  * Validate and save the usage type; returns the presets of its switches (capability check, lib/core/features.js), which the
  * caller adopts in ui.features. Data is kept when stepping down – only pages and buttons for creating things disappear.
- * @param {unknown} kindSent personal | friends | selling (the old words are accepted and saved as the new ones, layerholm/legacy/names-p4.json)
+ * @param {unknown} kindSent personal | friends | selling
  * @param {import('./types.js').DbStatement} upsert INSERT … ON CONFLICT for settings (key, value)
  * @param {import('./types.js').HttpErrorClass} HttpError
  * @returns {Record<string, boolean>} presets of the switches
  * @throws {Error} HttpError 400 for an unknown usage type
  */
 function usageKindCheck(kindSent, upsert, HttpError) {
-  const kind = typeof kindSent === 'string' && Object.hasOwn(SETTING_VALUE_MAPS.usage_type, kindSent) ? SETTING_VALUE_MAPS.usage_type[kindSent] : kindSent;
+  const kind = kindSent;
   if (!USAGE_KINDS.some((n) => n.key === kind)) throw new HttpError(400, 'Unbekannte Nutzungsart');
   upsert.run('usage_type', JSON.stringify(kind));
   return usageDefaults(FEATURES, String(kind));
@@ -307,14 +311,12 @@ const OWN_KEYS = new Set(['usage_type', 'ui', 'ha_token', 'ha_token_clear', 'fri
  * Rejects keys that nobody reads (typo, old German name): otherwise PUT reports 200 and the value has no effect.
  * @param {object} body body of PUT settings
  * @param {string[]} keys SETTING_KEYS
- * @returns {void} throws 400 with the key; for an old name with the new one
+ * @returns {void} throws 400 with the key
  */
 function rejectUnknownKeys(body, keys) {
   const unknown = Object.keys(body).filter((k) => !keys.includes(k) && !OWN_KEYS.has(k));
   if (!unknown.length) return;
-  const renames = /** @type {Record<string, string>} */ (SETTING_RENAMES);
-  const hints = unknown.map((k) => (Object.hasOwn(renames, k) ? `${k} (heißt jetzt ${renames[k]})` : k));
-  throw new HttpError(400, `Unbekannte Einstellung: ${hints.join(', ')}`);
+  throw new HttpError(400, `Unbekannte Einstellung: ${unknown.join(', ')}`);
 }
 
 /** Logo as data URL: at most ~300 KB image (Base64 is a third larger) */
@@ -449,21 +451,18 @@ const STYLE_VALUES = ['standard', 'layerholm', 'glass', 'win', 'workshop', 'comp
  * @returns {string} the same value if it is a known style
  */
 function normalizeStyle(value, HttpError) {
-  const style = typeof value === 'string' && Object.hasOwn(SETTING_VALUE_MAPS.style_default, value) ? SETTING_VALUE_MAPS.style_default[value] : value;
-  if (!STYLE_VALUES.includes(style)) throw new HttpError(400, 'Stil: unbekannter Wert');
-  return style;
+  if (!STYLE_VALUES.includes(value)) throw new HttpError(400, 'Stil: unbekannter Wert');
+  return value;
 }
 /** Printer graphic in the interface (setting ui, field gfx); the first one applies when the input is unknown */
 const UI_GFX = ['graphic', 'classic'];
 /**
- * The printer graphic as stored today (a page opened before the update still sends the earlier word).
+ * The printer graphic.
  * @param {any} value input
  * @returns {string} graphic | classic
  */
 function gfxWord(value) {
-  const before = SETTING_JSON_MAPS.ui.values?.gfx ?? {};
-  const word = typeof value === 'string' && Object.hasOwn(before, value) ? before[value] : value;
-  return UI_GFX.includes(word) ? word : UI_GFX[0];
+  return UI_GFX.includes(value) ? value : UI_GFX[0];
 }
 /**
  * Read (with cache), validate and save settings (table settings).
@@ -482,7 +481,7 @@ export function createSettings(core) {
   const numbers = numberRepair(settingsView);
   /** Is a transaction running right now? @returns {boolean} */
   const inTx = () => (transaction && transaction.active ? transaction.active() : !!db.isTransaction);
-  // Read settings READ-ONLY (no copy – do not change!): for frequent small queries like functionAn,
+  // Read settings READ-ONLY (no copy – do not change!): for frequent small queries like featOn,
   // so that not everything (including the logo, up to 400 KB) is copied on every check
   /**
    * All settings from the cache (do not change – otherwise take getSettings).
@@ -510,7 +509,7 @@ export function createSettings(core) {
    */
   function getSettings() { return structuredClone(settingsView()); }
   const SETTING_KEYS = ['power_price', 'consumables_default_per_h', 'consumables_min_hours', 'failure_markup_pct', 'default_margin_pct', 'quote_hourly_rate',
-    'quote_vat_pct', 'vat_rates', 'quiet_hours', 'pv_window',
+    'quote_vat_pct', 'vat_rates', 'quiet_hours', 'pv_window', 'abrasive_wear_cost', 'abrasive_wear_maint',
     'timelapse_interval', 'timelapse_keep_days', 'biz_name', 'biz_address', 'biz_contact', 'biz_footer', 'biz_logo',
     // Invoice details (mandatory details under § 14 UStG, XRechnung)
     'biz_owner', 'biz_street', 'biz_zip', 'biz_city', 'biz_country', 'biz_email', 'biz_phone', 'biz_web', 'biz_taxno', 'biz_vatid', 'biz_small',
@@ -528,7 +527,7 @@ export function createSettings(core) {
     // Guests: contact for data protection questions, deletion and address of the gateway
     'guest_privacy_contact', 'guest_customers', 'guest_imprint', 'guest_privacy_policy', 'gateway_guest_delete', 'gateway_guest_address', ...GATEWAY_SETTING_KEYS,
     // Print wish: help line per material type for laypeople (lib/inventory/material-help.js), adjustable and extensible
-    'material_help', 'style_default', ZONE_SETTING, ...LEAD_SETTING_KEYS, ...TARIFF_SETTING_KEYS];
+    'material_help', 'style_default', 'color_alarms', ZONE_SETTING, ...LEAD_SETTING_KEYS, ...TARIFF_SETTING_KEYS, ...VAT_SETTING_KEYS];
   const TEXT_SETTINGS = new Set(['hygroscopic', 'hot_dry_materials', 'ha_url', 'ha_grid_entity', 'fritz_host', 'fritz_user']);
   // Interface: which features are on, printer graphic, emoji for the print animation
   /**
@@ -541,7 +540,7 @@ export function createSettings(core) {
     const out = { ...cur };
     if (u.features && typeof u.features === 'object') {
       out.features = { ...(cur.features || {}) };
-      for (const [k, v] of Object.entries(featureKeysNew(u.features))) if (FEATURE_KEY_RE.test(k)) out.features[k] = !!v;
+      for (const [k, v] of Object.entries(u.features)) if (FEATURE_KEY_RE.test(k)) out.features[k] = !!v;
     }
     if ('gfx' in u) out.gfx = gfxWord(u.gfx);
     if ('emoji' in u) { out.emoji = [...String(u.emoji || '')].slice(0, 8).join(''); out.use_img = false; }
@@ -620,7 +619,7 @@ export function createSettings(core) {
     multicolor_name: (value) => (MULTICOLOR_CHOICE.includes(String(value)) ? String(value) : 'auto'),
     einvoice_format: (value) => (value === 'zugferd' ? 'zugferd' : 'xrechnung'), storage_min_free_mb: (value) => minFree(value, parseNumber, core.DATA_DIR),
     mail_templates: normalizeMailTemplates, sales_channels: (value) => normalizeChannels(value, HttpError), style_default: (value) => normalizeStyle(value, HttpError),
-    vat_rates: (value) => normalizeVatRates(value, HttpError),
+    vat_rates: (value) => normalizeVatRates(value, HttpError), color_alarms: (value) => colorAlarmsChecked(value, HttpError), ...VAT_NORMALIZERS,
   };
   /**
    * Check and prepare one setting (error 400 on an invalid value).
@@ -711,8 +710,9 @@ export function createSettingsForBrowser(core) {
   const ADMIN_PARTS = ['offsite', 'offsite_status', 'complete_plan', 'complete_status', 'backup_levels', 'backup_nas_space', 'receipt_archive', 'receipt_archive_status',
     'receipt_archive_targets', 'receipt_archive_delete', 'ha_export', 'ha_export_ids', 'spoolman_api', 'ntfy_topic', 'tg_chat', 'tg_group', 'tg_group_name',
       'tg_group_pending', 'start_pages',
-      'ams_answers', 'ams_hand', 'hotend_holds', 'tab_bars', 'glance_layout', 'chart_types', 'report_ways', 'device_id', oldSettingName('device_id'), 'installation_id',
-      'backup_encryption', 'waiting_snooze', 'backup_receipts_full', OFFSET_SETTING, 'next_print_state', 'pickup_state', // identifiers: only the server needs them (A9d-04)
+      'ams_answers', 'ams_hand', 'hotend_holds', 'tab_bars', 'glance_layout', 'chart_types', 'report_ways', 'device_id', 'installation_id',
+      'backup_encryption', 'waiting_snooze', 'waiting_cleared', STOPPED_SETTING, 'backup_receipts_full', OFFSET_SETTING, 'next_print_state', 'batch_run',
+      'pickup_state', // identifiers: only the server needs them (A9d-04)
       'https_app', // file paths on this computer: the settings page reads them from its own route (auth/https)
       'last_import', 'share_copies']; // bookkeeping of the server, grows with the data (every id of an import): never sent along
   /**
@@ -732,7 +732,10 @@ export function createSettingsForBrowser(core) {
     // who reads which key: lib/core/settings-audience.js (no tax number, bank details or device addresses for `Nur ansehen`)
     for (const k of Object.keys(s)) if (!settingFor(k, me)) delete s[k];
     // the fields of these show a note: the stored value could not be read, the default counts
-    if (!me || me.role === 'admin') s.unreadable_settings = core.settingsUnreadable?.() ?? [];
+    if (!me || me.role === 'admin') {
+      s.unreadable_settings = core.settingsUnreadable?.() ?? [];
+      s.unreadable_labels = s.unreadable_settings.map(fieldLabel);
+    }
     return s;
   }
 

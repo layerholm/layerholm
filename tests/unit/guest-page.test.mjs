@@ -13,8 +13,8 @@ import { GUEST_NAMES, guestBody, setGuestDialect } from '../../layerholm/gateway
 import { codeOf } from '../../tools/js-segments.mjs';
 import { legacyRows } from '../../layerholm/gateway/lib/route-aliases.js';
 import { OLD_GUEST_PATH } from '../legacy/german-data.mjs';
-import { guestPageOf, GUEST_PAGE } from '../../layerholm/lib/gateway/gateway-legacy.js';
-import { PROTOCOL_LATEST, PROTOCOL_PREVIOUS, PROTOCOL_OLDEST } from '../../layerholm/shared/protocol.js';
+import { GUEST_PAGE } from '../../layerholm/lib/gateway/gateway-legacy.js';
+import { PROTOCOL_LATEST } from '../../layerholm/shared/protocol.js';
 
 // ---------- guest code hint ----------
 // Hints for the two-factor code (guest login and setup page): "Code nicht gefunden?" under the code field, the third point only with the reset switch on,
@@ -163,10 +163,10 @@ test('same keys and texts as the app, without the advice', () => {
 // ---------- guest names ----------
 // Names of the guest interface (gateway/lib/guest-names.js): the pages and the services speak English; three names differ between page and service.
 
-/** Answer of the gateway as a page of the given dialect receives it (the hook of sendJson). */
-function answerFor(header, answer) {
+/** Answer of the gateway as a page receives it (the hook of sendJson). */
+function answerFor(answer) {
   const res = {};
-  setGuestDialect({ headers: header ? { 'x-guest-dialect': header } : {} }, res);
+  setGuestDialect(res);
   return res.syncAnswer(answer);
 }
 
@@ -183,9 +183,10 @@ test('a body with the names of the page becomes the inner names; inner names pas
   assert.deepEqual(guestBody(guestBody({ by: 'guest' })), { sender: 'guest' });
 });
 
-test('a page of the new dialect gets the page names, every other name stays', () => {
-  assert.deepEqual(answerFor('en', { sender: 'workshop', follow_up: true, justification: 'j', title: 'Vase' }), { by: 'workshop', query: true, rationale: 'j', title: 'Vase' });
-  assert.equal(answerFor('en', { sender: 'x' }).sender, undefined, 'counter-check: the inner name is gone for the page');
+test('every answer gets the page names, every other name and every word stays, with or without the dialect header', () => {
+  const answer = { sender: 'workshop', follow_up: true, justification: 'j', title: 'Vase', error_code: 'locked', purpose: 'decor' };
+  assert.deepEqual(answerFor(answer), { by: 'workshop', query: true, rationale: 'j', title: 'Vase', error_code: 'locked', purpose: 'decor' });
+  assert.equal(answerFor({ sender: 'x' }).sender, undefined, 'counter-check: the inner name is gone for the page');
 });
 
 test('the free map answers keeps its question ids as keys', () => {
@@ -243,8 +244,8 @@ test('counter-check: the scan finds a German name in code but not in a string or
 });
 
 // ---------- invitation login address ----------
-// Invitation text names the fixed login address so that guests find the page again after the one-time link. The page (/guest, or the old one for
-// gateways before protocol 11) comes from the app; tests/guest-link-real-old-legacy-test.mjs opens the address in real gateways.
+// Invitation text names the fixed login address so that guests find the page again after the one-time link. The page (/guest) comes from the app;
+// tests/guest-link-real-old-legacy-test.mjs opens the address in real gateways.
 
 const q = source('invitations.js');
 /** Context with navigator.share as an empty stub so that the share button appears. */
@@ -253,11 +254,8 @@ vm.runInContext(`${pluralSource()}${cut(q, 'function inviteLoginUrl')}\n${cut(q,
 const { inviteLoginUrl, inviteText, inviteShareHtml } = /** @type {any} */ (vm.runInContext('({ inviteLoginUrl, inviteText, inviteShareHtml })', ctx));
 const link = { name: 'Anna', url: 'https://gaeste.example.de/e/abc', days: 7 };
 
-test('the page in new links follows the state the gateway reported: only a gateway heard in the newest protocol gets /guest', () => {
-  assert.equal(guestPageOf({ protocol: PROTOCOL_LATEST, lastSync: 1 }), GUEST_PAGE);
-  for (const state of [{ protocol: PROTOCOL_PREVIOUS, lastSync: 1 }, { protocol: PROTOCOL_OLDEST, lastSync: 1 }, { protocol: PROTOCOL_LATEST, lastSync: null }, null]) {
-    assert.equal(guestPageOf(state), OLD_GUEST_PATH, JSON.stringify(state));
-  }
+test('the login address in new links is /guest', () => {
+  assert.equal(inviteLoginUrl('https://gaeste.example.de', GUEST_PAGE), 'https://gaeste.example.de/guest');
 });
 test('Text nennt die feste Anmeldeadresse', () => {
   const t = inviteText({ ...link, login: inviteLoginUrl('https://gaeste.example.de') });

@@ -128,6 +128,7 @@ function locationsRowHtml(l, depth, data) {
       <div class="item"${locationsIndent(depth)}>
         <span class="grow"><b>${depth ? '› ' : ''}${esc(l.name)}</b><div class="line2">${esc(sub)}</div>${locationsPiecesHtml(l)}${u.cap !== null ? locationsCapBar(u) : ''}</span>
         <label class="check small"><input type="checkbox" data-dry="${l.id}"${locationIsDry(l) ? ' checked' : ''}> trocken</label>
+        ${l.bins && feat('bins') ? `<button type="button" class="btn sm" data-lbins="${l.id}">Fächer</button>` : ''}
         ${locationsCountButton(l)}${locationsRowButtons(l)}
       </div>`;
 }
@@ -220,21 +221,77 @@ function locationsWireSorting() {
   $$('#loc-list [data-lmove]').forEach((b) => b.addEventListener('click', lockedClick(() => locationsMove(Number(b.dataset.lmove), Number(b.dataset.dir)))));
 }
 
+/** Rolls shown by name in the window before a place is deleted */
+const LOCATIONS_DELETE_SHOWN = 6;
+
+/** Free slots of the multi-color units as choices, for a place that is in truth one slot. @returns {string} HTML */
+function locationsFreeSlotsHtml() {
+  if (!feat('ams')) return '';
+  const taken = new Set((state.spools || []).filter((s) => s.ams_unit_id && s.status !== 'empty').map((s) => `${s.ams_unit_id}:${s.ams_slot}`));
+  return (state.amsUnits || []).map((u) => {
+    const free = Array.from({ length: u.slots }, (_, i) => i + 1).filter((slot) => !taken.has(`${u.id}:${slot}`));
+    return free.length ? `<optgroup label="${esc(stockUnitTitle(u))}">${free.map((slot) => `<option value="slot:${u.id}:${slot}">Fach ${slot}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+}
+
+/** Window before a place with rolls is deleted: which rolls lie there and where they go. @param {StorageLocation} l @param {Spool[]} rolls @param {string} finished */
+function locationsDeleteBodyHtml(l, rolls, finished) {
+  const one = rolls.length === 1, more = rolls.length - LOCATIONS_DELETE_SHOWN;
+  const places = locTree().filter(({ l: x }) => x.id !== l.id)
+    .map(({ l: x, depth }) => `<option value="${x.id}">${'   '.repeat(depth)}${depth ? '› ' : ''}${esc(x.name)}</option>`).join('');
+  return `<p>${one ? 'Hier liegt noch eine Rolle. Sie bleibt' : `Hier liegen noch ${counted(rolls.length, 'Rolle', 'Rollen')}. Sie bleiben`} in der App.</p>
+    <div class="card">${rolls.slice(0, LOCATIONS_DELETE_SHOWN).map((s) => `<div class="item">${spoolDot(s)}
+      <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockSpoolNo(s))}</div></span></div>`).join('')}${more > 0
+      ? `<div class="item muted small">und ${more} weitere</div>` : ''}</div>
+    <label class="field">${one ? 'Wo liegt sie wirklich?' : 'Wo liegen sie wirklich?'}<select name="to"><option value="">weiß ich noch nicht (ohne Lagerort)</option>
+      ${places}${one ? locationsFreeSlotsHtml() : ''}</select></label>
+    <p class="muted small">Weißt du es noch nicht, hilft dir später im Lager der Filter „ohne Lagerort“.${!one && feat('ams') && state.amsUnits.length
+      ? ` Stecken sie ${terms('in einer Mehrfarb-Einheit')}, trag sie danach unter <a href="#ams">${esc(terms('Mehrfarb-Einheiten'))}</a> ins Fach ein.` : ''}</p>
+    <p class="muted small">${finished} Der Lagerort liegt 30 Tage im Papierkorb.</p>`;
+}
+
+/** Delete a place on the server and offer the way back. @param {number} id @param {string} [to] id of the place its rolls go to @returns {Promise<void>} */
+async function locationsDeleteSend(id, to = '') {
+  const r = await api('DELETE', `locations/${id}${to ? `?to=${to}` : ''}`);
+  /** Load the changed places and rolls and draw the page. */
+  const redraw = async () => { [state.spools] = await Promise.all([api('GET', 'spools'), loadSuggest()]); renderSettings(); };
+  await redraw();
+  undoToast('Gelöscht', r, redraw);
+}
+
+/**
+ * What was chosen in the window: another place, a slot, or none. A slot comes first: if that is refused or cancelled, the place stays.
+ * @param {StorageLocation} l
+ * @param {Spool} roll the one that goes into a slot
+ * @param {string} to
+ * @returns {Promise<boolean>} false = window stays open
+ */
+async function locationsDeleteTo(l, roll, to) {
+  const [kind, unitId, slot] = to.split(':'), unit = state.amsUnits.find((u) => u.id === Number(unitId));
+  const intoSlot = kind === 'slot';
+  if (intoSlot && await amsLoadSpool(/** @type {any} */ (unit), Number(slot), roll, null, null) === null) return false;
+  await locationsDeleteSend(l.id, intoSlot ? '' : to);
+  return true;
+}
+
+/** Ask where the rolls of a place go, then delete it. @param {StorageLocation} l @param {Spool[]} rolls @param {string} finished note on finished parts @returns {void} */
+function locationsDeleteAsk(l, rolls, finished) {
+  formOpenModal({ title: `Lagerort „${l.name}“ löschen`, submitLabel: 'Löschen', body: locationsDeleteBodyHtml(l, rolls, finished),
+    onSubmit: (d) => locationsDeleteTo(l, rolls[0], String(d.to || '')) });
+}
+
 /** Delete a place (question first, undo afterwards). @param {number} id @returns {Promise<void>} */
 async function locationsDelete(id) {
   const l = locById(id);
   const pieces = await locationsPiecesAt(id);
   const several = pieces === 1 ? ' 1 fertiges Teil dort steht' : ` ${pieces} Stück fertige Teile dort stehen`;
   const finished = pieces ? `${several} dann ohne Ort im Bestand.` : '';
-  if (!confirm(`Lagerort „${l.name}“ löschen? Rollen dort behalten den Eintrag, bis du sie umsortierst.${finished} Er liegt 30 Tage im Papierkorb.`)) return;
-  try {
-    const r = await api('DELETE', `locations/${l.id}`);
-    await loadSuggest(); renderSettings();
-    undoToast('Gelöscht', r, async () => {
-      await loadSuggest();
-      renderSettings();
-    });
-  } catch (e) { fail(e); }
+  const rolls = (state.spools || []).filter((s) => s.status !== 'empty' && !s.ams_unit_id && s.location === l.name);
+  if (rolls.length) { locationsDeleteAsk(l, rolls, finished); return; }
+  const { parts = [], hotends = [] } = locationsListState.data || {};
+  const small = [...parts, ...hotends].some((x) => x.location === l.name) ? ' Düsen und Kleinteile dort stehen dann ohne Lagerort.' : '';
+  if (!confirm(`Lagerort „${l.name}“ löschen?${small}${finished} Er liegt 30 Tage im Papierkorb.`)) return;
+  try { await locationsDeleteSend(l.id); } catch (e) { fail(e); }
 }
 
 /** Box "dry" of a row. @param {HTMLInputElement} c @returns {Promise<void>} */
@@ -252,6 +309,7 @@ function locationsListWire() {
   $$('#loc-list [data-ren]').forEach((b) => b.addEventListener('click', () => locationsEdit(locById(Number(b.dataset.ren)))));
   $$('#loc-list [data-lcopy]').forEach((b) => b.addEventListener('click', () => locationsEdit(locationsCopyOf(locById(Number(b.dataset.lcopy))))));
   $$('#loc-list [data-ldel]').forEach((b) => b.addEventListener('click', lockedClick(() => locationsDelete(Number(b.dataset.ldel)))));
+  $$('#loc-list [data-lbins]').forEach((b) => b.addEventListener('click', () => binsShow(locById(Number(b.dataset.lbins)))));
   $$('#loc-list [data-lcount]').forEach((b) => b.addEventListener('click', lockedClick(() => prodlCountDialog(Number(b.dataset.lcount), locationsRedraw))));
   $$('#loc-list [data-lkind]').forEach((b) => b.addEventListener('click', () => { locationsListState.kind = b.dataset.lkind; locationsRedraw(); }));
   locationsFillPieces().catch(fail);
@@ -259,7 +317,7 @@ function locationsListWire() {
 }
 
 /** The spool in a slot, or "leer". @param {Spool|undefined} s @returns {string} HTML */
-const locationsSlotSpool = (s) => (s ? `${dot(s.color, 'sm', s.color_hex)} ${esc(stockSpoolTitle(s))}` : '<span class="muted">leer</span>');
+const locationsSlotSpool = (s) => (s ? `${spoolDot(s, 'sm')} ${esc(stockSpoolTitle(s))}` : '<span class="muted">leer</span>');
 
 /** One multi-color unit, folded: name, printer, occupancy, then the slots. @param {AmsUnit} unit @returns {string} HTML */
 function locationsUnitHtml(unit) {

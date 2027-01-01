@@ -1,0 +1,30 @@
+{
+  "note": "Words that trash entries from before the beta store in these columns (lib/db/legacy/old-trash.js). An entry with one of them stays in the trash and is not restored.",
+  "values": {
+    "spools": {"status":["neu","angebrochen","leer"],"missing_prev":["erledigt"]},
+    "hotends": {"status":["lager","verbaut","defekt","ausgemustert"],"missing":["offen","spaeter"]},
+    "wishes": {"status":["neu","geaendert","rueckfrage","angenommen","gedruckt","abgeholt","abgelehnt","zurueckgezogen"],"guest_hint":["antwort","geaendert","beides","spaet"],"appointment_by":["gast","werkstatt"],"appointment_state":["vorgeschlagen","bestaetigt"],"file_state":["pruefung","geprueft","abgelehnt","sauber","gefunden","ungeprueft","fehler"],"purpose":["deko","draussen","robust","hitze","weich","beraten"]},
+    "gateway_guests": {"status":["eingeladen","aktiv","gesperrt","loeschung"]},
+    "projects": {"stage":["anfrage","angebot","druck","fertig","geliefert"],"handover":["abgeholt","verschickt"],"quote_basis":["gedruckt","geplant"]},
+    "users": {"role":["werkstatt","ansicht","gast"]},
+    "accessory_stock": {"state":["lager","benutzung","weg"]},
+    "wish_messages": {"sender":["gast","werkstatt"],"kind":["frage","aenderung"]},
+    "api_keys": {"rights":["lesen","schreiben"]},
+    "customers": {"customer_type":["privat","firma","verein","behoerde"]},
+    "repairs": {"status":["defekt","pruefung","ersatzteil","reparatur"]},
+    "repair_log": {"status":["defekt","pruefung","ersatzteil","reparatur"]},
+    "usage_log": {"source":["manuell","leer"]},
+    "dry_log": {"source":["manuell","trockner"]},
+    "locations": {"only_status":["neu","angebrochen","refill_neu","probe"]},
+    "invoices": {"type":["rechnung","gutschrift","storno","angebot"]},
+    "gateway_deletion": {"kind":["admin_konto","selbst","abgelaufen","liste","verwaist","app_gaeste","alte_wuensche"]},
+    "gateway_deletion_log": {"kind":["admin_konto","selbst","abgelaufen","liste","verwaist","app_gaeste","alte_wuensche","zurueckgespielt"]},
+    "gateway_files": {"result":["geprueft","abgelehnt"]},
+    "notify_queue": {"type":["mahnung","pforte","pforte_sicherheit","zertifikat","belegarchiv"]},
+    "calib": {"kind":["sorte","rolle"]},
+    "empty_spool_log": {"reason":["erfasst","benutzt","dazu","Refill eingelegt","Refill aufgebraucht, Spule wieder frei","Rolle aufgebraucht"]},
+    "label_prints": {"mount":["strebe","stange","griff","flach","klemm","eigen"]},
+    "printers": {"track_switch":["ja","nein"]},
+    "parts_log": {"reason":["korrigiert","aufgeteilt","zugebucht","entnommen"]}
+  }
+}

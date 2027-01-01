@@ -67,16 +67,15 @@ export function shotProblems(shots, ids) {
   if (Object.values(names).some((set) => !set.size)) return ['names of the interface not found'];
   return shots.flatMap((shot) => {
     const url = typeof shot.url === 'function' ? shot.url(ids) : shot.url;
-    const own = shot.gateway || shot.html ? [] : addressProblems(url, names);
+    const own = shot.gateway || shot.html || shot.server ? [] : addressProblems(url, names);
     return [...own, ...lookProblems(shot, names)].map((p) => `shot ${shot.n}: ${p}`);
   });
 }
 
-/** Stored words of an old version that must not come out of a fresh database (layerholm/legacy/values-p*.json, plain columns). */
+/** Stored words of an old version that must not come out of a fresh database (layerholm/lib/db/legacy/old-trash.json). */
 export function oldStoredWords() {
-  const dir = path.join(APP, 'legacy');
-  return fs.readdirSync(dir).filter((f) => /^values-p\d+\.json$/.test(f)).flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).values)
-    .filter((v) => v.table && v.column && v.map && !v.field && !v.list);
+  const { values } = JSON.parse(fs.readFileSync(path.join(APP, 'lib', 'db', 'legacy', 'old-trash.json'), 'utf8'));
+  return Object.entries(values).flatMap(([table, columns]) => Object.entries(columns).map(([column, words]) => ({ table, column, words })));
 }
 
 /**
@@ -88,11 +87,10 @@ export function databaseProblems(db) {
   return oldStoredWords().flatMap((words) => columnProblems(db, words));
 }
 
-/** Old words in one column of the database. @param {import('node:sqlite').DatabaseSync} db @param {{ table: string, column: string, map: object }} words @returns {string[]} */
-function columnProblems(db, { table, column, map }) {
+/** Old words in one column of the database. @param {import('node:sqlite').DatabaseSync} db @param {{ table: string, column: string, words: string[] }} old @returns {string[]} */
+function columnProblems(db, { table, column, words }) {
   if (!db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, column)) return [];
-  const old = Object.keys(map).filter((k) => !Object.values(map).includes(k));
-  return db.prepare(`SELECT DISTINCT "${column}" AS v FROM "${table}"`).all().filter((row) => old.includes(String(row.v)))
+  return db.prepare(`SELECT DISTINCT "${column}" AS v FROM "${table}"`).all().filter((row) => words.includes(String(row.v)))
     .map((row) => `${table}.${column} holds the old word ${row.v}`);
 }
 

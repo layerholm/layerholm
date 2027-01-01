@@ -65,7 +65,7 @@ test('Verknüpfen ersetzt nur den Merkposten der angetippten Zeile, die Farben b
   const db = setup(), s = services(db);
   split(db, s);
   const white = s.note('Weiß'), red = s.note('Rot'), f = s.file(2);
-  assert.throws(() => s.link([f]), (e) => e.status === 400 && /mehrere Merkposten/.test(e.message), 'ohne Zeile wird nichts erraten');
+  assert.throws(() => s.link([f]), (e) => e.status === 400 && /mehrere Einträge ohne Datei/.test(e.message), 'ohne Zeile wird nichts erraten');
   s.link([f], white.id);
   assert.equal(s.entry(red.id).qty, 2, 'der rote Merkposten bleibt');
   assert.equal(s.entry(white.id), undefined, 'der weiße ist ersetzt');

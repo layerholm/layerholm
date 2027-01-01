@@ -9,7 +9,6 @@ import path from 'node:path';
 import { environment as makeEnvironment } from './delete-list-fixture.mjs';
 import { namedChecksum, deleteListRead, deleteListMerge, DELETE_LIST_FILE } from '../../layerholm/lib/db/delete-list.js';
 import { createPackageImport, writePackage } from '../../layerholm/lib/core/package-info.js';
-import { OLD_KIND_FIELD } from '../legacy/german-data.mjs';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 /** The data folder, database and list of one test. @returns {ReturnType<typeof makeEnvironment>} */
@@ -97,7 +96,7 @@ test('media package: photos and models without a wish (deleted guest) do not com
   fs.mkdirSync(path.join(source, 'q2')); fs.writeFileSync(path.join(source, 'q2', 'old.3mf'), 'x');
   const tar = path.join(source, 'layerholm-media-2026-11-30.tar');
   const out = fs.createWriteStream(tar);
-  await writePackage(out, { dbFile: null, info: { [OLD_KIND_FIELD]: 'media' }, files: [['wish-photos/1.jpg', path.join(source, '1.jpg'), 1],
+  await writePackage(out, { dbFile: null, info: { kind: 'media' }, files: [['wish-photos/1.jpg', path.join(source, '1.jpg'), 1],
     ['wish-photos/2.jpg', path.join(source, '2.jpg'), 1], ['quarantine/1/part.3mf', path.join(source, 'q1', 'part.3mf'), 1],
     ['quarantine/2/alt.3mf', path.join(source, 'q2', 'old.3mf'), 1]] });
   await new Promise((r) => out.end(r));

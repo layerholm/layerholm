@@ -1,9 +1,8 @@
 // Sent reminders with filters for the reminders page (lib/billing/dunning.js, function dunning):
-//   GET invoices/reminders?level=1|2|3&status=open|paid|done&year=YYYY&q=… (old: 'stufe', 'jahr' and the old state words)
+//   GET invoices/reminders?level=1|2|3&status=open|paid|done&year=YYYY&q=…
 // The state of a reminder follows from its invoice: open (something is still to be paid), paid, settled (cancelled,
 // offset by a credit note or refund still pending – in any case nothing left to claim).
 import { queryMatcher } from '../http/routes-helper.js';
-import { apiValueIn } from './api-values.js';
 import { cutText } from '../../shared/cut-text.js';
 
 /** Invoice states in which the reminder is still open */
@@ -29,7 +28,7 @@ export function dunningState(invoiceState) {
  */
 export function dunningFilter({ level: levelText = '', status: statusText = '', year: yearText = '', q = '' } = {}) {
   const level = Number(levelText) || 0;
-  const status = apiValueIn(statusText);
+  const status = statusText;
   const year = /^\d{4}$/.test(String(yearText || '')) ? `${yearText}-` : '';
   const match = queryMatcher(cutText(String(q || ''), MAX_SEARCH_CHARS));
   return (row) => (!level || row.level === level) && (!status || row.status === status) && (!year || String(row.date).startsWith(year))

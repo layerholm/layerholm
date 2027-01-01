@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { plainError } from '../util/plain-error.js';
 
 /** Take at most this many of the integrity check messages into the text */
 const MAX_INTEGRITY_MESSAGES = 3;
@@ -26,6 +27,6 @@ try {
       counts[table] = testDb.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
     }
   } finally { testDb.close(); }
-} catch (e) { problems.push(`Lässt sich nicht öffnen: ${e.message}`); }
+} catch (e) { problems.push(`Lässt sich nicht öffnen: ${plainError(e.message)}`); }
 finally { try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* cleanup failed – temporary folder, does no harm */ } }
 parentPort.postMessage({ problems, counts });

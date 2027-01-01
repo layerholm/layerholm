@@ -7,7 +7,6 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { OLD_RECEIPT_TABLE } from '../legacy/german-data.mjs';
 import { amountsIn, datesIn, readText } from '../../layerholm/lib/billing/receipt-reader/rules.js';
 import { receiptRedact, aiOnHomeNetwork } from '../../layerholm/lib/billing/receipt-redaction.js';
 import { shippingShares } from '../../layerholm/lib/inventory/goods-receipt.js';
@@ -15,7 +14,7 @@ import { HttpError } from './http-fakes.mjs';
 
 // ---------- purchase receipt assignment ----------
 // Unit tests: purchase receipts for several devices – items from text and e-invoice, check inputs, suggestion of the matching
-// item (browser script public/purchase-receipt-devices.js in node:vm), takeover of old 1:1 receipts (in-memory database),
+// item (browser script public/purchase-receipt-devices.js in node:vm), receipts moved between devices (in-memory database),
 // ticket link of the repair (only http/https). Made-up test data only.
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm');
@@ -23,7 +22,7 @@ const { positionsOutText: positionsOutText } = await import('../../layerholm/lib
 const { readEInvoice } = await import('../../layerholm/lib/billing/receipt-reader/e-invoice.js');
 const { parseMoney, cleanDevices: cleanDevices, cleanPositions, createPurchaseReceiptData:
   createPurchaseReceiptData } = await import('../../layerholm/lib/billing/purchase-receipt-data.js');
-const { setupSchema, migrate } = await import('../../layerholm/lib/db/schema.js');
+const { setupSchema } = await import('../../layerholm/lib/db/schema.js');
 const { ticketFields: ticketFields } = await import('../../layerholm/lib/core/repair.js');
 
 test('Positionen aus dem Text einer Rechnung (ohne Summen, Steuer, Zahlung)', () => {
@@ -107,40 +106,31 @@ test('Vorschlag im Browser: Position, deren Text zum Gerät passt', () => {
 });
 
 /**
- * Database with the old 1:1 table 'kaufbelege' (two printers, one AMS with a receipt), migrated twice.
- * @returns {DatabaseSync}
+ * Database with two printers and two AMS; both printers and one AMS have a receipt of their own.
+ * @returns {{ db: DatabaseSync, k: any }}
  */
-function oldReceiptsMigrated() {
+function ownReceipts() {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
-  db.prepare("INSERT INTO printers (id, name) VALUES (1, 'P1S')").run();
-  db.exec('DROP TABLE purchase_receipt_devices; DROP TABLE purchase_receipt_docs;');
-  db.exec(`CREATE TABLE ${OLD_RECEIPT_TABLE} (kind TEXT NOT NULL, ref_id INTEGER NOT NULL, shop TEXT, price REAL, purchase_date TEXT, warranty_months INTEGER,
-    file TEXT, file_name TEXT, file_type TEXT, file_size INTEGER, updated_at TEXT, PRIMARY KEY (kind, ref_id))`); // old table without receipt_no
-  db.prepare("UPDATE printers SET price = 999, purchase_date = '2025-01-02' WHERE id = 1").run();
-  db.prepare("INSERT INTO printers (id, name, price) VALUES (2, 'Second', 0)").run();
-  db.prepare("INSERT INTO ams_units (id, name, type, slots, sort, printer_id) VALUES (5, 'AMS A', 'AMS 2 Pro', 4, 1, 1), (6, 'AMS B', 'AMS HT', 1, 2, 2)").run();
-  db.prepare(`INSERT INTO ${OLD_RECEIPT_TABLE} (kind, ref_id, shop, warranty_months) VALUES ('printer', 1, 'Shop', 36), ('printer', 2, 'Shop 2', NULL)`).run();
-  db.prepare(`INSERT INTO ${OLD_RECEIPT_TABLE} (kind, ref_id, shop, price, purchase_date) VALUES ('ams', 5, 'Shop', 300, '2025-02-03')`).run();
-  migrate(db);
-  migrate(db); // twice: nothing duplicated
-  return db;
+  db.exec(`INSERT INTO printers (id, name) VALUES (1, 'P1S'), (2, 'Second');
+    INSERT INTO ams_units (id, name, type, slots, sort, printer_id) VALUES (5, 'AMS A', 'AMS 2 Pro', 4, 1, 1), (6, 'AMS B', 'AMS HT', 1, 2, 2)`);
+  const k = createPurchaseReceiptData({ db, HttpError, today: () => '2026-11-28' });
+  k.saveDoc(null, { shop: 'Shop', purchase_date: '2025-01-02', warranty_months: 36, total: '999', devices: [{ kind: 'printer', id: 1, amount: '999' }] });
+  k.saveDoc(null, { shop: 'Shop 2', devices: [{ kind: 'printer', id: 2, amount: '' }] });
+  k.saveDoc(null, { shop: 'Shop', purchase_date: '2025-02-03', devices: [{ kind: 'ams', id: 5, amount: '300' }] });
+  return { db, k };
 }
 
-test('Übernahme alter 1:1-Belege', () => {
-  const db = oldReceiptsMigrated();
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM purchase_receipt_docs').get().n, 3);
-  assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM sqlite_master WHERE name = '${OLD_RECEIPT_TABLE}'`).get().n, 0, 'alte Tabelle nach der Übernahme gelöscht');
-  const k = createPurchaseReceiptData({ db, HttpError, today: () => '2026-11-28' });
+test('one receipt per device: price, date and end of the warranty', () => {
+  const { k } = ownReceipts();
   const p1 = k.info('printer', 1), p2 = k.info('printer', 2), a5 = k.info('ams', 5);
   assert.deepEqual([p1.price, p1.total, p1.purchase_date, p1.warranty_until, p1.shop], [999, 999, '2025-01-02', '2028-01-02', 'Shop']);
-  assert.deepEqual([p2.price, p2.total], [null, null]);
+  assert.equal(p2.price, null);
   assert.deepEqual([a5.price, a5.purchase_date], [300, '2025-02-03']);
 });
 
-test('übernommene Belege: keine doppelten Kosten beim Umhängen', () => {
-  const db = oldReceiptsMigrated();
-  const k = createPurchaseReceiptData({ db, HttpError, today: () => '2026-11-28' });
+test('receipts moved between devices: no cost counts twice', () => {
+  const { db, k } = ownReceipts();
   const p1 = k.info('printer', 1), p2 = k.info('printer', 2), a5 = k.info('ams', 5);
   // AMS onto the receipt of the printer (included in delivery), the AMS's own receipt is not left empty in the process → 409
   assert.throws(() => k.saveDoc(p1.receipt_id, { devices: [{ kind: 'printer', id: 1, amount: '999' }, { kind: 'ams', id: 5, included: true }] }), /einzige Gerät/);

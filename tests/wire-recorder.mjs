@@ -1,7 +1,7 @@
 // Test tool: a recording HTTP proxy in front of the internal port of the gateway. It forwards every request unchanged and appends one JSON
 // line per exchange (method, path, query, header names, parsed bodies, status) to a file. Used to list every name on the wire between app
 // and gateway (docs/architecture.md, "Sync protocol"). Switched on by the environment variable LAYERHOLM_WIRE_RECORD=<file> in
-// tests/gateway-helpers.mjs (start); a recorder is also used by tests/sync-protocol-combos-test.mjs, which checks the traffic against the name table.
+// tests/gateway-helpers.mjs (start).
 import fs from 'node:fs';
 import http from 'node:http';
 

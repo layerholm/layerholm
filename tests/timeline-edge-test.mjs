@@ -57,6 +57,7 @@ async function tapsOpen(page, { clip, box }) {
 }
 /** The open page follows the printer; a printer that goes away shows its last state. @param {any} page */
 async function followsLive(page) {
+  await page.inPage(`document.querySelector('[data-fold="timeline"] > summary').click()`); // the plan as list stands behind its folding bar
   A.progress = 0.9;
   ok(await waitUntil(() => page.inPage("document.querySelector('.tl-card').innerText.includes('90 %')"), 60000, 500), 'the open page follows the live data');
   A.srv.close(); A.srv.closeAllConnections();

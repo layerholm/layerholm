@@ -11,13 +11,17 @@
 //   DELETE repairs/<id>              delete a case (admin only, only without booked costs)
 import { formatEuro, round2, jsonOr } from '../util/util.js';
 import { withoutEmpty } from '../printers/empty-record.js';
-import { strictNumber } from './input-values.js';
+import { strictChoice, strictNumber } from './input-values.js';
 import { mustExist } from '../http/http-error.js';
 import { multicolorNameNow } from './terms.js';
-import fs from 'node:fs';
 import { cutText } from '../../shared/cut-text.js';
-/** Old words of yes/no answers (lib/core/legacy/answers.json) */
-const OLD_ANSWERS = /** @type {{ yes: string, no: string }} */ (JSON.parse(fs.readFileSync(new URL('./legacy/answers.json', import.meta.url), 'utf8')));
+
+/** Warranty entry from the input: yes = 1, no = 0, empty = null (still unclear), another word is refused. @param {unknown} v @returns {0 | 1 | null} */
+function warrantyOf(v) {
+  const word = typeof v === 'boolean' ? (v ? 'yes' : 'no') : strictChoice(v, ['yes', 'no'], 'Garantiefall');
+  if (word === '') return null;
+  return word === 'yes' ? 1 : 0;
+}
 
 /** Error text if the unit is missing (name after the printers). @returns {string} */
 const unitMissing = () => `${multicolorNameNow()} nicht gefunden`;
@@ -232,8 +236,6 @@ export function createRepair({ db, HttpError, send, readBody, today, transaction
   /** IDs of the printers with an open case. @returns {Set<number>} */
   function defectPrinters() { return new Set(db.prepare("SELECT DISTINCT device_id FROM repairs WHERE device_kind = 'printer' AND status <> 'ok'").all().map((r) => r.device_id)); }
 
-  /** Warranty entry from the input: yes = 1, no = 0, otherwise null (still unclear). @param {unknown} v @returns {0 | 1 | null} */
-  const warrantyOf = (v) => (v === true || v === 'yes' || v === OLD_ANSWERS.yes ? 1 : v === false || v === 'no' || v === OLD_ANSWERS.no ? 0 : null);
   /**
    * Without an entry: suggest warranty according to the purchase receipt (still running = yes, expired = no, no purchase date = unclear).
    * @param {string} kind printer | ams | other

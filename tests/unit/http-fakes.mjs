@@ -135,6 +135,7 @@ export function chainDeps(o = {}) {
     gatewayCatalog: area('gateway'), uiSetting: notingSync(calls, 'feature-lock', null), handleTrash: fixed(false), handleSpoolBulk: fixed(undefined),
     rejectBlockedDeletes: fixed(undefined), handleShopGroup: noting(calls, null), handleTable: noting(calls, 'table', true),
     handlePurchaseRoutes: noting(calls, null), handleIncoming: noting(calls, null), handleInfoRoutes: fixed(false),
+    assistants: { api: fixed(false), tidy: fixed(undefined), handles: fixed(false) },
   };
   return { calls, deps };
 }

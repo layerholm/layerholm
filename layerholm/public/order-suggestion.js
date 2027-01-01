@@ -23,44 +23,112 @@ function suggestionSettingsHtml(st, num) {
         <span class="muted small">Gilt für Sorten, die du dort zuletzt am günstigsten gekauft hast. Eine eigene Lieferzeit an der Sorte geht vor.</span></label></div>`;
 }
 /**
+ * What nobody wants to buy again, with the way back.
+ * @param {WsOrderItem[]} stopped
+ * @returns {string} HTML
+ */
+const suggestionStoppedHtml = (stopped) => (stopped.length ? `<div class="section-title"><span>Bestellst du nicht mehr</span><span>${stopped.length}</span></div>
+  <div class="card">${stopped.map((it) => `<div class="item"><span class="grow">${esc(suggestionLabel(it))}</span>
+    <button type="button" class="btn sm" data-oback="${esc(it.key)}">Wieder vorschlagen</button></div>`).join('')}</div>` : '');
+/**
+ * Varieties used up lately that have no minimum stock: not part of the suggestion, one tap puts them on the list or ends the offer.
+ * @param {WsOrderItem[]} usedUp
+ * @returns {string} HTML
+ */
+const suggestionUsedUpHtml = (usedUp) => (usedUp.length ? `<div class="section-title"><span>Aufgebraucht, ohne Mindestbestand</span><span>${usedUp.length}</span></div>
+  <div class="card">${usedUp.map((it, k) => `<div class="item order-row">${spoolDot(it, 'sm')}<span class="grow">${esc(suggestionLabel(it))}</span>
+    <span class="order-foot"><button type="button" class="linkbtn small" data-ostop="${esc(it.key)}">Nicht mehr bestellen</button>
+    <button type="button" class="btn sm" data-oadd="${k}">+ Einkaufszettel</button></span></div>`).join('')}</div>` : '');
+/** Put one roll of a used-up variety on the list and draw the window anew. @param {WsOrderItem} it @param {Map<string, SuggestionPick>} picks @returns {Promise<void>} */
+async function suggestionAddUsedUp(it, picks) {
+  try { await api('POST', 'shopping', { kind: 'spool', manufacturer: it.manufacturer, material: it.material, color: it.color, qty: 1 }); } catch (e) { fail(e); return; }
+  toast(`${suggestionLabel(it)} steht auf dem Einkaufszettel`);
+  if (location.hash.startsWith('#purchase')) renderPurchase();
+  await suggestionDialog(picks);
+}
+/**
  * Dialog „Nichts zu bestellen“.
  * @param {number} leadDays the suggestion looks this many days ahead
+ * @param {WsOrderItem[]} stopped what nobody wants to buy again
+ * @param {WsOrderItem[]} usedUp used up, no minimum stock
  * @returns {void}
  */
-function suggestionNothingDialog(leadDays) {
+function suggestionNothingDialog(leadDays, stopped, usedUp) {
+  const soon = plural(leadDays, 'am nächsten Tag', `in den nächsten ${leadDays} Tagen`);
+  const why = usedUp.length ? 'Kein Mindestbestand ist unterschritten. Die Sorten unten sind aufgebraucht, haben aber keinen Mindestbestand.'
+    : `Lager, Unterwegs und Einkaufszettel decken alle Mindestbestände und Farb-Alarme, und keine Sorte geht ${soon} aus.`;
   formOpenModal({ title: 'Bestellvorschlag',
-    body: `${illustrationsEmptyHtml('<b>Nichts zu bestellen.</b>')}<p class="muted small">Lager, Unterwegs und Einkaufszettel decken alle Sorten mit Mindestbestand, `
-      + `und keine Sorte geht ${plural(leadDays, 'am nächsten Tag', `in den nächsten ${leadDays} Tagen`)} aus.</p>`,
+    body: `${usedUp.length ? '' : illustrationsEmptyHtml('<b>Nichts zu bestellen.</b>')}<p class="muted small">${why}</p>
+      ${suggestionUsedUpHtml(usedUp)}${suggestionStoppedHtml(stopped)}`,
     submitLabel: 'OK', cancelLabel: 'Schließen', onSubmit() {} });
 }
-/** "Order suggestion" dialog: missing filament types by shop, adjust quantities, put on the shopping list. @returns {Promise<void>} */
-async function suggestionDialog() {
+/**
+ * Stop suggesting a variety or start again; the window keeps the quantities and ticks chosen so far.
+ * @param {string} key
+ * @param {boolean} stopped
+ * @param {Map<string, SuggestionPick>} picks
+ * @returns {Promise<void>}
+ */
+async function suggestionStop(key, stopped, picks) {
+  try { await api('POST', 'order/stopped', { key, stopped }); } catch (e) { fail(e); return; }
+  await suggestionDialog(picks);
+}
+/** What is chosen in the open window. @param {WsOrderItem[]} items @param {number[]} quantities @returns {Map<string, SuggestionPick>} */
+const suggestionPicks = (items, quantities) => new Map(items.map((it, k) => [it.key, { qty: quantities[k], on: inputEl(`[data-osel="${k}"]`).checked }]));
+/** @typedef {{ qty: number, on: boolean }} SuggestionPick quantity and tick of one row */
+/** The buttons − and + of the rows. @param {number[]} quantities changed in place @returns {void} */
+function suggestionQtyWire(quantities) {
+  $$('#modal [data-oq]').forEach((b) => b.addEventListener('click', () => {
+    const k = Number(b.dataset.oq);
+    quantities[k] = Math.max(0, Math.min(SUGGESTION_MAX_QTY, quantities[k] + Number(b.dataset.d)));
+    $(`[data-oqv="${k}"]`).textContent = String(quantities[k]);
+  }));
+}
+/**
+ * "Order suggestion" dialog: missing filament types by shop, adjust quantities, put on the shopping list.
+ * @param {Map<string, SuggestionPick>} [picks] what was chosen before the window was drawn anew
+ * @returns {Promise<void>}
+ */
+async function suggestionDialog(picks = new Map()) {
   let data;
   try { data = await api('GET', 'order/suggest'); } catch (e) {
     fail(e);
     return;
   }
-  if (!data.items.length) { suggestionNothingDialog(data.lead_days); return; }
-  const quantities = data.items.map((it) => it.need); // index as in data.items (data-osel, data-oq)
+  if (!data.items.length) {
+    suggestionNothingDialog(data.lead_days, data.stopped, data.used_up);
+    suggestionStopWire(() => picks, data.used_up);
+    return;
+  }
+  const quantities = data.items.map((it) => picks.get(it.key)?.qty ?? it.need); // index as in data.items (data-osel, data-oq)
   formOpenModal({
     title: 'Bestellvorschlag',
     body: `<p class="muted small" data-css="margin-top:0">Das fehlt, abzüglich Lager, Unterwegs und Einkaufszettel. Jede Sorte steht beim Shop mit dem besten letzten Preis.</p>
       ${[...suggestionGroups(data.items)].map(([shop, items]) => `<div class="section-title"><span>${esc(shop)}</span><span>${items.length}</span></div>
-        <div class="card">${items.map((it) => suggestionItemHtml(it, data.items.indexOf(it), quantities)).join('')}</div>`).join('')}`,
+        <div class="card">${items.map((it) => suggestionItemHtml(it, data.items.indexOf(it), quantities, picks.get(it.key)?.on ?? true)).join(
+          '')}</div>`).join('')}${suggestionUsedUpHtml(data.used_up)}${suggestionStoppedHtml(data.stopped)}`,
     submitLabel: 'Auf den Einkaufszettel', cancelLabel: 'Abbrechen',
     onSubmit: () => suggestionSubmit(data.items, quantities),
   });
-  $$('#modal [data-oq]').forEach((b) => b.addEventListener('click', () => {
-    const k = Number(b.dataset.oq);
-    quantities[k] = Math.max(0, Math.min(SUGGESTION_MAX_QTY, quantities[k] + Number(b.dataset.d)));
-    $(`[data-oqv="${k}"]`).textContent = quantities[k];
-  }));
+  suggestionQtyWire(quantities);
+  suggestionStopWire(() => suggestionPicks(data.items, quantities), data.used_up);
+}
+/**
+ * Wire „Nicht mehr bestellen“, „Wieder vorschlagen“ and „+ Einkaufszettel“ of used-up varieties.
+ * @param {() => Map<string, SuggestionPick>} picks what is chosen right now
+ * @param {WsOrderItem[]} usedUp
+ * @returns {void}
+ */
+function suggestionStopWire(picks, usedUp) {
+  $$('#modal [data-oadd]').forEach((b) => b.addEventListener('click', lockedClick(() => suggestionAddUsedUp(usedUp[Number(b.dataset.oadd)], picks()))));
+  $$('#modal [data-ostop]').forEach((b) => b.addEventListener('click', lockedClick(() => suggestionStop(b.dataset.ostop || '', true, picks()))));
+  $$('#modal [data-oback]').forEach((b) => b.addEventListener('click', lockedClick(() => suggestionStop(b.dataset.oback || '', false, picks()))));
 }
 /** Groups the suggestions by the shop with the best last price. @param {WsOrderItem[]} items @returns {Map<string, WsOrderItem[]>} */
 function suggestionGroups(items) {
   const groups = new Map();
   for (const it of items) {
-    const shop = it.best ? it.best.shop : 'Noch nie gekauft';
+    const shop = it.best ? it.best.shop : 'Ohne gespeicherten Preis';
     if (!groups.has(shop)) groups.set(shop, []);
     groups.get(shop).push(it);
   }
@@ -71,18 +139,20 @@ function suggestionGroups(items) {
  * @param {WsOrderItem} it
  * @param {number} k Index in data.items
  * @param {number[]} quantities quantities per index
+ * @param {boolean} on ticked
  * @returns {string} HTML
  */
-function suggestionItemHtml(it, k, quantities) {
-  return `<div class="item">
-          <input type="checkbox" data-osel="${k}" checked aria-label="übernehmen">
-          ${dot(it.color, 'sm', it.color_hex)}
+function suggestionItemHtml(it, k, quantities, on) {
+  return `<div class="item order-row">
+          <input type="checkbox" data-osel="${k}"${on ? ' checked' : ''} aria-label="übernehmen">
+          ${spoolDot(it, 'sm')}
           <span class="grow"><b>${esc(suggestionLabel(it))}</b>
             <div class="line2 small">${it.reasons.map(esc).join(' · ')}</div>
             ${it.suppliers.length ? `<div class="line2 small muted">${it.suppliers.slice(0, SUGGESTION_SUPPLIERS_SHOWN).map(suggestionSupplierText).join(
-              '<br>')}</div>` : '<div class="line2 small muted">noch nie gekauft</div>'}</span>
-          <span class="inflow-qty"><button type="button" class="icon-btn" data-oq="${k}" data-d="-1" aria-label="weniger">−</button><b data-oqv="${k}">${quantities[
-            k]}</b><button type="button" class="icon-btn" data-oq="${k}" data-d="1" aria-label="mehr">+</button></span>
+              '<br>')}</div>` : '<div class="line2 small muted">kein Preis gespeichert</div>'}</span>
+          <span class="order-foot"><button type="button" class="linkbtn small" data-ostop="${esc(it.key)}">Nicht mehr bestellen</button>
+            <span class="inflow-qty"><button type="button" class="icon-btn" data-oq="${k}" data-d="-1" aria-label="weniger">−</button><b data-oqv="${k}">${quantities[
+            k]}</b><button type="button" class="icon-btn" data-oq="${k}" data-d="1" aria-label="mehr">+</button></span></span>
         </div>`;
 }
 /**

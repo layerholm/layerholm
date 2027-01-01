@@ -1,5 +1,5 @@
 {
- "note": "Type messages per file that must not rise (tools/type-check.mjs). Change only with --lower-state. Only files with at least one value above 0 are listed: a file without an entry counts as 0 for every measure, a new value above 0 is an error at once.",
+ "note": "Type messages per file (tools/type-check.mjs); the totals over all files must not rise. Change only with --lower-state. Only files with at least one value above 0 are listed: a file without an entry counts as 0 for every measure, and a total that rises is an error at once.",
  "files": {
   "layerholm/lib/ai/ai-assignment.js": {"noImplicitAny":8},
   "layerholm/lib/ai/ai-queue.js": {"noImplicitAny":9,"strictNullChecks":9},

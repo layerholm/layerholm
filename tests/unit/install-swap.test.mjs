@@ -18,7 +18,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import '../legacy/alias-file.mjs';
 
-import { SCRIPT, BLOCK, REGION, BASH, CURL, bashText, startServer, slash, serverJs, versionCreate, run, content, versionFrom } from './install-swap.helpers.mjs';
+import { SCRIPT, BLOCK, REGION, BASH, CURL, bashText, startServer, slash, serverJs, versionCreate, run, bashRun, content, versionFrom } from './install-swap.helpers.mjs';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 test('BT9d-06: normaler Lauf tauscht alles gegen die neue Fassung, keine Reste', { skip: !BASH && 'kein bash' }, () => {
@@ -36,6 +36,27 @@ test('BT9d-06: Quelle unvollständig → Abbruch vor dem Anhalten, alte Fassung 
   for (const t of ['server.js', 'lib', 'public', 'ai', 'shared', 'legacy']) assert.equal(content(r.app, t), 'old', t);
   assert.equal(r.log, '', 'Dienst nicht angehalten');
   assert.match(r.outText, /fehlt\. Update abgebrochen/);
+});
+
+test('AGPL: Paket ohne NOTICE wird nicht eingespielt, die alte Fassung bleibt', { skip: !BASH && 'kein bash' }, () => {
+  const r = run({ lacksIt: 'NOTICE' });
+  assert.equal(r.status, 1, r.outText);
+  assert.match(r.outText, /NOTICE fehlt/);
+  assert.equal(content(r.app, 'server.js'), 'old');
+  assert.ok(!/stop layerholm/.test(r.log), 'der Dienst wurde nicht angehalten');
+});
+
+test('AGPL: Update von einer Fassung ohne NOTICE (bis v2026.12.29) und Rückroll nach einem Fehler', { skip: !BASH && 'kein bash' }, () => {
+  const tmp = tempDir('lh-notice-swap-');
+  const src = path.join(tmp, 'src'), app = path.join(tmp, 'app');
+  versionCreate(src, 'new', false, false);
+  versionCreate(app, 'old', false, false);
+  fs.rmSync(path.join(app, 'NOTICE'));
+  const updated = bashRun({}, tmp, src, app);
+  assert.equal(updated.status, 0, updated.outText);
+  assert.equal(content(app, 'NOTICE'), 'new');
+  assert.equal(content(app, 'server.js'), 'new');
+  assert.ok(!fs.existsSync(path.join(`${app}.old`, 'NOTICE')), 'die alte Fassung hatte keine');
 });
 
 test('BT9d-06: Tausch scheitert → alte Fassung zurück und Dienst gestartet', { skip: !BASH && 'kein bash' }, () => {
@@ -119,8 +140,8 @@ function target(contentBuffer) {
 test('D2 j2d2-10: --rollback liest HOST aus der Einstellungsdatei; 0.0.0.0 und leer → 127.0.0.1', { skip: !BASH && 'kein bash' }, () => {
   const from = SCRIPT.indexOf('if [ "${1:-}" = "--rollback" ]');
   const branch = SCRIPT.slice(from, SCRIPT.indexOf('\nfi\n', from) + 4);
-  const stubs = 'healthy_target_read() { HEALTH_PORT=4321; }; restore_previous() { echo "port=$1 yes=$2"; }';
-  assert.equal(bashText(`set -- --rollback --yes\n${stubs}\n${branch}`).stdout.trim(), 'port=4321 yes=1', '--rollback reads the address before it goes back');
+  const stubs = 'healthy_target_read() { HEALTH_PORT=4321; }; restore_previous() { echo "port=$1"; }';
+  assert.equal(bashText(`set -- --rollback --yes\n${stubs}\n${branch}`).stdout.trim(), 'port=4321', '--rollback reads the address before it goes back');
   assert.equal(target('PORT=3100\nHOST=192.168.1.5\n'), '192.168.1.5:3100');
   assert.equal(target('PORT=3100\nHOST=0.0.0.0\n'), '127.0.0.1:3100');
   assert.equal(target('PORT=3100\n'), '127.0.0.1:3100');

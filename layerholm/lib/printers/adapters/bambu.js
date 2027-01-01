@@ -11,7 +11,7 @@ import { ftpsSession } from '../ftps.js';
  */
 
 /** Comparison name: lower case, without .3mf extension, letters and digits only (of every alphabet). @param {string} name @returns {string} */
-const fname = (name) => String(name).toLowerCase().replace(/\.gcode\.3mf$|\.3mf$/i, '').replace(/[^\p{L}\p{N}]+/gu, '');
+export const fname = (name) => String(name).toLowerCase().replace(/\.gcode\.3mf$|\.3mf$/i, '').replace(/[^\p{L}\p{N}]+/gu, '');
 const SEARCH_DIRS = ['/cache', '/', '/model']; // order of the folders on the SD card
 
 /** Sort order: newest file first. @param {FtpEntry} x @param {FtpEntry} y @returns {number} */
@@ -60,6 +60,25 @@ function notFoundText(name, seen) {
   return `${advice}Keine passende Datei unter ${seen} .3mf-Dateien. Wähle beim Senden im Slicer den externen Speicher. Gesucht: „${name}“`;
 }
 
+/** Why there is no file although the name is there: every one of them belonged to another print (lib/printing/print-file-check.js). */
+export const ONLY_OTHER_FILE = 'Auf dem Drucker liegt nur eine andere Datei mit diesem Namen. Trag das Gewicht ein oder wähl die Datei aus.';
+
+/** A file on the printer, told apart from a later one of the same name. @param {FtpEntry & { path: string }} f @returns {string} */
+const remoteId = (f) => `${f.path}|${f.size}|${Number(f.date || 0)}`;
+
+/**
+ * The file of the job that is not known to belong to another print.
+ * @param {Array<FtpEntry & { path: string }>} cands
+ * @param {{ name: string, skip?: string[] }} job
+ * @returns {FtpEntry & { path: string }}
+ */
+function jobFile(cands, job) {
+  const want = fname(job.name), skip = job.skip || [];
+  const pick = pickFile(cands.filter((f) => !skip.includes(remoteId(f))), want);
+  if (pick) return pick;
+  throw new Error(pickFile(cands, want) ? ONLY_OTHER_FILE : notFoundText(job.name, cands.length));
+}
+
 /**
  * Newest file with exactly the job name, otherwise the newest whose name begins with it (or vice versa).
  * @param {Array<FtpEntry & { path: string }>} cands
@@ -101,7 +120,8 @@ export function createBambuAdapter({ getConfig, onReport, log = console }) {
     snapshot: () => snapshot(getConfig()),
     /**
      * Finds the matching .3mf on the SD card (/cache, /, /model) and downloads it into dir.
-     * @param {{ name: string }} job job (name as reported by the printer)
+     * @param {{ name: string, skip?: string[], picked?: string }} job job (name as reported by the printer); skip = files not to take,
+     *   picked is set to the one taken
      * @param {string} dir target folder
      * @returns {Promise<string>} file name in the target folder
      */
@@ -110,11 +130,10 @@ export function createBambuAdapter({ getConfig, onReport, log = console }) {
       let ses = null;
       try {
         ses = await ftpsSession({ host: cfg.ip, pass: cfg.code });
-        const want = fname(job.name);
         const { cands, folders } = await list3mfFiles(ses);
         lastSearch = { time: new Date().toISOString(), folders };
-        const pick = pickFile(cands, want);
-        if (!pick) throw new Error(notFoundText(job.name, cands.length));
+        const pick = jobFile(cands, job);
+        job.picked = remoteId(pick);
         const local = freeLocalPath(dir, pick.name);
         const size = await ses.download(pick.path, local);
         if (size < Number(pick.size)) { // the printer closed early and still said "done": a cut file must not be booked

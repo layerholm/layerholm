@@ -24,7 +24,7 @@ var HELP_DATA = {
 <li>Was du nicht brauchst, schaltest du unter <b>Einstellungen › Funktionen</b> ab. Es verschwindet aus den Menüs, die Daten bleiben.</li>
 <li><b>Mehr › Selten gebraucht › Daten übernehmen</b> führt dich Schritt für Schritt aus Spoolman, Excel, Bambu Handy oder vom Zettel hierher.</li></ul>` },
     { id: 'account', icon: 'customers', title: 'Anmelden und Benutzer', go: '#settings?g=account',
-      kw: 'login passwort benutzer rolle admin werkstatt nur ansehen abmelden konto geräte',
+      kw: 'login passwort passkey rechte bereich mein konto benutzer rolle admin werkstatt nur ansehen abmelden konto geräte',
       html: `<p>Jedes Gerät meldet sich einmal mit Name und Passwort an und bleibt ein Jahr angemeldet.</p>
 <ul><li><b>Admin</b> darf alles, auch Einstellungen, Benutzer und Sicherungen.</li>
 <li><b>Werkstatt</b> darf Lager, Drucke, Einkauf und Ware einbuchen, aber keine Einstellungen. E-Mail-Adressen von Kunden trägt nur ein Admin ein.</li>
@@ -32,16 +32,21 @@ var HELP_DATA = {
   bleiben verborgen, ebenso Adressen, Seriennummern und Kamera-Adressen der Drucker und Namen („für wen“, „verliehen an“).
   Was du laut „Ware einbuchen“, „Unterwegs“ und Ausgaben bezahlt hast, sieht diese Rolle auch nicht; Material- und Druckkosten sind sichtbar.</li>
 </ul>
+<p>Ein Admin kann je Konto unter <b>Rechte je Bereich</b> einzelne Bereiche erlauben oder sperren.</p>
 <p>Gäste haben kein Konto in der App. Du lädst sie über den Gast-Zugang ein, siehe die Seite <b>Gäste</b>.</p>
 <p>Nach fünf falschen Passwörtern wartet die Anmeldung (erst 1 Minute, dann länger, höchstens 60 Minuten); im Heimnetz zählt das je Konto und Adresse.</p>
-<p>Benutzer anlegen und Passwörter ändern: <b>Einstellungen › Konto &amp; Benutzer</b>.</p>` },
+<p>Dein Passwort, die Zwei-Faktor-Anmeldung und Passkeys (Anmelden mit Fingerabdruck, Gesicht oder PIN) stellst du unter <b>Einstellungen › Konto &amp; Benutzer</b>
+(ohne Admin-Recht: <b>Mein Konto</b>) ein. Dort legt ein Admin auch Benutzer an und erlaubt oder sperrt je Konto einzelne Bereiche (<b>Rechte je Bereich</b>).</p>` },
     { id: 'stock', icon: 'stock', title: 'Lager und Rollen', go: '#stock',
       kw: 'rolle filament bestand suchen filter alle filter löschen farbe farbfilter profil fehlt slicer-profil mindestbestand ladenhüter neu anlegen spoolmandb ' +
         'datenbank angebrochen verbraucht probe',
       html: `<p>Das Lager zeigt jede Rolle mit Farbe, Hersteller, Material, Rest in Gramm und Ort (Regalfach oder Fach einer Mehrfarb-Einheit).</p>
-<ul><li><b>Filter:</b> Alle da, Neu, Angebrochen, Verbraucht, Proben; dazu Suche nach Farbe, Hersteller, Material und Auswahl nach Lagerort. Ein zweiter Tipp auf
-  die aktive Kachel hebt den Filter auf.</li>
-<li><b>Farbe</b> (Funktion „Rolle per Farbe suchen“): Farbe wählen, die ähnlichsten Rollen stehen oben; <b>Farbe ✕</b> hebt den Farbfilter auf, <b>✕ Alle
+<ul><li><b>Zahlen oben:</b> Rollen, Kilogramm, Restwert und „knapp oder leer“ (dieselbe Grenze wie beim Hinweis „Rolle fast leer“). Ein Tipp filtert die Liste.
+  Rollen ohne Preis zählen nicht zum Restwert; die App nennt ihre Zahl. „Nur ansehen“ sieht keinen Restwert.</li>
+<li><b>Filter:</b> Knöpfe für Status, Material und Lagerort, mit Anzahl. Du kannst mehrere wählen; am Handy wischst du durch die Zeile. Gesetzte Filter stehen darunter
+  und lassen sich einzeln wegnehmen. Seltene Filter liegen hinter <b>Mehr Filter</b>. Dazu die Suche nach Farbe, Hersteller und Material.</li>
+<li><b>Sortieren:</b> nach Farbname, Farbverlauf, wenig Rest zuerst, älteste zuerst, Preis je kg oder zuletzt benutzt. Unbekanntes steht am Ende.</li>
+<li><b>Farbe</b> (hinter Mehr Filter, Funktion „Rolle per Farbe suchen“): Farbe wählen, die ähnlichsten Rollen stehen oben; <b>Farbe ✕</b> hebt den Farbfilter auf, <b>✕ Alle
   Filter löschen</b> setzt alle Filter zurück.</li>
 <li><b>⚠ Profil fehlt</b> (Funktion „Auf fehlende Slicer-Profile hinweisen“, sobald Profile eingespielt sind): Filter für Sorten ohne Slicer-Profil; die Liste
   vermerkt „kein Profil“ bzw. „Profil fehlt für Düse 0,2“.</li>
@@ -58,7 +63,9 @@ var HELP_DATA = {
     { id: 'spool', icon: 'labels', title: 'Rollenkarte: wiegen, anbrechen, ins Fach', go: '#stock',
       kw: 'wiegen waage gewicht leerspule anbrechen verbraucht ins ams legen bearbeiten etikett steckbrief verbrauch profil k-wert temperatur',
       html: `<p>Ein Tipp auf eine Rolle (Status, Preis, Kaufdatum)
-        oder auf das Symbol <b>⋯</b> rechts in der Zeile öffnet die Rollenkarte. Dort erledigst du alles für diese Rolle:</p>
+        oder auf das Symbol <b>⋯</b> rechts in der Zeile öffnet die Rollenkarte. Oben stehen Rest mit Restwert, Verbrauch, Gramm je Woche und wann die Rolle leer ist.
+  Darunter liegen <i>Wiegen</i>, <i>Verbrauch abziehen</i> und <i>Verbraucht</i> und ein Diagramm mit jeder Buchung: Ein Tipp auf den Verlauf zeigt Datum,
+  Gramm und Grund. Den Rest erledigst du unter <i>Weitere Aktionen</i> und <i>Daten zur Rolle</i> (am Handy zugeklappt):</p>
 <ul><li><b>Wiegen:</b> Rolle mit Spule auf die Waage, Wert eintragen. Die App zieht die Leerspule ab.</li>
 <li><b>Proben (bis 50 g)</b> haben keine Spule. Beim Anbrechen oder Einlegen fragt die App, ob du die Probe auf eine Leerspule gewickelt hast.
   Mit <i>Ja</i> nimmt sie eine aus dem Leerspulen-Lager und gibt sie zurück, wenn die Probe leer ist. Ändern: <i>Auf Leerspule?</i> in der Rollenkarte.</li>
@@ -95,7 +102,8 @@ var HELP_DATA = {
         Hersteller über
         <b>Klipper (Moonraker)</b>, <b>OctoPrint</b> oder <b>PrusaLink</b> (Feld „Typ / Schnittstelle“). <b>Im Netz suchen</b> findet Bambu Lab, Klipper,
         OctoPrint, PrusaLink und Creality K1/K2 und füllt Art, Adresse und Modell aus. Zugangscode, API-Key oder Passwort trägst du ein. Oben schaltest du
-        zwischen den Druckern um.</p>
+        zwischen den Druckern um. Nur lesen kann die App außerdem Raise3D Pro2 sowie, als Beta, Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X.
+        Diese Anbindungen sind ab Werk aus und an keinem echten Gerät geprüft.</p>
 <ul><li>Die App zeigt den Druck, Fortschritt, Schicht, Restzeit, Uhrzeit des Endes, Temperaturen, Druckplatte und (mit Mess-Steckdose) die Watt.</li>
 <li>Der Verlauf zeigt Start, Pausen mit Grund, Fehler, Ende und „Teil kann runter“.</li>
 <li>Auf dem Bett wächst während des Drucks ein Emoji oder eine eigene Grafik (<b>Einstellungen › Darstellung</b>).</li>
@@ -105,7 +113,7 @@ var HELP_DATA = {
   Abschaltbar unter Einstellungen › Funktionen.</li>
 <li><b>Statuslicht (Funktion, ab Werk aus):</b> Eine WLED-Lampe im Heimnetz zeigt rot bei Fehler, blau beim Druck,
   grün wenn fertig. Die Adresse trägst du unter <b>Einstellungen › Drucker & Mehrfarb-Einheiten</b> ein.</li>
-<li><b>Drucker sperren:</b> Unter der Druckerkarte schreibst du einen Grund auf, zum Beispiel „Düse verstopft“. Die Warteschlange nimmt den Drucker dann nicht und
+<li><b>Drucker sperren:</b> Unter der Druckerkarte unter „Verwalten“ schreibst du einen Grund auf, zum Beispiel „Düse verstopft“. Die Warteschlange nimmt den Drucker dann nicht und
   schickt ihm keine Datei. Grund und Name sehen alle. „Sperre aufheben“ gibt ihn frei. Abschaltbar unter Einstellungen › Funktionen.</li></ul>
 <p><b>Von sich aus steuert die App nichts</b>. Sie liest mit. Gestartet wird wie gewohnt über Bambu Studio, Bambu Handy, PrusaSlicer, Mainsail/Fluidd, OctoPrint,
   PrusaLink oder das Display. Wer möchte, schaltet unter
@@ -200,11 +208,12 @@ var HELP_DATA = {
   Vergleich, Fehldrucke je Sorte, Verbrauch je Person.</li>
 <li><b>Sterne:</b> Im Dialog eines Drucks (Verlauf, Druck antippen) vergibst du 1 bis 5 Sterne. Der Verlauf zeigt sie in der Zeile und filtert nach
   <b>Sternen</b> (ab 3, ab 4, 5) und nach <b>Material und Farbe</b> („PETG Weiß“ findet die guten Drucke mit dieser Rolle). Abschaltbar unter Einstellungen › Funktionen.</li>
-<li><b>Etikett fürs Teil:</b> QR-Aufkleber 62 × 29 mm fürs fertige Teil. Der Scan öffnet den Druck.</li></ul>` },
+<li><b>Etikett fürs Teil:</b> QR-Aufkleber fürs fertige Teil, das Papier wählst du vor dem Drucken. Der Scan öffnet den Druck.</li></ul>` },
     { id: 'purchase', icon: 'purchase', title: 'Einkauf, Wunschzettel, Shop-Suche', go: '#purchase',
       kw: 'einkaufszettel wunschzettel wunschpreis preis shop link ean hersteller suchen vergleich versand versandfrei bestellvorschlag projekt amazon',
       html: `<ul><li><b>Einkauf</b> = bald kaufen, <b>Wunsch</b> = „wenn der Preis stimmt“ (mit Wunschpreis). Wichtigkeit von ★★★★★ bis ★.</li>
-<li><b>Neu:</b> + Filament / + Zubehör. Am besten den <b>Herstellerlink</b> eintragen (z. B. polymaker.com); dort steht die EAN. Über sie erkennt die Shop-Suche
+<li><b>Neu:</b> + Filament / + Zubehör (am Handy zuerst <b>Auf den Einkaufszettel</b> antippen, ebenso für Projekt, Bestellvorschlag und Farb-Alarm).
+  Am besten den <b>Herstellerlink</b> eintragen (z. B. polymaker.com); dort steht die EAN. Über sie erkennt die Shop-Suche
   dasselbe Produkt sicher.</li>
 <li><b>Set oder einzelne Rolle:</b> Verkauft ein Shop ein Set, trägst du bei „Rollen im Set“ die Zahl der Rollen ein. Layerholm zeigt dann den Preis je Rolle und je Kilo
   und nimmt für deine Menge den günstigsten Gesamtpreis.</li>
@@ -213,7 +222,11 @@ var HELP_DATA = {
   Artikel wieder lieferbar ist.</li>
 <li><b>Bestellvorschlag:</b> Sorten unter Mindestbestand oder mit Vorrat für weniger als 21 Tage
   (Zahl änderbar unter Einstellungen › Einkauf & Bestellwesen, Feld „Vorlauf“), beim Mindestbestand schon abzüglich Lager, Unterwegs und Zettel.
-  Hat eine Sorte oder ein Händler eine eigene <b>Lieferzeit</b>, gilt sie statt dieser Zahl (Sorte: Steckbrief; Händler: Einstellungen › Einkauf & Bestellwesen).</li>
+  Hat eine Sorte oder ein Händler eine eigene <b>Lieferzeit</b>, gilt sie statt dieser Zahl (Sorte: Steckbrief; Händler: Einstellungen › Einkauf & Bestellwesen).
+  Ohne Mindestbestand erinnert die App nicht ans Nachkaufen. Ist so eine Sorte aufgebraucht, steht sie 90 Tage lang unten im Fenster.
+  Mit <b>Nicht mehr bestellen</b> schlägt die App eine Sorte nicht mehr vor. Unten im Bestellvorschlag holst du sie mit <b>Wieder vorschlagen</b> zurück.</li>
+<li><b>Farb-Alarm</b> (nur Admin): Du legst fest, ab wie viel Gramm oder Rollen die App warnt, etwa bei schwarzem PLA unter 500 g.
+  Sie zählt über alle Hersteller. Fehlt etwas, steht es im Bestellvorschlag und unter „Wartet auf dich“.</li>
 <li><b>Alles zum Einbuchen übernehmen:</b> Beim Buchen streicht Layerholm genau den Eintrag, aus dem die Position stammt. Buchst du weniger, bleibt der Rest auf dem
   Zettel.</li></ul>` },
     { id: 'goods-receipt', icon: 'goods-receipt', title: 'Unterwegs, Ware einbuchen, Bestellmail', go: '#goods-receipt',
@@ -254,9 +267,9 @@ und die <b>Stück je Produkt</b> ein. Fertige Produkte zählt die App nach dem k
 Datei schlägt die App deine letzte Wahl vor. Mit <b>Diese Datei immer mitzählen</b> (nur bei einer Ausführung) zählt sie auch Drucke, die du nicht selbst erfasst. Hat die Datei
 mehrere Platten, zählt nur dieselbe Platte. Kennt die App die Platte nicht, ordnest du den Druck selbst zu.</li>
 <li><b>Was zählt:</b> gute Drucke ganz, teilweise gelungene anteilig, Fehldrucke nicht. Unbewertete Drucke warten. Löschst du einen Druck, sinkt der Bestand.</li>
-<li><b>Buchen:</b> Anfangsbestand, Reservierung, Verkauf (verkaufst du nicht, steht dort „Weggegeben“),
-Eigenbedarf, Geschenk (nur mit Verkauf), Ausschuss und Korrektur trägst du mit <b>Buchen</b> ein. Unter <b>Verlauf</b>
-änderst oder löschst du Buchungen.</li>
+<li><b>Buchen:</b> Anfangsbestand, Reserviert, Verkauft (verkaufst du nicht, steht dort „Weggegeben“),
+Eigenbedarf, Verschenkt (nur mit Verkauf), Ausschuss und Korrektur trägst du mit <b>Buchen</b> ein. Unter <b>Verlauf</b>
+änderst oder löschst du Buchungen. Am Handy steht <b>Buchen</b> neben der freien Menge; <b>Verlauf</b>, Kosten und Umlagern liegen darunter zum Aufklappen.</li>
 <li><b>Kosten je Stück:</b> Die App teilt die Druckkosten durch die guten Stücke und bildet je Ausführung den Durchschnitt. Fehlt eine Angabe, steht dort „unbekannt“.
 Unten auf der Seite steht der <b>Wert im Lager</b>. Er ist keine Bewertung für die Steuer. Nimmst du Stücke für ein Projekt, zählen ihre Kosten dort unter
 <b>Aus dem Bestand</b>, reservierte Stücke als geplant. Zuerst nimmt ein Projekt die Stücke, die du für dieses Projekt gedruckt hast. Ihre Kosten stehen schon bei
@@ -271,7 +284,8 @@ Ohne deine Antwort bleibt der Bestand, wie er ist. Löschst du das Projekt, werd
       html: `<p>Wartungsaufgaben je Drucker, fällig nach
         <b>Druckstunden</b>, <b>verdrucktem Filament (kg)</b>, <b>Anzahl Drucke</b> und/oder <b>Tagen</b>, was zuerst erreicht ist. Die Zähler führt die App selbst
         aus den erfassten Drucken.</p>
-<ul><li>Vorschläge je Modell übernehmen (Richtwerte, im Handbuch prüfen), z. B. Extruder-Zahnräder alle 10 kg, Schneidmesser (Bambu) alle 2000 Drucke.</li>
+<ul><li>Vorschläge je Modell übernehmen (Richtwerte, im Handbuch prüfen), z. B. Extruder-Zahnräder alle 10 kg, Schneidmesser (Bambu) alle 2000 Drucke.
+  Bei Prusa-Druckern steht <b>laut Prusa</b> hinter den Werten aus der Prusa-Anleitung. Deine alten Aufgaben ändern sich erst, wenn du <b>Übernehmen</b> tippst.</li>
 <li>✓ Erledigt mit Notiz und <b>Kosten</b> (Ersatzteil, Fett …); die Kosten zählen bei den Kosten je Drucker mit.</li>
 <li><b>Druckermeldungen:</b> Meldet ein Bambu-Drucker etwas Wartungsartiges (schmieren, Düse verstopft, Riemen, Schneidmesser, Filter, Trockenmittel), wird die
   passende Aufgabe sofort fällig, mit dem Text des Druckers.</li>
@@ -292,7 +306,23 @@ Ohne deine Antwort bleibt der Bestand, wie er ist. Löschst du das Projekt, werd
 <li>Die App zeigt, welcher Drucker die Farben geladen hat und frei ist.</li>
 <li>Aus dem Slicer an diesen Drucker schicken.</li>
 <li>Die App erkennt den Druck am Namen und hakt ihn danach ab.</li></ol>
+<p><b>Drucker fest zuordnen:</b> Am Eintrag der Warteschlange <b>Drucker, Reihenfolge und mehr</b> öffnen und unter einem Drucker auf <b>Hier einplanen</b> tippen.
+  Passt er nicht, nennt die App die Gründe
+  und fragt nach. <b>Zuordnung lösen</b> gibt den Eintrag wieder frei. Die App plant nur und startet keinen Druck.</p>
 <p><b>Archiv:</b> Die App hebt gedruckte Dateien bis zur eingestellten Größe auf (ab Werk 2000 MB); „In den Druckordner“ legt sie dorthin zurück.</p>` },
+    { id: 'shop-orders', icon: 'clipboard', title: 'Shop-Bestellungen einlesen', go: '#shop-orders',
+      kw: 'shop bestellungen import etsy shopify ebay csv datei einlesen käufer kunden zurücknehmen',
+      html: `<p><b>Beta, mit nachgebauten Dateien geprüft, nicht mit einem echten Shop.</b> Schalte die Funktion unter
+        <b>Einstellungen › Funktionen › Projekte</b> ein. Das geht, wenn du „Ich verkaufe“ gewählt hast. Du findest sie dann bei den Projekten.</p>
+<ul><li><b>Datei:</b> Lade im Shop die Bestellungen als CSV herunter und wähle die Datei. Etsy gibt zwei Dateien aus („Orders“ und „Order Items“). Lade die zweite
+  mit „Zweite Etsy-Datei dazuladen“ dazu. Andere Dateien gehen auch, du ordnest dann die Spalten selbst zu.</li>
+<li><b>Vorschau:</b> Die App legt erst etwas an, wenn du klickst. Stornierte, erstattete und unbezahlte Bestellungen sind nicht angehakt.</li>
+<li><b>Ergebnis:</b> Je Bestellung ein Projekt mit Artikeln, Preis, Kanal und Bestellnummer. Die App druckt nichts, schreibt keine Rechnung und bucht nichts ab.</li>
+<li><b>Doppelt:</b> Eine Bestellung, die du schon eingelesen hast, erkennt die App an Shop und Nummer.</li>
+<li><b>Käufer:</b> Name, Anschrift, E-Mail, Telefon und Wunschtexte (zum Beispiel eine Gravur) übernimmt die App nur mit Haken, als Kunde. Ohne Haken steht
+  im Projekt, dass du im Shop nachsehen sollst. Die Datei speichert sie nicht.</li>
+<li><b>Mehrere Shops:</b> Hast du zwei Shops derselben Art, trag je Datei den <b>Namen des Shops</b> ein.</li>
+<li><b>Zurücknehmen:</b> Der letzte Import lässt sich zurücknehmen. Geänderte Projekte bleiben.</li></ul>` },
     { id: 'analysis', icon: 'analysis', title: 'Projekte, Ausgaben, Auswertung', go: '#analysis',
       kw: 'projekt kosten auswertung marge verkaufspreis ausgaben verbrauch monat material wo hakt es zubehör garantie kostenrechner',
       html: `<ul><li><b>Projekte</b> bündeln Drucke und rechnen die Kosten zusammen, mit Preisvorschlag (Marge) für Verkaufs-Drucke. Geplante Dateien prüfen, ob das
@@ -347,7 +377,8 @@ Ohne deine Antwort bleibt der Bestand, wie er ist. Löschst du das Projekt, werd
       html: `<p>Die Einstellungen sind in aufklappbare Gruppen sortiert; Admins sehen alle.</p>
 <ul><li><b>Darstellung:</b> Hell/Dunkel/Automatisch, Stil, Druck-Symbol (gilt je Gerät). <b>Leiste unten anpassen</b> gilt je Konto auf allen Geräten, das
   <b>Hintergrundbild</b> für alle (je Gerät abschaltbar).</li>
-<li><b>Funktionen:</b> Bereiche ein- und ausschalten, in aufklappbaren Gruppen mit Suchfeld oben.</li>
+<li><b>Funktionen:</b> Bereiche ein- und ausschalten, in aufklappbaren Gruppen mit Suchfeld oben. Kleinere Schalter stehen unter ihrem Hauptschalter in der
+  Zeile <b>Unterpunkte</b>.</li>
 <li><b>Konto:</b> „Meine Startseite“: welche Seite beim Öffnen kommt (je Benutzer).</li>
 <li><b>Drucker:</b> + Weiteren Drucker hinzufügen: Name, Modell, IP, Seriennummer, LAN-Zugangscode.</li>
 <li><b>Lager:</b> Lagerorte, QR-Codes und NFC, Mehrfarb-Einheiten, Leerspulen je Hersteller, Strichcodes, Filamentprofile aus dem Slicer, eigene Felder.</li>
@@ -495,14 +526,14 @@ Ohne deine Antwort bleibt der Bestand, wie er ist. Löschst du das Projekt, werd
   <b>Einstellungen › Datensicherung &amp; Export › Aufbewahrung und Belegarchiv</b>.</li>
 <li><b>Sicherung verschlüsseln:</b> Unter <b>Einstellungen › Datensicherung &amp; Export</b> legst du ein Passwort fest und bekommst einmal einen Wiederherstellungscode zum
 Ausdrucken. Der Schritt im Assistenten
-  lässt sich überspringen, dann liegen die Pakete im Klartext. <b>Passwort und Code weg = Sicherung weg.</b> Bewahre beides getrennt von Layerholm auf.
+  lässt sich überspringen, dann liegen die Pakete im Klartext. <b>Passwort und Wiederherstellungscode weg = Sicherung weg.</b> Bewahre beides getrennt von Layerholm auf.
   Alte Klartext-Pakete entfernst du danach an derselben Stelle mit <b>Unverschlüsselte Pakete löschen</b>.</li>
 <li><b>Sicherung prüfen:</b> einmal pro Woche spielt die App die neueste Sicherung in eine Kopie ein und prüft sie; ist sie kaputt, kommt eine Meldung und sofort
   eine neue Sicherung.</li>
 <li><b>Alles als ZIP:</b> Excel-Mappe plus CSV je Tabelle zum Weiterverarbeiten (kein Ersatz für die Sicherung).</li>
 <li><b>Papierkorb:</b> Gelöschtes bleibt 30 Tage und lässt sich zurückholen.</li>
 <li><b>Beispieldaten & Zurücksetzen</b> (Einstellungen › Datensicherung &amp; Export): Beispieldaten zum Ausprobieren einspielen und später gezielt wieder entfernen, oder alle
-  Daten löschen (Konten, Drucker und Bibliothek bleiben, vorher automatische Sicherung).</li>
+  Daten löschen, auch API-Schlüssel, Webhooks und verbundene Assistenten (Konten, Drucker und Bibliothek bleiben, vorher automatische Sicherung).</li>
 <li><b>Von unterwegs:</b> am einfachsten und sichersten per VPN (z. B. FRITZ!Box oder Tailscale), ohne Portfreigabe. Offen im Internet nur mit HTTPS,
   Zwei-Faktor-Anmeldung und <i>Einstellungen › Konto &amp; Benutzer › Zugriff von außen</i> (Heft „Installation und Einrichtung“, Kapitel 11). Unter Docker und im
   Home-Assistant-Add-on nur per VPN: Gib dort keinen Port ins Internet frei.</li>
@@ -519,3 +550,25 @@ Ausdrucken. Der Schritt im Assistenten
   // Frequent questions: help-faq-1.js and help-faq-2.js append them here
   faq: [],
 };
+
+/* Where the access code of a Bambu printer stands, per model (FAQ, printer card, setup wizard). Only menu paths that the maker states go into
+   the list: both were read on 30.12.2026 in Bambu Studio (github.com/bambulab/BambuStudio, src/slic3r/GUI/ConnectPrinter.cpp).
+   Every other model gets the general hint, nothing is guessed. */
+/** Model names and the menu path on the printer's screen, as the printer writes it in English. */
+var HELP_ACCESS_CODE_WAYS = [
+  ['X1, X1 Carbon, X1E', 'Settings › Network › Access code'],
+  ['H2D', 'Setting › Setting › LAN only › Access Code'],
+  ['Alle anderen Bambu-Modelle', 'Einstellungen › Netzwerk (LAN-Zugangscode)'],
+];
+
+/** The list, one row per group of models. @returns {string} HTML */
+var helpAccessCodeListHtml = () => `<ul>${HELP_ACCESS_CODE_WAYS.map(([models, way]) => `<li><b>${models}:</b> ${way}</li>`).join('')}</ul>
+  <p>Die Wege für X1 und H2D stehen so in Bambu Studio, an echten Druckern sind sie ungeprüft. Nach einem Update des Druckers kann der Menüpunkt woanders liegen.</p>`;
+
+/**
+ * Folded help under the input fields.
+ * @param {string} iface interface of the printer; only Bambu Lab has this code path, else the box stays hidden
+ * @returns {string} HTML
+ */
+var helpAccessCodeHtml = (iface) => `<details class="small" data-accesscode${iface === 'bambu' ? '' : ' hidden'} data-css="margin:6px 2px 0">
+  <summary>Wo finde ich den Zugangscode?</summary>${helpAccessCodeListHtml()}</details>`;

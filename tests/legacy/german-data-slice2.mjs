@@ -1,10 +1,4 @@
 // Old German names that tests of the names work still need (alias and way-back checks). Only this folder may hold them.
-/** Old field of the diagnosis start request (now `seconds`) */
-export const OLD_DIAG_SECONDS = 'sekunden';
-/** Old fields of diagnosis answers (they must not appear any more) */
-export const OLD_DIAG_ANSWER_FIELDS = ['sekunden', 'zustand', 'eintraege', 'verworfen', 'dateiname'];
-/** Old keys of the roundings of "What does that cost?" (still accepted in a request) */
-export const OLD_ROUNDINGS = { up_1: 'auf1', up_050: 'auf50', up_5: 'auf5', exact: 'keine' };
 /** Old name of the gateway service of the Linux installer, and the copies the installer made when it renamed or rolled back */
 export const OLD_GW_SERVICE = 'layerholm-pforte.service';
 export const OLD_GW_UNIT_BEFORE_RENAME = 'layerholm-pforte.service.vor-umbenennung';

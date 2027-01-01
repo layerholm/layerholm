@@ -47,7 +47,7 @@ Ein kurzes Kapitel dazu steht im Handbuch („Waage selbst bauen“).
 
 ## Firmware in Kürze
 
-1. ESPHome 2025.5 oder neuer installieren.
+1. ESPHome 2026.11.3 oder neuer installieren (ältere Fassungen haben Sicherheitslücken in der Einrichtungsseite).
 2. In Layerholm unter *Einstellungen › Funktionen* die Waage einschalten.
 3. `firmware/secrets.example.yaml` als `secrets.yaml` kopieren und ausfüllen, mit dem Geräteschlüssel aus *Einstellungen › Waage*. Bei `app_url` steht die Adresse deiner App plus `/api/scale`. Diese Datei gehört nicht ins Git.
 4. Einmal per USB flashen: `esphome run layerholm-scale.yaml`.

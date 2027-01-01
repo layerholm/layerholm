@@ -9,6 +9,7 @@ import { refuseBookedNumber } from '../db/duplicate-lock.js';
 import { round2, parseAmount, isPlausibleDate, latestDocumentDate, dateProblem } from '../util/util.js';
 import { mustExist } from '../http/http-error.js';
 import { cutText } from '../../shared/cut-text.js';
+import { placeWithPrinter } from '../db/slot-place.js';
 
 /** usual statutory warranty in months, as long as nothing else is entered */
 export const DEFAULT_WARRANTY_MONTHS = 24;
@@ -210,6 +211,9 @@ function createPurchaseReceiptRead({ db, today }) {
   /** File details for the browser. @type {(doc: import('../core/types.js').DbRow|undefined) => ({ name: string, type: string, size: number }|null)} */
   const fileView = (doc) => (doc && doc.file ? { name: doc.file_name || 'Kaufbeleg', type: doc.file_type || '', size: Number(doc.file_size) || 0 } : null);
 
+  /** Name of a device as shown: a unit reads "P1S · AMS A" as everywhere. @type {(kind: string, id: number, dev: any) => string} */
+  const shownName = (kind, id, dev) => (kind === 'ams' ? placeWithPrinter(db, id, dev.name) : dev.name);
+
   /**
    * Devices of a receipt with name and amount (deleted devices are dropped).
    * @param {number} bid
@@ -218,7 +222,7 @@ function createPurchaseReceiptRead({ db, today }) {
    */
   function devicesOf(bid, positions) {
     return linksOf(bid).map((l) => ({ l, dev: device(l.kind, l.ref_id) })).filter((x) => x.dev).map(({ l, dev }) => ({
-      kind: l.kind, id: l.ref_id, name: dev.name, type: dev.type || dev.model || null, amount: amountOf(l, dev), included: !!l.included,
+      kind: l.kind, id: l.ref_id, name: shownName(l.kind, l.ref_id, dev), type: dev.type || dev.model || null, amount: amountOf(l, dev), included: !!l.included,
       position: l.position ?? null, position_text: l.position !== null && positions[l.position] ? positions[l.position].text : null,
     }));
   }
@@ -247,7 +251,7 @@ function createPurchaseReceiptRead({ db, today }) {
     if (!dev) return null;
     const link = linkOf(kind, id), doc = link ? docRow(link.receipt_id) : undefined;
     const date = (doc && doc.purchase_date) || (kind === 'printer' ? dev.purchase_date : null) || null;
-    const base = { kind, id, name: dev.name, type: dev.type || dev.model || null, purchase_date: date, ...warrantyOf(date, doc ? doc.warranty_months : null) };
+    const base = { kind, id, name: shownName(kind, id, dev), type: dev.type || dev.model || null, purchase_date: date, ...warrantyOf(date, doc ? doc.warranty_months : null) };
     if (viewer) return base;
     const price = link && doc ? amountOf(link, dev) : kind === 'printer' && Number(dev.price) > 0 ? Number(dev.price) : null;
     const withValue = doc ? devicesOf(doc.id, []).filter((g) => !(g.kind === kind && g.id === id)).map((g) => ({ kind: g.kind, id: g.id, name: g.name, amount: g.amount })) : [];

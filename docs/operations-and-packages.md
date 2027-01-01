@@ -93,10 +93,11 @@ For users the procedure is in `layerholm/INSTALLATION.md` (per way, „Aktualisi
 - **Folders next to `/opt/layerholm`:** `.new` (the unpacked new version before the swap), `.old` (the current one during the swap),
   `.previous` (the version before the last successful update, target of `--rollback`), `.failed` (the most recently discarded new version,
   every rollback overwrites it), `.service.old` (the previous service file), `.swap` (only while `--rollback` swaps).
-- **Older folder names** (table `legacy/aliases-p1.tsv`, kind `dir-suffix`): read, not written. `folder_names_adopt` gives them the current name
-  before an update; an existing old name is newer than the current one, because only an older script writes it. One exception: when a version
-  without `shared/install-folders.txt` is put back, its previous version gets the old name again (`previous_home`), since its script looks there.
-  Keep that file in the package.
+- **Older folder names** (table `legacy/aliases-p1.tsv`, kind `dir-suffix`): only `--remove` still knows them, to delete them. A way back ends at
+  v2026.12.26, and every script since then writes the names above. `shared/install-folders.txt` stays in the package: the scripts of v2026.12.26 to
+  v2026.12.29 look for it after putting a version back.
+- **No renaming:** `install.sh` renames neither data folders nor the gateway folder, user or files. A print folder mounted under its old name keeps
+  being the folder of the share if `printfiles` links to it.
 - **Switches:** `NO_PROBE=1` (probe off), `PROBE_SECONDS` (wait for the service, default 60), `STABLE_SECONDS` (observation in
   continuous operation, default 30, `0` = off), `HEALTH_HOST` (address for the check; `--rollback` now also sets it from `HOST=`).
 - **Functions in the script:** `healthy` (service active and `/health` ok twice), `roll_back` (new version to `.failed`, journal to

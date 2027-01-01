@@ -1,6 +1,7 @@
 // Core › additional modules: creates the modules with their own file (lib/bot/assist.js, lib/bot/bot.js, lib/inventory/stock-workshop.js …)
 // and passes them the core functions they need (see lib/core/core.js).
 import { varietyGroupKey } from '../inventory/varieties.js';
+import { isStopped, stoppedVarieties } from '../inventory/order-stopped.js';
 import { windowsFileName } from '../util/file-name.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +45,9 @@ import { createAccessories } from '../inventory/accessories.js';
 import { createProducts } from '../inventory/product-routes.js';
 import { createJobSlips } from '../billing/job-slip-routes.js';
 import { DEFAULT_SPOOL_G, errorText, escHtml, lowLimit, onShelf } from '../util/util.js';
+import { restRound } from '../inventory/spool-booking.js';
+import { tracked, undoSpools } from '../inventory/spool-undo.js';
+import { auditArea, auditText } from '../http/audit-words.js';
 import { createNotifications } from '../mail/notifications.js';
 import { settingSet } from './setting-save.js';
 import { addOldNames } from '../util/old-names.js';
@@ -51,6 +55,33 @@ import { multicolorNameNow } from './terms.js';
 import { acceptValue, valuesOfScope } from './legacy-values.js';
 import { cutText } from '../../shared/cut-text.js';
 import { placeWithPrinter, botPlaceData, haSlotName } from '../db/slot-place.js';
+
+/**
+ * Booking by chat on the way of the app: the same change as "Rest ändern" (usage log, empty spool, AMS slot, undo, change log).
+ * @param {Core} core
+ * @returns {{ bookSpool: (id: number, g: number) => any[], unbook: (items: any[]) => { restored: number, kept: any[] } }}
+ */
+function botBookingData(core) {
+  const { db, transaction, getRow } = core;
+  /** Change log entry as for a change in the app. @param {string} method @param {string[]} parts */
+  const log = (method, parts) => core.logEvent('change', auditArea('spools'), auditText(method, parts), 'Telegram');
+  return {
+    /** Take grams off a roll; answers what "undo" needs. @param {number} id @param {number} g */
+    bookSpool: (id, g) => {
+      const rest = Math.max(0, restRound(core.effRemaining(getRow('spools', id)) - g));
+      const change = { remaining_g: rest, ...(rest === 0 ? { status: 'empty' } : {}) };
+      const { undo } = transaction(() => tracked(db, [id], () => core.ctx.updateRecord('spools', id, change)));
+      log('PUT', ['spools', String(id)]);
+      return undo;
+    },
+    /** Take a booking back. @param {any[]} items */
+    unbook: (items) => {
+      const result = transaction(() => undoSpools({ db, core, updateRecord: core.ctx.updateRecord, getRow }, items));
+      log('POST', ['spools', 'undo']);
+      return result;
+    },
+  };
+}
 
 /** Result words of the Telegram buttons "book" and "rate": the new ones and the old ones that buttons in earlier messages still carry (scope bot.print_result) */
 const RESULT_WORDS = [...new Set(['good', 'flawed', 'failed', ...valuesOfScope('bot.print_result').keys()])].join('|');
@@ -132,7 +163,7 @@ export function createDevicesModule(core) {
   });
   const late = core.late;
   const nfc = createNfc({ db, HttpError, getRow, readBody, send, getSettings, updateRecord: ctx.updateRecord, spoolLabel, dbTare, activePrints: prints,
-    lentOn: () => late.functionAn('lent'),
+    lentOn: () => late.featOn('lent'),
     caps: { last: () => late.capLast(), heatLast: () => late.capHeatLast(), assign: (no, spoolId) => late.assignCap(no, spoolId), heat0: () => late.HEAT0(),
       hotDry: () => late.HOT_DRY_DEFAULT() },
     logEvent: (/** @type {string} */ level, /** @type {string} */ area, /** @type {string} */ text, /** @type {string|null|undefined} */ user) =>
@@ -167,13 +198,13 @@ export function createMessages(core) {
   } = core;
   // Parts that are created only later: looked up at call time (the call without arguments returns the modules)
   const {
-    liveWithPower, eventFromNotify, buildJobDoneMsg, functionAn, systemStatus, onBotButton, sharedSnapshot,
+    liveWithPower, eventFromNotify, buildJobDoneMsg, featOn, systemStatus, onBotButton, sharedSnapshot,
     apiEntry: getInterface, stockWorkshop: getWorkbench, maintenance: getMaintenance,
   } = core.late;
 
   // ---------- Notifications to the phone (ntfy, Telegram, email) – lib/mail/notifications.js ----------
   const notifications = createNotifications({ db, HttpError, today, getRow, readBody, reply, setSettingValue, queryId, getSettings,
-    effRemaining, spoolLabel, listShopping, featOn: (k) => functionAn(k), getInterface,
+    effRemaining, spoolLabel, listShopping, featOn: (k) => featOn(k), getInterface,
     eventFromNotify: (type, key, msg) => eventFromNotify(type, key, msg), buildJobDoneMsg: (jobId) => buildJobDoneMsg(jobId) });
   const { NOTIFY_TYPES, notifyConfig, mailConfig, notify, clearNotify, checkPriceAlerts, stockTick, notifyRoutes } = /** @type {NotifyApi} */ (notifications);
 
@@ -185,7 +216,7 @@ export function createMessages(core) {
   function tightState() {
     const lowG = notifyConfig().low_g;
     const spools = db.prepare("SELECT * FROM spools WHERE status <> 'empty' AND COALESCE(is_sample, 0) = 0").all();
-    const shelf = spools.filter(onShelf(functionAn('lent'))); // a lent spool is no spare
+    const shelf = spools.filter(onShelf(featOn('lent'))); // a lent spool is no spare
     /** Variety key of a spool, lowercase. @param {DbRow} s @returns {string} */
     const sk = varietyGroupKey;
     const units = new Map(db.prepare('SELECT id, name FROM ams_units').all().map((u) => [u.id, u.name]));
@@ -197,11 +228,11 @@ export function createMessages(core) {
       low.push({ label: spoolLabel(s), rest: rem, where: inUnit || s.location || 'ohne Ort',
         spare: shelf.filter((x) => x.id !== s.id && !x.is_sample && sk(x) === sk(s) && x.status === 'new').length });
     }
-    const under = [];
+    const under = [], stopped = stoppedVarieties(db);
     for (const so of db.prepare('SELECT * FROM sorts WHERE min_stock IS NOT NULL AND min_stock > 0').all()) {
       const key = varietyGroupKey(so);
       const present = spools.filter((x) => !x.is_sample && sk(x) === key).length;
-      if (present < so.min_stock) under.push({ label: [so.manufacturer, so.material, so.color].filter(Boolean).join(' '), present, min: so.min_stock });
+      if (present < so.min_stock && !isStopped(stopped, so)) under.push({ label: [so.manufacturer, so.material, so.color].filter(Boolean).join(' '), present, min: so.min_stock });
     }
     return { limit: lowG, low: low.sort((a, b) => a.rest - b.rest), under };
   }
@@ -228,11 +259,12 @@ export function createMessages(core) {
       tight: tightState,
       costs: costsOfMonth,
       onButton: (/** @type {string} */ d) => onBotButton(d),
+      ...botBookingData(core),
       snapshot: () => sharedSnapshot(printerConfig()),
-      printers: () => [...runtimes.keys()].map((pid) => ({ id: pid, name: printerConfig(pid).name, live: liveWithPower(pid) })),
+      printers: () => [...runtimes.keys()].filter((pid) => !runtimes.get(pid)?.sample).map((pid) => ({ id: pid, name: printerConfig(pid).name, live: liveWithPower(pid) })),
       ...botPlaceData(db),
       // newer features (queried only at the command – by then workbench, maintenance etc. are created too)
-      feat: (/** @type {string} */ k) => functionAn(k),
+      feat: (/** @type {string} */ k) => featOn(k),
       mailJob: (/** @type {string} */ text) => (ctx.mailJob ? ctx.mailJob(text) : Promise.reject(new Error('Mail-Auswertung fehlt'))),
       queue: () => db.prepare('SELECT id, name, qty, duration_s FROM planned_prints WHERE done = 0 ORDER BY id').all(),
       wishes: () => db.prepare(`SELECT title, status, qty, material, color, file_name, file_state FROM wishes
@@ -344,12 +376,12 @@ export function createExtraModules(core) {
     prTag, unitsOf, amsToApp, notifications, notify, clearNotify, notifyConfig, fresh, keyOf, outlets, powerConfig, shellyGet, powerSwitch, printersOverview,
     applyBackupSplit,
   } = core;
-  const { functionAn } = core.late; // parts that are created only later: looked up at call time
+  const { featOn } = core.late; // parts that are created only later: looked up at call time
   // ---------- Helpers (booking via Telegram, start warning, HMS, idle, drying, planning, Shelly Cloud, labels) ----------
   const assist = createAssist({
     db, getRow, transaction, getSettings, notify, clearNotify, withdraw: notifications.withdraw, notifyConfig, HttpError, DATA_DIR, PRINTFILES_DIR, ACTIVE,
     parseFile, suggestFor, savePrint, updatePrint, costsNewCompute, effRemaining, spoolLabel, printerConfig, bambuLive, summarize: summarizePrinter,
-    mainPrinterId, roleOf, printerIds: () => [...runtimes.keys()], prTag, unitsOf, runtimes, amsToApp,
+    mainPrinterId, roleOf, printerIds: () => [...runtimes.keys()].filter((pid) => !runtimes.get(pid)?.sample), prTag, unitsOf, runtimes, amsToApp,
     /**
      * Is the printer in its quiet time right now?
      * @param {number} pid printer
@@ -369,10 +401,10 @@ export function createExtraModules(core) {
   const maintenance = createMaintenance({ db, HttpError, send, readBody, getRow, notify, clearNotify, today, getSettings: () => getSettings() });
   // Repair cases (defective printers/AMS, spare parts, costs) – lib/core/repair.js
   // Purchase receipts for printers/AMS (one receipt for several devices, amount per device) – lib/billing/purchase-receipt.js; repairs suggest the warranty from them
-  const purchaseReceipt = createPurchaseReceipt({ db, DATA_DIR, HttpError, send, readBody, today, transaction, featOn: (k) => functionAn(k), canWrite: (n) => storage.canWrite(n),
+  const purchaseReceipt = createPurchaseReceipt({ db, DATA_DIR, HttpError, send, readBody, today, transaction, featOn: (k) => featOn(k), canWrite: (n) => storage.canWrite(n),
     kiConfig: () => llmConfig(getSettings(), KI_DEFAULTS) });
-  const repair = createRepair({ db, HttpError, send, readBody, today, transaction, featOn: (k) => functionAn(k),
-    receiptOf: (kind, id) => (functionAn('purchase_receipts') ? purchaseReceipt.info(kind, id) : null) });
+  const repair = createRepair({ db, HttpError, send, readBody, today, transaction, featOn: (k) => featOn(k),
+    receiptOf: (kind, id) => (featOn('purchase_receipts') ? purchaseReceipt.info(kind, id) : null) });
   // Home Assistant: values as sensors (MQTT discovery or directly via the HA connection)
   /**
    * Home Assistant: stock (spools, kg), reorder and shopping list.
@@ -390,7 +422,7 @@ export function createExtraModules(core) {
       { id: 'stock_kg', name: 'Filament im Lager', state: Math.round(g) / 1000, unit: 'kg', device_class: 'weight', state_class: 'measurement', icon: 'mdi:weight-kilogram' },
       ...(order ? [{ id: 'reorder', name: 'Sorten nachbestellen', state: order.length, icon: 'mdi:cart-arrow-down', state_class: 'measurement',
         attrs: { varieties: order.map((o) => [o.manufacturer, o.material, o.color].filter(Boolean).join(' ')).slice(0, 30) } }] : []),
-      { id: 'shopping_list', name: 'Einkaufszettel', state: db.prepare(`SELECT COUNT(*) AS n FROM shopping${functionAn('wishlist') ? '' : ' WHERE COALESCE(wish, 0) = 0'}`).get().n,
+      { id: 'shopping_list', name: 'Einkaufszettel', state: db.prepare(`SELECT COUNT(*) AS n FROM shopping${featOn('wishlist') ? '' : ' WHERE COALESCE(wish, 0) = 0'}`).get().n,
         unit: 'Einträge', icon: 'mdi:cart', state_class: 'measurement' },
     ];
   }
@@ -459,7 +491,7 @@ export function createExtraModules(core) {
     out.push(...haSystemEntities());
     for (const p of printersOverview().filter((x) => !x.empty)) out.push(...haPrinterEntities(p, ml.find((y) => y.printer.id === p.id)));
     for (const u of getAms()) out.push(...u.slot_list.map((sl) => haSlotEntity(u, sl)));
-    return haPublished(out, functionAn);
+    return haPublished(out, featOn);
   }
   /** @type {string} Version of the running program (lib/core/version.js) */
   const appVersion = versionOf(fileURLToPath(new URL('../../', import.meta.url)));
@@ -487,7 +519,7 @@ export function createExtraModules(core) {
   const filamentDb = createFilamentDb({ DATA_DIR });
   // Workbench: print wishes, calibration values, small parts, humidity, color swatches, label sheets
   // Virus scanner for guest uploads (signatures are loaded only when print wishes are on)
-  const virusScan = createVirusScan({ DATA_DIR, needed: () => functionAn('wishes') });
+  const virusScan = createVirusScan({ DATA_DIR, needed: () => featOn('wishes') });
   // K value that the printer reports for the AMS slot holding this spool (Bambu Lab)
   /**
    * K value that the printer reports for the AMS slot holding this spool (Bambu Lab).
@@ -522,23 +554,23 @@ export function createExtraModules(core) {
     return null;
   }
   // Stock tools (remnants, comparison, tidying up, batch, prices, lent out)
-  const stockTools = createStockTools({ db, HttpError, send, effRemaining, spoolLabel, featOn: (k) => functionAn(k) });
-  const printStatistics = createPrintStatistics({ db, HttpError, send, readBody, spoolLabel });
+  const stockTools = createStockTools({ db, HttpError, send, effRemaining, spoolLabel, featOn: (k) => featOn(k) });
+  const printStatistics = createPrintStatistics({ db, HttpError, send, readBody, spoolLabel, getSettings: () => getSettings() });
   const backupTest = createBackupTest({ db, BACKUP_DIR, listBackups, runBackup, reader: packageImport.reader, notify: (/** @type {Parameters<typeof notify>} */ ...a) =>
-    notify(...a), featOn: (k) => functionAn(k) });
+    notify(...a), featOn: (k) => featOn(k) });
   const comfort = createComfortRoutes({ db, HttpError, send, readBody, notify: (/** @type {Parameters<typeof notify>} */ ...a) => notify(...a),
-    featOn: (/** @type {string} */ k) => functionAn(k),
+    featOn: (/** @type {string} */ k) => featOn(k),
     kiConfig: () => llmConfig(getSettings(), KI_DEFAULTS) });
   const invoiceMod = createInvoice({ db, HttpError, send, readBody, getSettings: () => getSettings(), today, transaction, dataDir: DATA_DIR,
-    functionAn: (/** @type {string} */ k) => functionAn(k) });
+    featOn: (/** @type {string} */ k) => featOn(k) });
   // Dunning (payment reminder, dunning levels) – lib/billing/dunning.js
   const dunning = createDunning({ db, HttpError, send, readBody, today, getSettings: () => getSettings(), invoiceMod });
   // Receipt archive: receipts and customer data as files on a share (feature `receipt_archive`) – lib/billing/receipt-archive.js
   const receiptArchive = createReceiptArchive({ db, DATA_DIR, getSettings: () => getSettings(), notify: (/** @type {Parameters<typeof notify>} */ ...a) => notify(...a), HttpError,
-    featOn: (/** @type {string} */ k) => functionAn(k), today, offsite, invoiceMod, dunning });
+    featOn: (/** @type {string} */ k) => featOn(k), today, offsite, invoiceMod, dunning });
   receiptArchive.start();
   const sales = createSales({ db, HttpError, send, readBody, invoiceMod, transaction, getSettings: () => getSettings(), plannedProgress: (/** @type {number} */ id) =>
-    assist.plannedList(id).progress, progressByProject: () => assist.progressByProject(), today, slipCounts: () => core.jobSlips.counts(),
+    assist.plannedList(id).progress, progressByProject: () => assist.progressByProject(), today, slipCounts: () => core.jobSlips.counts(), featOn: featOn, notify,
     /**
      * After anonymizing a customer, also remove their data from the receipt archive.
      * @param {string} no customer number
@@ -550,19 +582,19 @@ export function createExtraModules(core) {
     },
     beforeAnonymize: (no, id, projects) => core.ctx.deleteList?.rememberCustomer(id, no, projects) }); // so a restored state deletes the customer again (BT-2/K5-1)
   cameraGateSettings(() => getSettings());
-  core.timelapse = createTimelapse({ db, DATA_DIR, getSettings: () => getSettings(), featOn: (k) => functionAn(k), canWrite: (/** @type {number} */ n) => storage.canWrite(n),
+  core.timelapse = createTimelapse({ db, DATA_DIR, getSettings: () => getSettings(), featOn: (k) => featOn(k), canWrite: (/** @type {number} */ n) => storage.canWrite(n),
     snapshotOf: (/** @type {number} */ pid) => cameraImage.image(printerConfig(pid)), notify: (/** @type {Parameters<typeof notify>} */ ...a) => notify(...a) });
-  const security = createSecurity({ db, getSettings: () => getSettings(), notify: (...a) => notify(...a), featOn: (k) => functionAn(k), powerConfig, powerSwitch, outlets,
+  const security = createSecurity({ db, getSettings: () => getSettings(), notify: (...a) => notify(...a), featOn: (k) => featOn(k), powerConfig, powerSwitch, outlets,
     dryLogAdd, getRow, today, HttpError, send, readBody });
   notifications.startDailyReminders({ dunning, stockTools, assist, pickupDue: () => core.pickupDue() }); // daily reminders (spools, dunning, dates, pickup)
   const stockWorkshop = createStockWorkshop({ db, transaction, getSettings: () => getSettings(), getRow, notify: (...a) => notify(...a),
-    HttpError, send, readBody, qrBase, library, queueAddFile, featOn: (k) => functionAn(k), slicedPath, virusScan, DATA_DIR, safeName: libName, liveKOf,
-    filamentDb: () => filamentDb, deleteList: core.ctx.deleteList, gatewayWishes: core.ctx.gatewayWishes, gatewayInfo: core.ctx.gatewayInfo,
+    HttpError, send, readBody, qrBase, library, queueAddFile, featOn: (k) => featOn(k), slicedPath, virusScan, DATA_DIR, safeName: libName, liveKOf,
+    filamentDb: () => filamentDb, deleteList: core.ctx.deleteList, gatewayWishes: core.ctx.gatewayWishes, gatewayInfo: core.ctx.gatewayInfo, trash: core.ctx.trash,
     canWrite: (/** @type {number} */ n) => storage.canWrite(n) });
   // Diagnosis recording (feature `diagnostics`): listens in on the existing connections – lib/core/diagnosis.js
   const diagnosis = createDiagnosis({ HttpError, send, readBody, printerConfig, runtimes, appVersion });
-  // Accessories stock (feature `accessories`, lib/inventory/accessories.js) and stock of finished products (`product_stock`, lib/inventory/product-routes.js)
-  const forStock = { db, HttpError, send, readBody, transaction }, accessories = createAccessories(forStock), products = createProducts({ ...forStock, trash: core.trash, today });
+  const forStock = { db, HttpError, send, readBody, transaction }, accessories = createAccessories(forStock);
+  const products = createProducts({ ...forStock, trash: core.trash, today, getSettings });
   const jobSlips = createJobSlips({ ...forStock, getSettings: () => getSettings(), qrBase, plannedList: assist.plannedList, progressByProject: () => assist.progressByProject() });
   Object.assign(core, /** @satisfies {CoreExtraModules} */ ({
     assist, tigertag, maintenance, purchase_receipt: purchaseReceipt, repair, haEntities, appVersion, ha, library, spoolmanApi, filamentDb, virusScan, stockTools, printStatistics,
@@ -675,7 +707,7 @@ export function createTelegramButtons(core) {
   async function onBotButton(data) {
     for (const [re, answer, needs] of BOT_BUTTONS) {
       const mm = String(data).match(re);
-      const off = mm && offNotice(needs, /** @type {any} */ (core.late.functionAn));
+      const off = mm && offNotice(needs, /** @type {any} */ (core.late.featOn));
       if (mm) return off ? { html: off, done: false } : answer(mm);
     }
     return { html: 'Unbekannter Knopf.', done: true };

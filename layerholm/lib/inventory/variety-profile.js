@@ -6,6 +6,7 @@
 // rules (varietyWhere, varietyKey), which the workbench, stock tools and this file also use.
 import { readDefs, cleanExtra } from '../core/extra-fields.js';
 import { varietyWhere, profileKey } from './varieties.js';
+import { isStopped, moveStop, stoppedVarieties } from './order-stopped.js';
 import { normCode, codeVariants } from '../util/barcode.js';
 import { readBatchNumber } from '../labels/label-number.js';
 import { checkText } from '../http/text-limits.js';
@@ -91,9 +92,7 @@ export function createVarietiesProfile(core) {
  */
 export function createVarietiesRoutes(core) {
   const { db, HttpError, transaction, readBody, reply, upsertSort } = core;
-  const { functionAn } = core.late; //  const { functionAn } = core.late; // will only be created later: looked up at call time
-  /** Is the feature switched on? @param {string} key @returns {boolean} */
-  const featOn = (key) => functionAn(key);
+  const { featOn } = core.late; // will only be created later: looked up at call time
 
   // ---------- Varieties and carton barcodes ----------
   // Rename a color (e.g. "Schokobraun" → "Kaffeebraun"): all spools, variety settings, remembered codes,
@@ -134,6 +133,7 @@ export function createVarietiesRoutes(core) {
         const n = renameColorIn(table, manufacturer, material, from, to);
         if (n) changed[table] = Number(n);
       }
+      moveStop(db, { manufacturer, material, color: from }, { manufacturer, material, color: to });
     });
     return { ok: true, changed };
   }
@@ -155,11 +155,16 @@ export function createVarietiesRoutes(core) {
     upsertSort({ manufacturer: key[0], material: key[1], color: key[2], ...add });
     return { filled: Object.keys(add) };
   }
+  /** All profiles; one nobody wants to buy again says so, the stock page then offers no rebuy. @returns {DbRow[]} */
+  function sortList() {
+    const stopped = stoppedVarieties(db);
+    return db.prepare('SELECT * FROM sorts').all().map((so) => (isStopped(stopped, so) ? { ...so, stopped: true } : so));
+  }
   /** /api/sorts/… @param {ApiRoute} route @returns {Promise<boolean>} */
   async function sortRoutes({ req, res, method, action }) {
     if (action === 'rename' && method === 'POST') return reply(res, 200, renameSortColor(await readBody(req)));
     if (action === 'fill' && method === 'POST') return reply(res, 200, fillSort(await readBody(req)));
-    if (method === 'GET') return reply(res, 200, db.prepare('SELECT * FROM sorts').all());
+    if (method === 'GET') return reply(res, 200, sortList());
     if (method === 'PUT') return reply(res, 200, upsertSort(await readBody(req)));
     return false;
   }

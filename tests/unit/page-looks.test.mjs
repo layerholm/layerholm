@@ -18,7 +18,8 @@ const run = (code, name, globals = {}) => vm.runInNewContext(`${code}\n${name}`,
 const esc = (s) => String(s);
 
 test('start page: a tile goes while „Wartet auf dich“ shows all it speaks of, and stays without that tile', () => {
-  const left = run(`${block('glance.js', 'const GLANCE_REPEATS')}\n${cut(source('glance.js'), 'function glanceWithoutRepeats')}`, 'glanceWithoutRepeats');
+  const consts = `${block('glance.js', 'const GLANCE_REPEATS')}\n${line('glance.js', 'const GLANCE_WAITING_SHOWN')}`;
+  const left = run(`${consts}\n${cut(source('glance.js'), 'function glanceWithoutRepeats')}`, 'glanceWithoutRepeats');
   const tiles = { waiting: { items: [{ source: 'wishes' }, { source: 'wishes' }, { source: 'maintenance' }] }, wishes: { waiting: 2 }, maintenance: { count: 1 },
     reorders: { count: 0 } };
   assert.deepEqual([...left(['waiting', 'wishes', 'maintenance', 'reorders'], tiles)], ['waiting', 'reorders']);

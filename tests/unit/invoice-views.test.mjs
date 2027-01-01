@@ -76,7 +76,7 @@ test('status() refuses a row that lacks one of its columns', () => {
 function walkIn() {
   const c = core('2026-12-20');
   const { db, getSettings, today, transaction } = c;
-  const blocks = { ...createReceiptBlocks({ db, HttpError, getSettings, today }), HttpError, getSettings, functionAn: () => false };
+  const blocks = { ...createReceiptBlocks({ db, HttpError, getSettings, today }), HttpError, getSettings, featOn: () => false };
   const creation = createReceiptCreation({ db, HttpError, today, transaction, blocks });
   const project = Number(db.prepare("INSERT INTO projects (name, price_agreed) VALUES ('Clip', 40)").run().lastInsertRowid);
   const invoice = creation.issue(project, {});
@@ -124,6 +124,7 @@ test('invoice window and mail dialog offer no e-invoice for the walk-in invoice'
   const ctx = vm.createContext({ iconHtml });
   const rule = /const invoiceHasNoEInvoice = .*;/.exec(source('invoice.js'))[0];
   vm.runInContext(`${rule}\n${cut(source('invoice.js'), 'function invoiceReceiptEHtml')}
+    ${cut(source('invoice.js'), 'function invoiceEWhyHtml')}
     ${cut(source('invoice-mail.js'), 'function invoiceMailFormats')}`, ctx);
   const walk = { small_amount: true, to: {} }, known = { small_amount: true, to: { name: 'Kim' } };
   assert.doesNotMatch(ctx.invoiceReceiptEHtml(walk), /data-bdl/);

@@ -244,6 +244,8 @@ async function printAll(cdp) {
   /** @type {[string, string | null, boolean][]} */
   const booklets = [['Layerholm-Schnellstart', 'schnellstart.pdf', true], ['Layerholm-Vorstellung', 'vorstellung.pdf', false], ['Layerholm-Einrichtung', 'einrichtung.pdf', true],
     ['Layerholm-Handbuch', 'handbuch.pdf', true], ['Layerholm-Umstieg', null, true]];
+  const only = process.argv.slice(process.argv.indexOf('--pdf') + 1); // "--pdf einrichtung.pdf": this one only
+  if (only.length) { for (const booklet of booklets.filter((b) => only.includes(String(b[1])))) await printBooklet(prints, booklet); return; }
   for (const booklet of booklets) await printBooklet(prints, booklet);
   // the soldering plan has its own hand-written HTML source and goes to scale/
   const plan = path.join(A, 'soldering-plan.pdf');

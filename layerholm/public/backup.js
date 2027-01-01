@@ -43,7 +43,7 @@ const BACKUP_KINDS = { night: 'Nächtlich', complete: 'Komplett', media: 'Medien
  * @param {string} kind night | media | complete (or the old word)
  * @returns {string}
  */
-function backupKindText(kind) { return BACKUP_KINDS[legacyValue('backupKind', kind)] || BACKUP_KINDS.night; }
+function backupKindText(kind) { return BACKUP_KINDS[kind] || BACKUP_KINDS.night; }
 /** @type {Intl.DateTimeFormatOptions} */
 const BACKUP_TIME = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
 
@@ -111,6 +111,8 @@ function backupMediaState(o) {
   if (m.state === 'old') return ['warn', `${what} · nicht mehr aktuell`];
   return ['ok', `${what} · kommt auch aufs NAS`];
 }
+/** Row of the NAS copy while it is off: the way to its form */
+const BACKUP_NAS_OFF = 'aus · <a href="#settings?g=backup&f=offsite-settings">Einrichten</a>';
 /**
  * Overview "what is backed up where".
  * @param {BackupOverview} o
@@ -122,7 +124,7 @@ function backupOverviewHtml(o) {
     backupRow('Nächtlich auf diesem Rechner', l ? 'ok' : 'warn', l ? `zuletzt ${backupWhen(l.mtime)} · ${fmtBytes(l.size)} · ${l.is_package
       ? 'Paket (Datenbank, Belege)' : 'nur Datenbank'} · ${o.local_count} vorhanden` : 'noch keine'),
     backupRow('Medienpaket (Fotos, Clips)', ...backupMediaState(o)),
-    backupRow('Nächtliche Kopie auf dem NAS', !o.nas.enabled ? 'off' : n.ok === false ? 'bad' : n.at ? 'ok' : 'warn', !o.nas.enabled ? 'aus' : n.ok === false
+    backupRow('Nächtliche Kopie auf dem NAS', !o.nas.enabled ? 'off' : n.ok === false ? 'bad' : n.at ? 'ok' : 'warn', !o.nas.enabled ? BACKUP_NAS_OFF : n.ok === false
       ? `Fehler ${backupWhen(n.at)}: ${esc(n.error || '')}` : n.at ? `zuletzt ${backupWhen(n.at)} · ${esc(n.file || '')}` : 'noch keine'),
     backupRow('Komplettsicherung auf dem NAS', ...backupCompleteState(o.complete)),
     backupRow('Prüfung der Sicherung', !chk || !chk.at ? 'off' : chk.ok ? 'ok' : 'bad', !chk || !chk.at ? 'noch nicht geprüft' : `${backupWhen(chk.at)} · ${esc(chk.file
@@ -157,7 +159,7 @@ function backupLevelsHtml(kind, s) {
  */
 function backupPlanHtml(p) {
   const opt = (/** @type {string} */ v, /** @type {string} */ t, /** @type {boolean} */ sel) => `<option value="${v}"${sel ? ' selected' : ''}>${t}</option>`;
-  return `<label class="field">Intervall<select name="mode">${BACKUP_MODES.map(([v, t]) => opt(v, t, legacyValue('backupMode', p.mode) === v)).join('')}</select></label>
+  return `<label class="field">Intervall<select name="mode">${BACKUP_MODES.map(([v, t]) => opt(v, t, p.mode === v)).join('')}</select></label>
       <label class="field">Uhrzeit<input type="time" name="time" value="${esc(p.time)}"></label>
       <label class="field" data-backup-mode="weekly">Wochentag<select name="day">${RECEIPT_ARCHIVE_WEEKDAYS.map((t, i) => opt(String(i), t, p.day === i)).join('')}</select></label>
       <label class="field" data-backup-mode="monthly">Tag im Monat<input type="number" inputmode="numeric" min="1" max="28" name="mday" value="${esc(p.mday)}"></label>`;
@@ -191,8 +193,8 @@ function backupFormHtml(k) {
     <p class="muted small" data-css="margin-top:0">Die nächtliche Sicherung enthält Datenbank, Kaufbelege und eigene Grafiken. Die <b>Komplettsicherung</b>` +
       ` legt Modell-Bibliothek, Druckarchiv, Warteschlange, Fotos, Clips und Zeitraffer dazu, in einem Paket, das du wie ein Umzugspaket einspielst. ` +
         `Die Dateien im Druckordner fehlen in beiden. ` +
-        `Ziel ist das NAS der Kopie unten, Unterordner <code>Komplett</code>. Während eines Drucks verschiebt die App sie.</p>
-    ${k.target_set ? '' : '<p class="small bad-txt">Erst unten bei „Kopie auf Netzlaufwerk / NAS“ ein Ziel eintragen.</p>'}
+        `Ziel ist das NAS der Kopie oben, Unterordner <code>Komplett</code>. Während eines Drucks verschiebt die App sie.</p>
+    ${k.target_set ? '' : '<p class="small bad-txt">Trag zuerst oben bei „Kopie auf Netzlaufwerk / NAS“ ein Ziel ein.</p>'}
     <label class="check" data-css="margin-bottom:8px"><input type="checkbox" name="enabled"${k.complete.enabled ? ' checked' : ''}> Komplettsicherung aufs NAS</label>
     ${backupReceiptsHtml(k)}
     <p class="muted small" data-css="margin:0 0 6px">${BACKUP_MEDIA_HINT}</p>
@@ -297,7 +299,7 @@ function backupCodeShow(code) {
         Drucke ihn aus oder schreibe ihn auf und lege ihn getrennt von Layerholm ab. Die App zeigt ihn <b>nur jetzt</b> an und speichert ihn nirgends.</p>
       <p class="backup-code">${esc(code)}</p>
       <div class="btn-row backup-code-off"><button type="button" class="btn" id="backup-code-print">${iconHtml('printer')} Drucken</button></div>
-      <p class="small bad-txt backup-code-off">⚠ Passwort und Code weg = Sicherung weg.</p>
+      <p class="small bad-txt backup-code-off">⚠ Passwort und Wiederherstellungscode weg = Sicherung weg.</p>
       <label class="check backup-code-off"><input type="checkbox" name="notiert" required> Ich habe den Code notiert oder ausgedruckt.</label>
       <div class="btn-row backup-code-off"><button class="btn primary" value="ok">Weiter</button></div></form>`;
     document.body.appendChild(dlg);
@@ -319,7 +321,7 @@ function backupPlainPackagesHtml(p) {
   const kept = p.kept ? ` ${p.kept === 1 ? 'Eine weitere Datei bleibt' : `${p.kept} weitere Dateien bleiben`} vorerst liegen: ${rest}.` : '';
   if (!p.count) return `<p class="small" id="backup-cr-plaintext">✓ Im Ordner <code>backups</code> liegen keine unverschlüsselten Pakete.${kept} ${nas}</p>`;
   const many = p.count === 1 ? 'ein unverschlüsseltes Paket' : `${p.count} unverschlüsselte Pakete`;
-  const oldest = p.oldest ? `, das älteste vom ${new Date(p.oldest).toLocaleDateString('de-DE')}` : '';
+  const oldest = p.oldest ? `, das älteste vom ${fmtDate(new Date(p.oldest).toLocaleDateString('sv-SE'))}` : '';
   return `<div id="backup-cr-plaintext"><p class="small bad-txt" data-css="margin-top:0">⚠ Im Ordner <code>backups</code> liegt noch ${many} (${fmtBytes(p.bytes)}${oldest}).
     Wer den Ordner liest, sieht darin alles im Klartext.${kept} ${nas}</p>
     <div class="btn-row"><button type="button" class="btn danger" id="backup-cr-plaintext-remove">Unverschlüsselte Pakete löschen</button></div></div>`;
@@ -370,7 +372,7 @@ function backupCryptoFormHtml(v) {
     <code>backups</code> auf Klick. Auf dem NAS löschst du selbst. Das Belegarchiv bleibt immer unverschlüsselt.</p>
     <p class="small bad-txt">⚠ ${esc(v.warning)}</p>
     <div class="form-grid">${fieldName('pw1', `Passwort (mindestens ${v.min_length} Zeichen)`)}${fieldName('pw2', 'Passwort wiederholen')}</div>
-    <label class="check"><input type="checkbox" name="understood" required> Ich habe verstanden: Passwort und Code weg = Sicherung weg.</label>
+    <label class="check"><input type="checkbox" name="understood" required> Ich habe verstanden: Passwort und Wiederherstellungscode weg = Sicherung weg.</label>
     <div class="btn-row" data-css="margin-top:8px"><button class="btn primary" type="submit">Verschlüsselung einschalten</button>${v.state === 'broken'
       ? '<button class="btn" type="button" id="backup-cr-defective-off">Verschlüsselung bewusst ausschalten</button>' : ''}</div></form>`;
 }
@@ -462,7 +464,7 @@ function backupWireCryptoButtons(box, send) {
     const fresh = alt ? await backupPasswordQuestion('Neues Passwort (mindestens 10 Zeichen). Schon geschriebene Pakete brauchen weiter das bisherige:') : null;
     if (!fresh) return;
     if (fresh !== await backupPasswordQuestion('Neues Passwort noch einmal:')) { toast('Die beiden Passwörter sind nicht gleich'); return; }
-    const question = 'Passwort und Code weg = Sicherung weg. Das neue Passwort gilt für alle Pakete ab jetzt. Ändern?';
+    const question = 'Passwort und Wiederherstellungscode weg = Sicherung weg. Das neue Passwort gilt für alle Pakete ab jetzt. Ändern?';
     if (confirm(question)) await send('encryption-change', { old_password: alt, new_password: fresh, confirmed: true }, 'Passwort geändert');
   }));
   $('#backup-cr-off', box)?.addEventListener('click', lockedClick(async () => {
@@ -647,7 +649,7 @@ async function backupNasRestore(access, item, onStep, password = '', plain = fal
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, BACKUP_POLL_MS));
     const st = await backupFetch('GET', `migration/nas/state?token=${encodeURIComponent(token)}`);
-    const phase = legacyValue('backupPhase', st.phase);
+    const phase = st.phase;
     if (phase === 'done') return st.result;
     if (phase === 'error') throw new Error(st.error || 'Fehler beim Einspielen');
     onStep(phase === 'loading' ? `Wird vom NAS geholt … ${st.total ? Math.round((100 * st.done) / st.total) : 0} % (${fmtBytes(st.done)} von ${fmtBytes(
@@ -694,11 +696,11 @@ async function backupNasShow(out, access, done) {
  * @returns {Promise<void>}
  */
 async function backupNasPick(out, access, item, done) {
-  const what = legacyValue('backupKind', item.kind) === 'media'
+  const what = item.kind === 'media'
     ? 'Das Medienpaket legt nur Fotos und Clips zurück (gleichnamige ersetzt es). Daten und Konten bleiben, wie sie sind.'
     : 'Der Stand der Sicherung ersetzt Datenbank und Dateien. Konten, Passwörter, Zugangsschlüssel und Rechnungen bleiben wie '
       + 'jetzt. Danach meldest du dich neu an.';
-  if (!confirm(`${BACKUP_KINDS[legacyValue('backupKind', item.kind)] || 'Sicherung'} vom ${backupDate(item.date)} (${fmtBytes(item.size)}) einspielen?\n\n${what}`)) return;
+  if (!confirm(`${BACKUP_KINDS[item.kind] || 'Sicherung'} vom ${backupDate(item.date)} (${fmtBytes(item.size)}) einspielen?\n\n${what}`)) return;
   const password = await backupPasswordQuestion('Ist die Sicherung verschlüsselt, hier das Passwort oder den Wiederherstellungscode eingeben. '
     + 'Sonst das Feld leer lassen und OK drücken.');
   if (password === null) return;

@@ -7,7 +7,8 @@ import { loadScripts } from './browser-source.mjs';
 /** The function that is switched off in the running test. */
 let off = '';
 const { printerAmsMiniHtml } = loadScripts(['printer-ams-mini.js'], {
-  esc: String, feat: (key) => key !== off, gfxAmsSpool: (uid, x, cy, r, color) => `<spool color="${color}"/>`, printerTrayPct: () => 40,
+  esc: String, spoolPaint: (c) => c, lvNightOn: () => false,
+    feat: (key) => key !== off, gfxAmsSpool: (uid, x, cy, r, color) => `<spool color="${color}"/>`, printerTrayPct: () => 40,
   printerIsPrintRunning: () => true, printerLvNozzles: (l) => l.nozzles,
   lvBlocksWithAppUnits: (l, units) => [...l.ams.map((a, i) => ({ ...a, appU: units[i] })), ...(l.ext.length ? [{ id: 'ext', name: 'Extern', ext: true, trays: l.ext,
     appU: units.find((u) => u.ext) }] : [])],

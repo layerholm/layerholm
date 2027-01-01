@@ -5,8 +5,8 @@ import { zonedNow, zoneInstant } from '../util/local-time.js';
 import { TZ } from '../util/util.js';
 import { ago } from '../util/ago.js';
 import { lockOf } from '../printers/printer-lock.js';
-import { onlyView } from '../core/view-visibility.js';
-import { deadlineOf } from './next-print.js';
+import { peopleHidden } from '../core/view-visibility.js';
+import { deadlineOf, GUEST_DATE } from './next-print.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
 /**
@@ -17,8 +17,6 @@ import { deadlineOf } from './next-print.js';
 
 /** Features the timeline needs */
 const NEEDS = ['printer_timeline', 'queue', 'queue_schedule'];
-/** The word of a date that comes from the guest (deadlineOf); "view only" does not get guest data */
-const GUEST_DATE = 'Wunschtermin';
 
 /**
  * Copies of an entry the schedule has to place: the running ones do not count.
@@ -60,7 +58,7 @@ function runningOf(live, rows, pid) {
  */
 function lastSeen(live, printing) {
   const print = live.print || {};
-  return { silent: !!live.silent, seen: live.last_msg_at ? ago(live.last_msg_at) : null, printing, file: print.file || null,
+  return { silent: !!live.silent, ready: live.configured !== false, seen: live.last_msg_at ? ago(live.last_msg_at) : null, printing, file: print.file || null,
     percent: print.percent ?? null, remaining_min: print.remaining_min ?? null };
 }
 
@@ -98,7 +96,7 @@ function freeAt(lane) {
  * @returns {string} '' = nothing
  */
 function blockOf(core, pid, live, defects) {
-  const lock = core.late.functionAn('printer_lock') ? lockOf(core.db, pid) : null;
+  const lock = core.late.featOn('printer_lock') ? lockOf(core.db, pid) : null;
   if (lock) return `Gesperrt: ${lock.reason}`;
   if (defects.has(pid)) return 'Als defekt gemeldet';
   return live.status === 'connected' && live.error ? 'Der Drucker meldet einen Fehler' : '';
@@ -110,7 +108,7 @@ function blockOf(core, pid, live, defects) {
  * @returns {Map<number, number>} printer ID → number of due tasks
  */
 function dueTasks(core) {
-  if (!core.late.functionAn('maintenance')) return new Map();
+  if (!core.late.featOn('maintenance')) return new Map();
   return new Map(core.maintenance.list().map((/** @type {any} */ d) => [d.printer.id, d.tasks.filter((/** @type {any} */ t) => t.due).length]));
 }
 
@@ -138,7 +136,7 @@ function laneOf(core, printer, { rows, dates, defects, due }) {
  * @returns {Map<number, Record<string, any>>} entry ID → { date, word, at }
  */
 function datesOf(core, rows, me) {
-  const found = rows.map((row) => ({ id: row.id, date: deadlineOf(core, row) })).filter((x) => x.date && !(onlyView(me) && x.date.word === GUEST_DATE));
+  const found = rows.map((row) => ({ id: row.id, date: deadlineOf(core, row) })).filter((x) => x.date && !(peopleHidden(me) && x.date.word === GUEST_DATE));
   return new Map(found.map((/** @type {any} */ x) => [x.id, { ...x.date, at: endOfDay(x.date.date) }]));
 }
 
@@ -157,6 +155,9 @@ function judge(row, date, lanes) {
   return missing ? 'open' : 'ok';
 }
 
+/** Why an entry fixed to a printer is not planned. @param {{ name: string, gone?: boolean }} pin @returns {string} */
+const pinnedReason = (pin) => (pin.gone ? 'Der zugeordnete Drucker ist gelöscht' : `Zugeordnet zu ${pin.name}, der ist gerade nicht verfügbar`);
+
 /**
  * Copies the plan leaves out, with the reason. They get no bar: the app does not invent a duration.
  * @param {Record<string, any>[]} rows
@@ -165,7 +166,8 @@ function judge(row, date, lanes) {
  */
 function unplannedOf(rows, dates) {
   return rows.filter((row) => copiesToPlan(row) > row.plan.length).map((row) => {
-    const more = row.plan.length ? 'Die App plant nur die ersten Stücke ein' : 'Kein Drucker dafür verfügbar';
+    const none = row.pinned ? pinnedReason(row.pinned) : 'Kein Drucker dafür verfügbar';
+    const more = row.plan.length ? 'Die App plant nur die ersten Stücke ein' : none;
     return { entry_id: row.id, name: row.name, count: copiesToPlan(row) - row.plan.length, reason: row.duration_s ? more : 'Ohne Druckzeit',
       due: dates.get(row.id) || null };
   });
@@ -178,9 +180,9 @@ function unplannedOf(rows, dates) {
  * @returns {Record<string, any>}
  */
 function viewOf(core, me) {
-  if (!NEEDS.every((k) => core.late.functionAn(k))) return { enabled: false };
+  if (!NEEDS.every((k) => core.late.featOn(k))) return { enabled: false };
   const rows = core.late.queueFit(), dates = datesOf(core, rows, me), runtimes = core.late.runtimes();
-  const data = { rows, dates, due: dueTasks(core), defects: core.late.functionAn('repairs') ? core.late.repair().defectPrinters() : new Set() };
+  const data = { rows, dates, due: dueTasks(core), defects: core.late.featOn('repairs') ? core.late.repair().defectPrinters() : new Set() };
   const printers = core.db.prepare('SELECT id, name FROM printers WHERE active = 1 ORDER BY id').all().filter((p) => runtimes.has(p.id));
   const lanes = printers.map((p) => laneOf(core, p, data));
   for (const row of rows) {

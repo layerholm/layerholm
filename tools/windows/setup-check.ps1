@@ -206,8 +206,9 @@ function Test-Fresh {
   Check 'fresh: no app.old' (-not (Test-Path -LiteralPath "$App\app.old"))
   Check 'fresh: way back script next to app' ((Test-Path "$App\rollback-windows.ps1") -and (Test-Path "$App\zurueck-windows.ps1"))
   $menu = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs"
-  $links = @('Layerholm.lnk', 'Layerholm Bibliothek (Modelle).lnk', 'Layerholm Vorige Fassung wiederherstellen.lnk')
-  Check 'fresh: three start menu entries' (@($links | Where-Object { Test-Path -LiteralPath (Join-Path $menu $_) }).Count -eq 3)
+  $links = @('Layerholm.lnk', 'Layerholm Bibliothek (Modelle).lnk', 'Layerholm Einrichtungscode.lnk', 'Layerholm Vorige Fassung wiederherstellen.lnk')
+  Check 'fresh: four start menu entries' (@($links | Where-Object { Test-Path -LiteralPath (Join-Path $menu $_) }).Count -eq 4)
+  Check 'fresh: the script for the set-up code shows it' ((Get-CodeScriptOutput).Contains((Get-Content -LiteralPath "$Data\setup-code.txt" -Raw).Trim()))
   Check 'fresh: no desktop link without its task' (-not (Test-Path "$env:PUBLIC\Desktop\Layerholm.lnk"))
   Test-AccessRights 'fresh' $Data 0
 }
@@ -345,6 +346,14 @@ function Test-Older {
   Check 'update from older: setup ends with 0' ($code -eq 0) "(exit $code)"
   Check 'update from older: app answers' ((Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200)
   Check 'update from older: account stays' (-not (Get-AuthState).setup)
+  $entry = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Layerholm Einrichtungscode.lnk"
+  Check 'update from older: the entry for the set-up code is there' (Test-Path -LiteralPath $entry)
+  # back to the older version: the entry and its script lie outside of app and keep working
+  & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$App\rollback-windows.ps1" -Program $App -Yes | Out-Null
+  Check 'way back to the older version: ends with 0' ($LASTEXITCODE -eq 0) "(exit $LASTEXITCODE)"
+  Check 'way back to the older version: the entry still works' ((Test-Path -LiteralPath $entry) -and (Get-CodeScriptOutput) -like '*schon ein Konto*')
+  & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$App\rollback-windows.ps1" -Program $App -Yes | Out-Null
+  Check 'forward again after the way back' ($LASTEXITCODE -eq 0 -and (Get-TreeHash "$App\app.old") -eq $before) "(exit $LASTEXITCODE)"
   Check 'update from older: app.old is the older version' ((Test-Path "$App\app.old\server.js") -and (Get-TreeHash "$App\app.old") -eq $before)
   Check 'update from older: one service, registered on the current shell' ((Get-ServiceInfo 'Layerholm').PathName -like '*layerholm-service.exe*') "($((Get-ServiceInfo 'Layerholm').PathName))"
   $stale = @('layerholm-dienst.exe', 'layerholm-dienst.xml', 'LIZENZEN-WINDOWS.txt' | Where-Object { Test-Path "$App\$_" })
@@ -552,7 +561,8 @@ function Test-Uninstall {
   Check 'uninstall: firewall rules are gone' (-not (Get-Rule 'Layerholm (Heimnetz)') -and -not (Get-Rule 'Layerholm (Druckersuche)'))
   Check 'uninstall: program folder is gone (also app.old)' (Wait-Until { -not (Test-Path -LiteralPath $App) } 30) "($(Get-ChildItem -LiteralPath $App -Force -ErrorAction SilentlyContinue))"
   Check 'uninstall: data stay' ((Test-Path -LiteralPath "$Data\sentinel.txt") -and (Test-Path -LiteralPath "$Data\layerholm.db"))
-  Check 'uninstall: start menu and desktop links are gone' (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Layerholm.lnk") -and -not (Test-Path "$env:PUBLIC\Desktop\Layerholm.lnk"))
+  Check 'uninstall: start menu and desktop links are gone' (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Layerholm.lnk") -and -not (Test-Path "$env:PUBLIC\Desktop\Layerholm.lnk") -and
+    -not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Layerholm Einrichtungscode.lnk"))
   $code = Invoke-Setup $Setup
   Check 'install again: keeps and uses the data' ($code -eq 0 -and (Test-Path -LiteralPath "$Data\sentinel.txt") -and (Get-HttpStatus 'http://127.0.0.1:3000/health' 30) -eq 200)
   # a file of the user in the program folder is not the setup's to delete

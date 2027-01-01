@@ -62,10 +62,22 @@ test('install.sh: the setup code and the address are the last lines', opts, () =
   const r = bash(`set -eu\nAPP_DIR='${data}'; DATA_DIR='${data}'; NAME=x; PROXY_OK=0; PORT=3000; IP=10.0.0.1; SMB_PW=x; ENV_FILE=/e\n`
     + `GATEWAY_ENV_FILE='${data}/none'; GW_ENV_OLD=old.env; PREVIOUS_DIR='${data}'\nsystemctl() { return 0; }\nhostname() { echo werkstatt; }\n${closing}`);
   assert.equal(r.status, 0, r.stderr);
-  const lines = r.stdout.trim().split('\n').slice(-3);
+  const lines = r.stdout.trim().split('\n').slice(-4);
   assert.match(lines[0], /^Einrichtungscode für das erste Konto: {2}ABCD-1234$/);
   assert.match(lines[1], /Adresse: {2}http:\/\/10\.0\.0\.1:3000$/);
+  assert.match(lines[2], /Fertiger Link mit Einrichtungscode: {2}http:\/\/10\.0\.0\.1:3000\/#setup-code=ABCD-1234$/);
 });
+
+/** What install.sh prints at its end, as printf arguments */
+const INSTALL_SAYS = [
+  "'Fertig! Layerholm v9 läuft unter:  http://layerholm.local:3000'",
+  "'                         sonst:  http://10.0.0.9:3000'",
+  "'Daten liegen in: /var/lib/layerholm'",
+  "'Einrichtungscode für das erste Konto:  ABCD-12342J'",
+  "'   Adresse:  http://10.0.0.9:3000'",
+  "'   Fertiger Link mit Einrichtungscode:  http://10.0.0.9:3000/#setup-code=ABCD-12342J'",
+  "'   Der Browser fragt ihn beim ersten Öffnen.'",
+].join(' ');
 
 test('proxmox-install.sh: ends with address and setup code, only the characters of a code', opts, () => {
   const dir = slash(tempDir('lh-pve-'));
@@ -75,14 +87,20 @@ test('proxmox-install.sh: ends with address and setup code, only the characters 
   const stubs = `id() { echo 0; }\nsleep() { :; }\npveam() { [ "$1" = list ] && echo local:vztmpl/debian-12-standard_1_amd64.tar.zst; return 0; }
 pvesm() { printf 'Name Type Status\\nlocal dir active\\n'; }\npvesh() { echo 105; }\nqm() { return 1; }\nip() { return 0; }
 pct() { case "$1" in status) return 1 ;; exec) pct_exec "$*" ;; esac; return 0; }
-pct_exec() { case "$1" in *'hostname -I'*) echo 10.0.0.9 ;; *install.sh*) echo installed ;; *setup-code*) printf 'ABCD-1234\\033[2J\\n' ;; esac; }
+pct_exec() { case "$1" in *'hostname -I'*) echo 10.0.0.9 ;; *install.sh*) printf '%s\\n' ${INSTALL_SAYS} ;; *setup-code*) printf 'ABCD-1234\\033[2J\\n' ;; esac; }
 export -f id sleep pveam pvesm pvesh qm ip pct pct_exec`;
   const r = bash(`${stubs}\nYES=1 PACKAGE='${dir}/layerholm.tar.gz' bash '${slash(ROOT)}tools/proxmox/proxmox-install.sh' </dev/null\n`);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  const lines = r.stdout.trim().split('\n').slice(-6);
+  const lines = r.stdout.trim().split('\n').slice(-7);
   assert.ok(lines.some((l) => /http:\/\/10\.0\.0\.9:3000/.test(l)), r.stdout);
   assert.ok(lines.includes('  Einrichtungscode:   ABCD-12342J'), r.stdout);
+  assert.ok(lines.includes('  Fertiger Link mit Einrichtungscode:  http://10.0.0.9:3000/#setup-code=ABCD-12342J'), r.stdout);
   assert.doesNotMatch(r.stdout, /\u001b\[2J/);
+  // address, code and link stand once: the lines of install.sh with them are left out, the rest of its output stays
+  for (const once of [/Einrichtungscode( für das erste Konto)?: +ABCD/g, /#setup-code=/g, /Im Browser öffnen:/g]) assert.equal(r.stdout.match(once)?.length, 1, r.stdout);
+  assert.doesNotMatch(r.stdout, /sonst: {2}http|läuft unter|Adresse:/);
+  assert.match(r.stdout, /^ {4}Fertig! Layerholm v9 ist installiert\.$/m);
+  assert.match(r.stdout, /^ {4}Daten liegen in: /m);
 });
 
 // source guard: the script starts the app, which cannot run here

@@ -42,10 +42,10 @@ Many terms come from the German interface. Where you find a German word in the U
 | **stockplus** | API area `/api/stockplus/…` of the stock tools (`lib/inventory/stock-tools.js`: leftover use, colour search, comparison, batch …); counterpart `druckplus` = print statistics |
 | **assist** („Helfer“) | `createAssist` (`lib/bot/assist.js`, shared `assist-shared.js`): helpers around printers and stock: drying hints, idle shut-off, booking a print, start check, HMS texts; `assist` in the core, `core.late.assist` for earlier parts |
 | **`comfort`** | API area `/api/comfort/…` (`lib/core/comfort-routes.js`): monthly report, ZIP export, start page and bar per user |
-| **„Leiste“** (tab bar) | own bar at the bottom (phone) or at the left (tablet) per user account, feature `bottom_bar` (`lib/core/toolbar.js`, `public/tabbar.js`); without an own choice it is preset per user role (`toolbarDefault` in `public/tabbar.js`, role `werkstatt`: tablet, board, calendar, printers, AMS, filled up with `MAIN_TABS`); admins set it under *Darstellung* (appearance), everyone else under *Mein Konto* (my account) (`toolbarAccountSection`) |
-| **„werkstatt“** | three meanings: (1) the user role `werkstatt` (may change, may not administer, `lib/auth/auth.js`); (2) the **„Werkbank“** `stockWorkshop` (see above); (3) the **workshop tablet** („Werkstatt-Tablet“, page `#tablet`, `public/workshop-tablet.js`, feature `tablet`). When in doubt write "role Werkstatt", "workbench" or "tablet"; in code `userRole` (value `'werkstatt'`), `workbench…` or `tablet…`, never just `workshop` |
+| **„Leiste“** (tab bar) | own bar at the bottom (phone) or at the left (tablet) per user account, feature `bottom_bar` (`lib/core/toolbar.js`, `public/tabbar.js`); without an own choice it is preset per user role (`toolbarDefault` in `public/tabbar.js`, role `workshop`: tablet, board, calendar, printers, AMS, filled up with `MAIN_TABS`); admins set it under *Darstellung* (appearance), everyone else under *Mein Konto* (my account) (`toolbarAccountSection`) |
+| **„werkstatt“** | three meanings: (1) the user role `workshop`, shown as „Werkstatt“ (may change, may not administer, `lib/auth/auth.js`); (2) the **„Werkbank“** `stockWorkshop` (see above); (3) the **workshop tablet** („Werkstatt-Tablet“, page `#tablet`, `public/workshop-tablet.js`, feature `tablet`). When in doubt write "role Werkstatt", "workbench" or "tablet"; in code `userRole` (value `'workshop'`), `workbench…` or `tablet…`, never just `workshop` |
 | **Feature** („Funktion“ in the app) | an area that can be switched off, from `lib/core/features.js` |
-| **User roles** („Rollen der Benutzer“) | `admin`, `werkstatt`, `ansicht` („Nur ansehen“, view only), `gast` (guest): `userRole` in the code, not to be confused with filament spools (`spool`) |
+| **User roles** („Rollen der Benutzer“) | `admin`, `workshop` („Werkstatt“), `view` („Nur ansehen“, view only) from `ROLES` in `lib/auth/auth.js`, plus `guest` for the shadow accounts of gateway guests: `userRole` in the code, not to be confused with filament spools (`spool`) |
 | **„Kundenart“** (customer type) | field on the customer: private person, company, club, authority (`customers.customer_type`, until NAMES_VERSION 5 `kundenart`); controls the dunning fees (`lib/billing/dunning-fees.js`) |
 | **„Unkostenbeitrag“** (cost contribution) | money a friend gives for a print, kept as a note (feature `expense_share`, table `overhead_contributions`, page `#overhead`, `public/overhead-costs.js`); admin only, no receipt |
 | **„Stand-Link“** (status link) | public read-only link of a project `/a/<key>` (feature `guest_link`, column `projects.public_token`); never "Gäste-Link" (guest link) in the app |
@@ -64,8 +64,8 @@ Many terms come from the German interface. Where you find a German word in the U
 |---|---|---|
 | `role`, `roles` | user role, power role of an outlet (`roleOf`) or filament spool | `userRole`, `outletRole`, `spool` (the additions `user`, `guest`, `admin`, `auth`, `spool`, `filament`, `outlet`, `power`, `printer` clarify the name) |
 | `roll`, `rolls` | filament spool | `spool`, `spools` |
-| `workshop` | workbench (`stockWorkshop`), workshop tablet or user role "werkstatt" | `workbench…`, `tablet…` or `userRole` |
+| `workshop` | workbench (`stockWorkshop`), workshop tablet or user role "workshop" | `workbench…`, `tablet…` or `userRole` |
 
 The existing count is in `tools/ambiguous-names-state.json` and may only shrink: whoever renames an old name lowers it with
 `node tools/ambiguous-names.mjs --lower-state`; new names from the list are red. Further words (for example `order`) go into `RULES` at the top of the file.
-When renaming, database columns, API paths, setting keys and values such as `'werkstatt'` stay untouched.
+When renaming, database columns, API paths, setting keys and values such as `'workshop'` stay untouched.

@@ -17,20 +17,10 @@ const DIAG_DURATIONS = { 60: '1 Minute (reicht meist)', 120: '2 Minuten', 300: '
 const DIAG_STANDARD_S = 60;
 
 /**
- * State of a recording (GET diagnose/<id>).
+ * State of a recording (GET diagnosis/<id>).
  * @typedef {{ state: 'none'|'running'|'done', seconds?: number, rest_s?: number, entries?: number, bytes?: number, discarded?: number,
  *   file_name?: string }} DiagState
  */
-/**
- * Answer of the server with the state in the new spelling (an older server still says "keine", "laeuft", "fertig").
- * @param {any} answer snapshot from the server
- * @returns {any} the same answer
- */
-function diagState(answer) {
-  if (answer && typeof answer === 'object') answer.state = legacyValue('diagnosisState', answer.state);
-  return answer;
-}
-
 /**
  * State of the open dialog.
  * @typedef {{ id: number, isOpen: boolean, snapshot: DiagState, file: object|null, saved?: boolean, timer: number }} DiagCtx
@@ -129,7 +119,7 @@ async function diagFileLoad(ctx) {
 async function diagQuery(ctx) {
   if (!ctx.isOpen || !$('#diag-text')) return;
   try {
-    ctx.snapshot = diagState(await api('GET', `diagnosis/${ctx.id}`));
+    ctx.snapshot = await api('GET', `diagnosis/${ctx.id}`);
     diagShow(ctx);
     if (ctx.snapshot.state === 'done' && !ctx.file) await diagFileLoad(ctx);
   } catch (e) { diagError(e); }
@@ -174,7 +164,7 @@ async function diagStart(ctx) {
     ctx.saved = false;
     $('#diag-preview').textContent = '';
     const duration = /** @type {HTMLSelectElement|null} */ ($('#diag-duration'));
-    ctx.snapshot = diagState(await api('POST', `diagnosis/${ctx.id}/start`, { seconds: Number(duration ? duration.value : DIAG_STANDARD_S) }));
+    ctx.snapshot = await api('POST', `diagnosis/${ctx.id}/start`, { seconds: Number(duration ? duration.value : DIAG_STANDARD_S) });
     diagShow(ctx);
     clearTimeout(ctx.timer);
     ctx.timer = setTimeout(() => diagQuery(ctx), DIAG_POLL_MS);
@@ -185,7 +175,7 @@ async function diagStart(ctx) {
 async function diagCancel(ctx) {
   clearTimeout(ctx.timer);
   if (ctx.snapshot.state !== 'running') return;
-  try { ctx.snapshot = diagState(await api('POST', `diagnosis/${ctx.id}/cancel`, {})); } catch (e) { fail(e); return; }
+  try { ctx.snapshot = await api('POST', `diagnosis/${ctx.id}/cancel`, {}); } catch (e) { fail(e); return; }
   if (ctx.isOpen) { diagShow(ctx); toast('Aufzeichnung abgebrochen'); }
 }
 
@@ -198,7 +188,7 @@ async function diagCancel(ctx) {
 async function diagOpen(printerId, name) {
   /** @type {DiagCtx} */
   const ctx = { id: printerId, isOpen: true, snapshot: { state: 'none' }, file: null, timer: 0 };
-  try { ctx.snapshot = diagState(await api('GET', `diagnosis/${printerId}`)); } catch (e) { fail(e); return; }
+  try { ctx.snapshot = await api('GET', `diagnosis/${printerId}`); } catch (e) { fail(e); return; }
   formOpenModal({ title: `Diagnose: ${name || 'Drucker'}`, body: diagBodyHtml(), submitLabel: 'Aufzeichnung starten', cancelLabel: 'Schließen',
     onSubmit: () => diagMainButton(ctx) });
   formAfterClose(() => { ctx.isOpen = false; diagCancel(ctx); });

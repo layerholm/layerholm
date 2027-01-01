@@ -335,6 +335,7 @@ async function begunByPrinter() {
 async function importUndone() {
   const { id, print } = await queuedAgain('Eingelesen');
   sql('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', 'last_import', JSON.stringify({ ids: [print], kind: 'prints', at: new Date().toISOString() }));
+  await api('POST', 'shopping', { kind: 'filament', material: 'PLA' }); // the server keeps the settings in memory until its next own write
   ok((await api('POST', 'import/undo')).body.removed === 1, 'Import zurückgenommen');
   ok((await state(id)) === 'printed 10 0' && !openQty(id), `Nachdruck weg (${await state(id)} / ${openQty(id)})`);
 }

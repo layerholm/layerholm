@@ -160,12 +160,13 @@ const ALLOWED = [
   [/throttle|keyThrottle|answer\?\.success|result\.then/, 'sign-in and lamp answers, no prints'],
   [/\.success !== undefined|body\.success/, 'what the form sends'],
   [/if \(r\.success === 0\)|!p\.success \|\| p\.flawed/, 'badges and hotend problems: the query already leaves open prints out'],
-  [/ok = prints\.filter\(\(p\) => p\.success\)/, 'archive averages: consumption and costs count open prints, the ok count filters them'],
+  [/ok = prints\.filter\(\(p\) => p\.success && !p\.mark\)/, 'archive averages: consumption and costs count open prints, the ok count filters them'],
   [/prev\.success \?|rf\.success/, 'capture and rebooking write a result, they count none'],
   [/SET waste_pct = 100 WHERE success = 0/, 'database step: fills the column when it is new, no print is open then'],
   [/const printsPrintResult|p\.review === 1\)/, 'result preset of the form; a print to be rated shows the pill "bewerten" first'],
   [/Number\(row\.success\)|p\.review, p\.success/, 'finished stock: review is checked first, so an open print waits and counts nowhere'],
   [/const ratedWhileRunning|const label = print\.success/, 'reads a rating a person saved, to keep it or to name it; counts nothing'],
+  [/!print\.success/, 'the file of a print: print time and share of a broken-off print; counts nothing'],
 ];
 /** Source files of server and pages. @returns {string[]} */
 const sources = () => ['lib', 'public'].flatMap((dir) => fs.readdirSync(path.join(APP, dir), { recursive: true }).map(String)

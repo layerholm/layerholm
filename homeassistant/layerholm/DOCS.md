@@ -80,7 +80,7 @@ Ohne Messung steht „misst nicht“ statt Watt. Die App schaltet die Dose. Stro
 
 ## Sicherungen verschlüsseln
 
-Unter *Einstellungen › Datensicherung & Export* lassen sich die Sicherungspakete mit einem Passwort verschlüsseln; die Kopie für die HA-Sicherung (`ha-backup.db`) ist dann mitverschlüsselt. Du bekommst einmal einen Wiederherstellungscode. **Passwort und Code weg = Sicherung weg.** Bewahre beides getrennt von Home Assistant auf.
+Unter *Einstellungen › Datensicherung & Export* lassen sich die Sicherungspakete mit einem Passwort verschlüsseln; die Kopie für die HA-Sicherung (`ha-backup.db`) ist dann mitverschlüsselt. Du bekommst einmal einen Wiederherstellungscode. **Passwort und Wiederherstellungscode weg = Sicherung weg.** Bewahre beides getrennt von Home Assistant auf.
 
 ## Gast-Zugang
 
@@ -128,7 +128,7 @@ Schalte in Layerholm unter *Einstellungen › Funktionen* „Home Assistant“ e
 
 ## Lizenz
 
-MIT: Nutzen, ändern und weitergeben ist erlaubt, auch gewerblich; der Lizenzhinweis muss erhalten bleiben. Ohne Gewähr. 3D-Drucker nie unbeaufsichtigt laufen lassen.
+Layerholm ist Open Source unter der AGPL-3.0. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten. Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Verbindlich sind die Dateien `LICENSE` und `NOTICE`. Ohne Gewähr. 3D-Drucker nie unbeaufsichtigt laufen lassen.
 
 ## Daten übernehmen / umziehen
 

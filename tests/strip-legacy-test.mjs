@@ -1,6 +1,6 @@
 // german-all: allow legacy names (this test uses old names as test data: aliases, old stored words and the way back)
 // Page names of the own tab bar and the own start page: the server reads the old German names and the new English ones, stores and answers the new ones.
-// An old stored value is read as the new one; the way back (names-rollback) is tested in tests/names-p4-legacy.test.mjs.
+// An old stored value is read as the new one.
 // Call: node tests/strip-legacy-test.mjs
 import crypto from 'node:crypto';
 import path from 'node:path';

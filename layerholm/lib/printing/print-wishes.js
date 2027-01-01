@@ -11,14 +11,14 @@ import { createWishFiles } from '../guests/wish-files.js';
 import { photoSave, photoSend } from '../guests/wish-photo.js';
 import { imageSend, imagesOfWish } from '../guests/wish-images.js';
 import { progressFrom } from '../billing/sales.js';
-import { onlyView, wishForView } from '../core/view-visibility.js';
+import { purchaseHidden, wishForView, wishPeopleHidden } from '../core/view-visibility.js';
 import { USE_PURPOSES, helpFor, materialSelection, materialHelp, purposeText } from '../inventory/material-help.js';
 import { GUEST_OPEN, furtherColors, wishFields, wishPhoto } from '../guests/wish-guest.js';
 import { createWishState, projectFinish } from '../guests/wish-state.js';
 import { createWishMaterial } from '../guests/wish-material.js';
 import { decidesPickup, wishesWaiting } from '../guests/wish-attention.js';
 import { cardState, createSeenCheck } from '../guests/wish-seen.js';
-import { noteFilaments, planAgain } from '../guests/wish-parts-queue.js';
+import { noteFilaments, planAgain, planFile } from '../guests/wish-parts-queue.js';
 import { listScope } from '../util/read-scope.js';
 import { LIST_STATES, partsColorLines, partsLoad, partsReset } from '../guests/wish-parts.js';
 import { guestInfo } from '../guests/guest-info.js';
@@ -322,10 +322,10 @@ export function createPrintWishes(ctx) {
   function wishList(me) {
     state.reconcile();
     const rows = db.prepare(LIST_SQL).all();
-    const costs = onlyView(me) ? new Map() : costsPerWishProject(db, getSettings());
+    const costs = purchaseHidden(me) ? new Map() : costsPerWishProject(db, getSettings());
     const reads = listScope(db), suggestion = suggestionsOnce(reads, ctx.filamentDb, isOn(getSettings(), 'lent'));
     /** One wish depending on the reader; "view only" and API read key: only title, state, material, colour, count (owner decision 30.11., K6-10). @param {Record<string, any>} w */
-    const line = (w) => (onlyView(me) ? wishForView(wishPublic(w, FROM_WORKSHOP, reads))
+    const line = (w) => (wishPeopleHidden(me) ? wishForView(wishPublic(w, FROM_WORKSHOP, reads), !!me.areas)
       : { ...wishPublic(w, FROM_WORKSHOP, reads), color_suggestion: suggestion(w), costs: (w.project_id && costs.get(w.project_id)) || null });
     return { items: rows.map(line), status: WISH_STATUS };
   }
@@ -399,7 +399,7 @@ export function createPrintWishes(ctx) {
     const libraryFile = wish.model_id && library ? library.fileOf(wish.model_id) : null;
     const partId = GUEST_OPEN.includes(wish.status) ? partsReset(db, wish, 'accepted') : partsLoad(db, wish)[0]?.id ?? null;
     const plannedIds = libraryFile && slicedPath(libraryFile.full)
-      ? queueAddFile(libraryFile.full, libraryFile.file, { qty: wish.qty }).ids
+      ? planFile(db, wish, (qty) => queueAddFile(libraryFile.full, libraryFile.file, { qty }).ids)
       : [addReminderToQueue(db, wish, partId)];
     // all plates belong to the wish: only when each is printed does it count as printed (lib/guests/wish-state.js)
     const link = db.prepare('UPDATE planned_prints SET wish_id = ?, model_id = COALESCE(?, model_id) WHERE id = ?');

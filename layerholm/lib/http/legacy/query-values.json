@@ -1,5 +1,0 @@
-{
- "note": "Old values of query parameters that old scripts or an open browser tab may still send (old -> new).",
- "fields": { "auswahl": "pick" },
- "params": { "vorgemerkt": "queued_at" }
-}

@@ -19,8 +19,6 @@ const TEST_FILE = /^tests\/|\.test\.m?js$/;
 const LEGACY_FILE = /(?:^|\/)legacy\//;
 const LEGACY_TEST = /(?:alias|rollback|legacy)[^/]*(?:\.test\.m?js|-test\.m?js)$/;
 const LEGACY_MARK = /^\/\/ german-all: allow legacy names\b/m;
-/** Source files that are legacy data in code form (the table of old German stored values); they count only with the marker line. */
-const LEGACY_SOURCE = new Set(['layerholm/lib/db/values-migration.js']);
 /** Markdown files for users: they stay German. */
 const USER_DOC = new RegExp(String.raw`(?:^|\/)(?:handbook|setup|introduction|quickstart|INSTALLATION|OPERATION|LEGACY-NAMES|CHANGELOG|DOCS|BUILD|README`
   + String.raw`|SECURITY|THIRD-PARTY|HTTPS-GUIDE|LICENSE)\.md$|^docs\/legal\/|^booklets\/`);
@@ -601,7 +599,7 @@ export const kindOf = (rel) => (KIND.find(([re]) => re.test(rel)) || [])[1] || '
  * @returns {boolean}
  */
 export function exempt(rel, text) {
-  return LEGACY_FILE.test(rel) || ((LEGACY_TEST.test(rel) || LEGACY_SOURCE.has(rel)) && LEGACY_MARK.test(text));
+  return LEGACY_FILE.test(rel) || (LEGACY_TEST.test(rel) && LEGACY_MARK.test(text));
 }
 
 /**

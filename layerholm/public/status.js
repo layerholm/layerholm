@@ -127,7 +127,7 @@ function statusItemButtons(item, cameraId) {
   const admin = statusViewerIsAdmin();
   return [
     cameraId && admin ? `<button type="button" class="btn sm" data-st-camera="${cameraId}">Zurücksetzen</button>` : '',
-    legacyValue('statusAction', item.action) === 'virus_scan' && admin ? `<button type="button" class="btn sm" data-st-av>${STATUS_AV_BUTTON_TEXT}</button>` : '',
+    item.action === 'virus_scan' && admin ? `<button type="button" class="btn sm" data-st-av>${STATUS_AV_BUTTON_TEXT}</button>` : '',
     item.hash && needsAttention ? `<a class="btn sm" href="${esc(item.hash)}">Öffnen</a>` : '',
   ].filter(Boolean);
 }
@@ -139,7 +139,7 @@ function statusItemButtons(item, cameraId) {
  * @returns {string} HTML
  */
 function statusItemRowHtml(item) {
-  const cameraId = (/^camera:(\d+)$/.exec(legacyStatusAction(item.action || '')) || [])[1];
+  const cameraId = (/^camera:(\d+)$/.exec((item.action || '')) || [])[1];
   const buttons = statusItemButtons(item, cameraId);
   const below = cameraId ? `<div class="btn-row" data-css="margin-top:8px">${buttons.join('')}</div>` : '';
   return `<div class="st-row"><span class="st-ic st-${STATUS_CLASS[item.state]}" title="${STATUS_TXT[item.state]}">${STATUS_ICON[item.state]}</span>
@@ -166,14 +166,14 @@ function statusGroupsHtml(items) {
  */
 
 /**
- * Row “Old fields read in stored data” (counter of kind read), empty without hits.
+ * Row “Old words read” (counter of kind read), empty without hits.
  * @param {StatusLegacyHit[]|undefined} hits
  * @returns {string} HTML
  */
 function statusLegacyReadHtml(hits) {
   if (!Array.isArray(hits) || !hits.length) return '';
   const list = hits.map((h) => `${esc(h.old)} (${Number(h.count) || 0}×)`).join(', ');
-  return `<div data-css="margin-top:4px">Alte Felder in gespeicherten Daten gelesen: ${list}.</div>`;
+  return `<div data-css="margin-top:4px">Alte Wörter gelesen (Adressen, Telegram-Tasten, gespeicherte Daten): ${list}.</div>`;
 }
 
 /**
@@ -199,12 +199,10 @@ function statusLegacyHtml(use) {
   const scripts = Array.isArray(use.scripts) && use.scripts.length
     ? `<div data-css="margin-top:4px">Alte Namen von Skripten, Schaltern, Diensten und Dateien beim Einrichten benutzt: ${
       use.scripts.map((h) => `${row(h)} (${Number(h.count) || 0}×)`).join(', ')}.</div>` : '';
-  const stored = Array.isArray(use.stored) && use.stored.length
-    ? `<div data-css="margin-top:4px">Beim Start auf die neuen Namen umgestellt: ${use.stored.map((h) => `${esc(h.old)} (${Number(h.count) || 0})`).join(', ')}.</div>` : '';
   return `<div class="section-title"><span>Alte Namen</span></div>
-    <div class="card card-pad small" id="st-legacy"><div>${paths}.</div><div data-css="margin-top:4px">${names}.</div>${scripts}${stored}${statusLegacyReadHtml(use.read)}
+    <div class="card card-pad small" id="st-legacy"><div>${paths}.</div><div data-css="margin-top:4px">${names}.</div>${scripts}${statusLegacyReadHtml(use.read)}
       <div class="muted" data-css="margin-top:4px">Gezählt seit dem letzten Start${since ? ` (${esc(since)})` : ''}.
-        Alte Namen laufen weiter, du musst nichts tun. Bleiben beide lange leer, entfernt der Entwickler sie in einer späteren Fassung.</div></div>`;
+        Alte Namen laufen weiter, du musst nichts tun.</div></div>`;
 }
 
 /** @typedef {{ text: string, available?: boolean|null, an?: boolean, url?: string, setup_url?: string,
@@ -272,7 +270,7 @@ async function statusUpdateCheckNow(ev) {
   await withBusy(button, async () => {
     const answer = await api('POST', 'update/check');
     if (!answer.checked) toast('GitHub lässt gerade keine Abfrage zu. Versuche es später noch einmal.');
-    await statusReload();
+    await Promise.all([statusReload(), updMarkRefresh()]);
   }, 'Prüft …', { staysBlocked: true });
 }
 
@@ -283,6 +281,7 @@ async function statusUpdateCheckNow(ev) {
  */
 async function statusUpdateSwitch(on) {
   state.settings = await api('PUT', 'settings', { ui: { features: { update_check: on } } });
+  await updMarkRefresh();
 }
 
 /** Update virus signatures (admin only) and show the result. @param {MouseEvent} ev @returns {Promise<void>} */
@@ -486,7 +485,8 @@ function statusLogFilterChipsHtml(counts) {
 function statusLogPageHtml(page, counts) {
   return `
     <div class="chips wrap" data-css="margin-bottom:8px">${statusLogFilterChipsHtml(counts)}</div>
-    <div class="row" data-css="gap:8px;margin-bottom:8px"><input type="search" id="lg-q" placeholder="Suchen (Text, Bereich, Benutzer)" value="${esc(
+    <div class="row" data-css="gap:8px;margin-bottom:8px"><input type="search" id="lg-q" aria-label="Protokoll durchsuchen" placeholder="Suchen (Text, Bereich, Benutzer)"
+        value="${esc(
       statusLogUi.q)}" data-css="flex:1 1 270px"><a class="btn sm" href="/api/log/download">${iconHtml('download')} Als Text</a></div>
     <div class="card" id="lg-list">${page.items.length ? page.items.map(statusLogRowHtml).join('') : statusLogEmptyHtml()}</div>
     ${page.items.length >= STATUS_LOG_PAGE_SIZE ? '<div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="lg-more">Ältere laden</button></div>' :
@@ -560,11 +560,22 @@ const STATUS_WHATS_NEW_MAX_ENTRIES = 3;
 const STATUS_WHATS_NEW_REOPEN_DELAY_MS = 50;
 
 /**
- * Bold, italic and code within a line (text is escaped beforehand).
+ * Bold, italic, code and links within a line (text is escaped beforehand). Only https links become links, any other target
+ * shows its text. Code and the link tags are set aside first, so that a star or underscore in them stays as written.
  * @param {string} text
  * @returns {string} HTML
  */
-const statusMdInline = (text) => esc(text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '<code>$1</code>');
+function statusMdInline(text) {
+  const kept = [];
+  /** Set a piece aside, a marker stands for it. @param {string} html @returns {string} */
+  const keep = (html) => `\u0001${kept.push(html) - 1}\u0001`;
+  return esc(text)
+    .replace(/`(.+?)`/g, (_, code) => keep(`<code>${code}</code>`))
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => (url.startsWith('https://')
+      ? keep(`<a href="${url}" target="_blank" rel="noopener">`) + label + keep('</a>') : label))
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>')
+    .replace(/\u0001(\d+)\u0001/g, (_, i) => kept[i]);
+}
 
 /**
  * Line outside a list: ###-heading or paragraph.
@@ -578,7 +589,7 @@ function statusMdBlockLineHtml(line) {
 }
 
 /**
- * Small Markdown: ### heading, - list, **bold**, *italic*, `code`
+ * Small Markdown: ### heading, - list, **bold**, *italic*, `code`, [link](https://…)
  * @param {string} md
  * @returns {string} HTML
  */

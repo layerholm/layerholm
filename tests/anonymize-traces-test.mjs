@@ -18,7 +18,7 @@ function db(fn) {
   const d = new DatabaseSync(path.join(s.data, 'layerholm.db'));
   try { return fn(d); } finally { d.close(); }
 }
-const TABLES = ['customers', 'projects', 'prints', 'planned_prints', 'trash', 'app_log', 'notify_queue', 'alert_state'];
+const TABLES = ['customers', 'projects', 'prints', 'planned_prints', 'trash', 'app_log', 'notify_queue', 'alert_state', 'project_work_steps', 'slip_steps'];
 /** Everything that could still carry the name. */
 const everything = () => db((d) => TABLES.map((t) => `${t}: ${JSON.stringify(d.prepare(`SELECT * FROM ${t}`).all())}`));
 /** Those that still carry it. @returns {string[]} */
@@ -46,6 +46,10 @@ try {
     d.prepare("INSERT INTO notify_queue (ts, type, msg) VALUES ('2026-01-01', 'due', ?)").run(JSON.stringify({ title: 'Liefertermin Erika Beispielfrau' }));
     d.prepare("INSERT OR REPLACE INTO alert_state (key, value) VALUES ('hook:1', ?)").run(JSON.stringify({ payload: { text: 'Erika Beispielfrau' } }));
   });
+  db((d) => {
+    const step = d.prepare('INSERT INTO project_work_steps (project_id, name, minutes) VALUES (?, ?, 5)');
+    for (const pid of [gone, kept]) for (const name of ['Gravur Beispielfrau', 'Rückruf 0170 555', 'Schleifen']) step.run(pid, name);
+  });
   // order 1: print, then project deleted, both lie in the trash
   const printId = db((d) => d.prepare('SELECT id FROM prints WHERE project_id = ?').get(gone).id);
   await must('DELETE', `prints/${printId}`);
@@ -55,6 +59,8 @@ try {
   const before = (await must('POST', 'backups', {}))[0].name;
   await must('POST', `sales/gdpr/${k.id}`, { confirm: 'ANONYMISIEREN' });
   ok(leaks().length === 0, `after anonymizing nothing carries the name (${leaks().join(' | ')})`);
+  const steps = db((d) => d.prepare('SELECT name FROM project_work_steps WHERE project_id = ? ORDER BY id').all(kept).map((r) => r.name));
+  ok(steps.length === 3 && steps[2] === 'Schleifen', `the work steps stay, only the name goes (${steps.join(', ')})`);
   ok(db((d) => d.prepare('SELECT COUNT(*) AS n FROM trash').get().n) === 0, 'the trash entries of the deleted project and print are gone');
   ok(/\[Kunde\]/.test(everything().find((t) => t.startsWith('app_log'))), 'the log line stays, without the address');
   // order 2: deleted after anonymizing: the trash gets the cleaned rows

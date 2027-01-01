@@ -9,15 +9,16 @@ import { discover, hostOf } from './shop-search.js';
 import { DEFAULTS as KI_DEFAULTS } from '../ai/ai.js';
 import { llmConfig, llmOn } from '../ai/llm.js';
 import { DEFAULT_SPOOL_G, errorText, plural } from '../util/util.js';
-import { strictNumber } from '../core/input-values.js';
+import { strictNumber, toCents } from '../core/input-values.js';
 import { MS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { mustExist, mustChange } from '../http/http-error.js';
 import { lentStillReported, lentStillSeen } from './lent-slot.js';
 import { leadForSort, leadNote } from './lead-times.js';
 import { cleanPackQty, packFigures, packOf } from './pack-price.js';
 import { purchaseIndex } from './purchase-index.js';
-import { legacyNamesOf } from '../library/library-legacy.js';
 import { isOn } from '../core/features.js';
+import { addColorNeeds } from './color-alarms.js';
+import { dropStopped, withoutStopped } from './order-stopped.js';
 import { cutText } from '../../shared/cut-text.js';
 
 /**
@@ -138,7 +139,7 @@ export function createPriceHistory(core) {
     db.prepare(`INSERT INTO shop_shipping (host, cost, free_from, source, updated_at) VALUES (?, ?, ?, 'user', ?)
       ON CONFLICT(host) DO UPDATE SET cost = excluded.cost, free_from = excluded.free_from, source = 'user', updated_at = excluded.updated_at`)
       // money: "1.234" = 1234 €, before, the thousands dot was read as a comma (F9b-04)
-      .run(h, strictNumber(body.cost, 'Versandkosten', { min: 0 }), strictNumber(body.free_from, 'Versandfrei ab', { min: 0 }), new Date().toISOString());
+      .run(h, toCents(strictNumber(body.cost, 'Versandkosten', { min: 0 })), toCents(strictNumber(body.free_from, 'Versandfrei ab', { min: 0 })), new Date().toISOString());
     return listShipping();
   }
 
@@ -165,7 +166,7 @@ const CENTS = 100;
  * Priced purchases of the variety, otherwise of another color; the color value also comes from purchases without a price.
  * @param {ReturnType<typeof purchaseIndex>} index
  * @param {string[]} args manufacturer, material, color
- * @returns {{ hist: any[], scope: string|null, color_hex: string|null }}
+ * @returns {{ hist: any[], scope: string|null, color_hex: string|null, more_colors: string|null }}
  */
 function pricedHistory(index, args) {
   const same = index.same(args);
@@ -174,7 +175,7 @@ function pricedHistory(index, args) {
   const similar = hist.length ? [] : index.similar(args);
   if (pricedOnly(similar).length) { hist = pricedOnly(similar); scope = `andere Farbe (${hist[0].color || '–'})`; }
   const color = (same.length ? same : similar).find((h) => h.color_hex);
-  return { hist, scope, color_hex: color ? color.color_hex : null };
+  return { hist, scope, color_hex: color ? color.color_hex : null, more_colors: color?.more_colors || null };
 }
 
 /**
@@ -238,7 +239,7 @@ export function createShoppingList(core) {
    * Previous purchases: spools of the same variety, accessories via the expenses.
    * @param {object} item entry of the shopping list
    * @param {ReturnType<typeof purchaseIndex>} index
-   * @returns {{hist: object[], scope: string|null, in_stock: number|null, color_hex: string|null}}
+   * @returns {{hist: object[], scope: string|null, in_stock: number|null, color_hex: string|null, more_colors?: string|null}}
    */
   function purchaseHistory(item, index) {
     if (item.kind === 'spool') return spoolPurchaseHistory(item, index);
@@ -344,7 +345,7 @@ export function createShoppingList(core) {
   function shoppingRow(item, rowContext) {
     const { index, bambuQty, extraLinks, shipRows, defaultShipping } = rowContext;
     const priceStats = index.histStat(item.id);
-    const { hist, scope, in_stock, color_hex } = purchaseHistory(item, index);
+    const { hist, scope, in_stock, color_hex, more_colors } = purchaseHistory(item, index);
     const last = hist[0] || null, minPrice = hist.length ? Math.min(...hist.map((h) => h.price)) : null;
     const tiers = safeJson(item.shop_tiers, null);
     const { tierPrice, nextTier } = bambuTier(item, tiers, bambuQty);
@@ -355,8 +356,8 @@ export function createShoppingList(core) {
     const shopEffective = best ? best.per_spool : null, effective = item.price ?? shopEffective;
     const targetHit = item.target_price !== null && effective !== null && effective <= item.target_price + PRICE_EPSILON;
     return {
-      ...item, in_stock, color_hex, tiers, tier_price: tierPrice, next_tier: nextTier, bambu_qty: isBambu(item) ? bambuQty : null,
-      shop_effective: shopEffective, effective_price: effective, ...purchaseFigures(item, best, links), ...signalFields(priceSignal(effective, last)),
+      ...item, in_stock, color_hex, more_colors, tiers, tier_price: tierPrice, next_tier: nextTier, bambu_qty: isBambu(item) ? bambuQty : null,
+      shop_effective: shopEffective, effective_price: effective, ...purchaseFigures(item, best, links), signal: priceSignal(effective, last),
       target_hit: targetHit,
       links, ...backFields(links), best_url: best ? best.url : (links[0] ? links[0].url : null), best_available: best ? best.available : item.shop_available,
       best_host: best ? best.host : null, best_ship: best ? best.ship : null, best_ship_known: best ? best.ship_known : null,
@@ -381,14 +382,6 @@ export function createShoppingList(core) {
 
   Object.assign(core, /** @satisfies {CoreShoppingList} */ ({ PRICE_EPSILON, DEFAULT_SHIPPING_EUR, listShopping }));
 }
-
-/**
- * The price traffic light of a row, also under its old name (table legacy, kind answer-field): a tab left open over the update
- * still reads that one until it is reloaded. Goes away in the version after next, like the old MCP answer fields.
- * @param {string|null} signal green, yellow, red or null
- * @returns {Record<string, string|null>}
- */
-const signalFields = (signal) => Object.fromEntries(['signal', ...legacyNamesOf('answer-field', 'signal')].map((name) => [name, signal]));
 
 /** Columns a price check fills per own link of an entry (link number in the price history → columns). */
 const CHECKED_COLUMNS = {
@@ -422,6 +415,9 @@ export function addToShoppingEntry(db, rec, existing) {
   db.prepare(`UPDATE shopping SET qty = qty + ?, url = ?, url2 = ?, price = COALESCE(?, price), notes = COALESCE(?, notes),
     pack_qty = COALESCE(?, pack_qty), pack_qty2 = COALESCE(?, pack_qty2) WHERE id = ?`)
     .run(rec.qty, links.url, links.url2, rec.price ?? null, rec.notes ?? null, pack, pack2, existing.id);
+  if (rec.price === null || rec.price === undefined) return;
+  db.prepare('UPDATE shopping SET vat_mode = ?, vat_pct = ?, price_net = ? WHERE id = ?')
+    .run(rec.vat_mode ?? null, rec.vat_pct ?? null, rec.price_net ?? null, existing.id);
 }
 
 /**
@@ -790,7 +786,8 @@ export function createShopSearch(core) {
 /**
  * What createOrderSuggestion registers in the core (areas see core in lib/core/core.js).
  * @typedef {object} CoreOrderSuggestion
- * @property {() => { lead_days: number; items: object[]; }} orderSuggest Order suggestion: what is missing, where bought last/cheapest.
+ * @property {() => { lead_days: number; items: object[]; stopped: object[]; used_up: object[]; }} orderSuggest Order suggestion: what is missing, where bought
+ *   last/cheapest; stopped = varieties nobody wants to buy again (order-stopped.js).
  */
 /**
  * First spool per variety in the given order (same spelling rule as varietyWhere in SQL: namekey of each field, no trimming).
@@ -816,6 +813,27 @@ function firstByVariety(spools) {
 function leadLookup(db, { suppliersFor, shopText, fallback }) {
   const sortOf = firstByVariety(db.prepare('SELECT manufacturer, material, color, lead_days FROM sorts ORDER BY id').all());
   return (label) => leadForSort(suppliersFor, label, { shopText, fallback, sort: sortOf(label.manufacturer, label.material, label.color) });
+}
+
+/** Days a used-up variety without a minimum stock is offered for buying again. */
+const USED_UP_DAYS = 90;
+/**
+ * Varieties whose last spool was used up lately and that have no minimum stock: they raise no suggestion, yet the way back to buying them is shown.
+ * A minimum of 0 (special variety) keeps them away, as do stock, goods on the way and the shopping list (`covered`).
+ * @param {import('../core/types.js').Db} db
+ * @param {{ has: (key: string) => boolean }[]} covered
+ * @returns {(Record<string, any> & { key: string })[]} newest first
+ */
+function usedUpVarieties(db, covered) {
+  const decided = new Set(db.prepare('SELECT manufacturer, material, color FROM sorts WHERE min_stock IS NOT NULL').all().map(varietyGroupKey));
+  const rows = db.prepare(`SELECT manufacturer, material, color, color_hex, more_colors FROM spools WHERE status = 'empty' AND COALESCE(is_sample, 0) = 0
+    AND emptied_at >= date('now', local_offset(), '-${USED_UP_DAYS} days') ORDER BY emptied_at DESC, id DESC`).all();
+  const found = new Map();
+  for (const s of rows) {
+    const key = varietyGroupKey(s);
+    if (!found.has(key) && !decided.has(key) && !covered.some((set) => set.has(key))) found.set(key, { key, ...s, color: s.color || '' });
+  }
+  return [...found.values()];
 }
 
 /**
@@ -875,7 +893,7 @@ export function createOrderSuggestion(core) {
    */
   function incomingBySort() {
     const incoming = new Map();
-    let rows = [];
+    let rows = /** @type {Record<string, any>[]} */ ([]);
     try { rows = db.prepare('SELECT draft FROM incoming').all(); } catch { /* table missing (incoming never used) */ }
     for (const row of rows) {
       let draft;
@@ -968,9 +986,8 @@ export function createOrderSuggestion(core) {
     }
   }
   /**
-   * Order suggestion: what is missing, where bought last/cheapest.
-   * Need = minimum stock not reached or range tight; what is already in inbound or on the shopping list is subtracted.
-   * @returns {{ lead_days: number, items: object[] }}
+   * Order suggestion: what is missing, where bought last/cheapest. Need = minimum stock not reached or range tight, minus inbound and shopping list.
+   * @returns {{ lead_days: number, items: object[], stopped: object[], used_up: object[] }}
    */
   function orderSuggest() {
     const leadDays = Math.max(ORDER_LEAD_MIN_DAYS, Number(getSettings().order_lead_days) || ORDER_LEAD_DEFAULT_DAYS);
@@ -989,12 +1006,13 @@ export function createOrderSuggestion(core) {
     addMinStockNeeds(add, stock, incoming, onList);
     const index = purchaseIndex(db);
     const lead = leadLookup(db, { suppliersFor: (row) => suppliersFor(row, index), shopText: getSettings().shop_lead_days, fallback: leadDays });
-    addRangeNeeds(add, { bySort, stock, incoming, onList, lead });
+    addRangeNeeds(add, { bySort, stock, incoming, onList, lead }); addColorNeeds({ db, settings: getSettings(), active, rows: dropStopped(db, rows), effRemaining, add });
     const items = [...rows.values()].map((row) => {
       const suppliers = suppliersFor(row, index);
-      return { ...row, suppliers, best: suppliers[0] || null, color_hex: bySort.get(row.key)?.color_hex || null };
+      return { ...row, suppliers, best: suppliers[0] || null, color_hex: bySort.get(row.key)?.color_hex || row.color_hex || null, more_colors: bySort.get(row.key)?.more_colors };
     });
-    return { lead_days: leadDays, items: items.sort((a, b) => (a.best ? a.best.shop : '~').localeCompare(b.best ? b.best.shop : '~')) };
+    return { lead_days: leadDays, ...withoutStopped(db, items.sort((a, b) => (a.best ? a.best.shop : '~').localeCompare(b.best ? b.best.shop : '~'))),
+      used_up: withoutStopped(db, usedUpVarieties(db, [rows, stock.have, incoming, onList])).items };
   }
   Object.assign(core, /** @satisfies {CoreOrderSuggestion} */ ({ orderSuggest }));
 }

@@ -39,7 +39,8 @@ const PAGES = [['guests', 'Gast-Zugang'], ['board', '+ Projekt'], ['calendar', '
 async function pictures(page, edge) {
   await eachScreen(edge, async ({ tag, width }) => {
     for (const [route, word] of PAGES) {
-      await page.open(`#${route}`, `document.querySelector('#view').innerText.includes(${JSON.stringify(word)}) && !document.querySelector('#view .spinner')`);
+      // textContent: the word may stand in a folded part
+      await page.open(`#${route}`, `document.querySelector('#view').textContent.includes(${JSON.stringify(word)}) && !document.querySelector('#view .spinner')`);
       await page.settled();
       await edgeClean(edge, ok, `${tag}: ${route}`, width);
       await page.shot(`lay-words-${route.replace(/\W+/g, '-')}-${tag.replaceAll(' ', '-')}`);

@@ -10,9 +10,12 @@ import { createReceiptBlocks } from '../../layerholm/lib/billing/invoice-blocks.
 import { createReceiptCreation } from '../../layerholm/lib/billing/invoice-issue.js';
 import { createPayments } from '../../layerholm/lib/billing/invoice-payments.js';
 import { createInvoiceBook } from '../../layerholm/lib/billing/invoice-book.js';
-import { paymentTaxes } from '../../layerholm/lib/billing/payment-tax.js';
+import { invoiceTaxes } from '../../layerholm/lib/billing/payment-tax.js';
 import { round2 } from '../../layerholm/lib/util/util.js';
 import { HttpError } from './http-fakes.mjs';
+
+/** Only the VAT per payment and refund. */
+const paymentTaxes = (...args) => invoiceTaxes(...args).taxes;
 
 const TABLES = `CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, no TEXT NOT NULL UNIQUE, type TEXT NOT NULL, project_id INTEGER, customer_id INTEGER,
   date TEXT NOT NULL, total REAL NOT NULL DEFAULT 0, ref_id INTEGER, cancelled_by INTEGER, keep_fees INTEGER, data TEXT, due_date TEXT, is_test INTEGER,
@@ -29,8 +32,8 @@ const SETTINGS = { biz_name: 'W', biz_street: 'Weg 1', biz_zip: '12345', biz_cit
  * @param {DatabaseSync} db
  * @returns {{ today: () => string, nextDay: () => void, goTo: (date: string) => void, stamp: (fn: () => any) => any }}
  */
-function clock(db) {
-  let date = '2026-03-01', seconds = 0;
+function clock(db, start) {
+  let date = start, seconds = 0;
   /** Today of the test. @returns {string} */
   const today = () => date;
   /** Highest ID of a table. @param {string} table @returns {number} */
@@ -50,17 +53,22 @@ function clock(db) {
   return { today, stamp, nextDay, goTo };
 }
 
-/** Invoice core in memory. @param {Record<string, any>} [settings] changed settings @returns {Record<string, any>} */
-function world(settings = {}) {
+/**
+ * Invoice core in memory.
+ * @param {Record<string, any>} [settings] changed settings
+ * @param {string} [start] first day
+ * @returns {Record<string, any>}
+ */
+function world(settings = {}, start = '2026-03-01') {
   const db = new DatabaseSync(':memory:');
   setupSchema(db);
   db.exec(TABLES);
-  const { today, stamp, nextDay, goTo } = clock(db);
+  const { today, stamp, nextDay, goTo } = clock(db, start);
   /** Fixed settings. @returns {Record<string, any>} */
   const getSettings = () => ({ ...SETTINGS, ...settings });
   /** All or nothing. @param {() => any} fn @returns {any} */
   const transaction = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
-  const blocks = { ...createReceiptBlocks({ db, HttpError, getSettings, today }), HttpError, getSettings, functionAn: () => false };
+  const blocks = { ...createReceiptBlocks({ db, HttpError, getSettings, today }), HttpError, getSettings, featOn: () => false };
   const issuing = createReceiptCreation({ db, HttpError, today, transaction, blocks });
   const money = createPayments({ db, HttpError, today, transaction, getInv: blocks.getInv });
   const book = createInvoiceBook({ db, status: money.status, loadMaps: money.loadMaps });
@@ -495,4 +503,112 @@ test('sequence 3720: a payment dated back before a reversal takes its full VAT o
   w.pay(inv.id, 345.34, '2026-03-01');
   assert.deepEqual(taxColumn(w), [26.59, 43.77, -26.59, 11.37]);
   assert.equal(corrections(w)[0][1], `Korrektur: Überzahlung zählt jetzt zur Rechnung, Rechnung ${inv.no}, K`);
+});
+
+// 333.73 € with 7 % (21.83). 117.16 (7.66) and 0.82 (0.05), credit note 215.75 (14.11): the money covers exactly the 117.98 € with 7.72 €.
+test('a credit note that leaves exactly the money received: the VAT is that of the rest, the cent is evened out', () => {
+  for (const [start, year, tax] of [['2027-03-01', 2027, 7.72], ['2026-03-01', 2026, 7.71]]) { // years already past stay as they were
+    const w = world({ quote_vat_pct: 7 }, String(start)), inv = w.invoice(333.73);
+    w.pay(inv.id, 117.16);
+    w.pay(inv.id, 0.82);
+    w.credit(inv.id, 215.75);
+    const rows = w.book.yearRows(year);
+    assert.equal(round2(rows.reduce((sum, r) => sum + r[5], 0)), tax, String(start));
+  }
+});
+
+// A booking of the old year keeps its cent also when a later one of the new year evens out nothing
+test('an old year is never touched by the evening out in a new one', () => {
+  const w = world({ quote_vat_pct: 7 }, '2026-12-30'), inv = w.invoice(333.73);
+  w.pay(inv.id, 117.16);
+  w.pay(inv.id, 0.82);
+  const before = JSON.stringify(w.book.yearRows(2026));
+  w.goTo('2027-01-02');
+  w.credit(inv.id, 215.75);
+  assert.equal(JSON.stringify(w.book.yearRows(2026)), before);
+  assert.deepEqual(w.book.yearRows(2027).map((r) => r[5]), [0.01]);
+});
+
+/** VAT included in a gross amount, to the cent. @param {number} gross @param {number} rate @returns {number} */
+const vatIn = (gross, rate) => round2(gross - gross / (1 + rate / 100));
+
+/** @typedef {{ d: { total: number, tax: number }, rate: number, payments: any[], corrections: any[], n: number }} Plain an invoice as plain data */
+
+/** What is still asked for after the credit notes. @param {Plain} w @returns {{ total: number, tax: number }} */
+function plainOwed({ d, corrections }) {
+  const total = round2(d.total - corrections.reduce((sum, c) => sum + c.total, 0));
+  return { total, tax: total <= 0 ? 0 : round2(d.tax - corrections.reduce((sum, c) => sum + c.tax, 0)) };
+}
+
+/** Money received less money paid back. @param {Plain} w @returns {number} */
+const plainMoney = (w) => round2(w.payments.reduce((sum, p) => sum + (p.invoice_id === 0 ? p.amount : -p.amount), 0));
+
+/** Day and creation time of the next entry, one second each. @param {Plain} w @returns {{ date: string, created_at: string }} */
+const plainTime = ({ n }) => ({ date: '2027-03-01', created_at: `2027-03-01 10:${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` });
+
+/** Book money on a document. @param {Plain} w @param {number} doc @param {number} amount @param {number} [of] reversed entry */
+function plainPay(w, doc, amount, of) {
+  if (amount) w.payments.push({ id: w.n, invoice_id: doc, amount, reversed_of: of, ...plainTime(w) });
+  w.n++;
+}
+
+/** Credit note, never more than is owed. @param {Plain} w @param {number} amount */
+function plainCredit(w, amount) {
+  if (amount > 0 && amount <= plainOwed(w).total) w.corrections.push({ id: w.n, total: amount, tax: vatIn(amount, w.rate), ...plainTime(w) });
+  w.n++;
+}
+
+/** Reverse one of the open payments, only while the money is there. @param {Plain} w @param {() => number} rnd */
+function plainReverse(w, rnd) {
+  const open = w.payments.filter((p) => p.invoice_id === 0 && p.amount > 0 && !w.payments.some((q) => q.reversed_of === p.id));
+  const paid = open[Math.floor(rnd() * open.length)];
+  if (paid && plainMoney(w) >= paid.amount) plainPay(w, 0, -paid.amount, paid.id);
+}
+
+/** One random entry: payment, credit note (also one that leaves exactly the money received), refund or reversal. @param {Plain} w @param {() => number} rnd */
+function plainStep(w, rnd) {
+  /** All of it or a part. @param {number} amount @returns {number} */
+  const part = (amount) => (rnd() < 0.5 ? amount : round2(amount * rnd()));
+  const actions = [
+    () => plainPay(w, 0, part(Math.max(0, round2(plainOwed(w).total - plainMoney(w))))),
+    () => plainCredit(w, round2(plainOwed(w).total * rnd())),
+    () => plainCredit(w, round2(plainOwed(w).total - plainMoney(w))),
+    () => { if (w.corrections.length) plainPay(w, w.corrections[0].id, part(Math.max(0, round2(plainMoney(w) - plainOwed(w).total)))); },
+    () => plainReverse(w, rnd),
+  ];
+  actions[Math.floor(rnd() * actions.length)]();
+}
+
+/** VAT the annual list shows for this invoice: a refund is subtracted. @param {Plain} w @returns {number} */
+function plainListed(w) {
+  const { taxes, shifts } = invoiceTaxes(w.d, 0, w.payments, w.corrections);
+  const paid = w.payments.map((p) => (p.invoice_id === 0 ? 1 : -1) * Number(taxes.get(p.id)));
+  return round2([...paid, ...shifts.map((s) => s.tax)].reduce((sum, t) => sum + t, 0));
+}
+
+/** A new random invoice. @param {() => number} rnd @returns {Plain} */
+function plainInvoice(rnd) {
+  const rate = rnd() < 0.5 ? 7 : 19, total = round2(20 + rnd() * 900);
+  return { d: { total, tax: vatIn(total, rate) }, rate, payments: [], corrections: [], n: 1 };
+}
+
+/** The exact rule on the state after a step; true when the money covers exactly what is left. @param {Plain} w @param {string} where */
+function plainRule(w, where) {
+  const tax = plainListed(w), owed = plainOwed(w), money = plainMoney(w), story = `${where}: money ${money} owed ${owed.total}/${owed.tax} tax ${tax}`;
+  if (money === 0) assert.equal(tax, 0, story);
+  if (money === 0 || money !== owed.total) return false;
+  assert.equal(tax, owed.tax, story);
+  return true;
+}
+
+test('random sequences from 2027 on: money that covers exactly what is left carries exactly its tax, no money none', () => {
+  let exact = 0;
+  for (let seed = 1; seed <= 20000; seed++) {
+    const rnd = random(seed), w = plainInvoice(rnd);
+    for (let i = 0; i < 8; i++) {
+      plainStep(w, rnd);
+      exact += Number(plainRule(w, `seed ${seed}, step ${i}`));
+    }
+  }
+  assert.ok(exact > 10000, `enough cases with exact cover: ${exact}`);
 });

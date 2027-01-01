@@ -149,6 +149,17 @@ function countField(v) {
 }
 
 /**
+ * Real calendar date YYYY-MM-DD? 2026-02-30 and 2026-13-01 do not exist (the latter would make toISOString throw).
+ * @param {unknown} v
+ * @returns {v is string}
+ */
+export function isDay(v) {
+  if (typeof v !== 'string' || !DATE_FORM.test(v)) return false;
+  const day = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, DATE_LENGTH) === v;
+}
+
+/**
  * Read a wish date: real date YYYY-MM-DD, not before yesterday (time zone) and at most three years ahead.
  * @param {unknown} v
  * @param {number} now seconds
@@ -158,9 +169,7 @@ function countField(v) {
 export function dateField(v, now) {
   if (v === undefined || v === null || v === '') return null;
   const wrong = new RequestError(400, 'Wunschtermin: Gib ein gültiges Datum an.');
-  if (typeof v !== 'string' || !DATE_FORM.test(v)) throw wrong;
-  const tag = new Date(`${v}T00:00:00Z`);
-  if (Number.isNaN(tag.getTime()) || tag.toISOString().slice(0, DATE_LENGTH) !== v) throw wrong;
+  if (!isDay(v)) throw wrong;
   if (v < tagFrom(now - DAY_SEC) || v > tagFrom(now + WISH_UNTIL_DAYS_MAX * DAY_SEC)) throw wrong;
   return v;
 }

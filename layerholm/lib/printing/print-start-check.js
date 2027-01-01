@@ -115,7 +115,7 @@ function createSpareSpools(deps) {
       const short = shortSpool(f, spoolOf);
       if (!short) continue;
       const { spool, remaining } = short;
-      out.push({ spool_id: spool.id, label: spoolLabel(spool), color_hex: spool.color_hex || null, need_g: Math.round(f.used_g),
+      out.push({ spool_id: spool.id, label: spoolLabel(spool), color_hex: spool.color_hex || null, more_colors: spool.more_colors || null, need_g: Math.round(f.used_g),
         rem_g: Math.max(0, Math.round(remaining)), spare: spareFor(spool, f.used_g, [], printerId, reads) });
     }
     return out;

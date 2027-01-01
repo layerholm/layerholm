@@ -2,7 +2,7 @@
 // order. Extra shipping of one delivery, back to "incoming" and again, shipping as its own expense, a second device, drafts of before.
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { ok, startServer, client } from './helpers.mjs';
+import { ok, startServer, client, setFeatures } from './helpers.mjs';
 import { incomingCalls } from './incoming-calls.mjs';
 
 const S = await startServer();
@@ -78,6 +78,28 @@ async function backAgain() {
   }
 }
 
+/** Two of four spools go back with 2 € shipping each inside: booked again they take none of the 4 € the order still has. */
+async function noSecondShare() {
+  await setFeatures(call, { yearly_list: true });
+  for (const [shop, stepwise] of [['Anteil Alles', false], ['Anteil Teile', true]]) {
+    const material = shop.toUpperCase();
+    const x = await order(shop, [spool(material, { qty: 4 })], { shipping: '8', order_no: shop, distribute_shipping: true });
+    const first = (await book(x, { items: [{ ...x.draft.items[0], qty: 2 }] })).body;
+    await call('POST', `purchases/${first.purchase_id}/inflow`, {});
+    const merged = await entry(shop);
+    if (stepwise) {
+      await book(merged, { items: merged.draft.items.filter((i) => i.price === '22') });
+      ok((await prices(material)).join() === '22,22' && (await entry(shop)).draft.shipping === '4,00', `${shop}: returned ones alone stay at 22`);
+      await book(await entry(shop));
+    } else await book(merged);
+    const total = (await receipts(shop)).reduce((n, p) => n + Math.round(p.total * 100), 0);
+    const annual = (await call.plain('GET', 'sales/year.csv')).text.split(/\r?\n/).filter((l) => l.includes(material))
+      .reduce((n, l) => n + Math.abs(Math.round(Number(/;"?(-?\d+,\d\d)/.exec(l)?.[1].replace(',', '.')) * 100)), 0);
+    ok((await prices(material)).join() === '22,22,22,22' && await cents(material) === 8800 && total === 8800 && annual === 8800,
+      `${shop}: 22 € per spool; stock, receipts and annual list 88 €: ${await prices(material)} ${total} ${annual}`);
+  }
+}
+
 /** Shipping not distributed: each receipt holds its share as expense, the prices stay. */
 async function ownExpense() {
   const x = await order('Ausgabe', mixed('AUSGABE'), { distribute_shipping: false });
@@ -116,7 +138,7 @@ async function oldDrafts() {
 
 try {
   await call('POST', 'auth/setup', { name: 'chef', password: 'chef-shipping-1234' });
-  for (const part of [share, unpriced, extra, backAgain, ownExpense, secondDevice, oldDrafts]) await part();
+  for (const part of [share, unpriced, extra, backAgain, noSecondShare, ownExpense, secondDevice, oldDrafts]) await part();
 } catch (err) {
   ok(false, `Fehler: ${err.stack}`);
 } finally {

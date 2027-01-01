@@ -84,7 +84,7 @@ try {
   const s4 = await must('GET', 'invoices/ledger?q=no-such');
   ok(!s4.list.length && s4.sums.invoiced === 345, `no match; sums remain those of the year (${s4.sums.invoiced})`);
   const all = await must('GET', 'invoices/ledger?status=open');
-  ok(all.counts.alle === 2 && all.counts.open === 2 && all.list.length === 2, `Counts per state for the filter buttons (${JSON.stringify(all.counts)})`);
+  ok(all.counts.all === 2 && all.counts.open === 2 && all.list.length === 2, `Counts per state for the filter buttons (${JSON.stringify(all.counts)})`);
   const csv = await (await fetch(`${server.B}invoices/ledger.csv?q=${encodeURIComponent(inv1.no)}`, { headers: { cookie: '' } })).status;
   ok(csv === 401 || csv === 403, `CSV blocked without login (${csv})`);
 

@@ -28,13 +28,13 @@ const HUEFORGE_MAX_BYTES = 10 * MB;
  * @returns {void}
  */
 export function createFilamentDataRoutes(core) {
-  const { HttpError, db, today, reply, profiles, filamentDb, functionAn } = core;
+  const { HttpError, db, today, reply, profiles, filamentDb, featOn } = core;
 
   // Manufacturer color tables: ?m=manufacturer&mat=material[&color=color] -> { hex, td, colors }
   /** Route: manufacturer color tables. @param {ApiRoute} route @returns {boolean} */
   function colorTableRoute({ res, url, method }) {
     if (method !== 'GET') return false;
-    if (!functionAn('color_charts')) return reply(res, 200, { hex: null, colors: [] });
+    if (!featOn('color_charts')) return reply(res, 200, { hex: null, colors: [] });
     /** Search parameter of the address, shortened to the maximum length. @param {string} key @returns {string} */
     const param = (key) => String(url.searchParams.get(key) || '').slice(0, MAX_QUERY_CHARS);
     const maker = param('m'), material = param('mat'), color = param('color');
@@ -46,7 +46,7 @@ export function createFilamentDataRoutes(core) {
   // HueForge: GET hueforge/export(.json)[?all=1] -> library; GET hueforge/info -> counts; POST hueforge/import (JSON) -> take over TD values
   /** Routes for HueForge (TD values, export). @param {ApiRoute} route @returns {Promise<boolean>} */
   async function hueforgeRoutes({ req, res, url, method, action }) {
-    if (!functionAn('hueforge')) throw new HttpError(404, 'HueForge ist unter Einstellungen › Funktionen abgeschaltet');
+    if (!featOn('hueforge')) throw new HttpError(404, 'HueForge ist unter Einstellungen › Funktionen abgeschaltet');
     const all = url.searchParams.get('all') === '1';
     if (method === 'GET' && action === 'info') {
       const hfExport = hueforgeExport(db, { all });

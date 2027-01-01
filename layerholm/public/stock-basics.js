@@ -53,6 +53,10 @@ function undoResultText({ restored, kept }) {
     unit && terms('Die Mehrfarb-Einheit mit diesem Fach gibt es nicht mehr, ') + `${unit} liegt im Lager.`, gone && `Gelöscht: ${gone}.`].filter(Boolean).join(' ');
 }
 
+/** The reusable spool a refill goes on, as the server picks it (reelFor). @param {Partial<Spool>} s @returns {AppEmptySpool|undefined} */
+const stockReelFor = (s) => (state.reels || []).filter((e) => e.reusable && e.size_g === (Number(s.weight_g) || DEFAULT_SPOOL_G)
+  && fdbLooseKey(e.manufacturer) === fdbLooseKey(s.manufacturer)).sort((a, b) => b.count - a.count || a.id - b.id)[0];
+
 /**
  * Weight of the empty spool: the spool's own value, otherwise the manufacturer's value (per spool size 1 kg, 3 kg, 5 kg …).
  * @param {Partial<Spool>} s Spool (in the edit dialog also just the manufacturer)
@@ -61,9 +65,11 @@ function undoResultText({ restored, kept }) {
 function tareOf(s) {
   if (s.tare_g !== null && s.tare_g !== undefined && s.tare_g !== '') return { g: Number(s.tare_g), src: 'Rolle' };
   if (isSampleSize(s.weight_g)) return { g: 0, src: 'Probe ohne Spule' };
+  const reel = s.refill && s.reel_id == null ? stockReelFor(s) : null;
+  if (reel?.tare_g) return { g: reel.tare_g, src: `Mehrweg-Spule „${reel.name}“` };
   const spoolGrams = Number(s.weight_g) || DEFAULT_SPOOL_G;
-  const maker = String(s.manufacturer || '').toLowerCase();
-  const hit = (state.tare || []).find((x) => x.grams !== null && x.manufacturer.toLowerCase() === maker && (x.weight_g || DEFAULT_SPOOL_G) === spoolGrams);
+  const maker = fdbLooseKey(s.manufacturer);
+  const hit = (state.tare || []).find((x) => x.grams !== null && fdbLooseKey(x.manufacturer) === maker && (x.weight_g || DEFAULT_SPOOL_G) === spoolGrams);
   if (!hit) return null;
   const size = spoolGrams !== DEFAULT_SPOOL_G ? ` ${fmtNum(spoolGrams / 1000, 1)} kg` : '';
   return { g: hit.grams, src: hit.src === 'db' ? `${hit.manufacturer}${size}, Filament-Datenbank` : `${hit.manufacturer}${size}` };
@@ -77,20 +83,35 @@ const printersShown = (list, keep) => {
   return shown.length ? shown : list || [];
 };
 
-/** The printer to name before a unit: only while another printer has a unit of the same name ('' otherwise). @type {(u: any, units?: any[], printers?: any[]) => string} */
+/**
+ * A second unit of a letter got its printer in brackets from the app ("AMS A (P1S)"). Next to the other printers it reads "P1S · AMS A" like every unit.
+ * @type {(text: string, printer: string) => string} the text without "(printer)"; a number behind the printer stays
+ */
+const stockUnitBare = (text, printer) => {
+  const open = ` (${printer}`, at = text.indexOf(open), tail = /^( \d+)?\)/.exec(text.slice(at + open.length));
+  return printer && at >= 0 && tail ? text.slice(0, at) + (tail[1] || '') + text.slice(at + open.length + tail[0].length) : text;
+};
+
+/**
+ * The printer to name before a unit: as soon as another printer has a unit too; '' otherwise or if the unit carries its name already.
+ * @type {(u: any, units?: any[], printers?: any[]) => string}
+ */
 const stockUnitPrinter = (u, units = state.amsUnits, printers = state.printers) => {
   const list = printersShown(printers), main = (list.find((p) => p.main) || list[0])?.id ?? null;
   /** The printer a unit sits on. @type {(x: any) => any} */
   const of = (x) => x.printer_id ?? main;
-  return (units || []).some((x) => x.name === u.name && of(x) !== of(u)) ? list.find((p) => p.id === of(u))?.name || '' : '';
+  if (!(units || []).some((x) => of(x) !== of(u))) return '';
+  const name = list.find((p) => p.id === of(u))?.name || '';
+  return stockUnitBare(String(u.name), name) === String(u.name) && String(u.name).toLowerCase().includes(name.toLowerCase()) ? '' : name;
 };
 /** Name of a unit for display. @type {(u: any, units?: any[], printers?: any[]) => string} */
-const stockUnitTitle = (u, units, printers) => [stockUnitPrinter(u, units, printers), u.name].filter(Boolean).join(' · ');
+const stockUnitTitle = (u, units, printers) => { const p = stockUnitPrinter(u, units, printers); return [p, stockUnitBare(String(u.name), p)].filter(Boolean).join(' · '); };
 /** Where a spool lies, for display: the stored text; in a unit with the printer in front where needed. @type {(s: any, units?: any[], printers?: any[]) => string} */
 const stockPlaceName = (s, units = state.amsUnits, printers = state.printers) => {
   const u = s.ams_unit_id ? (units || []).find((x) => x.id === s.ams_unit_id) : null;
   if (!u) return s.location || '';
-  return [stockUnitPrinter(u, units, printers), s.location || (u.slots > 1 ? `${u.name} · Fach ${s.ams_slot}` : u.name)].filter(Boolean).join(' · ');
+  const p = stockUnitPrinter(u, units, printers), place = s.location || (u.slots > 1 ? `${u.name} · Fach ${s.ams_slot}` : u.name);
+  return [p, stockUnitBare(place, p)].filter(Boolean).join(' · ');
 };
 
 /**
@@ -100,8 +121,9 @@ const stockPlaceName = (s, units = state.amsUnits, printers = state.printers) =>
 async function loadSuggest() {
   /** @type {StorageLocation[]} */
   let allLocations = [];
-  [state.suggest, allLocations, state.sorts, state.settings, state.amsUnits, state.tare, state.ownKinds] = await Promise.all([api('GET', 'suggest'),
-    api('GET', 'locations'), api('GET', 'sorts'), api('GET', 'settings'), api('GET', 'ams_units'), api('GET', 'spool_tare'), api('GET', 'own_kinds')]);
+  [state.suggest, allLocations, state.sorts, state.settings, state.amsUnits, state.tare, state.ownKinds, state.reels] = await Promise.all([api('GET', 'suggest'),
+    api('GET', 'locations'), api('GET', 'sorts'), api('GET', 'settings'), api('GET', 'ams_units'), api('GET', 'spool_tare'), api('GET', 'own_kinds'),
+    api('GET', 'emptyspools').then((r) => r.items, () => [])]);
   locationsSet(allLocations);
   displayAdoptDefaultStyle(state.settings);
   state.printers = await api('GET', 'printer/list').catch(() => state.printers || []); // a failed call keeps the list of before
@@ -119,19 +141,22 @@ const FIELDS = {
     { k: 'manufacturer', l: 'Hersteller', list: 'manufacturer', req: true },
     { k: 'material', l: 'Material', list: 'material', req: true },
     { k: 'color', l: 'Farbe', list: 'color' },
-    { k: 'color_hex', l: 'Farbcode', type: 'colorhex' },
+    { k: 'color_hex', l: 'Farbcode', type: 'colorhex', more: true },
     { k: 'weight_g', l: 'Rollengewicht (g)', type: 'number', weights: true },
     // Storage location near the top: lay users did not get all the way down (audit run 5, Lb-7)
     { k: 'location', l: 'Lagerort', type: 'location' },
+    // only while the place has compartments (bins.js)
+    { k: 'bin', l: 'Fach', type: 'bin' },
     // only while there is an own kind (own-kinds.js)
     { k: 'custom_kind', l: 'Eigene Art', type: 'ownkind' },
     { k: 'is_sample', l: 'Probe (zählt nicht zum Bestand)', type: 'checkbox', full: true },
     // Refill: filament without its own spool – occupies a reusable spool from stock › empty spools when opened
     { k: 'refill', l: 'Refill (ohne eigene Spule, kommt auf eine Mehrweg-Spule)', type: 'checkbox', full: true },
-    { k: 'remaining_g', l: 'Restgewicht (g)', type: 'number', hint: 'nur Filament, ohne Spule' },
-    { k: 'tare_g', l: 'Leerspule (g)', type: 'number', hint: 'leer = Wert des Herstellers' },
-    { k: 'price', l: 'Preis (€)', type: 'money', hint: 'bezahlt' },
-    { k: 'list_price', l: 'Listenpreis (€)', type: 'money', hint: 'ohne Rabatt' },
+    { k: 'remaining_g', l: 'Restgewicht (g)', type: 'number', hint: 'Nur das Filament, ohne Spule.' },
+    { k: 'tare_g', l: 'Leerspule (g)', type: 'number', hint: 'Leer: Es gilt der Wert des Herstellers.' },
+    { k: 'price', l: 'Preis (€)', type: 'money', hint: 'Was du bezahlt hast.' },
+    { k: 'vat_mode', l: 'MwSt.', type: 'vat', feat: 'purchase_vat' },
+    { k: 'list_price', l: 'Listenpreis (€)', type: 'money', hint: 'Der Preis ohne Rabatt.' },
     { k: 'purchase_date', l: 'Kaufdatum', type: 'date' },
     { k: 'shop', l: 'Shop', list: 'shop' },
     { k: 'status', l: 'Status', type: 'select', options: SPOOL_STATUS },
@@ -148,6 +173,7 @@ const FIELDS = {
     { k: 'nozzle_type', l: 'Düsenmaterial', list: 'nozzle_type' },
     { k: 'flow', l: 'Flow', list: 'flow', hint: 'High Flow lässt mehr Material durch' },
     { k: 'price', l: 'Preis (€)', type: 'money' },
+    { k: 'vat_mode', l: 'MwSt.', type: 'vat', feat: 'purchase_vat' },
     { k: 'purchase_date', l: 'Kaufdatum', type: 'date' },
     { k: 'shop', l: 'Shop', list: 'shop' },
     { k: 'location', l: 'Lagerort', type: 'location', accessories: true },
@@ -165,7 +191,8 @@ const FIELDS = {
     { k: 'description', l: 'Was?', req: true, full: true },
     { k: 'category', l: 'Kategorie', list: 'category', req: true, full: true },
     { k: 'printer_id', l: 'Gehört zu Drucker', type: 'printer', hint: 'für Kosten je Drucker' },
-    { k: 'price', l: 'Betrag (€)', type: 'money', req: true, hint: 'Gutschrift oder Erstattung: mit Minus' },
+    { k: 'price', l: 'Betrag (€)', type: 'money', req: true, hint: 'Gutschrift oder Erstattung: mit Minus.' },
+    { k: 'vat_mode', l: 'MwSt.', type: 'vat', feat: 'purchase_vat' },
     { k: 'date', l: 'Datum', type: 'date', req: true },
     { k: 'shop', l: 'Shop', list: 'shop' },
     { k: 'order_no', l: 'Bestellnummer' },

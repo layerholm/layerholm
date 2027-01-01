@@ -14,7 +14,9 @@ export const TEST_CLEARED = 'Die App hat die Testdaten wie bei „Richtig starte
 /** Mark on test documents (user text, German). */
 export const TEST_MARK = 'TEST, keine gültige Rechnung';
 /** Project columns a test document can change. */
-const PROJECT_COLUMNS = ['invoice_no', 'invoice_date', 'paid', 'paid_at', 'stage', 'closed', 'quote_vat', 'customer_id'];
+const PROJECT_COLUMNS = ['invoice_no', 'invoice_date', 'paid', 'paid_at', 'paid_channel', 'stage', 'closed', 'quote_vat', 'customer_id'];
+/** Of those the ones a trigger writes with "paid". */
+const PAID_KEPT = ['paid_at', 'paid_channel'];
 /** Digits of the running number: documents as in the real range (001), customers K0001. */
 const INVOICE_DIGITS = 3;
 const CUSTOMER_DIGITS = 4;
@@ -229,7 +231,7 @@ export function realProject(db, project) {
     if (col in real && JSON.stringify(real[col]) === r.new_value) real[col] = JSON.parse(String(r.old_value));
   }
   // a test invoice on the project whose history is unknown (restored backup): without invoice, not paid
-  if (String(real.invoice_no || '').startsWith(TEST_PREFIX)) Object.assign(real, { invoice_no: null, invoice_date: null, paid: 0, paid_at: null });
+  if (String(real.invoice_no || '').startsWith(TEST_PREFIX)) Object.assign(real, { invoice_no: null, invoice_date: null, paid: 0, paid_at: null, paid_channel: null });
   if (isTestCustomer(db, real.customer_id)) {
     const before = rows.find((r) => r.col === 'customer_id');
     const old = before ? JSON.parse(String(before.old_value)) : null;
@@ -247,10 +249,12 @@ function revertProject(db, id) {
   const now = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
   if (!now) return;
   const real = realProject(db, now);
-  const changed = PROJECT_COLUMNS.filter((col) => col !== 'paid_at' && col in now && real[col] !== now[col]);
+  const changed = PROJECT_COLUMNS.filter((col) => !PAID_KEPT.includes(col) && col in now && real[col] !== now[col]);
   if (changed.length) db.prepare(`UPDATE projects SET ${changed.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...changed.map((c) => real[c]), id);
-  // the triggers set or clear "paid on" with "paid", so it is written afterwards
-  if ('paid_at' in now && (real.paid_at !== now.paid_at || changed.includes('paid'))) db.prepare('UPDATE projects SET paid_at = ? WHERE id = ?').run(real.paid_at, id);
+  // the triggers set or clear "paid on" and the kept channel rates with "paid", so both are written afterwards
+  for (const col of PAID_KEPT) {
+    if (col in now && (real[col] !== now[col] || changed.includes('paid'))) db.prepare(`UPDATE projects SET ${col} = ? WHERE id = ?`).run(real[col], id);
+  }
 }
 /**
  * Projects the test touched or that point to test records.
@@ -382,6 +386,3 @@ export function testAfterRestore(db, before) {
   if (left) purgeRecords(db);
   return before.cleared || left;
 }
-
-/** Names version from which the app knows test records. An older one would show them as real, so the step back to it deletes them. */
-export const TEST_SINCE = 23;

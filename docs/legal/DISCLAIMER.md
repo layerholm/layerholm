@@ -1,14 +1,14 @@
 # Wichtige Hinweise zu Haftung, Sicherheit und Gebrauch
 
-Was hier steht: Hinweise zu Haftung, Sicherheit und Gebrauch. Was woanders steht: die Lizenz in [LICENSE](../../LICENSE), fremde Inhalte in [THIRD-PARTY.md](THIRD-PARTY.md) und [LICENSES.md](LICENSES.md), Meldewege für Sicherheitslücken in [SECURITY.md](../../SECURITY.md).
+Was hier steht: Hinweise zu Haftung, Sicherheit und Gebrauch. Was woanders steht: die Lizenz in [LICENSE](../../LICENSE) und [NOTICE](../../NOTICE), fremde Inhalte in [THIRD-PARTY.md](THIRD-PARTY.md) und [LICENSES.md](LICENSES.md), Meldewege für Sicherheitslücken in [SECURITY.md](../../SECURITY.md).
 
-Das ist ein Hinweis, keine Lizenzbedingung. Verbindlich für die Nutzung ist allein die Datei [LICENSE](../../LICENSE). Nichts hier
+Das ist ein Hinweis, keine Lizenzbedingung. Verbindlich für die Nutzung sind allein die Dateien [LICENSE](../../LICENSE) und [NOTICE](../../NOTICE). Nichts hier
 ändert sie oder schränkt zwingende gesetzliche Rechte ein.
 
 ## Was Layerholm ist
 
 Die Autoren betreiben Layerholm als privates Hobbyprojekt. Sie stellen es unentgeltlich bereit, ohne Gewähr,
-ohne Support-Zusage und ohne Verkaufsabsicht. Die Nutzung ist nicht beschränkt (Lizenz: MIT). Es gibt keine Spendenaufrufe, keine Werbung und keinen bezahlten Dienst.
+ohne Support-Zusage und ohne Verkaufsabsicht. Die Nutzung ist nicht beschränkt (Lizenz: AGPL-3.0). Es gibt keine Spendenaufrufe, keine Werbung und keinen bezahlten Dienst.
 Der Code ist mit Hilfe von KI (Claude von Anthropic) entstanden und mit automatischen Tests und Prüfläufen geprüft. Fehler sind
 trotzdem möglich. Die Prüfungen stehen in [CHECK-CHANGELOG.md](../CHECK-CHANGELOG.md).
 

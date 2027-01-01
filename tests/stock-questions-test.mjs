@@ -1,5 +1,5 @@
-// The stock line says that opened rolls count with their full purchase price, and the question before cancelling a goods receipt names
-// the opened rolls (p16a, questions 2 and 3).
+// The stock line says that opened rolls count with their full purchase price (p16a, questions 2 and 3). That the question before cancelling a goods
+// receipt names them: tests/unit/money-clicks.test.mjs.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,8 +26,6 @@ try {
   await call('PUT', `spools/${received[0].id}`, { status: 'opened' });
   const list = (await call('GET', 'purchases')).body;
   ok(booked.status < 300 && list[0].spool_count === 2 && list[0].opened_count === 1, `the receipt knows its opened rolls (${booked.status}, ${list[0]?.opened_count})`);
-  // source guard: the text of a confirm() question, which no request shows
-  ok(source('goods-receipt.js').includes('(davon ${p.opened_count} angebrochen)'), 'the question before cancelling names them');
   await call('PUT', `spools/${spool.id}`, { status: 'opened' });
   const stats = (await call('GET', 'stats')).body;
   ok(stockLine(stats.stock).includes('angebrochene Rollen mit vollem Kaufpreis'), `the stock line says it (${stockLine(stats.stock)})`);

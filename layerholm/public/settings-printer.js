@@ -226,8 +226,53 @@ function prnSetWireSaveLabels() {
   /** @type {HTMLButtonElement[]} */ ($$('[data-psave]', view)).forEach((button) => {
     const form = button.form;
     const fields = /** @type {any} */ (form.elements);
-    form.addEventListener('input', () => { button.textContent = prnSetSaveLabel(fields.ip.value, fields.enabled.checked); });
+    form.addEventListener('input', () => { button.textContent = prnSetSaveLabel(fields.ip.value, fields.enabled.checked); prnSetShowMissing(form); });
   });
+}
+/** "Es fehlen noch: …" follows what is typed: the server only knows what was saved. @param {HTMLFormElement} form printer card @returns {void} */
+function prnSetShowMissing(form) {
+  const note = $(`#prn-status-${form.dataset.prn} .muted`);
+  if (!note) return;
+  note.dataset.all ||= note.textContent || '';
+  const listed = /Es fehl(?:t|en) noch: (.+)$/.exec(note.dataset.all)?.[1].split(/, | und /);
+  if (!listed) return;
+  const fields = /** @type {any} */ (form.elements);
+  const open = listed.filter((label) => {
+    const field = fields[{ 'IP-Adresse': 'ip', Adresse: 'ip', Seriennummer: 'serial' }[label] || 'code'];
+    return !field.value.trim() && !field.dataset.set;
+  });
+  const names = open.length > 1 ? `${open.slice(0, -1).join(', ')} und ${open[open.length - 1]}` : open[0];
+  const lead = note.dataset.all.startsWith('● nicht eingerichtet. ') ? 'nicht eingerichtet. ' : '';
+  note.textContent = open.length ? `● ${lead}Es ${open.length > 1 ? 'fehlen' : 'fehlt'} noch: ${names}` : '● Alles ausgefüllt. Jetzt speichern.';
+}
+/** Wire "create" and "edit" of the units in an area. @param {ParentNode} root @param {PrinterConfig[]} printers @param {AmsUnit[]} units @returns {void} */
+function prnSetWireUnits(root, printers, units) {
+  const activePrinters = printers.filter((p) => p.active);
+  $$('[data-uadd]', root).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(b.dataset.uadd ? { printer_id: Number(b.dataset.uadd) } : {},
+    activePrinters, units)));
+  $$('[data-uedit]', root).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(units.find((x) => x.id === Number(b.dataset.uedit)),
+    activePrinters, units)));
+}
+/**
+ * The app creates the units a printer reports only after saving: put them into its card without drawing the page again (what is typed stays).
+ * @param {number} id printer
+ * @returns {Promise<void>}
+ */
+async function prnSetRefreshUnits(id) {
+  const old = $(`details.prn-ams[data-jump="ams-p${id}"]`);
+  if (!old) return;
+  const [units, printers] = await Promise.all([api('GET', 'ams_units'), api('GET', 'printers')]);
+  const mainId = prnSetMainId(printers), own = units.filter((u) => prnSetUnitPrinter(u, mainId) === id);
+  if (!old.isConnected || own.length === Number($('.sub-count', old).textContent)) return;
+  const box = document.createElement('div');
+  box.innerHTML = prnSetAmsListHtml(own, id, $('summary span', old).textContent);
+  const list = /** @type {HTMLElement} */ (box.firstElementChild);
+  old.replaceWith(list);
+  prnSetWireUnits(list, printers, units);
+  purchaseReceiptWireCopy(list, renderSettings);
+  repWireButtons(list, renderSettings);
+  const head = $(`details[data-prnfold="${id}"] > summary`);
+  if (head) head.outerHTML = prnSetFoldHeadHtml(printers.find((x) => x.id === id), own);
 }
 /**
  * Wires up expand/collapse (remembered), create/edit AMS and “Report defect”.
@@ -239,11 +284,7 @@ function prnSetWire(printers, units) {
   /** @type {HTMLDetailsElement[]} */ ($$('details.prn-fold')).forEach((d) => d.addEventListener('toggle', () => {
     prnSetOpen[d.dataset.prnfold] = d.open; store.set('setPrnOpen', prnSetOpen);
   }));
-  const activePrinters = printers.filter((p) => p.active);
-  $$('[data-uadd]', view).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(b.dataset.uadd ? { printer_id: Number(b.dataset.uadd) } : {},
-    activePrinters, units)));
-  $$('[data-uedit]', view).forEach((b) => b.addEventListener('click', () => prnSetEditAmsUnit(units.find((x) => x.id === Number(b.dataset.uedit)),
-    activePrinters, units)));
+  prnSetWireUnits(view, printers, units);
   $$('[data-udel]', view).forEach((b) => b.addEventListener('click', () => {
     const unit = units.find((x) => x.id === Number(b.dataset.udel));
     if (unit) withBusy(/** @type {HTMLButtonElement} */ (b), () => prnSetDeleteUnit(unit));
@@ -328,16 +369,18 @@ function prnSetUnitPrinters(u, activePrinters) {
  * Dialog to create or edit an AMS unit.
  * @param {Partial<AmsUnit>} u
  * @param {PrinterConfig[]} activePrinters printers in operation
+ * @param {AmsUnit[]} units all units
+ * @param {() => any} [after] what follows saving instead of redrawing the settings (the call came from another page)
  * @returns {void}
  */
-function prnSetEditAmsUnit(u, activePrinters, units) {
+function prnSetEditAmsUnit(u, activePrinters, units, after) {
   const isNew = !u.id, printers = prnSetUnitPrinters(u, activePrinters);
   formOpenModal({ title: isNew ? terms('Neue Mehrfarb-Einheit') + ' / Halterung' : u.name,
-    body: settingsAmsUnitFormHtml(u, printers, PRN_SET_UNIT_TYPES, PRN_SET_UNIT_DEFAULT_SLOTS),
+    body: settingsAmsUnitFormHtml(u, printers, PRN_SET_UNIT_TYPES, PRN_SET_UNIT_DEFAULT_SLOTS) + desiccantFieldsHtml(u),
     /** Create or change an AMS or holder and redraw the settings. @returns {Promise<false|void>} */
     async onSubmit(d, form) {
       if (!(await prnSetSendAmsUnit(u, d, form))) return false;
-      toast('Gespeichert'); await loadSuggest(); renderSettings();
+      toast('Gespeichert'); await loadSuggest(); if (after) void after(); else renderSettings();
     },
     onDelete: isNew ? null : () => prnSetDeleteUnit(u),
   });

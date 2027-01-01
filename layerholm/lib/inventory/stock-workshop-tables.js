@@ -1,6 +1,7 @@
 // Create the tables of the workbench (print wishes, calibration values, small parts, humidity, variety numbers) and
 // add new columns to older databases. Runs once at start; the order is that of introduction.
 
+import { addVatColumns } from '../db/vat-columns.js';
 import { boardColumnCreate } from '../core/project-board.js';
 import { ensureImageTable } from '../guests/wish-images.js';
 import { createProductTables } from './product-tables.js';
@@ -120,6 +121,7 @@ export function createStockWorkshopTables(db) {
   boardColumnCreate(db);
   createProductTables(db);
   createSlipTables(db);
+  addVatColumns(db); // parts gets its price columns here, it did not exist yet in migrate()
 }
 
 /**

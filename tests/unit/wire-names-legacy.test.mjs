@@ -30,7 +30,7 @@ function usedAsProperty(text, names) {
  * @returns {string[]}
  */
 function files() {
-  return ['gateway/lib', 'lib/gateway'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js') && !/^(sync-names|db-names|db-legacy)\.js$/.test(f))
+  return ['gateway/lib', 'lib/gateway'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js') && !/^sync-names\.js$/.test(f))
     .map((f) => path.join(ROOT, d, f)));
 }
 

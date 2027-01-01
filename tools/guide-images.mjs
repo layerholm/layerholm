@@ -32,8 +32,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, start as startGuestGateway } from '../tests/gateway-helpers.mjs';
 import { chromePath } from './find-chrome.mjs';
+import { featureShots, seedFeatureData } from './guide-images-features.mjs';
 import { databaseProblems, seedProblems, shotProblems } from './guide-images-check.mjs';
+import { newerShots, seedNewerData, seedSmallStock } from './guide-images-newer.mjs';
 import { quickstartImages } from './guide-images-quickstart.mjs';
+import { scale } from './guide-images-size.mjs';
+import { DRAWN, laterFeatures, seedSteps, stepShots } from './guide-images-steps.mjs';
 import { normalizeArgs, envValue } from './legacy-flags.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -43,7 +47,7 @@ const CHROME = chromePath(); // ends with a message (exit code 2) if there is no
 // --showcase: only the sharp images for the booklet "Layerholm presented" (vdesk-/vmob-*); without it: only the others
 const ARGS = normalizeArgs(process.argv.slice(2));
 const ONLY_V = ARGS.includes('--showcase');
-// --full: do not shrink images (otherwise a maximum width applies per device, see MAX_WIDTH)
+// --full: do not shrink images (otherwise a maximum width applies per device, tools/guide-images-size.mjs)
 const FULL = ARGS.includes('--full');
 // --check: no image files; every address and value is checked against the running server and the source
 const CHECK = ARGS.includes('--check');
@@ -54,8 +58,6 @@ const PROBLEMS = [];
 const problem = (text) => { PROBLEMS.push(text); console.warn(`  ! ${text}`); };
 /** Requests of this script to the gateway (for the route check). */
 const GATEWAY_CALLS = [];
-// Maximum width of the image file in pixels (setup/manual booklets; the sharp v* images stay untouched)
-const MAX_WIDTH = { desk: 1550, tab: 1400, mob: 780 };
 // JPEG quality of the setup/manual images; the manual must stay below 16,000,000 bytes
 const QUALITY = 68;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -231,6 +233,19 @@ async function api(m, p, body, who = 'a') {
   return j;
 }
 /**
+ * Send a file to the app as the admin (the raw upload of the queue).
+ * @param {string} p path below /api/
+ * @param {Buffer} body file content
+ * @returns {Promise<any>} answer
+ */
+async function upload(p, body) {
+  const headers = { 'content-type': 'application/octet-stream', cookie: jar.a || '', origin: H };
+  const r = await fetch(`${H}/api/${p}`, { method: 'POST', headers, body: new Uint8Array(body) });
+  const answer = await r.json();
+  if (r.status >= HTTP_ERROR) problem(`POST ${p}: ${r.status} ${JSON.stringify(answer).slice(0, MESSAGE_CHARS)}`);
+  return answer;
+}
+/**
  * Start the printer dummy and Layerholm (with a network lock and its own data folder) and wait until it answers.
  * @returns {Promise<void>}
  */
@@ -275,15 +290,34 @@ async function seed() {
  */
 async function seedBasics() {
   await api('POST', 'auth/setup', { name: 'Alex', password: PW });
+  // The pictures make their own invoices, finished parts and queue: the sample data leaves these features alone while they are off
+  await api('PUT', 'settings', { ui: { features: { invoicing: false, product_stock: false, queue: false, printer_timeline: false } } });
   await api('POST', 'demo/seed', {});
+  await sampleDevicesRelease();
   await api('PUT', 'settings', { usage_type: 'selling', liability_confirmed: true });
   const st = await api('GET', 'settings');
   const features = { ...((st.ui || {}).features || {}) };
   for (const f of FEATURES_ON) features[f] = true;
-  await api('PUT', 'settings', { ui: { ...(st.ui || {}), features }, biz_name: 'Werkstatt Muster (Beispiel)' });
+  features.queue = true; // on by default, switched off above only for the sample data
+  await api('PUT', 'settings', { ui: { ...(st.ui || {}), features }, biz_name: 'Werkstatt Muster (Beispiel)', biz_phone: '01234 567890',
+    color_alarms: [{ material: 'PLA', color: 'Schwarz', min: 200, unit: 'g' }] });
   // Accounts: workshop, view only (all invented)
   await api('POST', 'users', { name: 'Sam', password: PW, role: 'workshop' });
   await api('POST', 'users', { name: 'Familie', password: PW, role: 'view' });
+}
+/**
+ * The sample printers become ordinary ones, so that the dummy can drive one of them; their sample unit and print job go.
+ * @returns {Promise<void>}
+ */
+async function sampleDevicesRelease() {
+  for (const unit of (await api('GET', 'ams_units')) || []) {
+    for (let slot = 1; slot <= unit.slots; slot++) await api('POST', 'ams/unload', { unit_id: unit.id, slot });
+    await api('DELETE', `ams_units/${unit.id}`);
+  }
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(DATA, 'layerholm.db'));
+  db.exec("DELETE FROM printer_jobs; DELETE FROM trash; DELETE FROM demo_rows WHERE tbl IN ('printers', 'ams_units', 'printer_jobs')");
+  db.close();
 }
 /**
  * Two printers on the dummy: the existing (empty) one becomes the H2C, plus a P1S.
@@ -386,6 +420,7 @@ async function seedWishes() {
  * @returns {Promise<void>}
  */
 async function seedWorkshop(p1s) {
+  await seedSmallStock(api);
   const hotend = { manufacturer: 'Bambu Lab', shop: 'Bambu Store', purchase_date: day(90) };
   await api('POST', 'hotends', { ...hotend, name: 'Hotend 0,4 mm Standard', price: 29.99, size: 0.4, status: 'stock', serial: hotendSn(0) });
   await api('POST', 'hotends', { ...hotend, name: 'Hotend 0,4 mm gehärtet High Flow', price: 29.99, size: 0.4, status: 'stock', serial: hotendSn(1) });
@@ -607,9 +642,10 @@ const STORAGE_SCRIPT = (store) => `try { const v = ${JSON.stringify(store)}; for
  * @param {string|null} [who] account in the cookie jar (null = not signed in)
  * @param {Record<string, string>} [extraStorage] more localStorage values
  * @param {boolean} [gatewayPage] page of the guest gateway: cookie of the guest (GJAR) instead of the app account
+ * @param {string} [origin] address the cookie belongs to
  * @returns {Promise<{ s: (m: string, p?: any) => Promise<any>, targetId: string, close: () => Promise<any> }>}
  */
-async function newPage(dev, who = 'a', extraStorage = {}, gatewayPage = false) {
+async function newPage(dev, who = 'a', extraStorage = {}, gatewayPage = false, origin = H) {
   const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => cdp(m, p, sessionId);
@@ -624,7 +660,7 @@ async function newPage(dev, who = 'a', extraStorage = {}, gatewayPage = false) {
   const cookie = who && (gatewayPage ? GJAR : jar)[who];
   if (cookie) {
     const i = cookie.indexOf('=');
-    await s('Network.setCookie', { name: cookie.slice(0, i), value: cookie.slice(i + 1), url: gatewayPage ? gateway.G : H });
+    await s('Network.setCookie', { name: cookie.slice(0, i), value: cookie.slice(i + 1), url: gatewayPage ? gateway.G : origin });
   }
   return { s, targetId, close: () => cdp('Target.closeTarget', { targetId }) };
 }
@@ -657,11 +693,17 @@ const click = (t) => `{ let el; for (let i = 0; i < ${FIND_TRIES} && !el; i++) {
   if (el) el.click(); else (window.__missing ||= []).push(${JSON.stringify(`click "${t}"`)}); }`;
 /** Waiting for a button or field: tries and pause (10 s together) */
 const FIND_TRIES = 40, FIND_PAUSE_MS = 250;
+/** On the phone the buttons for the shopping list are folded. */
+const UNFOLD_SHOP = "document.querySelector('.shop-add:not(.open) > .filt-btn')?.click();";
 const pause = (ms) => `await new Promise((r) => setTimeout(r, ${ms}));`;
 const scrollTo = (sel) => `{ const el = document.querySelector(${JSON.stringify(sel)}); if (el) el.scrollIntoView({ block: 'start' }); }`;
 /** Script: scroll so that the element with this text sits this far below the top (page or open dialog). */
 const scrollAt = (sel, text, top) => `{ const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}));
   if (el) { el.style.scrollMarginTop = '${top}px'; el.scrollIntoView({ block: 'start' }); } else (window.__missing ||= []).push(${JSON.stringify(`scroll "${text}"`)}); }`;
+/** Excerpt heights of the H2C images in CSS pixels: down to the nozzle changer, down to the spools of the AMS HT */
+const H2C_PAGE_HEIGHT = 1100, H2C_AMS_HEIGHT = 780;
+/** Script: unfold „Düsen und Druckplatte“ on the printer page, the manual shows the nozzle changer. */
+const TOOLS_OPEN = `[...document.querySelectorAll('#view summary')].find((e) => e.textContent.includes('Düsen und Druckplatte'))?.click();`;
 const H2C = () => `curPrinter`;
 void H2C;
 /** Fill a field in a dialog: label (start) → value. */
@@ -756,29 +798,32 @@ const DRAWING_CFS_JS = `{ const box = document.createElement('div'); box.id = 'z
     const fig = document.createElement('figure'); fig.style.cssText = 'margin:0;width:250px;text-align:center;font:600 14px system-ui;color:#2a3135';
     fig.innerHTML = printerType({ model: m, plateCol: '#3d4249', nozzles: [{ id: 0, active: true }], trayOf: () => ({ color: '#2bb3a3' }), printing: false,
       amsTrays: [{ color: '#e2574c' }, { color: '#4c8fe2' }, { color: '#e2c44c' }, { color: '#c9ced3' }] }) + '<div>' + drawingModel(m).name + '</div>'; box.append(fig); }
-  document.querySelector('#view').prepend(box); }`;
+  document.querySelector('#view').prepend(box); document.querySelector('header.topbar')?.style.setProperty('display', 'none'); }`;
 // url may be a function (gets the IDs from seed()); store: more localStorage values; who: account (with gateway: true a guest of the gateway)
 const SHOTS = [
-  { n: 'login', url: '/', who: null }, // whole screen (in the booklet inside the PC frame)
+  // whole screen (in the booklet inside the PC frame); by name instead of IP address, so that the passkey button is there as with HTTPS
+  { n: 'login', url: '/', who: null, localName: true },
   { n: 'stock', url: '/#stock' },
   { n: 'overview', url: '/#glance' },
   { n: 'spool', url: (I) => `/#spool?id=${I.spool}`, keepModal: true, mh: 1100, clipD: '#modal' },
   { n: 'sample-reel', url: (I) => `/#spool?id=${I.sample}`, js: click('Auf Leerspule?'), keepModal: true, mh: 900, clipD: '#modal' },
   { n: 'more', url: '/#more', mh: 1300 },
-  { n: 'printer-h2c', url: (I) => `/#printer?p=${I.h2c.id}`, h: 1000, mh: 1300, wait: 4000, ...PC_VIEW },
+  { n: 'printer-h2c', url: (I) => `/#printer?p=${I.h2c.id}`, h: 1400, mh: 1300, wait: 4000, jsD: TOOLS_OPEN, ...PC_VIEW, maxH: H2C_PAGE_HEIGHT },
   { n: 'print-motif', url: (I) => `/#printer?p=${I.h2c.id}`, dev: ['desk'], wait: 4000, clip: '#view svg.pr-svg', bare: true },
   // Drawings of the app (printer-drawings.js, ams-graphic.js): AMS graphic of the H2C and the CFS printers of Creality with four spools on top
   { n: 'drawing-ams', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk'], wait: MS_DRAWING, clip: '#view svg.lv-svg', bare: true },
   { n: 'drawing-cfs', url: '/#settings?g=printer', dev: ['desk'], wait: MS_DRAWING, clip: '#zeichnungen', bare: true, js: DRAWING_CFS_JS },
   { n: 'printer-p1s', url: (I) => `/#printer?p=${I.p1s.id}`, dev: ['mob'], mh: 1300, wait: 4000 },
-  { n: 'ams-h2c', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk', 'mob'], h: 900, mh: 1300, wait: 4000, ...PC_VIEW },
+  { n: 'ams-h2c', url: '/#ams', store: (I) => ({ curPrinter: String(I.h2c.id) }), dev: ['desk', 'mob'], h: 900, mh: 1300, wait: 4000, ...PC_VIEW, maxH: H2C_AMS_HEIGHT },
   { n: 'ams-p1s', url: '/#ams', store: (I) => ({ curPrinter: String(I.p1s.id) }), dev: ['mob'], mh: 1200, wait: 4000 },
   { n: 'new', url: '/#printer?t=record', dev: ['desk'], clipD: '#view', maxH: 420 },
   { n: 'history', url: '/#printer?t=history', ...PC_VIEW },
   { n: 'queue', url: '/#printer?t=queue', mh: 1300, ...PC_VIEW },
   { n: 'purchases', url: '/#purchase', ...PC_VIEW },
-  { n: 'purchase-new', url: '/#purchase', js: click('Filament') + pause(1000) + fill([['Hersteller', 'Polymaker'], ['Material', 'PolyTerra PLA'], ['Farbe', 'Charcoal Black'],
+  { n: 'purchase-new', url: '/#purchase', js: UNFOLD_SHOP + click('Filament') + pause(1000)
+    + fill([['Hersteller', 'Polymaker'], ['Material', 'PolyTerra PLA'], ['Farbe', 'Charcoal Black'],
     ['Link zum Shop', 'https://polymaker.example/polyterra-pla'], ['Wunschpreis', '17,50']]), keepModal: true, clipD: '#modal' },
+  { n: 'color-alarm', url: '/#purchase', js: click('Farb-Alarm'), keepModal: true, clipD: '#modal', dev: ['desk'] },
   { n: 'incoming', url: '/#inflow', ...PC_VIEW },
   { n: 'inbox', url: '/#goods-receipt', dev: ['desk'], ...PC_VIEW },
   { n: 'archive', url: '/#archive', dev: ['desk'], ...PC_VIEW },
@@ -814,7 +859,6 @@ const SHOTS = [
   { n: 'set-account', url: '/#settings?g=account', dev: ['desk'], clipD: 'details[data-grp="account"]', h: 1400 },
   { n: 'set-power', url: '/#settings?g=power', dev: ['desk'], clipD: 'details[data-grp="power"]', h: 1400 },
   { n: 'set-ai', url: '/#settings?g=ki', js: `${AI_CLAUDE}\n${scrollTo('details[data-grp="ki"]')}`, clipD: 'details[data-grp="ki"]', h: 1400 },
-  { n: 'set-backup', url: '/#settings?g=backup', dev: ['desk'], clipD: 'details[data-grp="backup"]', h: 1400 },
   { n: 'help', url: '/#help', ...PC_VIEW },
   { n: 'tablet', url: '/#tablet', dev: ['tab'], wait: 4000 },
   // ---- Booklet "Layerholm presented" (vdesk-*, vmob-*) ----
@@ -838,6 +882,13 @@ const SHOTS = [
   { n: 'tg-one', html: () => tgHtml(TG_ONE()), url: '', who: null, dev: ['mob'], mh: 740, bare: true },
   { n: 'tg-two', html: () => tgHtml(TG_TWO()), url: '', who: null, dev: ['mob'], mh: 740, bare: true },
 ];
+
+/** Images of the chapters written as steps (tools/guide-images-steps.mjs); they run after the others, in this order. */
+const STEP_SHOTS = stepShots({ api, click, pause, fill, dataDir: DATA });
+/** Images of the newer functions (tools/guide-images-features.mjs); they run last, with data and switches of their own. */
+const FEATURE_SHOTS = featureShots({ pause });
+/** Images of the functions of 31.12. (tools/guide-images-newer.mjs): after all others, with their own data. */
+const NEWER_SHOTS = newerShots({ pause, whatCosts: WHAT_COSTS_JS });
 
 /**
  * Device for an image: PC, tablet, phone or a device of the booklet "presented"; height adjustable per image.
@@ -866,11 +917,13 @@ const ACTIVITY_SCRIPT = `(() => { const a = window.__activity = { busy: 0, chang
  * @returns {Promise<void>}
  */
 async function pageQuiet(s) {
+  await until(() => evaluate(s, DRAWN), WAIT_MS, CHECK_TICK_MS);
   await until(() => evaluate(s, `const a = window.__activity; return document.readyState === 'complete' && !!a && a.busy === 0
     && Date.now() - a.changed >= ${CHECK_QUIET_MS};`), CHECK_PAGE_MS, CHECK_TICK_MS);
 }
-/** How often pageQuiet() looks (ms) */
-const CHECK_TICK_MS = 50;
+const CHECK_TICK_MS = 50; // how often pageQuiet() looks
+/** Address of the app for this image: passkeys need a name instead of an IP address. @param {any} shot @returns {string} */
+const originOf = (shot) => (shot.localName ? H.replace('127.0.0.1', 'localhost') : H);
 /**
  * Open the page of the image: app path or generated HTML file; close an open dialog unless the image wants to show it.
  * @param {any} page tab from newPage
@@ -879,12 +932,13 @@ const CHECK_TICK_MS = 50;
  * @returns {Promise<void>}
  */
 async function pageOpen(page, shot, I) {
-  let target = (shot.gateway ? gateway.G : H) + (typeof shot.url === 'function' ? shot.url(I) : shot.url);
+  let target = (shot.gateway ? gateway.G : originOf(shot)) + (typeof shot.url === 'function' ? shot.url(I) : shot.url);
   if (shot.html) {
     const file = path.join(TMP, `${shot.n}.html`);
     fs.writeFileSync(file, shot.html());
     target = `file:///${file.replace(/\\/g, '/')}`;
   }
+  if (shot.headers) await page.s('Network.setExtraHTTPHeaders', { headers: shot.headers });
   await page.s('Page.navigate', { url: target });
   if (CHECK) await pageQuiet(page.s); else await sleep(shot.wait || 2500);
   await evaluate(page.s, `const d = document.querySelector('#modal'); if (d && d.open && !${!!shot.keepModal}) d.close();`);
@@ -897,7 +951,8 @@ async function pageOpen(page, shot, I) {
  * @returns {Promise<void>}
  */
 async function scriptsRun(page, shot, dk) {
-  for (const js of [shot.js, dk === 'mob' && shot.jsM, dk === 'desk' && shot.jsD].filter(Boolean)) {
+  const later = shot.jsFrom && shot.jsFrom(globalThis.IDS);
+  for (const js of [shot.js, later, dk === 'mob' && shot.jsM, dk === 'desk' && shot.jsD].filter(Boolean)) {
     await evaluate(page.s, js);
     await sleep(CHECK ? CHECK_PAUSE_MS : shot.after || 1500);
   }
@@ -905,6 +960,7 @@ async function scriptsRun(page, shot, dk) {
   const clip = dk.endsWith('desk') ? (shot.clipD || shot.clip) : (shot.clipM || shot.clip);
   const wide = `return (document.querySelector(${JSON.stringify(clip)})?.getBoundingClientRect().width || 0) >= ${CLIP_MIN_PX};`;
   if (clip && !await until(() => evaluate(page.s, wide))) problem(`${dk}-${shot.n}: nothing, or only an icon, matches ${clip}`);
+  await evaluate(page.s, 'document.activeElement?.blur();'); // no focus ring around the button the script or the dialog chose
 }
 /** Narrowest excerpt (CSS px): below it the selector caught an icon instead of the drawing */
 const CLIP_MIN_PX = 150;
@@ -920,27 +976,12 @@ const CHECK_PAUSE_MS = 300;
 async function excerpt(page, shot, dk) {
   const clipSel = dk === 'desk' ? (shot.clipD || shot.clip) : (shot.clipM || shot.clip);
   if (!clipSel) return null;
-  return evaluate(page.s, `const e = document.querySelector(${JSON.stringify(clipSel)}); if (!e) return null; e.scrollIntoView({ block: 'start' });
-    const r = e.getBoundingClientRect(), pad = e.id === 'view' ? 0 : 6; // around the page area sit the menu and the top bar
-    return { x: r.x + scrollX - pad, y: r.y + scrollY - pad, width: r.width + 2 * pad, height: Math.min(r.height + 2 * pad, ${shot.maxH || 1150}) };`);
-}
-/**
- * Scale for the image excerpt: default per image kind, plus (without --full) the maximum width per device.
- * @param {any} shot image from SHOTS
- * @param {string} dk device key
- * @param {any} dev device size
- * @param {boolean} armed sharp image for the booklet "presented"
- * @param {any} rect excerpt or null
- * @returns {number}
- */
-function scale(shot, dk, dev, armed, rect) {
-  // Rendering always uses deviceScaleFactor 2. Excerpts and phone images stay in full resolution; whole PC/tablet pages
-  // are shrunk to 1.6. Quality 77: at double resolution no visible artifacts in the text.
-  // Chrome embeds the JPEG data unchanged when printing to PDF (no second shrinking or compressing).
-  const defaults = armed || rect || shot.bare || dk === 'mob' ? 1 : 0.8;
-  if (FULL || armed) return defaults;
-  const kind = dev.tablet ? 'tab' : dev.mobile ? 'mob' : 'desk';
-  return Math.min(defaults, MAX_WIDTH[kind] / ((rect ? rect.width : dev.width) * 2));
+  // The page area starts below the sticky title bar: scrolled into view it would lie under the bar. So from the top of the page, bar included.
+  return evaluate(page.s, `const e = document.querySelector(${JSON.stringify(clipSel)}); if (!e) return null; const area = e.id === 'view';
+    if (area) scrollTo(0, 0); else e.scrollIntoView({ block: 'start' });
+    const r = e.getBoundingClientRect(), pad = area ? 0 : 6; // around the page area sit the menu and the top bar
+    const bar = area && document.querySelector('header.topbar')?.getBoundingClientRect(), top = bar && bar.height ? bar.top : r.top;
+    return { x: r.x + scrollX - pad, y: top + scrollY - pad, width: r.width + 2 * pad, height: Math.min(r.bottom - top + 2 * pad, ${shot.maxH || 1150}) };`);
 }
 /**
  * Take one image and write it as JPEG into the image folder.
@@ -951,7 +992,9 @@ function scale(shot, dk, dev, armed, rect) {
 async function shoot(shot, dk) {
   const { dev, sharp: armed } = deviceFor(shot, dk);
   const I = globalThis.IDS;
-  const page = await newPage(dev, shot.who === undefined ? 'a' : shot.who, typeof shot.store === 'function' ? shot.store(I) : (shot.store || {}), !!shot.gateway);
+  if (shot.before) await shot.before(I);
+  const page = await newPage(dev, shot.who === undefined ? 'a' : shot.who, typeof shot.store === 'function' ? shot.store(I) : (shot.store || {}), !!shot.gateway,
+    originOf(shot));
   try {
     await pageOpen(page, shot, I);
     await scriptsRun(page, shot, dk);
@@ -961,7 +1004,7 @@ async function shoot(shot, dk) {
     // CSS pixel); whole PC/tablet pages are shrunk to 1.6; in the booklet about 120–180 mm wide, so still above
     // 300 dpi, but the manual stays below 15 MB. Quality 77: at double resolution no visible artifacts in the text.
     // Chrome embeds the JPEG data unchanged when printing to PDF (no second shrinking or compressing).
-    const ms = scale(shot, dk, dev, armed, rect);
+    const ms = scale(shot, { dk, dev, armed, rect, full: FULL });
     const pos = rect ? null : await evaluate(page.s, 'return { x: scrollX, y: scrollY };');
     const area = rect || { x: pos ? pos.x : 0, y: pos ? pos.y : 0, width: dev.width, height: dev.height };
     const { data } = await page.s('Page.captureScreenshot', { format: 'jpeg', quality: armed ? 88 : QUALITY, captureBeyondViewport: !!rect,
@@ -969,16 +1012,55 @@ async function shoot(shot, dk) {
     const file = path.join(OUT, shot.bare ? `${shot.n}.jpg` : `${dk}-${shot.n}.jpg`);
     fs.writeFileSync(file, Buffer.from(data, 'base64'));
     console.log(`  ${path.basename(file)}`);
-  } finally { await page.close(); }
+  } finally { await page.close(); if (shot.after_shot) await shot.after_shot(I); }
 }
 
 /** --check: shots against the source, sample data against the server, words in the database. @param {any} ids @returns {Promise<void>} */
 async function check(ids) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(path.join(DATA, 'layerholm.db'), { readOnly: true });
-  for (const p of [...shotProblems(SHOTS, ids), ...databaseProblems(db), ...await seedProblems(api, GATEWAY_CALLS)]) problem(p);
+  const shots = shotProblems([...SHOTS, ...STEP_SHOTS, ...FEATURE_SHOTS, ...NEWER_SHOTS], { ...ids, features: { spool: 0 }, newer: { offer: {} } });
+  for (const p of [...shots, ...databaseProblems(db), ...await seedProblems(api, GATEWAY_CALLS)]) problem(p);
   db.close();
 }
+
+/** Take the images of a list that match the filter. @param {any[]} shots @returns {Promise<void>} */
+async function shootAll(shots) {
+  const jobs = shots.filter((x) => !FILTER.length || FILTER.some((f) => x.n.includes(f)))
+    .flatMap((shot) => (shot.dev || both).filter((k) => CHECK || ONLY_V === k.startsWith('v')).map((dk) => ({ shot, dk })));
+  const open = [];
+  for (const { shot, dk } of jobs) {
+    const alone = !CHECK || !!shot.before || !!shot.after_shot || !!shot.alone;
+    if (alone || open.length === CHECK_PAGES) await Promise.all(open.splice(0));
+    const job = shootSafely(shot, dk);
+    if (alone) await job; else open.push(job);
+  }
+  await Promise.all(open);
+}
+/** --check opens this many pages at once; an image that changes data (before, after_shot, alone) runs alone, and pictures are always taken one by one */
+const CHECK_PAGES = 4;
+/** One image; a failure is noted as a problem and the next image follows. @param {any} shot @param {string} dk @returns {Promise<void>} */
+async function shootSafely(shot, dk) {
+  try { await shoot(shot, dk); } catch (e) { problem(`${dk}-${shot.n}: ${e.message}`); }
+}
+/** Images of the step chapters with their own data on top (only if the filter asks for one). @param {any} ids @returns {Promise<void>} */
+async function shootSteps(ids) {
+  if (ONLY_V || (FILTER.length && ![...STEP_SHOTS, ...FEATURE_SHOTS, ...NEWER_SHOTS].some((shot) => FILTER.some((f) => shot.n.includes(f))))) return;
+  ids.steps = await seedSteps(api, DATA);
+  const invoicing = STEP_SHOTS.findIndex((shot) => shot.n === 'step-direct-issue') + 1;
+  await shootAll(STEP_SHOTS.slice(0, invoicing));
+  await laterFeatures(api);
+  await shootAll(STEP_SHOTS.slice(invoicing));
+  ids.features = await seedFeatureData({ api, upload, dataDir: DATA, reports: REPORTS, trays, fillCompartments: seedCompartments, pause: () => sleep(REPORT_PAUSE_MS) });
+  await shootAll(FEATURE_SHOTS);
+  ids.newer = await seedNewerData({ api, upload, wait: sleep, dataDir: DATA, reports: REPORTS, series: SERIES_NEWER, pause: () => sleep(REPORT_PAUSE_MS), origin: H,
+    cookie: jar.a, problem });
+  await shootAll(NEWER_SHOTS);
+}
+/** The third printer of the images of the newer functions: it prints the plate with the failed part */
+const SERIES_NEWER = '03900A000000003';
+/** Time for the reports of a new printer to arrive (ms) */
+const REPORT_PAUSE_MS = 7000;
 
 try {
   console.log('Starting Layerholm with sample data ...');
@@ -992,13 +1074,8 @@ try {
   await seedLater(ids);
   if (CHECK) await check(ids);
   await startChrome();
-  for (const shot of SHOTS) {
-    if (FILTER.length && !FILTER.some((f) => shot.n.includes(f))) continue;
-    for (const dk of shot.dev || both) {
-      if (!CHECK && ONLY_V !== dk.startsWith('v')) continue;
-      try { await shoot(shot, dk); } catch (e) { problem(`${dk}-${shot.n}: ${e.message}`); }
-    }
-  }
+  await shootAll(SHOTS);
+  await shootSteps(ids);
   if (CHECK) for (const p of await seedProblems(api, GATEWAY_CALLS)) if (!PROBLEMS.includes(p)) problem(p);
   // the quick start booklet shows an empty installation: its own app, clicked through step by step
   if (!ONLY_V && (!FILTER.length || FILTER.some((f) => 'start-'.includes(f)))) await quickstartImages({ newPage, evaluate, sleep, problem, out: OUT, check: CHECK });

@@ -22,20 +22,6 @@ test('open state of settings groups: old group names move to the new names, the 
   assert.deepEqual({ ...open }, { account: true, 'printer:2': true, stock: false, storage: true });
 });
 
-test('old storage keys move to the new keys once', () => {
-  assert.deepEqual(load({ inventur: '{"loc":"A"}' }).data, { stocktaking: '{"loc":"A"}' });
-  assert.deepEqual(load({ inventur: '{"loc":"A"}', stocktaking: '{"loc":"B"}' }).data, { stocktaking: '{"loc":"B"}' });
-  assert.deepEqual(load({ einkaufUi: '{"tab":"wunsch"}', druckeUi: '{"f":"alle"}' }).data, { purchaseUi: '{"tab":"wunsch"}', printsUi: '{"f":"alle"}' });
-  assert.deepEqual(load({ other: '1' }).data, { other: '1' });
-});
-
-test('the other old page keys move to English keys', () => {
-  const old = { lagerUi: '1', kostenUi: '2', duesenUi: '3', kuQ: '4', zubUi: '5', tafelView: '6', kalView: '7', umstiegDone: '8', frischEingerichtet: '9' };
-  assert.deepEqual(load(old).data, {
-    stockUi: '1', costsUi: '2', nozzlesUi: '3', customersQuery: '4', accessoriesUi: '5', boardView: '6', calendarView: '7', switchoverDone: '8', freshSetup: '9',
-  });
-});
-
 test('stored calendar and board views: old words read as new ones', () => {
   const read = vm.runInContext('legacyValue', load({}).ctx);
   assert.deepEqual([read('calendarView', 'monat'), read('calendarView', 'woche'), read('calendarView', 'tag'), read('calendarView', 'day')], ['month', 'week', 'day', 'day']);

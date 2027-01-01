@@ -4,18 +4,17 @@
 //   POST sales/link/<project>         create a guest link (random key) · DELETE = delete the link
 //   GET  sales/people?year=           prints per person
 //   GET  sales/year.csv?year=         income and expenses of a year
-//   public (no login): GET /api/public/auftrag/<key> – only name, stage, due date, progress
+//   public (no login): GET /api/public/order/<key> – only name, stage, due date, progress
 import { listScope } from '../util/read-scope.js';
 import { withdrawnProjects } from '../guests/wish-attention.js';
 import { customerProjectIds, customerTracesRemove } from './customer-traces.js';
 import crypto from 'node:crypto';
 import { round2, attachmentHeader, csvCell, isRealDate, sellingPrice, errorText, groupBy, germanDecimal, germanDay, categoryNow } from '../util/util.js';
-import { apiValueIn } from './api-values.js';
 import { pageParams, pageOf, queryMatcher } from '../http/routes-helper.js';
 import { vatRate, netOutGross } from './invoice-basics.js';
 import { usageKindOut } from '../core/features.js';
 import { boardFilter } from '../core/project-board.js';
-import { onlyView } from '../core/view-visibility.js';
+import { peopleHidden, purchaseHidden, restricted } from '../core/view-visibility.js';
 import { createNameSearch } from '../util/name-search.js';
 import { namedParts, withoutNames } from '../util/name-parts.js';
 import { yearListName } from '../util/user-file-names.js';
@@ -27,9 +26,16 @@ import { testActive, realProject } from './test-data.js';
 import { marksRead, sampleLine } from '../db/sample-marks.js';
 import { agreedPrice } from './agreed-price.js';
 import { projectStock } from '../inventory/project-stock.js';
+import { boughtItems } from './bought-items.js';
 import { projectBook, looseAmount, openAmount, paidWithoutInvoice } from './project-money.js';
 import { STATUS_COLUMNS } from './invoice-payments.js';
+import { marketYearRows } from '../inventory/market.js';
 import { activePrinters } from '../printers/empty-record.js';
+import { createOfferRelease } from './offer-release.js';
+import { createOfferRoutes } from './work-steps.js';
+
+/** A calendar entry without customer or price for who may not see them. @param {Record<string, any>} item @param {Parameters<typeof peopleHidden>[0]} me */
+const unseenItem = (item, me) => ({ ...item, ...(peopleHidden(me) && { customer: null }), ...(purchaseHidden(me) && { price: null }) });
 
 export const STAGES = [['request', 'Anfrage'], ['quote', 'Angebot'], ['printing', 'In Druck'], ['finished', 'Fertig'], ['delivered', 'Abgeholt / verschickt']];
 
@@ -55,7 +61,7 @@ const CUST_FIELDS = ['name', 'contact_person', 'contact', 'street', 'zip', 'city
 const YEAR_CSV_NOTE = 'Aufstellung aus Layerholm, keine Steuerberatung. Einnahmen nach Zahlungseingang; „darin USt“ anteilig aus der Rechnung. '
   + 'Mahngebühren ohne USt; Zeilen „Korrektur“ ändern nur die USt, kein Geld. '
   + 'Filament, Hotends, Druckplatten: Kaufpreis; Versand nur, wenn nicht auf die Posten verteilt; Wartung: eingetragene Kosten; '
-  + 'Ausgaben ohne Zuordnung zu Gewerbe/privat und ohne Vorsteuer.';
+  + 'Ausgaben ohne Zuordnung zu Gewerbe/privat und ohne Vorsteuer. Gekaufte Drucker und AMS stehen nicht in dieser Liste.';
 /** Paid orders without an invoice have no frozen rate: says which rate the list takes. */
 const YEAR_LOOSE_NOTE = 'Für bezahlte Projekte ohne Rechnung gilt der Steuersatz aus der Kalkulation oder vom Kunden, sonst der eingestellte, '
   + 'jeweils nach heutigem Stand; stimmt er für damals nicht, prüfe die Zeile.';
@@ -66,6 +72,10 @@ const YEAR_LOOSE_NOTE = 'Für bezahlte Projekte ohne Rechnung gilt der Steuersat
  * @returns {string} amount with a decimal comma, empty without a value
  */
 const csvAmount = (value) => (value == null || value === '' ? '' : round2(value).toFixed(2).replace('.', ','));
+/** Names of the same columns for „Nur für mich“: nothing is asked for, offered or picked up. The stored keys are those of STAGES. */
+const PERSONAL_NAMES = { request: 'Idee', quote: 'Geplant', delivered: 'Erledigt' };
+/** Columns of the board as this installation calls them. @param {Record<string, any>} settings @returns {string[][]} */
+export const stagesShown = (settings) => (usageKindOut(settings) === 'personal' ? STAGES.map(([k, l]) => [k, PERSONAL_NAMES[k] || l]) : STAGES);
 /** Progress in the usage kinds "Only for me" and "For friends and acquaintances" (status link): three steps instead of the board columns */
 export const PROGRESS = [['open', 'Offen'], ['printed', 'Gedruckt'], ['handed_over', 'Übergeben']];
 /**
@@ -235,14 +245,14 @@ export function createSalesCalendar({ db, HttpError, getSettings, customerNames,
       if (!isDate(date)) throw new HttpError(400, 'Datum fehlt');
       const day = calendarTag(date, Number(url.searchParams.get('project')) || null);
       // "view only": as in the month view, without customer and price
-      if (onlyView(req.me)) day.items = day.items.map((i) => ({ ...i, customer: null, price: null }));
+      if (restricted(req.me)) day.items = day.items.map((i) => unseenItem(i, req.me));
       return day;
     }
     const from = url.searchParams.get('from'), to = url.searchParams.get('to');
     const spanTooLong = Date.parse(to) - Date.parse(from) > MAX_CALENDAR_SPAN_DAYS * DAY_MS;
     if (!isDate(from) || !isDate(to) || to < from || spanTooLong) throw new HttpError(400, 'Zeitraum ungültig');
     const result = calendarOf(from, to);
-    if (onlyView(req.me)) result.items = result.items.map((i) => ({ ...i, customer: null, price: null }));
+    if (restricted(req.me)) result.items = result.items.map((i) => unseenItem(i, req.me));
     return result;
   }
   return { calendarResponse, calendarTag };
@@ -316,28 +326,20 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
     return [...rows, ...partYearRows(year)];
   }
   /**
-   * Further expenses as in the cost overview (allCosts/printerCosts in lib/printing/print-costs.js): purchased hotends and
-   * build plates, maintenance with costs as well as shipping that was not distributed over the items of a purchase (distributed shipping is already in the
-   * price of the spools or hotends).
+   * Further expenses (lib/billing/bought-items.js): hotends, build plates, maintenance, undistributed shipping.
    * @param {string} year
    * @returns {any[][]}
    */
   function partYearRows(year) {
-    const rows = [], marks = marksRead(db);
-    for (const h of db.prepare('SELECT * FROM hotends WHERE price > 0 AND substr(purchase_date, 1, 4) = ? ORDER BY purchase_date').all(year)) {
-      const label = `${h.name || 'Hotend'} ${germanDecimal(h.size)} mm ${h.nozzle_type || ''}`.replace(/\s+/g, ' ').trim();
-      rows.push(sampleLine(marks, 'hotends', h.id, [h.purchase_date, 'Ausgabe', 'Düsen & Hotends', label + (h.shop ? ` (${h.shop})` : ''), -Math.abs(h.price)]));
-    }
-    for (const p of db.prepare('SELECT * FROM plates WHERE price > 0 AND substr(purchase_date, 1, 4) = ? ORDER BY purchase_date').all(year)) {
-      const label = [p.name, p.type].filter(Boolean).join(' · ') + (p.shop ? ` (${p.shop})` : '');
-      rows.push(sampleLine(marks, 'plates', p.id, [p.purchase_date, 'Ausgabe', 'Druckplatten', label, -Math.abs(p.price)]));
-    }
-    for (const m of db.prepare('SELECT * FROM maint_log WHERE cost > 0 AND substr(done_at, 1, 4) = ? ORDER BY done_at').all(year)) {
-      rows.push(sampleLine(marks, 'maint_log', m.id, [m.done_at, 'Ausgabe', 'Wartung', m.title, -Math.abs(m.cost)]));
-    }
-    const shipping = db.prepare('SELECT * FROM purchases WHERE COALESCE(shipping_distributed, 0) = 0 AND shipping > 0 AND substr(date, 1, 4) = ? ORDER BY date').all(year);
-    for (const p of shipping) rows.push(sampleLine(marks, 'purchases', p.id, [p.date, 'Ausgabe', 'Versand', `Versand ${p.shop || ''}`.trim(), -Math.abs(p.shipping)]));
-    return rows;
+    const marks = marksRead(db);
+    return boughtItems(db, year).map((b) => sampleLine(marks, b.table, b.id, [b.date, 'Ausgabe', b.category, boughtLabel(b), -b.price]));
+  }
+  /** Description of a bought item in the annual list. @param {import('./bought-items.js').Bought} b @returns {string} */
+  function boughtLabel({ table, row }) {
+    const shop = row.shop ? ` (${row.shop})` : '';
+    if (table === 'hotends') return `${row.name || 'Hotend'} ${germanDecimal(row.size)} mm ${row.nozzle_type || ''}`.replace(/\s+/g, ' ').trim() + shop;
+    if (table === 'plates') return [row.name, row.type].filter(Boolean).join(' · ') + shop;
+    return table === 'maint_log' ? row.title : `Versand ${row.shop || ''}`.trim();
   }
   /**
    * Annual list: income by payment received (invoice book; orders without an invoice via "paid"), expenses (costs,
@@ -349,7 +351,7 @@ function createSalesYear({ db, getSettings, today, invoiceMod }) {
     const yearText = String(year);
     const settings = getSettings();
     const loose = looseProjectRows(yearText, settings);
-    const rows = [...invoiceMod.yearRows(yearText), ...loose, ...otherYearRows(yearText, settings)];
+    const rows = [...invoiceMod.yearRows(yearText), ...loose, ...marketYearRows(db, yearText), ...otherYearRows(yearText, settings)];
     rows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
     if (rows.some((row) => row.sample)) rows.push(['', 'Hinweis (nicht gezählt)', 'Beispieldaten', 'Diese Liste enthält Beispieldaten', 0]);
     if (testActive(db)) rows.push(['', 'Hinweis (nicht gezählt)', 'Testmodus', 'Testrechnungen und Testzahlungen stehen nicht in dieser Liste', 0]);
@@ -587,6 +589,20 @@ function createBoardCards(deps) {
 }
 
 /**
+ * Without a way to report (tests): nothing is sent.
+ * @param {string} _type
+ * @param {string} _key
+ * @param {Record<string, any>} _msg
+ */
+const NO_NOTIFY = (_type, _key, _msg) => {};
+/**
+ * Without the switches (tests): every function is off.
+ * @param {string} _key
+ * @returns {boolean}
+ */
+const NO_FEATURE = (_key) => false;
+
+/**
  * Sales module.
  * Parts: createSalesCalendar (due dates per day), createSalesYear (prints per person, annual list), createSalesDsgvo
  * (access request, anonymizing); the board, customers, guest link and the routes stay here.
@@ -596,7 +612,7 @@ function createBoardCards(deps) {
  */
 export function createSales({ db, HttpError, send, readBody, getSettings, plannedProgress, progressByProject, today, invoiceMod, transaction,
   onAnonymized = (/** @type {string} */ _no, /** @type {number} */ _id) => {}, beforeAnonymize = (/** @type {string|null} */ _no,
-    /** @type {number} */ _id) => {}, slipCounts = () => new Map() }) {
+    /** @type {number} */ _id) => {}, slipCounts = () => new Map(), notify = NO_NOTIFY, featOn = NO_FEATURE }) {
   /** @type {Map<number, string>} customer names (id → name); shared by board and calendar */
   const customerNames = new Map();
   /** Reload customer names (id → name), for board and calendar. @returns {void} */
@@ -643,6 +659,11 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
     return { ...found, items: found.items.map(slimCustomer) };
   }
 
+  /** The offer as it would be written now, without the note of the workshop. @param {number} id */
+  const offerOf = (id) => invoiceMod.offer(id, {}, false);
+  const offers = createOfferRelease({ db, HttpError, today, notify, offerOf });
+  const offerRoutes = createOfferRoutes({ db, HttpError, send, readBody, transaction, offers, /** Guest link of a released offer. */ link: (id) => link(id, true) });
+
   /**
    * Create a guest link (an existing key stays) or delete it.
    * @param {number} id project
@@ -656,22 +677,39 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
     return { token };
   }
 
+  /** The project a key opens; closed projects are no longer public (the link stays stored in case they are reopened). @param {string} token */
+  function projectOfKey(token) {
+    if (!GUEST_TOKEN_RE.test(String(token || ''))) return null;
+    const project = db.prepare('SELECT * FROM projects WHERE public_token = ?').get(token);
+    return project && !project.closed ? project : null;
+  }
+  /** Released offer for the status page, only with „Angebot per Link annehmen“ on. @param {Record<string, any>} project */
+  const offerShown = (project) => (featOn('offer_accept') && featOn('invoicing') ? offers.publicOffer(project) : null);
   /**
-   * Public (guest link): only the bare minimum, no price, no costs, no customer.
+   * Public (guest link): only the bare minimum, no costs, no customer; a price only with a released offer.
    * @param {string} token key
    * @returns {object|null}
    */
   function publicView(token) {
-    if (!GUEST_TOKEN_RE.test(String(token || ''))) return null;
-    const project = db.prepare('SELECT * FROM projects WHERE public_token = ?').get(token);
-    // closed projects are no longer public (the link stays stored in case the project is reopened)
-    if (!project || project.closed) return null;
+    const project = projectOfKey(token);
+    if (!project) return null;
     const progress = progressOrNull(project.id);
     const settings = getSettings();
     // "Only for me" / "For friends and acquaintances": open → printed → handed over; "I sell": the board columns as before
     const state = usageKindOut(settings) === 'selling' ? { stage: stageOf(project), stages: STAGES } : progressFrom(project);
+    const offer = offerShown(project);
+    // whoever reads an offer is past the request, even if the card on the board was not moved
+    if (offer && state.stage === 'request') state.stage = 'quote';
     return { name: project.name, ...state, due_date: project.due_date || null,
-      progress: progress ? { ready: progress.ready, total: progress.total } : null, from: settings.biz_name || 'Layerholm', updated: today() };
+      progress: progress ? { ready: progress.ready, total: progress.total } : null, from: settings.biz_name || 'Layerholm', updated: today(),
+      offer };
+  }
+  /** The customer's answer to the offer; null = the key opens nothing. @param {string} token @param {Record<string, any>} body */
+  function publicAnswer(token, body) {
+    const project = projectOfKey(token);
+    if (!project || !featOn('offer_accept') || !featOn('invoicing')) return null;
+    offers.answer(project, body);
+    return publicView(token);
   }
   // ---------- Routes ----------
   /**
@@ -681,13 +719,14 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
    * @returns {object}
    */
   function boardResponse(req, url) {
-    const viewer = onlyView(req.me);
-    const full = String(apiValueIn(url.searchParams.get('full') || ''));
+    const people = peopleHidden(req.me), money = purchaseHidden(req.me);
+    const full = url.searchParams.get('full') || '';
     const board = salesBoard(STAGES.some(([k]) => k === full) || full === 'all' ? full : '');
-    const hidden = { customer_id: null, customer: null, price: null, paid: false, cost: null, link: false, invoice_no: null, open: 0 };
-    const projects = board.projects.map((p) => (viewer ? { ...p, ...hidden } : p));
-    const sums = viewer ? Object.fromEntries(Object.entries(board.sums).map(([k, s]) => [k, { n: s.n, value: 0, open: 0 }])) : board.sums;
-    return { stages: STAGES, projects, sums, recent_days: board.recent_days, limited: viewer };
+    const hidden = { ...(people && { customer_id: null, customer: null, link: false, invoice_no: null }),
+      ...(money && { price: null, paid: false, cost: null, invoice_no: null, open: 0 }) };
+    const projects = board.projects.map((p) => (people || money ? { ...p, ...hidden } : p));
+    const sums = money ? Object.fromEntries(Object.entries(board.sums).map(([k, s]) => [k, { n: s.n, value: 0, open: 0 }])) : board.sums;
+    return { stages: stagesShown(getSettings()), projects, sums, recent_days: board.recent_days, limited: people || money };
   }
   /**
    * Routes under /api/sales/<action>/<sub>.
@@ -705,6 +744,7 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
     if (method === 'GET' && action === 'calendar') { send(res, 200, calendarResponse(req, sub, url)); return true; }
     if (action === 'gdpr' && sub && await handleDsgvo(sub, method, req, res)) return true;
     if (action === 'names' && !sub && await names.handle(method, url, req, res)) return true;
+    if (await offerRoutes(action, sub, method, req, res)) return true;
     if (action === 'link' && sub && (method === 'POST' || method === 'DELETE')) { send(res, 200, link(Number(sub), method === 'POST')); return true; }
     if (method === 'GET' && action === 'people' && sub === 'years') { send(res, 200, printYears()); return true; }
     if (method === 'GET' && action === 'people') { send(res, 200, persons(url.searchParams.get('year') || today().slice(0, 4))); return true; }
@@ -712,5 +752,5 @@ export function createSales({ db, HttpError, send, readBody, getSettings, planne
     if (method === 'GET' && action === 'year-hint') { send(res, 200, { hint: yearHint(url) }); return true; }
     return false;
   }
-  return { handle, publicView, salesBoard, customers, yearCsv };
+  return { handle, publicView, publicAnswer, salesBoard, customers, yearCsv };
 }

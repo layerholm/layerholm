@@ -8,6 +8,7 @@ import path from 'node:path';
 import { parse3mf } from '../util/zip3mf.js';
 import { withoutEmpty } from '../printers/empty-record.js';
 import { bambuSend } from '../printers/bambu-send.js';
+import { trayRest } from './ams-plan.js';
 import { parseGcode, isBgcode, bgcodeToText, gcodeEnds } from './gcode-meta.js';
 import crypto from 'node:crypto';
 import { sendToPrinter, SEND_IFACES } from '../printers/print-send.js';
@@ -19,6 +20,8 @@ import { settingSet } from '../core/setting-save.js';
 import { requestInFile, sendFileStream } from '../http/routes-helper.js';
 import { readScope } from '../util/read-scope.js';
 import { cutText } from '../../shared/cut-text.js';
+import { pinOf } from './queue-pin.js';
+import { SAMPLE_REFUSAL } from '../printers/sample-printer.js';
 
 /** largest file that can be uploaded to the queue (bytes) */
 const QUEUE_MAX_BYTES = 800 * 1024 * 1024;
@@ -330,7 +333,7 @@ export function createQueueFiles(core) {
 export function createQueueSend(core) {
   const { HttpError, getRow, logEvent, QUEUE_DIR, queueShown } = core;
   // parts that are created later: looked up at call time (the call without arguments returns the values)
-  const { printerConfig, connOf, bambuLive, functionAn, ACTIVE: getActive, nextPrintClaim } = core.late;
+  const { printerConfig, connOf, bambuLive, featOn, ACTIVE: getActive, nextPrintClaim, bedGuard } = core.late;
 
   // Send straight to the printer (Klipper, OctoPrint, PrusaLink), only if the printer is connected and idle.
   // Only one transfer per printer at a time: two uploads/start commands to the same printer would interfere
@@ -362,20 +365,21 @@ export function createQueueSend(core) {
     if (!fs.existsSync(full)) throw new HttpError(404, 'Datei nicht mehr da');
     const p = getRow('printers', pid);
     if (!p || !p.active) throw new HttpError(400, 'Drucker nicht gefunden');
-    if (functionAn('printer_lock')) assertNotLocked(core.db, pid, p.name);
+    if (featOn('printer_lock')) assertNotLocked(core.db, pid, p.name);
     const cfg = printerConfig(pid);
-    const bambuSendOn = cfg.iface === 'bambu' && functionAn('bambu_send') && functionAn('live_control');
+    const bambuSendOn = cfg.iface === 'bambu' && featOn('bambu_send') && featOn('live_control');
     const direct = Object.hasOwn(SEND_IFACES, cfg.iface);
+    if (cfg.sample) throw new HttpError(400, SAMPLE_REFUSAL);
     if (!direct && !bambuSendOn) throw new HttpError(400, cfg.iface === 'bambu' ?
       'An Bambu senden ist aus. Unter Einstellungen › Funktionen „Live-Steuerung“ und „Datei an Bambu senden“ einschalten (auf eigene Gefahr) oder „Im Slicer ' +
         'öffnen“ nehmen' : `Direkt senden geht nur bei ${sendTypesText()}`);
-    if (direct && !functionAn('direct_send')) throw new HttpError(403, 'Direkt an den Drucker senden ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (direct && !featOn('direct_send')) throw new HttpError(403, 'Direkt an den Drucker senden ist unter Einstellungen › Funktionen ausgeschaltet');
     return { it, full, cfg, bambuSendOn };
   }
   /**
    * Printer connected and idle, confirmations for starting present?
    * @param {object} cfg printer connection
-   * @param {object} body start, bed_clear, own_risk
+   * @param {object} body start, bed_clear, own_risk, bed (mark of the printer when the bed was confirmed)
    * @returns {{live: object, start: boolean}}
    * @throws {HttpError} 409 (not connected / printing) or 400 (confirmation missing)
    */
@@ -387,6 +391,7 @@ export function createQueueSend(core) {
     const start = body.start !== false;
     if (start && body.bed_clear !== true) throw new HttpError(400, 'Bestätigen, dass das Druckbett frei ist');
     if (start && body.own_risk !== true) throw new HttpError(400, 'Bestätigen: Starten auf eigene Gefahr');
+    if (start) bedGuard(cfg.id, body.bed);
     return { live, start };
   }
   /**
@@ -412,12 +417,15 @@ export function createQueueSend(core) {
   async function queueSendBambu({ it, full, cfg }, { live, start }, body) {
     const pid = cfg.id;
     const filaments = queuePlateFilaments(full, it);
+    /** The printer as it is after the upload, which can take a minute: the confirmation of the bed must still hold. */
+    const recheck = () => { if (start) bedGuard(pid, body.bed); return bambuLive(pid); };
     try {
-      const r = await bambuSend({ cfg, conn: /** @type {{ commandAnswered: (payload: object) => Promise<void> }} */ (connOf(pid)), live, recheck: () => bambuLive(pid),
-        full, name: queueShown(it.file), plate: it.plate || 1, filaments, start, timelapse: !!body.timelapse, levelling: body.levelling !== false });
+      const r = await bambuSend({ cfg, conn: /** @type {{ commandAnswered: (payload: object) => Promise<void> }} */ (connOf(pid)), live, recheck,
+        full, name: queueShown(it.file), plate: it.plate || 1, filaments, restOf: trayRest(core, pid, live),
+        start, timelapse: !!body.timelapse, levelling: body.levelling !== false });
       logEvent('warn', 'Bambu senden', `${r.file} an ${cfg.name}${r.started ? ' gestartet' : ' hochgeladen'}`);
       return r;
-    } catch (e) { throw new HttpError(e.status || 502, e.message); }
+    } catch (e) { throw Object.assign(new HttpError(e.status || 502, e.message), { reason: e.reason }); }
   }
   /**
    * Klipper, OctoPrint, PrusaLink: upload the file and start it if requested.
@@ -557,7 +565,7 @@ function createJobMatching(deps) {
 export function createOrderSync(core) {
   const { db, getRow, ARCHIVE_DIR, slicedCache, designKey, QUEUE_DIR, QUEUE_EXT, queueShown, queueFit, runningEntries, printerFitFor } = core;
   // parts that are created later: looked up at call time (the call without arguments returns the modules)
-  const { prTag, notify, functionAn, repair: getRepair, assist: getAssist, nextPrintAfter } = core.late;
+  const { prTag, notify, featOn, repair: getRepair, assist: getAssist, nextPrintAfter } = core.late;
 
   /**
    * Print request of an entry (function "wishes"): number and link for "open link" and "link print file" in the queue.
@@ -566,7 +574,7 @@ export function createOrderSync(core) {
    * @returns {{ id: number, title: string, link: string|null, withdrawn: boolean }|null}
    */
   function wishFrom(it, reads) {
-    if (!it.wish_id || !functionAn('wishes')) return null;
+    if (!it.wish_id || !featOn('wishes')) return null;
     const wishes = reads.once('wishes', () => new Map(reads.prepare('SELECT * FROM wishes').all().map((x) => [x.id, x])));
     const w = wishes.get(it.wish_id);
     if (!w) return null;
@@ -582,14 +590,14 @@ export function createOrderSync(core) {
    */
   function queueRows(items, printers, lives) {
     const reads = readScope(db);
-    const defectSet = functionAn('repairs') ? getRepair().defectPrinters() : new Set();
-    const lockMap = functionAn('printer_lock') ? lockedPrinters(db) : new Map();
+    const defectSet = featOn('repairs') ? getRepair().defectPrinters() : new Set();
+    const lockMap = featOn('printer_lock') ? lockedPrinters(db) : new Map();
     const qc = { items, lives, runningId: runningEntries(items, printers, lives), defectSet, lockMap, reads };
     return items.map((it) => ({
       id: it.id, name: it.name, qty: it.qty, duration_s: it.duration_s, project_id: it.project_id, priority: it.priority || 0,
       file: it.file ? queueShown(it.file) : null,
       filaments: it.filaments.map((f) => ({ type: f.type, color: f.color, used_g: f.used_g })), hints: it.hints || [],
-      printers: printers.map((p) => printerFitFor(it, p, qc)), wish: wishFrom(it, reads),
+      printers: printers.map((p) => printerFitFor(it, p, qc)), wish: wishFrom(it, reads), pinned: pinOf(core, it), piece_texts: it.piece_texts,
     })).map((q) => ({ ...q, best: bestPrinter(q) }));
   }
   // Nozzle diameter: from the file (slicer setting) against the printer, either reported live (Bambu) or the installed hotends
@@ -604,7 +612,7 @@ export function createOrderSync(core) {
    */
   function nozzleCheck(it, pid, l, reads = readScope(db)) {
     const need = Number((it.filaments.find((f) => Number(f.nozzle_diameter) > 0) || {}).nozzle_diameter) || null;
-    if (!need || !functionAn('printer_pick')) return { ok: true, need, have: [] };
+    if (!need || !featOn('printer_pick')) return { ok: true, need, have: [] };
     let have = ((l && l.nozzles) || []).map((z) => Number(z.diameter)).filter((d) => d > 0);
     if (!have.length) {
       try {
@@ -616,14 +624,25 @@ export function createOrderSync(core) {
     have = [...new Set(have.map((d) => Math.round(d * 100) / 100))];
     return { ok: !have.length || have.some((d) => Math.abs(d - need) < 0.01), need, have };
   }
+  /**
+   * The printer a person fixed the entry to takes the place of the recommendation.
+   * @param {Record<string, any>} q queue row including printers
+   * @returns {{ id: number, name: string, ready: boolean, why: string, pinned: boolean }|null} null = that printer is not listed
+   */
+  function fixedPrinter(q) {
+    const p = q.printers.find((x) => x.id === q.pinned.id);
+    if (!p) return null;
+    return { id: p.id, name: p.name, ready: p.fits && p.connected && !p.busy, why: 'nur dort eingeplant', pinned: true };
+  }
   // Recommendation per entry: connected, idle, filament and nozzle fit, otherwise the one that lacks the least
   /**
    * Recommended printer for a queue entry.
    * @param {Record<string, any>} q queue row including printers
-   * @returns {{ id: number, name: string, ready: boolean, why: string }|null} null = function off or no printer connected
+   * @returns {{ id: number, name: string, ready: boolean, why: string, pinned?: boolean }|null} null = function off or no printer connected
    */
   function bestPrinter(q) {
-    if (!functionAn('printer_pick')) return null;
+    if (q.pinned) return fixedPrinter(q);
+    if (!featOn('printer_pick')) return null;
     const cand = q.printers.filter((p) => p.connected && !p.running && !p.defect && !p.locked && !p.fault); // never recommend defective, locked or failing printers
     if (!cand.length) return null;
     /**
@@ -641,13 +660,13 @@ export function createOrderSync(core) {
     const job = getRow('printer_jobs', jobId);
     if (!job) return;
     const qd = queueDone(jobId);
-    if (!functionAn('queue')) return; // ticked off all the same, but no message about a switched-off page
+    if (!featOn('queue')) return; // ticked off all the same, but no message about a switched-off page
     if (qd) notify('print', `queuedone:${jobId}`, { title: `📋 Warteschlange: ${qd.name}${prTag(job.printer_id)}`, hash: '#queue',
       text: qd.left > 0 ? `Gedruckt und abgezogen. Noch ${qd.left}× geplant.` : 'Gedruckt. Aus der Warteschlange abgehakt.' });
     // the next print may run already (the message waited, or is caught up after a restart)
     if (db.prepare('SELECT 1 FROM printer_jobs WHERE printer_id = ? AND ended_at IS NULL').get(job.printer_id)) return;
     if (nextPrintAfter(jobId)) return; // feature "next_print": its own message with one proposal replaces the list below
-    const fit = queueFit().filter((q) => q.printers.some((p) => p.id === job.printer_id && p.fits));
+    const fit = queueFit().filter((q) => (!q.pinned || q.pinned.id === job.printer_id) && q.printers.some((p) => p.id === job.printer_id && p.fits));
     if (!fit.length) return;
     notify('print', `queue:${jobId}`, { title: `📋 Nächster Druck passt${prTag(job.printer_id)}`, hash: '#queue',
       text: `Filament ist geladen für: ${fit.slice(0, 4).map((q) => `${q.name}${q.qty > 1 ? ` (${q.qty}×)` : ''}`).join(', ')}${fit.length > 4 ?
@@ -662,7 +681,7 @@ export function createOrderSync(core) {
    */
   function queueHintDuring(jobId) {
     const job = getRow('printer_jobs', jobId);
-    if (!job || job.state !== 'RUNNING' || !functionAn('queue') || !functionAn('print_hints')) return;
+    if (!job || job.state !== 'RUNNING' || !featOn('queue') || !featOn('print_hints')) return;
     if (!db.prepare("SELECT 1 FROM planned_prints WHERE done = 0 AND COALESCE(hints, '') <> '' LIMIT 1").get()) return;
     const it = matchJob(job, getAssist().plannedList().items);
     if (!it) return;

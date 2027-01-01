@@ -7,8 +7,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { createProfiles } from '../../layerholm/lib/profiles/profiles.js';
-import { aliasAddRoutes, aliasApply, aliasParse, API_ALIASES } from '../../layerholm/lib/http/api-aliases.js';
-import { headerValue } from '../../layerholm/lib/profiles/profile-legacy.js';
 import { HttpError } from '../../layerholm/lib/http/http-error.js';
 
 /** A single PrusaSlicer profile: its name comes from the file name. */
@@ -48,39 +46,13 @@ function profileCaller() {
   };
 }
 
-test('import: the file name comes from X-File-Name, and still from the old header name', async () => {
-  const names = [];
-  for (const header of ['x-file-name', ['x', 'dateiname'].join('-')]) {
-    const call = profileCaller();
-    const r = await call('POST', '/api/profiles/import', SINGLE, { [header]: encodeURIComponent('My Alias TPU.ini') });
-    assert.equal(r.status, 200, header);
-    names.push(r.body.names);
-  }
-  assert.deepEqual(names, [['My Alias TPU'], ['My Alias TPU']]);
-});
-
-test('counter-check: an unknown header name gives no file name, the profile gets another name', async () => {
+test('import: the file name comes from X-File-Name; the header name of earlier versions is ignored', async () => {
   const call = profileCaller();
-  const r = await call('POST', '/api/profiles/import', SINGLE, { 'x-other-name': encodeURIComponent('My Alias TPU.ini') });
-  assert.equal(r.status, 200);
-  assert.ok(!r.body.names.includes('My Alias TPU'), `the name must not come from an unknown header (${JSON.stringify(r.body.names)})`);
-  assert.equal(headerValue({ headers: { 'x-other-name': 'x' } }, 'x-file-name'), '');
-  assert.equal(headerValue({ headers: { 'x-file-name': 'new', [['x', 'dateiname'].join('-')]: 'old' } }, 'x-file-name'), 'new', 'the new header wins');
-});
-
-test('route: the old path of the coverage is rewritten to the new one; the new path and other areas stay', () => {
-  const old = ['', 'api', 'profiles', ['ab', 'deckung'].join('')].join('/');
-  assert.equal(aliasApply(old).pathname, '/api/profiles/coverage');
-  assert.equal(aliasApply('/api/profiles/coverage').changed, false);
-  assert.equal(aliasApply(old.replace('profiles', 'printer')).changed, false, 'the same part under another area is not renamed');
-  assert.equal(aliasApply('/api/profiles/diff').changed, false);
-});
-
-test('counter-check: without the legacy row the old path stays as it is (the row is what rewrites it)', () => {
-  const old = ['', 'api', 'profiles', ['ab', 'deckung'].join('')].join('/');
-  assert.equal(aliasApply(old, aliasParse('')).changed, false);
-  assert.equal(aliasApply(old, aliasAddRoutes(new Map(), [{ kind: 'route', old: 'profiles/' + old.split('/')[3], name: 'profiles/coverage' }])).pathname, '/api/profiles/coverage');
-  assert.ok(API_ALIASES.get('profiles'), 'the area profiles is in the table');
+  const r = await call('POST', '/api/profiles/import', SINGLE, { 'x-file-name': encodeURIComponent('My Alias TPU.ini') });
+  assert.deepEqual(r.body.names, ['My Alias TPU']);
+  const old = await profileCaller()('POST', '/api/profiles/import', SINGLE, { [['x', 'dateiname'].join('-')]: encodeURIComponent('My Alias TPU.ini') });
+  assert.equal(old.status, 200);
+  assert.ok(!old.body.names.includes('My Alias TPU'), 'only the current header names the profile');
 });
 
 test('coverage answers on the new route and the comparison with an own profile has kind `profile`', async () => {

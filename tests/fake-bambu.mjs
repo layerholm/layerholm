@@ -196,7 +196,11 @@ function ftpStore(printer, c, sock, remote) {
   });
   sock.on('end', () => {
     printer.stored[remote] = Buffer.concat(parts);
-    c.say('226 Transfer complete.');
+    /** Confirm the transfer to the sender. */
+    const done = () => c.say('226 Transfer complete.');
+    // fault.storHold: the transfer is confirmed only once the test calls what it was handed
+    if (printer.fault.storHold) printer.fault.storHold(done);
+    else done();
   });
 }
 

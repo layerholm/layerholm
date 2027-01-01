@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isOn } from '../core/features.js';
-import { failedSql } from '../db/open-print.js';
+import { brokenOffSql } from '../db/open-print.js';
 import { errorText } from '../util/util.js';
 import { periodCondition } from '../util/period.js';
 import { plateInName } from '../util/print-plate.js';
@@ -68,7 +68,7 @@ function fileOf(core, name) {
  */
 function store(core, printId, file, hints) {
   const { db } = core;
-  const print = /** @type {any} */ (db.prepare(`SELECT ${failedSql('prints')} AS failed FROM prints WHERE id = ?`).get(printId));
+  const print = /** @type {any} */ (db.prepare(`SELECT ${brokenOffSql('prints')} AS failed FROM prints WHERE id = ?`).get(printId));
   if (!print) return 0; // deleted meanwhile
   const items = /** @type {any[]} */ (db.prepare('SELECT id, spool_id, grams, waste_source FROM print_items WHERE print_id = ?').all(printId));
   const job = db.prepare('SELECT booking FROM printer_jobs WHERE print_id = ? ORDER BY id DESC LIMIT 1').get(printId);

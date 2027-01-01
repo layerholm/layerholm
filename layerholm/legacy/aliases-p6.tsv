@@ -1,10 +1,4 @@
 # Old names that stay valid for package 6: kind <TAB> old <TAB> new <TAB> note. Kinds: route, field, env, flag, file, mcp, wire-key, wire-path, header, command.
-value	scale.rest.path:abbruch	cancel	path part under /api/scale/rest (the browser sends the new one; scripts may still send the old)
-value	scale.rest.path:bestaetigen	confirm	path part under /api/scale/rest
-value	ams.action:bleibt	stays	answer to a "spool out" question of the printer (ams-open) and old_action of ams/load, ams/unload
-value	ams.action:lager	stock	same
-value	ams.action:leer	empty	same
-value	ams.action:zuordnen	assign	answer to a third-party spool question (ams-open)
 value	label.mount:strebe	strut	?mount= of labels/compartment.3mf and preview.svg
 value	label.mount:stange	rod	same
 value	label.mount:griff	handle	same (handle clip of the Panda Station)
@@ -19,23 +13,9 @@ value	label.side:rechts	right	?side= (old name ?seite=) of the rack clamp
 value	label.side:links	left	same
 value	label.placement:buendig	flush	?placement= of the rack clamp
 value	label.placement:mittig	centered	same
-value	hotend.answer:lager	stock	answer of POST printer/hotends/remaining
-value	hotend.answer:defekt	defective	same
-value	hotend.answer:entsorgt	discarded	same
-value	hotend.answer:spaeter	later	same
-value	calib.kind:sorte	variety	kind of a calibration (request and answer field kind)
-value	calib.kind:rolle	spool	same
-value	print.result:gut	good	result of a print in a request (POST prints, ratings)
-value	print.result:maengel	flawed	same
-value	print.result:teil	partial	same
-value	print.result:fehl	failed	same
 value	bot.print_result:gut	good	button data b:<id>:<word> and r:<id>:<word> of already sent Telegram messages
 value	bot.print_result:maengel	flawed	same
 value	bot.print_result:fehl	failed	same
-value	print.sale:verkauf	selling	usage type of a print in a request
-value	printer.track_switch:ja	yes	PUT of the printer field track_switch
-value	printer.track_switch:nein	no	same
 file	drucker-zertifikate.json	printer-certificates.json	learned printer certificates
 file	drucker-zertifikate.json.vorher	printer-certificates.json.before	backup copy of that file
 wire-key	printer-certificates:lern_port	learn_port	key inside an entry of printer-certificates.json
-header	X-Druckbar	X-Printable	response header of archive/download (1 = printable file, 0 = preview copy); the server sends both names

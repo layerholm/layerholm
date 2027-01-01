@@ -92,7 +92,7 @@ function stock() {
     INSERT INTO parts VALUES (5, 'Schrauben M3', '', '', NULL, 'Stück');
     CREATE TABLE label_map (code TEXT PRIMARY KEY, location TEXT);
     CREATE TABLE print_items (print_id INTEGER, spool_id INTEGER, label TEXT, grams REAL);
-    CREATE TABLE spools (id INTEGER PRIMARY KEY, material TEXT, color TEXT, color_hex TEXT, manufacturer TEXT);
+    CREATE TABLE spools (id INTEGER PRIMARY KEY, material TEXT, color TEXT, color_hex TEXT, more_colors TEXT, manufacturer TEXT);
     CREATE TABLE plates (id INTEGER PRIMARY KEY, name TEXT);`);
   return db;
 }
@@ -162,7 +162,7 @@ const OLD = [['alt Deckel', 'R:1', 'HTTP://LAGER.LOCAL:3000/R/1'], ['alt Fach', 
   // small-part labels printed up to 21.12.2026 carry the old page name, on the label sheet in capital letters
   ['alt Kleinteil', 'P:5', 'HTTP://LAGER.LOCAL:3000/#KLEINTEILE?ID=5'], ['alt Kleinteil auf Chip', 'P:5', 'http://lager.local:3000/#kleinteile?id=5']];
 const ALL = [...LABELS, ...OLD];
-const PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=', G: 'printer?t=live&p=', J: 'slip?id=' };
+const PAGES = { R: 'lid?no=', S: 'spool?id=', T: 'variety?id=', D: 'prints?id=', F: 'compartment?code=', P: 'small-parts?id=', G: 'printer?t=live&at=device&p=', J: 'slip?id=' };
 /** "R:1" → parts. @param {string} means @returns {{ kind: string, value: string }} */
 const expected = (means) => ({ kind: means.split(':')[0], value: means.split(':')[1] });
 

@@ -42,10 +42,28 @@ function paidNote(items, costs) {
   return `Deine Ausgaben enthalten schon ${linesText(lines)} für Rollen. Gehören sie zu diesen Rollen, zählt ihr Preis doppelt. Lösche sie dann unter „Ausgaben“.`;
 }
 
+/** Note on rolls that arrive without their compartment. @param {Record<string, any>[]} items converted spools @returns {string} */
+function binNote(items) {
+  const lost = items.filter((x) => x.bin_lost).length;
+  if (!lost) return '';
+  return `${counted(lost, 'Rolle kommt', 'Rollen kommen')} ohne Fach: Das Fach ist belegt oder es gibt es an diesem Lagerort nicht.`;
+}
+
+/** Note on rolls with more left than they hold when full. @param {Record<string, any>[]} items converted spools @returns {string} */
+function restNote(items) {
+  const lines = [...new Set(items.filter((x) => x.rest_over).map((x) => x.line))];
+  if (!lines.length) return '';
+  const where = lines.slice(0, COLUMNS_SHOWN).join(', ') + (lines.length > COLUMNS_SHOWN ? ' und weitere' : '');
+  return `${lines.length === 1 ? 'Zeile' : 'Zeilen'} ${where}: mehr Rest als das Rollengewicht. Die App kürzt den Rest auf das Rollengewicht. `
+    + 'Ohne den Status „angebrochen“ gilt die Rolle als neu.';
+}
+
 /** Columns with content that no app column takes. @param {string[]} header @param {string[][]} rows @param {Record<string, any>} map @returns {string[]} */
 function lostColumns(header, rows, map) {
   const used = new Set(Object.keys(map).filter((c) => isMapped(map, c)).map((c) => Number(map[c])));
-  return header.map((h, i) => ({ name: String(h).trim(), i })).filter(({ name, i }) => name && !used.has(i) && rows.some((r) => String(r[i] ?? '').trim()))
+  // the roll number of our own stock export is expected to be new after an import: nothing to report
+  return header.map((h, i) => ({ name: String(h).trim(), i }))
+    .filter(({ name, i }) => name && name !== 'Rollennummer' && !used.has(i) && rows.some((r) => String(r[i] ?? '').trim()))
     .map(({ name }) => `„${name}“`);
 }
 
@@ -120,6 +138,6 @@ function unknownPrinterNote(items, idOf) {
  */
 export function importNotes({ kind, header, rows, map, items, leftOut, costs, printerIdOf }) {
   return [columnsNote(lostColumns(header, rows, map)), ...textNotes(kind, rows, map), ...(kind === 'costs' ? [leftOutNote(leftOut), ...costNotes(items)] : []),
-    kind === 'spools' ? paidNote(items, costs()) : '', kind === 'prints' ? printerNote(map) : '',
+    kind === 'spools' ? paidNote(items, costs()) : '', restNote(items), binNote(items), kind === 'prints' ? printerNote(map) : '',
     ['prints', 'costs'].includes(kind) ? unknownPrinterNote(items, printerIdOf) : ''].filter(Boolean);
 }

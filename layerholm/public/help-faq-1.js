@@ -18,13 +18,15 @@ HELP_DATA.faq.push(
       `Beim ersten Öffnen auf einem Gerät fragt die App, was es ist, und schlägt nach Bildschirmgröße etwas vor. <b>PC</b>: Menü links mit allen Bereichen, Inhalt
         auf einer breiten Fläche. <b>Tablet</b>: schmale Leiste links, mehr Platz für Listen. <b>Handy</b>: Leiste unten. Jedes Gerät merkt sich seine eigene Wahl;
         ändern unter <b>Einstellungen › Darstellung › Ansicht für dieses Gerät</b>. Wird das Fenster sehr schmal, zeigt die App die Handy-Leiste.`,
-            'ansicht handy tablet pc laptop menü links seitenleiste breit bildschirm auflösung', '#settings?g=display&f=set-display'],
+            'ansicht handy tablet pc laptop menü links seitenleiste breit bildschirm auflösung', '#settings?g=display&f=device-view'],
     ['Erste Schritte', 'Kann ich die App erst mal mit Beispieldaten ausprobieren?',
       `Ja. Tippe im Einrichtungsassistenten oder auf der noch leeren Lagerseite auf <b>Beispieldaten laden</b>. Später geht das unter <b>Einstellungen
-        › Datensicherung &amp; Export › Beispieldaten &amp; Zurücksetzen</b>. Die App legt erfundene Drucker (Attrappen), Rollen, Drucke, Projekte, Kunden, Ausgaben
-        und Wünsche an. Die Drucker haben keine Verbindung, die App verschickt nichts. Hast du schon eigene Einträge, fragt sie vorher nach.
+        › Datensicherung &amp; Export › Beispieldaten &amp; Zurücksetzen</b>. Die App legt erfundene Daten an, passend zu deiner
+        Nutzungsart: Beispieldrucker, Rollen, Drucke, Projekte, Warteschlange, Lager, je nachdem auch Wünsche, Kunden und Rechnungen (Nummer BEISPIEL-…).
+        Die Beispieldrucker starten nichts, die App verschickt nichts von selbst. Hast du schon eigene Einträge, fragt sie vorher nach.
         <b>Beispieldaten entfernen</b> löscht genau diese Einträge und stellt die dabei gesetzten Einstellungen zurück. Was du selbst angelegt hast,
-        bleibt. Wer neu anfangen will: <b>Alles zurücksetzen</b> löscht alle Daten (Konten, Drucker und Bibliothek bleiben, Einstellungen wahlweise); vorher
+        bleibt. Wer neu anfangen will: <b>Alles zurücksetzen</b> löscht alle Daten, auch API-Schlüssel, Webhooks und verbundene Assistenten
+        (Konten, Drucker und Bibliothek bleiben, Einstellungen wahlweise); vorher
         legt die App automatisch eine Sicherung an. Du handelst auf eigene Verantwortung: Rechnungen musst du in der Regel 8 Jahre aufbewahren, lade die Sicherung
         also herunter. Mit dem Haken <b>Werkszustand</b> (Admin-Passwort und zusätzlich <b>KONTEN LÖSCHEN</b> eintippen) sind auch alle Konten, Drucker und
         Einstellungen weg; danach startet die Einrichtung wie frisch installiert.`,
@@ -48,13 +50,15 @@ HELP_DATA.faq.push(
         ⋮ › App installieren, iPhone: Teilen-Symbol). Danach startet Layerholm wie eine normale App. Das Handy muss im selben WLAN sein.`,
             'installieren pwa homescreen qr code local adresse', ''],
     ['Erste Schritte', 'Ich brauche nur das Filamentlager. Geht das?',
-      'Ja. Unter <b>Einstellungen › Funktionen</b> alles abschalten, was du nicht brauchst. Es verschwindet aus den Menüs, die Daten bleiben erhalten.',
+      'Ja. Unter <b>Einstellungen › Funktionen</b> alles abschalten, was du nicht brauchst. Es verschwindet aus den Menüs, die Daten bleiben erhalten. ' +
+      'Kleinere Schalter findest du unter ihrem Hauptschalter: Tippe auf die Zeile <b>Unterpunkte</b> oder nutze die Suche.',
         'funktionen abschalten einfach', '#settings?g=features&f=feat-q'],
     ['Erste Schritte', 'Was dürfen die verschiedenen Benutzer?',
       `<b>Admin</b> alles; <b>Werkstatt</b> Lager, Drucke, Einkauf und Ware einbuchen, aber keine Einstellungen und keine E-Mail-Adressen von Kunden
         (die trägt ein Admin ein); <b>Nur ansehen</b> sieht Lager, Drucker und Drucke und
         ändert nichts; Kunden, Rechnungen, Verkaufspreise, Kalkulation und Bankangaben bleiben verborgen, ebenso Drucker-Adressen, Seriennummern, Kamera-Adressen und Namen
-        („für wen“, „verliehen an“) und was du für Einkäufe und Ausgaben bezahlt hast. Material- und Druckkosten sind sichtbar.`,
+        („für wen“, „verliehen an“) und was du für Einkäufe und Ausgaben bezahlt hast. Material- und Druckkosten sind sichtbar.
+        Ein Admin kann je Konto unter <b>Rechte je Bereich</b> einzelne Bereiche erlauben oder sperren.`,
           'rechte rolle kundendaten nur ansehen adresse seriennummer namen verborgen', '#settings?g=account&f=usr-add'],
     ['Sicherheit & Daten', 'Ich drucke für Kunden und lasse sie in den Gast-Zugang: was brauche ich?',
       `Schalte unter <i>Einstellungen › Drucken für andere</i> <b>Gäste sind auch Kunden (geschäftlich)</b> ein. Dann
@@ -109,7 +113,7 @@ HELP_DATA.faq.push(
       `Ja, mit der Funktion <b>KI-Assistent-Schnittstelle (MCP)</b> (Standard aus, braucht „API-Schlüssel und Webhooks“). Adresse
         <code>/mcp</code> plus API-Schlüssel; die Anleitung für Claude Code und Claude Desktop steht bei den API-Schlüsseln. Der Assistent kann Lager, Drucker,
         Warteschlange, letzte Drucke und Einkaufszettel lesen; mit Schreib-Schlüssel auch etwas auf den Einkaufszettel setzen. Was er mit den Antworten macht (z. B.
-        an eine Cloud-KI schicken), liegt beim Assistenten.`,
+        an eine Cloud-KI schicken), liegt beim Assistenten. Ohne Schlüssel geht es mit <b>Assistenten mit Anmeldung verbinden</b>.`,
             'mcp ki assistent claude chatgpt bestand abfragen', '#settings?g=backup&f=api-settings'],
     ['Drucker & Drucke', 'XRechnung oder ZUGFeRD: was soll ich nehmen?',
       `Beides sind gültige E-Rechnungen nach EN 16931. <b>XRechnung</b> ist eine reine XML-Datei; Pflicht bei Behörden, viele Firmen wollen genau die.
@@ -121,7 +125,8 @@ HELP_DATA.faq.push(
       `Ja, mit der Funktion <b>Etikettendrucker im Netzwerk</b>: <b>Brother QL</b> (z. B. QL-820NWB, QL-1110NWB mit DK-Rollen) und
         <b>Zebra</b> bzw. Drucker mit ZPL (TSC, Godex …). Unter <i>Einstellungen › Lager › Etikettendrucker</i> Adresse, Modell und Etikettenrolle eintragen und ein
         <b>Testetikett</b> drucken: Rahmen, Diagonale und das Quadrat oben links zeigen, ob alles richtig sitzt. Danach fragt die App beim Etikettendruck, wohin.
-        Dymo, Niimbot und USB-Drucker gehen weiter über den normalen Druckdialog. ${TERMS_UNCHECKED}`, 'etikettendrucker brother ql zebra zpl dymo niimbot etikett drucken',
+        Dymo, Niimbot und USB-Drucker gehen weiter über den normalen Druckdialog. Wähl dafür auf der Druckseite dein Papier (z. B. 50 × 30 oder 54 × 17 mm)
+        und im Druckdialog dieselbe Größe. ${TERMS_UNCHECKED}`, 'etikettendrucker brother ql zebra zpl dymo niimbot etikett drucken',
           '#settings?g=stock&f=lp-settings'],
     ['Drucker & Drucke', 'Kann ich Rechnungen per E-Mail verschicken?',
       `Ja, mit der Funktion <b>E-Mail</b> (Standard aus). Erst unter
@@ -182,8 +187,11 @@ HELP_DATA.faq.push(
         seinen Halter):
         Dort die Rolle einlegen, die gerade auf dem Drucker
         hängt, dann bucht die App von genau dieser Rolle. Die App steuert nichts, sie liest nur mit. Bei OctoPrint müssen Druckdateien in OctoPrint liegen (nicht
-        nur auf der SD-Karte des Druckers), sonst fehlt der Verbrauch und du erfasst den Druck unter <i>Drucker › Druck erfassen</i> von Hand.`,
-                      'prusa prusalink mk4 xl mini core creality klipper moonraker mainsail fluidd voron octoprint octopi elegoo anycubic sovol andere hersteller ' +
+        nur auf der SD-Karte des Druckers), sonst fehlt der Verbrauch und du erfasst den Druck unter <i>Drucker › Druck erfassen</i> von Hand.<br>
+        Nur lesen kann die App außerdem <b>Raise3D Pro2</b> sowie, als Beta, <b>Elegoo Centauri Carbon</b> und <b>Flashforge AD5M, AD5M Pro, AD5X</b>.
+        Diese Anbindungen sind ab Werk aus und an keinem echten Gerät geprüft.`,
+                      'prusa prusalink mk4 xl mini core creality klipper moonraker mainsail fluidd voron octoprint octopi elegoo flashforge raise3d ' +
+                        'anycubic sovol andere hersteller ' +
                         'schnittstelle api key spule am drucker gcode bgcode', '#settings?g=printer&f=prn-add'],
     ['Erste Schritte', 'Mein Drucker wird nicht richtig angezeigt. Wie helfe ich dem Entwickler?',
       `Mit <b>Diagnose aufzeichnen</b> in der Druckerkarte unter <b>Einstellungen › Drucker & Mehrfarb-Einheiten</b> (nur Admins, Funktion „Diagnose-Aufzeichnung für
@@ -197,7 +205,7 @@ HELP_DATA.faq.push(
             'diagnose aufzeichnen rohdaten fehler melden entwickler creality k2 k1 bambu klipper octoprint prusalink datei json unkenntlich', '#settings?g=printer&f=printer-diag'],
 
     ['Lager & Rollen', 'Kann ich nach Carbon, matt, Seide oder 2,85 mm filtern?',
-      `Ja. Im Lager steht neben Material und Lagerort ein Filter <b>Alle Merkmale</b> (Funktion „Material-Merkmale als Filter“). Die App erkennt die Merkmale aus
+      `Ja. Im Lager steht hinter <b>Mehr Filter</b> der Filter <b>Alle Merkmale</b> (Funktion „Material-Merkmale als Filter“). Die App erkennt die Merkmale aus
         Material, Farbe, Hersteller und Notiz: Carbon (CF), Glasfaser (GF), matt, Seide/Silk, schnell (HS/HF), leuchtend, transparent, mehrfarbig, 2,85 mm und
         TPU-Härte wie 95A. Die App zeigt nur Merkmale, die im Lager vorkommen. Fehlt eins, schreib es in die Notiz der Rolle (z. B. „2,85 mm“).`,
             'filter merkmal carbon cf gf matt seide silk 2,85 tpu härte shore', '#stock?f=f-trait'],
@@ -224,6 +232,10 @@ HELP_DATA.faq.push(
     ['Lager & Rollen', 'Wie funktioniert der Mindestbestand?',
       'Im Steckbrief einer Sorte (Rollenkarte › Steckbrief) die Mindestzahl Rollen eintragen. Fällt die Sorte darunter, kommt ein Hinweis im Lager, eine Meldung und ein ' +
         'Eintrag im Bestellvorschlag.', 'mindestbestand nachkaufen', '#stock'],
+    ['Einkauf', 'Sorte nicht mehr bestellen: wie geht das?',
+      'Unter <b>Einkauf › Bestellvorschlag</b> tippst du an der Sorte auf <b>Nicht mehr bestellen</b>. Deine Rollen bleiben im Lager. Unten im selben Fenster holst du sie ' +
+        'mit <b>Wieder vorschlagen</b> zurück. Ist eine Sorte aufgebraucht und hat keinen Mindestbestand, steht sie dort unter „Aufgebraucht, ohne Mindestbestand“, mit ' +
+        '<b>+ Einkaufszettel</b> und <b>Nicht mehr bestellen</b>.', 'nicht mehr bestellen aufgebraucht leer nachbestellen abschalten', '#purchase'],
     ['Lager & Rollen', 'Wie drucke ich QR-Deckel und Fach-Etiketten?',
       `Unter <b>Lager › QR-Codes</b> Nummern wählen und die 3MF herunterladen. Du brauchst einen <b>Mehrfarbdrucker</b>, der Weiß und Schwarz in derselben Schicht
         druckt (z. B. Bambu mit AMS, Prusa mit MMU/XL, Creality mit CFS); ein Farbwechsel per Pause reicht nicht. In Bambu Studio oder OrcaSlicer öffnen: Filament 1
@@ -327,7 +339,10 @@ HELP_DATA.faq.push(
         (Knopf <i>Rolle zuordnen</i> führt zu den Fächern), „Rolle nicht eindeutig“, „Druckdatei konnte nicht vom Drucker geholt werden“, „Automatisch buchen
         ist aus“ (Knopf zur Einstellung) oder „Druck lief, als die App nicht lief“. Dort Rollen wählen und buchen, oder darunter bei „Selbst erfassen“ von Hand.
         Eine Rolle in einer anderen Farbe als in der Datei nimmt die App nicht von selbst, außer der Drucker meldet ihr Fach.
-        Die App bucht automatisch nur, solange der Druck läuft. Unter Einstellungen › Drucker & Mehrfarb-Einheiten muss „Druckdatei beim Start vom Drucker holen“ an
+        Steht da „nur eine andere Datei mit diesem Namen“ (Bambu), passen Restzeit oder Schichtzahl der Datei nicht zu deinem Druck. Trag dann das Gewicht ein
+        oder erfasse den Druck aus der richtigen Datei.
+        Die App bucht automatisch nur, solange der Druck läuft. Kommt die Datei erst nach dem Ende, buchst du ihn mit einem Klick.
+        Unter Einstellungen › Drucker & Mehrfarb-Einheiten muss „Druckdatei beim Start vom Drucker holen“ an
         sein. Typische Gründe: Druck vom
         USB-Stick (Bambu); bei <b>OctoPrint</b> liegt die Datei auf der SD-Karte des Druckers statt in OctoPrint; <b>PrusaLink</b> gibt die Datei nur heraus,
         solange der Druck läuft; bei Druckern ohne Mehrfarb-Einheit ist im Fach „Spule am Drucker“ keine Rolle eingelegt; fehlen in der Datei die Slicer-Angaben (z. B. manche
@@ -340,6 +355,13 @@ HELP_DATA.faq.push(
     ['Drucker & Drucke', 'Wie trage ich ein Teil als Fehldruck ein?',
       `Im Verlauf den Druck antippen und <b>Fehldruck</b> mit Grund wählen, oder <b>Teilweise</b> (z. B. 6 von 8 gut). Das Filament bleibt abgezogen, die Auswertung
         „Wo hakt es?“ zählt die Gründe.`, 'bewerten schlecht spaghetti', '#printer?t=history&f=d-list'],
+    ['Drucker & Drucke', 'Warum fehlen die Gramm?',
+      `Bei einem Druck ohne Gramm hat die App kein Filament abgebucht. Das passiert, wenn die App die Druckdatei beim Start nicht lesen konnte, wenn dein Drucker keine Angaben
+        zum Verbrauch liefert oder wenn du ohne Rolle gebucht hast. Im <b>Verlauf</b> zeigt <b>Ohne Gramm</b> alle betroffenen Drucke. Dort tippst du auf
+        <b>Filament nachtragen</b> oder, wenn nichts abzuziehen ist, auf <b>Braucht keins</b>. Liegt die Druckdatei noch in der App, schlägt
+        <b>Gramm aus der Druckdatei</b> die Werte vor. Mit <b>Druckdatei nachholen</b> (Einstellungen › Funktionen, ab Werk aus, nicht an echtem Gerät geprüft) holt
+        die App die Datei auch vom Drucker (Bambu, Klipper, OctoPrint). Die App bucht erst, wenn du zustimmst.`,
+              'gramm fehlen ohne verbrauch nicht abgezogen nachtragen filament leer 0 g druckdatei holen', '#printer?t=history&f=nograms'],
     ['Drucker & Drucke', 'Wie setzen sich die Druckkosten zusammen?',
       'Filament (Preis der Rolle je Gramm) + Strom (gemessen oder Druckzeit × Watt × Strompreis) + Verschleiß (Anschaffungspreis ÷ Lebensdauer in Stunden) + ' +
       'Verbrauchsmaterial je Stunde, dazu Kleinteile und Fehldruck-Aufschlag. Bei „Verkauf“ ' +
@@ -395,6 +417,9 @@ HELP_DATA.faq.push(
     ['Warteschlange & Druckordner', 'Brauche ich den Druckordner zum Drucken?',
       `Nein. Er ist nur für Dateien, die du <b>einplanen</b> (Warteschlange, Projekte) oder <b>ohne Drucker-Verbindung erfassen</b> willst. Gedruckt wird wie gewohnt
         aus deinem Slicer.`, 'freigabe samba netzlaufwerk', '#printer?t=queue'],
+    ['Drucker & Drucke', 'Wo finde ich den Zugangscode meines Bambu-Druckers?',
+      `Am Display des Druckers, je nach Modell:${helpAccessCodeListHtml()}`, 'zugangscode access code lan display bambu modell a1 p1s x1 h2d',
+      '#settings?g=printer&f=code'],
     ['Drucker & Drucke', 'Findet die App meinen Drucker selbst?',
       '<b>Bambu Lab: ja.</b> Unter <i>Einstellungen › Drucker & Mehrfarb-Einheiten</i> bzw. im Einrichtungs-Assistenten <b>Im Netz suchen</b> tippen. Nach etwa 6 ' +
         'Sekunden stehen alle ' +
@@ -427,7 +452,7 @@ HELP_DATA.faq.push(
         <i>Einstellungen › Drucker & Mehrfarb-Einheiten › Diagnose aufzeichnen</i>; dort öffnet <b>Problem melden</b> den passenden Text.`,
             'fehler problem melden bug käfer wunsch idee github konto issue feedback mail e-mail bild screenshot foto', '#report?f=report'],
     ['Sicherheit & Daten', 'Was passiert, wenn ich das Sicherungs-Passwort und den Wiederherstellungscode verliere?',
-      `Dann kann niemand die verschlüsselten Sicherungen mehr öffnen: <b>Passwort und Code weg = Sicherung weg</b>. Die App speichert keins von beiden.
+      `Dann kann niemand die verschlüsselten Sicherungen mehr öffnen: <b>Passwort und Wiederherstellungscode weg = Sicherung weg</b>. Die App speichert keins von beiden.
         Du brauchst eins davon zum Zurückspielen und für den Umzug auf einen neuen Rechner, nicht für die Nachtsicherung. Bewahre das Passwort im
         Passwortmanager und den ausgedruckten Code getrennt
         von Layerholm auf. Wer die Verschlüsselung übersprungen hat, hat
@@ -454,6 +479,23 @@ HELP_DATA.faq.push(
         wählen, IP-Adresse eintragen, das Passwort als Code. Die App zeigt Stand, Fortschritt, Restzeit, beide Düsen und Bett und steuert nichts. ${TERMS_UNCHECKED}
         Schick Rückmeldungen über <i>Hilfe › Fehler melden</i>.`,
             'raise3d pro2 plus remote access api nur lesen zwei düsen', '#settings?g=printer'],
+    ['Drucker & Drucke', 'Kann ich einen Elegoo Centauri Carbon anbinden?',
+      `Als Beta, an keinem echten Gerät geprüft, nur lesend und ab Werk aus: <i>Einstellungen › Funktionen › Für Fortgeschrittene</i> „Elegoo Centauri Carbon“.
+        Danach beim Drucker den Typ „Elegoo Centauri Carbon“ wählen und die IP-Adresse eintragen. Die App zeigt Stand, Fortschritt, Restzeit, Temperaturen und
+        Dateiname. Sie steuert nichts und kennt die CANVAS-Farben noch nicht. Gramm und Kosten trägst du beim Buchen ein. Stimmt etwas nicht, zeichne unter
+        <i>Einstellungen › Drucker</i> eine Diagnose auf und schick sie über <i>Hilfe › Fehler melden</i>.`,
+            'elegoo centauri carbon canvas sdcp beta nur lesen', '#settings?g=printer'],
+    ['Drucker & Drucke', 'Kann ich einen Flashforge Adventurer 5M oder AD5X anbinden?',
+      `Als Beta, an keinem echten Gerät geprüft, nur lesend und ab Werk aus: <i>Einstellungen › Funktionen › Für Fortgeschrittene</i> „Flashforge Adventurer 5M / AD5X“.
+        Schalte am Drucker den Modus „Nur LAN“ ein. Wähle danach beim Drucker den Typ „Flashforge“ und trag IP-Adresse, Seriennummer und Zugangscode ein.
+        Die App zeigt Stand, Fortschritt, Restzeit, Temperaturen, Dateiname und beim AD5X die Farben. Sie steuert nichts. Gramm und Kosten trägst du beim Buchen ein.
+        Stimmt etwas nicht, zeichne unter <i>Einstellungen › Drucker</i> eine Diagnose auf und schick sie über <i>Hilfe › Fehler melden</i>.`,
+            'flashforge adventurer 5m pro ad5x ifs nur lan beta nur lesen', '#settings?g=printer'],
+    ['Drucker & Drucke', 'Kann ich einen Anycubic Kobra mit ACE Pro anbinden?',
+      `Mit der Original-Firmware nicht: Ihre lokale Schnittstelle ist verschlüsselt und nur für die Programme von Anycubic gedacht. Das umgeht die App nicht.
+        Mit der Community-Firmware „Rinkhals“ (auf eigene Gefahr, nicht von Anycubic) spricht der Drucker wie Klipper: Dann wähle den Typ „Klipper (Moonraker)“.
+        Das ist an keinem echten Gerät geprüft. Ohne Anbindung erfasst du Drucke unter <i>Drucker › Druck erfassen</i>.`,
+            'anycubic kobra 2 3 s1 ace pro rinkhals klipper lan modus', '#settings?g=printer'],
     ['Sicherheit & Daten', 'Warum sieht mein Gast keinen Knopf zum Hochladen?',
       `Modelle (3MF, STL) lädt ein Gast nur dann zu einem Wunsch hoch, wenn zwei Dinge an sind: in der App die Funktion
         <b>Gast-Zugang: Modelle der Gäste</b> (<i>Einstellungen › Funktionen</i>) und im Gast-Zugang selbst die Einstellung
@@ -479,7 +521,7 @@ HELP_DATA.faq.push(
         und dauerhaft auf der Seite unter <i>Anmeldeseite für Gäste</i>, mit Kopieren und Ändern.
         Ob Gäste auch von außen kommen, stellst du dort unter <i>Zugang von außen</i> ein: aus (Vorgabe, mit <b>Speichern</b> übernehmen),
         an mit Zwei-Faktor (Code aus einer Authenticator-App, empfohlen)
-        oder an mit sicherem Passwort. Weniger Schutz bestätigst du extra. Passkey oder Fingerabdruck gibt es noch nicht.
+        oder an mit sicherem Passwort. Weniger Schutz bestätigst du extra. Für Gäste gibt es noch keinen Passkey und keinen Fingerabdruck, für Konten in der App schon.
         Beim Autor lief sie aus dem Internet mit echten Gästen. Fotos und Dateien haben sie dabei noch nicht angehängt.
         <b>Lade zuerst nur Testgäste ein</b>. Einrichtung und Stand stehen in der
         <code>README.md</code> und der <code>OPERATION.md</code> im Projekt. Den Port 3101 nie nach außen freigeben, Port 3100 aus dem Internet nur hinter HTTPS
@@ -491,8 +533,9 @@ HELP_DATA.faq.push(
       `Ist die Einladung noch nicht angenommen, tippe unter <i>Mehr › Gäste</i> auf <b>Neuen Link schicken</b>. Der alte Link gilt dann nicht mehr. Je Gast
         gehen höchstens 3 neue Links pro Stunde. Gibt es schon ein Konto, schalte unter <i>Einstellungen › Funktionen</i> <b>Gast-Zugang: Anmeldung
         zurücksetzen</b> ein und tippe beim Gast auf <b>Zugang zurücksetzen</b>. Der Link gilt 24 Stunden und nur einmal, du gibst ihn selbst weiter. Damit setzt der Gast
-        ein neues Passwort und richtet den Authenticator neu ein. Bis dahin gilt der alte Zugang. Eine ältere Fassung des Gast-Zugangs kennt das nicht und meldet es.`,
-          'gast link verloren abgelaufen neu schicken zugang zurücksetzen passwort vergessen authenticator handy weg', '#guests'],
+        ein neues Passwort und richtet den Authenticator neu ein. Bis dahin gilt der alte Zugang. Eine ältere Fassung des Gast-Zugangs kennt das nicht und meldet es.<br>
+        Will er nur die Zwei-Faktor-Anmeldung nachholen oder das Handy wechseln, geht das in seinem Gast-Zugang unter <b>Mein Konto</b>.`,
+          'gast link verloren abgelaufen neu schicken zugang zurücksetzen passwort vergessen authenticator handy weg wechseln zwei-faktor', '#guests'],
     ['Sicherheit & Daten', 'Wie erfährt mein Gast, dass der Druck zum Abholen bereit ist?',
       `Schalte <b>Gast-Zugang: Abholung</b> ein (<i>Einstellungen › Funktionen</i>). Ist der Wunsch gedruckt, sieht der Gast „Fertig“. „Abholbereit“ sieht er
         erst, wenn du beim Wunsch <b>Abholbereit melden</b> anhakst. Du kannst einen Hinweis dazuschreiben und mit <b>Foto vom fertigen Druck</b> ein Bild
@@ -550,7 +593,8 @@ HELP_DATA.faq.push(
       `Nur wenn du es antippst. Die Warteschlange (Reiter <b>Drucker › Warteschlange</b>) sagt, was als Nächstes passt und auf welchem Drucker, mit
         <b>Empfohlen</b>: Filament geladen, Düse passt (Durchmesser aus der Datei gegen die verbaute Düse), Drucker frei. Ist er frei:
         <b>Im Slicer öffnen</b> (fertig geslict, dort drucken) oder, wenn du die Funktion „Datei direkt an Klipper, OctoPrint, PrusaLink senden“ eingeschaltet
-        hast (ab Werk aus), bei Klipper, OctoPrint und PrusaLink <b>An … senden</b>, auf Wunsch nur hochladen. Aus Archiv
+        hast (ab Werk aus), bei Klipper, OctoPrint und PrusaLink <b>An … senden</b>, auf Wunsch nur hochladen.
+        Am Eintrag steht der Knopf für den empfohlenen Drucker, die anderen findest du unter <b>Drucker, Reihenfolge und mehr</b>. Aus Archiv
         und Bibliothek geht das mit <b>Direkt drucken …</b> in einem Schritt. Starten nur, wenn du „Bett frei“ und „auf eigene Gefahr“ bestätigst. Von selbst
         startet nichts.`,
               'automatisch starten drucker frei direkt drucken senden empfohlen düse', '#printer?t=queue'],
@@ -590,8 +634,9 @@ HELP_DATA.faq.push(
     ['Warteschlange & Druckordner', 'Wann wird welcher Drucker frei?',
       `Schalte die Funktion <b>Zeitleiste je Drucker</b> ein (Einstellungen › Funktionen, ab Werk aus). Die Warteschlange zeigt dann je Drucker eine Zeile mit Balken:
         den laufenden Druck mit der Restzeit vom Drucker und danach die geplanten Einträge. Welcher Drucker einen Eintrag bekommt, schlägt die App vor. Sie rechnet wie beim
-        Zeitplan in der Warteschlange. <b>◆</b> markiert den Termin. Passt er nicht mehr, steht das beim Eintrag. Einträge ohne Druckzeit stehen unter
-        <b>Nicht eingeplant</b>. Tippst du einen Eintrag an, springt die Seite zu seiner Karte. Die Zeitleiste startet nichts.`,
+        Zeitplan in der Warteschlange. <b>◆</b> markiert den Termin. Passt er nicht mehr, steht das beim Eintrag. Die Angaben als Text stehen unter
+        <b>Plan als Liste</b>, dort findest du unter <b>Nicht eingeplant</b> auch die Einträge ohne Druckzeit. 
+        Tippst du einen Eintrag an, springt die Seite zu seiner Karte. Die Zeitleiste startet nichts.`,
               'zeitleiste zeitplan frei termin liefertermin balken plan drucker wann', '#printer?t=queue'],
     ['Warteschlange & Druckordner', 'Warum fragt die App vor dem Start nach der Druckplatte?',
       `Die geslicte Datei (3MF) sagt, für welche Platte sie gemacht ist. Vor dem Start über <b>An … senden</b> fragt die App, ob diese Platte drauf liegt. Hast
@@ -613,13 +658,14 @@ HELP_DATA.faq.push(
         und in getrennten Netzen kommt die Suche oft nicht durch, dann trägst du die Adresse selbst ein. ${TERMS_UNCHECKED}`,
               'ip adresse neu gewechselt drucker finden suche router dhcp docker', '#settings?g=printer&f=printer-find'],
     ['Warteschlange & Druckordner', 'Kann ich einen Aufkleber auf den Drucker kleben, der seine Seite öffnet?',
-      `Ja. Auf der Druckerseite tippst du auf <b>Aufkleber für den Drucker</b>. Dort druckst du einen QR-Aufkleber, mit Etikettendrucker im Netz oder über den
+      `Ja. Auf der Druckerseite öffnest du <b>Verwalten</b> und tippst auf <b>Aufkleber für den Drucker</b>.
+        Dort druckst du einen QR-Aufkleber, mit Etikettendrucker im Netz oder über den
         Druckdialog. Mit <b>NFC-Aufkleber</b> in den Funktionen kannst du auch einen Chip beschreiben; die App liest ihn vorher und fragt, bevor sie etwas
         überschreibt. Im Code steht nur die Nummer des Druckers, keine Netzwerkadresse und kein Zugangscode. Er bleibt gültig, wenn du den Drucker umbenennst oder
         eine Sicherung zurückspielst. NFC für den Drucker: ${TERMS_UNCHECKED}`,
               'qr aufkleber nfc etikett drucker öffnen scannen', '#printer?t=live&f=printer-sticker'],
     ['Warteschlange & Druckordner', 'Kann ich mir zu einem Drucker etwas notieren?',
-      `Ja. Auf der Druckerseite tippst du unter dem Drucker auf <b>Zettel schreiben</b>, zum Beispiel „linke Düse tauschen“. Der Zettel steht mit Datum und
+      `Ja. Auf der Druckerseite öffnest du <b>Verwalten</b> und tippst auf <b>Zettel schreiben</b>, zum Beispiel „linke Düse tauschen“. Der Zettel steht mit Datum und
         deinem Namen auf der Kachel, auf der Druckerseite und im Fenster <b>An … senden</b>. <b>✓ Erledigt</b> hakt ihn ab. Konten mit „Nur ansehen“ lesen ihn,
         Gäste sehen ihn nicht. Ausschalten: <b>Einstellungen › Funktionen › Notizzettel je Drucker</b>.`,
               'notiz notizzettel zettel merken drucker düse erledigt', '#printer?t=live&f=printer-note'],
@@ -794,8 +840,10 @@ HELP_DATA.faq.push(
               'schalte am Drucker den LAN-Modus mit Entwicklermodus ein.', 'steuerung pause abbrechen stop fortsetzen heizen düse bett vorheizen fernsteuern', '#printer'],
     ['Lager & Rollen', 'Wie zähle ich meine Leerspulen?',
       `<b>Lager › Leerspulen</b>: je Sorte (z. B. Bambu Lab Mehrweg-Spule) anlegen und die Anzahl eintragen, danach mit + und −. Wird eine Rolle aufgebraucht, zählt
-        die passende Sorte selbst eins dazu. Sind mehr Refills im Lager oder auf dem Einkaufszettel als Spulen da, gibt es einen Hinweis.`,
-          'leerspule mehrweg refill zählen spule leer', '#empty-spools?f=em-add'],
+        die passende Sorte selbst eins dazu. Sind mehr Refills im Lager oder auf dem Einkaufszettel als Spulen da, gibt es einen Hinweis.
+        Wiegen deine Spulen verschieden, z. B. selbst gedruckte, leg je Art eine Sorte an und trag <i>Leere Spule wiegt (g)</i> ein. Ein Refill übernimmt das Gewicht.
+        Nimmt die App die falsche Sorte, änderst du sie in der Rollenkarte unter <i>Auf Leerspule?</i>.`,
+          'leerspule mehrweg refill zählen spule leer gewicht selbst gedruckt', '#empty-spools?f=em-add'],
     ['Lager & Rollen', 'Sehe ich, wie oft eine Rolle getrocknet wurde?',
       `Ja: Rollenkarte › <b>Trocknen</b>. Dort stehen alle Trocknungen mit Dauer, Temperatur und Gerät; neue lassen sich eintragen. Trocknet eine Mehrfarb-Einheit, trägt die
         App es ein.`, 'trocknen getrocknet protokoll wie oft feucht', '#stock'],
@@ -811,6 +859,10 @@ HELP_DATA.faq.push(
         <b>An … senden</b>. Vorher bestätigst du, dass das Druckbett frei ist; wählbar ist „gleich drucken“ oder „nur hochladen“. Bambu-Drucker gehen über „Im
         Slicer öffnen“ oder, mit der Funktion <b>Datei an Bambu senden und starten</b> (auf eigene Gefahr), ebenfalls über diesen Knopf.`,
             'senden drucker klipper octoprint prusalink hochladen starten warteschlange', '#printer?t=queue'],
+    ['Drucker & Drucke', 'Wie sehe ich eine geslicte Datei Schicht für Schicht?',
+      'Tippe bei der Datei auf <b>Schichten</b>: in der Warteschlange, in der Modell-Bibliothek oder im Druckarchiv. Du siehst eine Schicht von oben, mit den ' +
+        'Farben der Filamente oder nach Art der Bahn. Der Regler wechselt die Schicht, zwei Finger oder das Mausrad zoomen. Die Ansicht prüft nichts. ' +
+        'Mit echten Dateien aus den Slicern noch nicht erprobt.', 'schichtvorschau layer vorschau gcode bahnen stütze', '#printer?t=queue'],
     ['Drucker & Drucke', 'Kann ich ein Teil aus dem Druckarchiv wieder drucken?',
       `Liegt im Archiv eine <b>druckbare geslicte Datei</b>, steht dort <b>In die Warteschlange</b>. Bambu-Drucke kommen vollständig ins Archiv; bei Klipper,
         OctoPrint und PrusaLink nur, wenn der Druck aus der Warteschlange kam (vom Drucker selbst holt Layerholm nur eine verschlankte Kopie). Sonst steht dort „nur

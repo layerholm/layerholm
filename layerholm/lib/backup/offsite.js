@@ -16,6 +16,7 @@ import { pickKeep, dateOfName, levelsFor, surplusMedia, mediaLokalKeep } from '.
 import { settingSet, settingDelete } from '../core/setting-save.js';
 import { migrationConfirmed } from '../db/trash.js';
 import { HA_RESTORED } from './ha-backup.js';
+import { plainError } from '../util/plain-error.js';
 
 export { parseUnc }; // belongs to network-target.js; also offered here so callers of offsite.js can import it along
 
@@ -206,7 +207,7 @@ export function createOffsite({ db, DATA_DIR, getSettings, notify, HttpError, to
    * @param {{ manual?: boolean }} [options] manual: copy now - even when off, without a notification
    * @returns {Promise<object|null>} null = switched off
    */
-  async function run(file, { manual = false } = {}) {
+  async function runNow(file, { manual = false } = {}) {
     const config = cfg();
     if (!manual && autoCopySkipped(config, getSettings(), today())) return null;
     try {
@@ -215,11 +216,20 @@ export function createOffsite({ db, DATA_DIR, getSettings, notify, HttpError, to
       console.log(`Sicherung: Kopie auf ${config.target} (${result.file})`);
       return { ok: true, ...result };
     } catch (e) {
-      setKey('offsite_status', { ok: false, at: new Date().toISOString(), error: e.message });
+      setKey('offsite_status', { ok: false, at: new Date().toISOString(), error: plainError(e.message) });
       console.error('Sicherung auf Netzlaufwerk:', errorText(e));
       if (!manual) notifyFailure(e);
       throw e;
     }
+  }
+
+  /** @type {Promise<unknown>} the copy under way */
+  let busy = Promise.resolve();
+  /** One copy after the other: at its end each removes the partial files of the target. @type {typeof runNow} */
+  function run(file, options) {
+    const mine = busy.then(() => runNow(file, options));
+    busy = mine.catch(() => { /* its own caller gets the error */ });
+    return mine;
   }
 
   /** Test the connection: create the target folder, write a small test file and delete it again. @returns {Promise<{ ok: true, message: string }>} */

@@ -1,6 +1,6 @@
 # Fremde Inhalte, Marken und Datenquellen
 
-Was hier steht: fremde Inhalte, Marken und Datenquellen von Layerholm. Was woanders steht: die vollständige Liste der Fremdbibliotheken in `LICENSES.md` (im Projekt unter [`docs/legal/`](https://github.com/layerholm/layerholm/tree/main/docs/legal)), die eigene Lizenz in `LICENSE`.
+Was hier steht: fremde Inhalte, Marken und Datenquellen von Layerholm. Was woanders steht: die vollständige Liste der Fremdbibliotheken in `LICENSES.md` (im Projekt unter [`docs/legal/`](https://github.com/layerholm/layerholm/tree/main/docs/legal)), die eigene Lizenz in `LICENSE` und `NOTICE`.
 
 Der Code von Layerholm ist eigens für Layerholm geschrieben, mit Unterstützung von KI (Claude von Anthropic), und
 läuft mit Node.js ohne zusätzliche Pakete. **Einziger fremder Code im Programm:** der QR-Leser für Fotos (`public/vendor/jsQR.js`, siehe
@@ -78,8 +78,11 @@ Verbindung zu diesen Herstellern; die Namen werden nur genannt, um zu beschreibe
 
 ## Lizenz und Haftung (Kurzfassung)
 
-Layerholm ist **Open Source** unter der MIT-Lizenz (verbindlich ist `LICENSE`). Du darfst es nutzen, ändern und
-weitergeben, auch gewerblich; der Lizenzhinweis muss erhalten bleiben. Es gibt keine Gewähr.
+Layerholm ist **Open Source** unter der AGPL-3.0 (verbindlich sind `LICENSE` und die Zusatzbedingungen in `NOTICE`).
+Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter oder lässt
+andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten.
+Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine
+Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Es gibt keine Gewähr.
 
 Für Nutzer in Deutschland gilt: Die Autoren stellen Layerholm unentgeltlich bereit und haften nur für Vorsatz und grobe
 Fahrlässigkeit sowie für arglistig verschwiegene Mängel. Die Haftung für Schäden aus der Verletzung von Leben, Körper oder

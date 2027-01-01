@@ -72,7 +72,8 @@ function dunningFilterHtml(data) {
       ${select('dun-f-level', 'Mahnstufe', [['', 'alle Stufen'], ...data.levels.map((l) => [String(l.level), l.title])], dunningUi.level)}
       ${select('dun-f-status', 'Stand', DUNNING_STATES, dunningUi.status)}
       ${select('dun-f-year', 'Jahr', years.map((y) => [y, y || 'alle Jahre']), dunningUi.year)}
-      <input type="search" class="search" id="dun-f-q" placeholder="Rechnungsnummer oder Kunde" value="${esc(dunningUi.q)}" data-css="flex:1;min-width:160px"></div>`;
+      <input type="search" class="search" id="dun-f-q" aria-label="Mahnungen suchen" placeholder="Rechnungsnummer oder Kunde" value="${esc(dunningUi.q)}"
+        data-css="flex:1;min-width:160px"></div>`;
 }
 /** Wire up the filters: selection immediately, search after a short typing pause; only the lists are redrawn (focus stays). @param {DunData} data @returns {void} */
 function dunningWireFilter(data) {
@@ -107,7 +108,7 @@ function dunningFilterOverdue(items) {
 async function dunningDrawLists(data) {
   const box = $('#dun-lists');
   if (!box) return;
-  const query = new URLSearchParams({ ...dunningUi, status: legacyWireValue('invoiceState', dunningUi.status) });
+  const query = new URLSearchParams({ ...dunningUi, status: dunningUi.status });
   const sent = /** @type {DunSent[]} */ (await api('GET', `invoices/reminders?${query}`));
   const overdue = dunningFilterOverdue(data.items);
   const filtered = Object.values(dunningUi).some(Boolean);
@@ -270,6 +271,8 @@ function dunningEarlyHintHtml(item) {
   return `<div class="notice warn">⚠ Seit ${since} sind erst <b>${item.next_waited ?? 0} von ${item.next_wait_days} ${plural(item.next_wait_days, 'Tag', 'Tagen')}</b> vergangen,
     die du für ${esc(item.next_title || 'diese Stufe')} eingestellt hast. Du kannst trotzdem mahnen.</div>`;
 }
+/** What creating and preview send. @param {DunItem} item @param {Object<string, any>} f form values @returns {object} */
+const dunningBody = (item, f) => ({ level: Number(f.level), fee: f.fee, pay_days: f.pay_days, text: f.text, open_seen: item.open });
 /**
  * Create the reminder and then open the window with the result. open_seen: after a payment in between, no letter goes out unseen.
  * @param {DunItem} item
@@ -278,7 +281,7 @@ function dunningEarlyHintHtml(item) {
  * @returns {Promise<void>}
  */
 async function dunningCreate(item, f, after) {
-  const body = { level: Number(f.level), fee: f.fee, pay_days: f.pay_days, text: f.text, open_seen: item.open };
+  const body = dunningBody(item, f);
   const created = await formChangesOvertaken(() => api('POST', `invoices/${item.id}/reminder`, body), after);
   if (!created) return;
   toast(`${created.title} erstellt`);
@@ -300,6 +303,8 @@ function dunningDialog(data, item, after = renderDunnings) {
     body: dunningDialogBodyHtml(data, item, level),
     onSubmit: (f) => dunningCreate(item, f, after),
   });
+  // a letter has no page in the app: its preview is the PDF
+  invoicePreviewButton((f) => dunningBody(item, f), (body) => invoiceReceiptDownload(`invoices/preview/reminder/${item.id}?pdf=1`, 'Vorschau_Mahnung.pdf', body));
   // level changed → suggest matching fee and text
   const levelSelect = selectionField('#modal [name="level"]');
   levelSelect.addEventListener('change', () => {

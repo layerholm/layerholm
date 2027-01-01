@@ -48,7 +48,7 @@ function purchasePriceCompare(it) {
     parts.push(`Zuletzt ${fmtEur(it.last_price)}${list} am ${fmtDate(it.last_date)}${it.last_shop ? ` · ${esc(it.last_shop)}` : ''}${it.last_scope && it.last_scope !== 'same'
       ? `, ${esc(it.last_scope)}` : ''}`);
     if (it.min_price !== null && it.min_price < it.last_price - 0.005) parts.push(`günstigster Kauf ${fmtEur(it.min_price)}`);
-  } else if (it.kind === 'spool') parts.push('Noch nie gekauft');
+  } else if (it.kind === 'spool') parts.push('Kein Preis gespeichert'); // an own roll without a price was bought all the same
   return parts.length ? `<span class="muted small">${parts.join(' · ')}</span>` : '';
 }
 

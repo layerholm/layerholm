@@ -9,8 +9,9 @@ import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { HttpError as LockError } from '../http/http-error.js';
 import { createBackup, cleanBackupLeftovers } from './backup.js';
+import { replacedLeft, restoreFailed } from '../core/restore-files.js';
 import { zoneParts } from '../util/local-time.js';
-import { namesAsideExpire } from '../db/names-migration.js';
+import { namesAsideExpire } from '../db/names-aside.js';
 import { writeCause } from '../core/write-failure.js';
 import { createBackupKey } from '../auth/backup-key.js';
 import { isEncrypted } from '../auth/encryption.js';
@@ -264,6 +265,17 @@ function keyChanged(core, notify, text) {
   core.logEvent('warn', 'Sicherung', text);
   notify('backup', `encryption:${Date.now()}`, { title: '🔐 Sicherungsverschlüsselung geändert', text, hash: '#settings?g=backup', urgent: true });
 }
+/** A restore that was stopped half way left the previous files aside (lib/core/restore-files.js): say where. @param {Core} core @param {string} dir */
+function interruptedReport(core, dir) {
+  for (const folder of replacedLeft(dir)) {
+    core.logEvent('warn', 'Sicherung', 'Ein Zurückspielen wurde unterbrochen. Spiele die Sicherung noch einmal ein. Die Dateien von vorher liegen in '
+      + `backups/${folder}. Lösche den Ordner, wenn alles stimmt.`);
+  }
+}
+/** A plain database backup: the database rolls itself back, the error says so. @param {any} trash @param {string} file @param {any} HttpError */
+function databaseRestore(trash, file, HttpError) {
+  try { return trash.restoreBackup(file); } catch (e) { throw restoreFailed(e, '', HttpError); }
+}
 /** Lock for restores - one server per process, so one for the module */
 const inRun = onlyInRun(LockError);
 /** A backup folder removed while the server runs comes back. @param {string} dir @returns {string} the folder */
@@ -339,7 +351,7 @@ export function createBackups(core) {
     }
     packageImport.checkBackupDatabase(file); // validate first, then take the pre-restore snapshot - otherwise failed attempts displace real snapshots (BT9d-05)
     const pre = await beforeStateCreate(vacuumInto, db, BACKUP_DIR, today, encryption.writeKey(), name, BEFORE_RESTORE); // in the thread (BT9-08), encrypted like the packages
-    return { ...trash.restoreBackup(file), before: path.basename(pre), package_note: packageNote('database', photos) };
+    return { ...databaseRestore(trash, file, HttpError), before: path.basename(pre), package_note: packageNote('database', photos) };
   }
   /**
    * Snapshot the state before something big happens (restore, reset everything) - same rule as the package import (lib/core/package-info.js).
@@ -376,7 +388,7 @@ export function createBackups(core) {
   const backup = createBackup({ db, DATA_DIR, BACKUP_DIR, encryption, getSettings: () => getSettings(),
     notify: (/** @type {Parameters<typeof notify>} */ ...a) => notify(...a),
     HttpError, storage, offsite,
-    anyPrinting: () => [...getRuntimes().values()].some((rt) => isBusy(rt.conn.live())), vacuumInto, version: () => getVersion(), today, listBackups,
+    anyPrinting: () => [...getRuntimes().values()].some((rt) => !rt.sample && isBusy(rt.conn.live())), vacuumInto, version: () => getVersion(), today, listBackups,
     checkResult: () => getBackupTest().lastResult() });
   /**
    * Write today's backup package (once a day; force = replace today's), then prune by tiers.
@@ -461,7 +473,7 @@ export function createBackups(core) {
       priority: NIGHTLY_FAILURE_PRIORITY,
     });
   }
-  removeLeftovers(true); // also right at startup, there without an age limit (dailyCleanup runs only once a day)
+  removeLeftovers(true); interruptedReport(core, BACKUP_DIR); // leftovers also right at startup, without an age limit (dailyCleanup: once a day)
   backupTick();
   setInterval(backupTick, 30 * 60 * 1000).unref();
   backup.start();

@@ -31,7 +31,7 @@ const SECRETS = [
   { name: 'ai-key', group: 'ki', put: () => call('PUT', 'ai/settings', { ai_api_key: VALUE }), stored: async () => (await call('GET', 'ai/settings')).body.ki_api_key_set },
   { name: 'offsite-pass', group: 'backup', put: () => call('PUT', 'offsite', { enabled: false, target: '\\\\nas.invalid\\share', user: 'u', pass: VALUE }),
     stored: async () => (await call('GET', 'offsite')).body.pass_set },
-  { name: 'archive-pass', group: 'backup', put: () => call('PUT', 'receipt-archive', { destination: 'share', target: '\\\\nas.invalid\\receipts', user: 'u', pass: VALUE }),
+  { name: 'archive-pass', group: 'backup', put: () => call('PUT', 'receipt-archive', { destination: 'own', target: '\\\\nas.invalid\\receipts', user: 'u', pass: VALUE }),
     stored: async () => (await call('GET', 'receipt-archive')).body.pass_set },
   { name: 'mqtt-pass', group: 'homeassistant', put: () => call('PUT', 'homeassistant', { enabled: false, user: 'u', pass: VALUE }),
     stored: async () => (await call('GET', 'homeassistant')).body.pass_set },

@@ -1,14 +1,17 @@
-// VAT per payment of an invoice for the annual list (cash-basis principle). Entry points: paymentTaxes and invoiceTaxes; used by
+// VAT per payment of an invoice for the annual list (cash-basis principle). Entry point: invoiceTaxes; used by
 // invoice-book.js. Payments of the invoice, refunds of its correction documents, the corrections and the dunning fees are walked
 // through in the order they happened, so the tax of everything that is paid back fits the tax of what is left.
 // The rule: on every day the VAT of an invoice is the VAT of the money that counts for the invoice. A dunning fee carries none.
 // When money changes sides without flowing (into the fee by a credit note or a cancellation with kept fees; back into the invoice by
 // a reversal) the walk notes a "shift": the tax it takes off or puts on that day.
+// Credit notes carry their own rounded tax, so money that covers exactly what is left can be a cent off. From EVEN_FROM on that cent is evened out.
 import { round2 } from '../util/util.js';
 import { HALF_CENT } from './invoice-basics.js';
 
 /** Sorts after every creation time: a correction without one (old data) counts after the payments of its day */
 const NO_TIME_LAST = '~';
+/** Events from this day on are evened out to the cent; the lists of the years before stay as they were */
+const EVEN_FROM = '2027-01-01';
 const NOTHING = { money: 0, untaxed: 0, tax: 0 };
 /** Order of kinds of events at the same moment */
 const FEE = -1, PAYMENT = 0, CORRECTION = 1, REFUND = 2;
@@ -19,8 +22,8 @@ const FEE = -1, PAYMENT = 0, CORRECTION = 1, REFUND = 2;
  * @typedef {Stamped & { total: number, tax: number, voidsFees?: boolean }} CorrectionRow cancellation or credit note of the invoice;
  *   voidsFees: the cancellation that drops the dunning fees
  * @typedef {Stamped & { fee: number }} FeeRow dunning of the invoice
- * @typedef {{ date: string, tax: number, returned: boolean }} Shift VAT that changes without money on one day (negative: money turned into
- *   the dunning fee); returned: a fee payment was reversed whose money had meanwhile counted for the invoice
+ * @typedef {{ date: string, tax: number, returned: boolean, rounding: boolean }} Shift VAT that changes without money on one day (negative: money turned into
+ *   the dunning fee); returned: a fee payment was reversed whose money had meanwhile counted for the invoice; rounding: only the cent evened out
  * @typedef {{ date: string, at: string, rank: number }} When day, creation time and kind of an event
  * @typedef {{ total: number, tax: number }} Owed
  * @typedef {{ money: number, untaxed: number, tax: number }} Held money received so far, its part without VAT (dunning fee) and the VAT booked on it
@@ -190,10 +193,41 @@ function book(w, p, refund, changes) {
   return change.tax;
 }
 
-/** Add the shift of one event to its day. @param {Map<string, Shift>} days @param {string} date @param {number} tax @param {boolean} returned */
-function note(days, date, tax, returned) {
-  const day = days.get(date) || { date, tax: 0, returned: false };
-  days.set(date, { date, tax: round2(day.tax + tax), returned: day.returned || returned });
+/** Add the shift of one event to its day. @param {Map<string, Shift>} days @param {Shift} shift */
+function note(days, shift) {
+  const day = days.get(shift.date);
+  days.set(shift.date, day ? { date: shift.date, tax: round2(day.tax + shift.tax), returned: day.returned || shift.returned,
+    rounding: day.rounding && shift.rounding } : shift);
+}
+
+/**
+ * The cent the VAT is off: the money with VAT covers exactly what is owed but carries another tax, or there is none and tax is left.
+ * @param {Walk} w
+ * @param {string} date of the event
+ * @returns {number} VAT change
+ */
+function roundingRest(w, date) {
+  if (date < EVEN_FROM) return 0;
+  const taxed = round2(w.held.money - w.held.untaxed);
+  if (Math.abs(taxed) <= HALF_CENT) return -w.held.tax || 0;
+  return Math.abs(taxed - w.owed.total) <= HALF_CENT ? round2(w.owed.tax - w.held.tax) : 0;
+}
+
+/**
+ * Even out the cent after an event: a payment takes it itself (so a reversal takes it back with it), else it is a shift of the day.
+ * @param {{ w: Walk, taxes: Map<number, number>, changes: Map<number, Held>, days: Map<string, Shift> }} state of the walk
+ * @param {string} date
+ * @param {PaymentRow|undefined} p payment or refund of the event
+ * @param {boolean} refund
+ */
+function evenOut({ w, taxes, changes, days }, date, p, refund) {
+  const tax = roundingRest(w, date);
+  if (!tax) return;
+  w.held = { ...w.held, tax: round2(w.held.tax + tax) };
+  if (!p) { note(days, { date, tax, returned: false, rounding: true }); return; }
+  const change = /** @type {Held} */ (changes.get(p.id));
+  changes.set(p.id, { ...change, tax: round2(change.tax + tax) });
+  taxes.set(p.id, round2(Number(taxes.get(p.id)) + (refund ? -tax : tax)));
 }
 
 /**
@@ -213,25 +247,15 @@ export function invoiceTaxes(d, invoiceId, payments, corrections, fees = []) {
   for (const { when, payment: p, correction, fee = 0 } of timeline(invoiceId, payments, corrections, fees)) {
     w.fees = correction && correction.voidsFees ? 0 : round2(w.fees + fee);
     if (correction) w.owed = lessCorrection(w.owed, correction);
+    const refund = !!p && p.invoice_id !== invoiceId;
     if (p) {
-      const refund = p.invoice_id !== invoiceId;
       const tax = book(w, p, refund, changes);
       taxes.set(p.id, refund ? -tax : tax);
     }
     const returned = w.held.untaxed < -HALF_CENT;
     const shift = settle(d, w);
-    if (shift) note(days, when.date, shift, returned);
+    if (shift) note(days, { date: when.date, tax: shift, returned, rounding: false });
+    evenOut({ w, taxes, changes, days }, when.date, p, refund);
   }
   return { taxes, shifts: [...days.values()].filter((s) => s.tax) };
 }
-
-/**
- * Only the VAT per payment and refund (see invoiceTaxes).
- * @param {{ total: number, tax: number }} d
- * @param {number} invoiceId
- * @param {PaymentRow[]} payments
- * @param {CorrectionRow[]} corrections
- * @param {FeeRow[]} [fees]
- * @returns {Map<number, number>} payment ID → tax
- */
-export const paymentTaxes = (d, invoiceId, payments, corrections, fees) => invoiceTaxes(d, invoiceId, payments, corrections, fees).taxes;

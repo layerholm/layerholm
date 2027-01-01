@@ -14,7 +14,7 @@
 #    - touch: zero, send again, brightness, dim, calibrate, info, restart
 #    - RGB LED on the board lights in the roll color, red on error
 #
-#  Requires ESPHome 2025.5 or newer (display driver "mipi_spi").
+#  Requires ESPHome 2026.11.3 or newer (older ones have security holes in the setup page).
 #  Passwords & keys are in secrets.yaml (template: secrets.example.yaml).
 # ─────────────────────────────────────────────────────────────────────────────
 

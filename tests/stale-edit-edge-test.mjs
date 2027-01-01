@@ -201,7 +201,7 @@ async function notices(tag, width) {
   await page.open('#stock', 'document.querySelector("#view button")');
   await watch(true);
   await page.inPage('(undoChange("Angebrochen", [{ id: 0, was: {}, now: {} }]), amsPlaceIn({ id: 0 }, {}), true)');
-  ok(await page.waitFor('document.querySelector("#toast").textContent.includes("Noch keine AMS")'), `${tag}: Folgemeldung erscheint`);
+  ok(await page.waitFor('document.querySelector("#toast").textContent.includes("Noch kein AMS")'), `${tag}: Folgemeldung erscheint`);
   ok(await page.inPage('!!document.querySelector("#toast.show .toast-undo")'), `${tag}: „Rückgängig“ bleibt erreichbar (${await toastText()})`);
   await page.check(tag, 'zwei Meldungen', width);
   await page.shot(`stale-toast-${width}`);

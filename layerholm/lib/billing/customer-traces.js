@@ -87,6 +87,9 @@ function workSolve(db, ids, names) {
   for (const t of ['prints', 'planned_prints'].filter((x) => tableExists(db, x))) {
     for (const row of db.prepare(`SELECT * FROM ${t} WHERE project_id IN (${marks(ids)})`).all(...ids)) rowSolve(db, t, row, names);
   }
+  if (tableExists(db, 'planned_prints') && columns(db, 'planned_prints').has('piece_texts')) {
+    db.prepare(`UPDATE planned_prints SET piece_texts = NULL WHERE project_id IN (${marks(ids)})`).run(...ids);
+  }
 }
 /** Printer job of a print: the same name, file only if the print keeps it. @param {import('../core/types.js').Db} db @param {number} id @param {any} v @returns {void} */
 function jobSolve(db, id, v) {
@@ -144,8 +147,22 @@ function logsSolve(db, pattern) {
   textReplace(db, ['alert_state', 'key', 'value'], pattern, "key GLOB 'resend:*' OR key GLOB 'hook:*'");
 }
 /**
- * Free texts that hang on the projects: the captions of the quote photos (the photos stay with the project), names on cost contributions and
- * notes on bookings of finished parts.
+ * Released offers: who answered and what they wrote goes, positions that name the customer go; amounts and dates stay.
+ * @param {import('../core/types.js').Db} db
+ * @param {number[]} ids projects
+ * @param {(text: unknown) => boolean} carries
+ * @returns {void}
+ */
+function offersSolve(db, ids, carries) {
+  if (!tableExists(db, 'project_offers')) return;
+  db.prepare(`UPDATE project_offers SET answer_name = NULL, answer_message = NULL WHERE project_id IN (${marks(ids)})`).run(...ids);
+  const rows = db.prepare(`SELECT id, doc FROM project_offers WHERE project_id IN (${marks(ids)})`).all(...ids).filter((r) => carries(r.doc));
+  for (const row of rows) db.prepare("UPDATE project_offers SET doc = '' WHERE id = ?").run(row.id);
+}
+
+/**
+ * Free texts that hang on the projects: the captions of the quote photos (the photos stay with the project), names on cost contributions,
+ * notes on bookings of finished parts and work steps.
  * @param {import('../core/types.js').Db} db
  * @param {number[]} ids projects
  * @param {(text: unknown) => boolean} carries does the text name the customer?
@@ -154,7 +171,9 @@ function logsSolve(db, pattern) {
 function projectTextsSolve(db, ids, carries) {
   if (!ids.length) return;
   if (tableExists(db, 'quote_photos')) db.prepare(`UPDATE quote_photos SET caption = '' WHERE project_id IN (${marks(ids)})`).run(...ids);
-  projectTextsClean(db, ids, (_column, value) => (carries(value) ? null : value));
+  offersSolve(db, ids, carries);
+  // a work step needs a name, the other texts may be empty
+  projectTextsClean(db, ids, (column, value) => { if (!carries(value)) return value; return column === 'name' ? 'Arbeitsschritt' : null; });
 }
 /**
  * Remove the customer's traces outside the customer row and the project texts. Call inside the transaction of the anonymizing.

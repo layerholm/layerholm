@@ -1,14 +1,7 @@
 # Old spellings of request values of step 20 (kind <TAB> scope:old <TAB> new <TAB> note).
-value	empty.kind:verkauft	sold	kind of POST emptyspools/outflow
-value	empty.kind:entsorgt	disposed	same
 value	label.fix:klebe	adhesive	?fix= of labels/compartment.3mf and preview.svg
 value	label.fix:schraube	screw	same
-value	parts.reason:zugebucht	added	reason of POST parts/<id>/move
-value	parts.reason:entnommen	removed	same
-answer-field	ampel	signal	shopping list rows carry the old name too: a tab left open over the update reads it until it is reloaded
 temp-prefix	nacht	night	temporary file in the backup folder left by an older version
 temp-prefix	komplett	complete	temporary file in the backup folder left by an older version
 temp-prefix	umzug	migration	temporary file in the backup folder left by an older version
 temp-prefix	einspielen	restore	temporary file in the backup folder left by an older version
-api-value	alle	all	full= of sales/board (all columns)
-count-field	alle	all	invoice book: number of all documents; the answer carries both for a tab left open over the update

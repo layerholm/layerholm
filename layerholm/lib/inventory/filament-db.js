@@ -35,6 +35,7 @@ const MATERIAL_FAMILIES = ['PETG', 'ABS', 'ASA', 'PLA', 'TPU', 'PCTG'];
  * @property {number|null} sw weight of the empty spool g
  * @property {string|null} st spool type
  * @property {string|null} hex color code #rrggbb
+ * @property {string} [more] up to two further color codes of a two- or three-color filament, comma-separated
  * @property {number[]|null} et nozzle temperature [min, max]
  * @property {number[]|null} bt bed temperature [min, max]
  * @property {number|null} d density g/cm³
@@ -55,13 +56,24 @@ export const rgbOut = (hex) => {
 import { colorDistancePerceived, COLOR_SIMILAR_DISTANCE } from './color-rules.js';
 export { colorDistancePerceived, COLOR_SIMILAR_DISTANCE };
 /**
+ * Colors of a database entry: a filament with several colors lists them in "color_hexes"; the app keeps the first and two more.
+ * @param {Record<string, any>} f SpoolmanDB entry
+ * @returns {{ hex: string|null, more?: string }}
+ */
+function slimColors(f) {
+  const several = Array.isArray(f.color_hexes) ? f.color_hexes.filter(Boolean).map(toHex) : [];
+  const hex = f.color_hex ? toHex(f.color_hex) : several[0] || null;
+  const more = several.filter((c) => c !== hex).slice(0, 2).join(',');
+  return { hex, ...(more && { more }) };
+}
+/**
  * Reduce a foreign database entry to the fields the app needs.
  * @param {Record<string, any>} f SpoolmanDB entry
  * @returns {FilamentEntry} reduced entry
  */
 const slimEntry = (f) => ({
   m: f.manufacturer, n: f.name, mat: f.material, w: f.weight || null, sw: f.spool_weight || null, st: f.spool_type || null,
-  hex: f.color_hex ? toHex(f.color_hex) : (Array.isArray(f.color_hexes) && f.color_hexes[0] ? toHex(f.color_hexes[0]) : null),
+  ...slimColors(f),
   et: f.extruder_temp_range || (f.extruder_temp ? [f.extruder_temp, f.extruder_temp] : null),
   bt: f.bed_temp_range || (f.bed_temp ? [f.bed_temp, f.bed_temp] : null),
   d: f.density || null,

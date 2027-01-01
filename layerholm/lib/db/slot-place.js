@@ -152,13 +152,13 @@ export function letterAmsNames(db) {
 }
 
 /** The main printer: a unit without one belongs to it (same order as lib/printers/empty-record.js). */
-const MAIN_SQL = "SELECT id FROM printers ORDER BY active = 0, COALESCE(ip, '') = '', id LIMIT 1";
-const SHARED_SQL = 'SELECT 1 FROM ams_units u JOIN ams_units o ON o.name = u.name AND o.id <> u.id WHERE u.id = ?';
-const TWIN_SQL = `SELECT p.name FROM ams_units u JOIN printers p ON p.id = COALESCE(u.printer_id, (${MAIN_SQL})) WHERE u.id = ?
-  AND EXISTS (SELECT 1 FROM ams_units o WHERE o.name = u.name AND COALESCE(o.printer_id, (${MAIN_SQL})) <> p.id)`;
+export const MAIN_SQL = "SELECT id FROM printers ORDER BY active = 0, COALESCE(ip, '') = '', id LIMIT 1";
+const PRINTER_SQL = `SELECT p.name, u.name AS unit FROM ams_units u JOIN printers p ON p.id = COALESCE(u.printer_id, (${MAIN_SQL})) WHERE u.id = ?
+  AND EXISTS (SELECT 1 FROM ams_units o WHERE COALESCE(o.printer_id, (${MAIN_SQL})) <> p.id)`;
 
 /**
- * A place in a unit as shown: with the printer in front as soon as another printer has a unit of the same name ("H2D · AMS C · Fach 3").
+ * A place in a unit as shown: with the printer in front as soon as another printer has a unit too ("H2D · AMS C · Fach 3"),
+ * unless the unit carries the name of its printer already. "AMS C (H2D)", as the app names a second unit, reads "H2D · AMS C".
  * The stored text stays as it is.
  * @param {import('../core/types.js').Db} db
  * @param {number|null|undefined} unitId unit the spool lies in (none = a storage location, shown as it is)
@@ -166,15 +166,22 @@ const TWIN_SQL = `SELECT p.name FROM ams_units u JOIN printers p ON p.id = COALE
  * @returns {string}
  */
 export function placeWithPrinter(db, unitId, place) {
-  // the printers are only asked when the name occurs twice
-  const twin = unitId && db.prepare(SHARED_SQL).get(unitId) ? db.prepare(TWIN_SQL).get(unitId) : null;
-  return [twin?.name, place].filter(Boolean).join(' · ');
+  const own = unitId ? db.prepare(PRINTER_SQL).get(unitId) : null;
+  if (!own) return place || '';
+  const unit = String(own.unit), printer = String(own.name), given = unitBare(unit, printer) !== unit;
+  const named = given || !unit.toLowerCase().includes(printer.toLowerCase());
+  return [named && printer, given ? unitBare(String(place || ''), printer) : place].filter(Boolean).join(' · ');
+}
+/** The text without the "(printer)" the app appended to a unit name (same as stockUnitBare in the browser). @type {(text: string, printer: string) => string} */
+function unitBare(text, printer) {
+  const open = ` (${printer}`, at = text.indexOf(open), tail = /^( \d+)?\)/.exec(text.slice(at + open.length));
+  return at >= 0 && tail ? text.slice(0, at) + (tail[1] || '') + text.slice(at + open.length + tail[0].length) : text;
 }
 /** Where a spool is, as shown. @type {(db: import('../core/types.js').Db, s: Record<string, any>) => string|null} */
 export const shownPlace = (db, s) => (s.ams_unit_id ? placeWithPrinter(db, s.ams_unit_id, s.location) : s.location);
 
 /**
- * Unit names and places for the bot, with the printer where two units share a name.
+ * Unit names and places for the bot, with the printer where several have one.
  * @param {import('../core/types.js').Db} db
  */
 export function botPlaceData(db) {

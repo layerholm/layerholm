@@ -43,7 +43,8 @@ function invoiceMailBodyHtml({ d, templates, subject, text, formats, defaultForm
           ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>
         <label class="field full">Betreff<input type="text" name="subject" value="${esc(subject)}" maxlength="200"></label>
         <label class="field full">Text<textarea name="text" rows="7">${esc(text)}</textarea></label>
-        <label class="field full">Anhang<select name="format">${formats.map(([k, l]) => `<option value="${k}"${k === defaultFormat ? ' selected' : ''}>${l}</option>`).join(
+        <label class="field full">Anhang<select name="format">${formats.map(([k, l]) => `<option value="${k}"${k === defaultFormat ? ' selected' : ''}${
+          (d.einvoice_blocked || []).includes(k) ? ' disabled' : ''}>${l}${(d.einvoice_blocked || []).includes(k) ? ' (Angaben fehlen)' : ''}</option>`).join(
           '')}</select></label></div>
       <p class="small muted">` +
         `Der Beleg steht zusätzlich lesbar in der Mail, darüber dein Text. Antworten des Kunden gehen an deine Firmen-E-Mail aus den Rechnungsangaben.${templates.length

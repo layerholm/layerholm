@@ -1,5 +1,5 @@
 // What a phone shows first (375 x 812): the tab row below the title is one swiped row, the first spool and the first print come without scrolling,
-// filters and help are folded, the setup step fits, and the spool card offers place, weight and delete. A wide screen keeps its layout.
+// rare filters and help are folded, the setup step fits, and the spool card offers place, weight and delete. A wide screen keeps its layout.
 // Real app with sample data, headless Edge. Without Edge: skipped.
 import './offline.mjs';
 import { ok, setFeatures } from './helpers.mjs';
@@ -43,7 +43,7 @@ async function tabRow(page, edge) {
   ok(desk.lines === 1 && !desk.scrolls, `PC: all tabs in one line (${JSON.stringify(desk)})`);
 }
 
-/** Stock page: first spool without scrolling, every number there, the filters behind one button. @param {any} page @param {any} edge */
+/** Stock page: first spool without scrolling, every number there, the frequent filters in one row. @param {any} page @param {any} edge */
 async function stockFirst(page, edge) {
   await screenSize(edge, ...PHONE);
   await page.open('#stock', "!!document.querySelector('#stock-list .item, #stock-list .card')");
@@ -52,21 +52,17 @@ async function stockFirst(page, edge) {
   await page.shot('phone-stock');
   const numbers = await page.inPage("[...document.querySelectorAll('.stats-row .stat b')].filter((e) => e.checkVisibility()).length");
   ok(numbers >= 3 && await page.inPage(inSight('#n-seal')), `numbers and hints stay (${numbers} numbers)`);
-  ok(!await page.inPage("document.querySelector('#f-mat').checkVisibility()") && await page.inPage(inSight('#f-q')), 'filters folded, search stays');
-  /** What the button tells a screen reader. */
-  const expanded = () => page.inPage("document.querySelector('.filt-btn').getAttribute('aria-expanded')");
-  ok(await expanded() === 'false', 'closed: the button says so to a screen reader');
-  await page.inPage("document.querySelector('.filt-btn').click()");
-  ok(await expanded() === 'true', 'open: the button says so to a screen reader');
-  await page.inPage(`(() => { const s = document.querySelector('#f-mat'); s.value = s.options[1].value; s.dispatchEvent(new Event('change')); })()`);
-  await page.inPage("document.querySelector('.filt-btn').click()");
-  ok((await page.inPage("document.querySelector('.filt-btn.on').textContent")).trim() === 'Filter 1', 'closed: the button shows one set filter');
-  ok(await expanded() === 'false', 'closed again: the button says so');
-  await page.inPage("jumpExpand(document.querySelector('#f-mat'))");
-  ok(await page.inPage("document.querySelector('#f-mat').checkVisibility()"), 'a jump to a folded filter opens the filters');
-  await page.inPage("(Object.assign(stockUi, { mat: '' }), store.set('stockUi', stockUi))");
+  ok(await page.inPage(inSight('#f-q')) && await page.inPage(inSight('#f-status [data-sf]')), 'search and filter buttons are in sight');
+  const row = await page.inPage(`(() => { const box = document.querySelector('#f-chips'), chips = [...box.querySelectorAll('.chip')];
+    return { lines: new Set(chips.map((c) => Math.round(c.getBoundingClientRect().top))).size, scrolls: box.scrollWidth > box.clientWidth + 4,
+      fade: getComputedStyle(box).maskImage !== 'none', low: Math.min(...chips.map((c) => c.getBoundingClientRect().height)) }; })()`);
+  ok(row.lines === 1 && row.scrolls && row.fade && row.low >= 44, `phone: the filter buttons are one swiped row (${JSON.stringify(row)})`);
+  ok(!await page.inPage("document.querySelector('#f-trait')?.checkVisibility()"), 'the rarer filters are folded');
+  await page.inPage("jumpExpand(document.querySelector('#f-trait'))");
+  ok(await page.inPage("document.querySelector('#f-trait').checkVisibility()"), 'a jump to a folded filter opens the filters');
   await screenSize(edge, ...DESK);
-  ok(await page.inPage("!document.querySelector('.filt-btn').checkVisibility() && document.querySelector('#f-mat').checkVisibility()"), 'PC: every filter, no button');
+  ok(await page.inPage("document.querySelector('#f-sort').checkVisibility() && getComputedStyle(document.querySelector('#f-chips')).maskImage === 'none'"),
+    'PC: sort in sight, the filter buttons wrap');
 }
 
 /** History: search and the first print in sight, the other filters folded and counted. @param {any} page @param {any} edge */

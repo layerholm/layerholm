@@ -5,15 +5,8 @@ ha-option	gast_pforte	guest_gateway	add-on option
 ha-option	druckordner_privat	printfiles_private	add-on option
 value	ja	yes	switch value (GATEWAY_ENABLED=ja)
 dir	druckdateien	printfiles	data folder of the print files
-flag	-Einrichten	-Setup	start-windows.ps1
-flag	-Daten	-Data	start-windows.ps1
-flag	-Bibliothek	-Library	start-windows.ps1
-flag	-KeinAutostart	-NoAutostart	start-windows.ps1
 flag	-KeinBrowser	-NoBrowser	start-windows.ps1
 flag	-KeinDialog	-NoDialog	start-windows.ps1
-flag	-Ja	-Yes	uninstall-windows.ps1
-flag	-DatenBehalten	-KeepData	uninstall-windows.ps1
-flag	-NodeEntfernen	-RemoveNode	uninstall-windows.ps1
 json-key	daten	data	key in installation.json
 json-key	bibliothek	library	key in installation.json
 dir	bibliothek	library	folder name of the model library

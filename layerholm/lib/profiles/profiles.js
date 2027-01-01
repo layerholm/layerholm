@@ -13,7 +13,6 @@ import { INTERNAL_FIELDS, ProfileError, SOURCES, extraFrom, materialOf, sourceFr
 import { profileFileRead } from './profile-reader.js';
 import { profileBaseName } from './profile-name.js';
 import { mustExist, mustChange } from '../http/http-error.js';
-import { headerValue } from './profile-legacy.js';
 import { cutText } from '../../shared/cut-text.js';
 
 // Generic profiles from Bambu Studio ("Generic … @BBL H2C" per nozzle), created with tools/bambu-ref.mjs
@@ -495,7 +494,7 @@ function profilesOfFile(buf, fileName) {
  * @returns {string}
  */
 function fileNameOf(req) {
-  const raw = headerValue(req, 'x-file-name');
+  const raw = String(req.headers['x-file-name'] ?? '');
   try { return cutText(decodeURIComponent(raw), MAX_FILE_NAME); } catch { return ''; } // broken encoding = no name
 }
 

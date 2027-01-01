@@ -12,6 +12,7 @@ import { settingSet } from './setting-save.js';
 import { quietReport, errorText, germanDay } from '../util/util.js';
 import { releaseRead, isNew, versionsDate } from './update-release.js';
 import { cutText } from '../../shared/cut-text.js';
+import { plainError } from '../util/plain-error.js';
 
 export { releaseRead, isNew, versionsDate };
 /** Minimum gap between two automatic queries (twice a day) */
@@ -134,7 +135,7 @@ async function queried(old, t, { source, repo, fetchUrl }) {
   } catch (e) {
     const err = /** @type {Error & { retryMs?: number }} */ (e);
     for (const field of RELEASE_FIELDS) if (old[field] !== undefined) fresh[field] = old[field];
-    fresh.error = cutText(String(err.message || err), ERROR_MAX);
+    fresh.error = cutText(plainError(err.message || err), ERROR_MAX);
     if (err.retryMs) { fresh.blocked_ms = t + err.retryMs; fresh.next_ms = Math.max(fresh.next_ms, fresh.blocked_ms); }
   }
   return fresh;
@@ -246,13 +247,13 @@ export function updateTimers(db, run) {
 
 /**
  * Create the update check with storage in the settings and a message, and, except with NO_BOT (tests), start the timers.
- * @param {{ db: import('./types.js').Db, functionAn: (k: string) => boolean, version: string,
+ * @param {{ db: import('./types.js').Db, featOn: (k: string) => boolean, version: string,
  *   notify: (type: string, key: string|null, msg: Record<string, any>) => Promise<boolean> }} deps
  * @returns {ReturnType<typeof createUpdateCheck>}
  */
-export function updateStart({ db, notify, functionAn, version }) {
+export function updateStart({ db, notify, featOn, version }) {
   const check = createUpdateCheck({
-    repo: repoAddress(environment('REPO'), packageLabel()), version, an: () => functionAn('update_check'),
+    repo: repoAddress(environment('REPO'), packageLabel()), version, an: () => featOn('update_check'),
     /** Last state from the settings. @returns {Record<string, any>|null} */
     load() {
       const z = db.prepare('SELECT value FROM settings WHERE key = ?').get(UPDATE_STATE);

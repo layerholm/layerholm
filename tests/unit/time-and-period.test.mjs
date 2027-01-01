@@ -336,7 +336,7 @@ test('overhead contribution shortly after midnight: the date field shows the new
   mock.timers.enable({ apis: ['Date'], now: new Date(2027, 5, 10, 0, 30) }); // half past midnight on the local clock
   try {
     const seen = mock.fn();
-    const box = vm.createContext({ ROUTES: {}, USAGE_OVERHEAD_HINT: '', Date, document: {},
+    const box = vm.createContext({ ROUTES: {}, USAGE_OVERHEAD_HINT: '', USAGE_OVERHEAD_LEAD: '', Date, document: {},
       esc: String, $: mock.fn(), store: { get: mock.fn(), set: mock.fn() }, formOpenModal: seen, dateAttrs: () => '' });
     const read = [fs.readFileSync(path.join(APP, 'public', 'basics.js'), 'utf8').match(TODAY_TODAY_IS_LOCAL)?.[0],
       fs.readFileSync(path.join(APP, 'public', 'overhead-costs.js'), 'utf8')];

@@ -286,14 +286,14 @@ function labelPrinterEditorHtml(editor) {
 }
 
 /**
- * Has the server print a test label; the button is locked meanwhile.
+ * Has the server print a test label; the button is locked meanwhile, the result stays below it.
  * @param {HTMLButtonElement} button carries data-lptest = printer ID
  * @returns {Promise<void>}
  */
 async function labelPrinterEditorTest(button) {
-  await withBusy(button, async () => {
+  await tresRun(button, async () => {
     await api('POST', `label-printers/${encodeURIComponent(button.dataset.lptest)}/test`, {});
-    toast('Testetikett geschickt. Prüfe Rahmen, Diagonale und Quadrat oben links');
+    return 'Testetikett geschickt. Prüfe Rahmen, Diagonale und Quadrat oben links';
   });
 }
 

@@ -209,7 +209,7 @@ async function pageOf(state) {
   };
   const ctx = loadScripts(['auth-ui.js'], { fetch: async () => ({ ok: true, json: async () => state }), esc: (/** @type {string} */ x) => x,
     document: { createElement: element, body: { appendChild: Boolean }, documentElement: { dataset: {} } }, location: { protocol: 'https:', hostname: 'x' },
-    $: (/** @type {string} */ sel) => (sel === '#auth-form' ? element() : null), inputEl: () => null, setTimeout: () => 0,
+    $: (/** @type {string} */ sel) => (sel === '#auth-form' ? element() : null), inputEl: () => null, setTimeout: () => 0, sourceFootHtml: () => '',
     lockedSubmit: (/** @type {Function} */ action) => action });
   assert.equal(await ctx.authEnsureLogin(), false);
   return filled;

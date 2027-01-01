@@ -116,7 +116,7 @@ test('L13-17: abgeschaltete Funktionen stehen nicht mehr in den Kacheltexten', (
 test('L13-17: „Waage selbst bauen“ geht erst, wenn jemand die Waage abschaltet', () => {
   const cfg = {};
   const ctx = vm.createContext({ FEAT_BY_ROUTE: {}, FEAT_VIEWER_OFF: new Set(), FEAT_ADMIN_ROUTES: new Set(),
-    isAdmin: stub(true), viewerOnly: stub(false),
+    isAdmin: stub(true), viewerOnly: stub(false), areaPageOff: stub(false),
     feat: stub(true), featUiCfg: stub(cfg) });
   vm.runInContext(functionText('public/feature-switches.js', 'routeOff'), ctx);
   assert.equal(ctx.routeOff('scale-kit'), false, 'ab Werk aus, aber nicht abgeschaltet');

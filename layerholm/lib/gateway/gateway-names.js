@@ -1,6 +1,5 @@
-// Names at the edge of the app routes /api/gateway/* (package B4). The app stores English names (rebuild report, counters of the deletion log, catalog). Stored forms from
+// Names at the edge of the app routes /api/gateway/* (package B4). The app stores English names (rebuild report, catalog). Stored forms from
 // before p2 carry old names; they are read through the key tables in layerholm/legacy/stored-keys-p2.json, so the pages always get English keys.
-import { keysFromWire9 } from '../../shared/sync-names.js';
 import { storedKeys } from './gateway-legacy.js';
 
 /** @typedef {Record<string, any>} Row */
@@ -37,26 +36,6 @@ export function reportOut(value) {
   if (!level || typeof level !== 'object') return level;
   return Object.fromEntries(Object.entries(level).map(([k, v]) => [k, reportOut(v)]));
 }
-
-/** Old counter keys of the deletion log (stored as JSON in gateway_deletion_log) */
-const COUNTER_NAMES = storedKeys('deletionCounters');
-
-/**
- * Counters of a part of the deletion log with English keys (older rows carry old names).
- * @param {Record<string, number>|null} counter
- * @returns {Record<string, number>|null}
- */
-export function counterOut(counter) {
-  if (!counter) return counter;
-  return /** @type {Record<string, number>} */ (renameKeys(keysFromWire9(counter), COUNTER_NAMES));
-}
-
-/**
- * Line of the deletion log for the page: the counters of the gateway and of the app with English keys.
- * @param {Row} line
- * @returns {Row}
- */
-export const logLineOut = (line) => ({ ...line, gateway: counterOut(line.gateway), app: counterOut(line.app) });
 
 // The catalog is English inside (questions, answers, points, exclusions, follow_up, short); the page names two fields differently.
 /** @type {Record<string, string>} */

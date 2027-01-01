@@ -1,8 +1,0 @@
-{
- "step": "p2",
- "values": [
-  { "table": "wishes", "column": "file_state", "map": { "pruefung": "checking", "geprueft": "checked", "abgelehnt": "rejected", "sauber": "clean", "gefunden": "found", "ungeprueft": "unchecked", "fehler": "error" } },
-  { "table": "gateway_files", "column": "result", "map": { "geprueft": "checked", "abgelehnt": "rejected" } },
-  { "table": "wishes", "column": "purpose", "map": { "deko": "decor", "draussen": "outdoor", "robust": "sturdy", "hitze": "heat", "weich": "soft", "beraten": "advice" } }
- ]
-}

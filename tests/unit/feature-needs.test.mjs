@@ -95,7 +95,7 @@ test('MCP: a switched-off tool is not listed and a call says why; the wish list 
 test('Telegram buttons of a switched-off feature do nothing and say so', async () => {
   /** Whatever this touches must not happen. */
   const refuse = () => { throw new Error('must not run'); };
-  const core = /** @type {any} */ ({ db: null, getRow: refuse, prTag: () => '', timelapse: null, HttpError: Error, bot: null, late: { functionAn: () => false },
+  const core = /** @type {any} */ ({ db: null, getRow: refuse, prTag: () => '', timelapse: null, HttpError: Error, bot: null, late: { featOn: () => false },
     assist: { bookJob: refuse, ratePrint: refuse, switchPrinter: refuse } });
   createTelegramButtons(core);
   for (const data of ['b:1:good', 'r:1:good', 'tl:j1', 'on:p:1', 'off:p:1:anyway']) {
@@ -116,7 +116,7 @@ function sensorIds() {
   const from = source.indexOf('function haStockEntities'), to = source.indexOf('const appVersion', from);
   const builders = source.slice(from, to);
   // source guard: sensors are read from the code, one that only some setups build must not slip through
-  assert.ok(from > 0 && to > from && builders.includes('return haPublished(out, functionAn)'), 'every sensor leaves through haPublished');
+  assert.ok(from > 0 && to > from && builders.includes('return haPublished(out, featOn)'), 'every sensor leaves through haPublished');
   // source guard: sensors are read from the code, one that only some setups build must not slip through
   assert.equal(source.match(/function ha\w*Entit/g)?.length, builders.match(/function ha\w*Entit/g)?.length, 'a sensor builder outside the scanned part');
   const ids = [...builders.matchAll(/\bid: (['`])(.+?)\1, name:/g)].map((m) => m[2].replace(/\$\{[^}]+\}/g, '1'));

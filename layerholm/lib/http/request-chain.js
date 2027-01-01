@@ -29,6 +29,7 @@ import { isDevicesWay } from '../util/device-routes.js';
  * @property {Record<string, any>} ai AI (order mail, receipt)
  * @property {{ handle: (req: AppRequest, res: AppResponse, parts: string[], url: URL, me: AppUser|null) => Promise<boolean> }} migration migration
  * @property {Record<string, any>} demo sample data
+ * @property {ReturnType<typeof import('../auth/assistants.js').createAssistants>} assistants sign-in for AI assistants
  * @property {Record<string, any>} gatewayRebuild rebuild of the guest gateway
  * @property {Record<string, any>} gatewayGuests guests of the guest gateway
  * @property {Record<string, any>} gatewayPickup pickup of the guest gateway
@@ -68,6 +69,7 @@ function isForeignSiteRequest(req) {
  * @returns {string}
  */
 function forbiddenMessage(me) {
+  if (me.areas) return 'Dafür hat dieses Konto keine Berechtigung';
   if (me.role === 'view') return 'Nur ansehen. Dieses Konto darf nichts ändern';
   return 'Nur für Admins';
 }
@@ -83,6 +85,8 @@ function forbiddenMessage(me) {
  */
 function auditChanges(core, req, res, parts, me) {
   if (!me || ['GET', 'HEAD'].includes(String(req.method)) || parts[0] === 'auth') return;
+  if (parts[0] === 'oauth') return; // connecting and disconnecting write their own line, with the name
+  if (parts[0] === 'invoices' && parts[1] === 'preview') return; // a preview changes nothing
   res.on('finish', () => {
     if (res.statusCode >= 400) return;
     core.logEvent('change', auditArea(parts[0]), auditText(String(req.method), parts), me.name);
@@ -154,7 +158,7 @@ function createHandleApi(deps) {
  *   distributeToRights: (req: AppRequest, res: AppResponse, parts: string[], url: URL, me: any) => Promise<void> }}
  */
 export function createApiChain(deps) {
-  const { core, auth, migration, demo, gatewayRebuild, gatewayGuests, gatewayPickup, gatewayCatalog, uiSetting } = deps;
+  const { core, auth, migration, demo, assistants, gatewayRebuild, gatewayGuests, gatewayPickup, gatewayCatalog, uiSetting } = deps;
   const handleApi = createHandleApi(deps);
 
   /**
@@ -200,15 +204,17 @@ export function createApiChain(deps) {
   }
 
   /**
-   * Areas with their own check after the permissions (step 4.): sample data, guest gateway, metrics, interface.
+   * Areas with their own check after the permissions (step 4.): sample data, assistants, guest gateway, metrics, interface.
    * @param {AppRequest} req request
    * @param {AppResponse} res response
    * @param {string[]} parts path parts after /api/
    * @param {AppUser} me signed-in user
+   * @param {URL} url address
    * @returns {Promise<boolean>} true if answered there
    */
-  async function ownAreas(req, res, parts, me) {
+  async function ownAreas(req, res, parts, me, url) {
     if (parts[0] === 'demo' && await demo.handle(req, res, parts, me)) return true;
+    if (await assistants.api(req, res, parts, me, url)) return true;
     if (parts[0] === 'gateway' && await gatewayRebuild.handle(req, res, parts)) return true;
     if (parts[0] === 'gateway' && (await gatewayGuests.handle(req, res, parts, me)
       || await gatewayPickup.handle(req, res, parts) || await gatewayCatalog.handle(req, res, parts))) return true;
@@ -236,12 +242,14 @@ export function createApiChain(deps) {
     if (me) aliasCountUse(req); // old API names are counted only for a signed-in caller (s12d3-2)
     if (me && me.api && parts[0] === 'auth' && parts[1] !== 'state') return send(res, 403, { error: 'Mit einem API-Schlüssel geht das nicht' });
     auditChanges(core, req, res, parts, me);
+    // any change may switch the assistant sign-in off or take an admin's right away: end what may no longer run
+    if (me && req.method !== 'GET') res.on('finish', () => assistants.tidy());
     if (await auth.handle(req, res, parts, me)) return;
     if (parts[0] === 'migration' && await migration.handle(req, res, parts, url, me)) return;
     if (!me) return send(res, 401, { error: auth.userCount() ? 'Bitte anmelden' : 'Zuerst ein Admin-Konto anlegen', auth: true, setup: !auth.userCount() });
     if (!auth.allowed(me, req.method, parts)) return send(res, 403, { error: forbiddenMessage(me) });
     fieldAliasBegin(req, String(req.method), parts, url); // old query fields now, old body fields in readBody: after login and rights, so never past a check
-    if (await ownAreas(req, res, parts, me)) return;
+    if (await ownAreas(req, res, parts, me, url)) return;
     return await distributeToRights(req, res, parts, url, me);
   }
 
@@ -252,6 +260,7 @@ export function createApiChain(deps) {
 /**
  * @typedef {object} RequestHandlerDeps What the entry needs
  * @property {Core} core core (keyed routes, device key)
+ * @property {ReturnType<typeof import('../auth/assistants.js').createAssistants>} assistants sign-in for AI assistants
  * @property {{ handle: (req: AppRequest, res: AppResponse) => Promise<any> }} mcp AI assistant interface
  * @property {ReturnType<typeof import('./request-security.js').createRequestSecurity>} security checks at the entry
  * @property {(req: AppRequest, res: AppResponse, url: URL, device: boolean) => Promise<any>} handleApiRequest API chain
@@ -277,10 +286,10 @@ function updateReadyReply(core, req, res) {
 
 /**
  * Create the access points with their own key or signed link instead of sign-in (slicer download, Spoolman, Prometheus, MCP).
- * @param {Pick<RequestHandlerDeps, 'core' | 'mcp'>} deps
+ * @param {Pick<RequestHandlerDeps, 'core' | 'mcp' | 'assistants'>} deps
  * @returns {(req: AppRequest, res: AppResponse, url: URL) => Promise<boolean>} handleKeyedRoutes
  */
-function createKeyedRoutes({ core, mcp }) {
+function createKeyedRoutes({ core, mcp, assistants }) {
   /**
    * Access points with their own key or signed link instead of sign-in (slicer download, Spoolman, Prometheus, MCP).
    * Everything with await, so that an error there lands in the catch of handleRequest instead of as an unhandled rejection.
@@ -301,8 +310,10 @@ function createKeyedRoutes({ core, mcp }) {
     if ((url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/')) && await core.spoolmanApi.handle(req, res, url)) return true;
     // Metrics for Prometheus/Grafana: own key instead of sign-in (lib/billing/metrics.js)
     if (url.pathname === '/metrics') { await core.metrics.handleScrape(req, res, url); return true; }
-    // AI assistant interface (MCP): API key instead of sign-in (lib/ai/mcp.js)
+    // AI assistant interface (MCP): API key or the token of a connected assistant instead of sign-in (lib/ai/mcp.js)
     if (url.pathname === '/mcp') { await mcp.handle(req, res); return true; }
+    // Sign-in for assistants: metadata, registration, authorization, token (lib/auth/assistant-oauth.js)
+    if (assistants.handles(url.pathname)) { await assistants.handle(req, res, url); return true; }
     return false;
   };
 }

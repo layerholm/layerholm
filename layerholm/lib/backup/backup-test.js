@@ -15,6 +15,7 @@ import { settingSet } from '../core/setting-save.js';
 import { MS_PER_DAY as DAY_MS } from '../util/time-units.js';
 import { fileURLToPath } from 'node:url';
 import { isEncrypted, decrypt, layoutCheck, EncryptionError } from '../auth/encryption.js';
+import { plainError } from '../util/plain-error.js';
 
 const TABLES = ['spools', 'prints', 'print_items', 'expenses', 'settings', 'locations', 'printers'];
 // tables whose row count is compared with the running state
@@ -88,7 +89,7 @@ export function createBackupTest({ db, BACKUP_DIR, listBackups, reader, runBacku
     const worker = new Worker(new URL('./backupcheck-worker.js', import.meta.url), { workerData: { src, tables: TABLES } });
     let done = false;
     worker.once('message', (message) => { done = true; resolve(message); });
-    worker.once('error', (e) => { if (!done) { done = true; resolve({ problems: [`Prüfung fehlgeschlagen: ${e.message}`], counts: {} }); } });
+    worker.once('error', (e) => { if (!done) { done = true; resolve({ problems: [`Prüfung fehlgeschlagen: ${plainError(e.message)}`], counts: {} }); } });
     worker.once('exit', (code) => { if (!done) { done = true; resolve({ problems: [`Prüfung abgebrochen (Code ${code})`], counts: {} }); } });
   });
   /**
@@ -142,7 +143,7 @@ export function createBackupTest({ db, BACKUP_DIR, listBackups, reader, runBacku
       if (isEncrypted(src)) return await encryptedPackage(src, password, tmp, dbFile);
       const r = await reader.checkPackage(src, dbFile);
       return { dbFile, problems: r.complete ? [] : ['Paket ist abgeschnitten (unvollständig)'], tmp };
-    } catch (e) { return { dbFile: null, problems: [`Paket: ${e.message}`], tmp, ...(e instanceof EncryptionError ? { password_error: true } : {}) }; }
+    } catch (e) { return { dbFile: null, problems: [`Paket: ${plainError(e.message)}`], tmp, ...(e instanceof EncryptionError ? { password_error: true } : {}) }; }
   }
   /**
    * Check a backup completely (read the package, integrity_check, tables, row counts).
@@ -155,7 +156,7 @@ export function createBackupTest({ db, BACKUP_DIR, listBackups, reader, runBacku
     try {
       const { problems, counts } = dbFile ? await inWorker(dbFile) : { problems: [], counts: {} };
       problems.unshift(...packageProblems);
-      try { addCountProblems(src, counts, problems); } catch (e) { problems.push(`Lässt sich nicht öffnen: ${e.message}`); }
+      try { addCountProblems(src, counts, problems); } catch (e) { problems.push(`Lässt sich nicht öffnen: ${plainError(e.message)}`); }
       return { file: name, ok: !problems.length, problems, counts, ...(hint ? { hint } : {}), ...(passwordError ? { password_error: true } : {}) };
     } finally { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); }
   }
@@ -197,7 +198,7 @@ export function createBackupTest({ db, BACKUP_DIR, listBackups, reader, runBacku
     if (!result.ok) {
       notify('backup', `bkcheck:${newest}`, { title: '⚠ Sicherung beschädigt', urgent: true, hash: '#settings?g=backup&f=backup-check',
         text: `${newest}: ${result.problems.join('; ')}\nIch lege eine neue Sicherung an. Ältere Sicherungen bleiben erhalten.` });
-      try { result = await replaceBrokenBackup(newest, result); } catch (e) { result.problems.push(`Neue Sicherung fehlgeschlagen: ${e.message}`); }
+      try { result = await replaceBrokenBackup(newest, result); } catch (e) { result.problems.push(`Neue Sicherung fehlgeschlagen: ${plainError(e.message)}`); }
     }
     const out = { ...result, at: new Date().toISOString(), manual };
     setSetting(CHECK_SETTING, out);

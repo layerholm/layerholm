@@ -1,11 +1,9 @@
-// Test mode for selling and going back: restoring a backup (during the test and after going live) and the step back to an older version
-// (lib/db/names-rollback.js --values-back), which does not know test records and would show them as real ones.
+// Test mode for selling and restoring a backup (during the test and after going live).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { APP, ok, startServer, client } from './helpers.mjs';
+import { ok, startServer, client } from './helpers.mjs';
 import { ADDRESS, mustCall, setUpSeller } from './test-mode-setup.mjs';
 
 const password = crypto.randomBytes(9).toString('hex');
@@ -62,30 +60,3 @@ try {
 } finally {
   await a.s.stop();
 }
-
-const b = await prepared({ keepData: true });
-try {
-  const inv = await playTest(b);
-  await b.must('POST', `invoices/${inv.id}/reminder`, { level: 1 }).catch(() => {}); // paid: no reminder
-  await b.s.stop();
-} catch (e) {
-  ok(false, `${e.stack || e}`);
-}
-// the server of b is stopped, its data stays for the step back
-const data = b.s.data;
-/** The command install.sh runs; returns its exit code and output. */
-function rollback(...args) {
-  try { return { code: 0, out: String(execFileSync(process.execPath, ['lib/db/names-rollback.js', '--data', data, '--values-back', ...args], { cwd: APP, timeout: 300000 })) }; }
-  catch (e) { return { code: e.status, out: `${e.stdout}${e.stderr}` }; }
-}
-if (!fs.existsSync(path.join(data, 'layerholm.db'))) ok(false, 'data of the second server is gone');
-ok(rollback('--names-version', '23', '--check').code === 3 && count(data, 'invoices') === 1, 'a version that knows the test mode: nothing to do');
-ok(rollback('--names-version', '22', '--check').code === 0 && count(data, 'invoices') === 1, 'an older version: the step back is needed, --check changes nothing');
-const done = rollback('--names-version', '22');
-ok(done.code === 0 && /Testrechnungen/.test(done.out), `step back says that test data was deleted (${done.code})`);
-ok(count(data, 'invoices') === 0 && count(data, 'payments') === 0 && count(data, 'customers') === 1 && count(data, 'invoice_numbers_issued') === 0
-  && !sql(data, `SELECT invoice_no FROM projects WHERE id = ${b.pid}`)[0].invoice_no, 'the older version gets no test records');
-ok(sql(data, 'PRAGMA user_version')[0].user_version === 22, 'database marked with the older version');
-ok(fs.readdirSync(path.join(data, 'backups')).some((n) => /rueckweg|rollback/.test(n)), 'the state from before is set aside');
-fs.rmSync(data, { recursive: true, force: true });
-process.exit(process.exitCode || 0);

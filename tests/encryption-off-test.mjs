@@ -1,7 +1,6 @@
 // K1c: command `--encryption-off` of server.js (switch the backup encryption off on purpose, from the command line).
 // - works only in the state "broken" (encryption on, key unusable); does what the "switch encryption off on purpose" button does (same setting, same log line)
 // - with a good key it refuses and names the way through the settings; with the encryption off or never set up it changes nothing
-// - the abort message of the start (key broken and the move to the English names needs a snapshot) names the command word for word, for the kind of installation
 // - restoring and "reset everything" stay blocked while the key is broken; the message names both ways out
 // Counter-check: without the command (code of 0d88cf96) the checks turn red.
 // Run: node tests/encryption-off-test.mjs
@@ -9,34 +8,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
-import { ok, startServer, client, tempDir, APP, TESTS } from './helpers.mjs';
+import { ok, startServer, client, tempDir, APP } from './helpers.mjs';
 import { isEncrypted } from '../layerholm/lib/auth/encryption.js';
-import { encryptionOffCall, startAbortKeyText } from '../layerholm/lib/auth/encryption-off.js';
 import { DB_NAME } from '../layerholm/lib/db/database-name.js';
 import { OLD_ENC, ENC_OFF_LOG_LIKE } from './legacy/german-data.mjs';
 
 const PASSWORD = 'Password for the backup 1';
 const ACCOUNT = 'Account-password-for-test-9';
 const SETTING = 'backup_encryption';
-const FIXTURE = path.join(TESTS, 'fixtures', 'old-state', 'names-old.db');
 const FLAG = '--encryption-off';
-
-// ---------- the call, per kind of installation ----------
-const where = { nodePath: '/usr/bin/node', appDir: '/opt/layerholm', dataDir: '/var/lib/layerholm' };
-const linux = encryptionOffCall({ platform: 'Linux', ...where }).join('\n');
-ok(/systemctl stop layerholm/.test(linux) && /\. \/etc\/default\/layerholm/.test(linux) && /runuser -u layerholm -- node \/opt\/layerholm\/server\.js --encryption-off/.test(linux)
-  && /systemctl start layerholm/.test(linux), 'call on Linux: stop the service, read /etc/default/layerholm, runuser as the user layerholm, start it again');
-const winWhere = { nodePath: 'C:\\Program Files\\Layerholm\\runtime\\node.exe', appDir: 'C:\\Program Files\\Layerholm\\app', dataDir: 'C:\\ProgramData\\Layerholm' };
-const windows = encryptionOffCall({ platform: 'Windows', ...winWhere }).join('\n');
-const winCommand = /runtime\\node\.exe' --disable-warning=ExperimentalWarning 'C:\\Program Files\\Layerholm\\app\\server\.js' --encryption-off/;
-ok(/Stop-Service Layerholm/.test(windows) && /\$env:DATA_DIR = 'C:\\ProgramData\\Layerholm'/.test(windows)
-  && winCommand.test(windows) && /Start-Service Layerholm/.test(windows),
-  'call on Windows: stop the service, DATA_DIR of the service, runtime\\node.exe with app\\server.js, start the service');
-const docker = encryptionOffCall({ platform: 'Docker', ...where }).join('\n');
-ok(/docker compose run --rm -e GATEWAY_ENABLED=0 layerholm node server\.js --encryption-off/.test(docker), 'call on Docker');
-const addon = encryptionOffCall({ platform: 'Home Assistant', ...where }).join('\n');
-ok(addon.includes("docker exec -it $(docker ps -qf 'name=_layerholm$') node server.js --encryption-off"), 'call in the Home Assistant add-on, it finds the container itself');
-ok(startAbortKeyText({ platform: 'Linux', ...where }).includes(linux.split('\n')[3]), 'the abort text of the start holds the call word for word');
 
 /**
  * Run `node server.js --encryption-off` on a data folder (the service stays stopped).
@@ -209,50 +189,4 @@ for (const [name, bad] of Object.entries(variants)) {
   fs.rmSync(folder, { recursive: true, force: true });
 }
 
-// ---------- the start with old names and a broken key: aborts, names the command; the command helps ----------
-{
-  const folder = tempDir('lh-k1c-off-names-');
-  fs.copyFileSync(FIXTURE, path.join(folder, DB_NAME));
-  settingWrite(folder, OLD_ENC.setting, { [OLD_ENC.on]: true, [OLD_ENC.key]: { ...key, pub: key.pub.slice(0, 20) }, [OLD_ENC.since]: goodStored.since });
-  /**
-   * Names of all tables, to see that the database stays as it was.
-   * @returns {string}
-   */
-  const names = () => {
-    const x = new DatabaseSync(path.join(folder, DB_NAME));
-    try { return x.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r['name']).join(); } finally { x.close(); }
-  };
-  const tablesBefore = names();
-  const failing = await startServer({ data: folder, 'keepData': true, 'awaitState': false });
-  if (failing.srv.exitCode === null) await new Promise((resolve) => { failing.srv.once('exit', resolve); setTimeout(resolve, 60000); }); // upper limit only: the exit ends the wait
-  const log = failing.log();
-  // The message names the call of the platform the app runs on, detected like server.js (PLATFORM): Windows, Docker/Home Assistant, else systemd.
-  // The Linux chain runs inside a Docker container, so there the Docker call is the right one.
-  const inContainer = fs.existsSync('/.dockerenv');
-  const callOfThisPlatform = process.platform === 'win32'
-    ? /Stop-Service Layerholm/.test(log) && /\$env:DATA_DIR/.test(log)
-    : inContainer
-      ? (process.env.SUPERVISOR_TOKEN ? /docker exec -it \$\(docker ps/ : /docker compose run --rm/).test(log)
-      : /systemctl stop layerholm/.test(log) && /runuser -u layerholm -- node /.test(log);
-  const namesCommand = log.includes('--encryption-off') && callOfThisPlatform;
-  ok(failing.srv.exitCode === 1 && namesCommand && /ändert nichts an der Datenbank/.test(log),
-    `old names, broken key: the app stops (exit ${failing.srv.exitCode}) and the message names the command with the call of this platform`);
-  ok(!material.some((m) => log.includes(m)), 'old names, broken key: the message holds no key material');
-  const backupsDir = path.join(folder, 'backups');
-  const noSnapshot = !fs.existsSync(backupsDir) || fs.readdirSync(backupsDir).length === 0;
-  ok(names() === tablesBefore && noSnapshot,
-    'old names, broken key: the database is unchanged and there is no snapshot, no plain copy');
-  const r = run(folder);
-  const row = settingRead(folder, OLD_ENC.setting);
-  const rowOff = row && row.enabled === false && row[OLD_ENC.on] === false && !row[OLD_ENC.key];
-  ok(r.code === 0 && rowOff, `old names, broken key: the command works on the old setting name (exit ${r.code})`);
-  const again = await startServer({ data: folder, 'keepData': true });
-  try {
-    ok(again['isReady'], 'old names, broken key: after the command the app starts and moves to the English names');
-  } finally { await again.stop(); }
-  const moved = settingRead(folder);
-  const movedOff = moved && moved.enabled === false && settingRead(folder, OLD_ENC.setting) === undefined;
-  ok(movedOff, 'old names, broken key: the setting moved to the English name and stays off (plain backups, as the owner decided)');
-  fs.rmSync(folder, { recursive: true, force: true });
-}
 fs.rmSync(data, { recursive: true, force: true });

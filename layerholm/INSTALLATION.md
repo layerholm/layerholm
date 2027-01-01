@@ -31,17 +31,24 @@ Docker oder einen Container (abgeschotteter Mini-Rechner) brauchst du hier nicht
 3. Nimm die Vereinbarung an und klick dich durch das Setup. Du kannst die Vorschläge lassen.
 
    Auf der Seite **HTTPS** brauchen die meisten nichts ([HTTPS](#https-welcher-weg-wie)).
-4. Schreib dir den Einrichtungscode von der letzten Seite ab.
+4. Lass auf der letzten Seite **Layerholm jetzt im Browser öffnen** angehakt und klick auf **Fertigstellen**.
 
 Danach läuft Layerholm als Dienst, das Programm liegt in `C:\Program Files\Layerholm`, deine Daten in `C:\ProgramData\Layerholm`. Node.js, die Grundlage der App, bringt das Setup mit.
 
 ### Erster Start (Windows)
 
-1. Öffne im Startmenü **Layerholm**.
-2. Gib den Einrichtungscode ein.
-3. Leg dein Admin-Konto an.
+1. Layerholm öffnet sich nach dem Setup im Browser und trägt den Einrichtungscode selbst ein.
+2. Leg dein Admin-Konto an.
 
-Danach siehst du die Startseite der App. Ob andere Geräte im Heimnetz die App erreichen, stellst du unter *Einstellungen › Konto & Benutzer › Erreichbar* ein.
+Fragt der Browser nach dem Code, öffne im Startmenü **Layerholm Einrichtungscode** und bestätige die Abfrage von Windows mit **Ja**. Das Fenster zeigt den Code und kopiert ihn. Füge ihn im Browser mit Strg+V ein.
+
+Zweiter Weg: Tippe im Startmenü „PowerShell“ ein, klick mit rechts darauf und wähle **Als Administrator ausführen**. Ein Doppelklick auf die Datei reicht nicht, auch nicht für Administratoren. Gib dann ein (mit deinem Datenordner, falls du beim Setup einen anderen gewählt hast):
+
+```powershell
+Get-Content C:\ProgramData\Layerholm\setup-code.txt
+```
+
+Nach dem Anlegen siehst du die Startseite der App. Ob andere Geräte im Heimnetz die App erreichen, stellst du unter *Einstellungen › Konto & Benutzer › Erreichbar* ein.
 
 ### Aktualisieren (Windows)
 
@@ -56,10 +63,8 @@ Mit dem Update-Helfer geht es auch mit einem Klick in der App (ab Werk aus): [Up
 
 **Meist musst du nichts tun.** Willst du trotzdem zurück:
 
-1. Beende vorher den Testmodus, falls du gerade das Verkaufen testest (Handbuch, Kapitel 16). Ältere Versionen zeigen Testrechnungen sonst wie echte. Der Rückweg löscht die Testdaten selbst.
-2. Öffne im Startmenü **Layerholm Vorige Fassung wiederherstellen** und bestätige die Frage von Windows mit **Ja**.
-3. Lies, was das Fenster anzeigt. Fragt es, ob du auf die andere Fassung wechseln willst, tippe `j`.
-4. **Warnt es, dass Daten von nach dem Update verloren gehen, und verlangt `JA`, tippe das nur, wenn du sicher bist.** Das passiert bei Fassungen von vor dem 15.12.2026 ([Einzelheiten](LEGACY-NAMES.md#rückweg-auf-fassungen-von-vor-dem-15122026)).
+1. Öffne im Startmenü **Layerholm Vorige Fassung wiederherstellen** und bestätige die Frage von Windows mit **Ja**.
+2. Lies, was das Fenster anzeigt. Fragt es, ob du auf die andere Fassung wechseln willst, tippe `j`.
 
 Danach läuft wieder die vorige Fassung. Hast du dich erst mit der neuen angemeldet, melde dich neu an. Mehr dazu: [Einzelheiten zum Rückweg](OPERATION.md#einzelheiten-zum-rückweg).
 
@@ -101,7 +106,7 @@ Proxmox ist ein System, das auf einem Server mehrere abgeschottete Mini-Rechner 
 
 5. Beantworte die Fragen. **Enter** übernimmt den Vorschlag.
 
-Am Ende stehen die Adresse (zum Beispiel `http://layerholm.local:3000`) und der Einrichtungscode.
+Am Ende stehen die Adresse (zum Beispiel `http://layerholm.local:3000`), der Einrichtungscode und ein fertiger Link. Öffnest du den Link, trägt Layerholm den Code selbst ein.
 
 **Auf einem vorhandenen Debian:**
 
@@ -171,20 +176,13 @@ Updates auf Klick (ab Werk aus): [OPERATION.md](OPERATION.md#updates-auf-klick-e
 
 ### Zurück zur vorigen Fassung – Proxmox und Linux
 
-1. Beende vorher den Testmodus, falls du gerade das Verkaufen testest (Handbuch, Kapitel 16). Der Rückweg löscht die Testdaten selbst.
-2. Geh in den Ordner mit dem entpackten Paket (im Proxmox-Container `/root`) und tippe als root:
-
-   ```bash
-   bash layerholm/install.sh --rollback
-   ```
-
-**Ist die vorige Fassung älter als der 15.12.2026**, warnt das Skript, dass Daten von nach dem Update verloren gehen, und ändert noch nichts. Lies dann zuerst [Rückweg auf alte Fassungen](LEGACY-NAMES.md#rückweg-auf-fassungen-von-vor-dem-15122026), dort steht auch die Löschfrist von Hand. Nur wenn du den Verlust in Kauf nimmst, tippst du:
+Geh in den Ordner mit dem entpackten Paket (im Proxmox-Container `/root`) und tippe als root:
 
 ```bash
-bash layerholm/install.sh --rollback --yes
+bash layerholm/install.sh --rollback
 ```
 
-Danach läuft die vorige Fassung, und das Skript meldet das. Derselbe Befehl noch einmal geht wieder vor. Mehr dazu: [Einzelheiten zum Rückweg](OPERATION.md#einzelheiten-zum-rückweg).
+Danach läuft die vorige Fassung mit deinen Daten, und das Skript meldet das. Gibst du denselben Befehl noch einmal ein, geht es wieder eine Fassung vor. Mehr dazu: [Einzelheiten zum Rückweg](OPERATION.md#einzelheiten-zum-rückweg).
 
 ### Entfernen (Proxmox und Linux)
 
@@ -275,50 +273,14 @@ Deine Daten von nach dem Update bleiben erhalten. Tipp die Befehle der Reihe nac
    docker compose stop
    ```
 
-2. Hol das Programm der vorigen Fassung aus ihrem Abbild in den Ordner `vorige-app`:
-
-   ```bash
-   rm -rf vorige-app
-   docker create --name layerholm-vorige layerholm:vorige
-   docker cp layerholm-vorige:/app/. vorige-app
-   docker rm layerholm-vorige
-   ```
-
-3. Prüfe, was nötig ist. Das ändert nichts:
-
-   ```bash
-   docker compose run --rm --no-deps -v "$PWD/vorige-app:/previous:ro" -e GATEWAY_ENABLED=0 layerholm node /app/lib/db/names-rollback.js --data /data --values-back --previous /previous --check
-   ```
-
-   Steht da `Werte: nichts nötig` oder `Werte: zurücksetzen nötig`, mach bei Schritt 4 weiter. Steht da, die vorige Fassung sei älter als der 15.12.2026, hör hier auf und geh zu [Stände vor dem 15.12.2026](LEGACY-NAMES.md#stände-vor-dem-15122026). **Dort gehen Daten von nach dem Update verloren.** Steht da, es liege kein Programm darin, wiederhole Schritt 2.
-
-4. Nur wenn du den Gast-Zugang benutzt (es gibt dann den Ordner `data/gateway`): Stell seine Datenbank auf den Stand der vorigen Fassung. Gäste und Wünsche bleiben.
-
-   ```bash
-   docker compose run --rm --no-deps -v "$PWD/vorige-app:/previous:ro" --user 10100 -e GATEWAY_ENABLED=0 -e GATEWAY_DATA_DIR=/data/gateway layerholm node /app/gateway/server.js --names-back-for /previous/gateway
-   ```
-
-   Läuft der Gast-Zugang in einem eigenen Container (Dienst `guest-gateway`), nimm stattdessen:
-
-   ```bash
-   docker compose run --rm --no-deps -v "$PWD/vorige-app:/previous:ro" --user 10100 -e GATEWAY_DATA_DIR=/data/gateway guest-gateway node /app/gateway/server.js --names-back-for /previous/gateway
-   ```
-
-5. Stell die gespeicherten Werte und Dateinamen zurück, auch wenn Schritt 3 `nichts nötig` gemeldet hat:
-
-   ```bash
-   docker compose run --rm --no-deps -v "$PWD/vorige-app:/previous:ro" -e GATEWAY_ENABLED=0 layerholm node /app/lib/db/names-rollback.js --data /data --values-back --previous /previous
-   ```
-
-6. Setze das Abbild zurück, starte und räum den Ordner `vorige-app` weg. Danach kein weiteres `docker compose run` mit dem neuen Abbild.
+2. Setze das Abbild zurück und starte:
 
    ```bash
    docker tag layerholm:vorige ghcr.io/layerholm/layerholm:latest
    docker compose up -d --no-build --force-recreate
-   rm -rf vorige-app
    ```
 
-Danach läuft die vorige Fassung. Beende vor diesem Rückweg den Testmodus, falls du gerade das Verkaufen testest (Handbuch, Kapitel 16): Unter Docker bleiben die Testdaten sonst stehen und sehen in älteren Versionen echt aus. Auf Debian 12 mit Docker geprüft (`docker-compose` 1.29).
+Danach läuft die vorige Fassung. Auf Debian 12 mit Docker geprüft (`docker-compose` 1.29).
 
 ### Entfernen (Docker)
 
@@ -336,6 +298,8 @@ Danach ist die App weg. Deine Daten liegen im Ordner `data` und bleiben, bis du 
 Home Assistant ist eine Zentrale für das Smart Home. Erweiterungen, die darin mitlaufen, heißen seit Version 2026.2 **Apps (früher Add-ons)**. Diese Anleitung sagt weiter „Add-on“. Alle Einzelheiten und Optionen stehen in [`DOCS.md` des Add-ons](https://github.com/layerholm/layerholm/blob/main/homeassistant/layerholm/DOCS.md).
 
 ### Installieren (Home Assistant)
+
+Kürzer geht es mit **[In Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flayerholm%2Flayerholm)**. Der Link führt über eine Seite von Home Assistant zu deiner Installation und trägt die Adresse ein. Du bestätigst und suchst dann wie in Schritt 3. Diesen Weg haben wir an keinem echten Gerät geprüft. Klappt er nicht, nimm alle drei Schritte.
 
 1. Öffne *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*).
 2. Trag die Adresse `https://github.com/layerholm/layerholm` ein.
@@ -489,7 +453,3 @@ Beim Docker-Beispiel trägst du in der App unter *Einstellungen › Konto & Benu
 - Gast-Zugang ins Internet: [`gateway/HTTPS-GUIDE.md`](gateway/HTTPS-GUIDE.md)
 - Sicherheit: [SECURITY.md](https://github.com/layerholm/layerholm/blob/main/SECURITY.md)
 - Für Entwickler: [CONTRIBUTING.md](https://github.com/layerholm/layerholm/blob/main/CONTRIBUTING.md) und `docs/` im Projekt
-
-## 6. Update einspielen
-
-Die Schritte stehen jetzt je Weg unter „Aktualisieren“: [Windows](#aktualisieren-windows), [Proxmox und Linux](#aktualisieren-proxmox-und-linux), [Docker](#aktualisieren-docker), [Home Assistant](#aktualisieren-home-assistant), [Raspberry Pi](#aktualisieren-raspberry-pi).

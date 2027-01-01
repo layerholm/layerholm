@@ -14,13 +14,13 @@ try {
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });
   await addFakePrinter(call, 'Voron A', fake);
   await edgeSession('edge-tabp-', S, call, async (page) => {
-    ok(await page.open('#stock', "document.title.startsWith('▶ 42 %')"), 'Lager: Titel beginnt mit „▶ 42 %“');
+    ok(await page.open('#stock', "document.title.startsWith('▶ 42\u00a0%')"), 'Lager: Titel beginnt mit „▶ 42 %“');
     ok(await page.inPage("document.title.endsWith('Layerholm')"), 'Der Seitentitel bleibt dahinter stehen');
     await page.inPage("location.hash = '#einkauf'");
-    ok(await page.waitFor("document.title.startsWith('▶ 42 %') && document.title.includes('Einkauf')"), 'Seitenwechsel: Fortschritt bleibt, Titel folgt der Seite');
+    ok(await page.waitFor("document.title.startsWith('▶ 42\u00a0%') && document.title.includes('Einkauf')"), 'Seitenwechsel: Fortschritt bleibt, Titel folgt der Seite');
     // the server asks the printer on its own clock: ask again from the page until the new state has arrived
     fake.progress = 0.77;
-    ok(await page.waitFor("(tabpRefresh(), document.title.startsWith('▶ 77 %'))"), 'Fortschritt ändert sich: „▶ 77 %“');
+    ok(await page.waitFor("(tabpRefresh(), document.title.startsWith('▶ 77\u00a0%'))"), 'Fortschritt ändert sich: „▶ 77 %“');
     fake.progress = null;
     ok(await page.waitFor("(tabpRefresh(), !document.title.includes('%'))"), 'Druck fertig: Titel ohne Fortschritt');
     fake.progress = 0.3;

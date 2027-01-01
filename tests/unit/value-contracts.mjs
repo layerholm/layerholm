@@ -81,7 +81,7 @@ export const CONTRACTS = {
     asked: { 'open in the book': listed('lib/billing/invoice-book.js', 'OPEN_STATES'), 'open in the dunning list': listed('lib/billing/dunning-list.js', 'OPEN_STATES') },
   }),
   'document type': () => ({
-    made: [...new Set(Object.values(JSON.parse(text('lib/db/legacy/values-history.json')).invoiceTypes))].map(String),
+    made: Object.values(JSON.parse(text('lib/billing/legacy/frozen-words.json')).type).map(String),
     read: { 'mail templates of the page': keys('public/invoice-settings.js', 'INVOICE_TPL_KINDS') },
     asked: { 'mail templates of the server': listed('lib/core/settings.js', 'MAIL_TEMPLATE_KINDS') },
   }),

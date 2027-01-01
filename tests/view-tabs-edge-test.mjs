@@ -7,6 +7,7 @@ import { startFakeMoonraker } from './fake-moonraker.mjs';
 import { startWithApp } from './gateway-helpers.mjs';
 import { loginTestAccounts } from './roles-fixture.mjs';
 import { ok, waitUntil } from './helpers.mjs';
+import { localDay } from './local-day.mjs';
 
 requireEdge();
 
@@ -14,9 +15,14 @@ requireEdge();
 const WRITES = new Set(`#accessories-add #add-exp #add-hotend-single #add-single #b-caps #b-emergency-stop #b-sel #em-add #glance-what-costs #i-scan-bin #label-caps #label-manage
   #lib-newfolder #lib-selmode #m-add #m-sugg #nfc-read #pf-manual #pj-add #pl-add #pr-assign #prod-add #pt-add #rep-add #s-add-group #s-add-other #s-add-spool #s-suggest
   #s-to-receipt #salesboard-add #w-new data-ctrl data-eed data-emout data-emv data-from data-invite-project data-invite-what-costs data-loc data-plock-on data-ppow data-ptmv
-  data-pnote-done data-pnote-edit data-ptshop data-repmeld data-sdel data-sdone data-sedit data-sfind data-smove data-wdel data-wplan data-wsnooze #waste-scan`.split(/\s+/));
-/** Not writing, still not there: the payment filters need prices and dates, the report buttons of the help are off on purpose. */
-const HELD_BACK = new Set(['data-boardfilter', 'data-report', 'data-pfreload']); // data-pfreload: only on the record tab, which "Nur ansehen" does not get
+  data-pnote-done data-pnote-edit data-ptshop data-repmeld data-sdel data-sdone data-sedit data-sfind data-smove data-wdel data-wplan data-wsnooze #waste-scan
+  data-np-open data-np-other data-np-today data-prodedit data-prodbook data-batch-open data-qmove data-qdel data-qpin data-qsend data-qopen data-qparts data-qhints data-qdone
+  #sw-make #shimp-pick #mkt-add data-wclear data-wstop`.split(/\s+/));
+/**
+ * Not writing, still not there: the payment filters need prices and dates,
+ * the history of a product carries free text of the bookings, the piece texts what buyers wrote, the report buttons of the help are off on purpose.
+ */
+const HELD_BACK = new Set(['data-boardfilter', 'data-report', 'data-pfreload', 'data-prodlog', 'data-pieces']); // data-pfreload: only on the record tab
 /** Pages "Nur ansehen" does not get at all (FEAT_VIEWER_OFF in feature-switches.js). */
 const NOT_FOR_VIEWERS = new Set(['customers', 'invoices', 'calculation', 'calculator', 'dunnings', 'goods-receipt', 'order-mail', 'mailjob']);
 
@@ -98,6 +104,9 @@ async function project() {
 
 try {
   await seed(h, printer);
+  for (const day of [localDay(), `${Number(localDay().slice(0, 4)) - 1}-06-01`]) { // two years: only then the yearly review has its year buttons
+    await h.call('POST', 'spools', { manufacturer: 'Testa', material: 'PLA', color: 'Rot', weight_g: 1000, purchase_date: day });
+  }
   await loginTestAccounts(h.call, 'password-role-1234');
   await allFeatures(h);
   ({ start, edge } = await edgeBegin('edge-view-tabs-'));

@@ -9,3 +9,4 @@
   const scanShowSortInStock = (s) => __log.push(['show-stock', s.color]);
   const scanOpenScanned = (t) => __log.push(['open', t]);
   const scanSortForCode = async (c) => { __log.push(['variety-lookup', c]); return __opt.varieties[c] || null; };
+function invTypingToField() {}

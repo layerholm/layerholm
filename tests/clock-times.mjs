@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ok } from './helpers.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const SCRIPTS = (process.env.LAYERHOLM_CLOCK_SCRIPTS || 'setup-code-test,rollback-k1-real-old-test,rollback-d4-real-old-test,weigh-test,trash-backup-test').split(',');
+const SCRIPTS = (process.env.LAYERHOLM_CLOCK_SCRIPTS || 'setup-code-test,rollback-bins-real-old-test,rollback-piece-texts-real-old-test,weigh-test,trash-backup-test').split(',');
 
 /**
  * Why a script failed. A crash or a killed child (abort, time limit, too much output) leaves no error line of its own: then the way it ended and its

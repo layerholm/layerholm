@@ -5,11 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { mails, smtpConnection } from './fake-smtp.mjs';
-import { APP, APP_URL, DATA, ok, startServer, client, fontsMissing } from './helpers.mjs';
+import { APP_URL, DATA, ok, startServer, client, fontsMissing } from './helpers.mjs';
 const { buildMessage, sendMail } = await import(`${APP_URL}/lib/mail/mail.js`);
-const { legacyAliases } = await import(`${APP_URL}/shared/legacy-files.js`);
-/** The old request value for "no attachment", read from the legacy table (an older browser still sends it). */
-const OLD_NO_ATTACHMENT = legacyAliases(path.join(APP, 'legacy')).find((x) => x.kind === 'wire-value' && x.name === 'none')?.old;
 
 const smtp = net.createServer(smtpConnection);
 await new Promise((r) => smtp.listen(0, '127.0.0.1', r));
@@ -133,7 +130,7 @@ try {
   ok(/Reply-To: <rechnung@example\.org>/.test(last.data), 'Antworten gehen an die Firmen-E-Mail');
   const ang = await call('POST', 'mail/receipt', { to: 'neu@example.org', subject: 'Angebot', text: 'Hallo', html: '<p>Angebot</p>', label: 'Angebot' });
   ok(ang.status === 200 && ang.body.xml === false, 'Angebot ohne Anhang');
-  for (const format of ['none', OLD_NO_ATTACHMENT]) {
+  for (const format of ['none']) {
     const noAttachment = await call('POST', 'mail/receipt', { invoice_id: Number(invId), subject: 'R', text: 'Hallo', html: '<p>x</p>', format });
     const shown = JSON.stringify(noAttachment.body.attachments);
     ok(noAttachment.status === 200 && noAttachment.body.xml === false && noAttachment.body.attachments.length === 0, `Rechnung ohne Anhang mit format "${format}" (${shown})`);

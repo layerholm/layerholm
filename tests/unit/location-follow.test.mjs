@@ -40,14 +40,14 @@ test('Entwurf speichern merkt sich die Nummern, Lagerfilter und vorgemerkte Buch
   const ctx = page(server);
   const stored = {};
   /** What the page stores on the device. */
-  Object.assign(ctx, { goodsReceiptDraft: { items: [{ location: 'Box Alt' }] }, stockUi: { loc: 'Box Alt' }, store: { set: (k, v) => { stored[k] = v; } } });
+  Object.assign(ctx, { goodsReceiptDraft: { items: [{ location: 'Box Alt' }] }, stockUi: { locs: ['Box Alt'] }, store: { set: (k, v) => { stored[k] = v; } } });
   const receipt = source('goods-receipt.js'), stock = source('stock.js'), offline = source('offline.js');
   vm.runInContext([cut(receipt, 'const goodsReceiptSaveDraft'), cut(stock, 'async function stockFilterFollow')].join('\n'), ctx);
-  vm.runInContext('goodsReceiptSaveDraft(); stockUi.places = locRemember({ location: stockUi.loc });', ctx);
+  vm.runInContext('goodsReceiptSaveDraft(); stockUi.places = locRemember(stockUi.locs.map((location) => ({ location })));', ctx);
   assert.equal(stored.receiptDraft.places['Box Alt'], 1);
   server[0].name = 'Box Neu';
   await ctx.stockFilterFollow();
-  assert.equal(ctx.stockUi.loc, 'Box Neu');
+  assert.equal(ctx.stockUi.locs.join(), 'Box Neu');
   const sent = [];
   Object.assign(ctx, { apiBookOnce: async (...a) => sent.push(a) });
   vm.runInContext(cut(offline, 'async function offlineOutboxSendOne'), ctx);

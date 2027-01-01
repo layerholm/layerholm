@@ -9,7 +9,7 @@ import { emergencyLocked } from './emergency.js';
 import { RequestError } from './sync.js';
 import { refForm } from './wish-input.js';
 
-/** Tables of the marks. No foreign key (the rename of the tables by db-names.js must not touch them); a row without its wish or photo is removed by the clean-up. */
+/** Tables of the marks. No foreign key; a row without its wish or photo is removed by the clean-up. */
 export const ENTERED_MARKS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS workshop_wishes (wish_ref TEXT PRIMARY KEY, created_at INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS workshop_images (image_id TEXT PRIMARY KEY) WITHOUT ROWID;

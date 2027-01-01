@@ -3,6 +3,7 @@
 //   2. a name part (camelCase, snake_case, kebab-case) listed in `words` of tools/german-words.json,
 //   3. a suspicion pattern (German endings such as -ung, -keit, -heit, -lich, -schaft, sch inside a word): the part counts as suspect until
 //      somebody adds it to tools/english-ok.json (English word) or to german-words.json (German word).
+// A name listed in `german_names` is German as a whole although none of its parts is listed ("an" is the English article too).
 // A name that is listed in `not_german` of german-words.json is never German (false hits of the word list).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,6 +19,7 @@ const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', f), 'utf
 const LISTS = read('german-words.json');
 const WORDS = new Set(LISTS.words);
 const NOT_GERMAN = new Set(LISTS.not_german);
+const WHOLE_NAMES = new Set(LISTS.german_names);
 const ENGLISH_OK = new Set(read('english-ok.json').words);
 const MIN_SUSPECT = 5;
 /** SNAKE_CASE names with a "pro" in the middle (MS_PER_DAY, SECONDS_PER_HOUR) have at least this many parts. */
@@ -53,6 +55,7 @@ function partKind(part) {
  */
 export function germanKind(name) {
   if (NOT_GERMAN.has(name)) return '';
+  if (WHOLE_NAMES.has(name)) return 'word';
   const parts = nameParts(name);
   if (parts.length >= PER_MIN_PARTS && parts.slice(1, -1).includes('pro') && !/[a-z]/.test(name.replace(/[^A-Za-z]/g, ''))) return 'word'; // MS_PER_DAY: "pro" = per
   const kinds = parts.map(partKind);

@@ -67,9 +67,9 @@ function lvSetupHintHtml(l) {
 function lvLiveAmsHtml(l, units, fit = lvAmsFit()) {
   if (!l || !l.enabled) return '';
   printerRefreshAmsK();
-  if (legacyValue('printerStatus', l.status) !== 'connected' || !l.ams.length) {
+  if (l.status !== 'connected' || !l.ams.length) {
     return `<div class="card card-pad ams-live">${lvHead0(l)}${!l.configured
-      ? lvSetupHintHtml(l) : ''}${lvNoSlotsNoteHtml(l)}${lvAppSlotsHtml(l, units)}</div>`;
+      ? lvSetupHintHtml(l) : ''}${lvNoSlotsNoteHtml(l, units)}${lvAppSlotsHtml(l, units)}</div>`;
   }
   const live = lvLiveContext(l, units, fit);
   const gfx = lvDrawUnits(live);
@@ -82,21 +82,22 @@ function lvLiveAmsHtml(l, units, fit = lvAmsFit()) {
     <p class="small muted" data-css="margin:4px 0 0">Rolle antippen: wechseln, Rest anpassen, herausnehmen oder bearbeiten.</p>${lvHmsHtml(l)}${lvRemainDiffHtml(
       gfx.remainDiffs)}${lvRfidHtml(gfx.rfidNew)}${lvAmsPushHtml(gfx.amsPush, l.printer)}</div>`;
 }
-/** Sentence below the head while the printer is not reachable: why no slots are drawn. @param {PrinterLive} l @returns {string} HTML */
-const lvNoSlotsNoteHtml = (l) => (legacyValue('printerStatus', l.status) === 'connected' ? ''
+/** Sentence below the head while the printer is not reachable and the app knows no slots: why none are shown. @type {(l: PrinterLive, units: any[]) => string} */
+const lvNoSlotsNoteHtml = (l, units) => (l.status === 'connected' || units.length ? ''
   : '<p class="muted small" data-css="margin:6px 0 0">Die Fächer erscheinen hier, sobald die App den Drucker erreicht.</p>');
 /**
- * A connected printer that reports no multi-colour unit (e.g. Klipper with one spool): say so and show the app's slots,
- * so that the page does not stay empty below "1 von 1 Fach belegt". Tapping a slot works as in the drawing.
+ * No drawing from the printer (not reachable, or it reports no multi-colour unit, e.g. Klipper with one spool): say so and show
+ * the app's slots, so that the page does not contradict "1 von 4 Fächern belegt". Tapping a slot works as in the drawing.
  * @param {PrinterLive} l
  * @param {AmsUnitWithSlots[]} units AMS units of the app for this printer
- * @returns {string} HTML (empty while the printer is not reachable)
+ * @returns {string} HTML (empty without units in the app)
  */
 function lvAppSlotsHtml(l, units) {
-  if (legacyValue('printerStatus', l.status) !== 'connected' || !units.length) return '';
+  if (!units.length) return '';
   const rows = units.flatMap((u) => u.slot_list.map((x) => `<button type="button" class="btn block" data-lu="${u.id}" data-ls="${x.slot}" data-css="margin-top:8px">${
     esc(amsSlotName(u, x.slot))}: ${esc(lvAppSpoolText(x.spool))}</button>`));
-  return `<p class="muted small" data-css="margin:6px 0 0">Der Drucker meldet keine Einheit mit mehreren Fächern. In der App steht:</p>${rows.join('')}`;
+  const why = l.status === 'connected' ? 'Der Drucker meldet keine Einheit mit mehreren Fächern.' : 'Die App erreicht den Drucker gerade nicht.';
+  return `<p class="muted small" data-css="margin:6px 0 0">${why} In der App steht:</p>${rows.join('')}`;
 }
 /** Roll of a slot with its rest, or "leer". @param {Spool|null|undefined} s @returns {string} */
 function lvAppSpoolText(s) {
@@ -121,7 +122,7 @@ function lvSvgSignature(svg) {
  */
 function lvProgressHtml(p) {
   if (printerIsPrintBusy(p)) {
-    return `<div class="small" data-css="margin:4px 0 8px">${iconHtml('printer')} ${esc(p.state_label)}${p.percent != null ? ` · ${p.percent} %` : ''}
+    return `<div class="small" data-css="margin:4px 0 8px">${iconHtml('printer')} ${esc(p.state_label)}${p.percent != null ? ` · ${fmtPct(p.percent)}` : ''}
       ${p.remaining_min != null ? ` · noch ${pagesFmtDur(p.remaining_min * 60)}` : ''}${p.file ? ` · <span class="muted">${esc(p.title || p.file)}</span>` : ''}</div>`;
   }
   return p ? `<div class="small muted" data-css="margin:4px 0 8px">Drucker ${esc(p.state_label)}</div>` : '';
@@ -208,7 +209,7 @@ function lvBlocksWithAppUnits(l, units) {
  * @returns {boolean}
  */
 function lvHasTrackSwitch(l, nozzles, blocks) {
-  const setting = legacyValue('trackSwitch', (l.printer && l.printer.track_switch) || '');
+  const setting = ((l.printer && l.printer.track_switch) || '');
   const crossed = nozzles.some((z) => z.loaded && !z.loaded.ext && blocks.some((b) => !b.ext && b.id === z.loaded.ams && b.extruder != null && b.extruder !== z.id));
   // order: fixed setting → what the printer reports (device.fila_switch) → detected from the load path
   if (setting === 'yes') return true;
@@ -227,7 +228,7 @@ function lvHasTrackSwitch(l, nozzles, blocks) {
  */
 function lvLayoutRows(blocks, fit = null, twoNoz = false, sw = true) {
   const rows = gfxAmsRows(blocks, twoNoz && !sw);
-  const extras = rows.map((row) => (row.some((b) => lvHasKValue(b)) ? LV_LABEL_LINE : 0));
+  const extras = rows.map((row) => (row.some((b) => lvHasKValue(b)) ? LV_LABEL_LINE : 0) + (lvNightOn() ? LV_LABEL_LINE : 0));
   const heights = rows.map((_, i) => LV_ROW_HEIGHT + extras[i]);
   const plan = gfxAmsBestPlan(heights, rows.map((row) => gfxAmsCellNoz(row, twoNoz)), LV_HEAD_ROOM + gfxAmsHeadH(twoNoz), fit, LV_GRID);
   const grid = gfxAmsGridPlaced(heights, plan, LV_GRID);
@@ -262,7 +263,7 @@ function lvDrawUnits(live) {
  */
 function lvDryTimeLeft(dryMin) {
   if (!dryMin) return '';
-  return dryMin >= 60 ? `${Math.floor(dryMin / 60)} h ${String(dryMin % 60).padStart(2, '0')}` : `${dryMin} min`;
+  return dryMin >= 60 ? `${Math.floor(dryMin / 60)}\u00a0h\u00a0${String(dryMin % 60).padStart(2, '0')}` : `${dryMin}\u00a0min`;
 }
 /**
  * Draws a unit: title row, drying indicator, collector line and its slots.
@@ -317,15 +318,15 @@ function lvHexFar(a, c) {
   return spacing !== null && spacing >= COLOR_PRINT_FITS_DISTANCE;
 }
 /**
- * Does the view show the remainder the printer estimates? Only while the app knows no better: its own value was weighed, entered or booked.
+ * Does the view show the remainder the printer estimates? Only while the app has none: a new spool counts as full, as in the list and the windows.
  * @param {LiveTray} t
  * @param {Spool|null} s
  * @param {object|null} rest result of stockRemainingInfo()
  * @returns {boolean}
  */
-const lvPrinterRest = (t, s, rest) => t.remain != null && (!rest || !s || s.remaining_g == null);
+const lvPrinterRest = (t, s, rest) => t.remain != null && !rest;
 /**
- * Remainder always as % and grams: the remaining weight of the app; only where the app has none (or nobody ever entered or booked one),
+ * Remainder always as % and grams: the remaining weight of the app; only where the app has none,
  * the estimate of the printer (Bambu RFID, whole percent) → grams from that via the spool weight
  * @param {LiveTray} t
  * @param {Spool|null} s
@@ -342,10 +343,13 @@ function lvFillTexts(t, s, rest) {
     pTxt = `${rest.pct} %`;
     gTxt = `${fmtNum(rest.g, 0)} g`;
   }
-  const kText = printerKTxtOf(t, s);
-  if (kText) pTxt = `${pTxt} · ${kText}`;
+  pTxt = [pTxt, printerKTxtOf(t, s), lvNightOn() && s?.color ? textCut(s.color, LV_NAME_CHARS) : ''].filter(Boolean).join(' · ');
   return { pTxt, gTxt };
 }
+/** Night mode dims every colour towards black and red: the label then names the colour of the roll. @returns {boolean} */
+const lvNightOn = () => typeof document === 'object' && document.documentElement?.dataset.style === 'night';
+/** So much of a colour name fits under a spool */
+const LV_NAME_CHARS = 11;
 /** Spools for which someone chose "keep the app value": spool id → deviation at that time in g (per device) */
 const LV_KEPT_KEY = 'lvRemainKept';
 /**
@@ -372,7 +376,7 @@ function lvDiffKept(id, diffG, tolerance) {
 function lvCollectTrayIssues(live, gfx, { b, t, i, title, narrow }, s, rest) {
   const slotSuffix = narrow ? '' : ` · Fach ${t.slot}`;
   // Bambu spool with chip: remainder according to the AMS differs clearly from the app → offer to adopt it
-  if (!t.empty && s && t.remain != null && (s.status !== 'new' || s.remaining_g != null) && rest) {
+  if (!t.empty && s && t.remain != null && rest) {
     const spoolG = s.weight_g || DEFAULT_SPOOL_G;
     const printerG = Math.round((spoolG * t.remain) / 100);
     const tolerance = Math.max(LV_REMAIN_DIFF_MIN_G, spoolG * LV_REMAIN_DIFF_SHARE);
@@ -424,10 +428,11 @@ function lvDrawTray(live, gfx, tray) {
   const bus = y0 + LV_BUS_DY + b.extra, stub = y0 + LV_STUB_DY + b.extra;
   gfx.base.push(`<path d="M${x} ${stub} V${bus}" class="lv-pipe"/>`);
   if (z) gfx.loads.push({ x, y0: stub, yOut: bus, ex: z.id, col, run: active, c: b.col });
-  gfx.spools.push(lvSpoolGfx(x, cy, R, t.empty ? null : col, pct, active, !!z));
+  const paint = spoolPaint(col, s?.more_colors); // the drawing shows every colour of the roll, lines and nozzle the first
+  gfx.spools.push(lvSpoolGfx(x, cy, R, t.empty ? null : paint, pct, active, !!z));
   if (b.appU) gfx.spools.push(lvTrayHitHtml(b.appU.id, narrow ? 1 : t.slot, x, cy));
   const { pTxt, gTxt } = lvFillTexts(t, s, rest);
-  gfx.trayData.push({ b, i, t, col, pct, run: active, warn, pTxt, gTxt, zid: z ? z.id : null });
+  gfx.trayData.push({ b, i, t, col, paint, pct, run: active, warn, pTxt, gTxt, zid: z ? z.id : null });
   gfx.texts.push(`<g${warn ? ' class="lv-warn"' : ''}${warn ? ` data-warn="${esc(warn)}"` : ''}><title>${esc(warn || (t.empty ? 'leer' : lvTrayLabel(t.type, t.name)))}</title>
         <text x="${x}" y="${y0 + 104}" text-anchor="middle" class="lv-type">${t.empty ? 'leer' : esc(t.type)}${warn ? ' ⚠' : ''}</text>
         ${gfxAmsLabelLines({ pTxt, gTxt }).map((line, k) => lvLabelLine(x, y0 + 116 + k * LV_LABEL_LINE, line)).join('')}</g>`);
@@ -535,7 +540,7 @@ function lvRfidHtml(rfidNew) {
 function lvAmsPushHtml(amsPush, printer) {
   if (!amsPush.length) return '';
   return `<div class="small" data-css="margin-top:8px"><b>${iconHtml('gear')} Fach am Drucker einstellen</b>${amsPush.map((d) => `<div class="item" data-css="padding:6px 0">
-      ${dot(d.s.color, 'sm', d.s.color_hex)}<span class="grow">${esc(stockSpoolTitle(d.s))} <span class="muted">· ${esc(d.where)}</span><div class="line2">Drucker: ${esc(
+      ${spoolDot(d.s, 'sm')}<span class="grow">${esc(stockSpoolTitle(d.s))} <span class="muted">· ${esc(d.where)}</span><div class="line2">Drucker: ${esc(
         d.now)}. Auf die Rolle aus der App einstellen?</div></span>
       <button type="button" class="btn sm" data-ams-set="${printer.id}" data-ams="${d.ams}" data-slot="${d.slot}" data-mat="${esc(d.s.material || '')}" data-col="${esc(
         d.s.color_hex || '')}" data-label="${esc(stockSpoolTitle(d.s))}" data-where="${esc(d.where)}">Einstellen …</button></div>`).join('')}</div>`;
@@ -614,8 +619,9 @@ document.addEventListener('click', async (e) => {
 function lvRfidPickItemHtml(s) {
   const r = stockRemainingInfo(s);
   return `
-        <button type="button" class="item pick" data-rfid-pick="${s.id}">${dot(s.color, 'sm', s.color_hex)}
-          <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${amsIsBigSpool(s) ? `<span class="pill">${fmtNum(s.weight_g / 1000, 1)} kg · extern</span> ` :
+        <button type="button" class="item pick" data-rfid-pick="${s.id}">${spoolDot(s, 'sm')}
+          <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockSpoolNo(s))} ·
+            ${amsIsBigSpool(s) ? `<span class="pill">${fmtNum(s.weight_g / 1000, 1)} kg · extern</span> ` :
             ''}${
             pill(
             s.status, SPOOL_STATUS)} ${r ? `${s.status === 'new' && s.remaining_g == null ? 'voll' : fmtNum(r.g, 0) + ' g'}` : ''} · ${s.here === 0
@@ -712,15 +718,16 @@ function lvSpoolGfx(cx, cy, r, color, pct, spin, loaded) {
   const K = LV_SPOOL_SQUASH;
   const bx = cx - 13, fx = cx + 10; // center of rear / front flange (filament visible only between them)
   if (!color) return lvPgEmptySpoolSvg(cx, cy, r, bx, fx);
+  const split = spoolSvgPaint(`lv${Math.round(cx)}-${Math.round(cy)}`, color); // several colours: horizontal bands
   color = String(color).slice(0, 7); // without alpha part (e.g. #RRGGBB66 for "transparent") → full color
+  const paint = split ? split.attr : `data-css="fill:${cssCol(color)}"`;
   const fill = pct == null ? 1 : Math.max(0, Math.min(100, pct)) / 100;
   const wr = LV_SPOOL_CORE_R + (r - 3 - LV_SPOOL_CORE_R) * fill; // radius of the winding
-  // spokes only on the hub – the filament stays one full, opaque surface
-  const hubR = LV_SPOOL_CORE_R + 3;
-  return `<g class="lv-spool${loaded ? ' loaded' : ''}">
+  const hubR = LV_SPOOL_CORE_R + 3; // spokes only on the hub – the filament stays one full, opaque surface
+  return `<g class="lv-spool${loaded ? ' loaded' : ''}">${split?.defs || ''}
     <ellipse cx="${bx}" cy="${cy}" rx="${(r * K).toFixed(1)}" ry="${r}" class="lv-flange back"/>
-    <ellipse cx="${bx}" cy="${cy}" rx="${(wr * K).toFixed(1)}" ry="${wr.toFixed(1)}" data-css="fill:${cssCol(color)}"/>
-    <rect x="${bx}" y="${(cy - wr).toFixed(1)}" width="${fx - bx}" height="${(2 * wr).toFixed(1)}" data-css="fill:${cssCol(color)}"/>
+    <ellipse cx="${bx}" cy="${cy}" rx="${(wr * K).toFixed(1)}" ry="${wr.toFixed(1)}" ${paint}/>
+    <rect x="${bx}" y="${(cy - wr).toFixed(1)}" width="${fx - bx}" height="${(2 * wr).toFixed(1)}" ${paint}/>
     <rect x="${bx}" y="${(cy - wr).toFixed(1)}" width="${fx - bx}" height="${(2 * wr).toFixed(1)}" fill="url(#lv-shade)"/>
     <g transform="translate(${fx} ${cy}) scale(${K} 1)">
       <circle r="${r}" class="lv-flange front"/>

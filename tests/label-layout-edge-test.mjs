@@ -24,6 +24,19 @@ async function checkSheet(tag, width) {
   await page.inPage("document.querySelector('[data-back]').click()");
   ok(await waitUntil(() => page.inPage("location.hash === '#labels' && !!document.querySelector('#label-layout')"), 30000, 200), `${tag}: back leads to the label page`);
 }
+/** The paper is chosen on the print page: labels drawn for it, remembered, and the spool card opens with it. @param {string} tag @param {number} width @returns {Promise<void>} */
+async function checkPaper(tag, width) {
+  await edgeOpen(browser, `${S.H}/api/labels/sheet.html?kind=spool&format=62x29&ids=${spoolId}`, "!!document.querySelector('[data-format]')");
+  await page.inPage("(() => { const s = document.querySelector('[data-format]'); s.value = '50x30'; s.dispatchEvent(new Event('change', { bubbles: true })); })()");
+  const drawn = "document.querySelector('.one svg')?.getAttribute('viewBox') === '0 0 50 30' && document.querySelector('[data-format]').value === '50x30'";
+  ok(await waitUntil(() => page.inPage(drawn), 30000, 200), `${tag}: labels drawn for the other paper`);
+  ok(await page.inPage(`document.documentElement.scrollWidth <= ${width} && document.querySelector('[data-format]').getBoundingClientRect().height >= 44`), `${tag}: choice fits`);
+  await page.shot(`label-paper-${tag.replace(/ /g, '-')}`);
+  await page.open('#labels', "!!document.querySelector('#label-layout')");
+  const seen = await page.inPage(`(() => { const real = window.open; let url = ''; window.open = (u) => { url = u; return {}; };
+    cardPrintLabelsDialog([${spoolId}]); window.open = real; return url; })()`);
+  ok(seen.includes('format=50x30'), `${tag}: the spool card prints on the same paper (${seen})`);
+}
 /** A print window (spool labels, a receipt): the buttons print and close it. @param {string} tag @param {string} opening code that opens it @returns {Promise<void>} */
 async function checkPrintWindow(tag, opening) {
   const expression = `(async () => {
@@ -66,6 +79,7 @@ async function checkScreen({ tag, width }) {
   await checkPrintWindow(tag, `cardPrintLabelsDialog([${spoolId}])`);
   await checkPrintWindow(tag, "invoicePrintReceipt({ type: 'quote', title: 'Angebot', date: '2026-12-24', valid_until: '2027-01-07', from: {}, to: {}, lines: [], total: 0 })");
   await checkSheet(tag, width);
+  await checkPaper(tag, width);
 }
 try {
   await call('POST', 'auth/setup', { name: 'inhaber', password: crypto.randomBytes(9).toString('hex') });

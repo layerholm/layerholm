@@ -24,6 +24,7 @@ const printsPrintResult = (p) => (p.success ? (p.flawed ? 'flawed' : 'good') : p
  * @returns {string} HTML
  */
 const printsResultPill = (p) => {
+  if (p.mark && p.review === 0) return printGramsMarkPill(p);
   if (p.review === 2) return '<span class="pill new">' + iconHtml('printer') + ' läuft</span>';
   if (p.review === 1) return `<span class="pill opened">${iconHtml('wishes')} bewerten</span>${p.success ? '' : ' <span class="pill empty">abgebrochen</span>'}`;
   const r = printsPrintResult(p);
@@ -77,6 +78,11 @@ function printsDropMissingProject(projects) {
  */
 function printsPrinterFromLink(qs) {
   if (qs && qs.get('id')) printsQs = qs;
+  if (qs?.get('f') === 'nograms') { // from the help: all of them, whatever was filtered before
+    printsResetFilters();
+    printsUi.f = 'nograms';
+    store.set('printsUi', printsUi);
+  }
   const raw = legacyPrinterParam(qs);
   if (raw === null) return;
   const v = String(raw);
@@ -151,11 +157,14 @@ function printsWirePrinter(change) {
  * @returns {function(ParentNode): void}
  */
 function printsPickWirer(loaded, projects, plates) {
-  return (root) => $$('[data-pid]', root).forEach((b) => {
-    if (b.dataset.wired) return;
-    b.dataset.wired = '1';
-    b.addEventListener('click', () => printsPrintDetail(loaded.get(Number(b.dataset.pid)), projects, plates));
-  });
+  return (root) => {
+    $$('[data-pid]', root).forEach((b) => {
+      if (b.dataset.wired) return;
+      b.dataset.wired = '1';
+      b.addEventListener('click', () => printsPrintDetail(loaded.get(Number(b.dataset.pid)), projects, plates));
+    });
+    printGramsWireRows(root, loaded, projects, plates);
+  };
 }
 /**
  * History: running prints and ones to rate at the top, below them key figures, filters and list or groups by project.
@@ -168,7 +177,7 @@ async function printsRender(qs) {
   const run = ++printsRun, at = location.hash;
   const [stats, pending, projects, plates] = await Promise.all([api('GET', `prints/stats?${printsQuery()}`),
     api('GET', `prints?review=1&limit=${PRINTS_PENDING_LIMIT}`), api('GET', 'projects?fields=pick'), api('GET', 'plates')]);
-  if (printsDropMissingProject(projects) || printsCheckPrinter(stats)) return printsRender();
+  if (printsDropMissingProject(projects) || printsCheckPrinter(stats) || printsDropDoneNograms(stats)) return printsRender();
   const loaded = new Map(); // loaded prints (for the detail dialog): list, running, expanded projects
   const keep = (arr) => { for (const p of arr) loaded.set(p.id, p); return arr; };
   keep(pending);
@@ -177,7 +186,7 @@ async function printsRender(qs) {
   const list = printsUi.view === 'project' ? [] : keep(await api('GET', `prints?${printsQuery({ limit: reloadLimit, offset: 0 })}`));
   const openGroups = await printsLoadOpenGroups(stats, keep);
   if (run !== printsRun || location.hash !== at) return; // typed on, or gone to another page meanwhile
-  const shownTotal = printsUi.f === 'ok' ? stats.ok : printsUi.f === 'bad' ? stats.bad : stats.count;
+  const shownTotal = printsUi.f === 'all' ? stats.count : stats[printsUi.f];
   // running prints and ones to rate always on top (independent of the filter)
   pending.sort((a, b) => b.review - a.review || b.id - a.id);
   printsDraw({ pending, stats, projects, list, openGroups, shownTotal });
@@ -186,6 +195,14 @@ async function printsRender(qs) {
   printsWireFilters();
   wirePick(view);
   await printsOpenPrintFromQr(loaded, projects, plates);
+}
+/** Nothing without grams is left: back to all prints, the chip is gone. @param {PrintStats} stats @returns {boolean} true = draw again */
+function printsDropDoneNograms(stats) {
+  if (printsUi.f !== 'nograms' || stats.nograms) return false;
+  printsUi.f = 'all';
+  history.replaceState(null, '', '#printer?t=history');
+  store.set('printsUi', printsUi);
+  return true;
 }
 /** Show the loaded page; the cursor stays in the search field. @param {Parameters<typeof printsPageHtml>[0]} data @returns {void} */
 function printsDraw(data) {
@@ -252,13 +269,13 @@ function printsRowHtml(p, showProject = true) {
   return `
       <button class="item pick" data-pid="${p.id}">
         ${printsThumbHtml(p)}
-        <span class="file-dots">${p.items.map((i) => `<i data-css="background:${cssCol(pagesSolidColor(i))}"></i>`).join('')}</span>
+        <span class="file-dots">${p.items.map((i) => `<i data-css="background:${colorFill(pagesSolidColor(i), i.more_colors)}"></i>`).join('')}</span>
         <span class="grow"><b>${esc(p.name).replace(/([_.])/g, '$1<wbr>')}</b> ${printsResultPill(p)}
           <div class="line2">${printsStarsHtml(p)}${fmtDate(p.date)} · ${pagesFmtDur(p.duration_s)} · ${fmtNum(p.grams, 1)} g${showProject && p.project_name ? ` · ${
             iconHtml('projects')} ${esc(
             p.project_name)}` : ''}${printsShowPrinter && p.printer_name ? ` · ${iconHtml('printer')} ${esc(p.printer_name)}` : ''}${printsPlateText(p.plate_name)}</div></span>
         <span class="price-box"><span class="price">${fmtEur(p.cost_total)}</span>${p.sale ? `<small class="muted">VK ${fmtEur(p.sale_price)}</small>` : ''}</span>
-      </button>`;
+      </button>${printGramsRowHtml(p)}`;
 }
 /**
  * Groups by project: totals from the server, prints only on expanding
@@ -302,7 +319,7 @@ function printsListHtml(list, shownTotal) {
       <button type="button" class="btn block" id="d-more"${list.length < shownTotal ? '' : ' hidden'}>Weitere Drucke laden (${list.length} von ${shownTotal})</button>`;
 }
 /** Empty history: nothing recorded, or a filter that hides everything. @param {string} none text without a filter @returns {string} HTML */
-const printsEmptyHtml = (none) => (printsQuery() ? pagesNoMatchHtml('Kein Druck passt zum Filter.') : `<div class="empty">${none}</div>`);
+const printsEmptyHtml = (none) => (printsQuery() ? pagesNoMatchHtml('Kein Druck passt zum Filter.') : illustrationsEmptyHtml(none, true));
 /**
  * At the top of the history: running prints and ones to rate, with a sentence on how many are to be rated (the red number on the tab).
  * @param {PrintRow[]} pending
@@ -326,7 +343,7 @@ function printsPendingGroupHtml(title, rows, note) {
 /** Name of the block with the filters (folds.js). */
 const PRINTS_FILTERS = 'd-filters';
 /** How many filters behind the button are set; the search field stays in sight and does not count. @returns {number} */
-const printsFiltersSet = () => [printsUi.pj, printsUi.dr, printsUi.r, printsUi.f === 'all' ? '' : printsUi.f].filter(Boolean).length;
+const printsFiltersSet = () => [printsUi.pj, printsUi.dr, printsUi.r, ['ok', 'bad'].includes(printsUi.f) ? printsUi.f : ''].filter(Boolean).length;
 /** Filter by stars and material (only with the "rate prints" feature). @returns {string} HTML */
 function printsRatingFilterHtml() {
   if (!feat('print_rating')) return `<div class="filters filt-search">${foldBtnHtml(PRINTS_FILTERS, printsFiltersSet())}</div>`;
@@ -365,6 +382,8 @@ function printsFiltersHtml(stats, projects) {
     <div>${printsPrinterChipsHtml(stats)}</div>
   </div>`;
 }
+/** Prints that count in the rate: rated and not marked. @param {PrintStats} stats @returns {number} */
+const printsRated = (stats) => stats.count - (stats.unrated || 0) - (stats.marked || 0);
 /**
  * Whole page „Drucke“: open prints, key figures, filter, list or groups.
  * @param {{ pending: PrintRow[], stats: PrintStats, projects: Project[], list: PrintRow[], openGroups: Map<number, PrintRow[]>, shownTotal: number }} options
@@ -379,8 +398,9 @@ function printsPageHtml({ pending, stats, projects, list, openGroups, shownTotal
       <div class="stat"><b>${stats.count}</b><span>${plural(stats.count, 'Druck', 'Drucke')} · ${pagesFmtHours(stats.hours)}</span></div>
       <div class="stat"><b>${fmtEur(stats.cost)}</b><span>Druckkosten</span></div>
       <div class="stat"><b class="${stats.bad ? 'bad-txt' : ''}">${
-        stats.count > (stats.unrated || 0) ? Math.round((stats.bad / (stats.count - (stats.unrated || 0))) * 100) : 0} %</b><span>Fehldrucke</span></div>
+        printsRated(stats) ? Math.round((stats.bad / printsRated(stats)) * 100) : 0}\u00a0%</b><span>Fehldrucke</span></div>
     </div>
+    ${printGramsChipHtml(stats.nograms)}
     ${printsSearchHtml(stats)}
     ${printsFiltersHtml(stats, projects)}
     ${printsUi.view === 'project' ? groups() : printsListHtml(list, shownTotal)}`;
@@ -437,6 +457,7 @@ function printsWireFilters() {
   printsWireSearch(change);
   $('#d-rating')?.addEventListener('change', (e) => change(() => { printsUi.r = /** @type {HTMLInputElement} */ (e.target).value; }));
   $('#d-mat')?.addEventListener('change', (e) => change(() => { printsUi.mat = /** @type {HTMLInputElement} */ (e.target).value.trim(); }));
+  projectPickWire(selectionField('#d-pj'));
   $('#d-pj').addEventListener('change', (e) => change(() => { printsUi.pj = /** @type {HTMLInputElement} */ (e.target).value; }));
   $$('[data-pjg]', view).forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.pjg;
@@ -477,14 +498,14 @@ async function printsPrintDetail(p, projects, plates) {
       const inStock = prodaDeleteHint($('#pd-stock'));
       if (!confirm(`Druck „${p.name}“ löschen?${restore ? ' Das Filament wird zurückgebucht.' : ''}${inStock} Der Druck liegt 30 Tage im Papierkorb.`)) return false;
       const r = await api('DELETE', `prints/${p.id}${restore ? '?restore=1' : ''}`);
-      printsRender(); undoToast('Druck gelöscht', r, printsRender);
+      printsRender(); undoToast(restore && p.items?.length ? 'Druck gelöscht · Filament zurückgebucht' : 'Druck gelöscht', r, printsRender);
       return true;
     },
   });
   printsPrintDetailLoadEvents(p);
-  pfWishWire('pd', selectionField('#modal [name=project_id]'));
+  pfWishWire('pd', projectPickWire(selectionField('#modal [name=project_id]')));
   spoolPickWire($$('#modal [data-pi-spool], #modal [name="add_spool"]'), spools, () => Number(selectionField('#modal [name="printer_id"]')?.value) || p.printer_id);
-  printsPrintDetailWireHotends(p, hotends);
+  printGramsWireBox(p); printGramsWireOut(); printsPrintDetailWireHotends(p, hotends);
   $('#pd-label')?.addEventListener('click', () => cardPrintPartLabels([p.id]));
   $('#pd-trace')?.addEventListener('click', () => { formModal.close(); printStatsTraceDialog(p.id); });
   printsPrintDetailWireReason();
@@ -570,16 +591,17 @@ function printsPrintDetailMediaHtml(p) {
  * @returns {string} HTML
  */
 function printsPrintDetailItemsHtml(p, spools) {
-  return `
+  return `${printGramsBoxHtml(p)}
       <div class="section-title" data-css="margin-top:0"><span>Filament</span><span class="small muted">falsche Rolle? hier ändern</span></div>
       <div class="card">${p.items.map((i) => `
         <div class="item pi-row">
-          <span class="file-dots"><i data-css="background:${cssCol(pagesSolidColor(i))}"></i></span>
+          <span class="file-dots"><i data-css="background:${colorFill(pagesSolidColor(i), i.more_colors)}"></i></span>
           <span class="grow">
             ${printsItemSpoolSelectHtml(i, spools)}
             <span class="pi-g"><input type="text" inputmode="decimal" aria-label="Verbrauch in Gramm"
               data-pi-g="${i.id}" data-orig="${i.grams}" value="${esc(String(i.grams).replace('.', ','))}"> g · ${fmtEur(
-              i.cost)}</span>${wasteFieldsHtml(i)}${printsWasEmptyHtml(i)}
+              i.cost)}${viewerOnly() ? '' : ` <button type="button"
+              class="btn sm pi-out" data-pi-out="${i.id}">Entfernen</button>`}</span>${wasteFieldsHtml(i)}${printsWasEmptyHtml(i)}
           </span>
         </div>`).join('') || '<div class="empty small">Kein Filament gebucht</div>'}</div>
       ${wastePrintHtml(p)}
@@ -659,6 +681,16 @@ function printsPrinterFieldHtml(p) {
   return `<label class="field full">Drucker<select name="printer_id">${p.printer_id ? '' : '<option value="">unbekannt</option>'}${printers.map((x) => `<option value="${
     x.id}"${x.id === p.printer_id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${formPrinterKept(p.printer_id)}</select></label>`;
 }
+/** The whole print in percent */
+const PRINTS_WHOLE_PCT = 100;
+/**
+ * A booked print still to rate, from which parts were left out on the printer: the window proposes "partly good", saving confirms it.
+ * @param {any} p print
+ * @returns {any} the print as the window shows it
+ */
+const printsSkipShown = (p) => (p.review === 1 && p.success && p.parts_skipped && p.parts_total == null && p.parts_count
+  ? { ...p, success: 0, flawed: 0, proposed: true, waste_pct: (PRINTS_WHOLE_PCT * p.parts_skipped) / p.parts_count,
+    parts_ok: p.parts_count - p.parts_skipped, parts_total: p.parts_count } : p);
 /** Result the detail window starts with; '' while nobody saw how the print ended. @param {PrintRow} p @returns {string} */
 const printsFormResult = (p) => (p.unrated ? '' : printsPrintResult(p));
 /** Result select of the detail window. @param {PrintRow} p @returns {string} HTML */
@@ -682,7 +714,7 @@ function printsDurationFieldHtml(s) {
  * @returns {string} HTML
  */
 function printsPrintDetailFieldsHtml(p, reasons, projects, plates, hotendsHtml = '', wishHtml = '') {
-  const reasonList = [...new Set([...reasons, ...(p.fail_reason ? [p.fail_reason] : [])])];
+  const reasonList = [...new Set([...reasons, ...(p.fail_reason ? [p.fail_reason] : [])])], plateIds = plates.map((x) => x.id);
   return `
       <div class="form-grid" data-css="margin-top:12px">
         <label class="field full">Name<input type="text" name="name" value="${esc(p.name)}"></label>
@@ -690,14 +722,15 @@ function printsPrintDetailFieldsHtml(p, reasons, projects, plates, hotendsHtml =
         <label class="field">Datum<input type="date" name="date" value="${esc(p.date)}"${dateAttrs()}></label>
         ${printsPrinterFieldHtml(p)}
         ${printsDurationFieldHtml(p.duration_s)}
-        ${printsResultFieldHtml(p)}
+        ${printsResultFieldHtml(printsSkipShown(p))}
+        ${printGramsMarkHtml('name="mark"', p.mark)}
         <label class="field">Grund<select name="fail_reason"><option value="">–</option>${reasonList.map((r) => `<option${p.fail_reason === r ? ' selected' : ''}>${esc(
           r)}</option>`).join('')}<option value="__new">+ Neuer Grund …</option></select>
           <input type="text" name="fail_reason_new" placeholder="Neuer Grund" maxlength="60" hidden data-css="margin-top:6px"></label>
-        <label class="field">Teile gut<input type="number" name="parts_ok" inputmode="numeric" min="0" value="${p.parts_ok ?? ''}"></label>
-        <label class="field">Teile gesamt<input type="number" name="parts_total" inputmode="numeric" min="0" value="${p.parts_total ?? ''}"></label>
-        <label class="field">Druckplatte<select name="plate_id"><option value="">–</option>${plates.map((x) => `<option value="${x.id}"${x.id === p.plate_id
-          ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${formKeptOption(p.plate_id, plates.map((x) => x.id), 'gelöschte Druckplatte')}</select></label>${hotendsHtml}
+        <label class="field">Teile gut<input type="number" name="parts_ok" inputmode="numeric" min="0" value="${printsSkipShown(p).parts_ok ?? ''}"></label>
+        <label class="field">Teile gesamt<input type="number" name="parts_total" inputmode="numeric" min="0" value="${printsSkipShown(p).parts_total ?? ''}"></label>${
+          printsSkipNoteHtml(p)}<label class="field">Druckplatte<select name="plate_id"><option value="">–</option>${plates.map((x) => `<option value="${x.id}"${x.id === p.plate_id
+          ? ' selected' : ''}>${esc(pfPlateName(x))}</option>`).join('')}${formKeptOption(p.plate_id, plateIds, 'gelöschte Druckplatte')}</select></label>${hotendsHtml}
         <label class="field full">Projekt<select name="project_id"><option value="">kein Projekt</option>${projects.map((x) => `<option value="${x.id}"${x.id === p.project_id
           ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}${formKeptOption(p.project_id, projects.map((x) => x.id), 'gelöschtes Projekt')}</select></label>
         ${wishHtml}${printsPrintDetailPersonHtml(p)}${printsRatingFieldHtml(p)}
@@ -746,14 +779,16 @@ const printsGoneHotendsHtml = (chosen, hotends) => (hotends.length ? chosen.filt
   .map((id) => `<button type="button" class="chip on" data-pd-hid="${id}">gelöschtes Hotend</button>`).join('') : '');
 /** Chosen hotends in the detail dialog. @returns {number[]} */
 const printsPrintDetailHotendIds = () => $$('#modal [data-pd-hid].on').map((b) => Number(/** @type {HTMLElement} */ (b).dataset.pdHid));
-/** changed filament positions; null = invalid input (a notice was shown) @returns {{ id: number, spool_id: number, grams: number }[]|null} */
+/** changed filament positions; null = invalid input (a notice was shown) @returns {{ id: number, spool_id?: number, grams?: number, remove?: boolean }[]|null} */
 function printsPrintDetailChangedItems() {
   const items = [];
   for (const sel of /** @type {HTMLInputElement[]} */ ($$('#modal [data-pi-spool]'))) {
     const id = Number(sel.dataset.piSpool);
+    if (sel.closest('.pi-row')?.classList.contains('pi-gone')) { items.push({ id, remove: true }); continue; }
     const gramsInput = inputEl(`#modal [data-pi-g="${id}"]`);
     const grams = typedNumber(gramsInput.value) ?? 0;
     if (typeof grams !== 'number' || !(grams >= 0)) { toast('Gramm als Zahl angeben'); return null; }
+    if (!grams && Number(gramsInput.dataset.orig) > 0) { items.push({ id, remove: true }); continue; } // 0 g: the roll was not used
     if (Number(sel.value) !== Number(sel.dataset.orig) || Math.abs(grams - Number(gramsInput.dataset.orig)) >= 0.01) items.push({ id, spool_id: Number(sel.value), grams });
   }
   return items;
@@ -778,7 +813,8 @@ async function printsPrintDetailSave(p, d, form) {
   if (wish) body.project_id = await pfWishProject(wish);
   const r = Object.keys(body).length ? await api('PUT', `prints/${p.id}`, body) : {};
   if (stock && prodaChanged(stockBox, stock) && await prodaStill(stockBox, p.id)) await api('PUT', `products/print/${p.id}`, { rows: stock });
-  toast(items.length ? `Gespeichert · Filament umgebucht${r.emptied && r.emptied.length ? ` · ${r.emptied.map((e) => e.label).join(', ')} leer?` : ''}` : 'Gespeichert');
+  const emptied = r.emptied && r.emptied.length ? ` · ${r.emptied.map((e) => e.label).join(', ')} leer?` : '';
+  toast(items.length || added.spool_id ? `Gespeichert · Filament umgebucht${emptied}` : 'Gespeichert');
   await pfWishDoneReport(wish, done, d.result);
   if (body.result) void reprintAsk(p.id); // lost parts: back into the queue? (reprint.js)
   printsRender();
@@ -789,7 +825,7 @@ function printsPrintDetailFields(d) {
   const failReason = (d.fail_reason === '__new' ? String(d.fail_reason_new || '').trim() : d.fail_reason) || null;
   return { ...(d.printer_id ? { printer_id: Number(d.printer_id) } : {}),
     name: d.name, sale: d.sale === '1', date: d.date, duration_s: ((Number(d.hours) || 0) * PRINTS_SECONDS_PER_MINUTE + (Number(d.minutes) || 0)) * PRINTS_SECONDS_PER_MINUTE,
-    result: d.result,
+    result: d.result, mark: d.mark || null,
     ...(d.rating !== undefined ? { rating: Number(d.rating) || null } : {}), fail_reason: failReason, parts_ok: d.parts_ok, parts_total: d.parts_total,
     plate_id: d.plate_id || null, project_id: d.project_id || null, notes: d.notes, ...('person' in d ? { person: d.person } : {}) };
 }
@@ -807,6 +843,11 @@ function printsPrintDetailHotendChange(p) {
   const ids = printsPrintDetailHotendIds().sort();
   return String(ids) === String([...(p.hotend_ids || [])].sort()) ? {} : { hotend_ids: ids };
 }
+/** Fields that go along although nobody touched them: an unrated print is confirmed by saving. @param {PrintRow} p @returns {string[]} */
+const printsForced = (p) => [...(p.review === 1 ? ['result'] : []), ...(printsSkipShown(p).proposed ? ['parts_ok', 'parts_total'] : [])];
+/** Why the window proposes "partly good". @param {any} p @returns {string} HTML */
+const printsSkipNoteHtml = (p) => (printsSkipShown(p).proposed
+  ? `<p class="info-box small field full">Am Drucker abgewählte Teile: ${p.parts_skipped} von ${p.parts_count}. Prüfe die Zahl und speichere.</p>` : '');
 /**
  * What the detail window sends: the changed fields only. An unrated print is confirmed by saving, so its result goes along.
  * @param {PrintRow} p
@@ -819,7 +860,7 @@ function printsPrintDetailHotendChange(p) {
 async function printsPrintDetailBody(p, d, items, added, form) {
   const all = [...items, ...(added.spool_id ? [added] : [])];
   const seen = { ...p, result: printsFormResult(p), duration_s: printsWholeMinutes(p.duration_s), hotend_ids: [...(p.hotend_ids || [])].sort() };
-  const edit = await formChangesCheck(form, { build: printsPrintDetailFields, seen, load: () => printsPrintDetailCurrent(p.id), force: p.review === 1 ? ['result'] : [] });
+  const edit = await formChangesCheck(form, { build: printsPrintDetailFields, seen, load: () => printsPrintDetailCurrent(p.id), force: printsForced(p) });
   if (!edit) return null;
   const waste = wasteChanged();
   return { ...edit.body, ...printsPrintDetailHotendChange(p), ...(all.length ? { items: all } : {}), ...(waste.length ? { waste } : {}) };

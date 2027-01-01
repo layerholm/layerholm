@@ -5,7 +5,7 @@
 // Change/delete afterwards: lib/printing/prints-rebooking.js; automatic booking from the printer: lib/printing/print-auto-booking.js.
 import { writeWhole } from '../core/write-failure.js';
 import { MAX_PRINT_GRAMS, MAX_PRINT_NAME, MAX_PRINT_SECONDS, badGrams, tooManyGrams } from './print-limits.js';
-import { strictNumber } from '../core/input-values.js';
+import { strictChoice, strictNumber } from '../core/input-values.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { plateThumb } from '../util/zip3mf.js';
@@ -17,10 +17,10 @@ import { autoAssign } from '../inventory/product-assign.js';
 import { savePlate } from '../util/print-plate.js';
 import { activePrinters } from '../printers/empty-record.js';
 import { addDays } from '../util/time-units.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { fieldLabel } from '../util/field-labels.js';
 import { cutText } from '../../shared/cut-text.js';
 import { wasteColumns } from './waste-items.js';
+import { cleanMark } from './print-rating.js';
 import { wishCountStart } from '../guests/wish-counted.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow */
@@ -164,6 +164,17 @@ function checkEnergyInput(body, HttpError) {
   }
 }
 /**
+ * Is the print marked as a sale? Empty = private, an unknown word is refused.
+ * @param {any} v input (true, 1, '1', 'on', 'selling' = sale; false, 0, '0', 'private' = private)
+ * @returns {0|1} 1 = sale
+ */
+function isSale(v) {
+  if ([true, 1, '1', 'on'].includes(v)) return 1;
+  if ([false, 0, '0'].includes(v)) return 0;
+  return strictChoice(v, ['private', 'selling'], 'Zweck') === 'selling' ? 1 : 0;
+}
+
+/**
  * What createPrintCapture registers in the core (scopes: see core in lib/core/core.js).
  * @typedef {object} CorePrintCapture
  * @property {string[]} REASONS
@@ -243,13 +254,14 @@ export function createPrintCapture(core) {
    * @returns {string} good | flawed | partial | failed
    */
   function resultOf(body, prev) {
-    let result = acceptValue('print.result', body.result);
+    let result = body.result;
     if (!result) {
       if ('success' in body) result = body.success === false || body.success === 0 || body.success === '0' ? 'failed' : 'good';
       else if (prev) result = prev.success ? (prev.flawed ? 'flawed' : 'good') : (wasPartial(prev) ? 'partial' : 'failed');
       else result = 'good';
     }
-    return RESULTS.includes(result) ? result : 'good';
+    if (!RESULTS.includes(result)) throw new HttpError(400, 'Ergebnis: good, flawed, partial oder failed');
+    return result;
   }
   /**
    * Result fields of a print (success, flawed, waste_pct, parts_ok/total, fail_reason).
@@ -276,13 +288,6 @@ export function createPrintCapture(core) {
     const reason = result === 'good' ? null : (REASONS.includes(body.fail_reason) ? body.fail_reason : given);
     return { success: result === 'good' ? 1 : 0, flawed: 0, waste_pct: waste, parts_ok: pOk, parts_total: pTotal, fail_reason: reason };
   }
-
-  /**
-   * Is the print marked as a sale (true, 1, 'on', 'selling' …)?
-   * @param {any} v input (true, 1, '1', 'on', 'selling' = sale; the old word 'verkauf' is still accepted)
-   * @returns {0|1} 1 = sale
-   */
-  const isSale = (v) => (v === true || v === 1 || v === '1' || v === 'on' || acceptValue('print.sale', v) === 'selling' ? 1 : 0);
 
   const THUMB_DIR = path.join(DATA_DIR, 'photos');
   /**
@@ -324,18 +329,18 @@ export function createPrintCapture(core) {
   function insertPrintRow(body, { name, date, duration, cost, rf }) {
     const grams = round2(cost.items.reduce((s, i) => s + i.grams, 0));
     const id = Number(db.prepare(`INSERT INTO prints (printer_id, name, date, duration_s, success, plate_id, hotend_ids, project_id, notes, grams,
-      cost_material, cost_depreciation, cost_consumables, cost_power, cost_markup, cost_total, file_name)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      cost_material, cost_depreciation, cost_consumables, cost_power, cost_markup, cost_total, file_name, wear_cost, wear_maint)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
       cost.rates.printer ? cost.rates.printer.id : null, name, date, duration, rf.success,
       body.plate_id ? Number(body.plate_id) : null, JSON.stringify((body.hotend_ids || []).map(Number)), projectForNewPrint(body),
       body.notes ? String(body.notes) : null, grams, cost.material, cost.depreciation, cost.consumables, cost.power, cost.markup, cost.total,
-      body.file_name || null).lastInsertRowid);
+      body.file_name || null, cost.wear?.cost ?? null, cost.wear?.maint ?? null).lastInsertRowid);
     // planned print time according to the slicer, only together with the real print time from the printer (for the experience value)
     const planned = Math.round(parseNumber(body.planned_s) || 0);
     db.prepare(`UPDATE prints SET waste_pct = ?, parts_ok = ?, parts_total = ?, fail_reason = ?, flawed = ?, sale = ?, energy_wh = ?, grid_wh = ?, planned_s = ?,
-      cost_parts = ? WHERE id = ?`)
+      cost_parts = ?, mark = ? WHERE id = ?`)
       .run(rf.waste_pct, rf.parts_ok, rf.parts_total, rf.fail_reason, rf.flawed, isSale(body.sale), cost.energy_wh, cost.grid_wh, planned > 0 && body.job_id ? planned :
-      null, cost.parts || null, id);
+      null, cost.parts || null, cleanMark(body.mark), id);
     return autoAssign(db, getSettings(), savePlate(db, id, body, name, getRow), body.file_name);
   }
   /**

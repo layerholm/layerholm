@@ -22,7 +22,7 @@ const S = await keyCreate('Ein sicheres Passwort 1');
 /** Database with settings and customers. @param {string} name @param {string} version @param {string[]} customers @returns {DatabaseSync} */
 function newDb(name, version, customers = []) {
   const db = new DatabaseSync(path.join(folder, name));
-  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE customers (name TEXT); CREATE TABLE spools (id INTEGER)');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE customers (name TEXT); CREATE TABLE spools (id INTEGER); PRAGMA user_version = 23');
   db.prepare('INSERT INTO settings VALUES (?, ?)').run(LAST_VERSION, JSON.stringify(version));
   for (const k of customers) db.prepare('INSERT INTO customers VALUES (?)').run(k);
   return db;
@@ -208,4 +208,37 @@ test('sec2-F4: gateway files only come from encrypted packages, a plaintext pack
   assert.equal(r2.gatewayIgnored, undefined);
   for (const n of GATEWAY_FILES) assert.ok(fs.existsSync(path.join(encDir, n)), `${n} from encrypted package put back`);
   live.close();
+});
+
+test('a crash while encrypting the state before leaves no readable database behind', async () => {
+  const dir = path.join(folder, 'crashed');
+  fs.mkdirSync(dir, { recursive: true });
+  /** A file in the backup folder. @param {string} name @param {string} text */
+  const put = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  const plain = 'SQLite format 3\0 Customer Secret';
+  for (const name of ['before-2026-12-30-101010.db', 'before-update-V1.db']) { put(name, plain); put(`${name}.enc.tmp`, 'half'); }
+  put('before-2026-12-29-101010.db', plain); // finished without encryption: stays
+  const db = newDb('crash.db', 'V1', ['Customer Secret']);
+  db.prepare('INSERT INTO settings VALUES (?, ?)').run('backup_encryption', JSON.stringify({ [OLD_ENC.on]: true, [OLD_ENC.key]: S }));
+  assert.equal(await beforeUpdateTryEncrypted(db, dir, today, 'V2'), true);
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.includes('.enc.tmp') || f === 'before-2026-12-30-101010.db'), []);
+  assert.ok(isEncrypted(path.join(dir, 'before-update-V1.db')), 'the state before the update was made again, encrypted');
+  assert.ok(fs.existsSync(path.join(dir, 'before-2026-12-29-101010.db')), 'a finished state stays');
+  db.close();
+});
+
+test('copies to the network drive run one after the other', async () => {
+  const own = path.join(folder, 'nas-own'), target = path.join(folder, 'nas-target');
+  fs.mkdirSync(own, { recursive: true }); fs.mkdirSync(target, { recursive: true });
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+  const off = createOffsite({ db: /** @type {any} */ (db), DATA_DIR: own, getSettings: () => ({ offsite: { enabled: true, target } }), notify: async () => ({}),
+    HttpError: /** @type {any} */ (Error), today });
+  // a large one and small ones that would be finished while it is still being written
+  const files = [1, 2, 3].map((day) => path.join(own, `layerholm-2026-12-0${day}.tar`));
+  files.forEach((file, i) => fs.writeFileSync(file, Buffer.alloc(i ? 1000 : 150_000_000, 1)));
+  const done = await Promise.allSettled(files.map((file) => off.run(file, { manual: true })));
+  assert.deepEqual(done.filter((d) => d.status === 'rejected').map((d) => /** @type {any} */ (d).reason.message), []);
+  assert.deepEqual(fs.readdirSync(target).filter((f) => f.endsWith('.part')), []);
+  db.close();
 });

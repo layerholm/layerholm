@@ -17,7 +17,6 @@ import { errorText, hasLogin, LOGIN_TEXT, brokenAddress, schemeMissing, schemeMi
 import { brakeAddressOf } from '../auth/auth.js';
 import { createKeyThrottle } from '../http/key-throttle.js';
 import { mustExist } from '../http/http-error.js';
-import { notifyTypeWord } from '../mail/notify-words.js';
 import { KEY_PREFIX, BEARER_KEY_PATTERN } from '../util/api-key-format.js';
 import { hookEnqueue, createHookSender, hookLane, hookFresh, hookForget, hookGets, hookEvent } from './webhook-queue.js';
 import { allOrNothing } from '../db/all-or-nothing.js';
@@ -97,7 +96,7 @@ function hookStatus(response, note) {
  * @throws {Error} 400 when only unknown kinds are named: the webhook would never fire
  */
 function cleanEvents(events, { notifyTypes, HttpError }) {
-  const list = Array.isArray(events) ? events.map((type) => String(notifyTypeWord(String(type)))) : ['*']; // an old word becomes the new one
+  const list = Array.isArray(events) ? events.map((type) => String(type)) : ['*'];
   if (list.includes('*') || !list.length) return ['*'];
   const known = [...new Set(list.filter((type) => Object.hasOwn(notifyTypes(), type)))];
   if (!known.length) throw new HttpError(400, `Unbekanntes Ereignis „${cutText(list[0], MAX_NAME_LENGTH)}“`);

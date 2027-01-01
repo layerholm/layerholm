@@ -52,7 +52,8 @@ function ledgerToolbarHtml() {
         l}</option>`).join('')}</select>
       ${feat('customers') ? '<a class="btn sm" href="#customers">' + iconHtml('people') + ' Kunden</a>' : ''}${feat('board') ? '<a class="btn sm" href="#board">' +
         iconHtml('board') + ' Tafel</a>' : ''}</div>
-    <input type="search" class="search" id="ledger-q" placeholder="Rechnungsnummer, Kunde, Projekt" value="${esc(ledgerUi.q)}" data-css="margin-bottom:8px">`;
+    <input type="search" class="search" id="ledger-q" aria-label="Rechnungen suchen" placeholder="Rechnungsnummer, Kunde, Projekt" value="${esc(ledgerUi.q)}"
+        data-css="margin-bottom:8px">`;
 }
 /** Set the status (selection, key figure or chip), remember it and redraw the book. @param {string} status @returns {void} */
 function ledgerSetStatus(status) {
@@ -79,7 +80,7 @@ function ledgerWireToolbar() {
   $('#ledger-new')?.addEventListener('click', () => ledgerNewDialog());
 }
 /** Query of the book with the current filters (also for the CSV export). @returns {string} */
-const ledgerQuery = () => new URLSearchParams({ year: ledgerUi.year, status: legacyWireValue('invoiceState', ledgerUi.status), q: ledgerUi.q.trim() }).toString();
+const ledgerQuery = () => new URLSearchParams({ year: ledgerUi.year, status: ledgerUi.status, q: ledgerUi.q.trim() }).toString();
 /** Load and draw the book: key figures (tappable), status chips with count, list, CSV. @returns {Promise<void>} */
 async function ledgerDraw() {
   const box = $('#ledger-book');
@@ -174,8 +175,8 @@ function ledgerRowHtml(r) {
  *   invoice_no?: string|null, closed?: number }} LedgerPick
  */
 /**
- * "New invoice" window: search field (customer or order), the hits below. Tapping a customer → their orders;
- * Tap an order → the familiar window „Rechnung stellen“ (invoiceIssueDialog). Without a fitting order: a button that creates one with customer and price.
+ * "New invoice" window: „Rechnung ohne Projekt“ on top, below it the search (customer or order) and the hits. Tapping a customer → their orders;
+ * tap an order → the familiar window „Rechnung stellen“ (invoiceIssueDialog).
  * @param {{ id: number, name: string }} [customer] start with the orders of this customer
  * @returns {void}
  */
@@ -183,9 +184,16 @@ function ledgerNewDialog(customer) {
   const what = feat('customers') ? 'Kunde oder Projekt' : 'Projekt';
   formOpenModal({
     title: 'Neue Rechnung', submitLabel: 'Schließen', cancelLabel: '', onSubmit() {},
-    body: `<label class="field full">${what} suchen<input type="search" name="ledger_pick_q" placeholder="${feat('customers') ? 'Kundenname, Kundennummer, ' : ''}Projektname"
+    body: `${invoiceNoCustomersHtml()}<button type="button" class="btn" id="ledger-direct" data-css="width:100%;margin-bottom:10px">${iconHtml(
+      'plus')} Rechnung ohne Projekt</button>
+      <label class="field full">${what} suchen<input type="search" name="ledger_pick_q" placeholder="${feat('customers') ? 'Kundenname, Kundennummer, ' : ''}Projektname"
         autocomplete="off"></label>
       <div id="ledger-pick" data-css="margin-top:8px;min-height:calc(100dvh - 260px)"><div class="empty small">lädt …</div></div>`,
+  });
+  $('#ledger-direct').addEventListener('click', () => {
+    const chosen = Number($('#ledger-pick')?.dataset.customer) || null;
+    formModal.close();
+    setTimeout(() => ledgerDirectDialog(chosen).catch(fail), 0);
   });
   const input = inputEl('#modal [name="ledger_pick_q"]');
   let timer = 0;
@@ -211,18 +219,59 @@ async function ledgerPickDraw(query) {
   box.innerHTML = `${head}${customers ? `<div class="section-title"><span>Kunden</span></div><div class="card">${customers}</div>` : ''}
     <div class="section-title"><span>Projekte</span></div>
     <div class="card">${r.projects.map(ledgerPickRowHtml).join('') || '<div class="empty small">Keine passenden Projekte.</div>'}</div>
-    ${ledgerNewOrderHtml(r.projects)}`;
+`;
+  box.dataset.customer = query.customer ? String(query.customer) : '';
   ledgerWirePick(box, r.projects, query);
-  $('#ledger-new-order', box).addEventListener('click', () => {
-    formModal.close();
-    setTimeout(() => projectEdit({ stage: 'request', customer_id: query.customer, invoice_next: true }, [], () => route()), 0);
-  });
 }
-/** Below the hits: why there may be nothing to pick, and the way to a new order. @param {LedgerPick[]} projects @returns {string} HTML */
-function ledgerNewOrderHtml(projects) {
-  const none = projects.every((p) => p.invoice_no);
-  return `${none ? '<p class="small" data-css="margin:10px 0 0">Eine Rechnung entsteht aus einem Projekt mit Preis. Hier ist noch keines frei. Leg jetzt eines an.</p>' : ''}
-    <button type="button" class="btn${none ? ' primary' : ''}" id="ledger-new-order" data-css="margin-top:8px">${iconHtml('plus')} Neues Projekt anlegen</button>`;
+
+/* ---------- Invoice without a project ---------- */
+/**
+ * „Rechnung ohne Projekt“: customer, what for and amount. The entry is stored as a project (the invoice hangs on it like every other one),
+ * then „Rechnung stellen“ follows.
+ * @param {number|null} customerId preselected customer
+ * @returns {Promise<void>}
+ */
+async function ledgerDirectDialog(customerId) {
+  const customers = feat('customers') ? await salesLoadCustomers(true) : [];
+  formOpenModal({ title: 'Rechnung ohne Projekt', submitLabel: 'Weiter', body: ledgerDirectHtml(customerId, customers), onSubmit: ledgerDirectSave });
+  salesWireNewOrder();
+}
+/** Fields of the short window. @param {number|null} customerId @param {Customer[]} customers @returns {string} HTML */
+function ledgerDirectHtml(customerId, customers) {
+  const who = feat('customers') ? salesCustomerSelectHtml(/** @type {any} */ ({ customer_id: customerId }), customers, '', '<option value="new">➕ Neu …</option>')
+    : '<label class="field full">Name des Kunden <small class="muted">optional</small><input type="text" name="quote_for" autocomplete="off"></label>';
+  return `${invoiceNoCustomersHtml()}<div class="form-grid"><div class="full">${who}</div>
+      <label class="field full">Wofür <small class="muted">steht auf der Rechnung</small><input type="text" name="name" required></label>
+      <label class="field">Betrag (€)<input type="text" inputmode="decimal" name="price_agreed" required></label>
+      ${feat('customers') ? SALES_NEW_CUSTOMER_HTML : ''}</div>
+    <p class="small muted">Layerholm speichert das auch unter „Projekte“. Im nächsten Schritt stellst du die Rechnung.</p>`;
+}
+/**
+ * Store the short window and go on to „Rechnung stellen“.
+ * @param {Object<string, string>} d form values
+ * @returns {Promise<void>}
+ * @throws {Error} without an amount above 0, or above the small amount when no address can be on the invoice
+ */
+async function ledgerDirectSave(d) {
+  const price = Number(typedNumber(d.price_agreed));
+  if (!(price > 0)) throw new Error('Trag einen Betrag über 0 € ein');
+  if (!feat('customers') && price > INVOICE_SMALL_AMOUNT) {
+    throw new Error(`Über ${fmtEur(INVOICE_SMALL_AMOUNT)} braucht die Rechnung eine Anschrift. Schalte dafür „Kunden“ ein.`);
+  }
+  await salesAddNewCustomer(d);
+  const project = await api('POST', 'projects', { name: d.name, price_agreed: price, customer_id: Number(d.customer_id) || null,
+    quote_for: String(d.quote_for || '').trim() || null, stage: 'delivered', show_board: false });
+  formNext(() => invoiceIssueDialog(project, (r) => { ledgerDirectIssued(project.id, r).catch(fail); }).catch(fail));
+}
+/**
+ * The invoice is out: the entry is done, so it leaves the open projects. In the test mode it stays open, the test invoice goes away again.
+ * @param {number} projectId
+ * @param {ReceiptRecord & { test?: boolean }} invoice
+ * @returns {Promise<void>}
+ */
+async function ledgerDirectIssued(projectId, invoice) {
+  if (!invoice.test) await api('PUT', `projects/${projectId}`, { closed: true });
+  await route();
 }
 /**
  * Row of an order: locked if it has an invoice, with a hint if there is no agreed price (tapping opens the project).
@@ -233,10 +282,10 @@ function ledgerPickRowHtml(p) {
   const who = p.customer ? `${p.customer_no ? `${p.customer_no} ` : ''}${p.customer}` : 'ohne Kunde';
   // the hint goes under the name: beside it, a long name breaks in the middle of its words on a phone
   const noPrice = !p.invoice_no && !(p.price_agreed > 0) ? '<div class="line2 warn-txt">kein Preis: Projekt öffnen</div>' : '';
-  let state = noPrice ? '' : fmtEur(p.price_agreed);
-  if (p.invoice_no) state = `<span class="pill">Rechnung ${esc(p.invoice_no)}</span>`;
+  const billed = p.invoice_no ? `<div class="line2"><span class="pill">Rechnung ${esc(p.invoice_no)}</span></div>` : '';
+  const state = noPrice || billed ? '' : fmtEur(p.price_agreed);
   return `<button type="button" class="item pick" data-ledgerproject="${p.id}"${p.invoice_no ? ' disabled title="Zu diesem Projekt gibt es schon eine Rechnung"' : ''}>
-      <span class="grow"><b>${esc(p.name)}</b>${p.closed ? ' <span class="pill">abgeschlossen</span>' : ''}<div class="line2">${esc(who)}</div>${noPrice}</span>
+      <span class="grow"><b>${esc(p.name)}</b>${p.closed ? ' <span class="pill">abgeschlossen</span>' : ''}<div class="line2">${esc(who)}</div>${noPrice}${billed}</span>
       <span class="price-box">${state}</span></button>`;
 }
 /**

@@ -24,9 +24,7 @@ import { createWaiting } from '../core/waiting.js';
  * @returns {void}
  */
 export function createFriends(core) {
-  const { db, HttpError, send, readBody, getSettings, functionAn, DATA_DIR } = core;
-  /** Is the feature on? @type {(k: string) => boolean} */
-  const featOn = (k) => functionAn(k);
+  const { db, HttpError, send, readBody, getSettings, featOn, DATA_DIR } = core;
   /** Places where a wish produces files (queue, archive, release, preview, library), read only at deletion time. @returns {Record<string, any>} */
   const places = () => ({ queueDir: core.QUEUE_DIR, archiveDir: core.ARCHIVE_DIR, printfilesDir: core.PRINTFILES_DIR, thumbDir: path.join(DATA_DIR, 'photos'),
     removeModel: core.library ? (/** @type {number} */ id) => core.library.removeItem(id) : undefined,
@@ -69,7 +67,8 @@ export function glanceSources(core) {
       const runtime = p.connected ? core.runtimes.get(p.id) : null, print = ((runtime && runtime.conn.live()) || {}).print || null;
       const label = print ? print.state_label || null : null;
       const printing = !!print && ['RUNNING', 'PAUSE', 'PREPARE'].includes(print.state);
-      return { id: p.id, name: p.name, connected: p.connected, silent: p.silent, defect: p.defect, locked: p.locked, overdue: p.overdue, memo: p.memo,
+      const trouble = !!print && ['PAUSE', 'FAILED'].includes(print.state);
+      return { id: p.id, name: p.name, connected: p.connected, silent: p.silent, ready: p.ready, defect: p.defect, locked: p.locked, overdue: p.overdue, memo: p.memo, trouble,
         state: p.state, state_label: label, percent: printing ? p.percent : null, remaining_min: printing ? print.remaining_min ?? null : null };
     }),
   };

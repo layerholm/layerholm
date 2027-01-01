@@ -13,6 +13,8 @@ import { createOctoPrint, isConfigured as octoOk } from './octoprint.js';
 import { createPrusaLink, isConfigured as prusaOk } from './prusalink.js';
 import { createCreality, isConfigured as crealityOk } from './creality.js';
 import { createRaise3D, isConfigured as raise3dOk } from './raise3d.js';
+import { createElegoo, isConfigured as elegooOk } from './elegoo.js';
+import { createFlashforge, isConfigured as flashforgeOk } from './flashforge.js';
 import { printerType } from '../printer-types.js';
 
 // Connection per printer type; name, port and everything else are in lib/printers/printer-types.js
@@ -25,6 +27,8 @@ export const LINKS = {
   prusalink: { create: createPrusaLink, configured: prusaOk },
   creality: { create: createCreality, configured: crealityOk },
   raise3d: { create: createRaise3D, configured: raise3dOk },
+  elegoo: { create: createElegoo, configured: elegooOk },
+  flashforge: { create: createFlashforge, configured: flashforgeOk },
 };
 /** Types with a connection: all properties from lib/printers/printer-types.js (name, port, missing …) and create/configured from above. */
 export const IFACES = Object.fromEntries(Object.entries(LINKS).filter(([id]) => printerType(id)).map(([id, a]) => [id, { ...printerType(id), ...a }]));

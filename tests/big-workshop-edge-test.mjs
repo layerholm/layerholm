@@ -90,7 +90,7 @@ async function amsListChecks(page, edge) {
   ok(heads.split('|').every((h) => h.includes('H2D Werkstatt')), `every unit card names its printer (${heads.slice(0, 120)})`);
 }
 
-/** The queue of the large workshop: one printer per entry open, the rest folded with their number; open folds survive a reload. */
+/** The queue of the large workshop: the recommended printer on the card, all printers behind the bar; open folds survive a reload. */
 async function queueChecks(page, edge) {
   await screenSize(edge, 375, 812);
   await openPage(edge, '#printer?t=queue', 'main [data-qitem]');
@@ -98,17 +98,19 @@ async function queueChecks(page, edge) {
   ok(screens < 12, `queue at 375 px: fewer than 12 screens (${screens.toFixed(1)})`);
   const card = JSON.parse(await page.inPage(`JSON.stringify((() => { const c = document.querySelector('[data-qitem]');
     const fold = c.querySelector('.fold-kept');
-    const rows = [...c.querySelectorAll('.q-printers > .small')].filter((e) => /^[✓✗]/.test(e.textContent.trim()));
-    return { open: rows.length, fold: fold.querySelector('summary').textContent.trim(), isOpen: fold.open,
-      lead: c.querySelector('.q-printers').textContent.includes('Empfohlen:'), swap: c.querySelector('.q-printers').firstElementChild.parentElement.textContent }; })())`));
-  ok(card.open === 1 && card.lead && !card.isOpen, `one recommended printer is open (${card.open})`);
-  ok(/^11 weitere Drucker/.test(card.fold), `the others are folded with their number (${card.fold})`);
-  ok(card.swap.includes('Zum Drucken tauschen'), 'the recommended printer shows its swap suggestion');
+    return { open: [...c.querySelectorAll('.q-printers > .small')].filter((e) => e.checkVisibility()).length,
+      send: [...c.querySelectorAll('[data-qsend]')].filter((e) => e.checkVisibility()).length, fold: fold.querySelector('summary').textContent.trim(),
+      isOpen: fold.open, lead: c.querySelector('.q-lead').innerText }; })())`));
+  ok(card.open === 0 && card.lead.includes('Empfohlen:') && !card.isOpen, `only the recommended printer is named, the list is folded (${card.open})`);
+  ok(card.send <= 1, `at most one send button on the card (${card.send})`);
+  ok(/^12 Drucker/.test(card.fold), `the folding bar says how many printers it holds (${card.fold})`);
+  ok(card.lead.includes('PLA'), 'the card says which filament the recommended printer lacks');
   const later = await page.inPage(`document.querySelector('[data-fold="queue-later"] > summary')?.textContent.trim() || ''`);
   ok(later === '20 weitere Einträge', `entries after the tenth are folded with their number (${later})`);
   ok(await page.inPage(`!document.querySelector('[data-fold="timeline"]').open`), 'the text list under the bars is folded');
   await page.inPage(`document.querySelector('[data-qitem] .fold-kept > summary').click()`);
   ok(await page.inPage(`document.querySelectorAll('[data-qitem]')[0].querySelectorAll('.fold-kept[open] .small > b').length >= 11`), 'one tap shows all printers');
+  ok((await page.inPage(`document.querySelector('[data-qitem] .q-printers').innerText`)).includes('Zum Drucken tauschen'), 'and the swap suggestions');
   await openPage(edge, '#printer?t=queue', 'main [data-qitem]');
   ok(await page.inPage(`document.querySelector('[data-qitem] .fold-kept').open && !document.querySelectorAll('[data-qitem]')[1].querySelector('.fold-kept').open`),
     'the opened block stays open after a reload, the others stay folded');

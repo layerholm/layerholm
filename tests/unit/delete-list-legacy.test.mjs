@@ -1,16 +1,14 @@
 // german-all: allow legacy names (the old German form of the delete list entries is the test data)
 // Delete list, old form (lib/db/legacy/delete-list.json): entries with the German fields ('art', 'name_pruefwert', 'salz', 'pforte_ref' and the kinds 'gast',
-// 'kunde', 'wunsch') are read and applied like the new ones; a merge with an old package list keeps both; new entries are written in the new form;
-// the way back (deleteListBack) turns the files into the old form and a second run changes nothing.
-// Control check: without lib/db/legacy/delete-list.json the old entries are filtered out as invalid and the first test is red; without
-// deleteListBack the file of the way back keeps the new fields and the last test is red.
+// 'kunde', 'wunsch') are read and applied like the new ones; a merge with an old package list keeps both; new entries are written in the new form.
+// Control check: without lib/db/legacy/delete-list.json the old entries are filtered out as invalid and the first test is red.
 // Run: node --test tests/unit/delete-list-legacy.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { environment as makeEnvironment } from './delete-list-fixture.mjs';
-import { namedChecksum, deleteListRead, deleteListMerge, deleteListBack, DELETE_LIST_FILE } from '../../layerholm/lib/db/delete-list.js';
+import { namedChecksum, deleteListRead, deleteListMerge, DELETE_LIST_FILE } from '../../layerholm/lib/db/delete-list.js';
 
 /** The data folder, database and list of one test. @returns {ReturnType<typeof makeEnvironment>} */
 const environment = () => makeEnvironment('delete-list-old-');
@@ -63,31 +61,4 @@ test('the log in the old form is read as well', () => {
   const { dir } = environment();
   fs.writeFileSync(path.join(dir, 'delete-list.log'), `${JSON.stringify({ art: 'wunsch', id: 7 })}\nnot json\n${JSON.stringify({ art: 'kunde', id: 8, customer_no: 'K-8' })}\n`);
   assert.deepEqual(deleteListRead(dir).map((e) => `${e.kind}:${e.id}`), ['wish:7', 'customer:8']);
-});
-
-test('the way back writes the old form, in all files, and a second run changes nothing', () => {
-  const { dir, list } = environment();
-  list.rememberGuest(5, 'Gerda');
-  list.rememberCustomer(9, 'K-0009');
-  list.rememberWish(42);
-  const files = [DELETE_LIST_FILE, 'delete-list.before.json', 'delete-list.log'].map((f) => path.join(dir, f)).filter((f) => fs.existsSync(f));
-  assert.ok(files.length >= 2, 'main file and log exist');
-  assert.ok(deleteListBack(dir) > 0);
-  const main = JSON.parse(fs.readFileSync(path.join(dir, DELETE_LIST_FILE), 'utf8'));
-  assert.deepEqual(main.map((/** @type {any} */ e) => e.art), ['gast', 'kunde', 'wunsch']);
-  assert.ok(main[0].salz && main[0].name_pruefwert && !('salt' in main[0]) && !('kind' in main[0]));
-  for (const line of fs.readFileSync(path.join(dir, 'delete-list.log'), 'utf8').split('\n').filter(Boolean)) assert.ok('art' in JSON.parse(line), 'log line in the old form');
-  const before = files.map((f) => fs.readFileSync(f, 'utf8'));
-  assert.equal(deleteListBack(dir), 0, 'a second run finds nothing to turn');
-  assert.deepEqual(files.map((f) => fs.readFileSync(f, 'utf8')), before);
-  // and the round trip: the old form is read again in the new form with the same content
-  assert.deepEqual(deleteListRead(dir).map((e) => `${e.kind}:${e.id}`), ['guest:5', 'customer:9', 'wish:42']);
-});
-
-test('the way back leaves an unreadable file alone and does not fail without files', () => {
-  const { dir } = environment();
-  assert.equal(deleteListBack(dir), 0, 'no files');
-  fs.writeFileSync(path.join(dir, DELETE_LIST_FILE), '[{"kind":"guest", broken');
-  assert.equal(deleteListBack(dir), 0);
-  assert.equal(fs.readFileSync(path.join(dir, DELETE_LIST_FILE), 'utf8'), '[{"kind":"guest", broken');
 });

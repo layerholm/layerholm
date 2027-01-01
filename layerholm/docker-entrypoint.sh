@@ -54,17 +54,8 @@ legacy_new() {
   done < "$LEGACY_TABLE"
   echo "$2"
 }
-# ha_options_migrate: Home Assistant add-on only (SUPERVISOR_TOKEN is set). A removed option keeps its stored value in the Supervisor, but options.json no
-# longer holds it. This reads the stored old values through the add-on API, stores the options under the new names and sets HA_MIGRATED to the names
-# of the options that are on because of an old value (lib/ha/options-migration.js). A failure never stops the start.
-HA_MIGRATED=""
-ha_options_migrate() {
-  [ -n "${SUPERVISOR_TOKEN:-}" ] && [ -n "$LEGACY_TABLE" ] || return 0
-  HA_MIGRATED="$(node "${HA_OPTIONS_MIGRATION:-/app/lib/ha/options-migration.js}" "$LEGACY_TABLE")" || HA_MIGRATED=""
-}
 # option_true <option>: is the option (or its old name from the table) true in the add-on options?
 option_true() {
-  case " $HA_MIGRATED " in *" $1 "*) return 0 ;; esac
   local keys="$1 $(legacy_old ha-option "$1")"
   [ "$(KEYS="$keys" node -p "try{const o=JSON.parse(require('fs').readFileSync('$OPTIONS_JSON','utf8'));process.env.KEYS.split(' ').some((k)=>k&&o[k]===true)?1:0}catch(e){0}" 2>/dev/null)" = 1 ]
 }
@@ -74,6 +65,15 @@ option_true() {
 # Off, everything stays as before. On: GATEWAY_ENABLED=1 (Home Assistant add-on: option "guest_gateway"; the old option name from the table still counts). GATEWAY_ONLY=1 starts only the gateway
 # (second container, see docker-compose.yml). The gateway runs under node --permission and sees only its own folder.
 DATA_DIR="${DATA_DIR:-/data}"
+# Data from before the beta: nothing is renamed, handed over or started beside the app; the app only shows the notice (lib/core/legacy/pre-beta.js).
+PRE_BETA_JS="$(dirname "$0")/lib/core/legacy/pre-beta.js"
+[ -f "$PRE_BETA_JS" ] || PRE_BETA_JS=/app/lib/core/legacy/pre-beta.js
+PRE_BETA_RC=0
+[ ! -f "$PRE_BETA_JS" ] || node --disable-warning=ExperimentalWarning "$PRE_BETA_JS" "$DATA_DIR" >/dev/null 2>&1 || PRE_BETA_RC=$?
+if [ "$PRE_BETA_RC" = 4 ]; then
+  if [ "$(id -u)" = "0" ]; then exec su-exec "$PUID:$PGID" "$@"; fi
+  exec "$@"
+fi
 # This tells the gateway that it runs in a container (D4): guests count as "outside" there by default (GATEWAY_INNER_NETWORKS excludes networks). Under node --permission
 # it cannot read /.dockerenv itself. The images set it in the ENV line as well; 0 switches it off.
 export GATEWAY_DOCKER="${GATEWAY_DOCKER:-1}"
@@ -97,14 +97,13 @@ gateway_dir_default() {
   echo "$DATA_DIR/gateway"
 }
 GATEWAY_DIR="${GATEWAY_DATA_DIR:-$(gateway_dir_default)}"
-ha_options_migrate
-if [ -z "${GATEWAY_ENABLED:-}" ] && { [ -f "$OPTIONS_JSON" ] || [ -n "$HA_MIGRATED" ]; }; then
+if [ -z "${GATEWAY_ENABLED:-}" ] && [ -f "$OPTIONS_JSON" ]; then
   option_true guest_gateway && GATEWAY_ENABLED=1
 fi
 [ "${GATEWAY_ONLY:-}" = 1 ] && GATEWAY_ENABLED=1
 # Print inbox only for the app (D7, a11c-3): environment PRINTFILES_PRIVATE=1 or, in the Home Assistant add-on, the option printfiles_private (off by default).
 # Off, the print inbox stays 777 (Samba and the HA share write there as a foreign user).
-if [ -z "${PRINTFILES_PRIVATE:-}" ] && { [ -f "$OPTIONS_JSON" ] || [ -n "$HA_MIGRATED" ]; }; then
+if [ -z "${PRINTFILES_PRIVATE:-}" ] && [ -f "$OPTIONS_JSON" ]; then
   option_true printfiles_private && PRINTFILES_PRIVATE=1
 fi
 # Export it: the app reads the same switch (lib/printing/queue.js) and would otherwise set the folder back to 777 at start.
@@ -151,8 +150,11 @@ gateway_prepare() {
   find "$GATEWAY_DIR" -maxdepth 2 ! -user gateway -exec chown -h gateway:gateway {} + 2>/dev/null || true
   if [ -L "$GATEWAY_DIR/sync-key.json" ]; then echo "Warnung: sync-key.json ist ein Link. Der Gast-Zugang startet nicht"; return 1; fi
   if [ -L "$GATEWAY_DIR/sync-schluessel.json" ]; then echo "Warnung: sync-schluessel.json ist ein Link. Der Gast-Zugang startet nicht"; return 1; fi
-  # Always run: --create-key first renames old files (old database, key file, separation file and files folder; R32 E1b) and creates the key only if it is missing. An existing key makes the command end with an error (key file exists already): that is the normal case at every start and does not belong in the log (stderr off). If the key is missing afterwards, the check below reports it.
-  su-exec gateway env GATEWAY_DATA_DIR="$GATEWAY_DIR" node "$GATEWAY_PROG/server.js" --create-key >/dev/null 2>&1 || true
+  # Always run: --create-key creates the key only if it is missing. An existing key makes it end with an error (key file exists already): that is
+  # the normal case at every start and stays out of the log. Only the refusal of data from before the beta is shown (gateway/legacy/pre-beta.js).
+  local why
+  why="$(su-exec gateway env GATEWAY_DATA_DIR="$GATEWAY_DIR" node "$GATEWAY_PROG/server.js" --create-key 2>&1 >/dev/null)" || true
+  case "$why" in *26.12.2026*) echo "Warnung: $why"; return 4 ;; esac   # 4: data from before the beta
   # Without a key (e.g. NFS with root_squash) only the gateway does not start; the app keeps running
   [ -f "$GATEWAY_DIR/sync-key.json" ] || { echo "Warnung: Schlüssel des Gast-Zugangs nicht anlegbar ($GATEWAY_DIR beschreibbar für den Benutzer gateway?). Der Gast-Zugang startet nicht"; return 1; }
 }
@@ -210,7 +212,10 @@ gateway_loop() {
 # gateway_only: only the gateway (second container). Runs until the container is stopped.
 gateway_only() {
   id gateway >/dev/null 2>&1 || { echo "Benutzer gateway fehlt im Abbild"; exit 1; }
-  gateway_prepare
+  # data from before the beta: the gateway itself says so and stays idle; ending here would restart the container again and again
+  local rc=0
+  gateway_prepare || rc=$?
+  [ "$rc" = 0 ] || [ "$rc" = 4 ] || exit "$rc"
   gateway_selftest || true
   exec su-exec gateway env -u APP_PASSWORD GATEWAY_ENABLED=1 GATEWAY_DATA_DIR="$GATEWAY_DIR" GATEWAY_HOST="${GATEWAY_HOST:-0.0.0.0}" HOME="$GATEWAY_DIR" \
     node --disable-warning=ExperimentalWarning --permission --allow-fs-read="$GATEWAY_PROG" --allow-fs-read="$GATEWAY_DIR" \
@@ -235,16 +240,8 @@ app_with_gateway() {
 }
 # ---- End guest gateway ----
 # ---- Move data folders ----
-# Rename old folder names (print files, library, ...) first, then create folders: if the entrypoint created printfiles with its
-# subfolders before, the app took the old folder for both being there and did not take it over. The rule lives only in
-# lib/core/data-names.js (the app start uses the same); here the entrypoint calls it as root before it creates anything.
+# An old value PRINTFILES_DIR=.../<old folder> points to the new name, once the folder carries it (v2026.12.26 to v2026.12.29 rename it at start).
 data_dir_move() {
-  local cli="" f
-  for f in "$(dirname "$0")/lib/core/data-names-cli.js" /app/lib/core/data-names-cli.js; do
-    [ -f "$f" ] && { cli="$f"; break; }
-  done
-  [ -n "$cli" ] && [ -d "$DATA_DIR" ] && node "$cli" "$DATA_DIR" || true
-  # An old value PRINTFILES_DIR=.../<old folder> points to the new name after the move
   OLD_PRINT_DIR="$(legacy_old dir printfiles)"
   if [ -n "$OLD_PRINT_DIR" ] && [ "${PRINTFILES_DIR:-}" = "$DATA_DIR/$OLD_PRINT_DIR" ] && [ ! -e "$DATA_DIR/$OLD_PRINT_DIR" ]; then
     PRINTFILES_DIR="$DATA_DIR/printfiles"; export PRINTFILES_DIR
@@ -253,7 +250,7 @@ data_dir_move() {
 # ---- End move data folders ----
 # printfiles_no_link: stop if PRINTFILES_DIR, or a folder between it and the data folder or the root, is a symbolic link. Root creates
 # folders and hands them over below it: a link put there by the app or another add-on would let root act on any folder. One link is
-# our own: data-names.js links the new name to a mounted folder with the old name.
+# our own: v2026.12.26 to v2026.12.29 link the new name to a mounted folder with the old name.
 printfiles_no_link() {
   local p="${PRINTFILES_DIR%/}"
   while [ -n "$p" ] && [ "$p" != / ] && [ "$p" != . ] && [ "$p" != "${DATA_DIR%/}" ]; do

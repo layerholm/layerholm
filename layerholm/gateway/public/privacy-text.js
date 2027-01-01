@@ -38,8 +38,9 @@ function privacyResponsible(i) {
 function privacyStores(i) {
   return [privacyEl('p', 'Der Gast-Zugang ist diese Seite: Hier tauschst du mit der Werkstatt Wünsche aus. Je nach Einrichtung erreichst du sie nur im Heimnetz '
     + 'der Werkstatt oder auch über das Internet. Sie speichert:'), privacyList([
-    'dein Konto: Name, einen Prüfwert deines Passworts (nicht das Passwort), den Schlüssel für die Zwei-Faktor-Anmeldung, falls du ihn einrichtest, '
-      + 'und die Zeit deiner letzten Anmeldung',
+    'dein Konto: Name, einen Prüfwert deines Passworts (nicht das Passwort), den Schlüssel für die Zwei-Faktor-Anmeldung und Prüfwerte deiner Ersatzcodes, '
+      + 'falls du sie einrichtest '
+      + '(beides änderst oder entfernst du unter „Mein Konto“), und die Zeit deiner letzten Anmeldung',
     'deine Sitzungen: angemeldet bleibst du außerhalb des Heimnetzes höchstens 12 Stunden, im Heimnetz höchstens 7 Tage',
     'deine Druckwünsche mit allem, was du eingibst: Titel, Link, Notiz, Material, Farbe, Anzahl, Einsatzzweck, Wunschtermin und Abholtermin',
     'deine Nachrichten im Verlauf eines Wunschs',

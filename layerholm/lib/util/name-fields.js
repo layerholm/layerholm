@@ -31,6 +31,7 @@ const ROWS = [
   ['planned_prints', 'name', 'Warteschlange: Name', 'created_at', 'keep'],
   ['planned_prints', 'hints', 'Warteschlange: Hinweise', 'name', 'json'],
   ['planned_prints', 'file', 'Warteschlange: Dateiname', 'name', 'show'],
+  ['planned_prints', 'piece_texts', 'Warteschlange: Texte je Stück', 'name', 'json'],
   ['printfile_archived', 'name', 'Druckdatei im Archiv', 'archived_at', 'show'],
   ['projects', 'person', 'Projekt: für wen', 'name', 'clear'],
   ['projects', 'notes', 'Projekt: Notiz', 'name', 'clear'],
@@ -47,6 +48,12 @@ const ROWS = [
   ['product_variants', 'name', 'Fertiges Teil: Ausführung', 'sku', 'keep'],
   ['product_parts', 'name', 'Fertiges Teil: Einzelteil', 'name', 'keep'],
   ['product_moves', 'note', 'Fertiges Teil: Notiz zur Buchung', 'date', 'clear'],
+  ['project_offers', 'doc', 'Freigegebenes Angebot: Positionen', 'released_at', 'json'],
+  ['project_offers', 'answer_name', 'Angebot beantwortet von', 'answered_at', 'clear'],
+  ['project_offers', 'answer_message', 'Nachricht zum Angebot', 'answered_at', 'clear'],
+  ['project_work_steps', 'name', 'Arbeitsschritt', 'position', 'keep'],
+  ['markets', 'name', 'Markt: Name', 'date', 'keep'],
+  ['market_items', 'name', 'Markt: eingepacktes Teil', 'qty', 'keep'],
   ['quote_photos', 'caption', 'Angebotsfoto: Beschriftung', 'project_id', 'keep'],
   ['overhead_contributions', 'person', 'Unkosten: Person', 'date', 'clear'],
   ['overhead_contributions', 'note', 'Unkosten: Notiz', 'date', 'clear'],
@@ -120,6 +127,7 @@ const ROWS = [
   ['scale_log', 'note', 'Waage: Notiz', 'ts', 'clear'],
   ['api_keys', 'name', 'API-Schlüssel: Name', 'created_at', 'keep'],
   ['webhooks', 'name', 'Webhook: Name', 'created_at', 'keep'],
+  ['auth_assistant_grants', 'client_name', 'Verbundener Assistent: Name', 'created_at', 'keep'],
   ['ai_jobs', 'name', 'Bestellmail: Titel', 'created_at', 'keep'],
   ['ai_jobs', 'mail', 'Bestellmail: Text', 'created_at', 'keep'],
   ['ai_jobs', 'result', 'Bestellmail: erkannte Daten', 'created_at', 'json'],
@@ -190,13 +198,20 @@ export const EXEMPT_COLUMNS = {
     + 'wishes.link wishes.color wishes.color_hex wishes.material wishes.status wishes.created_at wishes.updated_at wishes.public_token wishes.photo wishes.purpose '
     + 'wishes.guest_reply_at wishes.guest_hint wishes.more_colors wishes.wanted_by wishes.file_name wishes.file_state wishes.file_note wishes.file_kind '
     + 'wish_messages.sender wish_messages.created_at wish_messages.kind',
-  'account data and sign-in': 'users.pass users.role users.created_at users.last_login users.totp_secret users.totp_pending users.recovery users.blocked_at '
-    + 'users.extended_at sessions.* app_log.user printers.locked_by printers.notes_by repairs.created_by repair_log.user '
-    + 'slip_steps.done_by',
+  'account data and sign-in': 'users.pass users.role users.rights users.created_at users.last_login users.totp_secret users.totp_pending users.recovery users.blocked_at '
+    + 'users.extended_at sessions.* passkeys.* app_log.user printers.locked_by printers.notes_by repairs.created_by repair_log.user '
+    + 'slip_steps.done_by auth_assistant_clients.client_id auth_assistant_clients.name auth_assistant_clients.redirect_uris auth_assistant_clients.touched_at '
+    + 'auth_assistant_grants.client_id '
+    + 'auth_assistant_grants.redirect_host auth_assistant_grants.pass_mark auth_assistant_grants.scope auth_assistant_grants.resource '
+    + 'auth_assistant_grants.created_at auth_assistant_grants.access_hash auth_assistant_grants.refresh_hash auth_assistant_spent.*',
   'the workshop\'s own settings and state, no names of others': 'settings.* demo_meta.* demo_rows.* power_log.* power_log_rev.* power_meter.* power_price_log.* alert_state.key',
+  'numbers and fingerprints of imported shop orders, no name of a buyer': 'shop_orders.*',
+  'fixed choices of the app (with or without VAT) and the undo list of the bulk change': 'spools.vat_mode hotends.vat_mode expenses.vat_mode '
+    + 'shopping.vat_mode parts.vat_mode printers.vat_mode purchases.shipping_vat_mode vat_undo.*',
   'dates, times and states': 'printers.notes_at printers.notes_done printers.ip_before printers.ip_moved_at printers.ip_found printers.ip_found_why '
     + 'accessory_stock.state accessory_stock.updated_at print_items.waste_source queue_ticks.planned_created queue_ticks.at print_reprints.planned_created '
     + 'print_reprints.at products.created_at product_moves.kind product_moves.date product_moves.created_at product_transfers.date product_transfers.created_at '
+    + 'markets.date markets.closed_at markets.booked_on markets.created_at '
     + 'project_slips.created_at project_slips.shipped_on slip_steps.kind slip_steps.done_at '
     + 'ai_jobs.status ai_jobs.created_at ai_jobs.started_at ai_jobs.finished_at '
     + 'ai_jobs.retry_at app_log.ts app_log.level app_log.area dry_log.date dry_log.source dry_log.created_at expenses.date expenses.created_at expenses.warranty_until '
@@ -204,13 +219,16 @@ export const EXEMPT_COLUMNS = {
     + 'maint_tasks.last_done_at maint_tasks.created_at maint_tasks.hms_due maint_tasks.hms_at notify_queue.ts notify_queue.type overhead_contributions.date '
     + 'overhead_contributions.created_at parts.created_at parts.updated_at parts_log.ts payments.date payments.method payments.created_at planned_prints.created_at '
     + 'planned_prints.fetched_at planned_prints.parts_used_at printer_jobs.state printer_jobs.started_at printer_jobs.ended_at printer_jobs.created_at '
-    + 'printer_jobs.seen_at printers.purchase_date printers.created_at printers.locked_at prints.date prints.created_at projects.created_at projects.due_date '
-    + 'projects.stage projects.stage_before_finish projects.paid_at projects.handover projects.quote_channel purchases.date purchases.created_at repairs.status '
+    + 'printer_jobs.seen_at printers.purchase_date printers.created_at printers.locked_at prints.date prints.created_at prints.mark projects.created_at projects.due_date '
+    + 'projects.stage projects.stage_before_finish projects.paid_at projects.handover projects.quote_channel projects.paid_channel '
+    + 'purchases.date purchases.created_at repairs.status '
     + 'repairs.device_kind repairs.opened_at repairs.closed_at repair_log.ts repair_log.status usage_log.date usage_log.source usage_log.created_at '
     + 'test_project_state.col trash.created_at trash.kind trash.restored_at quote_photos.created_at quote_photos.image spool_photos.* webhooks.created_at '
     + 'webhooks.last_at webhooks.last_status api_keys.created_at api_keys.last_used customers.created_at dunnings.date humidity_log.ts scale_log.ts '
-    + 'shop_groups.created_at printfile_archived.archived_at calib.updated_at ai_jobs.source ai_jobs.error ai_jobs.stats spoolman_job_use.jobs',
-  'keys, codes, addresses and identifiers of devices and files': 'ai_alias.* api_keys.hash api_keys.prefix api_keys.rights ams_units.type ams_units.created_at '
+    + 'shop_groups.created_at project_offers.released_at project_offers.valid_until project_offers.state '
+    + 'project_offers.answered_at project_offers.seen_at printfile_archived.archived_at calib.updated_at ai_jobs.source ai_jobs.error ai_jobs.stats spoolman_job_use.jobs',
+  'keys, codes, addresses and identifiers of devices and files': 'spool_moves.at spool_moves.way ai_alias.* api_keys.hash api_keys.prefix api_keys.rights '
+    + 'ams_units.type ams_units.created_at '
     + 'ams_units.serial printers.model printers.ip printers.serial printers.code printers.iface printers.login printers.track_switch printers.camera_url '
     + 'printer_jobs.task_key printer_jobs.file_error printer_jobs.color_log printer_jobs.tray_log '
     + 'printer_jobs.booking printer_jobs.book_reason printer_jobs.timelapse prints.hotend_ids '
@@ -220,20 +238,24 @@ export const EXEMPT_COLUMNS = {
     + 'sort_codes.code calib.kind calib.sort_key calib.nozzle parts.unit parts.url models.kind models.source_url models.bbox models.created_at models.license '
     + 'models.profile models.mw_profile_id product_variants.color_hex '
     + 'product_variants.sku product_moves.invoice_no lib_sources.last_scan lib_sources.last_error lib_sources.created_at',
-  'master data about filament, parts and shops (no persons)': 'hotends.manufacturer hotends.nozzle_type hotends.flow hotends.purchase_date hotends.shop '
+  'master data about filament, parts and shops (no persons)': 'shop_item_map.* hotends.manufacturer hotends.nozzle_type hotends.flow hotends.purchase_date hotends.shop '
     + 'hotends.status hotends.retired_at hotends.created_at hotends.serial hotends.missing plates.type plates.purchase_date plates.shop plates.created_at plates.color '
-    + 'plates.size spools.manufacturer spools.material spools.color spools.purchase_date spools.shop spools.status spools.opened_at spools.emptied_at spools.created_at '
-    + 'spools.color_hex spools.unpacked_at spools.airtight_since spools.airtight_base spools.dried_at spools.lot spools.lent_at spools.lent_until spools.rfid '
+    + 'plates.size plates.other_printers spools.manufacturer spools.material spools.color spools.purchase_date spools.shop '
+    + 'spools.status spools.opened_at spools.emptied_at spools.created_at '
+    + 'spools.color_hex spools.more_colors spools.unpacked_at spools.airtight_since spools.airtight_base spools.dried_at spools.lot '
+    + 'spools.lent_at spools.lent_until spools.rfid '
     + 'spools.missing_at sorts.manufacturer sorts.material sorts.color sorts.nozzle_temp sorts.bed_temp sorts.plate sorts.flow_ratio sorts.k_value '
     + 'sorts.studio_profile sort_codes.manufacturer sort_codes.material sort_codes.color sort_codes.created_at sort_tags.* spool_tare.* spool_tare_size.* '
     + 'filament_profiles.vendor filament_profiles.type filament_profiles.color filament_profiles.inherits filament_profiles.imported_at filament_profiles.raw '
     + 'filament_profiles.source model_profiles.sort model_profiles.plate model_profiles.nozzle_temp model_profiles.bed_temp model_profiles.updated_at '
     + 'empty_spools.manufacturer empty_spools.created_at empty_spool_log.date empty_spool_log.created_at parts.category expenses.category expenses.shop '
     + 'expenses.order_no purchases.shop purchases.order_no incoming.shop incoming.order_no locations.only_status locations.materials '
-    + 'locations.custom_kinds locations.created_at own_kinds.created_at '
+    + 'locations.custom_kinds locations.created_at locations.desiccant locations.desiccant_at ams_units.desiccant ams_units.desiccant_at '
+    + 'own_kinds.created_at '
     + 'planned_prints.filaments print_items.label price_history.date shop_links.url shop_links.title shop_links.gtin shop_links.error shop_links.checked_at '
     + 'shop_links.added_at shop_links.via shop_shipping.host shop_shipping.source shop_shipping.updated_at shopping.kind shopping.manufacturer shopping.material '
     + 'shopping.color shopping.url shopping.url2 shopping.shop2_error shopping.shop2_title shopping.shop_checked_at shopping.shop_error shopping.shop_tiers '
     + 'shopping.shop_title shopping.snooze_until shopping.created_at',
-  'a copy of a location name, found and renamed under Lagerorte': 'spools.prev_location spools.missing_prev label_map.location humidity_log.location loc_sensors.location',
+  'a copy of a location name, found and renamed under Lagerorte': 'spools.prev_location spools.missing_prev label_map.location '
+    + 'spool_moves.location humidity_log.location loc_sensors.location',
 };

@@ -4,6 +4,7 @@
 import { progressFrom } from './sales.js';
 import { settingSet } from '../core/setting-save.js';
 import { isOn } from '../core/features.js';
+import { workSteps } from './work-steps.js';
 import { HttpError } from '../http/http-error.js';
 
 /** Kinds of a step that exist at most once; 'own' as often as wanted. */
@@ -83,6 +84,52 @@ export function ensureSlip(db, projectId, settings) {
   db.prepare('INSERT INTO project_slips (project_id, created_at) VALUES (?, ?)').run(projectId, new Date().toISOString());
   const add = db.prepare('INSERT INTO slip_steps (project_id, position, kind, name) VALUES (?, ?, ?, ?)');
   defaultSteps(settings).forEach((s, i) => add.run(projectId, i, s.kind, s.name));
+}
+
+/**
+ * Own steps before the handover, in the order given. Call inside a transaction, for a project with its own list (ensureSlip).
+ * @param {import('../core/types.js').Db} db
+ * @param {number} projectId
+ * @param {string[]} names checked with stepName
+ * @param {string[]} [before] kinds they stand in front of
+ * @returns {void}
+ */
+export function insertSteps(db, projectId, names, before = ['handover']) {
+  const steps = stepsOf(db, projectId), last = steps.findIndex((s) => before.includes(s.kind)), at = last < 0 ? steps.length : last;
+  steps.forEach((s, i) => db.prepare('UPDATE slip_steps SET position = ? WHERE id = ?').run(i < at ? i : i + names.length, s.id));
+  const add = db.prepare("INSERT INTO slip_steps (project_id, position, kind, name) VALUES (?, ?, 'own', ?)");
+  names.forEach((name, i) => add.run(projectId, at + i, name));
+}
+
+/**
+ * Work a project needs (the working steps of its quote): put it on the slip, each name once, before packing.
+ * Call inside a transaction.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} settings
+ * @param {number} projectId
+ * @param {unknown[]} names
+ * @returns {number} how many were added
+ */
+export function appendSteps(db, settings, projectId, names) {
+  ensureSlip(db, projectId, settings);
+  const known = new Set(stepsOf(db, projectId).map((s) => String(s.name).toLowerCase()));
+  const fresh = names.map(stepName).filter((name) => !known.has(name.toLowerCase()) && known.add(name.toLowerCase()));
+  const room = Math.max(0, MAX_STEPS - stepsOf(db, projectId).length);
+  insertSteps(db, projectId, fresh.slice(0, room), ['packed', 'handover']);
+  return Math.min(fresh.length, room);
+}
+
+/**
+ * Working steps of the quote that are not on the slip yet.
+ * @param {import('../core/types.js').Db} db
+ * @param {Record<string, any>} settings
+ * @param {number} projectId
+ * @returns {string[]}
+ */
+export function missingWork(db, settings, projectId) {
+  if (!isOn(settings, 'work_steps')) return [];
+  const known = new Set(stepsOf(db, projectId).map((s) => String(s.name).toLowerCase()));
+  return [...new Set(workSteps(db, projectId).map((s) => s.name))].filter((name) => !known.has(name.toLowerCase()));
 }
 
 /** The steps of a project in order. @param {import('../core/types.js').Db} db @param {number} projectId @returns {Record<string, any>[]} */

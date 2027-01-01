@@ -2,6 +2,7 @@
 // Only hints and a question in the dialog: nothing here changes a command to the printer and nothing blocks a start.
 import path from 'node:path';
 import { mustExist } from '../http/http-error.js';
+import { fumeHint } from './fumes.js';
 import { bedQuestion } from './bed-plate.js';
 import { parseAny } from './queue.js';
 import { overdueTasks } from '../printers/printer-hints.js';
@@ -16,7 +17,7 @@ import { memoOf } from '../printers/printer-memo.js';
  * @returns {{ name: string, type: string|null }|null}
  */
 function enteredPlate(core, printerId) {
-  if (!core.functionAn('plates')) return null;
+  if (!core.featOn('plates')) return null;
   const sql = 'SELECT name, type FROM plates WHERE is_default = 1 AND retired = 0 AND (printer_id = ? OR printer_id IS NULL) ORDER BY printer_id IS NULL, id LIMIT 1';
   return /** @type {any} */ (core.db.prepare(sql).get(printerId)) || null;
 }
@@ -27,7 +28,7 @@ function enteredPlate(core, printerId) {
  * @param {Record<string, any>} item queue entry
  * @returns {string} empty if the file says nothing or cannot be read
  */
-function fileBedType(core, item) {
+export function fileBedType(core, item) {
   if (!item.file) return '';
   try {
     const plates = parseAny(path.join(core.QUEUE_DIR, item.file), core.queueShown(item.file)).plates || [];
@@ -40,12 +41,13 @@ function fileBedType(core, item) {
  * @param {Core} core
  * @param {number} id queue entry
  * @param {URL} url request address with printer_id
- * @returns {{ bed: { question: string, entered: string }|null, memo: import('../printers/printer-memo.js').PrinterMemo|null, overdue: string[] }}
+ * @returns {{ bed: { question: string, entered: string }|null, memo: import('../printers/printer-memo.js').PrinterMemo|null, overdue: string[], fumes: string|null }}
  */
 export function startNotes(core, id, url) {
   const item = mustExist(core.getRow('planned_prints', id), 'Eintrag nicht gefunden');
   const printerId = Number(url.searchParams.get('printer_id'));
-  const bed = core.functionAn('plate_question') ? bedQuestion(fileBedType(core, item), enteredPlate(core, printerId)) : null;
-  const memo = core.functionAn('printer_memo') ? memoOf(core.getRow('printers', printerId) || {}) : null;
-  return { bed, memo, overdue: overdueTasks(core.functionAn, core.maintenance).get(printerId) || [] };
+  const bed = core.featOn('plate_question') ? bedQuestion(fileBedType(core, item), enteredPlate(core, printerId)) : null;
+  const memo = core.featOn('printer_memo') ? memoOf(core.getRow('printers', printerId) || {}) : null;
+  const fumes = core.featOn('fume_hint') ? fumeHint(JSON.parse(item.filaments || '[]')) : null;
+  return { bed, memo, overdue: overdueTasks(core.featOn, core.maintenance).get(printerId) || [], fumes };
 }

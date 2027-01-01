@@ -34,7 +34,6 @@ import { guardSetupWindow } from './setup-window.js';
 import { NO_SETUP_CODE } from '../auth/setup-code.js';
 import { mirroredId } from '../util/device-id.js';
 import { fieldAliasBegin } from '../http/field-aliases.js';
-import { wordNew } from './old-words.js';
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 * 1024; // 50 GB
 // an import needs about twice the file size in space (package + unpacked files) plus some reserve
@@ -47,12 +46,12 @@ const TMP_TOKEN_CHARS = 8;      // this many characters of the token in the name
 /** @type {Record<string, RegExp>} */
 const NAS_KINDS = { night: NIGHT_RE, complete: COMPLETE_RE, media: MEDIA_RE };
 /**
- * The kind of a backup on the NAS from a request (old or new word; unknown = night).
+ * The kind of a backup on the NAS from a request (unknown = night).
  * @param {unknown} value kind from the request
  * @returns {string} night, media or complete
  */
 function nasKind(value) {
-  const kind = wordNew('kinds', value);
+  const kind = String(value);
   return Object.hasOwn(NAS_KINDS, kind) ? kind : 'night';
 }
 /**

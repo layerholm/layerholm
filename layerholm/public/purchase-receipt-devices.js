@@ -155,7 +155,7 @@ function receiptDeviceBodyHtml(doc, docs) {
     <div class="section-title"><span>Geräte auf diesem Beleg</span></div>
     <div id="receipt-device-rows">${doc.devices.map(receiptDeviceRowHtml).join('')}</div>
     <div class="receipt-device-add">${receiptDeviceAddSelectHtml(doc.devices)}</div>
-    <div id="receipt-device-sum" class="small" role="status" aria-live="polite"></div>`;
+    <div id="receipt-device-sum" class="small" role="status" aria-live="polite"></div><div id="receipt-split-box"></div>`;
 }
 
 /**
@@ -227,6 +227,7 @@ function receiptDeviceWire(focus) {
   $('#receipt-device-read-stored')?.addEventListener('click', receiptDeviceReadStored);
   if (focus && !receiptDeviceRows().some((r) => r.dataset.kind === focus.kind && Number(r.dataset.id) === focus.id)) receiptDeviceAddRow(focus.kind, focus.id);
   receiptDeviceSum();
+  receiptDeviceRefreshSplit();
 }
 /** Amount changed: marker and note removed, total recalculated. @param {Event} ev @returns {void} */
 function receiptDeviceOnRowInput(ev) {
@@ -257,11 +258,18 @@ function receiptDeviceOnRowClick(ev) {
   receiptDeviceRefreshAdd();
   receiptDeviceSum();
 }
+/** The section "split the price of a combo" for the devices on the receipt now; one that is open stays as it is. @returns {void} */
+function receiptDeviceRefreshSplit() {
+  if ($('#receipt-split[open]')) return;
+  $('#receipt-split-box').innerHTML = receiptSplitHtml();
+  receiptSplitWire();
+}
 /** Rebuild the selection "+ add device" (after add/detach). @returns {void} */
 function receiptDeviceRefreshAdd() {
   const box = $('.receipt-device-add');
   box.innerHTML = receiptDeviceAddSelectHtml(receiptDeviceRows().map((r) => ({ kind: /** @type {'printer'|'ams'} */ (r.dataset.kind), id: Number(r.dataset.id), name: '',
     amount: null })));
+  receiptDeviceRefreshSplit();
   $('#receipt-device-add')?.addEventListener('change', (ev) => receiptDeviceOnAdd(/** @type {HTMLSelectElement} */ (ev.target)));
 }
 /** Add a device from the selection. @param {HTMLSelectElement} sel @returns {void} */

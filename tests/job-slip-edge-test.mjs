@@ -29,6 +29,9 @@ const boxOf = (name) => `[...document.querySelectorAll('.slip-step')].find((li) 
 /** Tick or untick by name. @param {string} name */
 const tick = (name) => run(`${boxOf(name)}.click()`);
 
+/** Does the name field of the add window offer finishing work? */
+const suggests = '[...document.querySelector("#modal [name=name]").list.options].some((o) => o.value === "Schleifen")';
+
 /** The window of the default list on every screen. */
 const seeDefaults = () => eachScreen(edge, async ({ tag, width }) => {
   await edgeClean(edge, ok, `${tag}: Vorgabe`, width);
@@ -79,7 +82,7 @@ async function workOnSlip(id) {
   await tick('Verpackt');
   await server(async () => (await slip(id)).done === 1);
   await click('#slip-add');
-  ok(await until(open), '„＋ Schritt“ öffnet das Fenster');
+  ok(await until(open) && await run(suggests), '„＋ Schritt“ öffnet das Fenster mit Vorschlägen');
   await run("document.querySelector('#modal [name=name]').value = 'Karte beilegen'");
   await save();
   ok(await until('document.body.innerText.includes("Karte beilegen")'), 'eigener Schritt steht auf dem Zettel');

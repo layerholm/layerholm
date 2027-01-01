@@ -5,7 +5,7 @@ import { airtightClose } from './airtight.js';
 import { summarize as summarizePrinter } from '../printers/printer-state.js';
 import { MS_PER_MINUTE } from '../util/time-units.js';
 import { mustExist } from '../http/http-error.js';
-import { acceptValue } from '../core/legacy-values.js';
+import { strictChoice } from '../core/input-values.js';
 import { createAmsHoldStore } from './ams-manual-hold.js';
 import { fedSpool, countsFromStart } from '../printing/slot-question.js';
 import { createDryRuns } from './ams-drying-runs.js';
@@ -55,7 +55,7 @@ function heatTake(rt, id) {
  */
 export function createAmsOccupancy(core) {
   const { ctx, db, getRow, HttpError, transaction, today } = core;
-  const { functionAn } = core.late; // created later
+  const { featOn } = core.late; // created later
   const { amsHandHalt: amsHandHold, amsInserted, atInsert, atTake } = createAmsHoldStore(core.db);
 
   // ---------- AMS ----------
@@ -76,12 +76,12 @@ export function createAmsOccupancy(core) {
   /**
    * Take the spool out of the AMS slot: report empty or put it in a storage location.
    * @param {DbRow} spool
-   * @param {string} action 'empty' = spool is empty (the old word is accepted too)
+   * @param {string} action 'empty' = spool is empty, 'stock' or nothing = back to a storage location
    * @param {string|undefined} location new storage location (undefined = previous one)
    * @returns {void}
    */
   function removeFromSlot(spool, action, location) {
-    if (acceptValue('ams.action', action) === 'empty') {
+    if (strictChoice(action, ['stock', 'empty'], 'Rolle aus dem Fach') === 'empty') {
       db.prepare('UPDATE spools SET ams_unit_id = NULL, ams_slot = NULL, location = ? WHERE id = ?').run(spool.prev_location || null, spool.id);
       ctx.updateRecord('spools', spool.id, { status: 'empty' });
     } else {
@@ -98,7 +98,7 @@ export function createAmsOccupancy(core) {
    * @throws {HttpError} 409 with lent = true: the app asks first
    */
   function loanEnding(spool, back) {
-    if (!spool.lent_to || !functionAn('lent')) return null;
+    if (!spool.lent_to || !featOn('lent')) return null;
     if (!back) throw Object.assign(new HttpError(409, `Laut App an ${spool.lent_to} verliehen. Ist sie zurück?`), { lent: true });
     return spool.lent_to;
   }

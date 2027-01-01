@@ -3,18 +3,18 @@
 
 /** @typedef {import('../core/core.js').Core} Core */
 
-/** Is the hint for due maintenance on? @param {(key: string) => boolean} functionAn @returns {boolean} */
-const hintOn = (functionAn) => functionAn('maintenance') && functionAn('maintenance_hint');
+/** Is the hint for due maintenance on? @param {(key: string) => boolean} featOn @returns {boolean} */
+const hintOn = (featOn) => featOn('maintenance') && featOn('maintenance_hint');
 
 /**
  * Titles of the due tasks of every printer in operation.
- * @param {(key: string) => boolean} functionAn
+ * @param {(key: string) => boolean} featOn
  * @param {{ list: () => object[] }|undefined} maintenance
  * @returns {Map<number, string[]>} printer -> titles (most overdue first); printers without due tasks are missing
  */
-export function overdueTasks(functionAn, maintenance) {
+export function overdueTasks(featOn, maintenance) {
   const found = new Map();
-  if (!maintenance || !hintOn(functionAn)) return found;
+  if (!maintenance || !hintOn(featOn)) return found;
   for (const entry of /** @type {any[]} */ (maintenance.list())) {
     const due = entry.tasks.filter((/** @type {{ due: boolean }} */ t) => t.due).map((/** @type {{ title: string }} */ t) => t.title);
     if (due.length) found.set(entry.printer.id, due);

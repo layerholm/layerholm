@@ -227,6 +227,13 @@ async function firstPrint(t, send) {
   await t.image('correct');
 }
 
+/** The tour, first step. @param {ReturnType<typeof steps>} t */
+async function tour(t) {
+  await t.open('/#stock');
+  await t.run('tourStart();');
+  await t.image('tour');
+}
+
 /**
  * Click through the first half hour on an empty installation and write the images of the quick start booklet.
  * @param {{ newPage: Function, evaluate: Function, sleep: Function, problem: (text: string) => void, out: string, check: boolean }} tools
@@ -245,6 +252,7 @@ export async function quickstartImages(tools) {
     await firstSpool(t);
     await slot(t);
     await firstPrint(t, app.report);
+    await tour(t);
   } finally {
     await tab.close();
     await app.stop();

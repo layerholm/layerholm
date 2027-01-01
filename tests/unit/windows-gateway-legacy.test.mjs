@@ -33,30 +33,24 @@ test('E1a Rückweg: GatewayServiceReinstall wählt Dienst, Hülle und Konto nach
   assert.match(fn, /icacls\.exe'\), '"' \+ P \+ '" \/grant "NT SERVICE\\' \+ Id/, 'das Konto des alten Dienstes bekommt seine Rechte zurück');
 });
 
-// source guard: table of old and new service names in the rollback script and the file the setup still installs; services need a real installation
-test('E1a Rückweg-Skript: rollback-windows.ps1 führt beide Dienstnamen, zurueck-windows.ps1 leitet weiter', () => {
-  const ps = read('tools/windows/rollback-windows.ps1');
-  assert.match(ps, /Id = 'LayerholmGateway'/);
-  assert.match(ps, /Id = 'LayerholmPforte'/);
-  assert.match(ps, /Folder = 'gateway'[\s\S]*Folder = 'pforte'/);
-  // that the old script forwards switches and exit code is run in tests/unit/windows-rollback.test.mjs
-  assert.match(ISS, /^Source: "legacy\\zurueck-windows\.ps1"; DestDir: "\{app\}"; Flags: ignoreversion$/m, 'das Setup legt den alten Namen weiter an');
+// source guard: the file the setup still installs; that it forwards switches and exit code is run in tests/unit/windows-rollback.test.mjs
+test('E1a: das Setup legt den alten Namen des Rückweg-Skripts weiter an', () => {
+  assert.match(ISS, /^Source: "legacy\\zurueck-windows\.ps1"; DestDir: "\{app\}"; Flags: ignoreversion$/m);
 });
 
 // not tested on real Windows: the old folder is renamed after the program files are saved, else it stays in use
 // source guard: folder rename and way back in the Pascal code of the setup; runs only inside a built setup, tried on the Windows test VM
-test('E2-Rest: Datenordner Layerholm-Gateway, Umbenennen nach dem Sichern, Rückroll gibt ihn zurück', () => {
+test('E2-Rest: Datenordner Layerholm-Gateway, Umbenennen nach dem Sichern, der Rückroll lässt ihn so', () => {
   const dir = CODE.slice(CODE.indexOf('function GetGatewayDir'), CODE.indexOf('function GatewayReady'));
   const OLD_DIR = String.raw`ExpandConstant\('\{commonappdata\}\\Layerholm-Pforte'\)`;
   assert.match(dir, new RegExp(String.raw`if \(not DirExists\(Result\)\) and DirExists\(${OLD_DIR}\) then Result := ${OLD_DIR}`), 'Rückfall auf den alten Ordner');
   assert.match(dir, /procedure GatewayDirMove[\s\S]*RenameFile\(OldDir, NewDir\)/);
   assert.match(dir, /if DirExists\(NewDir\) then begin Log\([^\n]*exit; end;/, 'beide da: nichts mischen');
-  assert.match(dir, /procedure GatewayDirBack\(Folder: String\);[\s\S]*pforte\\server\.js[\s\S]*RenameFile\(NewDir, OldDir\)/);
   const prep = CODE.slice(CODE.indexOf('function PrepareToInstall'), CODE.indexOf('procedure WriteServiceXml'));
   assert.ok(prep.indexOf('BackupOldProgramFiles') < prep.indexOf('GatewayDirMove()'), 'erst sichern, dann umbenennen');
   assert.match(prep, /else GatewayDirMove\(\);/, 'nur wenn das Sichern gelang');
-  const back = CODE.slice(CODE.indexOf('function VersionRollBack'), CODE.indexOf('procedure CurStepChanged'));
-  assert.ok(back.indexOf('GatewayDirBack(Folder)') < back.indexOf('GatewayServiceReinstall(Folder)'), 'Ordner zurück, bevor die alte Pforte startet');
+  // a way back ends at v2026.12.26 at the oldest, which keeps the new folder name (counter-proof: with the old procedure this is red)
+  assert.doesNotMatch(CODE, /GatewayDirBack|RenameFile\(NewDir, OldDir\)/);
   assert.doesNotMatch(CODE.replace(dir, ''), /Layerholm-Pforte/, 'sonst nennt keine Zeile den alten Namen');
 });
 

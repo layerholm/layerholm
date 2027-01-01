@@ -2,24 +2,19 @@
 // An AI assistant (e.g. Claude Code, Claude Desktop through "mcp-remote") queries the stock:
 //   POST /mcp   JSON-RPC 2.0 (MCP "Streamable HTTP", answer as JSON), header Authorization: Bearer lh_… (API key from
 //   "API keys and webhooks"). Home network only. Nothing without a key.
+// A connected assistant (feature `mcp_oauth`, lib/auth/assistant-oauth.js) signs in with its own token, over HTTPS, also from outside.
 // The tools only read, except "shopping_list_add", and that only with a write key.
 // The data stays in the home network; what the assistant does with it (e.g. sending it to a cloud AI) is up to the assistant.
-// Old German names (tools, inputs, answer fields) are read from layerholm/legacy/aliases-p5.tsv (kinds mcp, mcp-arg, mcp-field).
 import { strictNumber } from '../core/input-values.js';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { DEFAULT_SPOOL_G } from '../util/util.js';
 import { clampInt } from '../http/routes-helper.js';
-import { addOldNames, takeOldArgs } from '../util/old-names.js';
-import { legacyUseNote } from '../core/legacy-use.js';
-import { legacyAliases } from '../../shared/legacy-files.js';
 import { MCP_NEEDS, needsMet, offNotice } from '../core/feature-needs.js';
 import { cutText } from '../../shared/cut-text.js';
 
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 // Error codes of JSON-RPC 2.0
 const RPC_PARSE_ERROR = -32700, RPC_INVALID_REQUEST = -32600, RPC_METHOD_NOT_FOUND = -32601, RPC_INVALID_PARAMS = -32602;
-const NO_WRITE_RIGHT = 'Dafür braucht es einen API-Schlüssel mit Schreibrecht.';
+const NO_WRITE_RIGHT = 'Dafür braucht es einen API-Schlüssel oder eine Verbindung mit Schreibrecht.';
 const MAX_BODY_CHARS = 1e6;         // larger requests are rejected
 const SPOOLS_DEFAULT = 50, SPOOLS_MAX = 500;  // hits of "stock_search"
 const PRINTS_DEFAULT = 20, PRINTS_MAX = 200;  // entries of "recent_prints"
@@ -27,34 +22,6 @@ const MAX_NAME_CHARS = 60;          // manufacturer/material/color on the shoppi
 const SHOPPING_QTY_MAX = 50;        // at most this many spools per entry
 const SECONDS_PER_MINUTE = 60;
 const ACTIVE_PRINT_STATES = ['RUNNING', 'PREPARE', 'PAUSE'];
-const LEGACY_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'legacy');
-/** @type {ReturnType<typeof legacyAliases>|null} */
-let aliasTable = null;
-/**
- * Old names of one alias kind from the legacy table, read once.
- * @param {'mcp'|'mcp-arg'|'mcp-field'} kind alias kind
- * @returns {Record<string, string>} new name → old name
- */
-function oldNamesOf(kind) {
-  aliasTable ??= legacyAliases(LEGACY_DIR);
-  return Object.fromEntries(aliasTable.filter((x) => x.kind === kind).map((x) => [x.name, x.old]));
-}
-/** Old names of the answer fields (new → old). The answer carries both; the old ones go away in the version after next. */
-const OLD_RESULT_NAMES = oldNamesOf('mcp-field');
-/** Old names of the inputs (new → old). They stay valid and are counted under "More › Status › Old names". */
-const OLD_ARG_NAMES = oldNamesOf('mcp-arg');
-/** Old names of the tools (new → old): `tools/call` accepts them, `tools/list` does not show them. */
-const OLD_TOOL_NAMES = oldNamesOf('mcp');
-/** Old tool name → current tool name. */
-const OLD_TOOL_NAMES_INVERSE = Object.fromEntries(Object.entries(OLD_TOOL_NAMES).map(([now, old]) => [old, now]));
-
-/**
- * Inputs of a tool: bring old names to the new ones and count them (More › Status › Old names).
- * @param {string} tool tool name
- * @param {any} raw inputs of the call
- * @returns {Record<string, any>} inputs with new names
- */
-const argsOf = (tool, raw) => takeOldArgs(raw || {}, OLD_ARG_NAMES, (old, now) => legacyUseNote('api_path', `MCP-Eingabe ${tool}: ${old}`, now));
 /**
  * Current temperature from a live value { cur, … }.
  * @param {any} x live value
@@ -68,6 +35,7 @@ const currentTemp = (x) => (x && x.cur != null ? x.cur : null);
  */
 const spoolLine = (s) => ({
   id: s.id, manufacturer: s.manufacturer, material: s.material, color: s.color || null, color_hex: s.color_hex || null, status: s.status,
+  ...(s.more_colors && { more_colors: s.more_colors }),
   rest_g: s.status === 'empty' ? 0 : s.remaining_g ?? (s.status === 'new' ? s.weight_g || DEFAULT_SPOOL_G : null),
   location: s.location || null, purchased: s.purchase_date || null, price: s.price || null,
 });
@@ -119,13 +87,33 @@ function refuseWish(wish, featOn) {
 const mcpQueuePrinter = (p) => ({ name: p.name, fits: p.fits, unknown: p.unknown, fault: p.fault, paused: p.paused,
   missing: p.missing.map((m) => `${m.type} ${m.color || ''}`.trim()) });
 /**
+ * Who is calling: an API key from the home network, or a connected assistant (over HTTPS, also from outside).
+ * @param {any} req
+ * @param {(req: any) => any} apiUser account of an API key
+ * @param {(req: any) => ({ me?: object, challenge: string }|null)} assistant null: no assistant sign-in for this request
+ * @returns {{ me?: any, refused?: { status: number, body: object, headers?: Record<string, string> } }} the account, or the answer that refuses
+ */
+function signIn(req, apiUser, assistant) {
+  const connected = assistant(req);
+  if (req.isExternal && !connected) return { refused: { status: 403, body: { error: 'Nur aus dem Heimnetz' } } };
+  const me = connected ? connected.me : apiUser(req);
+  // the challenge points an assistant to the sign-in; without it only the key is named
+  if (connected && !me) return { refused: { status: 401, body: { error: 'Anmeldung nötig' }, headers: { 'WWW-Authenticate': connected.challenge } } };
+  if (req.method !== 'POST') return { refused: { status: 405, body: { error: 'Nur POST (MCP Streamable HTTP ohne Ereignisstrom)' }, headers: { Allow: 'POST' } } };
+  if (me) return { me };
+  return { refused: { status: 401, body: { error: 'API-Schlüssel fehlt oder ist ungültig (Authorization: Bearer lh_…)' },
+    headers: { 'WWW-Authenticate': 'Bearer realm="layerholm"' } } };
+}
+
+/**
  * MCP endpoint: tools over the internal API (call) with the rights of the API key.
  * @param {{ featOn: (name: string) => boolean, apiUser: (req: object) => object|null,
  *   call: (me: object, method: string, path: string, body?: object) => Promise<{ status: number, body: any }>,
- *   allowed: (me: object, method: string, parts: string[]) => boolean, version?: string }} deps
+ *   allowed: (me: object, method: string, parts: string[]) => boolean, version?: string,
+ *   assistant?: (req: object) => ({ me?: object, challenge: string }|null) }} deps
  * @returns {{ handle: (req: object, res: object) => Promise<void>, tools: string[] }}
  */
-export function createMcp({ featOn, apiUser, call, allowed, version }) {
+export function createMcp({ featOn, apiUser, call, allowed, version, assistant = () => null }) {
   /**
    * GET on the internal API; an error status becomes an exception.
    * @param {any} me user of the API key
@@ -227,7 +215,7 @@ export function createMcp({ featOn, apiUser, call, allowed, version }) {
         const list = Array.isArray(result) ? result : result.items || result.prints || [];
         return { prints: list.slice(0, max).map((p) => ({
           id: p.id, name: p.name, date: p.date, result: p.unrated ? 'noch nicht bewertet' : p.success ? (p.flawed ? 'mit Mängeln' : 'gut') : 'Fehldruck',
-          grams: p.grams, cost_eur: p.cost_total ?? null,
+          grams: p.grams, cost_eur: p.cost_total ?? null, ...(p.mark ? { marked: p.mark === 'test' ? 'Testdruck' : 'absichtlich abgebrochen' } : {}),
         })) };
       } },
     { name: 'shopping_list', description: 'Einträge auf dem Einkaufs- und Wunschzettel.',
@@ -291,7 +279,7 @@ export function createMcp({ featOn, apiUser, call, allowed, version }) {
     }
     if (method === 'ping') return ok({});
     if (method === 'tools/list') {
-      const visible = TOOLS.filter((t) => (!t.write || me.role !== 'view') && needsMet(MCP_NEEDS[t.name], featOn));
+      const visible = TOOLS.filter((t) => (!t.write || me.role !== 'view' || me.areas) && needsMet(MCP_NEEDS[t.name], featOn));
       return ok({ tools: visible.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
     }
     if (method === 'tools/call') return callTool(me, params, ok, err);
@@ -308,20 +296,18 @@ export function createMcp({ featOn, apiUser, call, allowed, version }) {
    * @returns {Promise<object>} JSON-RPC answer
    */
   async function callTool(me, params, ok, err) {
-    const toolName = Object.hasOwn(OLD_TOOL_NAMES_INVERSE, params.name) ? OLD_TOOL_NAMES_INVERSE[params.name] : params.name;
-    const tool = TOOLS.find((x) => x.name === toolName);
+    const tool = TOOLS.find((x) => x.name === params.name);
     if (!tool) return err(RPC_INVALID_PARAMS, `Unbekanntes Werkzeug: ${params.name}`);
-    if (toolName !== params.name) legacyUseNote('api_path', `MCP-Werkzeug ${params.name}`, toolName);
     const refused = offNotice(MCP_NEEDS[tool.name], featOn) || (tool.write && !allowed(me, 'POST', ['shopping']) ? NO_WRITE_RIGHT : null);
     if (refused) return ok({ content: [{ type: 'text', text: refused }], isError: true });
     try {
-      const result = addOldNames(await tool.run(me, argsOf(tool.name, params.arguments)), OLD_RESULT_NAMES);
+      const result = await tool.run(me, params.arguments || {});
       return ok({ content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result });
     } catch (e) { return ok({ content: [{ type: 'text', text: `Fehler: ${e.message}` }], isError: true }); }
   }
 
   /**
-   * POST /mcp: check (feature on, home network, key), read the body, answer single or batched messages.
+   * POST /mcp: check (feature on, home network or a connected assistant, key or token), read the body, answer single or batched messages.
    * @param {any} req request
    * @param {any} res response
    * @returns {Promise<void>}
@@ -330,10 +316,8 @@ export function createMcp({ featOn, apiUser, call, allowed, version }) {
     /** Send a JSON answer. @type {(code: number, obj?: any, extra?: object) => void} */
     const reply = (code, obj, extra = {}) => jsonReply(res, code, obj, extra);
     if (!featOn('mcp')) return reply(404, { error: 'KI-Schnittstelle (MCP) ist unter Einstellungen › Funktionen ausgeschaltet' });
-    if (req.isExternal) return reply(403, { error: 'Nur aus dem Heimnetz' });
-    if (req.method !== 'POST') return reply(405, { error: 'Nur POST (MCP Streamable HTTP ohne Ereignisstrom)' }, { Allow: 'POST' });
-    const me = apiUser(req);
-    if (!me) return reply(401, { error: 'API-Schlüssel fehlt oder ist ungültig (Authorization: Bearer lh_…)' }, { 'WWW-Authenticate': 'Bearer realm="layerholm"' });
+    const { me, refused } = signIn(req, apiUser, assistant);
+    if (refused) return reply(refused.status, refused.body, refused.headers);
     let body = '';
     for await (const chunk of req) { body += chunk; if (body.length > MAX_BODY_CHARS) return reply(413, { error: 'Zu groß' }); }
     let msg; try { msg = JSON.parse(body); } catch { return reply(400, { jsonrpc: '2.0', id: null, error: { code: RPC_PARSE_ERROR, message: 'Kein gültiges JSON' } }); }

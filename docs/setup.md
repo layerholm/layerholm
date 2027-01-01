@@ -11,7 +11,7 @@ Was hier steht: Systemanforderungen, Installation auf allen Systemen, Drucker ve
 <!--{div .cover}-->
 
 <!--{div .kicker tight}-->
-Installation und Einrichtung · Stand Dezember 2026
+Installation und Einrichtung · Stand Januar 2027
 <!--{/div}-->
 
 # Layerholm
@@ -69,7 +69,7 @@ Erst klären, was du brauchst. Dann installieren und einrichten: Systemanforderu
 <!--/TOC-->
 
 <!--{div .tip tight}-->
-**Lizenz und Haftung:** Layerholm steht unter der MIT-Lizenz. Kurz gesagt: Du darfst es nutzen, ändern und weitergeben, privat, im Verein und für deine eigene Werkstatt, auch gewerblich. Der Lizenzhinweis muss dabei erhalten bleiben. Verbindlich ist allein der Lizenztext (Datei `LICENSE` im Paket, auch unten in den Einstellungen). Die Software wird ohne Gewähr bereitgestellt; die Nutzung erfolgt auf eigene Gefahr. 3D-Drucker nie unbeaufsichtigt laufen lassen.
+**Lizenz und Haftung:** Layerholm ist Open Source unter der AGPL-3.0. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten. Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Verbindlich ist allein der Lizenztext (Dateien `LICENSE` und `NOTICE` im Paket, auch unten in den Einstellungen). Die Software wird ohne Gewähr bereitgestellt; die Nutzung erfolgt auf eigene Gefahr. 3D-Drucker nie unbeaufsichtigt laufen lassen.
 <!--{/div}-->
 
 <!--{style="margin-top:9mm"}-->
@@ -103,7 +103,7 @@ Layerholm ist sparsam: ein kleiner Linux-Container reicht. Es braucht kein Cloud
     <tr><td>Festplattenspeicher</td><td>4 GB, besser 8 GB, <b>mit Modell-Bibliothek 20–50 GB</b></td><td>Druckdateien, Archiv und Fotos wachsen mit jedem Druck (meist 1–20 MB je Datei). Nutzt du die <b>Modell-Bibliothek</b> (eigene STL/3MF), plane den Platz für deine Sammlung ein, STL-Dateien haben oft 10–100 MB, 3MF-Projekte mehr. Ein Speicherwächter schützt vor voller Platte; vergrößern geht jederzeit (Kapitel 19).</td></tr>
     <tr><td>Software</td><td>Linux: Node.js 24, Python 3, Samba; der Webserver Caddy nur auf Wunsch. Windows-Setup: bringt alles mit, nur Python fürs Auslesen von Bestell-Mails installierst du selbst. <code>start-windows.cmd</code>: Node.js ab 24</td><td>Installiert das Skript selbst (Caddy nur mit <code>WITH_PROXY=1</code>, Kapitel 4). Optional <code>ffmpeg</code> für den Zeitraffer und für Kamerabilder aller Bambu-Modelle außer A1, A1 mini, P1P und P1S: unter Linux <code>apt install -y ffmpeg</code>; im Docker-Abbild und im Home-Assistant-Add-on schon enthalten.</td></tr>
     <tr><td><b>Netz</b></td><td>Server und Drucker im selben Heimnetz, feste IP-Adressen empfohlen</td><td>Ins Internet gehen Installation und Updates, die Update-Prüfung (ab Werk an), die Filament-Datenbank, bei Bambu die Fehlertexte, die TigerTag-Liste, Virensignaturen, die Preisprüfung, Benachrichtigungen, Shelly Cloud und Cloud-KI. Wann was passiert, steht im Handbuch unter „Sendet Layerholm Daten an die Entwickler?“.</td></tr>
-    <tr><td><b>Drucker</b></td><td>Bambu Lab: A1 mini, A1, A2L, P1P, P1S, P2S, P3C, X1C, X1E, X2D, H2S, H2D, H2C, H3C<br>Andere Hersteller über <b>Klipper (Moonraker)</b>, <b>OctoPrint</b> oder <b>PrusaLink</b> (Prusa MK4/MK4S, XL, MINI, CORE One) sowie Creality K1/K2 ohne Root (Testphase)</td><td>Bambu: LAN-Zugangscode, je nach Firmware Entwicklermodus. Andere: API-Key bzw. PrusaLink-Passwort (Kapitel 7). Moonraker ist der Dienst, über den die App Klipper-Drucker abfragt. Der Entwicklermodus ist ein Schalter am Bambu-Drucker (Kapitel 7). Drucker ohne Schnittstelle: Drucke von Hand erfassen.</td></tr>
+    <tr><td><b>Drucker</b></td><td>Bambu Lab: A1 mini, A1, A2L, P1P, P1S, P2S, P3C, X1C, X1E, X2D, H2S, H2D, H2C, H3C<br>Andere Hersteller über <b>Klipper (Moonraker)</b>, <b>OctoPrint</b> oder <b>PrusaLink</b> (Prusa MK4/MK4S, XL, MINI, CORE One) sowie Creality K1/K2 ohne Root (Testphase). Nur lesen: Raise3D Pro2 und, als Beta, Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X (alle drei ungeprüft)</td><td>Bambu: LAN-Zugangscode, je nach Firmware Entwicklermodus. Andere: API-Key bzw. PrusaLink-Passwort (Kapitel 7). Moonraker ist der Dienst, über den die App Klipper-Drucker abfragt. Der Entwicklermodus ist ein Schalter am Bambu-Drucker (Kapitel 7). Drucker ohne Schnittstelle: Drucke von Hand erfassen.</td></tr>
     <tr><td><b>Geräte</b></td><td>Aktueller Browser: Chrome, Edge, Firefox, Safari; Android oder iPhone</td><td>NFC direkt in der App: Android mit Chrome und HTTPS.</td></tr>
   </table>
 
@@ -160,8 +160,23 @@ Die kurze Fassung mit Bildern steht im Heft **„Schnellstart“** (vier Seiten)
 1. **Layerholm-Setup.exe** herunterladen (siehe Kasten oben) und doppelklicken.
 1. Zeigt Windows ein blaues Fenster „Der Computer wurde durch Windows geschützt“: auf **Weitere Informationen** und dann **Trotzdem ausführen** klicken. (Die Warnung kommt bei Programmen ohne gekauftes Signatur-Zertifikat. Lade das Setup nur von der GitHub-Seite des Projekts herunter, dann kannst du es so starten.)
 1. „Ja“ bei der Frage nach Administratorrechten. Klicke auf der ersten Seite **Ich akzeptiere die Vereinbarung** an, vorher bleibt „Weiter“ grau. Danach **Weiter** bis **Installieren**. Lass Datenordner und Port unverändert. Die Seite *Bereit zur Installation* zeigt vor dem Start alle Angaben: Zielordner, Datenordner, Port, Zugriff auf den Datenordner und ob das Heimnetz Zugriff bekommt. Bei einem Update steht „(übernommen)“ hinter den Werten, die du von der bisherigen Installation behältst.
-1. Auf der letzten Seite steht der **Einrichtungscode** (zwölf Zeichen, `XXXX-XXXX-XXXX`). Schreib ihn ab, der Browser fragt ihn gleich.
-1. Am Ende öffnet sich Layerholm im Browser. Damit ist die Installation fertig. Weiter geht es mit „Danach“ unten.
+1. Lass auf der letzten Seite **Layerholm jetzt im Browser öffnen** angehakt und klick auf **Fertigstellen**. Layerholm trägt den **Einrichtungscode** selbst ein. Fragt der Browser später danach, zeigt ihn im Startmenü **Layerholm Einrichtungscode**. Damit ist die Installation fertig. Weiter geht es mit „Danach“ unten.
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/win-setup-licence.png" alt="Bildschirmfoto (PC): Setup, erste Seite mit der Lizenzvereinbarung" style="max-height:62mm"><figcaption><span class="chip">PC</span>„Ich akzeptiere …“ anklicken, dann „Weiter“</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/win-setup-reach.png" alt="Bildschirmfoto (PC): Setup, Seite Erreichbar" style="max-height:62mm"><figcaption><span class="chip">PC</span>Wer darf Layerholm aufrufen? Die Vorgabe passt meist</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/win-setup-ready.png" alt="Bildschirmfoto (PC): Setup, Seite Bereit zur Installation" style="max-height:62mm"><figcaption><span class="chip">PC</span>Alle Angaben auf einen Blick, dann „Installieren“</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/win-setup-done.png" alt="Bildschirmfoto (PC): Setup, letzte Seite mit dem Einrichtungscode" style="max-height:62mm"><figcaption><span class="chip">PC</span>Letzte Seite mit Einrichtungscode (Beispiel)</figcaption></figure>
+
+<!--{/div}-->
 
 <!--{.small}-->
 Die App läuft danach als Windows-Dienst: Sie startet mit dem PC von selbst, auch ohne Anmeldung, und bleibt unsichtbar im Hintergrund. Im Startmenü öffnet **Layerholm** die App. Nach dem Hochfahren ist sie nach etwa 10 Sekunden erreichbar (im Test auf einem virtuellen PC, auf echter Hardware nicht geprüft).
@@ -175,7 +190,7 @@ Die App läuft danach als Windows-Dienst: Sie startet mit dem PC von selbst, auc
 1. Die Dateien **proxmox-install.sh** und **layerholm.tar.gz** herunterladen (siehe Kasten oben) und auf den Proxmox-Host kopieren (z. B. mit WinSCP in den Ordner `/root`).
 1. In der Proxmox-Oberfläche links den **Knoten** anklicken (den Rechnernamen, nicht einen Container) und oben rechts **„&gt;_ Shell“** öffnen.
 1. Eintippen und Enter drücken:<pre>bash proxmox-install.sh</pre>
-1. Das Skript stellt ein paar Fragen, z. B. nach Nummer, Name und Arbeitsspeicher. Drücke jedes Mal **Enter**, die Vorschläge passen. Nach ein paar Minuten steht dort die Adresse, z. B. `http://layerholm.local:3000`. Den **Einrichtungscode** für das erste Konto findest du weiter oben in der Ausgabe. Schreib ihn ab.
+1. Das Skript stellt ein paar Fragen, z. B. nach Nummer, Name und Arbeitsspeicher. Drücke jedes Mal **Enter**, die Vorschläge passen. Nach ein paar Minuten steht dort die Adresse, z. B. `http://layerholm.local:3000`. Ganz am Ende stehen der **Einrichtungscode** und ein fertiger Link. Öffnest du den Link im Browser, trägt Layerholm den Code selbst ein.
 
 <!--{.small}-->
 Das Skript legt einen neuen Container an und installiert Layerholm darin. An anderen Containern, VMs oder Einstellungen ändert es nichts. Den Container selbst anlegen: Kapitel 4.
@@ -191,7 +206,7 @@ Das Skript legt einen neuen Container an und installiert Layerholm darin. An and
     <li>Karte in den Pi stecken, einschalten, ein paar Minuten warten. Das Paket <code>layerholm.tar.gz</code> vom PC auf den Pi kopieren (z. B. mit WinSCP oder <code>scp layerholm.tar.gz BENUTZER@layerholm.local:</code>).</li>
     <li>Am Pi anmelden (WinSCP-Terminal, PuTTY oder <code>ssh BENUTZER@layerholm.local</code>) und eintippen:<pre>tar -xzf layerholm.tar.gz
 sudo bash layerholm/install.sh</pre></li>
-    <li>Nach 10–15 Minuten im Browser <code>http://layerholm.local:3000</code> öffnen. Den <b>Einrichtungscode</b> für das erste Konto nennt <code>install.sh</code> am Ende; später liest du ihn mit <code>sudo cat /var/lib/layerholm/setup-code.txt</code>.</li>
+    <li>Nach 10–15 Minuten im Browser <code>http://layerholm.local:3000</code> öffnen. Am Ende nennt <code>install.sh</code> den <b>Einrichtungscode</b> und einen fertigen Link, der ihn gleich einträgt; später liest du ihn mit <code>sudo cat /var/lib/layerholm/setup-code.txt</code>.</li>
   </ol>
 
 <!--{.small}-->
@@ -200,9 +215,20 @@ Lieber mit Docker? Das geht auf dem Pi genauso wie auf einem NAS (Kapitel 5), da
 ### Danach (bei allen Wegen)
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. Beim ersten Öffnen gibst du den **Einrichtungscode** ein und legst dann dein **Benutzerkonto** an (Name und Passwort). Der Code schützt die Einrichtung davor, dass ein anderes Gerät im Heimnetz das erste Konto anlegt. Rät ein Gerät falsch, sperrt es nur sich selbst, dein Gerät mit dem richtigen Code kommt weiter hinein. Eine Grenze für alle Adressen zusammen hebt sich nach höchstens zehn Minuten von selbst auf, ein Neustart von Layerholm hebt sie sofort auf.
+1. Beim ersten Öffnen gibst du den **Einrichtungscode** ein (nach dem Windows-Setup und über den fertigen Link steht er schon da) und legst dann dein **Benutzerkonto** an (Name und Passwort). Der Code schützt die Einrichtung davor, dass ein anderes Gerät im Heimnetz das erste Konto anlegt. Rät ein Gerät falsch, sperrt es nur sich selbst, dein Gerät mit dem richtigen Code kommt weiter hinein. Kommen von vielen Geräten zusammen zu viele falsche Codes, sperrt Layerholm die Eingabe falscher Codes für höchstens zehn Minuten; ein Neustart hebt die Sperre sofort auf.
 1. Ein **Assistent** führt dich in fünf kurzen Schritten durch den Rest: Funktionen wählen, **Drucker im Netz suchen** (Bambu Lab wird automatisch gefunden, du tippst nur den Zugangscode vom Drucker-Display ab), App per **QR-Code aufs Handy** holen, Sicherung, erste Rolle, oder mit **Beispieldaten** erst einmal ausprobieren. Mit **Assistent beenden** brichst du jederzeit ab.
+1. Nach dem Assistenten fragt Layerholm „Soll ich dir die App kurz zeigen?“. Mit **Ja** startet die **Tour**, sieben kurze Schritte durch die App. Später startest du sie über das **?** oben mit **Tour starten**.
 1. Ab dann benutzt du Layerholm. Die Daten werden jede Nacht automatisch gesichert.
+
+<!--{div .pair .mobs}-->
+
+<figure class="mob"><img src="../booklets/images/mob-start-code.jpg" alt="Bildschirmfoto (Handy): Einrichtungscode eingeben"><figcaption><span class="chip m">Handy</span>Einrichtungscode (Beispiel)</figcaption></figure>
+
+<figure class="mob"><img src="../booklets/images/mob-start-assistant.jpg" alt="Bildschirmfoto (Handy): Assistent, Drucker verbinden"><figcaption><span class="chip m">Handy</span>Der Assistent</figcaption></figure>
+
+<figure class="mob"><img src="../booklets/images/mob-start-tour.jpg" alt="Bildschirmfoto (Handy): Tour, Schritt 1 von 7"><figcaption><span class="chip m">Handy</span>Die Tour</figcaption></figure>
+
+<!--{/div}-->
 
 <!--{div .tip tight}-->
 **Die App ist nicht erreichbar?** An `:3000` hinter der Adresse gedacht? Statt `layerholm.local` die IP-Adresse nehmen (z. B. `http://192.168.1.50:3000`), die steht am Ende der Installation bzw. im Router (FRITZ!Box: *Heimnetz › Netzwerk*, Gerät „layerholm“). Handy und Layerholm müssen im selben WLAN bzw. Heimnetz sein.
@@ -384,7 +410,7 @@ Die fertige `docker-compose.yml` liegt im Ordner `layerholm` des Pakets und im R
 ### Home Assistant (Add-on)
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. **Weg 1, über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), die Adresse `https://github.com/layerholm/layerholm` eintragen. **Layerholm** erscheint im Store. Installieren, starten. Home Assistant holt dabei das fertige Abbild und baut nichts. Dieser Weg lief in einer Test-VM (Intel/AMD), auf ARM ist er ungeprüft.
+1. **Weg 1, über die Repository-Adresse:** *Einstellungen › Apps › App installieren › ⋮ › Repositories* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store › ⋮ › Repositories*), die Adresse `https://github.com/layerholm/layerholm` eintragen. Kürzer: [In Home Assistant hinzufügen](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flayerholm%2Flayerholm) trägt die Adresse für dich ein (an keinem echten Gerät geprüft). **Layerholm** erscheint im Store. Installieren, starten. Home Assistant holt dabei das fertige Abbild und baut nichts. Dieser Weg lief in einer Test-VM (Intel/AMD), auf ARM ist er ungeprüft.
 1. **Weg 2, aus dem Paket:** `layerholm-ha-addon.tar.gz` herunterladen (Kapitel 2), entpacken, den Ordner `layerholm` in den Home-Assistant-Ordner `addons` (auf Home Assistant OS ist das `/addons/local`) kopieren (z. B. mit dem Samba-Add-on: `\\<HA-IP>\addons`). Dann *Einstellungen › Apps › App installieren › ⋮ › Nach Updates suchen* (ältere Fassungen: *Einstellungen › Add-ons › Add-on-Store*), unter „Lokale Add-ons“ erscheint **Layerholm**. Installieren (baut einige Minuten), starten.
 1. Den **Einrichtungscode** liest du auf der Add-on-Seite im Reiter *Protokoll* (Zeile „Einrichtungscode für das erste Konto“).
 1. *Web-Oberfläche öffnen* bzw. `http://<HA-IP>:3000`.
@@ -407,7 +433,7 @@ Deine Daten liegen im Add-on und sind in jeder Home-Assistant-Sicherung. Nicht d
 - Später stellst du es in der App um: *Einstellungen › Konto & Benutzer › Erreichbar* (nur Administratoren). Danach startest du den Dienst neu (*Dienste › Layerholm › Neu starten*). Der Weg zurück ins Heimnetz geht unter Windows nur über das Setup, denn nur das Setup darf die Firewall öffnen. Starte es noch einmal und wähle „Auf diesem PC und im Heimnetz“. Der Gast-Zugang (Port 3100) hat eine eigene Firewall-Regel und bleibt in beiden Fällen im Heimnetz erreichbar.
 - Bei „Auf diesem PC und im Heimnetz“ wird die Windows-Firewall nur für das **private Heimnetz** geöffnet (Port der App und die Druckersuche). Steht dein Netzwerk auf **„Öffentlich“**, erreicht das Handy die App trotzdem nicht: Das Setup weist am Ende darauf hin; stelle unter *Einstellungen › Netzwerk und Internet* bei deiner Verbindung das Netzwerkprofil auf *Privates Netzwerk*.
 - **Update:** neues `Layerholm-Setup.exe` erneut ausführen, Daten und Einstellungen bleiben erhalten.
-- **Wieder entfernen:** *Einstellungen › Apps › Installierte Apps › Layerholm › Deinstallieren* (oder Systemsteuerung › Programme und Features). Das stoppt und entfernt den Dienst, löscht die Firewall-Regeln „Layerholm (Heimnetz)“ und „Layerholm (Druckersuche)“ (mit Gast-Zugang auch dessen Regel) und entfernt `C:\Program Files\Layerholm` samt Logs und Startmenü-Einträgen. Der **Datenordner bleibt** absichtlich liegen und wird bei einer neuen Installation wieder benutzt. Restlos: danach den Datenordner (Standard `C:\ProgramData\Layerholm`) von Hand löschen. Mit eingerichtetem Gast-Zugang bleibt auch `C:\ProgramData\Layerholm-Gateway` liegen (Gästedaten). Löschen: PowerShell als Administrator, `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'`. Willst du die Daten woanders weiter nutzen, lade vorher das Umzugspaket herunter (Kapitel 19).
+- **Wieder entfernen:** *Einstellungen › Apps › Installierte Apps › Layerholm › Deinstallieren* (oder Systemsteuerung › Programme und Features). Das stoppt und entfernt den Dienst, löscht die Firewall-Regeln „Layerholm (Heimnetz)“, „Layerholm (HTTPS Heimnetz)“ und „Layerholm (Druckersuche)“ (mit Gast-Zugang auch dessen Regel) und entfernt `C:\Program Files\Layerholm` samt Logs und Startmenü-Einträgen. Der **Datenordner bleibt** absichtlich liegen und wird bei einer neuen Installation wieder benutzt. Restlos: danach den Datenordner (Standard `C:\ProgramData\Layerholm`) von Hand löschen. Mit eingerichtetem Gast-Zugang bleibt auch `C:\ProgramData\Layerholm-Gateway` liegen (Gästedaten). Löschen: PowerShell als Administrator, `Remove-Item -Recurse -Force 'C:\ProgramData\Layerholm-Gateway'`. Willst du die Daten woanders weiter nutzen, lade vorher das Umzugspaket herunter (Kapitel 19).
 - Protokoll des Dienstes: `C:\Program Files\Layerholm\logs`.
 - **Zeitzone:** Stell sie in der App ein, unter *Einstellungen › Zeitzone*. Sie gilt sofort und bleibt bei einem Update erhalten. Die App richtet sich nicht nach der Zeitzone von Windows. Wählst du nichts, gilt `Europe/Berlin`. Ein Eintrag `TZ_DISPLAY` in `layerholm-service.xml` geht bei einem Update verloren, weil das Setup die Datei neu schreibt. Nimm darum die Einstellung in der App.
 
@@ -432,14 +458,14 @@ Ohne Änderung liegen die Daten unter `%LOCALAPPDATA%\Layerholm`. Die Auswahl st
 
 <!--{div .pair}-->
 
-<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="Bildschirmfoto (PC): Anmeldung" style="object-view-box: inset(20% 22% 20% 22%)"><figcaption><span class="chip">PC</span>Anmeldung</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="Bildschirmfoto (PC): Anmeldung" style="object-view-box: inset(11% 22% 12% 22%)"><figcaption><span class="chip">PC</span>Anmeldung</figcaption></figure>
 
 <figure class="mob"><img src="../booklets/images/mob-login.jpg" alt="Bildschirmfoto (Handy): Anmeldung"><figcaption><span class="chip m">Handy</span>Anmeldung</figcaption></figure>
 
 <!--{/div}-->
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. Adresse im Browser öffnen. Beim ersten Aufruf fragt Layerholm zuerst nach dem **Einrichtungscode** (Windows: letzte Seite des Setups; Linux und Proxmox: Ende der Installation, später `cat /var/lib/layerholm/setup-code.txt`; Docker: `docker logs`; Home Assistant: Reiter *Protokoll*). Danach legst du das **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen). Der Code gilt auch für *Daten einspielen* und die Sicherungen vom NAS. Nach dem ersten Konto löscht Layerholm ihn. Willst du ohne Code einrichten, etwa bei einer automatischen Einrichtung, setzt du `LAYERHOLM_SETUP_CODE=0`. **Schon Daten aus einer anderen Installation** (z. B. vom Ausprobieren)? Dann wähle stattdessen *Daten einspielen*, siehe Kapitel 19 „Umziehen“.
+1. Adresse im Browser öffnen. Beim ersten Aufruf fragt Layerholm zuerst nach dem **Einrichtungscode** (Windows: Startmenü *Layerholm Einrichtungscode*; Linux und Proxmox: Ende der Installation, später `cat /var/lib/layerholm/setup-code.txt`; Docker: `docker logs`; Home Assistant: Reiter *Protokoll*). Danach legst du das **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen). Der Code gilt auch für *Daten einspielen* und die Sicherungen vom NAS. Nach dem ersten Konto löscht Layerholm ihn. Willst du ohne Code einrichten, etwa bei einer automatischen Einrichtung, setzt du `LAYERHOLM_SETUP_CODE=0`. **Schon Daten aus einer anderen Installation** (z. B. vom Ausprobieren)? Dann wähle stattdessen *Daten einspielen*, siehe Kapitel 19 „Umziehen“.
 1. Der **Einrichtungsassistent** fragt zuerst: **„Druckst du auch für andere?“** Zur Wahl stehen *Nur für mich* (vorausgewählt), *Für Freunde und Bekannte* oder *Ich verkaufe*. Die Antwort schaltet die passenden Funktionen auf einmal (Handbuch, Kapitel 3). Bei *Ich verkaufe* fragt die App nach deinem Steuersatz (19 %, 7 %, Kleinunternehmer oder eigener Satz; ohne Antwort geht es nicht weiter, im Zweifel fragst du deine Steuerberatung) und danach, ob du Rechnungen und Mahnungen erst testen willst (Handbuch, Kapitel 16). Danach folgen **Drucker verbinden** (im Netz suchen oder von Hand eintragen), **Aufs Handy holen** (QR-Code), **Sicherung** (die Daten sichert die App jede Nacht; auf Wunsch legst du hier ein Passwort für verschlüsselte Sicherungen fest) und **Erste Rolle**; dort schaltest du auch die Suche nach neuen Versionen ein oder aus, und mit *Beispieldaten laden* füllt die App alles mit erfundenen Beispielen. Beendest du den Assistenten, trägst du den Drucker in den Einstellungen ein. Die leere Lagerseite zeigt „+ Erste Rolle anlegen“, den Lagerort legst du im Formular mit „+ Neuer Lagerort …“ an. Alles lässt sich später unter <span class="ui">Einstellungen › Drucken für andere</span> und <span class="ui">Einstellungen › Funktionen</span> ändern.
 1. Weitere Personen: <span class="ui">Einstellungen › Konto &amp; Benutzer › + Benutzer anlegen</span> mit Rolle **Admin**, **Werkstatt** oder **Nur ansehen**. Gäste haben kein Konto in der App; sie laufen über den Gast-Zugang (Kapitel 10). *Nur ansehen* bekommt keine Drucker-Adressen, Seriennummern oder Kamera-Adressen zu sehen.
 1. Nach **fünf falschen Passwörtern** wartet die Anmeldung (erst 1 Minute, dann doppelt so lang, höchstens 60 Minuten); im Heimnetz zählt das je Konto und Adresse, damit ein Fehlversuch nicht alle aussperrt.
@@ -466,11 +492,11 @@ Das Protokoll nennt den Grund in einem Satz:
 ## 7. Drucker verbinden
 
 <!--{.lead}-->
-Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Temperaturen, Kamera, und holt beim Start die Druckdatei, um Filament und Zeit automatisch zu buchen. Bambu Lab wird direkt angebunden, andere Hersteller über Klipper (Moonraker), OctoPrint, PrusaLink oder, in der Testphase, Creality K1/K2 ohne Root. Gesteuert wird nur, wenn du die passende Funktion einschaltest.
+Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Temperaturen und Kamera. Beim Start holt die App außerdem die Druckdatei, um Filament und Zeit automatisch zu buchen. Bambu Lab wird direkt angebunden, andere Hersteller über Klipper (Moonraker), OctoPrint, PrusaLink oder, in der Testphase, Creality K1/K2 ohne Root. Nur lesen kann die App Raise3D Pro2 sowie, als Beta und ungeprüft, Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X. Gesteuert wird nur, wenn du die passende Funktion einschaltest.
 
 <!--{div .pair .solo}-->
 
-<figure class="desk"><img src="../booklets/images/desk-set-printer.jpg" alt="Bildschirmfoto (PC): Einstellungen › Drucker &amp; AMS" style="object-view-box: inset(17% 1% 40% 0); max-height: 100mm"><figcaption><span class="chip">PC</span>Einstellungen › Drucker &amp; AMS</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-set-printer.jpg" alt="Bildschirmfoto (PC): Einstellungen › Drucker &amp; AMS" style="object-view-box: inset(17% 1% 47% 0); max-height: 78mm"><figcaption><span class="chip">PC</span>Einstellungen › Drucker &amp; AMS</figcaption></figure>
 
 <!--{/div}-->
 
@@ -479,6 +505,16 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
 - **IP-Adresse**, **Seriennummer** und **LAN-Zugangscode** stehen am Display unter *Einstellungen › Netzwerk* bzw. *Gerät*. Im Router eine feste IP für den Drucker vergeben. Ohne feste IP kann die App den Drucker wiederfinden: Schalte unter *Einstellungen › Funktionen* *Bambu nach neuer IP wiederfinden* ein (ab Werk aus). ⚠ Nicht an echtem Gerät geprüft.
 - Meldet die App später „**Drucker lehnt ab**“, obwohl der Code stimmt, sperrt die Firmware fremde Programme. Dann am Drucker den **LAN-Modus mit Entwicklermodus** einschalten. Achtung: Damit funktionieren Bambu-Cloud und Bambu Handy nicht mehr. Überlege dir das gut.
 - Für Kamerabilder *LAN-Liveview* am Drucker einschalten. Außer A1, A1 mini, P1P und P1S brauchen alle Bambu-Modelle dafür `ffmpeg`: unter Linux einmalig `apt install -y ffmpeg`. Im Docker-Abbild und im Home-Assistant-Add-on ist es schon enthalten, das Windows-Setup bringt es nicht mit.
+
+**Zugangscode finden**, je nach Modell:
+
+| Modell | Weg am Display |
+|---|---|
+| X1, X1 Carbon, X1E | *Settings › Network › Access code* |
+| H2D | *Setting › Setting › LAN only › Access Code* |
+| alle anderen Bambu-Modelle | *Einstellungen › Netzwerk* (LAN-Zugangscode) |
+
+Die Wege für X1 und H2D stehen so in Bambu Studio, an echten Druckern sind sie ungeprüft. Nach einem Update des Druckers kann der Menüpunkt woanders liegen.
 
 ### In der App
 
@@ -504,6 +540,8 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
     <tr><td><b>OctoPrint</b></td><td>IP oder Name des OctoPi, z. B. <code>octopi.local</code>; mit https oder Unterpfad: ganze Adresse</td><td>API-Key: OctoPrint › Einstellungen › <i>Application Keys</i> (oder API).</td></tr>
     <tr><td><b>PrusaLink</b><br><span class="small">MK4/MK4S, XL, MINI, CORE One</span></td><td>IP des Druckers</td><td>Benutzer (meist <code>maker</code>) und Passwort: Display › Einstellungen › Netzwerk › PrusaLink. Ältere Firmware mit API-Key: Benutzer leer lassen, Key als Passwort.</td></tr>
     <tr><td><b>Raise3D Pro2 / Pro2 Plus</b> <span class="adv">nur lesen</span><br><span class="small">erst unter <i>Funktionen › Für Fortgeschrittene</i> einschalten</span></td><td>IP-Adresse des Druckers (Port 10800)</td><td>Am Drucker <i>Machine › Developer › Enable Remote Access API</i> einschalten; das <i>Access password</i> kommt als Code in die App. Noch an keinem echten Gerät geprüft.</td></tr>
+    <tr><td><b>Elegoo Centauri Carbon</b> <span class="adv">Beta, nur lesen</span><br><span class="small">erst unter <i>Funktionen › Für Fortgeschrittene</i> einschalten</span></td><td>IP-Adresse des Druckers</td><td>Kein Zugang nötig. An keinem echten Gerät geprüft.</td></tr>
+    <tr><td><b>Flashforge Adventurer 5M, 5M Pro, AD5X</b> <span class="adv">Beta, nur lesen</span><br><span class="small">erst unter <i>Funktionen › Für Fortgeschrittene</i> einschalten</span></td><td>IP-Adresse des Druckers (Port 8898)</td><td>Am Drucker „Nur LAN“ einschalten, dann sind Hersteller-App und Cloud aus. Seriennummer und Zugangscode in die App eintragen. An keinem echten Gerät geprüft.</td></tr>
     <tr><td><b>Creality K1 / K2 ohne Root</b> <span class="adv">Testphase</span><br><span class="small">Original-Firmware, erst unter <i>Funktionen</i> einschalten</span></td><td>Nur die IP-Adresse des Druckers</td><td>Kein Zugang nötig. Die App liest, was die Firmware auf Port 9999 sendet (wie Creality Print), und nur das. Die Druckdatei kann sie so nicht holen. Als Einzelbild in der App gibt es die Kamera nur bei der K1-Serie. Beim K2 zeigt <i>Kamera testen</i> den Knopf „Live-Bild öffnen“. Mit Root/Klipper lieber „Klipper (Moonraker)“. Noch nicht an einem echten Gerät geprüft. Rückmeldungen über <i>Mehr › Problem melden</i> helfen.</td></tr>
   </table>
 
@@ -515,7 +553,7 @@ Layerholm liest jeden Drucker im Heimnetz mit: Status, AMS, Fortschritt, Tempera
 - **Statuslicht** (Funktion „Statuslicht (WLED)“, Standard aus): Eine WLED-Lampe im Heimnetz leuchtet rot bei Fehler oder Pause, blau beim Druck und grün, wenn er fertig ist. Die Adresse der Lampe trägst du unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> ein. ⚠ Nicht an echtem Gerät geprüft.
 - **Snapmaker U1:** Wähle als Typ Klipper (Moonraker) und als Modell „Snapmaker U1“ (vier Werkzeugköpfe). Noch an keinem echten Gerät geprüft.
 - **Zeitraffer** (Funktion, Standard aus): braucht `ffmpeg` (siehe oben) und Speicherplatz. Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> stellst du im Abschnitt **Zeitraffer** ein, wie oft ein Bild entsteht und wie lange du die Videos aufhebst. Entsteht kein Video, bleiben die Bilder im Datenordner unter `timelapse`, und beim Zeitraffer in den Einstellungen steht der Grund.
-- **Zusatzkamera** (Funktion „Zusatzkamera je Drucker“, Standard aus): Hängt eine eigene Kamera neben dem Drucker (Raspberry Pi, IP-Kamera), trägst du in der Druckerkarte ihre **Einzelbild-Adresse** ein, z. B. `http://192.168.1.70/?action=snapshot`. Sie ersetzt das Kamerabild dieses Druckers, auch in Telegram, beim Foto am Druckende und im Zeitraffer. Nur http/https, ohne Weiterleitungen, höchstens 10 MB; Kameras mit Benutzer und Passwort in der Adresse gehen noch nicht.
+- **Zusatzkamera** (Funktion „Zusatzkamera je Drucker“, Standard aus): Hängt eine eigene Kamera neben dem Drucker (Raspberry Pi, IP-Kamera), trägst du in der Druckerkarte ihre **Einzelbild-Adresse** ein, z. B. `http://192.168.1.70/?action=snapshot`. Sie ersetzt das Kamerabild dieses Druckers, auch in Telegram, beim Foto am Druckende und im Zeitraffer. Nur http/https, ohne Weiterleitungen, höchstens 10 MB. Eine Anmeldung der Form `name:passwort@` in der Adresse geht noch nicht. Nimmt deine Kamera Benutzer und Passwort im Pfad oder als Parameter an (z. B. `?user=…&password=…`), trag die Adresse so ein.
 - **Hotends am Drucker erkennen (Bambu H2C)** (Funktion, Vorgabe an): Die App liest, welches Hotend in welcher Düse und in welchem Fach des Düsenwechslers steckt. Trägst du unter *Lager › Düsen & Hotends* die **Seriennummer** ein, ordnet sie Drucker, Platz und Fach selbst zu (Handbuch, Kapitel 7). Eingebaute Hotends zeigt auch <span class="ui">Einstellungen › Drucker &amp; AMS</span> im Abschnitt **Verbaute Hotends**.
 - **Sensoren aus Home Assistant** (Funktion „Sensoren aus Home Assistant am Drucker“, ab Werk aus): bis zu vier Werte je Drucker, etwa die Raumtemperatur oder ob eine Tür offen ist. Die App liest nur. ⚠ Nicht mit einem echten Home Assistant geprüft.
 - **Diagnose aufzeichnen** (nur Admins): In der Druckerkarte 1, 2 oder 5 Minuten lang aufzeichnen, was der Drucker meldet, nur lesen; Seriennummern, Codes, IP-Adressen, WLAN- und Gerätenamen macht die App unkenntlich. Du siehst die Datei vorher; gesendet wird nichts. Hilft bei neuen Modellen und Fehlermeldungen.
@@ -538,7 +576,7 @@ Die App liest den K2 über **Klipper (Moonraker)**. Du brauchst Moonraker im Hei
 <!--{/div}-->
 
 <!--{div .tip tight}-->
-Drucker ganz ohne Netzwerk-Schnittstelle (ältere Ender, Anycubic, Elegoo ohne Klipper …): Lager, Einkauf, Kosten und Auswertung funktionieren trotzdem; Drucke trägst du dann unter *Drucker › Druck erfassen* von Hand ein.
+Drucker, die die App nicht lesen kann (z. B. ältere Ender ohne Netzwerk, Anycubic mit Original-Firmware): Lager, Einkauf, Kosten und Auswertung funktionieren trotzdem; Drucke trägst du dann unter *Drucker › Druck erfassen* von Hand ein.
 <!--{/div}-->
 
 <!--{/section}-->
@@ -639,8 +677,16 @@ Der Bot antwortet nur diesem Chat. Freie Fragen an den Bot brauchen eine KI (Kap
 <!--{/div}-->
 
 - **Adresse der App:** damit Links in Meldungen funktionieren, die Adresse eintragen, unter der die App erreichbar ist (bei HTTPS die HTTPS-Adresse).
-- **Ruhezeit** (z. B. 22–7 Uhr): Nachts kommt nur Dringendes: Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, ein Trockner, der sich nicht abschalten lässt, Notfall-Knopf, Rauchmelder, ein geändertes Drucker-Zertifikat, fast voller Speicher, Probleme mit Sicherung oder Belegarchiv, eine geänderte Sicherungsverschlüsselung und Ausfall oder Sicherheit des Gast-Zugangs. Der Rest kommt morgens gesammelt.
+- **Ruhezeit** (z. B. 22–7 Uhr): Nachts kommt nur Dringendes: Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, ein Trockner, der sich nicht abschalten lässt, Notfall-Knopf, Rauchmelder, ein Virenfund, ein geändertes Drucker-Zertifikat, fast voller Speicher, Probleme mit Sicherung oder Belegarchiv, eine geänderte Sicherungsverschlüsselung und Ausfall oder Sicherheit des Gast-Zugangs. Der Rest kommt morgens gesammelt.
 - Grenzwerte: Rolle im AMS fast leer (Gramm), „Teil kann runter“ (Betttemperatur, Standard 35 °C).
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-notify-way.jpg" alt="Bildschirmfoto (PC): Einstellungen, Weg der Benachrichtigungen" style="max-height:62mm"><figcaption><span class="chip">PC</span>Den Weg wählst du hier</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/desk-step-mail-server.jpg" alt="Bildschirmfoto (PC): Felder für den Mailserver" style="max-height:62mm"><figcaption><span class="chip">PC</span>Die Felder für deinen Mailserver</figcaption></figure>
+
+<!--{/div}-->
 
 ### E-Mail (eigener Mailserver)
 
@@ -923,6 +969,10 @@ Pflegst du im Slicer eigene Filamentprofile, kannst du sie einspielen, aus Bambu
 1. In der App: <span class="ui">Einstellungen › Lager › Filamentprofile aus dem Slicer</span> › Datei hochladen. Welcher Slicer, erkennt die App am Inhalt.
 1. Im **Steckbrief** einer Sorte (Lager › Sorte aufklappen › Steckbrief &amp; Mindestbestand) das passende Profil wählen. Bei neuen Rollen erscheinen eigene Profile in der Filament-Suche ganz oben („Eigenes Profil“).
 
+**Eigene Druckwerte:** Findest du beim Kalibrieren K-Wert, Flow-Ratio, Temperaturen oder Tempo heraus, speicherst du sie je Sorte oder Rolle und je Düse. Den Knopf *Kalibrierung* findest du in der Rollenkarte und im Steckbrief der Sorte. In der AMS-Ansicht steht der K-Wert unter jeder Rolle.
+
+<figure class="desk"><img src="../booklets/images/desk-step-calibration.jpg" alt="Bildschirmfoto (PC): Gespeicherte Druckwerte eines Filaments für zwei Düsen" style="max-height:67mm"><figcaption><span class="chip">PC</span>Druckwerte eines Filaments für zwei Düsen</figcaption></figure>
+
 <p><span class="ui">Mehr › Sorten &amp; Farben › Filamentprofile</span> zeigt je Profil nur, was gegenüber dem <b>Vergleichsprofil</b> geändert ist, gegliedert wie in Bambu Studio. Womit verglichen wird, wählst du oben im Profil unter <b>Vergleichen mit</b>:</p>
 
 - **Generic-Profil (Bambu Studio):** die Vorgabe: „Generic PLA/PETG/… @BBL“ derselben Düse. Der Dialog nennt es genau, z. B. „Verglichen mit Generic PLA @BBL H2C 0.4 nozzle aus Bambu Studio“.
@@ -1095,6 +1145,7 @@ Programme mit Spoolman-Anbindung können Layerholm statt eines Spoolman-Servers 
     <ul style="margin:1mm 0 0">
       <li><b>API-Schlüssel und Webhooks:</b> eigene Skripte, Home Assistant oder Node-RED greifen mit einem Schlüssel auf die App zu (neue Schlüssel beginnen mit <code>lh_</code>, ältere mit <code>ds_</code> gelten weiter; nur Heimnetz, Recht „lesen“ oder „schreiben“, nie Einstellungen oder Konten). Webhooks schicken jede Meldung zusätzlich als JSON an eigene Adressen.</li>
       <li><b>KI-Assistent-Schnittstelle (MCP):</b> ein KI-Assistent fragt Lager, Drucker, Warteschlange und Drucke ab, den Einkaufszettel nur mit Schreib-Schlüssel. Dafür braucht es die Funktion „API-Schlüssel und Webhooks“.</li>
+      <li><b>Assistenten mit Anmeldung verbinden:</b> du meldest dich an und erlaubst den Zugriff, ohne API-Schlüssel. Du brauchst dafür eine <code>https://</code>-Adresse und ein Admin-Konto. Mit einem echten Assistenten noch nicht erprobt. Schritte im Handbuch, Kapitel 22.</li>
       <li><b>Messwerte für Grafana/Prometheus:</b> Lager-, Druck- und Druckerwerte zum Mitschreiben, nur aus dem Heimnetz und mit eigenem Schlüssel.</li>
     </ul></div>
 
@@ -1125,8 +1176,6 @@ Bei jeder Installationsart gilt: **Die Daten bleiben erhalten**, die App ersetzt
 
 **Auf Klick einspielen (Linux, Proxmox und Windows, ab Werk aus):** Getestet ist dieser Weg in einem Proxmox-Container mit Debian 12 und in einer virtuellen Maschine mit Windows 11, noch nicht auf einem Raspberry Pi. Ein kleiner Update-Helfer kann die neue Version für dich einspielen. Richte ihn einmal ein: unter Linux und Proxmox im entpackten Paketordner mit `WITH_UPDATE_HELPER=1 bash layerholm/install.sh` (auf dem Raspberry Pi mit `sudo` davor), unter Windows mit dem Haken „Update-Helfer einrichten“ im Setup. Der Haken unter Windows schaltet <i>Updates auf Klick einspielen</i> in der App gleich mit ein, unter Linux und Proxmox machst du das selbst unter <span class="ui">Einstellungen › Funktionen</span>. <span class="ui">Jetzt installieren</span> fragt dann einmal nach und spielt das Update ein. Der Helfer nimmt nur Dateien mit gültiger Signatur. Er läuft mit allen Rechten auf dem Rechner, die App selbst bekommt keine neuen. Spätere Updates behalten den Helfer. Entfernen: `bash layerholm/install.sh --remove-update-helper`, unter Windows das Setup noch einmal starten und den Haken wegnehmen.
 
-**Was beim Update passiert:** Das Skript kopiert die neue Fassung erst daneben und tauscht dann; geht dabei etwas schief, holt es die alte Fassung selbst zurück. Das gilt auch, wenn die Verbindung abreißt, du den Dienst anhältst oder der Datenträger voll ist. Unter Linux steht, was das Skript in dieser Zeit meldet, in `/var/log/layerholm-install.log`. Nach einem Stromausfall oder beendeten Prozess gehst du selbst zurück (siehe „Rückweg“). Beim ersten Start der neuen Fassung sichert die App den Stand vorher als `before-update-<vorige Fassung>.db` (höchstens zwei, längstens 90 Tage; in der Sicherungsliste „Stand vorher“). **Rückweg:** Läuft die neue Fassung nicht gut, gib unter Linux und Proxmox im entpackten Paketordner `bash layerholm/install.sh --rollback` ein. Der Befehl holt sofort die vorige Fassung zurück, deine Daten bleiben. Passt die Datenbank danach nicht, spiele unter *Datensicherung* den Stand vorher zurück. Verlangt das Skript eine Bestätigung, lies zuerst die Warnung und gib dann `bash layerholm/install.sh --rollback --yes` ein. Damit geht auch der Datenstand zurück, und alles, was du seit dem Update eingetragen hast, geht verloren. Rechnungen, Zahlungen, Mahnungen, Rechnungsnummern und seit dem Update eingeladene Gast-Konten bleiben. Den jetzigen Stand legt das Skript vorher als `before-rollback-…` ab (nach einem Rückweg auf eine ältere Fassung heißt die Datei `vorher-rueckweg-…`). Unter Windows: Startmenü, Eintrag **Layerholm Vorige Fassung wiederherstellen**. Docker und Home Assistant: die Schritte stehen in `layerholm/INSTALLATION.md`, Abschnitte „Zurück zur vorigen Fassung“.
-
 <table class="t">
     <tr><th style="width:34mm">Installation</th><th>So geht das Update</th></tr>
     <tr><td><b>Proxmox-Container</b></td><td>Backup des Containers (<i>Container › Backup › Jetzt sichern</i>). Neues Paket <code>layerholm.tar.gz</code> wie in Kapitel 4 in den Container kopieren, dort:<br><code>cd /root &amp;&amp; tar -xzf layerholm.tar.gz &amp;&amp; bash layerholm/install.sh</code></td></tr>
@@ -1138,6 +1187,48 @@ Bei jeder Installationsart gilt: **Die Daten bleiben erhalten**, die App ersetzt
 
 Danach die App am Handy einmal schließen und neu öffnen. Welche Version läuft, steht unten in den *Einstellungen* (siehe unten).
 
+### Update unter Windows, Schritt für Schritt
+
+<!--{style="padding-left:5mm;margin:0 0 2mm"}-->
+1. Sichere zuerst: <span class="ui">Einstellungen › Datensicherung &amp; Export › Umziehen</span>.
+1. Klick im Fenster <span class="ui">Update verfügbar</span> auf <span class="ui">So installierst du</span>, dann auf <span class="ui">Setup herunterladen</span>.
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-update.jpg" alt="Bildschirmfoto (PC): Fenster Update verfügbar" style="max-height:62mm"><figcaption><span class="chip">PC</span>Layerholm meldet die neue Version (Beispiel)</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/desk-step-update-windows.jpg" alt="Bildschirmfoto (PC): Anleitung für das Update unter Windows" style="max-height:62mm"><figcaption><span class="chip">PC</span>Hier lädst du das Setup</figcaption></figure>
+
+<!--{/div}-->
+
+<ol start="3" style="padding-left:5mm;margin:0 0 2mm">
+    <li>Starte <b>Layerholm-Setup.exe</b>, bestätige die Frage von Windows mit <b>Ja</b> und klick dich mit <b>Weiter</b> durch. Das Setup kennt deine bisherigen Angaben, du änderst nichts.</li>
+    <li>Willst du künftige Updates per Klick in der App einspielen? Setz auf der Seite <i>Zusätzliche Aufgaben</i> den Haken bei <b>Update-Helfer einrichten</b>.</li>
+    <li>Auf der Seite <i>Bereit zur Installation</i> steht „(übernommen)“ hinter deinen bisherigen Werten. Klick auf <b>Installieren</b>, am Ende auf <b>Fertigstellen</b>.</li>
+</ol>
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/win-setup-helper.png" alt="Bildschirmfoto (PC): Setup, Seite Zusätzliche Aufgaben mit Update-Helfer" style="max-height:62mm"><figcaption><span class="chip">PC</span>Der Haken für den Update-Helfer</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/win-setup-update.png" alt="Bildschirmfoto (PC): Setup beim Update, Seite Bereit zur Installation" style="max-height:62mm"><figcaption><span class="chip">PC</span>Beim Update: deine Werte sind übernommen</figcaption></figure>
+
+<!--{/div}-->
+
+**Beim nächsten Mal mit einem Klick:** Hast du den Update-Helfer eingerichtet, zeigt das Fenster <span class="ui">Jetzt installieren</span>. Layerholm fragt einmal nach. Mit <span class="ui">Update starten</span> sichert es die Datenbank und spielt die neue Version ein. Die App ist dabei ein paar Minuten weg.
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-update-click.jpg" alt="Bildschirmfoto (PC): Rückfrage vor dem Update per Klick" style="max-height:62mm"><figcaption><span class="chip">PC</span>Rückfrage vor dem Update per Klick</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/desk-step-status.jpg" alt="Bildschirmfoto (PC): Status und Updates" style="max-height:62mm"><figcaption><span class="chip">PC</span>„Status &amp; Updates“ zeigt die laufende Version</figcaption></figure>
+
+<!--{/div}-->
+
+### Was beim Update passiert
+
+Das Skript kopiert die neue Fassung erst daneben und tauscht dann; geht dabei etwas schief, holt es die alte Fassung selbst zurück. Das gilt auch, wenn die Verbindung abreißt, du den Dienst anhältst oder der Datenträger voll ist. Unter Linux steht, was das Skript in dieser Zeit meldet, in `/var/log/layerholm-install.log`. Nach einem Stromausfall oder beendeten Prozess gehst du selbst zurück (siehe „Rückweg“). Beim ersten Start der neuen Fassung sichert die App den Stand vorher als `before-update-<vorige Fassung>.db` (höchstens zwei, längstens 90 Tage; in der Sicherungsliste „Stand vorher“). **Rückweg:** Läuft die neue Fassung nicht gut, gib unter Linux und Proxmox im entpackten Paketordner `bash layerholm/install.sh --rollback` ein. Der Befehl holt sofort die vorige Fassung zurück, deine Daten bleiben. Passt die Datenbank danach nicht, spiele unter *Datensicherung* den Stand vorher zurück. Verlangt das Skript eine Bestätigung, lies zuerst die Warnung und gib dann `bash layerholm/install.sh --rollback --yes` ein. Damit geht auch der Datenstand zurück, und alles, was du seit dem Update eingetragen hast, geht verloren. Rechnungen, Zahlungen, Mahnungen, Rechnungsnummern und seit dem Update eingeladene Gast-Konten bleiben. Den jetzigen Stand legt das Skript vorher als `before-rollback-…` ab (nach einem Rückweg auf eine ältere Fassung heißt die Datei `vorher-rueckweg-…`). Unter Windows: Startmenü, Eintrag **Layerholm Vorige Fassung wiederherstellen**. Docker und Home Assistant: die Schritte stehen in `layerholm/INSTALLATION.md`, Abschnitte „Zurück zur vorigen Fassung“.
+
 <!--{div .cols}-->
 
 <!--{div}-->
@@ -1148,7 +1239,7 @@ Danach die App am Handy einmal schließen und neu öffnen. Welche Version läuft
 - **Umzugspaket:** alles in einer Datei, auch für eine neue Installation (unten, „Umziehen“).
 - **App:** jede Nacht ein Sicherungspaket (Datenbank, Kaufbelege, eigene Grafiken), behalten nach Stufen, Vorgabe 7 Tage, 4 Wochen, 12 Monate (<span class="ui">Einstellungen › Datensicherung &amp; Export</span>: herunterladen, *Jetzt sichern* oder *Zurückspielen*). *Jetzt sichern* ersetzt das heutige Paket; das bisherige bleibt als `layerholm-JJJJ-MM-TT-HHMM.tar`. *Zurückspielen* sichert vorher den Stand davor und **behält** Konten, Zugänge, Rechnungen mit Zahlungen und Mahnungen sowie Projekte und Kunden mit Rechnung; gelöschte Gäste und anonymisierte Kunden bleiben gelöscht. Fotos und Clips kommen einmal pro Woche in ein eigenes **Medienpaket** (mit NAS-Kopie bleibt lokal nur das neueste); wiederherstellen: erst die Sicherung, dann das Medienpaket.
 - **Komplettsicherung aufs NAS** (Standard aus): alles samt Bibliothek, Druckarchiv und Zeitraffer nach eigenem Zeitplan. Bei einer frischen Installation lässt sie sich im Willkommen-Bildschirm direkt vom NAS einspielen.
-- **Verschlüsseln:** <span class="ui">Einstellungen › Datensicherung &amp; Export</span>: Passwort festlegen (mindestens 10 Zeichen), danach erscheint **einmal** ein Wiederherstellungscode zum Ausdrucken. Der Schritt im Assistenten lässt sich überspringen, dann liegen die Pakete im Klartext. **Passwort und Code weg = Sicherung weg.** Bewahre beides getrennt von Layerholm auf. **Was schon da ist, bleibt offen:** Pakete und `before-…`-Dateien (früher `vorher-…`) von vor dem Einschalten bleiben unverschlüsselt liegen, im Ordner `backups` des Datenordners (Linux `/var/lib/layerholm/backups`, Windows `C:\ProgramData\Layerholm\backups`, Docker `data/backups`) und auf dem NAS-Ziel. Nach dem Einschalten zeigt *Datensicherung* im Abschnitt Verschlüsselung, wie viele unverschlüsselte Pakete noch im Ordner `backups` liegen (Anzahl, Größe, ältestes Datum). Der Knopf „Unverschlüsselte Pakete löschen“ entfernt sie nach einer Rückfrage; er löscht nur Pakete von Layerholm im Ordner `backups`, nie verschlüsselte, nie das Belegarchiv, und lässt Stände für den Rückweg und das einzige Medienpaket liegen. Auf dem NAS-Ziel löschst du selbst. Die Liste unter *Datensicherung* markiert sie mit „NICHT verschlüsselt“. Das Belegarchiv (Belege, Rechnungen, Kunden-CSV) bleibt immer unverschlüsselt; die Seite nennt seinen Ort.
+- **Verschlüsseln:** <span class="ui">Einstellungen › Datensicherung &amp; Export</span>: Passwort festlegen (mindestens 10 Zeichen), danach erscheint **einmal** ein Wiederherstellungscode zum Ausdrucken. Der Schritt im Assistenten lässt sich überspringen, dann liegen die Pakete im Klartext. **Passwort und Wiederherstellungscode weg = Sicherung weg.** Bewahre beides getrennt von Layerholm auf. **Was schon da ist, bleibt offen:** Pakete und `before-…`-Dateien (früher `vorher-…`) von vor dem Einschalten bleiben unverschlüsselt liegen, im Ordner `backups` des Datenordners (Linux `/var/lib/layerholm/backups`, Windows `C:\ProgramData\Layerholm\backups`, Docker `data/backups`) und auf dem NAS-Ziel. Nach dem Einschalten zeigt *Datensicherung* im Abschnitt Verschlüsselung, wie viele unverschlüsselte Pakete noch im Ordner `backups` liegen (Anzahl, Größe, ältestes Datum). Der Knopf „Unverschlüsselte Pakete löschen“ entfernt sie nach einer Rückfrage; er löscht nur Pakete von Layerholm im Ordner `backups`, nie verschlüsselte, nie das Belegarchiv, und lässt Stände für den Rückweg und das einzige Medienpaket liegen. Auf dem NAS-Ziel löschst du selbst. Die Liste unter *Datensicherung* markiert sie mit „NICHT verschlüsselt“. Das Belegarchiv (Belege, Rechnungen, Kunden-CSV) bleibt immer unverschlüsselt; die Seite nennt seinen Ort.
 - **Aufräumen mit Auswahl:** <span class="ui">Einstellungen › Speicherplatz</span>, je Art eine Liste mit Häkchen; gelöscht wird nur, was du wählst.
 - **Papierkorb:** Gelöschtes bleibt 30 Tage.
 
@@ -1178,6 +1269,14 @@ Die Sicherungen der App liegen im Container. Fällt der Proxmox-Rechner aus, sin
 1. *Verbindung testen* (legt den Ordner an und schreibt eine Testdatei), dann *Jetzt kopieren*.
 
 Unter den Knöpfen steht, wann zuletzt kopiert wurde. Klappt es nachts nicht, kommt die Meldung „Sicherung auf dem Netzlaufwerk fehlgeschlagen“. Kopiert werden die nächtliche Sicherung (Datenbank, Kaufbelege) und das neueste Medienpaket mit Fotos und Clips. Bibliothek und Druckarchiv sichert die Komplettsicherung. Wie viele Kopien auf dem NAS bleiben, stellst du bei der Aufbewahrung ein (Stufen: Tage, Wochen, Monate). Für Freigaben nutzt die App `smbclient`, das `install.sh` mitinstalliert. Das Passwort bleibt auf deinem Layerholm-Rechner. Spielst du eine Sicherung von einem anderen Gerät zurück, ist die NAS-Kopie danach aus, bis du sie wieder einschaltest.
+
+<!--{div .pair style="grid-template-columns:1fr 1fr"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-backup-now.jpg" alt="Bildschirmfoto (PC): Liste der Sicherungspakete" style="max-height:62mm"><figcaption><span class="chip">PC</span>Datensicherung mit „Jetzt sichern“</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/desk-step-backup-nas.jpg" alt="Bildschirmfoto (PC): Ziel auf dem Netzlaufwerk" style="max-height:62mm"><figcaption><span class="chip">PC</span>Das Ziel auf dem NAS</figcaption></figure>
+
+<!--{/div}-->
 
 ### Aufbewahrung und Belegarchiv
 
@@ -1410,7 +1509,7 @@ API-Schlüssel gelten danach weiter. Willst du sie widerrufen, hänge `--revoke-
 <!--{.small}-->
 Windows und Home Assistant: Ein anderer Admin setzt das Passwort unter *Konto &amp; Benutzer* neu. Ohne Admin, unter Windows: PowerShell als Administrator, `Stop-Service Layerholm`, `$env:DATA_DIR = 'C:\ProgramData\Layerholm'`, `& 'C:\Program Files\Layerholm\runtime\node.exe' 'C:\Program Files\Layerholm\app\server.js' --reset-password`, `Start-Service Layerholm`. Im Add-on: `docker exec -it $(docker ps -qf 'name=_layerholm$') node server.js --reset-password`, danach das Add-on neu starten. Beide Wege sind noch nicht geprüft.
 
-**Handy mit der Authenticator-App verloren:** Zuerst mit einem **Ersatzcode** anmelden (statt des 6-stelligen Codes). Ein anderer Admin kann unter <span class="ui">Konto &amp; Benutzer</span> beim betroffenen Konto „Zwei-Faktor-Anmeldung zurücksetzen“ anhaken. Ist niemand mehr da, im Container (schaltet 2FA für alle ab und sperrt den Zugriff von außen wieder):
+**Handy mit der Authenticator-App verloren:** Zuerst mit einem **Ersatzcode** anmelden (statt des 6-stelligen Codes). Ein anderer Admin kann unter <span class="ui">Konto &amp; Benutzer</span> beim betroffenen Konto „Zwei-Faktor-Anmeldung zurücksetzen“ anhaken. Ist niemand mehr da, im Container (schaltet 2FA für alle ab, löscht alle Passkeys und sperrt den Zugriff von außen wieder):
 
 ```
 set -a; . /etc/default/layerholm; set +a

@@ -66,7 +66,7 @@ export function createAssist(deps) {
     photoPath: booking.photoPath, bookButtons: booking.bookButtons, bookJob: booking.bookJob,
     checkJobStart: startCheck.checkJobStart, spareFor: startCheck.spareFor, shortages: startCheck.shortages, unweighed: startCheck.unweighed, photo: shared.photo,
     hmsInfo: hms.hmsInfo, setOwnHmsText: hms.setOwnHmsText, refreshHms: hms.refreshHms, onReport: reports.onReport, onJobDone: reports.onJobDone,
-    switchPrinter: idle.switchPrinter, offBlocked: idle.offBlocked, idleConfig: idle.idleConfig, heatCheck: heat.heatCheck,
+    switchPrinter: idle.switchPrinter, offBlocked: idle.offBlocked, idleConfig: idle.idleConfig, heatCheck: heat.heatCheck, heatOf: heat.heatOf,
     dryAdvice: drying.dryAdvice, timeFactor: () => timeFactor(deps.db), plannedList: planned.plannedList, progressByProject: planned.progressByProject,
     addPlanned: planned.addPlanned,
     saveCloud: cloud.saveCloud, publicCloud: cloud.publicCloud, cloudTest: cloud.cloudTest, cloudImport: cloud.cloudImport, labelSvg, matWeeks,

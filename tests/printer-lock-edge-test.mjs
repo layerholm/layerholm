@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { ok, startServer, client, setFeatures } from './helpers.mjs';
 import { requireEdge, edgeSession } from './edge-page.mjs';
 import { eachScreen } from './edge-cdp.mjs';
-import { startFakeMoonraker, addFakePrinter, waitQueueFit, queueTestFile } from './fake-moonraker.mjs';
+import { startFakeMoonraker, addFakePrinter, waitQueueFit, queueTestFile, openEntryFolds } from './fake-moonraker.mjs';
 
 requireEdge();
 const fakes = [await startFakeMoonraker('A'), await startFakeMoonraker('B')];
@@ -34,6 +34,7 @@ async function printerPage(tag, width, id) {
 async function queuePage(tag, width, id) {
   const file = tag.replace(/ /g, '-');
   ok(await page.open(QUEUE, "!!document.querySelector('.q-printers')"), `${tag}: Warteschlange steht`);
+  await openEntryFolds(page);
   const text = await page.inPage("document.querySelector('.q-printers').innerText");
   ok(text.includes('gesperrt: Düse verstopft'), `${tag}: Warteschlange zeigt den Grund (${text.replace(/\n/g, ' | ')})`);
   ok(await page.inPage(`!document.querySelector('[data-qsend][data-p="${id}"]')`), `${tag}: kein Senden-Knopf für den gesperrten Drucker`);

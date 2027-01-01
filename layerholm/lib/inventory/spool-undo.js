@@ -14,7 +14,7 @@ import { cutText } from '../../shared/cut-text.js';
 const STATE = ['status', 'opened_at', 'emptied_at', 'remaining_g', 'sealed', 'unpacked_at', 'airtight_since', 'airtight_days', 'airtight_base',
   'missing_at', 'missing_prev'];
 const LOAN = ['lent_to', 'lent_at', 'lent_until'];
-const PLACE = ['location', 'prev_location', 'ams_unit_id', 'ams_slot', ...LOAN];
+const PLACE = ['location', 'prev_location', 'ams_unit_id', 'ams_slot', 'bin', 'bin_place', ...LOAN];
 const FIELDS = [...STATE, ...PLACE, 'notes', 'dried_at', 'custom_kind'];
 const MAX_ITEMS = 1000;
 const MAX_LINES = 50;
@@ -145,10 +145,10 @@ function slotGone(db, unit, slot) {
 /**
  * Put a spool back where it was: into its slot if that is free, otherwise to its storage place.
  * @param {{ db: Db, core: any, updateRecord: Function }} deps
- * @param {{ item: SpoolChange, p: ReturnType<typeof plan>, cur: Snap }} entry
+ * @param {{ item: SpoolChange, p: ReturnType<typeof plan>, cur: Snap, moving: number[] }} entry moving: all rolls of this step back that go back
  * @returns {'slot'|'unit'|null} why it is not in its slot again
  */
-function putBack({ db, core, updateRecord }, { item: { id, was }, cur }) {
+function putBack({ db, core, updateRecord }, { item: { id, was }, cur, moving }) {
   const unit = Number(was.ams_unit_id) || null, slot = Number(was.ams_slot) || null;
   const stays = unit === cur.ams_unit_id && slot === cur.ams_slot;
   let lost = /** @type {'slot'|'unit'|null} */ (null);
@@ -157,8 +157,25 @@ function putBack({ db, core, updateRecord }, { item: { id, was }, cur }) {
   if (unit && !stays && !lost) core.loadSlot({ unit_id: unit, slot, spool_id: id, lent_back: true });
   if (!unit || lost) updateRecord('spools', id, { location: text(unit ? was.prev_location : was.location) });
   if (!lost) db.prepare('UPDATE spools SET prev_location = ? WHERE id = ?').run(text(was.prev_location), id);
+  if (!unit) binBack(db, id, was, moving);
   db.prepare('UPDATE spools SET lent_to = ?, lent_at = ?, lent_until = ? WHERE id = ?').run(...LOAN.map((f) => text(was[f])), id);
   return lost;
+}
+
+/**
+ * The compartment again, if the roll is back at its place and nobody took it since.
+ * @param {Db} db
+ * @param {number} id
+ * @param {Snap} was
+ * @param {number[]} moving rolls of the same step back, which leave it again
+ */
+function binBack(db, id, was, moving) {
+  const bin = Number(was.bin) || 0, place = Number(was.bin_place) || 0;
+  const fits = bin && db.prepare(`SELECT 1 FROM spools s JOIN locations l ON l.id = ? AND namekey(l.name) = namekey(s.location) WHERE s.id = ?
+    AND l.bins >= ? AND NOT EXISTS (SELECT 1 FROM spools o WHERE o.bin_place = l.id AND o.bin = ? AND o.status <> 'empty'
+      AND o.id NOT IN (SELECT value FROM json_each(?)))`)
+    .get(place, id, bin, bin, JSON.stringify([id, ...moving]));
+  db.prepare('UPDATE spools SET bin = ?, bin_place = ? WHERE id = ?').run(fits ? bin : null, fits ? place : null, id);
 }
 
 /** Is this a usage line of a hand change, safe to write back? @param {any} l */
@@ -233,8 +250,9 @@ export function undoSpools(deps, items) {
   // first out of the slots, so that the one that lay there before finds it free
   for (const e of todo.filter(leavesSlot)) core.unloadSlot({ unit_id: e.cur.ams_unit_id, slot: e.cur.ams_slot, action: 'stock', location: text(e.item.was.location) });
   for (const e of todo) writeBack(deps, e);
+  const moving = todo.filter((x) => x.p.place).map((x) => x.item.id); // swapped rolls go back one after the other
   for (const e of todo.filter((x) => x.p.place)) {
-    const why = putBack(deps, { ...e, cur: /** @type {Snap} */ (snapshot(db, e.item.id)) });
+    const why = putBack(deps, { ...e, moving, cur: /** @type {Snap} */ (snapshot(db, e.item.id)) });
     if (why) kept.push(keep(e, why));
   }
   return { restored: todo.filter((e) => e.p.state || e.p.place || e.p.dried || e.p.notes || e.p.kind).length, kept };
@@ -249,7 +267,7 @@ export function createSpoolWrites({ db, send, readBody, transaction, updateRecor
   function saveRow(resource, id, body) {
     if (resource === 'spools') refuseOtherStatus(getRow(resource, id), body?._if_status);
     if (resource !== 'spools' || !body?._undo) return updateRecord(resource, id, body);
-    const { result, undo } = tracked(db, [id], () => updateRecord(resource, id, body));
+    const { result, undo } = tracked(db, [id, Number(body.swap_with) || 0], () => updateRecord(resource, id, body));
     return { ...result, undo };
   }
   /** POST spools/undo { items }: take changes back as far as nothing done since gets lost. @param {any} req @param {any} res */

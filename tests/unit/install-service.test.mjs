@@ -333,7 +333,7 @@ test('--remove-update-helper und --remove entfernen den Helfer', SKIP_HELPER, ()
   const remove = section('remove_services() {', '\n}\n');
   const names = ['UNIT_FILE', 'GATEWAY_UNIT', 'UPDATE_LOG', 'NEW_DIR', 'OLD_DIR', 'PREVIOUS_DIR', 'FAILED_DIR', 'UNIT_OLD', 'APP_DIR'];
   const vars = [...names.map((n) => `${n}="$ROOT_DIR/x/${n}"`), 'NAME=layerholm; GATEWAY_SERVICE=g; GW_SERVICE_OLD=o; SFX_ROLLBACK=.a; SFX_ROLLBACK_OLD=.b',
-    'SFX_RENAME=.c; SFX_RENAME_OLD=.d', 'service_off() { :; }; folder_old_name() { :; }'].join('\n');
+    'SFX_RENAME=.c; SFX_RENAME_OLD=.d', 'service_off() { :; }; alias_old() { :; }'].join('\n');
   const gone = run(all, 'remove_services', `${vars}\n${remove}\n}`);
   assert.equal(gone.status, 0, gone.out);
   assert.equal(fs.existsSync(path.join(all.root, 'usr/local/lib/layerholm')), false);

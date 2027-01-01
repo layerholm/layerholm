@@ -8,7 +8,8 @@ const AREAS = {
   diagnosis: 'Diagnose', drylog: 'Trocknen', emptyspools: 'Leerspulen', 'extra-fields': 'Zusatzfelder', gateway: 'Gast-Zugang', homeassistant: 'Home Assistant',
   hotends: 'Hotends', humidity: 'Feuchte', idle: 'Leerlauf', import: 'Import', incoming: 'Eingänge', interface: 'Darstellung', invoices: 'Rechnungen',
   'label-printers': 'Etikettendrucker', labels: 'Etiketten', library: 'Bibliothek', locations: 'Lagerorte', mail: 'E-Mail', maintenance: 'Wartung',
-  nfc: 'NFC', notify: 'Benachrichtigungen', offsite: 'Kopie auf NAS', overhead_contributions: 'Unkostenbeiträge', own_kinds: 'Eigene Arten', 'partial-spools': 'Anbrüche',
+  nfc: 'NFC', oauth: 'Assistenten', 'connect-assistant': 'Assistenten',
+  notify: 'Benachrichtigungen', offsite: 'Kopie auf NAS', overhead_contributions: 'Unkostenbeiträge', own_kinds: 'Eigene Arten', 'partial-spools': 'Anbrüche',
   parts: 'Kleinteile', planned: 'Warteschlange', plates: 'Druckplatten', power: 'Strom', printer: 'Drucker', printers: 'Drucker', printfiles: 'Druckdateien',
   printplus: 'Druck', prints: 'Druck', profiles: 'Steckbrief', projects: 'Projekte', 'purchase-receipts': 'Kaufbelege', purchases: 'Ware einbuchen',
   pv: 'Solarstrom', quotephoto: 'Angebotsfoto', 'receipt-archive': 'Belegarchiv', repairs: 'Reparaturen', safety: 'Sicherheit', sales: 'Verkauf',
@@ -23,6 +24,7 @@ const AREAS = {
   slips: 'Auftragszettel', mixer: 'Farbmischer', recipient: 'Rechnungsempfänger',
   pickup: 'Abholung', waste: 'Spülabfall',
   report: 'Problem melden', scaling: 'Skalierung', 'small-parts': 'Kleinteile', switchover: 'Umstellung', tablet: 'Tablet', wall: 'Wandanzeige',
+  layers: 'Schichtvorschau', 'shop-orders': 'Shop-Bestellungen',
   'year-review': 'Jahresrückblick', ui: 'Darstellung', update: 'Update', users: 'Benutzer', 'what-costs': 'Was kostet das?', wishes: 'Druckwünsche', expenses: 'Ausgaben',
 };
 const ACTIONS = { POST: 'angelegt/ausgeführt', PUT: 'geändert', PATCH: 'geändert', DELETE: 'gelöscht', restore: 'zurückgeholt' };

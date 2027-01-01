@@ -7,6 +7,8 @@ import { jsonExplained } from '../util/util.js';
 import { monoMs } from '../util/clock.js';
 import { MS_PER_MINUTE, MS_PER_SECOND } from '../util/time-units.js';
 import { HttpError } from '../http/http-error.js';
+import { isSample } from '../db/sample-marks.js';
+import { SAMPLE_REFUSAL } from '../printers/sample-printer.js';
 
 export const SENSORS_PER_PRINTER = 4;
 export const SENSOR_LABEL_MAX = 30;
@@ -154,12 +156,12 @@ function choicesOf(answer, now) {
   }).sort((a, b) => a.name.localeCompare(b.name, 'de') || a.entity.localeCompare(b.entity));
 }
 
-/** @typedef {{ db: any, getRow: Function, readBody: Function, reply: Function, logEvent: Function, functionAn: (key: string) => boolean,
+/** @typedef {{ db: any, getRow: Function, readBody: Function, reply: Function, logEvent: Function, featOn: (key: string) => boolean,
  *   getSettings: () => Record<string, any> }} SensorDeps */
 
 /** Values of all printers that have sensors. @param {SensorDeps} deps @param {ReturnType<typeof createStatesCache>} cache @returns {object} */
-function valuesOf({ db, functionAn }, cache) {
-  const rows = functionAn('printer_sensors') ? db.prepare('SELECT id, ha_sensors FROM printers WHERE active = 1').all() : [];
+function valuesOf({ db, featOn }, cache) {
+  const rows = featOn('printer_sensors') ? db.prepare('SELECT id, ha_sensors FROM printers WHERE active = 1').all() : [];
   const mine = rows.map((/** @type {any} */ row) => ({ id: row.id, chosen: sensorsOf(row) })).filter((/** @type {{ chosen: Chosen[] }} */ p) => p.chosen.length);
   if (!mine.length) return { pending: false, printers: {} };
   const answer = cache.read(), now = Date.now();
@@ -168,8 +170,8 @@ function valuesOf({ db, functionAn }, cache) {
 }
 
 /** The printer to set up: admins only, feature on. @param {SensorDeps} deps @param {any} req @param {unknown} id @returns {any} */
-function editable({ getRow, functionAn }, req, id) {
-  if (!functionAn('printer_sensors')) throw new HttpError(403, 'Sensoren am Drucker sind unter Einstellungen › Funktionen ausgeschaltet');
+function editable({ getRow, featOn }, req, id) {
+  if (!featOn('printer_sensors')) throw new HttpError(403, 'Sensoren am Drucker sind unter Einstellungen › Funktionen ausgeschaltet');
   if (req.me && req.me.role !== 'admin') throw new HttpError(403, 'Nur für Admins');
   const printer = getRow('printers', Number(id));
   if (!printer || !printer.active) throw new HttpError(404, 'Drucker nicht gefunden');
@@ -195,6 +197,7 @@ export function createSensorRoutes(deps) {
   async function save({ req, res }) {
     const body = await readBody(req);
     const printer = editable(deps, req, body.id);
+    if (isSample(db, 'printers', printer.id)) throw new HttpError(400, SAMPLE_REFUSAL);
     const chosen = checkedSensors(body.sensors);
     db.prepare('UPDATE printers SET ha_sensors = ? WHERE id = ?').run(chosen.length ? JSON.stringify(chosen) : null, printer.id);
     logEvent('info', 'Drucker', `${printer.name}: ${chosen.length} ${chosen.length === 1 ? 'Sensor' : 'Sensoren'} aus Home Assistant eingetragen`, req.me?.name || null);

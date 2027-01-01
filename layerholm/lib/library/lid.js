@@ -186,7 +186,7 @@ export function createLid(ctx) {
     const free = allNos.filter((n) => !onSpool.has(n));
     const caps = allNos.map((no) => {
       const s = onSpool.get(no);
-      return { no, heat: no > HEAT0, spool: s ? spoolLabel(s) : null, color_hex: s ? s.color_hex : null, color: s ? s.color : null };
+      return { no, heat: no > HEAT0, spool: s ? spoolLabel(s) : null, color_hex: s ? s.color_hex : null, more_colors: s ? s.more_colors : null, color: s ? s.color : null };
     });
     return send(res, 200, { last, heat_last: heatLast, heat0: HEAT0, used: onSpool.size, free, caps, hot_dry_materials: hotDryMaterials() }), true;
   }

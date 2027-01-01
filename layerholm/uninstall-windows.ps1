@@ -1,27 +1,21 @@
 ﻿# Remove Layerholm from Windows completely: stop the server, remove autostart, delete the data and program folders.
-# Call: double-click uninstall-windows.cmd   (options: -Yes = without asking, -KeepData, -RemoveNode; the old names still work, table legacy/aliases-p1.tsv, kind flag)
+# Call: double-click uninstall-windows.cmd   (options: -Yes = without asking, -KeepData, -RemoveNode)
 param(
   [switch]$Yes,
   [switch]$KeepData,
   [switch]$RemoveNode,
-  [Parameter(ValueFromRemainingArguments = $true)][string[]]$OldArgs
+  [Parameter(ValueFromRemainingArguments = $true)][string[]]$Rest
 )
 $ErrorActionPreference = 'Continue'
-# Old names come from the table legacy/aliases-p1.tsv (kind, old, new): switches (kind flag), keys in installation.json (kind json-key),
-# folder names (kind dir). An old switch is accepted and mapped to the new one; the console says which name to use.
+# Anything else stops the script before it deletes: a mistyped -KeepData must not be ignored.
+if ($Rest) { throw "Unbekannter Parameter: $($Rest[0])" }
+# Old names come from the table legacy/aliases-p1.tsv (kind, old, new): keys in installation.json (kind json-key), folder names (kind dir).
 $LegacyRows = @()
 $AliasFile = Join-Path $PSScriptRoot 'legacy\aliases-p1.tsv'
 if (Test-Path -LiteralPath $AliasFile) {
   $LegacyRows = @(Get-Content -LiteralPath $AliasFile -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $c = $_ -split "`t"; [pscustomobject]@{ Kind = $c[0]; Old = $c[1]; New = $c[2] } })
 }
 function Get-OldName([string]$kind, [string]$new) { ($LegacyRows | Where-Object { $_.Kind -eq $kind -and $_.New -eq $new } | Select-Object -First 1).Old }
-$LegacyParams = @{}
-foreach ($r in $LegacyRows) { if ($r.Kind -eq 'flag' -and $r.Old.StartsWith('-') -and -not $r.Old.StartsWith('--')) { $LegacyParams[$r.Old] = $r.New } }
-foreach ($u in @($OldArgs | Where-Object { $null -ne $_ })) {
-  if (-not $LegacyParams.ContainsKey($u)) { throw "Unbekannter Parameter: $u" }
-  Write-Host "Hinweis: Der Schalter $u ist veraltet, bitte $($LegacyParams[$u]) verwenden (der alte Name gilt vorerst weiter)."
-  Set-Variable -Name $LegacyParams[$u].TrimStart('-') -Value ([switch]$true)
-}
 # What Layerholm creates (shared/data-entries.tsv and legacy/data-entries-old.tsv): only these entries are ever deleted.
 $Entries = @(foreach ($f in 'shared\data-entries.tsv', 'legacy\data-entries-old.tsv') {
     $p = Join-Path $PSScriptRoot $f
@@ -96,8 +90,7 @@ if (Test-Path $info) {
 $t = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
 if ($t) {
   $a = ($t.Actions | Select-Object -First 1).Arguments
-  $names = @('Data'); $oldFlag = Get-OldName 'flag' '-Data'; if ($oldFlag) { $names += $oldFlag.TrimStart('-') }
-  if ($a -match ('-(?:' + ($names -join '|') + ')\s+"([^"]+)"')) { $DataDir = $Matches[1] }
+  if ($a -match '-Data\s+"([^"]+)"') { $DataDir = $Matches[1] }
 }
 
 Write-Host ''
@@ -123,7 +116,7 @@ if ($t) { Unregister-ScheduledTask -TaskName $task -Confirm:$false -ErrorAction 
 
 # 2b. remove the firewall rules of Layerholm (needs administrator rights)
 if (Get-NetFirewallRule -DisplayName 'Layerholm*' -ErrorAction SilentlyContinue) {
-  try { Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile', '-Command', "Get-NetFirewallRule -DisplayName 'Layerholm*' | Remove-NetFirewallRule"; Write-Host '✓ Firewall-Regeln entfernt' } catch { Write-Host '! Firewall-Regeln nicht entfernt (Administratorrechte abgelehnt) – „Windows Defender Firewall › Erweiterte Einstellungen“' -ForegroundColor Yellow }
+  try { Start-Process "$([Environment]::SystemDirectory)\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile', '-Command', "Get-NetFirewallRule -DisplayName 'Layerholm*' | Remove-NetFirewallRule"; Write-Host '✓ Firewall-Regeln entfernt' } catch { Write-Host '! Firewall-Regeln nicht entfernt (Administratorrechte abgelehnt) – „Windows Defender Firewall › Erweiterte Einstellungen“' -ForegroundColor Yellow }
 }
 
 # 3. Stop the running server: node processes whose command line names server.js of this folder, on whatever port. Another

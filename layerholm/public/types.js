@@ -16,14 +16,18 @@
  * @property {string} material
  * @property {string} [color]
  * @property {string} [color_hex]
+ * @property {string} [more_colors]  up to two further colors, comma-separated
  * @property {'new'|'opened'|'empty'} status
  * @property {number} [weight_g]     filament of a full spool (g)
+ * @property {number|null} [heavier_from] remainder before a much heavier weighing of the scale
  * @property {number|null} [weigh_g] grams no longer booked (empty according to the app, printer kept pulling) → „bitte wiegen“
  * @property {string|null} [missing_prev] "status|remaining weight|airtight since" (the last only if packed) before "used up"
  * @property {string|null} [missing_at]
  * @property {boolean} [takeBack] only in the app: saving the remainder brings a used-up spool back
  * @property {number|null} [remaining_g]  remaining weight without spool (g)
  * @property {string} [location]
+ * @property {number|null} [bin]  compartment at the place (bins.js: only counts while bin_place matches)
+ * @property {number|null} [bin_place]  number of the place the compartment belongs to
  * @property {number|null} [ams_unit_id]
  * @property {number|null} [cap_no]  number of the QR lid
  * @property {number} [price]  purchase price (€)
@@ -42,7 +46,7 @@
  * @property {string|null} [airtight_base]  ISO date from which airtight_days counts
  * @property {number} [is_sample]  1 = sample
  * @property {number} [refill]  1 = refill spool without a reel
- * @property {number|null} [reel_id] sample: variety of the empty spool it is on, 0 = none, null = not asked
+ * @property {number|null} [reel_id] sample or refill: variety of the empty spool it is on, 0 = none, null = not asked
  * @property {number|string|null} [tare_g]  own empty-spool weight (g); in the form also '' (= manufacturer value)
  * @property {string|null} [lent_to]  lent to
  * @property {string|null} [lent_until]  ISO date
@@ -87,6 +91,8 @@
  * @property {number|null} [sort]
  * @property {number|null} [position] own order set by hand; empty = by name
  * @property {number|null} [parent_id]
+ * @property {number} [bins]  number of compartments, 0 = none
+ * @property {number} [bin_columns]  how many of them stand side by side in the shelf view, 0 = as many as fit
  * @property {number} [parent_slots]  occupied slots in the parent location (default 1)
  * @property {number} [is_dry]
  * @property {string|null} [only_status] comma list of 'new', 'opened', 'refill_new', 'sample'; '' = all (rule for the slot suggestion)
@@ -102,7 +108,6 @@
  * @property {string} name
  * @property {boolean} [wish_withdrawn] the guest withdrew the wish of this project
  * @property {{done:number,total:number}|null} [slip] job slip count (feature job_slip)
- * @property {boolean} [invoice_next] new order made from „Neue Rechnung“: „Rechnung stellen“ follows
  * @property {number|null} [customer_id]
  * @property {string|null} [stage]
  * @property {number} [closed]
@@ -160,7 +165,7 @@
  * Field definition from FIELDS
  * @typedef {{ k: string, l: string, type?: string, list?: string, req?: boolean, full?: boolean, hint?: string, feat?: string,
  * below?: boolean, weights?: boolean, accessories?: boolean,
- * options?: Object<string,string>, placeholder?: string, colorName?: string }} AppField
+ * options?: Object<string,string>, placeholder?: string, colorName?: string, more?: boolean, moreValue?: string }} AppField
  */
 /**
  * Remaining weight of a spool (stockRemainingInfo)
@@ -176,14 +181,14 @@
  */
 /**
  * Data sheet of a variety from /api/sorts
- * @typedef {{ manufacturer: string, material: string, color?: string, min_stock?: number|null,
+ * @typedef {{ manufacturer: string, material: string, color?: string, min_stock?: number|null, stopped?: boolean,
  * lead_days?: number|null, nozzle_temp?: string, bed_temp?: string, plate?: string, density?: number|null,
  * td?: number|null, flow_ratio?: number|null, k_value?: number|null, studio_profile?: string, notes?: string, extra?: object }} AppSort
  * */
 /**
  * Hit from /api/filamentdb
  * @typedef {{ m: string, mat: string, n: string, hex?: string, w?: number, sw?: number, st?: string, et?: number[], bt?: number[], flow?: number, d?: number, own?: boolean,
- * src?: string }} AppFdbItem
+ * src?: string, more?: string }} AppFdbItem
  */
 /**
  * State of the filament database search
@@ -191,8 +196,15 @@
  */
 /**
  * Header data of the stock page (stockPageData)
- * @typedef {{ active: Spool[], samples: Spool[], locOpts: Array<{v: string, label: string}>, mats: string[], traits: string[], under: Array<AppSort & {present: number}>, dry:
- * Spool[], undecided: Spool[] }} AppStockPageData
+ * @typedef {{ active: Spool[], under: Array<AppSort & {present: number}>, dry: Spool[], undecided: Spool[] }} AppStockPageData
+ */
+/**
+ * Answer of GET stock-summary ("view only" gets no value and no unpriced)
+ * @typedef {{ grams: number, unknown: number, low_ids: number[], value?: number, unpriced?: number, last_use: Record<number, string> }} AppStockSummary
+ */
+/**
+ * One button of a filter group (cap = occupancy of a storage location, depth = level in the tree)
+ * @typedef {{ v: string, label: string, n: number, cap?: string, depth?: number }} AppStockChoice
  */
 /**
  * Drawing context of the stock list
@@ -200,7 +212,7 @@
  */
 /**
  * State of the remaining weight window
- * @typedef {{ r: AppRestInfo|null, tare: AppTare|null, current: number|null, full: number }} AppRestCtx
+ * @typedef {{ r: AppRestInfo|null, tare: AppTare|null, current: number|null, full: number, newTare?: boolean }} AppRestCtx
  */
 /**
  * Empty prediction of a spool (/api/forecast)
@@ -213,7 +225,7 @@
  */
 /**
  * Empty spool variety from /api/emptyspools
- * @typedef {{ id: number, manufacturer: string, name: string, size_g: number, count: number }} AppEmptySpool
+ * @typedef {{ id: number, manufacturer: string, name: string, size_g: number, count: number, tare_g?: number|null }} AppEmptySpool
  */
 /**
  * Origin „aus Bestellmail“ of a goods receipt (draft.ki)
@@ -238,6 +250,7 @@
  * @property {string} [material]
  * @property {string} [color]
  * @property {string} [color_hex]
+ * @property {string} [more_colors]
  * @property {number|string} [weight_g]
  * @property {string} [name]  hotend name
  * @property {string} [size]
@@ -249,6 +262,8 @@
  * @property {string} price  input text, e.g. „4,99“
  * @property {string} [notes]
  * @property {'unit'|'total'} price_mode
+ * @property {string} [vat_mode]  'gross' | 'net' | '' (not said), feature purchase_vat
+ * @property {number|string} [vat_pct]
  * @property {string} [location]
  * @property {boolean} [is_sample]
  * @property {boolean} [refill]
@@ -259,6 +274,7 @@
  * @property {number} [warranty_months]
  * @property {string} [warranty_until]
  * @property {number} [shopping_id]  shopping-list entry the line was taken from
+ * @property {boolean} [shipping_in]  the price holds its shipping already (back from a receipt)
  * @property {{mail?: string, hints?: string[], assumed?: string[], ok?: string[]}} [ki]
  */
 /**
@@ -269,6 +285,8 @@
  * @property {string|number} shipping  input text (number if taken over from the order email)
  * @property {boolean} distribute_shipping
  * @property {string} [extra_shipping]  input text: shipping charged on top for this part delivery
+ * @property {string} [shipping_vat_mode]  as vat_mode of a line, for the shipping
+ * @property {number|string} [shipping_vat_pct]
  * @property {string} notes
  * @property {string} [order_no]
  * @property {AppReceiptLine[]} items
@@ -378,6 +396,7 @@
  * @typedef {object} AppShopItem
  * @property {number} id
  * @property {'spool'|'other'} kind
+ * @property {number|null} [custom_kind]  own kind the filament is wanted for
  * @property {string} [manufacturer]
  * @property {string} [material]
  * @property {string} [color]
@@ -502,6 +521,7 @@
  * Item from /api/costs
  * @typedef {object} AppCostEntry
  * @property {string} kind  'expense', 'plate', 'hotends' or filament/shipping item
+ * @property {Record<string, number>} [amount_shares]  a shared plate: what each printer carries of it
  * @property {number} [id]
  * @property {number} [purchase_id]
  * @property {string} description
@@ -593,8 +613,10 @@
  * Response of /api/insights
  * @typedef {object} AppInsights
  * @property {AppPeriod|null} [period] selected period (null without the period query parameter)
+ * @property {PeriodCompare|null} [compare] key figures of the period and of the stretch before (null without a period)
+ * @property {Array<any>} [waste] failed prints and waste of the period
  * @property {{count: number, hours: number, cost: number, failed: number, partial: number, grams: number, failed_grams: number, failed_cost: number,
- *   unrated?: number, unrated_g?: number}} prints
+ *   unrated?: number, unrated_g?: number, marked?: number, marked_g?: number}} prints
  * @property {Array<{reason: string, n: number}>} [fail_reasons]
  * @property {Array<{material: string, grams: number, rated_g: number, failed: number}>} fail_by_material
  * @property {CostRates} rates
@@ -622,12 +644,26 @@
  * @property {string} [name]
  * @property {number|boolean} [success]
  * @property {number} [unrated] 1 = outcome still open
+ * @property {string} [mark] 'test' or 'aborted'
  * @property {string} [project]
  * @property {number} [cost]
  */
 /**
  * Response of /api/spoolusage/<id>
  * @typedef {{ rows: AppSpoolUsageRow[], spools: Spool[] }} AppSpoolUsage
+ */
+/**
+ * One booking of a spool for the chart of its card (history of /api/spoolusage/<id>)
+ * @typedef {{ id: number, date: string, created_at: string, remaining_after: number|null, delta_g: number, source: string|null,
+ *   print_id: number|null, name: string|null }} AppSpoolBooking
+ */
+/**
+ * Chart of the spool card: a booking with its moment, the conversion into the picture and the chart itself
+ * @typedef {{ b: AppSpoolBooking, t: number }} AppHistPoint
+ * @typedef {{ w: number, from: number, to: number, scale: { hi: number, ticks: number[] }, x0: number, x1: number, y1: number, x: (t: number) => number,
+ *   y: (g: number) => number }} AppHistFrame
+ * @typedef {{ points: AppHistPoint[], rest: number|null, fc: AppForecast|null, days: number, open: boolean, full: number, now: number, range: number,
+ *   width: number, shown: AppHistPoint[], frame: AppHistFrame|null, at: number }} AppHistChart
  */
 /**
  * State of the usage window (pick 0 = all spools)

@@ -5,7 +5,7 @@
 // it is rebuilt from the previous version plus the append-only log (the broken one stays as a copy). Every entry carries the ID of the installation,
 // so that after a move of foreign data own old entries do not hit foreign customers with the same number.
 // Form of an entry: { kind: 'guest' | 'customer' | 'wish', id, ... }. Before NAMES_VERSION 16 (package 4) the fields were German
-// (lib/db/legacy/delete-list.json): they are still read and turned into the new form; deleteListBack writes the old form again for the way back.
+// (lib/db/legacy/delete-list.json): they are still read and turned into the new form.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -14,7 +14,6 @@ import { customerAnonymizeDb } from '../billing/sales.js';
 import { wishFilesRemove } from '../guests/wish-files.js';
 import { wishTraceKeep, wishTraces } from '../guests/wish-traces.js';
 import { historyDelete } from '../guests/wish-history.js';
-import { newValue } from './values-migration.js';
 import { settingSet } from '../core/setting-save.js';
 import { jsonOr } from '../util/util.js';
 import { E2_FILES } from '../core/data-names.js';
@@ -47,25 +46,21 @@ const KIND_TABLE = { guest: 'users', customer: 'customers', wish: 'wishes' };
  */
 
 /**
- * An entry in the other form: field names (and the kind) moved old <-> new. Anything that is no object comes back unchanged; a field that exists
- * in both forms keeps the value of the target field.
+ * An entry with the German field names from before the beta, in the form of today; a package of v2026.12.29 can still carry them.
+ * Anything that is no object comes back unchanged; a field that exists in both forms keeps the value of today's field.
  * @param {any} entry stored entry
- * @param {boolean} back true: new -> old, false: old -> new
  * @returns {any}
  */
-function entryForm(entry, back) {
+function entryForm(entry) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
-  const fields = back ? Object.fromEntries(Object.entries(OLD_FORM.fields).map(([old, now]) => [now, old])) : OLD_FORM.fields;
-  const kinds = back ? Object.fromEntries(Object.entries(OLD_FORM.kinds).map(([old, now]) => [now, old])) : OLD_FORM.kinds;
   /** @type {Record<string, any>} */
   const out = {};
   for (const [key, value] of Object.entries(entry)) {
-    const target = Object.hasOwn(fields, key) ? fields[key] : key;
-    if (target !== key && Object.hasOwn(entry, target)) continue; // exists in both forms: the target field wins
+    const target = Object.hasOwn(OLD_FORM.fields, key) ? OLD_FORM.fields[key] : key;
+    if (target !== key && Object.hasOwn(entry, target)) continue;
     out[target] = value;
   }
-  const kindField = back ? String(Object.keys(OLD_FORM.fields).find((old) => OLD_FORM.fields[old] === 'kind')) : 'kind'; // the field that holds the kind
-  if (typeof out[kindField] === 'string' && Object.hasOwn(kinds, out[kindField])) out[kindField] = kinds[out[kindField]];
+  if (typeof out.kind === 'string' && Object.hasOwn(OLD_FORM.kinds, out.kind)) out.kind = OLD_FORM.kinds[out.kind];
   return out;
 }
 
@@ -92,7 +87,7 @@ function fileRead(file) {
   if (st.size > FILE_MAX_BYTES) throw new Error('Löschliste zu groß');
   const j = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!Array.isArray(j)) throw new Error('Löschliste hat ein falsches Format');
-  return j.map((e) => entryForm(e, false)).filter(valid);
+  return j.map((e) => entryForm(e)).filter(valid);
 }
 /** Usable entry? @param {any} e @returns {boolean} */
 const valid = (e) => !!e && typeof e === 'object' && KINDS.has(e.kind) && Number.isInteger(e.id);
@@ -112,7 +107,7 @@ function logRead(dir) {
   const st = statOf(file);
   if (!st) return [];
   if (st.size > FILE_MAX_BYTES) throw new Error('Löschliste zu groß');
-  return fs.readFileSync(file, 'utf8').split('\n').map((line) => entryForm(jsonOr(line, null), false)).filter(valid);
+  return fs.readFileSync(file, 'utf8').split('\n').map((line) => entryForm(jsonOr(line, null))).filter(valid);
 }
 
 /** Unite two lists (every entry once, order of the first). @param {Deletion[]} a @param {Deletion[]} b @returns {Deletion[]} */
@@ -281,7 +276,7 @@ export function createDeleteList({ db, DATA_DIR, HttpError, transaction, deleteG
    */
   function guestAgain(e) {
     const u = db.prepare('SELECT id, name, role FROM users WHERE id = ?').get(e.id);
-    if (u && (newValue('users', 'role', u.role) !== 'guest' || namedChecksum(u.name, e.salt) !== e.name_check)) return 0; // somebody else: do not touch
+    if (u && (u.role !== 'guest' || namedChecksum(u.name, e.salt) !== e.name_check)) return 0; // somebody else: do not touch
     if (u) { db.prepare('DELETE FROM sessions WHERE user_id = ?').run(u.id); db.prepare('DELETE FROM users WHERE id = ?').run(u.id); }
     const wishes = db.prepare('SELECT COUNT(*) AS n FROM wishes WHERE user_id = ?').get(e.id)?.n || wishTraces(db, e.id).length;
     if (wishes) guestDataDelete(e.id);
@@ -357,48 +352,3 @@ export function createDeleteList({ db, DATA_DIR, HttpError, transaction, deleteG
   };
 }
 
-/**
- * The way back for one list file: write it in the old form. A missing or unreadable file stays as it is; run again, it changes nothing.
- * @param {string} file list file
- * @returns {number} entries turned
- */
-function listFileBack(file) {
-  let list;
-  try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return 0; /* no file or unreadable: left alone */ }
-  if (!Array.isArray(list)) return 0;
-  const turned = list.map((e) => entryForm(e, true));
-  if (JSON.stringify(turned) === JSON.stringify(list)) return 0;
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(turned));
-  fs.renameSync(`${file}.tmp`, file);
-  return list.length;
-}
-
-/**
- * The way back for the log (one entry per line): write the lines in the old form.
- * @param {string} log log file
- * @returns {number} lines turned
- */
-function logBack(log) {
-  let lines;
-  try { lines = fs.readFileSync(log, 'utf8').split('\n'); } catch { return 0; /* no log */ }
-  const turnedLines = lines.map((line) => {
-    const entry = jsonOr(line, null);
-    return entry === null ? line : JSON.stringify(entryForm(entry, true));
-  });
-  if (turnedLines.join('\n') === lines.join('\n')) return 0;
-  fs.writeFileSync(`${log}.tmp`, turnedLines.join('\n'));
-  fs.renameSync(`${log}.tmp`, log);
-  return lines.filter(Boolean).length;
-}
-
-/**
- * The way back: turn the delete list files in the data folder into the old form that a previous version (before NAMES_VERSION 16) reads only. Without
- * this the previous version would filter every new entry out as invalid and deleted people could come back. Files that are missing or unreadable
- * stay as they are (the next start rebuilds them). Run again, it changes nothing.
- * @param {string} dir data folder
- * @returns {number} entries turned into the old form
- */
-export function deleteListBack(dir) {
-  const files = [DELETE_LIST_FILE, BEFORE_FILE, OLD_LIST_FILE].map((name) => listFileBack(path.join(dir, name)));
-  return files.reduce((sum, n) => sum + n, 0) + logBack(path.join(dir, LOG_FILE));
-}

@@ -14,12 +14,12 @@ Before every "I'll just tidy this up", ask yourself whether the thing is listed 
 - **Decision:** `tools/code-check.mjs` measures the rules of the project: functions at most 25 lines, at most two levels, JSDoc with content, lines at most 180 characters. `tools/type-check.mjs` calls `tsc` over JSDoc.
 - **Reason:** The limits are tighter than anything standard rules offer. The checker knows the exception for factories and keeps a state that may not rise.
 - **Against:** You maintain your own tool including its self-test (`tools/code-check-test.mjs`).
-- **Do not:** Do not weaken a rule to make a finding disappear. An exception goes in `tools/code-exceptions.json` with `grund` and `ausweg`.
+- **Do not:** Do not weaken a rule to make a finding disappear. An exception goes in `tools/code-exceptions.json` with `reason` and `remedy`.
 
 ## 3. A state that may only fall
 - **Decision:** Old defects (magic numbers, one-liners without JSDoc, duplicate lines, loose types) are stored as a number in `tools/code-state.json` and `tools/type-state.json`. A new value is an error. You write improvements down with `--lower-state` and commit them.
 - **Reason:** The existing stock cannot be cleaned up in a day, but new defects should not be added.
-- **Against:** A number does not say where the defect lies. The barometer at the end of `node tools/check.mjs` shows the trends, `--bericht <file>` shows the places.
+- **Against:** A number does not say where the defect lies. The barometer at the end of `node tools/check.mjs` shows the trends, `--report <file>` shows the places.
 - **Do not:** Never raise the state by hand. A number that rises is a finding.
 
 ## 4. Factories may be longer than 25 lines
@@ -52,14 +52,14 @@ Before every "I'll just tidy this up", ask yourself whether the thing is listed 
 - **Against:** A German technical term („Rolle“, „Werkstatt“) does not always have an English counterpart without a double meaning. The glossary in [glossary.md](glossary.md) resolves this, and `tools/ambiguous-names.mjs` checks new names.
 - **Do not:** No new German names. `tools/german-all.mjs` counts them, the state may not rise, and a new line with a German name turns the chain red.
 
-## 9. Old names stay valid, the app converts at start
-- **Decision:** What an installation has stored (data folder, tables, settings, environment variables, API paths), the app converts to the new names itself at start. It keeps reading old names and writes one line to the log. Backups with old names can still be restored. The tables for this are `shared/legacy-env.tsv` (variables) and `lib/http/api-aliases.tsv` (paths).
-- **Reason:** Installations run in workshops without anyone reading beforehand what changes. An update must not break anything.
-- **Against:** The transition layer stays in the code as long as old backups and scripts exist.
-- **Do not:** The fixed bytes with which existing data is encrypted stay unchanged (`lib/core/format-ids.js`, test with control check). Do not remove an old name without a test that starts an installation with old names.
+## 9. Old data stops at v2026.12.29, old outside names stay valid
+- **Decision:** The app converts no data from before 26.12.2026. Start, update and restore recognise such data, say so and change nothing (`lib/core/legacy/pre-beta.js`); v2026.12.29 converts them. Names that scripts and settings files of users hold stay valid: environment variables (`shared/legacy-env.tsv`), API paths (`lib/http/api-aliases.tsv`) and request fields (`lib/http/field-aliases.tsv`). The list for users is [LEGACY-NAMES.md](../layerholm/LEGACY-NAMES.md).
+- **Reason:** v2026.12.29 already does the conversion, once per installation. Keeping it twice costs code in every part of the program.
+- **Against:** Whoever skips versions has to take the step through v2026.12.29.
+- **Do not:** The fixed bytes with which existing data is encrypted stay unchanged (`lib/core/format-ids.js`, test with control check). Do not remove an outside name without a test that still uses it. Change the database only by adding, so that v2026.12.29 still runs on the data (`tests/unit/schema-way-back.test.mjs`).
 
 ## 10. One repository, and German names that stay
-- **Decision:** App, gateway, Home Assistant add-on, Windows setup, Proxmox script and the firmware of the scale live in one repository. Under the surface some German names stay on purpose: the wire of sync protocol 9, the information under Art. 15 DSGVO, the Telegram commands, the hash routes (they stand in mails, on labels and in saved start pages), the setup task `pforte` (the setup remembers the choice under this name) and the Windows service wrapper `layerholm-dienst.exe`.
+- **Decision:** App, gateway, Home Assistant add-on, Windows setup, Proxmox script and the firmware of the scale live in one repository. Some German names stay on purpose: the Telegram commands, the hash routes (they stand in mails, on labels and in saved start pages), the names of the network shares, the file names of the PDF booklets and the setup task `pforte` (the Windows setup remembers the choice under this name). The words users see or type are listed in `tools/german-visible.tsv`. App and gateway speak one protocol; its number and the rule for raising it stand in `shared/protocol.js`.
 - **Reason:** It is one product with several ways to run it. The names that stay are stored or sent by installations, older versions or devices outside the update.
 - **Against:** The English rule has exceptions you must know.
-- **Do not:** Do not rename one of these without a test that starts an installation with the old name and a way back to the previous version.
+- **Do not:** Do not rename one of these without a test that uses the old name and a way back to the previous version.

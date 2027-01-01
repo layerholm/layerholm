@@ -154,7 +154,7 @@ test('Abbild und Add-on: Benutzer gateway, Programm kopiert, Port 3100 aus, Opti
   assert.match(cfg, /^ {2}3100\/tcp: null$/m, 'der Gäste-Port ist ab Werk nicht veröffentlicht');
   assert.match(cfg, /^ {2}guest_gateway: false$/m);
   assert.match(cfg, /^ {2}guest_gateway: bool$/m);
-  assert.doesNotMatch(cfg, /^ {2}\w+: bool\?$/m, 'old option names are not in the schema; options-migration.js carries their values over (tests/unit/ha-options-legacy.test.mjs)');
+  assert.doesNotMatch(cfg, /^ {2}\w+: bool\?$/m, 'no optional old option in the schema');
   assert.match(readFile('layerholm/docker-compose.yml'), /^ {2}# guest-gateway:$/m, 'zweiter Container als auskommentiertes Beispiel');
   assert.match(readFile('layerholm/docker-compose.yml'), /GATEWAY_ONLY: "1"/);
 });
@@ -246,7 +246,7 @@ test('Add-on: Option printfiles_private steht in options und schema, ab Werk aus
   const cfg = read(fileURLToPath(new URL('../../homeassistant/layerholm/config.yaml', import.meta.url))).replace(/\r\n/g, '\n');
   assert.match(cfg, /^ {2}printfiles_private: false$/m);
   assert.match(cfg, /^ {2}printfiles_private: bool$/m);
-  assert.doesNotMatch(cfg, /^ {2}\w+: bool\?$/m, 'no optional old option in the schema (their values are carried over by options-migration.js)');
+  assert.doesNotMatch(cfg, /^ {2}\w+: bool\?$/m, 'no optional old option in the schema');
 });
 
 // D4 (a11a-5): Both images (Docker and add-on) tell the gateway that it runs under Docker; there a guest counts as "outside" by default.

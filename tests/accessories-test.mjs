@@ -30,6 +30,7 @@ oldInsert.run('2025-03-01', 'Zubehör', 'Spachtel', 12.5, 'Baumarkt');
 oldInsert.run('2025-03-02', 'Strom', 'Abschlag März', 30, null);
 oldInsert.run('2025-03-03', 'Kleinteile', 'Schrauben M3', 5, null);
 oldInsert.run('2025-03-04', 'Ersatzteile', 'PTFE-Schlauch', 9, 'Shop X');
+old.exec('PRAGMA user_version = 23');
 old.close();
 
 const S = await startServer({ data });

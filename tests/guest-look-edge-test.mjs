@@ -13,7 +13,7 @@ const MARK = "(() => { const i = document.querySelector('.head-picture'); return
 async function join() {
   ok(await edgeOpen(edge, `${s.G}/e/${token}`, "!!document.querySelector('#pw2')"), 'invitation page');
   await inPage(`(() => { for (const id of ['pw', 'pw2']) { const f = document.getElementById(id); f.value = ${JSON.stringify(PASSWORD)};
-    f.dispatchEvent(new Event('input', { bubbles: true })); } document.querySelector('form button, #app button').click(); return true; })()`);
+    f.dispatchEvent(new Event('input', { bubbles: true })); } [...document.querySelectorAll('button')].find((b) => b.textContent === 'Konto anlegen').click(); return true; })()`);
   ok(await waitInPage(edge, `!!${button('Neuer Wunsch')}`), 'invitation redeemed, signed in');
 }
 

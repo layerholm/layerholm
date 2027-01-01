@@ -109,7 +109,6 @@ function guestDraftSave() {
   try {
     if (guestE.ref) { guestEditSave(); return; }
     sessionStorage.setItem(GUEST_DRAFT, JSON.stringify({ ...guestE, owner: guestOwner })); // the tab may see another account next
-    if (typeof guestOldDraftRemove === 'function') guestOldDraftRemove();
     // the text only: uploaded files and photos stay with this tab
     if (guestOwner) localStorage.setItem(`${GUEST_DRAFT}:${guestOwner}`, JSON.stringify({ saved: Date.now(), draft: { ...guestE, file: null, images: [] } }));
   } catch { /* storage blocked or full: draft stays in memory */ }
@@ -139,8 +138,7 @@ function guestDraftRead() {
   try {
     const tab = JSON.parse(sessionStorage.getItem(GUEST_DRAFT) || 'null');
     // another account may have left its draft in the tab (session ran out, then someone else signed in): that one is not taken
-    const e = (tab?.owner && tab.owner !== guestOwner ? null : tab) || (typeof guestOldDraftRead === 'function' ? guestOldDraftRead() : null)
-      || (typeof guestDraftKept === 'function' ? guestDraftKept() : null);
+    const e = (tab?.owner && tab.owner !== guestOwner ? null : tab) || (typeof guestDraftKept === 'function' ? guestDraftKept() : null);
     if (!e || typeof e !== 'object' || e.ref || !Array.isArray(e.colors)) return guestEmptyDraft();
     const empty = guestEmptyDraft();
     // The ID is kept with the draft (also after reload); a missing or broken one is replaced by a new one.
@@ -154,7 +152,6 @@ function guestDraftDelete(edits) {
   try {
     sessionStorage.removeItem(GUEST_DRAFT);
     localStorage.removeItem(`${GUEST_DRAFT}:${guestOwner}`);
-    if (typeof guestOldDraftRemove === 'function') guestOldDraftRemove();
   } catch { /* storage blocked: nothing to delete */ }
 }
 
@@ -380,7 +377,7 @@ function guestStep2(card) {
 function guestColorBoxes(card) {
   const offer = guestOpt.colors;
   const own = guestE.colors.filter((x) => !offer.some((f) => f.name === x.name));
-  const fs = guestEl('fieldset');
+  const fs = guestEl('fieldset', '', 'tiles colors');
   if (!offer.length) card.append(guestEl('p', 'Die Werkstatt hat noch keine Farben eingetragen. Schreib deine Wunschfarbe in das Feld darunter.', 'hint'));
   if (!offer.length && !own.length) return fs; // l12-8: without any color there is no empty box with only a heading on the page
   const max = guestColorsMax();
@@ -490,7 +487,9 @@ function guestStep3(card) {
   const entries = [...guestOpt.materials, ...gone].map((m) => ({ value: `m:${m}`, text: m }));
   entries.push({ value: 'advise', text: 'Weiß ich nicht, bitte beraten' });
   const chosen = guestE.advise ? 'advise' : guestE.material ? `m:${guestE.material}` : '';
-  card.append(guestRadios('guest-material', 'Welches Material soll es sein?', entries, chosen));
+  const radios = guestRadios('guest-material', 'Welches Material soll es sein?', entries, chosen);
+  radios.className = 'tiles'; // short names side by side; the sentence about the advice takes the whole line
+  card.append(radios);
   card.append(guestEl('p', 'Wenn du nichts wählst, sucht die Werkstatt das passende Material aus.', 'hint'));
   const purpose = guestPurposeField();
   card.append(...purpose.parts);

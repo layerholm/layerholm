@@ -1,5 +1,6 @@
 // Switches and choices of install.sh and the Proxmox installer, as documented
 
+import { API_ALIASES } from '../../layerholm/lib/http/api-aliases.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -7,10 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { tempDir } from '../../tools/temp-run.mjs';
 import { rightsEntries } from '../../layerholm/lib/core/operating-hints.js';
-import { DOC_YES, DOC_NO } from '../legacy/german-data.mjs';
 import { fileURLToPath } from 'node:url';
-import { API_ALIASES } from '../../layerholm/lib/http/api-aliases.js';
-import { SETTING_RENAMES, TABLE_RENAMES, COLUMN_RENAMES } from '../../layerholm/lib/db/names-migration.js';
 import { BASH } from './shell-probe.helpers.mjs';
 
 // ---------- install table ----------
@@ -115,7 +113,7 @@ test('R31: install.sh zieht die Einstellungsdatei auf höchstens 0640 zu und leg
 });
 
 // ---------- installation tables ----------
-// Audit run 12 (m12-3, f12-5): The switch tables in layerholm/LEGACY-NAMES.md (API paths, setting keys, tables, columns,
+// Audit run 12 (m12-3, f12-5): The switch tables in layerholm/LEGACY-NAMES.md (API paths,
 // environment variables) are hand copies. This test compares each with its source in the code and reports what is missing or extra.
 // Control check: a changed row and a missing row are noticed.
 
@@ -155,24 +153,6 @@ export function mapDiff(doc, code) {
 /** Two columns of a table as a mapping. @param {string} header header row @returns {Map<string, string>} */
 const pairs = (header) => new Map(tableRows(DOC, header).map((r) => [r[0], r[1]]));
 
-/** Table under a bold heading such as "**Tabellen.**". @param {string} title @returns {Map<string, string>} */
-function tableOf(title) {
-  const at = DOC.indexOf(`**${title}**`);
-  return new Map(tableRows(DOC.slice(at), '| Alter Name').map((r) => [r[0], r[1]]));
-}
-
-// source guard: the table in LEGACY-NAMES.md is a hand copy of the migration list
-test('Einstellungsschlüssel: die Tabelle nennt alle alten Schlüssel der Migration (f12-5)', () => {
-  assert.deepEqual(mapDiff(pairs('| Alter Schlüssel'), new Map(Object.entries(SETTING_RENAMES))), []);
-});
-
-// source guard: the tables in LEGACY-NAMES.md are hand copies of the migration lists
-test('Tabellen und Spalten der Datenbank: die Tabellen stimmen mit der Migration überein', () => {
-  assert.deepEqual(mapDiff(tableOf('Tabellen.'), new Map(Object.entries(TABLE_RENAMES))), []);
-  const columns = new Map(Object.entries(COLUMN_RENAMES).flatMap(([t, cols]) => Object.entries(cols).map(([o, n]) => [`${t}.${o}`, `${t}.${n}`])));
-  assert.deepEqual(mapDiff(pairs('| Alte Spalte'), columns), []);
-});
-
 // source guard: the table in LEGACY-NAMES.md is a hand copy of legacy-env.tsv
 test('Umgebungsvariablen: die Tabelle stimmt mit legacy-env.tsv überein', () => {
   const tsv = fs.readFileSync(`${ROOT}layerholm/shared/legacy-env.tsv`, 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
@@ -186,10 +166,10 @@ const bare = (path) => path.replace('/api/', '');
 const words = (m) => [...m].map(([a, b]) => `${a} → ${b}`).join(', ');
 
 // source guard: the table in LEGACY-NAMES.md is a hand copy of the API aliases
-test('API-Pfade: die Tabelle stimmt mit api-aliases.tsv überein, auch Unterpfade und „Dauerhaft“ (m12-3)', () => {
+test('API-Pfade: die Tabelle stimmt mit api-aliases.tsv überein, auch die Unterpfade (m12-3)', () => {
   const doc = new Map(tableRows(DOC, '| Alter Bereich')
-    .map(([old, area, words, lasting]) => [bare(old), `${bare(area)}|${words === '–' ? '' : words}|${lasting}`]));
-  const code = new Map([...API_ALIASES].map(([old, r]) => [old, `${r.area}|${words(r.words)}|${r.lasting ? DOC_YES : DOC_NO}`]));
+    .map(([old, area, sub]) => [bare(old), `${bare(area)}|${sub === '–' ? '' : sub}`]));
+  const code = new Map([...API_ALIASES].map(([old, r]) => [old, `${r.area}|${words(r.words)}`]));
   assert.deepEqual(mapDiff(doc, code), []);
 });
 

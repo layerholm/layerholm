@@ -16,6 +16,12 @@ export const FEATURES = SCRIPT.slice(P0, P1);
 const R0 = SCRIPT.indexOf('# ---- Start check and rollback');
 const R1 = SCRIPT.indexOf('# ---- End start check');
 if (R0 < 0 || R1 < 0) throw new Error('install.sh: Abschnitt „Start-Prüfung und Rückweg“ fehlt');
+/** Mark a program folder as one since v2026.12.26; without the marker the way back refuses it. @param {string} dir @returns {void} */
+export function markSinceBeta(dir) {
+  fs.mkdirSync(path.join(dir, 'lib', 'db'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'lib', 'db', 'names-migration.js'), 'export const NAMES_VERSION = 23;\n');
+}
+
 /** Rollback functions (roll_back, healthy ...); the gateway functions call them on a joint rollback (bt11-3) */
 const REGION = SCRIPT.slice(R0, R1);
 const L0 = SCRIPT.indexOf('# ---- Old names of the environment variables');

@@ -1,25 +1,5 @@
 {
- "note": "Old German words of the backup and the receipt archive that requests, the browser and old stored data may still carry (lib/backup/old-words.js): group -> old word -> new word.",
- "dbMarker": ".geprueft",
-  "tempPrefixBefore": "netz",
- "modes": {
-  "taeglich": "daily",
-  "woechentlich": "weekly",
-  "monatlich": "monthly",
-  "beleg": "per_receipt",
-  "hand": "manual"
- },
- "kinds": {
-  "nacht": "night",
-  "medien": "media",
-  "komplett": "complete"
- },
- "destinations": {
-  "eigen": "own"
- },
- "parts": {
-  "belege": "receipts",
-  "kunden": "customers",
-  "beide": "both"
- }
+  "note": "Old German words that stored data still carries: the marker of an already checked database (lib/backup/virus-scan.js) and the prefix of temporary folders on the network (lib/backup/network-target.js).",
+  "dbMarker": ".geprueft",
+  "tempPrefixBefore": "netz"
 }

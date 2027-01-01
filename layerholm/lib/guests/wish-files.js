@@ -11,7 +11,7 @@ import { checkModelFile, MODEL_FILE_EXTENSIONS, MAX_MODEL_UPLOAD_BYTES } from '.
 import { nowIso } from '../core/input-values.js';
 import { photoRemove } from './wish-photo.js';
 import { GUEST_OPEN } from './wish-guest.js';
-import { onlyView } from '../core/view-visibility.js';
+import { peopleHidden } from '../core/view-visibility.js';
 import { mustExist } from '../http/http-error.js';
 import { sendFileStream } from '../http/routes-helper.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -33,7 +33,7 @@ export function neutralFileName(wish) {
  * @param {Record<string, any>} wish wish
  * @returns {string}
  */
-const attachmentHead = (me, wish) => `attachment; filename*=UTF-8''${encodeURIComponent(onlyView(me) ? neutralFileName(wish) : wish.file_name)}`;
+const attachmentHead = (me, wish) => `attachment; filename*=UTF-8''${encodeURIComponent(peopleHidden(me) ? neutralFileName(wish) : wish.file_name)}`;
 
 // Concurrent uploads – each takes up to 100 MB in memory while being checked; the workshop only ever uploads one at a time.
 const WORKSHOP_UPLOADS_MAX = 1;

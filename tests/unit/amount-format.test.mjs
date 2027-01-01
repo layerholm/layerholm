@@ -24,7 +24,7 @@ test('12,5 g stays 12,5 g in the app and in messages', () => {
 test('twelve minutes read as minutes, from one hour on as hours', () => {
   const duration = pick('pages.js', 'pagesFmtDur');
   assert.equal(duration(12 * 60), '12\u00a0min');
-  assert.equal(duration(125 * 60), '2\u00a0h 05\u00a0min');
+  assert.equal(duration(125 * 60), '2\u00a0h\u00a005\u00a0min');
 });
 
 test('no page writes a print time or a printed amount with its own rounding', () => {

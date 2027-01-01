@@ -1,5 +1,5 @@
 // german-all: allow legacy names (old words, old fields and old paths of earlier versions are the test subject)
-// What an open page, a printed code or an old script of an earlier version still sends: old words and request fields are still read,
+// What a printed code or an address of an earlier version still sends is read; request fields that only our own browser sent are not,
 // answers carry only the new names, and the old guest paths of the app stay gone. Usage: node tests/old-values-legacy-test.mjs
 import crypto from 'node:crypto';
 import { ok, startServer, client } from './helpers.mjs';
@@ -8,9 +8,8 @@ const s = await startServer();
 const call = client(s.H);
 const PW = crypto.randomBytes(9).toString('hex');
 
-/** An old style word and an old label kind. */
+/** An old label kind. */
 async function oldWords() {
-  ok((await call('PUT', 'settings', { style_default: 'kompakt' })).body.style_default === 'compact', 'altes Wort einer offenen Seite wird neu gespeichert');
   const spool = await call('POST', 'spools', { manufacturer: 'Prusa', material: 'PLA', color: 'Rot', color_hex: '#ff0000', weight_total: 1000, weight_remaining: 1000, cap_no: 5 });
   /** @param {string} kind */
   const label = async (kind) => (await call('GET', `labels/item.svg?kind=${kind}&id=${spool.body.id}&format=62x29`)).text;
@@ -25,12 +24,19 @@ async function oldFields() {
   ok(!('material_hilfe_vorgabe' in (await call('GET', 'settings')).body), 'Einstellungen: ohne den alten Namen der Material-Hilfe');
   ok(!('zubehoer_ort' in (await call('GET', 'suggest')).body), 'Vorschläge: ohne zubehoer_ort');
   const now = await call('POST', 'what-costs', { grams: 50, seconds: 7200, power: false, failed_prints: false, rounding: 'exact' });
-  const old = await call('POST', 'what-costs', { gramm: 50, sekunden: 7200, strom: false, fehldrucke: false, rundung: 'keine' });
-  ok(old.status === 200 && old.body.text === now.body.text && old.body.sum === now.body.sum, `Was kostet das?: alte Feldnamen geben dieselbe Rechnung (${old.status})`);
+  const old = await call('POST', 'what-costs', { gramm: 50, sekunden: 7200 });
+  ok(now.status === 200 && old.body.sum !== now.body.sum, `Was kostet das?: alte Feldnamen gelten nicht mehr (${old.status}, ${old.body.sum} statt ${now.body.sum})`);
   const oldNames = ['teile', 'summe', 'gerundet', 'gramm', 'sekunden', 'euro_je_kg', 'drucker', 'vorgabe'];
-  ok(oldNames.every((n) => !(n in old.body)), 'Was kostet das?: Antwort ohne alte Namen');
+  ok(oldNames.every((n) => !(n in now.body)), 'Was kostet das?: Antwort ohne alte Namen');
   const options = (await call('GET', 'what-costs/options')).body;
   ok(!('rundungen' in options) && !('strompreis' in options), 'Was kostet das?: Optionen ohne alte Namen');
+}
+
+/** An unknown result word is refused, never booked as a success. */
+async function unknownResult() {
+  const bad = await call('POST', 'prints', { name: 'Alt', result: 'fehl' });
+  ok(bad.status === 400, `Druck mit altem Ergebniswort: abgelehnt statt als gut gebucht (${bad.status})`);
+  ok((await call('POST', 'prints', { name: 'Neu', result: 'failed' })).status === 201, 'Gegenprobe: das neue Wort wird gebucht');
 }
 
 /** The guest paths that the app had before the gateway. */
@@ -52,6 +58,7 @@ try {
   await oldWords();
   await oldGuestPaths();
   await oldFields();
+  await unknownResult();
 } catch (e) {
   ok(false, /** @type {Error} */ (e).stack || String(e));
 } finally {

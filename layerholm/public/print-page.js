@@ -12,3 +12,14 @@ function printPageClick(ev) {
   if (!window.closed && hit.href) location.href = hit.href;
 }
 document.addEventListener('click', printPageClick);
+
+/** Another paper on the label sheet: remember it for this device (the app reads the same key) and draw the labels for it. @param {Event} ev @returns {void} */
+function printPagePaper(ev) {
+  const select = /** @type {HTMLSelectElement} */ (ev.target);
+  if (!select.matches('.paper select')) return;
+  try { localStorage.setItem('labelFormat', JSON.stringify(select.value)); } catch { /* storage locked: the choice holds for this page */ }
+  const next = new URL(location.href);
+  next.searchParams.set('format', select.value);
+  location.replace(next.href);
+}
+document.addEventListener('change', printPagePaper);

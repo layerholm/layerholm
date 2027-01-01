@@ -12,10 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { HttpError } from '../http/http-error.js';
 import { errorText, germanDecimal } from '../util/util.js';
-import { legacyUseNote } from './legacy-use.js';
 import { NIGHT_RE, MEDIA_RE, EARLIER_RE, IN_USE, PRE_RE } from './package-info.js';
 import { BEFORE_PLAIN_RE } from './package-names.js';
-import { OLD_FOLDERS } from './data-names.js';
 import { cutText } from '../../shared/cut-text.js';
 
 /** `Stand vorher` when restoring (lib/backup/backups.js) */
@@ -226,17 +224,13 @@ function referenceClear(db, kind, name) {
     db.prepare('UPDATE prints SET thumb = NULL WHERE thumb = ?').run(name);
   }
 }
-/** Names of the kinds before 18.12.2026 (values of kind in storage/files; scripts may still send them) -> the English key. */
-const LEGACY_KINDS = new Map(Object.entries(OLD_FOLDERS)); // the old names are data: lib/core/legacy/data-files.json
 /**
  * Kind for the key; unknown = error 400.
  * @param {unknown} key Key from the request
  * @returns {KindWord}
  */
 function kindFrom(key) {
-  const old = LEGACY_KINDS.get(String(key));
-  if (old) legacyUseNote('read', `Art ${String(key)}`, old);
-  const kind = KINDS.find((a) => a.key === (old || key));
+  const kind = KINDS.find((a) => a.key === key);
   if (!kind) throw new HttpError(400, 'Unbekannte Art');
   return kind;
 }

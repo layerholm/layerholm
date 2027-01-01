@@ -103,7 +103,7 @@ const LOCAL_HOST_RE = /\.(local|lan|home|internal|localdomain|home\.arpa|fritz\.
 function isRebindingSensitive(pathname, userCount) {
   if (!pathname.toLowerCase().startsWith(API_PREFIX)) return false;
   const [area, action] = apiParts(pathname).map((t) => t.toLowerCase());
-  if (area === 'auth' && (action === 'setup' || action === 'setup-code')) return true;
+  if (area === 'auth' && (action === 'setup' || action === 'setup-code' || action?.startsWith('passkey'))) return true;
   if (area === 'v1') return true;
   return (area === 'migration' || API_ALIASES.get(area ?? '')?.area === 'migration') && !userCount(); // an old area name counts too (the path is rewritten only after this check)
 }

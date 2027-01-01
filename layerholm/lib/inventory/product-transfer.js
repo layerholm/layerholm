@@ -5,6 +5,7 @@ import { productStock } from './product-stock.js';
 import { variantPlaces, settlePlaces } from './product-places.js';
 import { freezeCost } from './product-costs.js';
 import { whole } from './product-input.js';
+import { openMarketOf } from './market.js';
 import { nowIso } from '../core/input-values.js';
 import { HttpError, mustExist } from '../http/http-error.js';
 
@@ -60,6 +61,8 @@ export function createProductTransfer({ db, transaction, today }) {
     if (counted === null) return 0;
     const diff = counted - at(variantId, place);
     if (!diff) return 0;
+    const market = openMarketOf(db, variantId);
+    if (market) throw new HttpError(409, `Teile davon sind gerade auf dem Markt „${market}“. Zähl diese Zeile nach dem Abrechnen`);
     const id = db.prepare("INSERT INTO product_moves (variant_id, kind, qty, date, note, created_at, location_id) VALUES (?, 'correction', ?, ?, ?, ?, ?)")
       .run(variantId, diff, today(), COUNT_NOTE, nowIso(), place).lastInsertRowid;
     freezeCost(db, Number(id));

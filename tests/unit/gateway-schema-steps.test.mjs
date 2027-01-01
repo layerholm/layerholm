@@ -9,8 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../../layerholm/gateway/lib/db.js';
 import { BASE_SCHEMA, SCHEMA_VERSION } from '../../layerholm/gateway/lib/db-schema.js';
 import { STEPS, addColumn, stepsBack } from '../../layerholm/gateway/lib/db-steps.js';
-import { gatewayNamesBackFor } from '../../layerholm/gateway/legacy/data-names.js';
-import { legacyCreate } from '../../layerholm/gateway/legacy/db-legacy.js';
+import { gatewayNamesBackFor } from '../../layerholm/gateway/lib/way-back.js';
 import { tempDir } from '../../tools/temp-run.mjs';
 import { databaseFrom, missingIn, shapeOf, tablesOf } from './schema-shape.helpers.mjs';
 
@@ -113,16 +112,4 @@ test('way back undoes a step that says how, newest first; a file that is low eno
   const missing = path.join(tempDir('gw-none-'), 'gateway.db');
   assert.equal(stepsBack(missing, 6, { steps }), false);
   assert.ok(!fs.existsSync(missing), 'no empty database appears');
-});
-
-test('a file with the German names is converted to schema 6 and then gets the step', () => {
-  const file = path.join(tempDir('gw-german-'), 'gateway.db');
-  const db = new DatabaseSync(file);
-  legacyCreate(db);
-  db.exec('PRAGMA user_version = 5');
-  db.close();
-  const upgraded = openDb(file, { steps: SEVEN });
-  assert.equal(versionOf(upgraded), 7);
-  assert.ok(shapeOf(upgraded).has('column accounts.nickname'));
-  upgraded.close();
 });

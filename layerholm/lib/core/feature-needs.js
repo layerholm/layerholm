@@ -19,7 +19,7 @@ export const BOT_NEEDS = {
   k: ['calibration'], lid: [], humidity: ['humidity'], maintenance: ['maintenance'], system: [], errors: [],
 };
 /** Other things that arrive through the bot. @type {Record<string, Needs>} */
-export const BOT_INPUT_NEEDS = { file: ['tg_file', 'queue'], order_mail: ['order_mail', 'mail_share'] };
+export const BOT_INPUT_NEEDS = { file: ['tg_file', 'queue'], order_mail: ['order_mail', 'mail_share'], booking: ['tg_booking'] };
 /** MCP tool (lib/ai/mcp.js) → needs. @type {Record<string, Needs>} */
 export const MCP_NEEDS = {
   stock_search: [], stock_overview: [], printer_status: PRINTER_NEEDS, print_queue: ['queue'], recent_prints: ['printing'], shopping_list: ['shopping'],

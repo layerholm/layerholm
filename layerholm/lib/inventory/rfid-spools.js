@@ -2,6 +2,7 @@
 // The printer reports the unique chip number (tray_uuid) per slot. Once linked to a spool,
 // the app automatically puts this spool into the slot in which the printer reports it. Unknown chips
 // can be linked or (setting rfid_autocreate) created as a new spool.
+import { saveVat } from './vat-price.js';
 import { spoolHex } from '../inventory/color-names.js';
 import { monoMs } from '../util/clock.js';
 import { colorName } from './color-rules.js';
@@ -41,7 +42,7 @@ const matFits = (appMaterial, trayType) => {
 const isBambu = (spool) => /bambu/i.test(spool.manufacturer || '');
 
 /** Bought rolls of a variety, newest first; samples say nothing about price and weight */
-const SAME_SORT_SQL = `SELECT color, color_hex, price, weight_g FROM spools WHERE ${NORMAL_SPOOL_SQL}
+const SAME_SORT_SQL = `SELECT color, color_hex, more_colors, price, vat_mode, vat_pct, price_net, weight_g FROM spools WHERE ${NORMAL_SPOOL_SQL}
   AND namekey(manufacturer) = namekey(?) AND namekey(material) = namekey(?) ORDER BY id DESC`;
 /**
  * The chip shows a spool that already lies in the slot: if that proves a lent one is back, the loan is over.
@@ -269,12 +270,12 @@ export function createRfidSpools(deps, shared) {
     const material = String(info.name || info.type || 'PLA').trim();
     const template = nearestSameSort(manufacturer, material, info.color);
     const color = template ? template.color : colorName(info.color) || 'unbekannt';
-    const weight = (template && template.weight_g) || DEFAULT_SPOOL_G;
-    const { remaining, opened } = chipFill(info, uuid, weight);
-    const id = Number(db.prepare(`INSERT INTO spools (manufacturer, material, color, color_hex, weight_g, price, purchase_date, status, remaining_g, rfid, notes, opened_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(manufacturer, material, color, info.color || null, weight, (template && template.price) || 0, today(),
-      opened ? 'opened' : 'new', opened ? remaining : null, uuid, 'Automatisch angelegt (Bambu-Chip im AMS)', opened ? today() : null).lastInsertRowid);
-    rfidUnknown.delete(uuid);
+    const weight = template?.weight_g || DEFAULT_SPOOL_G, { remaining, opened } = chipFill(info, uuid, weight);
+    const id = Number(db.prepare(`INSERT INTO spools (manufacturer, material, color, color_hex, weight_g, price, purchase_date,
+       status, remaining_g, rfid, notes, opened_at, more_colors)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(manufacturer, material, color, info.color || null, weight, template?.price || 0, today(), opened ? 'opened' : 'new',
+      opened ? remaining : null, uuid, 'Automatisch angelegt (Bambu-Chip im AMS)', opened ? today() : null, template?.more_colors || null).lastInsertRowid);
+    saveVat(db, 'spools', id, template); rfidUnknown.delete(uuid);
     loadSlot({ unit_id: info.unit_id, slot: info.slot, spool_id: id }, { chip: true });
     console.log(`RFID: neue Rolle ${manufacturer} ${material} ${color} angelegt → ${info.where}`);
     return { ok: true, id, label: `${manufacturer} ${material} ${color}`, where: info.where };

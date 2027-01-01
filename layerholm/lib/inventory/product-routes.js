@@ -13,6 +13,7 @@
 //   DELETE products/parts/<id>             only without prints and bookings
 //   POST   products/<id>/transfer          pieces from one storage location to another (lib/inventory/product-transfer.js)
 //   POST   products/count                  count of a product store: differences become corrections
+//   …      products/markets…               market sales (lib/inventory/market.js)
 //   GET    products/project/<id>           bookings for a project (nothing for `Nur ansehen`)
 //   GET    products/pick?file=<name>&plate=<n> products to choose from, with the rows of the last print of this file and plate as a suggestion
 //   GET    products/print/<id>             what a print counts for (lib/inventory/product-assign.js)
@@ -25,9 +26,10 @@ import { createProductMoves } from './product-moves.js';
 import { createProductAssign } from './product-assign.js';
 import { createProductTransfer } from './product-transfer.js';
 import { createProductInvoice } from './product-invoice.js';
+import { createMarket } from './market.js';
 import { variantPlaces } from './product-places.js';
 import { productInput, whole } from './product-input.js';
-import { onlyView } from '../core/view-visibility.js';
+import { restricted } from '../core/view-visibility.js';
 
 /** The suggestion for the form of a new print, from the file and plate in the address. @param {ReturnType<typeof createProductAssign>} assign @param {string} url */
 function pickFor(assign, url) {
@@ -53,9 +55,11 @@ const productForView = ({ note: _note, ...p }) => p;
 /**
  * Routes of the finished products.
  * @param {{ db: import('../core/types.js').Db, HttpError: import('../core/types.js').HttpErrorClass, send: import('../core/types.js').SendFn,
- *   readBody: (req: any) => Promise<any>, transaction: (fn: () => any) => any, trash: { put: Function }, today: () => string }} deps
+ *   readBody: (req: any) => Promise<any>, transaction: (fn: () => any) => any, trash: { put: Function }, today: () => string,
+ *   getSettings: () => Record<string, any> }} deps
  */
-export function createProducts({ db, HttpError, send, readBody, transaction, trash, today }) {
+export function createProducts({ db, HttpError, send, readBody, transaction, trash, today, getSettings }) {
+  const market = createMarket({ db, transaction, send, readBody, trash, today, getSettings });
   const edit = createProductEdit({ db, transaction, trash });
   const moves = createProductMoves({ db, today });
   const assign = createProductAssign({ db, transaction, HttpError });
@@ -70,7 +74,7 @@ export function createProducts({ db, HttpError, send, readBody, transaction, tra
     return reply(res, issued ? invoices.take(id, await readBody(req)) : invoices.giveBack(id));
   }
 
-  /** The product list for the reader. @param {Parameters<typeof onlyView>[0]} me @returns {{ products: Record<string, any>[] }} */
+  /** The product list for the reader. @param {Parameters<typeof restricted>[0]} me @returns {{ products: Record<string, any>[] }} */
   const overview = (me) => {
     const images = new Set(db.prepare('SELECT id FROM models WHERE thumb = 1').all().map((m) => m.id));
     const costs = variantCosts(db), stock = productStock(db), where = variantPlaces(db, stock);
@@ -78,11 +82,11 @@ export function createProducts({ db, HttpError, send, readBody, transaction, tra
     const full = (v) => ({ ...v, ...costs.get(v.id), ...where.get(v.id) });
     const filed = new Set(db.prepare(WITH_FILE_SQL).all().map((r) => r.product_id));
     const products = stock.map((p) => ({ ...p, has_image: images.has(p.model_id), has_file: filed.has(p.id), variants: p.variants.map(full) }));
-    return { products: onlyView(me) ? products.map(productForView) : products };
+    return { products: restricted(me) ? products.map(productForView) : products };
   };
 
-  /** What a project took and what that costs; nothing for "view only". @param {number} id @param {Parameters<typeof onlyView>[0]} me @returns {object} */
-  const taken = (id, me) => ({ moves: moves.ofProject(id, me), stock: (!onlyView(me) && projectStock(db, ROUTE_ON).get(id)) || null });
+  /** What a project took and what that costs; nothing for "view only". @param {number} id @param {Parameters<typeof restricted>[0]} me @returns {object} */
+  const taken = (id, me) => ({ moves: moves.ofProject(id, me), stock: (!restricted(me) && projectStock(db, ROUTE_ON).get(id)) || null });
 
   /** Stock before and after other "pieces per product". @param {number} productId @param {Record<string, any>} body @returns {object} */
   function preview(productId, body) {
@@ -150,6 +154,7 @@ export function createProducts({ db, HttpError, send, readBody, transaction, tra
     const [, first] = parts;
     if (!first && req.method === 'GET') return reply(res, overview(req.me));
     if (!first && req.method === 'POST') return reply(res, { id: edit.create(productInput(await readBody(req))) }, CREATED);
+    if (first === 'markets') return market.handle(req, res, parts);
     if (first === 'moves') return moveRoute(req, res, parts);
     if (first === 'count' && req.method === 'POST') return reply(res, places.count(await readBody(req)));
     if (first === 'project' && req.method === 'GET') return reply(res, taken(Number(parts[2]), req.me));

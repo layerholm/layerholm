@@ -34,7 +34,7 @@ function world(rows, { lives = { 1: IDLE }, off = [], defects = [], tasks = [] }
     CREATE TABLE projects (id INTEGER PRIMARY KEY, due_date TEXT); CREATE TABLE wishes (id INTEGER PRIMARY KEY, wanted_by TEXT)`);
   for (const id of Object.keys(lives)) db.prepare('INSERT INTO printers (id, name, active) VALUES (?, ?, 1)').run(Number(id), `P${id}`);
   const core = { db, getSettings: () => ({ ui: { features: { delivery_date: true, wish_dates: true } } }), maintenance: { list: () => tasks } };
-  core.late = { functionAn: (k) => !off.includes(k), queueFit: () => rows, runtimes: () => new Map(Object.keys(lives).map((k) => [Number(k), {}])),
+  core.late = { featOn: (k) => !off.includes(k), queueFit: () => rows, runtimes: () => new Map(Object.keys(lives).map((k) => [Number(k), {}])),
     bambuLive: (pid) => lives[pid], isBusy: (l) => ['RUNNING', 'PAUSE'].includes(l?.print?.state), repair: () => ({ defectPrinters: () => new Set(defects) }) };
   createTimeline(core);
   return core;
@@ -42,7 +42,10 @@ function world(rows, { lives = { 1: IDLE }, off = [], defects = [], tasks = [] }
 
 /** The browser file @returns {Record<string, any>} VM context */
 function page() {
-  const box = vm.createContext({ iconHtml, esc: (s) => String(s), feat: () => true, pagesFmtDur: (s) => `${Math.round(s / 60)} min`, Date });
+  const box = vm.createContext({ iconHtml, esc: (s) => String(s), feat: () => true, pagesFmtDur: (s) => `${Math.round(s / 60)} min`, Date,
+    foldBarHtml: (id, title, html) => title + html, plural: (n, one, many) => (n === 1 ? one : many) });
+  const word = /^const printerLinkWord = .*$/m.exec(fs.readFileSync(new URL('../../layerholm/public/printer-help.js', import.meta.url), 'utf8'))[0];
+  vm.runInContext(word, box);
   vm.runInContext(fs.readFileSync(new URL('../../layerholm/public/timeline.js', import.meta.url), 'utf8'), box);
   return box;
 }
@@ -149,7 +152,7 @@ test('plan: a silent and a defective printer get no planned copy', () => {
   /** The printers the plan uses. @returns {number[]} */
   const planned = (first, silent) => {
     const core = { db, getSettings: () => ({}) };
-    core.late = { functionAn: () => false, ACTIVE: () => new Set(), runtimes: () => new Map([[1, {}], [2, {}]]),
+    core.late = { featOn: () => false, ACTIVE: () => new Set(), runtimes: () => new Map([[1, {}], [2, {}]]),
       assist: () => ({ plannedList: () => ({ items: [{}] }) }), bambuLive: (pid) => ({ status: 'connected', silent: silent && pid === 1 }),
       queueRows: () => [{ qty: 2, duration_s: 60, printers: [fit(1, first), fit(2, {})] }] };
     createSchedule(core);

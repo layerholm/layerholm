@@ -20,13 +20,17 @@ const LABELS_LABEL_KINDS = [['spool', 'Rollen'], ['compartment', 'Fächer'], ['p
 async function labelsLoadLabelItems(kind) {
   if (kind === 'spool') {
     const spools = (await api('GET', 'spools')).filter((s) => s.status !== 'empty');
-    return spools.map((s) => ({ id: s.id, title: [s.manufacturer, s.material, s.color].filter(Boolean).join(' '), sub: [s.cap_no ? `Deckel ${s.cap_no}` : `Rolle ${s.id}`,
+    return spools.map((s) => ({ id: s.id, title: [s.manufacturer, s.material, s.color].filter(Boolean).join(' '), sub: [stockSpoolNo(s),
       stockPlaceName(s)].filter(Boolean).join(' · '), color: s.color_hex, spool: s, place: s }));
   }
   if (kind === 'part') return (await api('GET', 'parts')).items.map((p) => ({ id: p.id, title: p.name, sub: [p.category, p.location].filter(Boolean).join(' · '), place: p }));
-  return (await api('GET', 'labels/codes')).map((c) => ({ id: c.code, title: `Fach ${c.code}`, sub: c.location || '' }));
+  const signs = (await api('GET', 'labels/codes')).map((c) => ({ id: c.code, title: `Fach ${c.code}`, sub: c.location || '' }));
+  return [...signs, ...labelsBinItems()];
 }
 
+/** One label per compartment of a place with compartments (bins.js); its QR code opens the place at it. @returns {WbLabelItem[]} */
+const labelsBinItems = () => (feat('bins') ? state.locations.filter((l) => l.bins).flatMap((l) => Array.from({ length: l.bins }, (_, i) =>
+  ({ id: `B${l.id}-${i + 1}`, title: `${l.name}: Fach ${i + 1}`, sub: 'QR-Code öffnet dieses Fach' }))) : []);
 /** Does the label list need a search: as many entries as give the lists in the settings one. @param {WbLabelItem[]} items @returns {boolean} */
 const labelsSearchable = (items) => items.length >= SETTINGS_LIST_SEARCH_FROM;
 /**
@@ -102,7 +106,8 @@ function labelsWireSearch(items) {
  * @returns {string} HTML
  */
 function labelsLabelItemHtml(item) {
-  const colorDot = item.color ? `<i data-css="width:14px;height:14px;border-radius:50%;background:${cssCol(item.color)};border:1px solid var(--dot-ring)"></i>` : '';
+  const colorDot = item.color ? `<i data-css="width:14px;height:14px;border-radius:50%;background:${
+  colorFill(item.color, item.spool?.more_colors)};border:1px solid var(--dot-ring)"></i>` : '';
   return `<label class="item" data-css="cursor:pointer"><input type="checkbox" data-labelid="${esc(item.id)}"${labelsLabelPageUi.sel.has(String(item.id))
     ? ' checked' : ''}>${colorDot}<span class="grow"><b>${esc(item.title)}</b><div class="line2">${esc(item.sub)}</div></span></label>`;
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer, client, setFeatures } from '../helpers.mjs';
-import { replacerForView } from '../../layerholm/lib/core/view-visibility.js';
+import { replacerFor } from '../../layerholm/lib/core/view-visibility.js';
 
 const PW = 'Test-pass-4711x';
 let server, call, readKey;
@@ -107,7 +107,7 @@ test('"Nur ansehen" keeps the entries themselves and the price stored at a spool
 
 test('a note written before the inbound list was renamed loses its price as well', () => {
   const note = 'Ersatzteil: Fan 40 (12,00 €), im Zulauf';
-  assert.equal(JSON.stringify({ note }, replacerForView('/api/repairs')), JSON.stringify({ note: 'Ersatzteil: Fan 40, im Zulauf' }));
+  assert.equal(JSON.stringify({ note }, replacerFor({ role: 'view' }, '/api/repairs')), JSON.stringify({ note: 'Ersatzteil: Fan 40, im Zulauf' }));
 });
 
 for (const route of ['/purchases', '%70urchases', '/%65xpenses', 'costs/']) {

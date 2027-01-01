@@ -1,4 +1,4 @@
-// The stock CSV marks samples in its last column "Probe"; the own import reads the mark back, files without the column still work.
+// The stock CSV marks samples in its column "Probe"; the own import reads the mark back, files without the column still work.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewApp } from './lh-app.helpers.mjs';
@@ -18,8 +18,9 @@ test('the sample mark goes out in the CSV and comes back', async () => {
     await must('POST', 'spools', { ...spool, color: 'Blau', weight_g: 50, price: 5, is_sample: true });
     const csv = (await call('GET', 'export/stock.csv')).text;
     const lines = csv.replace(/^\uFEFF/, '').split('\r\n');
-    assert.ok(lines[0].endsWith(';Probe'), lines[0]);
-    assert.deepEqual(lines.slice(1).map((l) => [l.split(';')[2], l.split(';').at(-1)]).sort(), [['Blau', 'ja'], ['Rot', '']]);
+    assert.ok(lines[0].endsWith(';Probe;Weitere Farben;Rollennummer;Verliehen an'), lines[0]);
+    const probe = lines[0].split(';').indexOf('Probe');
+    assert.deepEqual(lines.slice(1).map((l) => [l.split(';')[2], l.split(';')[probe]]).sort(), [['Blau', 'ja'], ['Rot', '']]);
     for (const s of await must('GET', 'spools')) await must('DELETE', `spools/${s.id}`);
     await load(call, csv);
     assert.deepEqual((await must('GET', 'spools')).map((s) => [s.color, Number(s.is_sample)]).sort(), [['Blau', 1], ['Rot', 0]]);

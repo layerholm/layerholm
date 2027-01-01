@@ -12,11 +12,10 @@ import { createGatewayLock } from './gateway-lock.js';
 import { VERSIONS_TEXT } from './gateway-client.js';
 import { hashPassword } from '../../shared/password-hash.js';
 import { nowIso, readText } from '../core/input-values.js';
-import { oldNamesOf, guestPageOf } from './gateway-legacy.js';
+import { GUEST_PAGE } from './gateway-legacy.js';
 import { mustExist } from '../http/http-error.js';
 import { TAG_SEC } from './gateway-time.js';
 import { createGatewayAccess } from './gateway-access.js';
-import { logLineOut } from './gateway-names.js';
 import { createGuestRenewal } from './gateway-guest-renew.js';
 import { createGuestReset } from './gateway-guest-reset.js';
 import { createWishForGuest } from './gateway-wish-for-guest.js';
@@ -40,14 +39,14 @@ const LOG_DEFAULT = 100;
 const LOG_ALL = 500;
 
 /**
- * How many entries of the deletion log the route returns: with ?all=1 (or the old query parameter, see aliases-p2.tsv) all up to the upper limit,
+ * How many entries of the deletion log the route returns: with ?all=1 all up to the upper limit,
  * otherwise the last 100.
  * @param {string} [url] request address
  * @returns {number}
  */
 export function logCount(url) {
   const params = new URL(url || '/', 'http://x').searchParams;
-  return ['all', ...oldNamesOf('field', 'all')].some((name) => params.get(name) === '1') ? LOG_ALL : LOG_DEFAULT;
+  return params.get('all') === '1' ? LOG_ALL : LOG_DEFAULT;
 }
 
 /** Upper limit for an expiry time in seconds (year 2100) that the gateway reports */
@@ -235,15 +234,6 @@ function selfTestOut(t) {
 }
 
 /**
- * Action name of a request: the current name, or an old name from the alias table (kind "value").
- * @param {unknown} raw
- * @returns {string}
- */
-export const actionName = (raw) => {
-  const name = String(raw || '');
-  return ['block', 'release', 'extend', 'permanent', 'limit'].find((a) => a === name || oldNamesOf('value', a).includes(name)) ?? name;
-};
-/**
  * Reply to deleting when the deletion is in the queue.
  * @param {{ ok: true, pending: boolean, error?: string }} r result of the deletion queue
  * @returns {{ ok: true, pending: boolean, error?: string }}
@@ -265,7 +255,7 @@ function linkStatus(gateway, featOn, getSettings) {
     last_error: s ? s.lastError : '', protocol: s ? s.protocol : null, version_mismatch: version, self_test: s ? selfTestOut(s.selfTest) : null,
     gateway_files: s && typeof s.filesOn === 'boolean' ? s.filesOn : null,
     home_network_unknown: s && typeof s.homeUnknown === 'boolean' ? s.homeUnknown : null,
-    guest_address: String(getSettings().gateway_guest_address || ''), guest_page: guestPageOf(s) };
+    guest_address: String(getSettings().gateway_guest_address || ''), guest_page: GUEST_PAGE };
 }
 
 /**
@@ -460,7 +450,7 @@ export function createGatewayGuests({ db, HttpError, send, readBody, featOn, get
    */
   async function change(id, body) {
     const g = mustExist(guestLine(db, id), 'Gast nicht gefunden');
-    const action = actionName(body.action);
+    const action = String(body.action || '');
     if (!Object.hasOwn(ACTIONS, action)) throw new HttpError(400, 'Unbekannte Aktion (block, release, extend, permanent oder limit)');
     if (g.status === 'deleting') throw new HttpError(409, 'Die Löschung dieses Gasts steht aus. Layerholm holt sie nach, sobald der Gast-Zugang erreichbar ist');
     if (g.status === 'invited') throw new HttpError(409, STILL_NO_ACCOUNT);
@@ -505,7 +495,7 @@ export function createGatewayGuests({ db, HttpError, send, readBody, featOn, get
   async function handle(/** @type {any} */ req, /** @type {any} */ res, /** @type {string[]} */ parts, /** @type {{ name?: string }|null} */ me = null) {
     const [, what, a, sub] = parts, m = req.method, id = Number(a);
     if (what === 'status' && m === 'GET') { send(res, 200, { ...status(), deletions_open: remove ? remove.list() : [] }); return true; }
-    if (what === 'deletion-log' && m === 'GET') { send(res, 200, { entries: remove ? remove.protocol(logCount(req.url)).map(logLineOut) : [] }); return true; }
+    if (what === 'deletion-log' && m === 'GET') { send(res, 200, { entries: remove ? remove.protocol(logCount(req.url)) : [] }); return true; }
     if (what === 'emergency' && !a && (m === 'GET' || m === 'POST')) { // Emergency button 'Gast-Zugang sperren' (lib/gateway/gateway-emergency.js)
       if (!featOn('guest_gateway')) throw new HttpError(404, 'Der Gast-Zugang ist unter Einstellungen › Funktionen ausgeschaltet');
       send(res, 200, await emergency.route(m, m === 'POST' ? await readBody(req) : null, String(me?.name || ''))); return true;

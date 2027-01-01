@@ -17,7 +17,7 @@ const LEFT = 1; // extruder number of the left nozzle on the H2C
 function controls(t, db, pid, old, next) {
   /** Run fn in one transaction. */
   const transaction = (fn) => { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
-  let n = 0, detection = createHotendDetection({ db, functionAn: () => true });
+  let n = 0, detection = createHotendDetection({ db, featOn: () => true });
   return {
     /** A hotend as stored. */
     row: (id) => db.prepare('SELECT * FROM hotends WHERE id = ?').get(id),
@@ -30,7 +30,7 @@ function controls(t, db, pid, old, next) {
     /** Let minutes pass. */
     wait: (min) => t.mock.timers.tick(min * MINUTE),
     /** The app starts anew on the same database. */
-    restart: () => { detection = createHotendDetection({ db, functionAn: () => true }); },
+    restart: () => { detection = createHotendDetection({ db, featOn: () => true }); },
     /** The current detection. */
     detection: () => detection,
     /** "Wechseln" in the app. */

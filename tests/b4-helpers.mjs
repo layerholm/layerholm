@@ -1,4 +1,4 @@
-// Shared steps of the B4 checks of the guest gateway in the app (b4-names-test.mjs and b4-names-legacy-test.mjs).
+// Shared steps of the B4 checks of the guest gateway in the app (b4-names-test.mjs).
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ok, setFeatures } from './helpers.mjs';

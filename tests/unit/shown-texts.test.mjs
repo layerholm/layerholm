@@ -130,6 +130,7 @@ test('receipts: the bank line names the account holder, on screen and in the PDF
   const said = 'Kontoinhaber: Erika Muster · IBAN DE02 1203 0000 0000 2020 51 · Musterbank';
   const pdf = fs.readFileSync(new URL('../../layerholm/lib/pdf/receipt-pdf.js', import.meta.url), 'utf8');
   const screen = `const esc = String;\n${source('invoice-print.js').match(/^function invoiceBankLine[\s\S]*?^}/m)?.[0]}`;
-  assert.equal(vm.runInNewContext(`${screen}\ninvoiceBankLine(from)`, { from }), said);
+  // the tags on screen only hold the IBAN on one line
+  assert.equal(vm.runInNewContext(`${screen}\ninvoiceBankLine(from)`, { from }).replace(/<[^>]+>/g, ''), said);
   assert.equal(vm.runInNewContext(`${pdf.match(/^function bankLine[\s\S]*?^}/m)?.[0]}\nbankLine(from)`, { from }), said);
 });

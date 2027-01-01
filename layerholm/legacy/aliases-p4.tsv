@@ -1,1 +1,0 @@
-# Old names that stay valid for package 4: kind <TAB> old <TAB> new <TAB> note. Kinds: route, field, env, flag, file, mcp, wire-key, wire-path, header, command.

@@ -11,7 +11,6 @@ import { pickupExpected, stateWithPickup } from './gateway-pickup.js';
 import { sentRead, sentText } from './gateway-sent.js';
 import { DELETED_NAME } from './gateway-guest-delete.js';
 import { MS_PER_SECOND } from '../util/time-units.js';
-import { PROTOCOL_LATEST } from '../../shared/protocol.js';
 import { refReserve } from './gateway-rebuild-data.js';
 import { LIST_STATES, partsLoad, partsProgress } from '../guests/wish-parts.js';
 import { cutText } from '../../shared/cut-text.js';
@@ -252,8 +251,7 @@ export function createWishSend({ db, client, retrieve, log, info = log, pickupOn
    * @returns {Promise<number>} new revision
    */
   async function sendMessage(ref, rev, n) {
-    const old = (client().protocol?.() ?? PROTOCOL_LATEST) < PROTOCOL_LATEST; // such a gateway would refuse the place fields every time
-    const forms = messageForms(n, old ? {} : placeFields(db, client().clockOffset?.() ?? 0, n));
+    const forms = messageForms(n, placeFields(db, client().clockOffset?.() ?? 0, n));
     let fresh = rev;
     for (const [i, message] of forms.entries()) {
       fresh = await send(ref, rev, { message }, `Nachricht ${n.id}`, i < forms.length - 1);

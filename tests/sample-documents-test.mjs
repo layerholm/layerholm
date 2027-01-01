@@ -71,8 +71,10 @@ try {
   const { ui } = await call('GET', 'settings');
   await call('PUT', 'settings', { ui: { ...ui, features: { ...ui.features, email: true } } });
   await call('PUT', 'mail/config', { host: '127.0.0.1', port: smtp.address().port, secure: 'none', from: 'ich@example.org' });
-  const sampleProject = (await call('GET', 'projects')).find((p) => p.name === 'Vereinsschilder (Beispiel)');
   const customer = await call('POST', 'customers', { name: 'Kundin', street: 'Weg 1', zip: '12345', city: 'Ort', email: 'kunde@example.org' });
+  // the sample project without an invoice of its own: the others come billed with the sample data
+  const sampleProject = (await call('GET', 'projects')).find((p) => p.name === 'Weihnachtsdeko (Beispiel)');
+  await call('PUT', `projects/${sampleProject.id}`, { name: sampleProject.name, customer_id: customer.id, price_agreed: 20 });
   const own = await call('POST', 'projects', { name: 'Halter' });
   await call('PUT', `projects/${own.id}`, { name: 'Halter', customer_id: customer.id, price_agreed: 20 });
   if (!(await fontsMissing('sample documents'))) {

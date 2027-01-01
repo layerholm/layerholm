@@ -1,7 +1,7 @@
 'use strict';
 // Prefix: guest
 // Guest page of the gateway, base frame: helpers, login (code field always visible), start page with the wish list (guest-wishes.js, guest-new.js),
-// account (change password, log out, delete account), privacy notice. All texts as textContent, never as HTML.
+// account (change password, log out, delete account; two-factor sign-in in guest-two-factor.js), privacy notice. All texts as textContent, never as HTML.
 // Network errors are caught and offered with "Noch einmal versuchen".
 // The background poll (every 30 s) sends X-Guest-Background: 1; such requests do not keep the session alive on the server.
 const guestApp = document.getElementById('app');
@@ -546,9 +546,9 @@ async function guestInfo(message) {
   guestInfoPage(r.data, guestEl('p', '', 'error'));
 }
 
-/** Collapsible area "Mein Konto": change password, log out, my data, delete account. @returns {HTMLElement} */
+/** Collapsible area "Mein Konto": change password, log out, two-factor sign-in, my data, delete account. @returns {HTMLElement} */
 function guestAccountArea() {
-  const d = guestEl('details', '', 'card');
+  const d = /** @type {HTMLDetailsElement} */ (guestEl('details', '', 'card'));
   d.append(guestEl('summary', 'Mein Konto'));
   const box = guestEl('div');
   d.append(box);
@@ -567,7 +567,7 @@ function guestAccountArea() {
   dataMessage.setAttribute('role', 'alert');
   data.addEventListener('click', () => guestWithLock(data, () => guestInfo(dataMessage)));
   const dataHint = guestEl('p', 'Sieh nach, was diese Seite über dich gespeichert hat.', 'hint');
-  box.append(change, out, message, guestEl('h2', 'Meine Daten'), dataHint, data, dataMessage, ...guestDeleteSection());
+  box.append(change, out, message, ...guestFactorSection(d), guestEl('h2', 'Meine Daten'), dataHint, data, dataMessage, ...guestDeleteSection());
   return d;
 }
 

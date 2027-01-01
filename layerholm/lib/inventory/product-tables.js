@@ -49,6 +49,8 @@ const ADDED_COLUMNS = [
   ['product_moves', 'invoice_no', 'TEXT'],
   // 1 = the pieces were reserved before that invoice took them: giving them back makes a reservation again
   ['product_moves', 'from_reservation', 'INTEGER'],
+  // the market the pieces are packed for or were booked by (lib/inventory/market.js)
+  ['product_moves', 'market_id', 'INTEGER'],
 ];
 
 /** Add the columns an older table lacks. @param {import('../core/types.js').Db} db @returns {void} */
@@ -78,5 +80,62 @@ export function createProductTables(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS product_transfers (id INTEGER PRIMARY KEY AUTOINCREMENT, variant_id INTEGER NOT NULL, from_id INTEGER NOT NULL DEFAULT 0,
     to_id INTEGER NOT NULL DEFAULT 0, qty INTEGER NOT NULL, date TEXT NOT NULL, created_at TEXT NOT NULL)`);
   db.exec('CREATE INDEX IF NOT EXISTS product_transfers_variant ON product_transfers(variant_id)');
+  createMarketTables(db);
   addProductColumns(db);
+  createMarketLeftTrigger(db);
+  detachMarketStrays(db);
+}
+
+/**
+ * v2026.12.29 knows no markets: there a packed reservation can be handed over, billed or moved like any other and would keep its `market_id`.
+ * The market would then stand still, and taking a closing back would delete that sale. The trigger lets such a booking leave the market at once.
+ * Plain SQL only, it has to run under the earlier version too.
+ * @param {import('../core/types.js').Db} db
+ * @returns {void}
+ */
+function createMarketLeftTrigger(db) {
+  db.exec(`CREATE TRIGGER IF NOT EXISTS product_moves_market_left AFTER UPDATE OF kind, variant_id, project_id ON product_moves
+    WHEN OLD.market_id IS NOT NULL AND (OLD.kind = 'reserved' OR NEW.kind = 'reserved')
+      AND (NEW.kind <> OLD.kind OR NEW.variant_id <> OLD.variant_id OR NEW.project_id IS NOT NULL)
+    BEGIN UPDATE product_moves SET market_id = NULL WHERE id = NEW.id; END`);
+}
+
+/** Markets that are not closed (or gone) have booked nothing: what is no reservation there is a sale of its own. */
+const STRAY_OPEN = `UPDATE product_moves SET market_id = NULL WHERE market_id IS NOT NULL AND kind <> 'reserved'
+  AND NOT EXISTS (SELECT 1 FROM markets m WHERE m.id = product_moves.market_id AND m.closed_at IS NOT NULL)`;
+
+/**
+ * A closing books at most one sale per variant, as the newest row, and none if nothing was sold. Every other sale of a closed market
+ * is a handed-over reservation. A single sale of a variant the closing did sell stays: nothing tells the two apart.
+ */
+const STRAY_CLOSED = `UPDATE product_moves SET market_id = NULL WHERE market_id IS NOT NULL AND kind = 'sold' AND (
+  EXISTS (SELECT 1 FROM product_moves n WHERE n.market_id = product_moves.market_id AND n.variant_id = product_moves.variant_id
+    AND n.kind = 'sold' AND n.id > product_moves.id)
+  OR EXISTS (SELECT 1 FROM market_items i WHERE i.market_id = product_moves.market_id AND i.variant_id = product_moves.variant_id
+    AND i.qty - i.rest - i.gifted - i.broken = 0))`;
+
+/**
+ * Set right what happened before the trigger existed, or what a restored backup brings: only the clear cases.
+ * @param {import('../core/types.js').Db} db
+ * @returns {void}
+ */
+export function detachMarketStrays(db) {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'markets'").get()) return;
+  db.exec(STRAY_OPEN);
+  db.exec(STRAY_CLOSED);
+}
+
+/**
+ * Markets and their packed lines. `rev` rises with every change, the three *_top/_from numbers tell whether a closing can be taken back.
+ * @param {import('../core/types.js').Db} db
+ * @returns {void}
+ */
+function createMarketTables(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS markets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, date TEXT NOT NULL,
+    rev INTEGER NOT NULL DEFAULT 0, closed_at TEXT, booked_on TEXT, cash_amount REAL, card_amount REAL, income_amount REAL, vat_pct REAL,
+    booked_top INTEGER, moved_from INTEGER, moved_top INTEGER, created_at TEXT NOT NULL)`);
+  db.exec(`CREATE TABLE IF NOT EXISTS market_items (id INTEGER PRIMARY KEY AUTOINCREMENT, market_id INTEGER NOT NULL, variant_id INTEGER NOT NULL,
+    name TEXT NOT NULL, qty INTEGER NOT NULL, price REAL NOT NULL DEFAULT 0, rest INTEGER, gifted INTEGER,
+    broken INTEGER)`);
+  db.exec('CREATE INDEX IF NOT EXISTS market_items_market ON market_items(market_id)');
 }

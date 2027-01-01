@@ -4,10 +4,11 @@
 // Prefix: auth – global names in this file are called auth… or AUTH_… (tools/global-names.mjs checks this)
 /**
  * Types for sign-in, users and access from outside.
- * @typedef {{ id: number, name: string, role: string, role_label: string, last_login?: string|null, totp?: boolean, created_at?: string|null
- *   }} AuthUser
+ * @typedef {{ id: number, name: string, role: string, role_label: string, last_login?: string|null, totp?: boolean, created_at?: string|null,
+ *   areas?: Record<string, boolean> }} AuthUser
  *   account from /api/auth/state or GET users
- * @typedef {{ users: AuthUser[], roles: Object<string,string>, starts: Object<string,string>|null }} AuthUsersInfo user list with roles and start pages
+ * @typedef {{ users: AuthUser[], roles: Object<string,string>, starts: Object<string,string>|null, areas: Object<string,string> }} AuthUsersInfo
+ *   user list with roles, areas and start pages
  * @typedef {{ enabled: boolean, admins_without_2fa: string[], you_external?: boolean, proxies?: string[], seen_from?: string }} AuthExternal response of GET auth/external
  * @typedef {{ scope: 'network'|'local', running: 'network'|'local', restart_needed: boolean, locked: boolean, source: string,
  *   platform: 'windows'|'linux'|'container' }} AuthBind response of GET auth/bind
@@ -38,9 +39,9 @@ async function authEnsureLogin() {
 let authSetupCode = '';
 /** Header for the setup paths before the first account (empty as long as no code is entered). @returns {Object<string, string>} */
 function authSetupHeaders() { return authSetupCode ? { 'X-Setup-Code': authSetupCode } : {}; }
+
 const AUTH_CODE_FIND_HTML = `<ul class="small muted" data-css="margin:8px 0 0 18px;padding:0">
-      <li><b>Windows:</b> auf der letzten Seite des Setups; später in der Datei <code>setup-code.txt</code> im Datenordner
-        (meist <code>C:\\ProgramData\\Layerholm\\setup-code.txt</code>), nur als Administrator lesbar.</li>
+      <li><b>Windows:</b> auf der letzten Seite des Setups. Später im Startmenü <b>Layerholm Einrichtungscode</b> öffnen.</li>
       <li><b>Windows ohne Setup</b> (Start mit <code>start-windows.cmd</code>): im Konsolenfenster; später in der Datei
         <code>setup-code.txt</code> im Ordner <code>%LOCALAPPDATA%\\Layerholm</code>.</li>
       <li><b>Linux und Proxmox:</b> am Ende der Installation; später mit <code>cat /var/lib/layerholm/setup-code.txt</code> als root.</li>
@@ -62,6 +63,7 @@ function authSetupCodeHtml() {
       autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="ABCD-EFGH-JKMN" required></label>
     <div class="small bad-txt" id="auth-code-err" role="alert" data-css="min-height:1.2em;margin:6px 0"></div>
     <button class="btn primary block" type="submit">Weiter</button>
+    ${sourceFootHtml()}
   </form>`;
 }
 
@@ -75,6 +77,7 @@ function authShowCodeStep(screen, next) {
   screen.innerHTML = authSetupCodeHtml();
   document.body.appendChild(screen);
   $('#auth-code-step').addEventListener('submit', lockedSubmit((ev) => authSetupCodeSubmit(ev, () => { screen.remove(); next(); })));
+  authUseLinkCode();
   setTimeout(() => $('#auth-setup-code') && $('#auth-setup-code').focus(), AUTH_MODAL_SWITCH_MS);
 }
 
@@ -88,10 +91,12 @@ async function authSetupCodeSubmit(ev, next) {
   ev.preventDefault();
   const typed = inputValue('#auth-setup-code').trim();
   const errorBox = $('#auth-code-err');
+  const fromLink = typed === authLinkCode;
+  authLinkCode = '';
   try {
     const response = await fetch('/api/auth/setup-code', { method: 'POST', headers: { 'X-Setup-Code': typed } });
     const answer = await response.json().catch(() => ({})); // no JSON answer: the status code below reports it
-    if (!response.ok) { errorBox.textContent = answer.error || `Fehler ${response.status}`; return; }
+    if (!response.ok) { authSetupCodeRefused(errorBox, fromLink, response.status, answer.error); return; }
     authSetupCode = typed;
     next();
   } catch (e) { errorBox.textContent = e.message; }
@@ -160,6 +165,7 @@ function authLoginFormHtml(setup) {
     <button class="btn primary block" type="submit">${setup ? 'Konto anlegen' : 'Anmelden'}</button>
     ${setup ? AUTH_MOVE_HTML : ''}
     ${setup ? '' : AUTH_FORGOT_HTML}
+    ${sourceFootHtml()}
   </form>`;
 }
 
@@ -206,6 +212,7 @@ function authShowLogin(setup, dbAside = '', dataHint = '', codeRequired = false)
   setTimeout(() => { if (!screen.contains(document.activeElement)) $('#auth-name')?.focus(); }, AUTH_MODAL_SWITCH_MS);
   authWireMoveImport();
   if (setup) authHaCopyOffer(screen);
+  else passkeySignInButton($('#auth-form'), authAfterSignIn);
   $('#auth-form').addEventListener('submit', lockedSubmit((ev) => authSubmitLogin(ev, setup)));
 }
 
@@ -403,9 +410,14 @@ async function authSubmitLogin(ev, setup) {
       sessionStorage.setItem('deviceViewLater', '1');
       store.set('freshSetup', true);
     }
-    if (!setup && await authResumeWindow()) return;
+    if (!setup) { await authAfterSignIn(); return; }
     location.reload();
   } catch (e) { errorBox.textContent = e.message; }
+}
+
+/** Signed in: go on in the open page where possible, otherwise load it anew. @returns {Promise<void>} */
+async function authAfterSignIn() {
+  if (!await authResumeWindow()) location.reload();
 }
 
 /** Another device was faster with the first account: swap the setup form for the sign-in. @param {string} note @returns {void} */
@@ -491,14 +503,17 @@ function authAccountSettingsHtml() {
         <form id="acc-pw" class="form-grid" data-css="margin-top:6px">
           <label class="field">Bisheriges Passwort<input type="password" name="old" autocomplete="current-password" required></label>
           <label class="field">Neues Passwort<input type="password" name="password" autocomplete="new-password" minlength="${AUTH_MIN_PASSWORD_LENGTH}" required></label>
+          <label class="field">Neues Passwort wiederholen<input type="password" name="repeat" autocomplete="new-password" required></label>
           <button class="btn full" type="submit">Passwort ändern</button>
         </form></details>
     </div>
+    <div class="section-title"><span>Zwei-Faktor-Anmeldung</span></div>
+    <div class="card card-pad" id="acc-2fa"><div class="empty small">Lädt …</div></div>
+    <div class="section-title"><span>Passkeys</span></div>
+    <div class="card card-pad" id="acc-passkeys"><div class="empty small">Lädt …</div></div>
     <div id="acc-start"></div>
     ${isAdmin() ? '' : '<div id="acc-bar"></div>'}
     ${reportSettingsHtml()}
-    <div class="section-title"><span>Zwei-Faktor-Anmeldung</span></div>
-    <div class="card card-pad" id="acc-2fa"><div class="empty small">Lädt …</div></div>
     ${isAdmin() ? AUTH_ACCOUNT_BIND_SECTION_HTML : ''}
     ${isAdmin() ? AUTH_ACCOUNT_HTTPS_SECTION_HTML : ''}
     ${isAdmin() ? AUTH_ACCOUNT_EXT_SECTION_HTML : ''}
@@ -512,11 +527,13 @@ function authAccountSettingsHtml() {
  */
 async function authAccountChangePassword(ev) {
   ev.preventDefault();
-  const form = Object.fromEntries(new FormData(/** @type {HTMLFormElement} */ (ev.target)).entries());
+  const { repeat, ...form } = Object.fromEntries(new FormData(/** @type {HTMLFormElement} */ (ev.target)).entries());
+  if (form.password !== repeat) { toast('Die beiden neuen Passwörter sind nicht gleich.'); return; }
   try {
     await api('POST', 'auth/password', form);
     /** @type {HTMLFormElement} */ (ev.target).reset();
-    toast('Passwort geändert, andere Geräte sind abgemeldet');
+    const keys = $('#acc-passkeys [data-passkey-del]') ? '. Deine Passkeys gelten weiter, prüfe unten die Liste' : '';
+    toast(`Passwort geändert, andere Geräte sind abgemeldet${keys}`);
   } catch (e) { fail(e); }
 }
 
@@ -526,6 +543,7 @@ function authWireAccountSettings() {
   $('#acc-logout').addEventListener('click', lockedClick(authLogout));
   $('#acc-pw').addEventListener('submit', lockedSubmit(authAccountChangePassword));
   authTwoFaSection($('#acc-2fa'));
+  void passkeySection($('#acc-passkeys'));
   startPageSection($('#acc-start'));
   if ($('#acc-report')) void reportSettingsSection($('#acc-report')); // "Fehler melden" (report-window.js)
   // own bar (tabbar.js): admins set it under appearance, everyone else only sees "my account" – hence here
@@ -546,7 +564,7 @@ function authAccountUserRowHtml(user) {
   const lastLogin = user.last_login ? ` · zuletzt ${fmtDate(user.last_login.slice(0, 10))}` : ' · noch nie angemeldet';
   return `<div class="item"><span class="grow"><b>${esc(user.name)}</b>${me && user.id === me.id ? ' <span class="muted small">(du)</span>' : ''}${user.totp
     ? ' <span title="Zwei-Faktor-Anmeldung an" role="img" aria-label="Zwei-Faktor-Anmeldung an">' + iconHtml('airtight') + '</span>' : ''}<div class="line2">${
-      esc(user.role_label)}${lastLogin}</div></span>
+      esc(user.role_label)}${user.areas ? ' · eigene Rechte' : ''}${lastLogin}</div></span>
       <button type="button" class="icon-btn" data-uedit2="${user.id}" aria-label="Bearbeiten">${ICON.edit}</button></div>`;
 }
 
@@ -609,6 +627,12 @@ function authUserStartPageFieldHtml(starts, user) {
 }
 
 /** One short sentence per role, shown in the user dialog. */
+const AUTH_NEW_PASSWORD_NOTE_HTML = '<p class="small muted">Ein neues Passwort meldet diesen Benutzer auf allen Geräten ab, ' +
+  'löscht seine Passkeys und trennt seine verbundenen Assistenten.</p>';
+/** Areas in the order of lib/auth/rights.js (the names come from the server) */
+const AUTH_AREAS = ['printers', 'prints', 'stock', 'buying', 'customers', 'prices', 'wishes'];
+const AUTH_RESET_2FA_HTML = '<label class="check full"><input type="checkbox" name="reset_2fa"> Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren; ' +
+  'Passkeys und verbundene Assistenten gehen mit)</label>';
 const AUTH_ROLE_NOTES_HTML = `<p class="small muted" id="usr-role-notes"><b>Admin</b> darf alles.<br><b>Werkstatt</b> bucht Lager, Drucke und Einkauf, ändert aber keine
   Einstellungen.<br><b>Nur ansehen</b> liest mit und ändert nichts.</p>`;
 
@@ -624,9 +648,9 @@ function authUserDialogBodyHtml(usersInfo, user) {
       <label class="field">Rolle${authUserRoleSelectHtml(usersInfo.roles, user)}</label>
       <label class="field">${user ? 'Neues Passwort (leer = bleibt)' : 'Passwort'}<input type="password" name="password" autocomplete="new-password" ${user
         ? '' : 'required '}minlength="${AUTH_MIN_PASSWORD_LENGTH}"><small class="muted">Mindestens ${AUTH_MIN_PASSWORD_LENGTH} Zeichen.</small></label>
-      ${user && user.totp ? '<label class="check full"><input type="checkbox" name="reset_2fa"> Zwei-Faktor-Anmeldung zurücksetzen (Handy verloren)</label>' : ''}
+      ${user && user.totp ? AUTH_RESET_2FA_HTML : ''}
       ${user && usersInfo.starts ? authUserStartPageFieldHtml(usersInfo.starts, user) : ''}
-    </div>${AUTH_ROLE_NOTES_HTML}${user ? '<p class="small muted">Ein neues Passwort meldet diesen Benutzer auf allen Geräten ab.</p>' : ''}`;
+    </div>${AUTH_ROLE_NOTES_HTML}${authRightsHtml(usersInfo.areas, user)}${user ? AUTH_NEW_PASSWORD_NOTE_HTML : ''}`;
 }
 
 /**
@@ -639,8 +663,35 @@ async function authUserStored(user, withStart) {
   const [row, starts] = await Promise.all([formChangesRow(api('GET', 'users').then((r) => r.users), user.id), withStart ? api('GET', 'comfort/startpage?all=1') : null]);
   return row ? authUserValues(row, starts) : {};
 }
+/** The area choices of the dialog: field "right_<area>" with yes, no or empty (as the role says). @param {Record<string, boolean>|undefined} areas */
+const authRightValues = (areas) => Object.fromEntries(AUTH_AREAS.map((area) => [`right_${area}`, areas?.[area] === undefined ? '' : areas[area] ? 'yes' : 'no']));
+/** The form values with the area choices as the server takes them. @param {Record<string, any>} data @returns {Record<string, any>} */
+function authWithAreas(data) {
+  if (!AUTH_AREAS.some((area) => `right_${area}` in data)) return data;
+  const rest = Object.fromEntries(Object.entries(data).filter(([k]) => !k.startsWith('right_')));
+  const areas = Object.fromEntries(AUTH_AREAS.filter((area) => data[`right_${area}`]).map((area) => [area, data[`right_${area}`] === 'yes']));
+  return { ...rest, areas };
+}
+/** The area fields of the form. @param {Record<string, any>} data @returns {Record<string, any>} */
+const authPickRights = (data) => Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith('right_')));
+/** The fold with one choice per area. @param {Record<string, string>} names area → name @param {AuthUser|null} user @returns {string} */
+function authRightsHtml(names, user) {
+  if (!names) return '';
+  const stored = authRightValues(user?.areas);
+  /** One choice. @param {string} area @returns {string} */
+  const choice = (area) => `<label class="field">${esc(names[area])}<select name="right_${area}">${[['', 'Wie die Rolle'], ['yes', 'Erlaubt'], ['no', 'Nicht erlaubt']]
+    .map(([v, label]) => `<option value="${v}"${stored[`right_${area}`] === v ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
+  return `<details id="usr-rights" data-css="margin-top:10px"${user?.areas ? ' open' : ''}><summary>Rechte je Bereich</summary>
+    <p class="small muted">Für Werkstatt und „Nur ansehen“. Ein Admin darf immer alles. Benutzer, Sicherung, Verschlüsselung, Zugriff von außen und Einstellungen
+      bleiben beim Admin. „Erlaubt“ gibt höchstens, was die Werkstatt in dem Bereich darf.</p>
+    <div class="form-grid">${Object.keys(names).map(choice).join('')}</div>
+    <p class="small muted">Ältere Versionen kennen diese Rechte nicht. Ist hier etwas „Nicht erlaubt“, gilt das Konto dort als „Nur ansehen“: Es ändert dann nichts,
+      sieht aber auch Material- und Druckkosten.</p></details>`;
+}
+
 /** An account as the dialog's fields hold it. @param {AuthUser} row @param {Object<string,string>|null|undefined} starts @returns {{ role: string, start_page?: string }} */
-const authUserValues = (row, starts) => ({ role: row.role, ...(starts && { start_page: legacyValue('route', starts[String(row.id)] || '') }) });
+const authUserValues = (row, starts) => ({ role: row.role, ...authRightValues(row.areas),
+  ...(starts && { start_page: legacyValue('route', starts[String(row.id)] || '') }) });
 
 /**
  * Saves the user and – if changed – their start page. Asks if another admin changed the same field meanwhile.
@@ -652,18 +703,25 @@ const authUserValues = (row, starts) => ({ role: row.role, ...(starts && { start
  */
 async function authUserDialogSubmit(usersInfo, user, data, form) {
   if (!user) {
-    await api('POST', 'users', data);
+    await api('POST', 'users', authWithAreas(data));
     return true;
   }
   const edit = await formChangesCheck(form, { build: (d) => ({ ...d, reset_2fa: d.reset_2fa === 'on' }),
     seen: authUserValues(user, usersInfo.starts), load: () => authUserStored(user, !!usersInfo.starts) });
   if (!edit) return false;
   if (edit.current && !edit.current.role) throw new Error('Dieses Konto gibt es nicht mehr, jemand hat es inzwischen gelöscht');
-  const { start_page: page, ...change } = edit.body;
+  const { start_page: page, ...rest } = edit.body;
+  // the role or one choice changed: send all of them, with the role they belong to (a new role alone would drop the choices)
+  const change = Object.keys(rest).some((k) => k === 'role' || k.startsWith('right_')) ? authWithAreas({ ...authUserValues(user, null), ...authPickRights(data), ...rest }) : rest;
   if (Object.keys(change).length) await api('PUT', `users/${user.id}`, change);
   if (page !== undefined) await api('PUT', 'comfort/startpage', { user_id: user.id, page });
   return true;
 }
+
+/** The question before a user is deleted. @param {string} name @returns {string} */
+const authDeleteQuestion = (name) => `Benutzer „${name}“ löschen? Das geht nicht rückgängig. Passkeys und verbundene Assistenten des Kontos sind danach weg.\n\n`
+  + 'An Notizzetteln, Druckersperren, Reparaturen, Auftragszetteln und Reset-Links steht danach „gelöschtes Konto“. Im Protokoll bleibt der Name '
+  + 'bis zu 90 Tage, auf Mahnungen und in alten Sicherungen länger.';
 
 /**
  * Delete a user after the question, which says where the name stays.
@@ -672,9 +730,7 @@ async function authUserDialogSubmit(usersInfo, user, data, form) {
  * @returns {Promise<boolean>} false = the window stays open
  */
 async function authUserDelete(user, after) {
-  if (!confirm(`Benutzer „${user.name}“ löschen? Das geht nicht rückgängig.\n\nAn Notizzetteln, Druckersperren, Reparaturen, `
-    + 'Auftragszetteln und Reset-Links steht danach „gelöschtes Konto“. Im Protokoll bleibt der Name bis zu 90 Tage, auf Mahnungen und '
-    + 'in alten Sicherungen länger.')) return false;
+  if (!confirm(authDeleteQuestion(user.name))) return false;
   await api('DELETE', `users/${user.id}`);
   after();
   return true;
@@ -752,15 +808,18 @@ function authTwoFaStatusHtml(twoFa) {
 }
 
 /**
- * Content of the setup window: QR code, key to type in, code and password.
- * @param {{ svg?: string, secret: string }} setup response of POST auth/2fa/setup
+ * Content of the setup window: QR code, link and key for the app on this phone, code and password.
+ * @param {{ svg?: string, secret: string, uri: string }} setup response of POST auth/2fa/setup
  * @returns {string} HTML
  */
 function authTwoFaSetupBodyHtml(setup) {
   return `<ol class="small" data-css="padding-left:18px;margin-top:0"><li>Authenticator-App öffnen, <b>Konto hinzufügen › QR-Code scannen</b>.</li><li>` +
     `Den angezeigten 6-stelligen Code unten eintragen.</li></ol>
         <div data-css="text-align:center">${setup.svg || ''}</div>
-        <p class="small muted" data-css="text-align:center;margin:6px 0">Oder den Schlüssel von Hand eingeben:<br><code data-css="font-size:1rem">${esc(setup.secret)}</code></p>
+        <p class="small muted" data-css="text-align:center;margin:6px 0">App auf diesem Handy? Öffne sie direkt oder kopiere den Schlüssel:<br>
+          <code id="tfa-key" data-css="font-size:1rem">${esc(setup.secret)}</code></p>
+        <div class="btn-row" data-css="justify-content:center;margin-bottom:10px"><a class="btn sm" href="${esc(setup.uri)}">In der Code-App öffnen</a>
+          <button type="button" class="btn sm" id="tfa-key-copy">Schlüssel kopieren</button></div>
         <label class="field full">Code aus der App<input name="code" inputmode="numeric" autocomplete="one-time-code" required placeholder="123456"></label>
         <label class="field full">Dein Passwort <small class="muted">zur Bestätigung</small><input type="password" name="password" autocomplete="current-password" required>` +
           `</label>`;
@@ -775,6 +834,19 @@ function authTwoFaSetupBodyHtml(setup) {
 function authTwoFaRefreshAndShowCodes(box, codes) {
   authTwoFaSection(box);
   setTimeout(() => authTwoFaPresentCodes(codes), AUTH_MODAL_SWITCH_MS);
+}
+
+/**
+ * Copy the key; without the clipboard of a secure address (plain http) the shown key is marked and copied the old way.
+ * @param {string} secret key as shown, in groups of four
+ * @returns {Promise<void>}
+ */
+async function authTwoFaCopyKey(secret) {
+  try { await navigator.clipboard.writeText(secret.replace(/\s/g, '')); } catch {
+    getSelection()?.selectAllChildren($('#tfa-key'));
+    if (!document.execCommand('copy')) { toast('Der Schlüssel ist markiert. Kopiere ihn von Hand'); return; }
+  }
+  toast('Schlüssel kopiert');
 }
 
 /**
@@ -800,6 +872,7 @@ async function authTwoFaStartSetup(box) {
       toast('Zwei-Faktor-Anmeldung ist an');
       authTwoFaRefreshAndShowCodes(box, result.recovery);
     } });
+  $('#tfa-key-copy').addEventListener('click', () => authTwoFaCopyKey(setup.secret));
 }
 
 /**

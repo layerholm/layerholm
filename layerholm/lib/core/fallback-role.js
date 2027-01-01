@@ -2,11 +2,12 @@
 // read by lib/printing/tray-usage.js. Positions the app booked on its own move to the spool the printer used; a spool that took over from
 // another one (ran empty, changed by hand, swapped in the slot) gets its share. A spool only counts as run empty if its known remainder did
 // not cover the booking or the printer said so, otherwise nothing is set to 0. Part of lib/printing/orders.js.
-import { round1, jsonOr } from '../util/util.js';
+import { usedRow } from '../inventory/vat-price.js';
+import { round1, round2, jsonOr } from '../util/util.js';
 import { pricePerGram, nominalWeight } from '../printing/print-costs.js';
 import { spoolCharge, restRound, printLineOf, handOpened, creditCeiling } from '../inventory/spool-booking.js';
 import { sameSort } from '../printing/spool-pick.js';
-import { readHistory, fixesOf, wrongSpools, twinOrder, takeovers, shares } from '../printing/tray-usage.js';
+import { readHistory, fixesOf, onlySpool, wholePrint, wrongSpools, twinOrder, takeovers, shares } from '../printing/tray-usage.js';
 
 /** Smaller remainders on the replacement spool are rounding or purge amount, not a real switch */
 const MIN_BACKUP_G = 0.5;
@@ -108,7 +109,7 @@ export function shrinkGoneItems(db, printId, shrink) {
   for (const item of gone) {
     const grams = shrink(item.grams), deducted = Math.min(grams, Number(item.deducted_g ?? item.grams));
     handEntryTakes(db, item.spool_id, Number(item.deducted_g ?? item.grams) - deducted);
-    db.prepare('UPDATE print_items SET grams = ?, cost = ?, deducted_g = ? WHERE id = ?').run(grams, item.grams ? (item.cost * grams) / item.grams : 0, deducted, item.id);
+    db.prepare('UPDATE print_items SET grams = ?, cost = ?, deducted_g = ? WHERE id = ?').run(grams, item.grams ? round2((item.cost * grams) / item.grams) : 0, deducted, item.id);
     db.prepare('UPDATE usage_log SET delta_g = ? WHERE id = ?').run(-grams, printLineOf(db, printId, item.spool_id, item.grams) ?? null);
   }
   if (gone.length) db.prepare(`UPDATE prints SET grams = (SELECT ROUND(COALESCE(SUM(grams), 0), 2) FROM print_items WHERE print_id = ?),
@@ -131,7 +132,7 @@ function charge(book, print, { spool, rows, ranOut = false, prior = 0 }) {
     const after = gone ? 0 : spoolCharge(db, s, row.grams, before, print.date);
     logUsage(spool, print.date, -row.grams, after, 'print', print.id);
     const deducted = gone ? row.grams : deductedNow(before, after, row.grams);
-    const values = [spool, spoolLabel(s), row.grams, round2(row.grams * pricePerGram(s)), deducted];
+    const values = [spool, spoolLabel(s), row.grams, round2(row.grams * pricePerGram(usedRow(db, s))), deducted];
     last = row.id ? update(db, row.id, values) : insert(db, print.id, values);
     total += row.grams;
     if (before !== null && row.grams - before > WEIGH_THRESHOLD_G && 'weigh_g' in s) weigh(db, s, row.grams - before);
@@ -185,6 +186,20 @@ function moveItems(book, print, moves) {
   for (const [id, grams] of prior) if (book.getRow('spools', id)?.status === 'empty') handEntryTakes(book.db, id, grams);
 }
 
+/**
+ * The whole print goes to one spool: the traces of other filaments become part of its position.
+ * @param {Book} book
+ * @param {any} print
+ * @param {{ main: any, others: any[], to: number, grams: number }} whole
+ */
+function moveWhole(book, print, { main, others, to, grams }) {
+  const prior = new Map();
+  for (const id of new Set([main, ...others].map((i) => i.spool_id))) prior.set(id, release(book.db, print, id).deducted);
+  for (const item of others) book.db.prepare('DELETE FROM print_items WHERE id = ?').run(item.id);
+  charge(book, print, { spool: to, rows: [{ id: main.id, grams }], prior: prior.get(to) || 0 });
+  for (const [id, given] of prior) if (id !== to && book.getRow('spools', id)?.status === 'empty') handEntryTakes(book.db, id, given);
+}
+
 /** Spread the share of the booked spool over its positions, the last ones give way. @param {Row[]} items @param {number} grams */
 function fill(items, grams) {
   let left = grams;
@@ -236,12 +251,22 @@ function noteChain(book, job, { split, history }) {
  * @param {{ items: any[], history: any, spools: Map<number, any> }} known
  */
 function correctSpools(book, job, print, { items, history, spools }) {
+  const whole = wholePrint(items, onlySpool(job.tray_log), spools);
+  if (whole) {
+    moveWhole(book, print, whole);
+    noteMoved(book, job, items.filter((i) => i.spool_id !== whole.to).map((i) => ({ from: i.spool_id, to: whole.to, grams: i.grams })));
+    return;
+  }
   const wrong = wrongSpools(items, history, spools);
   const moves = wrong.length ? wrong.flatMap((w) => items.filter((/** @type {Row} */ i) => i.spool_id === w.from).map((/** @type {Row} */ item) => ({ item, to: w.to })))
     : twinOrder(items, history, spools).map((m) => ({ item: items.find((/** @type {Row} */ i) => i.id === m.item), to: m.to }));
   if (!moves.length) return;
   moveItems(book, print, moves);
-  const text = moves.map((m) => `${spoolName(book, m.item.spool_id)} → ${spoolName(book, m.to)} (${Math.round(m.item.grams)} g)`).join(', ');
+  noteMoved(book, job, moves.map((m) => ({ from: m.item.spool_id, to: m.to, grams: m.item.grams })));
+}
+/** Line about moved positions in the job history. @param {Book} book @param {Row} job @param {Array<{ from: number, to: number, grams: number }>} moves */
+function noteMoved(book, job, moves) {
+  const text = moves.map((m) => `${spoolName(book, m.from)} → ${spoolName(book, m.to)} (${Math.round(m.grams)} g)`).join(', ');
   book.jobEvent(job.id, 'info', 'Rolle umgebucht', `Der Drucker hat aus einem anderen Fach gedruckt: ${text}. Stimmt das nicht, ändere die Rolle unter Drucker › Verlauf.`);
 }
 

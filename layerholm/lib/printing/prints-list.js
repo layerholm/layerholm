@@ -2,7 +2,7 @@
 // Entry: createPrintList (listPrints, printStats, archiveRestore), createProjectOverview (projectSummary, projectSummaryRoute,
 // usageStats), core parts created in lib/core/core.js (PARTS). Needs ARCHIVE_DIR from lib/printing/prints-archive.js (created earlier).
 import { withdrawnProjects } from '../guests/wish-attention.js';
-import { failedSql, openOutcomeSql, succeededSql } from '../db/open-print.js';
+import { failedSql, markedSql, noGramsSql, openOutcomeSql, succeededSql } from '../db/open-print.js';
 import { copyIntoShareNoted } from '../guests/share-copy.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,7 @@ import { sellingPrice } from '../util/util.js';
 import { SECONDS_PER_HOUR } from '../util/time-units.js';
 import { ratingFilter } from './print-rating.js';
 import { projectStock, withStock } from '../inventory/project-stock.js';
-import { lineForView, onlyView } from '../core/view-visibility.js';
+import { restricted, lineFor } from '../core/view-visibility.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow */
 /** @typedef {import('../core/types.js').AppRequest} AppRequest */
@@ -76,7 +76,7 @@ export function createPrintList(core) {
     if (Number(id)) { w.push('p.id = ?'); a.push(Number(id)); }
     if (pj === 'none') w.push('p.project_id IS NULL'); else if (Number(pj)) { w.push('p.project_id = ?'); a.push(Number(pj)); }
     if (dr === 'none') w.push('p.printer_id IS NULL'); else if (Number(dr)) { w.push('p.printer_id = ?'); a.push(Number(dr)); }
-    if (f === 'ok') w.push(succeededSql('p')); else if (f === 'bad') w.push(failedSql('p'));
+    if (f === 'ok') w.push(succeededSql('p')); else if (f === 'bad') w.push(failedSql('p')); else if (f === 'nograms') w.push(noGramsSql('p'));
     if (review) w.push('p.review > 0'); // matches the partial index prints_review
     const rf = ratingFilter(r, mat);
     w.push(...rf.where); a.push(...rf.args);
@@ -88,13 +88,14 @@ export function createPrintList(core) {
    * anything was printed at all (for the "Drucker" selection, also retired ones, unfiltered).
    * @param {{ pj?: string|number, f?: string, dr?: string|number, r?: number|string, mat?: string, q?: string }} [filter] r = minimum stars,
    *   mat = material/color, q = name/project
-   * @returns {{ count: number, hours: number, cost: number, ok: number, bad: number, unrated: number, groups: DbRow[], printers: DbRow[] }}
+   * @returns {{ count: number, hours: number, cost: number, ok: number, bad: number, unrated: number, marked: number, nograms: number, groups: DbRow[], printers: DbRow[] }}
    */
   function printStats({ pj = '', f = '', dr = '', r = 0, mat = '', q = '' } = {}) {
     const base = printWhere({ pj, dr, r, mat, q });
-    const tot = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(cost_total), 0) AS cost,
+    const tot = /** @type {Record<string, any>} */ (db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(cost_total), 0) AS cost,
       COALESCE(SUM(${succeededSql('p')}), 0) AS ok, COALESCE(SUM(${openOutcomeSql('p')}), 0) AS unrated,
-      COALESCE(SUM(${failedSql('p')}), 0) AS bad FROM prints p ${base.sql}`).get(...base.args);
+      COALESCE(SUM(${failedSql('p')}), 0) AS bad, COALESCE(SUM(${markedSql('p')}), 0) AS marked,
+      COALESCE(SUM(${noGramsSql('p')}), 0) AS nograms FROM prints p ${base.sql}`).get(...base.args));
     const printers = db.prepare(`SELECT p.printer_id AS id, pt.name, COUNT(*) AS n FROM prints p LEFT JOIN printers pt ON pt.id = p.printer_id
       GROUP BY p.printer_id ORDER BY (p.printer_id IS NULL), sortkey(pt.name)`).all();
     const wf = printWhere({ pj, f, dr, r, mat, q });
@@ -102,12 +103,15 @@ export function createPrintList(core) {
       COALESCE(SUM(p.grams), 0) AS grams, COALESCE(SUM(p.cost_total), 0) AS cost, SUM(${failedSql('p')}) AS bad, SUM(${openOutcomeSql('p')}) AS unrated,
       MIN(p.date) AS first, MAX(p.date) AS last FROM prints p LEFT JOIN projects pr ON pr.id = p.project_id ${wf.sql}
       GROUP BY p.project_id ORDER BY (p.project_id IS NULL), MAX(p.date) DESC`).all(...wf.args);
-    return { count: tot.n, hours: tot.s / SECONDS_PER_HOUR, cost: round2(tot.cost), ok: tot.ok, bad: tot.bad, unrated: tot.unrated, groups, printers };
+    return { count: tot.n, hours: tot.s / SECONDS_PER_HOUR, cost: round2(tot.cost), ok: tot.ok, bad: tot.bad, unrated: tot.unrated, marked: tot.marked, nograms: tot.nograms,
+      groups, printers };
   }
   const PRINTS_DEFAULT_LIMIT = 500; // GET /api/prints without ?limit
   const PRINTS_LIMIT_MAX = 1000;    // largest page that can be requested with ?limit
   // Head of the print list: print with plate, project and printer names (history shows the printer from two printers on)
-  const PRINTS_SELECT = `SELECT p.*, ${openOutcomeSql('p')} AS unrated, pl.name AS plate_name, pr.name AS project_name, pt.name AS printer_name FROM prints p
+  const PRINTS_SELECT = `SELECT p.*, ${openOutcomeSql('p')} AS unrated,
+      (SELECT MAX(j.parts_skipped) FROM printer_jobs j WHERE j.print_id = p.id) AS parts_skipped,
+      (SELECT MAX(j.parts_count) FROM printer_jobs j WHERE j.print_id = p.id) AS parts_count, pl.name AS plate_name, pr.name AS project_name, pt.name AS printer_name FROM prints p
       LEFT JOIN plates pl ON pl.id = p.plate_id LEFT JOIN projects pr ON pr.id = p.project_id LEFT JOIN printers pt ON pt.id = p.printer_id`;
   /**
    * Prints with items, margin and selling price; paged with opts.limit.
@@ -124,8 +128,8 @@ export function createPrintList(core) {
     const largs = paged ? [int(opts.limit, 1, PRINTS_LIMIT_MAX, 100), int(opts.offset, 0, 10_000_000, 0)] : [];
     const prints = db.prepare(`${PRINTS_SELECT} ${w.sql} ORDER BY p.date DESC, p.id DESC${lim}`).all(...w.args, ...largs);
     // Items of the loaded prints only (with a page) or all (without a filter)
-    const items = !opts ? db.prepare(`SELECT pi.*, s.color, s.color_hex FROM print_items pi LEFT JOIN spools s ON s.id = pi.spool_id`).all()
-      : prints.length ? db.prepare(`SELECT pi.*, s.color, s.color_hex FROM print_items pi LEFT JOIN spools s ON s.id = pi.spool_id
+    const items = !opts ? db.prepare(`SELECT pi.*, s.color, s.color_hex, s.more_colors FROM print_items pi LEFT JOIN spools s ON s.id = pi.spool_id`).all()
+      : prints.length ? db.prepare(`SELECT pi.*, s.color, s.color_hex, s.more_colors FROM print_items pi LEFT JOIN spools s ON s.id = pi.spool_id
           WHERE pi.print_id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(prints.map((p) => p.id))) : [];
     const st = getSettings();
     const pjMargin = new Map(db.prepare('SELECT id, margin_pct FROM projects').all().map((x) => [x.id, x.margin_pct]));
@@ -134,7 +138,8 @@ export function createPrintList(core) {
     for (const i of items) { if (!itemsBy.has(i.print_id)) itemsBy.set(i.print_id, []); itemsBy.get(i.print_id).push(i); }
     return prints.map((p) => {
       const margin = p.sale ? (pjMargin.get(p.project_id) ?? Number(st.default_margin_pct || 0)) : null;
-      return { ...p, hotend_ids: safeJson(p.hotend_ids, []), items: itemsBy.get(p.id) || [],
+      const source = p.grams > 0 || p.review === 2 || p.no_grams_ok ? {} : { file_from: core.late.refetchSource(p) };
+      return { ...p, ...source, hotend_ids: safeJson(p.hotend_ids, []), items: itemsBy.get(p.id) || [],
         margin_pct: margin, sale_price: p.sale ? round2(sellingPrice(p.cost_total, margin)) : null };
     });
   }
@@ -170,13 +175,14 @@ export function createProjectOverview(core) {
    * Counts a print for a plate or a hotend.
    * @param {object} stats collection per ID
    * @param {number} key plate/hotend
-   * @param {object} p print (duration_s, grams, success)
+   * @param {Record<string, any>} p print (duration_s, grams, success)
    * @returns {void}
    */
   function addUsage(stats, key, p) {
     const s = stats[key] || (stats[key] = { prints: 0, hours: 0, grams: 0, failed: 0 });
     s.prints++; s.hours += p.duration_s / SECONDS_PER_HOUR; s.grams += p.grams;
     if (p.unrated) s.unrated = (s.unrated || 0) + 1;
+    else if (p.mark) s.marked = (s.marked || 0) + 1;
     else if (!p.success) s.failed++;
   }
   /**
@@ -186,7 +192,7 @@ export function createProjectOverview(core) {
    */
   function usageStats(table) {
     const stats = {};
-    for (const p of db.prepare(`SELECT id, duration_s, grams, plate_id, hotend_ids, success, ${openOutcomeSql('prints')} AS unrated FROM prints`).all()) {
+    for (const p of db.prepare(`SELECT id, duration_s, grams, plate_id, hotend_ids, success, mark, ${openOutcomeSql('prints')} AS unrated FROM prints`).all()) {
       const ids = table === 'plates' ? (p.plate_id ? [p.plate_id] : []) : safeJson(p.hotend_ids, []);
       for (const hid of ids) addUsage(stats, hid, p);
     }
@@ -196,11 +202,12 @@ export function createProjectOverview(core) {
 
   // Role "view only": no customer, sales and calculation data (print costs, duration, grams stay)
   /**
-   * Project without customer, sales, calculation and person fields (for the "view" role, lib/core/view-visibility.js).
+   * Project without what this reader may not see (lib/core/view-visibility.js).
    * @param {DbRow} p project
+   * @param {any} me reader
    * @returns {DbRow}
    */
-  const viewerProject = (p) => /** @type {DbRow} */ (lineForView(p));
+  const viewerProject = (p, me) => /** @type {DbRow} */ (lineFor(p, me));
   /**
    * Projects with print count, costs, duration, grams and price suggestion.
    * @param {number} [onlyId] only this project (0 = all)
@@ -259,10 +266,10 @@ export function createProjectOverview(core) {
   function receiptOf(id) {
     try { return db.prepare('SELECT no FROM invoices WHERE project_id = ? ORDER BY id LIMIT 1').get(id)?.no; } catch { return undefined; } // no table yet
   }
-  /** One project for its window. @param {number} id @param {boolean} viewer role “view only” @returns {DbRow[]} */
-  function oneProject(id, viewer) {
+  /** One project for its window. @param {number} id @param {any} me reader @returns {DbRow[]} */
+  function oneProject(id, me) {
     const list = projectSummary(id);
-    return viewer ? list.map(viewerProject) : list.map((p) => ({ ...p, receipt_no: receiptOf(id) }));
+    return restricted(me) ? list.map((p) => viewerProject(p, me)) : list.map((p) => ({ ...p, receipt_no: receiptOf(id) }));
   }
   /**
    * GET projectsummary: without parameters all projects (for selection lists); ?id= only this one (as a list); ?limit= a page with
@@ -272,10 +279,10 @@ export function createProjectOverview(core) {
    * @returns {DbRow[] | { items: DbRow[], total: number, offset: number, limit: number }}
    */
   function projectSummaryRoute(req, url) {
-    const sp = url.searchParams, viewer = onlyView(req.me);
+    const sp = url.searchParams, viewer = restricted(req.me);
     /** Projects for "view only" without customer and business data, otherwise unchanged. @param {DbRow[]} list @returns {DbRow[]} */
-    const shape = (list) => (viewer ? list.map(viewerProject) : list);
-    if (sp.has('id')) return oneProject(Math.max(0, Math.floor(Number(sp.get('id')))) || -1, viewer);
+    const shape = (list) => (viewer ? list.map((p) => viewerProject(p, req.me)) : list);
+    if (sp.has('id')) return oneProject(Math.max(0, Math.floor(Number(sp.get('id')))) || -1, req.me);
     const page = pageParams(sp);
     if (!page) return shape(projectSummary());
     const found = pageOf(withSlips(projectSummary().filter(projectFilter(page.q, sp.get('closed'), viewer)), sp.get('slip')), page);

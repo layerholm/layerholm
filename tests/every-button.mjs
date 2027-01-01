@@ -81,6 +81,8 @@ const OPEN_FORMS = `location.hash.startsWith('#settings') ? 0 : [...document.que
   .filter((b) => b.checkVisibility() && !b.disabled && !b.closest('[data-grp="account"]')).length`;
 /** What an account without the right would be told: the server's refusals as text on the page. */
 const REFUSED_TEXT = /Fehler beim Laden|Nur ansehen\. Dieses Konto|Nur für Admins/;
+/** The refusal of an account with areas of its own */
+const AREA_REFUSAL = /Dafür hat dieses Konto keine Berechtigung/;
 /** Findings that count for another account: refused requests or pages, server faults, page errors, a form to send. */
 const ACCESS_FAULT = /→ 403|→ 5\d\d|das Recht fehlt|Formular zum Absenden|Nur ansehen|Browserfehler rejection|undefined/;
 
@@ -147,7 +149,7 @@ const REFUSALS = [
   { at: /^#settings\?g=power › „Aus Home Assistant wählen“$/, call: /^GET \/api\/power\/ha-outlets → 400$/, message: /Adresse und Zugangsschlüssel/,
     why: 'Home Assistant is not set up' },
   { at: /^#settings\?g=printer › „Kamera testen“$/, call: /^GET \/api\/printer\/snapshot\?.*test=1.* → 502$/, message: /./, why: 'the fake printer has no camera' },
-  { at: /^#print(er)? › „Kamerabild“/, call: /^GET \/api\/printer\/snapshot\?id=\d+&t=\d+ → 502$/, message: /./, why: 'the fake printer has no camera' },
+  { at: /^#(print(er)?)? › „Kamerabild“/, call: /^GET \/api\/printer\/snapshot\?id=\d+&t=\d+ → 502$/, message: /./, why: 'the fake printer has no camera' },
   { at: /› „Aufzeichnung starten“$/, call: /^POST \/api\/diagnosis\/\d+\/start → 409$/, message: /./, why: 'a recording needs a Bambu connection, or one is already running' },
   { at: /^#settings\?g=backup › „(Jetzt kopieren|Verbindung testen)“$/, call: /^POST \/api\/offsite\/(run|test) → 400$/, message: /Kein Ziel eingetragen/,
     why: 'no network drive is set up' },
@@ -198,6 +200,8 @@ export class Sweep {
     await edge.evalInPage(`document.querySelectorAll(${JSON.stringify(`details:is(${root}), :is(${root}) details`)}).forEach((d) => { d.open = true; })`);
     // so are the tools above the roll list („Werkzeuge“)
     await edge.evalInPage(`document.querySelector(${JSON.stringify(root)})?.querySelector('#b-tools[aria-expanded="false"]')?.click()`);
+    // and on the phone the buttons for the shopping list
+    await edge.evalInPage(`document.querySelector(${JSON.stringify(root)})?.querySelector('.shop-add:not(.open) > .filt-btn')?.click()`);
     await this.settle();
     await edge.evalInPage('window.__errors.length = 0; window.__fx.length = 0');
   }
@@ -268,7 +272,9 @@ export class Sweep {
     if (refused.length) found(refused.join(', '));
     if (/\bundefined\b|\bNaN\b|\[object/.test(seen.text)) found('„undefined“, „NaN“ oder „[object“ im Text');
     if (idle) found('keine Wirkung');
-    if (this.userRole && REFUSED_TEXT.test(seen.text)) found('die Seite sagt, dass dem Konto das Recht fehlt');
+    if (this.userRole && REFUSED_TEXT.test(seen.text) && !(this.userRole === 'n' && at.endsWith(' beim Laden'))) found('die Seite sagt, dass dem Konto das Recht fehlt');
+    // a click must not lead into a refusal; a page opened by its address says it rightly
+    if (this.userRole === 'n' && !at.endsWith(' beim Laden') && AREA_REFUSAL.test(seen.text)) found('der Klick bringt: das Recht fehlt');
     if (seen.forms) found('ein Formular zum Absenden ist sichtbar');
   }
 
@@ -430,8 +436,8 @@ export async function allFeatures(h) {
 /**
  * Run the sweep over the pages and report.
  * @param {SweepPage[]} pages
- * @param {{ expected?: Expected[], menus?: boolean, overflow?: boolean, userRole?: 'v'|'w' }} [opt] `menus`: also the tab bar and the tabs below the title;
- *   `userRole`: browse as "Nur ansehen" (v) or "Werkstatt" (w) with every function switched on
+ * @param {{ expected?: Expected[], menus?: boolean, overflow?: boolean, userRole?: 'v'|'w'|'n' }} [opt] `menus`: also the tab bar and the tabs below the title;
+ *   `userRole`: browse as "Nur ansehen" (v), "Werkstatt" (w) or without any area (n) with every function switched on
  * @returns {Promise<void>}
  */
 export async function sweep(pages, opt = {}) {

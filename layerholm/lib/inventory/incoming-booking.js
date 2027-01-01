@@ -3,7 +3,9 @@
 import { randomUUID } from 'node:crypto';
 import { round2 } from '../util/util.js';
 import { HttpError } from '../http/http-error.js';
-import { pieceCents, shippingShares } from './goods-receipt.js';
+import { pieceCents, shippingShares, shippingWeights } from './goods-receipt.js';
+import { paidOf } from './receipt-vat.js';
+import { vatConfig } from './vat-price.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow record as SQLite returns it */
 /** @typedef {Record<string, any>} Line line of a draft */
@@ -60,16 +62,18 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
   /** What stays of the order after the booked pieces. @param {Line[]} lines @param {Map<string, number>} pieces @returns {Line[]} */
   const restLines = (lines, pieces) => lines.flatMap((line) => restOfLine(line, pieces.get(line.line_id) || 0));
 
-  /** Price of each piece of an open line in cents, as booking it would split it. @param {Line} line @returns {number[]} */
-  function lineCents(line) {
+  /** Each piece of an open line, priced as booking it would split it. @param {Line} line @returns {import('./goods-receipt.js').ShippingPiece[]} */
+  function linePieces(line) {
     const qty = itemQuantity(line.qty), price = parseMoney(line.price) || 0;
-    return pieceCents(line.kind, qty, Math.round((line.price_mode === 'total' ? price : price * qty) * CENTS));
+    const typed = line.price_mode === 'total' ? price : price * qty;
+    const paid = paidOf(vatConfig(db), typed, line.vat_mode, line.vat_pct); // the booked pieces weigh with the amount paid as well
+    return pieceCents(line.kind, qty, Math.round(paid * CENTS)).map((cents) => ({ cents, shippingIn: !!line.shipping_in }));
   }
 
   /**
    * Shipping this booking pays of what is open on the order, split like in one booking of everything; what stays is kept in delivery.left.
    * @param {NonNullable<ReturnType<typeof openDelivery>>} delivery from openDelivery
-   * @param {number[]} booked price of each booked piece in cents
+   * @param {import('./goods-receipt.js').ShippingPiece[]} booked the booked pieces
    * @param {number} sent shipping of the goods receipt in euros
    * @returns {number} euros
    */
@@ -78,8 +82,8 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
     if (!delivery.pieces.size) return sent;
     // a part was booked since this receipt was loaded: its shipping field is out of date
     const open = Math.round((delivery.moved ? parseMoney(delivery.draft.shipping) || 0 : sent) * CENTS);
-    const rest = restLines(delivery.lines, delivery.pieces).flatMap(lineCents);
-    const paid = rest.length ? shippingShares([...booked, ...rest], open).slice(0, booked.length).reduce((sum, c) => sum + c, 0) : open;
+    const rest = restLines(delivery.lines, delivery.pieces).flatMap(linePieces);
+    const paid = rest.length ? shippingShares(shippingWeights([...booked, ...rest]), open).slice(0, booked.length).reduce((sum, c) => sum + c, 0) : open;
     delivery.left = (open - paid) / CENTS;
     return paid / CENTS;
   }
@@ -88,7 +92,7 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
    * The entry a goods receipt comes from, checked against what is still open.
    * @param {Line} body goods receipt with incoming_id
    * @returns {{ id: number, draft: Line, lines: Line[], pieces: Map<string, number>, moved: boolean, left: number,
-   *   share: (booked: number[], sent: number) => number }|null} null without incoming_id
+   *   share: (booked: import('./goods-receipt.js').ShippingPiece[], sent: number) => number }|null} null without incoming_id
    * @throws {HttpError} 409 if the entry is gone, or (unless allow_duplicate) more is booked than is open
    */
   function openDelivery(body) {
@@ -102,7 +106,7 @@ export function createIncomingBooking({ db, getRow, parseMoney, itemQuantity, dr
     const pieces = bookedPieces(Array.isArray(body.items) ? body.items : []);
     if (lines.length && !body.allow_duplicate) refuseOver(lines, pieces);
     const delivery = { id: row.id, draft, lines, pieces, moved: row.id !== id, left: 0,
-      share: (/** @type {number[]} */ booked, /** @type {number} */ sent) => shippingShare(delivery, booked, sent) };
+      share: (/** @type {import('./goods-receipt.js').ShippingPiece[]} */ booked, /** @type {number} */ sent) => shippingShare(delivery, booked, sent) };
     return delivery;
   }
 

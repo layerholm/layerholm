@@ -1,6 +1,9 @@
 // Stars for prints: clean up input and filters (minimum stars, words from material and colour) for the print list.
 
 export const MAX_RATING = 5;
+const MARKS = ['test', 'aborted'];
+/** Mark of a print that stays out of every rate: 'test' or 'aborted', anything else means none. @param {unknown} value @returns {string|null} */
+export const cleanMark = (value) => MARKS.find((mark) => mark === value) ?? null;
 const MAX_WORDS = 4;
 
 /**

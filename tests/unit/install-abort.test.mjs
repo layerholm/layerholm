@@ -27,7 +27,7 @@ function world() {
     // the stub says something first, as the real one does: a line that fails must not end it
     `roll_back() { echo "rolling back"; echo "rolled back" >> '${t}/calls'; }`,
     `healthy_target_read() { :; }; after_start() { echo "checking"; echo "checked" >> '${t}/calls'; }; HEALTH_PORT=3000`,
-    'SWAP_ITEMS="VERSION"; OLD_DIR="$APP_DIR.old"; gw_folder() { :; }; previous_hand_back() { :; }'].join('\n');
+    'SWAP_ITEMS="VERSION"; OLD_DIR="$APP_DIR.old"; gw_folder() { :; }'].join('\n');
   return { tmp, head, log: () => (fs.existsSync(path.join(tmp, 'calls')) ? fs.readFileSync(path.join(tmp, 'calls'), 'utf8') : '') };
 }
 
@@ -111,9 +111,6 @@ test('setup code on the screen: only a plain file is read', () => {
   assert.match(SCRIPT, /if \[ -f "\$DATA_DIR\/setup-code\.txt" \] && \[ ! -L "\$DATA_DIR\/setup-code\.txt" \]/);
 });
 
-// name of the gateway folder before the rename, from the table of old names (as install.sh reads it)
-const OLD_GATEWAY = /^dir\t(\S+)\tgateway\t/m.exec(fs.readFileSync(new URL('../../layerholm/legacy/aliases-p1.tsv', import.meta.url), 'utf8'))?.[1] ?? '';
-
 /**
  * The state after a kill -9 between the swap and the start check: the new version in the program folder (with a folder the old one does not
  * have), the old one complete in .old with its mark, and the version before that in .previous.
@@ -127,8 +124,7 @@ function killed() {
   versionCreate(`${app}.old`, 'old', true, false);
   versionCreate(`${app}.previous`, 'earlier', true, false);
   fs.mkdirSync(path.join(app, 'gateway'));
-  fs.mkdirSync(path.join(`${app}.old`, OLD_GATEWAY));
-  fs.writeFileSync(path.join(`${app}.old`, '.moved'), 'server.js package.json public lib shared legacy VERSION LICENSE THIRD-PARTY.md ' + `${OLD_GATEWAY} gateway\n`);
+  fs.writeFileSync(path.join(`${app}.old`, '.moved'), 'server.js package.json public lib shared legacy VERSION LICENSE NOTICE THIRD-PARTY.md ' + 'gateway\n');
   return { tmp, src, app };
 }
 
@@ -136,10 +132,8 @@ test('next run after a kill: the parts only the new version has do not stay in t
   const w = killed();
   const r = bashRun({ real: true }, w.tmp, w.src, w.app);
   assert.equal(r.status, 0, r.outText);
-  // source guard: these look at the practice folder after the run; the guard takes the folder name read from the table for a source file
   assert.equal(fs.existsSync(path.join(w.app, 'gateway')), false, 'the new gateway folder is gone');
-  // source guard: as above
-  assert.ok(fs.existsSync(path.join(w.app, OLD_GATEWAY)), 'the old one is back');
+  assert.equal(content(w.app, 'VERSION'), 'new');
 });
 
 test('--rollback after a kill goes back one version, not two (bt13-1)', SKIP, () => {
@@ -182,6 +176,6 @@ test('the way back gives the data folder to the app again (bt13-4)', SKIP, () =>
   const t = slash(w.tmp);
   bashText([`set -euo pipefail\nAPP_DIR='${t}/app'; DATA_DIR='${t}'; NAME=layerholm; ENV_FILE='${t}/env'; SWAP_ITEMS=VERSION`,
     `systemctl() { :; }`, REGION, `chown() { echo "chown $*" >> '${calls}'; }\ngw_folder() { :; }`,
-    'names_back_auto() { :; }; env_file_back() { :; }; data_paths_back() { :; }; previous_hand_back() { :; }\nroll_back\n'].join('\n'));
+    'data_back() { :; }\nroll_back\n'].join('\n'));
   assert.match(w.log(), /chown -R layerholm:layerholm /);
 });

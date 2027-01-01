@@ -9,7 +9,7 @@ import { PRINTER, app, booked, running, settle } from './reported-job.helpers.mj
 function buttons(world, assist = world.booking) {
   /** A row of the test database. */
   const getRow = (table, id) => world.db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
-  const core = { db: world.db, getRow, prTag: () => '', assist, timelapse: null, HttpError: Error, bot: {}, late: { functionAn: () => true } };
+  const core = { db: world.db, getRow, prTag: () => '', assist, timelapse: null, HttpError: Error, bot: {}, late: { featOn: () => true } };
   createTelegramButtons(/** @type {any} */ (core));
   return /** @type {any} */ (core).onBotButton;
 }

@@ -2,7 +2,7 @@
 // Core parts createPrintFiles and createPrintFileRoutes (/api/printfiles/...).
 import { rankSpools, pickSpools, otherColor, elsewhere, unitPrinters, byRemaining } from './spool-pick.js';
 import { spoolHex } from '../inventory/color-names.js';
-import { reportedSpools } from './tray-usage.js';
+import { plateOfJob } from './tray-usage.js';
 import { windowsFileName } from '../util/file-name.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,6 +15,9 @@ import { requestInFile } from '../http/routes-helper.js';
 import { mustExist } from '../http/http-error.js';
 import { onShelf, yieldToEventLoop } from '../util/util.js';
 import { readScope } from '../util/read-scope.js';
+import { brandOfKind } from '../util/material-name.js';
+import { plainError } from '../util/plain-error.js';
+import { activePrinters } from '../printers/empty-record.js';
 
 // Suggestions: spools with this many points count as a certain match; at most this many candidates per filament
 const SUGGEST_BEST_MIN_SCORE = 6;
@@ -32,6 +35,7 @@ const PRINT_FILE_MAX_BYTES = 400 * 1024 * 1024;
  * @typedef {object} CorePrintFiles
  * @property {(n: any) => string} safeName Check a file name without path (.3mf/.gcode, not hidden), otherwise error 400.
  * @property {(n: string) => boolean} isGcode
+ * @property {(full: string, name: string) => FileContent} parseAt Read a print file by its path (not cached).
  * @property {(name: string) => FileContent} parseFile Read a print file of the share (plates, filaments); result cached per name, modification time and size.
  * @property {() => Promise<{ name: string; size: number; mtime: string; error: string | null; booked: { print_id: number; name: string; date: string; } | null; old: boolean;
  *   plates: object[]; }[]>} listFiles Print files of the share (without those of open printer jobs), newest first.
@@ -111,16 +115,16 @@ function askedOnce(ask) {
 
 /**
  * The helpers of the suggestion for one request: each value is read or computed once.
- * @param {any} core norm, effRemaining, spoolLabel, mainPrinterId, functionAn and the two ratings of createPrintFiles
+ * @param {any} core norm, effRemaining, spoolLabel, mainPrinterId, featOn and the two ratings of createPrintFiles
  * @param {import('../util/read-scope.js').ReadScope} reads
  * @returns {any}
  */
 function suggestHelpers(core, reads) {
-  const { norm, effRemaining, spoolLabel, mainPrinterId, functionAn, profileColorWord, spoolScore } = core;
+  const { norm, effRemaining, spoolLabel, mainPrinterId, featOn, profileColorWord, spoolScore } = core;
   /** The main printer, asked once. @returns {number|null} */
   const main = () => reads.once('main printer', mainPrinterId);
   return { db: reads, norm: reads.once('norm', () => askedOnce(norm)), effRemaining, spoolLabel, mainPrinterId: main, profileColorWord, spoolScore,
-    lentOn: reads.once('lent', () => functionAn('lent')) };
+    lentOn: reads.once('lent', () => featOn('lent')) };
 }
 
 /** Everything the score of a spool depends on: spools that agree here get the same points. @param {any} s spool @returns {string} */
@@ -189,12 +193,16 @@ function filamentSuggestions(h, filaments, printerId, reported, byName) {
     const { rated, want } = filamentRating(h, f, { shelf, printerId, unitPrinter });
     return { ranked: rankSpools(rated, want, reported, SUGGEST_BEST_MIN_SCORE), want };
   }));
-  const picks = pickSpools(plate, reported, SUGGEST_BEST_MIN_SCORE);
+  /** The spool in the slot chosen when sending counts whatever its colour, unless its material does not fit at all. */
+  const chosen = (/** @type {any} */ f, /** @type {number} */ i) => (plate[i].ranked.some((/** @type {any} */ c) => c.spool.id === f.chosen)
+    ? { best: f.chosen, guess: false } : {});
+  const picks = pickSpools(plate, reported, SUGGEST_BEST_MIN_SCORE).map((pick, i) => ({ ...pick, ...chosen(filaments[i], i) }));
   return filaments.map((f, i) => ({ ...f, candidates: candidates(h, plate[i]), ...picks[i],
     ...(byName && !picks[i].best ? { no_code: h.db.once(`nocode ${of} ${f.type}`, () => withoutCode(h, rows, f.type)) } : {}) }));
 }
 /** Spools of this material that cannot be compared by colour: neither code nor known name. @param {any} h @param {any[]} rows @param {string} type */
-const withoutCode = (h, rows, type) => rows.filter((s) => !spoolHex(s) && h.norm(s.material).startsWith(h.norm(type))).map((s) => h.spoolLabel(s));
+const withoutCode = (h, rows, type) => rows.filter((s) => !spoolHex(s) && (h.norm(s.material).startsWith(h.norm(type)) || brandOfKind(s.material, type)))
+  .map((s) => h.spoolLabel(s));
 
 /**
  * The plate that sits in this printer; otherwise one without a printer assignment, otherwise any default plate.
@@ -204,7 +212,7 @@ const withoutCode = (h, rows, type) => rows.filter((s) => !spoolHex(s) && h.norm
  */
 function defaultPlateId(db, printerId) {
   const plate = db.prepare(`SELECT id FROM plates WHERE is_default = 1 AND retired = 0 AND (printer_id = ? OR printer_id IS NULL) ORDER BY (printer_id IS
-    NULL), id LIMIT 1`).get(printerId) || db.prepare('SELECT id FROM plates WHERE is_default = 1 AND retired = 0 ORDER BY id LIMIT 1').get();
+    NULL), id LIMIT 1`).get(printerId) || (activePrinters(db).length < 2 && db.prepare('SELECT id FROM plates WHERE is_default = 1 AND retired = 0 ORDER BY id LIMIT 1').get());
   return plate ? plate.id : null;
 }
 /**
@@ -216,7 +224,7 @@ function defaultPlateId(db, printerId) {
 export function createPrintFiles(core) {
   const { HttpError, PRINTFILES_DIR, db, storage, norm, effRemaining, spoolLabel } = core;
   // parts that are created later: looked up at call time (runtimes is a value: call without arguments)
-  const { mainPrinterId, printerConfig, functionAn, runtimes: getRuntimes } = core.late;
+  const { mainPrinterId, printerConfig, featOn, runtimes: getRuntimes } = core.late;
 
   halfUploadsRemove(PRINTFILES_DIR); // ---------- Print files (share) ----------
   const parseCache = new Map();
@@ -253,7 +261,7 @@ export function createPrintFiles(core) {
    * @returns {FileContent}
    */
   function readPrintFile(full, name) {
-    try { return parseBuffer(fs.readFileSync(full), name); } catch (e) { return { plates: [], error: e.message }; }
+    try { return parseBuffer(fs.readFileSync(full), name); } catch (e) { return { plates: [], error: plainError(e.message) }; }
   }
   /**
    * Evaluate the read file content (G-code as text, otherwise 3MF).
@@ -264,7 +272,7 @@ export function createPrintFiles(core) {
   function parseBuffer(buf, name) {
     try {
       return { ...(isGcode(name) ? parseGcode(gcodeEnds(buf).toString('utf8'), name) : parse3mf(buf, name)), error: null };
-    } catch (e) { return { plates: [], error: e.message }; } // broken file: the error is shown in the list at the file
+    } catch (e) { return { plates: [], error: plainError(e.message) }; } // broken file: the error is shown in the list at the file
   }
   /**
    * Like readPrintFile, but read the file asynchronously (for the share list, which often has thousands of files).
@@ -273,7 +281,7 @@ export function createPrintFiles(core) {
    * @returns {Promise<FileContent>}
    */
   async function readPrintFileAsync(full, name) {
-    try { return parseBuffer(await fs.promises.readFile(full), name); } catch (e) { return { plates: [], error: e.message }; }
+    try { return parseBuffer(await fs.promises.readFile(full), name); } catch (e) { return { plates: [], error: plainError(e.message) }; }
   }
   // Plate overview per file for the share list (the page polls every 20 s): remember only these small details,
   // not the whole file content, so very many files fit and no 3MF is re-read on every request.
@@ -426,7 +434,7 @@ export function createPrintFiles(core) {
     let score = 0;
     const man = want.norm(s.manufacturer), mat = want.norm(s.material), col = want.norm(s.color);
     if (vend && (man.includes(vend) || vend.includes(man))) score += 3;
-    if (type && mat === type) score += 3; else if (type && mat.startsWith(type)) score += 2; else if (type) score -= 4;
+    if (type && mat === type) score += 3; else if (type && (mat.startsWith(type) || brandOfKind(s.material, want.f.type))) score += 2; else if (type) score -= 4;
     if (cw && col && (col === cw)) score += 4; else if (cw && col && (col.includes(cw) || cw.includes(col))) score += 2;
     const d = want.distance(s.color_hex);
     // a colour taken from the name is coarse („Schwarz“ is any black): there „similar“ counts like „same“
@@ -458,13 +466,13 @@ export function createPrintFiles(core) {
    * @returns {object} plate with filaments (including candidates), hotend_ids, plate_id
    */
   function suggestFor(plate, printerId = null, reported = new Set(), byName = false, reads = readScope(db)) {
-    const helpers = suggestHelpers({ norm, effRemaining, spoolLabel, mainPrinterId, functionAn, profileColorWord, spoolScore }, reads);
+    const helpers = suggestHelpers({ norm, effRemaining, spoolLabel, mainPrinterId, featOn, profileColorWord, spoolScore }, reads);
     const read = /** @type {any} */ (reads), hotend = hotendSuggestion(read, printerId, plate.filaments, reads.once(`state ${printerId}`, () => printerState(printerId)));
     const filaments = filamentSuggestions(helpers, plate.filaments, printerId, reported, byName).map((f, i) => ({ ...f, tool_name: hotend.names[i] }));
     return { ...plate, filaments, hotend_ids: hotend.ids, hotend_hints: hotend.hints, plate_id: defaultPlateId(read, printerId || helpers.mainPrinterId()) };
   }
 
-  Object.assign(core, /** @satisfies {CorePrintFiles} */ ({ safeName, isGcode, parseFile, listFiles, uploadFile, deleteFile, suggestFor }));
+  Object.assign(core, /** @satisfies {CorePrintFiles} */ ({ safeName, isGcode, parseFile, parseAt: readPrintFile, listFiles, uploadFile, deleteFile, suggestFor }));
 }
 
 /**
@@ -481,10 +489,9 @@ export function createPrintFiles(core) {
 export function createPrintFileRoutes(core) {
   const { db, HttpError, reply, parseFile, listFiles, uploadFile, deleteFile, suggestFor } = core;
 
-  /** Spools the printer reported for the open job of this file. @param {string} name @param {number|null} printerId @returns {Set<number>} */
-  function reportedBy(name, printerId) {
-    const job = db.prepare('SELECT tray_log FROM printer_jobs WHERE file_name = ? AND print_id IS NULL AND printer_id IS ? ORDER BY id DESC LIMIT 1').get(name, printerId);
-    return reportedSpools(job);
+  /** The open job of this file. @param {string} name @param {number|null} printerId @returns {any} */
+  function openJobOf(name, printerId) {
+    return db.prepare('SELECT tray_log FROM printer_jobs WHERE file_name = ? AND print_id IS NULL AND printer_id IS ? ORDER BY id DESC LIMIT 1').get(name, printerId);
   }
   /** /api/printfiles/... (print files of the share) @param {ApiRoute} route @returns {Promise<boolean>} */
   async function printFileRoutes({ req, res, url, method, action }) {
@@ -496,8 +503,11 @@ export function createPrintFileRoutes(core) {
       if (parsed.error) throw new HttpError(422, parsed.error);
       // ?printer= printer of the job: then only its hotends, per filament at the matching tool slot (lib/printers/hotend-slot.js)
       const printerId = Number(url.searchParams.get('printer')) || null;
-      const reported = reportedBy(name, printerId);
-      return reply(res, 200, { name, plates: parsed.plates.map((plate) => suggestFor(plate, printerId, reported, true)) });
+      const job = openJobOf(name, printerId);
+      return reply(res, 200, { name, plates: parsed.plates.map((p) => {
+        const { plate, reported } = plateOfJob(p, job);
+        return suggestFor(plate, printerId, reported, true);
+      }) });
     }
     if (method === 'DELETE' && action) return reply(res, 200, deleteFile(decodeURIComponent(action)));
     return false;

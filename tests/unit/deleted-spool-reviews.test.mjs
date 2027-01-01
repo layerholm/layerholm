@@ -39,3 +39,15 @@ test('a deleted spool keeps its names in the reviews, also after the trash is em
     assert.deepEqual(after, noHex, 'trash emptied');
   } finally { await app.stop(); }
 });
+
+test('the year review opens the newest year with prints: a roll bought in January does not hide the year before', async () => {
+  const { app, must } = await reviewApp();
+  try {
+    await must('POST', 'spools', { manufacturer: 'Demo', material: 'PLA', color: 'Blau', weight_g: 1000, price: 20, purchase_date: '2025-01-01' });
+    assert.equal((await must('GET', 'review')).year, '2025', 'no print yet: the year of the purchase');
+    await must('POST', 'prints', { name: 'Haken', date: '2024-12-30', grams: 100, duration_s: 600, result: 'good' });
+    const review = await must('GET', 'review');
+    assert.deepEqual([review.year, review.years, review.prints], ['2024', ['2025', '2024'], 1]);
+    assert.equal((await must('GET', 'review?year=2025')).year, '2025', 'a chosen year stays');
+  } finally { await app.stop(); }
+});

@@ -5,7 +5,7 @@ import { inTransaction } from './helpers.js';
 import { RequestError } from './sync.js';
 import { PICKUP_FIELDS, pickupInput, pickupSame, pickupNew } from './wish-pickup.js';
 import { jsonOr, newestTime } from './wish-data.js';
-import { colorsField, LIMITS, messagesText, partsField, refForm, textField, purposeField } from './wish-input.js';
+import { colorsField, isDay, LIMITS, messagesText, partsField, refForm, textField, purposeField } from './wish-input.js';
 import { STATES } from './wish-states.js';
 
 const PAGE_MAX = 500;
@@ -22,8 +22,6 @@ export const MESSAGE_KINDS = [MESSAGE_KIND_CHANGE, MESSAGE_KIND_QUESTION];
 const STATE_FIELDS = ['ref', 'state', 'parts_done', 'parts_total', 'message', 'expected_rev', 'edition', 'reject_reason', 'parts', ...PICKUP_FIELDS];
 /** Fields of the app's edition (f11-5, D12): how the wish looks in the workshop after acceptance */
 const VERSION_FIELDS = ['title', 'link', 'material', 'quantity', 'colors', 'note', 'purpose', 'wanted_by'];
-const DATE_FORM = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
-const DATE_LENGTH = 10;
 /** States in which a wish is not yet "ready for pickup": then there is no time for it either. */
 const BEFORE_READY_FOR_PICKUP = ['received', 'query', 'accepted', 'finished'];
 
@@ -69,8 +67,7 @@ function messageField(n) {
  */
 function versionDate(v) {
   if (v === null || v === '') return null;
-  if (typeof v !== 'string' || !DATE_FORM.test(v)
-    || new Date(`${v}T00:00:00Z`).toISOString().slice(0, DATE_LENGTH) !== v) throw new RequestError(400, 'Feld edition.wanted_by ungültig.');
+  if (!isDay(v)) throw new RequestError(400, 'Feld edition.wanted_by ungültig.');
   return v;
 }
 

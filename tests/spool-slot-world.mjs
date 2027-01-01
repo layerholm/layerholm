@@ -33,7 +33,8 @@ function report(s) {
   const h2 = s.nozzles && { extruder: { state: s.active << 4, info: s.nozzles.map((global, id) => ({ id, snow: ((global >> 2) << 8) | (global & 3) })) } };
   return { command: 'push_status', gcode_state: s.state, mc_percent: s.percent, task_id: String(s.task), subtask_name: s.name,
     gcode_file: `${s.name}.gcode.3mf`, stg_cur: s.stage, ams: { ams: units, tray_now: String(s.tray) },
-    vt_tray: { id: '254', tray_type: 'PLA', tray_color: 'FF0000FF' }, ...(h2 ? { device: h2 } : {}) };
+    mapping: s.mapping || [],
+    vt_tray: { id: '254', tray_type: 'PLA', tray_color: 'FF0000FF' }, ...(h2 ? { device: h2 } : {}), ...s.extra };
 }
 
 /** The app with one Bambu printer and its stand-in. @param {{ args?: string[], env?: Record<string, string> }} [more] for the app server @returns {Promise<any>} */
@@ -109,11 +110,11 @@ export const job = (w) => rows(w, 'SELECT * FROM printer_jobs WHERE name = ? ORD
 /**
  * Start a print and wait until the app has booked it.
  * @param {any} w
- * @param {{ name: string, file: Array<{ g: number, color?: string }>, tray?: number, nozzles?: number[] }} spec
+ * @param {{ name: string, file: Array<{ g: number, color?: string }>, tray?: number, nozzles?: number[], mapping?: number[] }} spec mapping = slots chosen when sending
  */
-export async function start(w, { name, file, tray = 255, nozzles = null }) {
+export async function start(w, { name, file, tray = 255, nozzles = null, mapping = null }) {
   w.card.push(project(name, file));
-  Object.assign(w.printer, { state: 'RUNNING', percent: 0, task: w.printer.task + 1, name, tray, stage: 0, nozzles, active: 0 });
+  Object.assign(w.printer, { state: 'RUNNING', percent: 0, task: w.printer.task + 1, name, tray, stage: 0, nozzles, active: 0, mapping });
   if (!await waitUntil(() => job(w)?.print_id, WAIT_MS)) throw new Error(`${name} not booked: ${JSON.stringify(job(w))}`);
   if (tray !== 255 || nozzles) await seen(w);
 }

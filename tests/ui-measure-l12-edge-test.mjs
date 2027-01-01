@@ -109,7 +109,7 @@ async function stocktaking() {
 /** Every select of the list pages has a name of its own. */
 async function selectNames() {
   await setFeatures(call, { projects: true, archive: true });
-  for (const [route, ids] of [['#stock', ['f-mat', 'f-loc']], ['#archive', ['arch-sort']], ['#projects', ['pj-closed']]]) {
+  for (const [route, ids] of [['#stock', ['f-sort']], ['#archive', ['arch-sort']], ['#projects', ['pj-closed']]]) {
     await show(route, `document.querySelector('#${ids[0]}')`);
     const names = await json(`${JSON.stringify(ids)}.map((id) => { const e = document.getElementById(id);
       return e.getAttribute('aria-label') || (e.labels[0] || {}).textContent || ''; })`);
@@ -153,6 +153,7 @@ async function wizardPhone() {
   await wizardStep3(true);
   ok(await waitInPage(edge, "document.querySelector('#wz-url')?.textContent.includes('nur auf diesem PC')"), 'only this PC: step 3 says so');
   ok(await inPage("document.querySelector('#wz-qr').hidden && !document.querySelector('#modal').innerText.includes('Lesezeichen')"), 'only this PC: no code and no phone hints');
+  ok(await inPage("getComputedStyle(document.querySelector('#wz-url')).textAlign === 'left'"), 'only this PC: the sentence starts at the left like in the other steps');
   await inPage("document.querySelector('#modal').close(); window.api = window.__api");
 }
 
@@ -180,15 +181,15 @@ async function guestsPage() {
 /** Status page: gateway row, old addresses, head box on the phone, a long path. */
 async function statusPage() {
   // an old address: taken from the alias table of the app, not written out
-  const routes = JSON.parse(fs.readFileSync(new URL('../layerholm/lib/core/legacy/routes.json', import.meta.url), 'utf8')).routes;
-  const old = Object.keys(routes).find((k) => routes[k] === 'glance');
-  await call('GET', old);
+  const aliases = fs.readFileSync(new URL('../layerholm/lib/http/api-aliases.tsv', import.meta.url), 'utf8').split('\n').map((line) => line.split('\t'));
+  const [old, , parts] = aliases.find((row) => row[1] === 'migration') || [];
+  await call('GET', `${old}/${parts.split(';').find((part) => part.endsWith('=list')).split('=')[0]}`);
   await screen(375);
   await show('#status', "document.querySelector('.st-head') && document.querySelector('#view').innerText.includes('Gast-Zugang')");
   const text = await inPage("document.querySelector('#view').textContent");
   ok(/Gast-Zugang[\s\S]*an, verbunden/.test(text), 'admin: the status page has a row for the guest gateway');
   // source guard: false hit. The text of the page running in Edge is checked; only the old address comes from the alias table
-  ok(new RegExp(`/api/${old}[\\s\\S]*/api/glance`).test(text), 'the status page shows the old address that was called');
+  ok(new RegExp(`/api/${old}[\\s\\S]*/api/migration`).test(text), 'the status page shows the old address that was called');
   const head = await json(`(() => { const b = document.querySelector('.st-head-btns'), c = document.querySelector('.st-head');
     return { below: b.getBoundingClientRect().top - c.firstElementChild.getBoundingClientRect().top,
     right: Math.max(...[...b.children].map((e) => e.getBoundingClientRect().right)), edge: c.getBoundingClientRect().right }; })()`);
@@ -211,16 +212,18 @@ async function statusViewer() {
   await edgeCookie(edge, call.jar.a, app.H);
 }
 
-/** More page: two equally wide tiles, long words stay inside; search placeholders of help and settings. */
+/** More page: one row per target over the whole width, long words stay inside; search placeholders of help and settings. */
 async function menuAndSearch() {
   await setFeatures(call, { customers: true, invoicing: true });
   await screen(375);
   await show('#more', "document.querySelector('.menu-grid')");
   const grid = await json(`__seen('.menu-grid').map((g) => ({ cols: getComputedStyle(g).gridTemplateColumns.split(' ').map(parseFloat), hyphens: getComputedStyle(g).hyphens,
     cut: [...g.querySelectorAll('*')].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.slice(0, 30)) }))`);
-  ok(grid.every((g) => g.cols.length === 2 && Math.abs(g.cols[0] - g.cols[1]) < 1), `tiles: two equally wide columns (${grid[0].cols.join(', ')})`);
+  ok(grid.every((g) => g.cols.length === 1 && g.cols[0] > 300), `tiles: one column over the whole width (${grid[0].cols.join(', ')})`);
   ok(grid.every((g) => g.hyphens === 'auto' && !g.cut.length), `tiles: words may hyphenate and nothing is cut off (${JSON.stringify(grid.flatMap((g) => g.cut))})`);
-  ok(await inPage("document.querySelector('#view').innerText.includes('Rechnungsbuch: offen, bezahlt')"), 'the invoice tile says „Rechnungsbuch“');
+  ok(await inPage("!!document.querySelector('#view .menu-tile[href$=invoices]')?.checkVisibility()"
+    + " && helpBuildIndex().pages.some((p) => p.go === '#invoices' && p.s.includes('rechnungsbuch'))"),
+    'the invoice row is there and the search knows „Rechnungsbuch“');
   await show('#help', "document.querySelector('#help-q') && document.querySelector('.foot-links a')");
   await placeholderFits('help-q');
   await tapTargets('.foot-links a', 'help: license line');
@@ -437,7 +440,8 @@ async function headingsStayWithText(name) {
 async function introductionColors() {
   await screen(1280);
   await openBooklet('template-introduction.html', 'introduction.md');
-  const found = await json(`['.kicker', '.list .n', '.steps .z', '.cover .status', '.with b'].map((s) => [s, Math.min(...__seen(s).map((e) => __contrast(e)))])`);
+  const found = await json(`['.kicker', '.areas h3', '.areas p', '.problem', '.steps .z', '.cover .status', '.with b']
+    .map((s) => [s, Math.min(...__seen(s).map((e) => __contrast(e)))])`);
   ok(found.every(([, v]) => v >= CONTRAST_MIN && v < 30), `introduction: readable colors (${found.map(([s, v]) => `${s} ${v.toFixed(2)}`).join(', ')})`);
 }
 

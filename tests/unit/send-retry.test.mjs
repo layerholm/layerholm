@@ -50,6 +50,7 @@ function databaseNotify() {
     CREATE TABLE notify_queue (id INTEGER PRIMARY KEY, ts TEXT NOT NULL, type TEXT, msg TEXT NOT NULL);
     CREATE TABLE spools (id INTEGER PRIMARY KEY, status TEXT, ams_unit_id INTEGER);
     CREATE TABLE ams_units (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE sorts (manufacturer TEXT, material TEXT, color TEXT, min_stock INTEGER);
     INSERT INTO sorts VALUES ('Bambu', 'PLA', 'Rot', 2)`);
   db.close();

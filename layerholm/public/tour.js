@@ -20,7 +20,7 @@ const TOUR_GAP_PX = 14, TOUR_EDGE_PX = 8;
  * One step. mark = another element to mark than the one the address names; empty = sentence added while there is no roll.
  * @typedef {{ title: string, text: string, address: string, mark?: () => HTMLElement|null, empty?: string }} TourStep
  */
-/** The running tour; null = none. @type {{ steps: TourStep[], at: number, page: string, box: HTMLElement, timer: any }|null} */
+/** The running tour; null = none. @type {{ steps: TourStep[], at: number, page: string, from: string, box: HTMLElement, timer: any }|null} */
 let tourRun = null;
 /** The question is on screen (it stays until it is answered or the app is loaded again). */
 let tourAsking = false;
@@ -60,10 +60,11 @@ function tourHelpStep() {
   return { ...step, title: 'Hilfe und Käfer-Knopf', mark: () => $('#bug-btn'), text: `${search} Mit dem Käfer-Knopf oben meldest du einen Fehler.` };
 }
 
-/** The end: back in the stock, where the work goes on. Admins learn where the features are. @returns {TourStep} */
+/** The last step stands in the stock, where the work goes on; „Fertig“ leads back. Admins learn where the features are. @returns {TourStep} */
 function tourEndStep() {
   const functions = isAdmin() ? ' Unter Einstellungen › Funktionen schaltest du ein, was du brauchst. Den Rest blendest du aus.' : '';
-  return { title: 'Jetzt bist du dran', address: viewerOnly() ? '#stock?f=page' : '#stock?f=add-single', text: `Im Lager geht es weiter.${functions}` };
+  const address = viewerOnly() ? '#stock?f=page' : '#stock?f=add-single';
+  return { title: 'Jetzt bist du dran', address, text: `Mit „Fertig“ bist du wieder dort, wo du die Tour gestartet hast.${functions}` };
 }
 
 /** The steps for this account and the features that are on. @returns {TourStep[]} */
@@ -92,14 +93,22 @@ function tourBox() {
   return box;
 }
 
+/** The address on screen, without the parts that mark a place or ask a question once. @returns {string} */
+function tourAddressNow() {
+  const [page, query] = (location.hash || '#stock').split('?'), params = new URLSearchParams(query || '');
+  ['f', 'ask'].forEach((key) => params.delete(key));
+  return params.size ? `${page}?${params}` : page;
+}
+
 /** Start at the first step. @returns {void} */
 function tourStart() {
   tourEnd();
   tourAsking = false;
   store.del(TOUR_OFFER);
   tourAsk();
+  const from = tourAddressNow(); // before the first step leaves the page
   document.documentElement.dataset.touring = '1'; // the mark stays as long as the step (settings-jump.js)
-  tourRun = { steps: tourSteps(), at: 0, page: '', box: tourBox(), timer: setInterval(tourPlace, TOUR_PLACE_MS) };
+  tourRun = { steps: tourSteps(), at: 0, page: '', from, box: tourBox(), timer: setInterval(tourPlace, TOUR_PLACE_MS) };
   void tourShow(0);
 }
 
@@ -143,10 +152,10 @@ async function tourShow(at) {
 /** The three buttons of the bubble. @param {MouseEvent} e @returns {void} */
 function tourClick(e) {
   const act = /** @type {HTMLElement} */ (e.target).closest('[data-tour]')?.getAttribute('data-tour');
-  if (act === 'end') tourStop();
+  if (act === 'end') tourStop(true);
   else if (act === 'back') void tourShow(tourRun.at - 1);
   else if (act === 'next' && tourRun.at < tourRun.steps.length - 1) void tourShow(tourRun.at + 1);
-  else if (act === 'next') tourEnd();
+  else if (act === 'next') tourLeave();
 }
 
 /** Take bubble and mark away. @returns {void} */
@@ -161,9 +170,16 @@ function tourEnd() {
   globalThis.dispatchEvent?.(new Event('screenfree')); // a question of a printer may have waited (ams.js)
 }
 
-/** Ended before the last step: say where it is. @returns {void} */
-function tourStop() {
+/** End the tour and go back to where it started. @returns {void} */
+function tourLeave() {
+  const { from } = tourRun;
   tourEnd();
+  if (location.hash !== from) location.hash = from;
+}
+
+/** Ended before the last step: say where it is. @param {boolean} back false = the person has chosen another page @returns {void} */
+function tourStop(back) {
+  if (back) tourLeave(); else tourEnd();
   toast('Tour beendet. Du findest sie unter Hilfe.');
 }
 
@@ -233,11 +249,11 @@ function tourAnswer(answer) {
 
 /** Esc ends the tour; an open window takes Esc for itself. @param {KeyboardEvent} e @returns {void} */
 function tourKey(e) {
-  if (tourRun && e.key === 'Escape' && !$('dialog[open]')) tourStop();
+  if (tourRun && e.key === 'Escape' && !$('dialog[open]')) tourStop(true);
 }
 /** Somebody went to another page on their own: the tour is over, nothing hangs in the air. @returns {void} */
 function tourWentAway() {
-  if (tourRun && tourPage(location.hash) !== tourRun.page) tourStop();
+  if (tourRun && tourPage(location.hash) !== tourRun.page) tourStop(false);
 }
 document.addEventListener('keydown', tourKey);
 window.addEventListener('hashchange', tourWentAway);

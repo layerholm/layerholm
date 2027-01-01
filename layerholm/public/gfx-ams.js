@@ -491,7 +491,7 @@ function gfxAmsDrawExternal(draw, u) {
   const xOf = (i) => xo + m.x + i * GFX_AMS_PAIR_OFFSET;
   ts.forEach((d, i) => {
     const x = xOf(i), ox = x + m.pipeX;
-    parts.push(gfxAmsHolder(x, y), gfxAmsSpool(draw.uid, x, cy, m.r, d.t.empty ? null : d.col, d.pct, d.run, `${y}_e${k}${i || ''}`), gfxAmsLabel(d, x, cy + m.label));
+    parts.push(gfxAmsHolder(x, y), gfxAmsSpool(draw.uid, x, cy, m.r, d.t.empty ? null : d.paint || d.col, d.pct, d.run, `${y}_e${k}${i || ''}`), gfxAmsLabel(d, x, cy + m.label));
     if (b.appU) parts.push(gfxAmsHit(b, d, x - m.hitW / 2, y + m.hitTop, m.hitW, m.cy + m.hitBottom - m.hitTop));
     parts.push(`<path d="M${ox} ${top} V${exitY}" class="lv-pipe"/>`);
     gfxAmsLoad(draw, d, ox, top, exitY);

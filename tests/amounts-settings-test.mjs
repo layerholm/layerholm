@@ -281,9 +281,9 @@ const STRICT_CASES = [['drying_weeks', -5, 500, 'von 1 bis 52'], ['heat_warn_cou
     const typo = await put({ power_pric: 0.4 });
     ok(/Unbekannte Einstellung: power_pric/.test(typo), `Tippfehler wird mit Schlüssel abgewiesen (${typo})`);
     const old = await put({ [OLD_SETTING_USAGE.key]: OLD_SETTING_USAGE.value });
-    ok(new RegExp(`${OLD_SETTING_USAGE.key} \\(heißt jetzt usage_type\\)`).test(old), `alter Schlüssel nennt den neuen Namen (${old})`);
+    ok(new RegExp(`Unbekannte Einstellung: ${OLD_SETTING_USAGE.key}`).test(old), `alter Schlüssel wird abgewiesen (${old})`);
     const mixed = await put({ power_price: 0.77, [OLD_SETTING_CAL_HOURS]: 8 });
-    ok(new RegExp(`${OLD_SETTING_CAL_HOURS} \\(heißt jetzt cal_hours\\)`).test(mixed) && (await call('GET', 'settings')).power_price !== 0.77, `ganz oder gar nicht (${mixed})`);
+    ok(new RegExp(`Unbekannte Einstellung: ${OLD_SETTING_CAL_HOURS}`).test(mixed) && (await call('GET', 'settings')).power_price !== 0.77, `ganz oder gar nicht (${mixed})`);
     // Control check: known keys including the special paths keep working
     const good = await put({ power_price: 0.31, usage_type: 'personal', ui: { gfx: 'grafik' }, qr_base: '', cal_hours: 8 });
     ok(good === 'ok' && (await call('GET', 'settings')).power_price === 0.31, `bekannte Schlüssel werden gespeichert (${good})`);

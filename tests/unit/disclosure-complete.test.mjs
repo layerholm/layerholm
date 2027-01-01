@@ -35,6 +35,21 @@ test('customer disclosure: cost contributions and notes on bookings of their pro
   assert.deepEqual(work['Buchungsnotizen'], [named(['Datum', '2026-12-03'], ['Menge', 2], ['Notiz', 'Für Zora zurückgelegt'])]);
 });
 
+test('customer disclosure: names of the work steps and shop orders of their projects only', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, created_at TEXT);
+    CREATE TABLE project_work_steps (id INTEGER PRIMARY KEY, project_id INTEGER, name TEXT, minutes REAL);
+    CREATE TABLE slip_steps (id INTEGER PRIMARY KEY, project_id INTEGER, name TEXT);
+    CREATE TABLE shop_orders (id INTEGER PRIMARY KEY, channel TEXT, order_no TEXT, order_date TEXT, order_total REAL, project_id INTEGER, project_at TEXT);
+    INSERT INTO projects VALUES (7, 'a'), (8, 'a');
+    INSERT INTO project_work_steps VALUES (1, 7, 'Gravur für Zora', 12), (2, 8, 'Fremd', 5);
+    INSERT INTO slip_steps VALUES (1, 7, 'Einpacken für Zora');
+    INSERT INTO shop_orders VALUES (1, 'etsy', 'E-1', '2026-12-01', 20, 7, 'a'), (2, 'etsy', 'E-2', '2026-12-01', 20, 7, 'other project'), (3, 'etsy', 'E-3', NULL, 1, 8, 'a')`);
+  const work = infoWork(db, [7]);
+  assert.deepEqual(work['work_steps'], [{ project_id: 7, name: 'Gravur für Zora' }, { project_id: 7, name: 'Einpacken für Zora' }]);
+  assert.deepEqual(work['shop_orders'], [{ project_id: 7, channel: 'etsy', order_no: 'E-1', order_date: '2026-12-01', order_total: 20 }]);
+});
+
 /** Minimal tables of a guest with one project and one foreign project. @returns {DatabaseSync} */
 function guestWithMoney() {
   const db = new DatabaseSync(':memory:');

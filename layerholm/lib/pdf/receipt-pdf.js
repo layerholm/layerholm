@@ -50,6 +50,7 @@ const SMALL_BUSINESS_HINT = 'Gemäß § 19 UStG wird keine Umsatzsteuer berechne
 // test documents (test mode for selling): light red, from bottom left to top right
 const TEST_MARK_SIZE = 34;
 const TEST_MARK_ANGLE = 52;
+const PREVIEW_BELOW = 120; // points below the middle when the test mark is there already
 const TEST_MARK_COLOR = /** @type {[number, number, number]} */ ([0.96, 0.66, 0.66]);
 const EU_SUPPLY_HINT = 'Steuerfreie innergemeinschaftliche Lieferung (§ 4 Nr. 1b i. V. m. § 6a UStG). '
   + 'Intra-Community supply – VAT exempt.';
@@ -137,14 +138,24 @@ function drawFooter(ctx) {
 function newPage(ctx) {
   ctx.pg = ctx.doc.page();
   // first on every page, so the content lies above it and stays readable
-  if (ctx.d.test || ctx.d.sample) drawMark(ctx.pg, ctx.d.test ? TEST_MARK : SAMPLE_MARK);
+  const own = ctx.d.test ? TEST_MARK : ctx.d.sample ? SAMPLE_MARK : '';
+  if (own) drawMark(ctx.pg, own);
+  if (ctx.d.preview) drawMark(ctx.pg, previewMark(ctx.d), own ? PREVIEW_BELOW : 0); // a test preview carries both
   drawFooter(ctx);
   ctx.y = TOP;
 }
-/** Large slanted mark across the page of a test or sample document. @param {any} pg page @param {string} mark @returns {void} */
-function drawMark(pg, mark) {
+/** Mark of a preview, after what the document would be (as invoiceMarkHtml in public/invoice-print.js). @param {any} d @returns {string} */
+const previewMark = (d) => `VORSCHAU, keine gültige ${{ credit_note: 'Gutschrift', dunning: 'Mahnung' }[d.type] || 'Rechnung'}`;
+/**
+ * Large slanted mark across the page of a preview, test or sample document.
+ * @param {any} pg page
+ * @param {string} mark
+ * @param {number} [below] points below the middle
+ * @returns {void}
+ */
+function drawMark(pg, mark, below = 0) {
   const opt = { size: TEST_MARK_SIZE, bold: true, color: TEST_MARK_COLOR, angle: TEST_MARK_ANGLE };
-  pg.text(pg.w / 2, pg.h / 2, mark, opt);
+  pg.text(pg.w / 2, pg.h / 2 - below, mark, opt);
 }
 
 /** If a block of height h no longer fits on the page → new page (with some spacing at the top). @param {ReceiptContext} ctx @param {number} h @returns {void} */
@@ -352,7 +363,7 @@ function paymentRequest(d, from) {
   if (d.paid_on) return `Betrag erhalten am ${dateDe(d.paid_on)}. Bitte nicht mehr überweisen.`;
   const got = d.prepaid ? `Davon haben wir ${formatEuro(d.prepaid)} schon erhalten. ` : '', rest = d.prepaid ? `noch ${formatEuro(d.total - d.prepaid)}` : 'den Betrag';
   if (!from.iban) return `${got}${d.prepaid ? `Zahlbar sind ${rest}` : 'Zahlbar'} bis zum ${dateDe(d.due_date)} ohne Abzug.`;
-  return `${got}Bitte überweisen Sie ${rest} bis zum ${dateDe(d.due_date)} unter Angabe der Rechnungsnummer ${d.no}.`;
+  return `${got}Bitte überweisen Sie ${rest} bis zum ${dateDe(d.due_date)} unter Angabe der Rechnungsnummer${d.preview ? '' : ` ${d.no}`}.`;
 }
 /**
  * Notes below the totals (payment, tax exemption, note, ZUGFeRD).

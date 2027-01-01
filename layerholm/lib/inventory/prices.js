@@ -12,6 +12,7 @@ import { pipeline } from 'node:stream';
 import os from 'node:os';
 import { round2, jsonOr, isPublicOwnV6 } from '../util/util.js';
 import { tagsFrom, attrFrom, blocksFrom, withoutBlocks, withoutTags } from '../util/html-reader.js';
+import { plainError } from '../util/plain-error.js';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
 
@@ -216,7 +217,8 @@ async function fetchByShopType(u, host) {
  */
 async function priceAfterError(e, llm) {
   if (!(e.html && llm)) {
-    return { error: e.name === 'TimeoutError' ? 'Shop hat nicht rechtzeitig geantwortet' : (e.message || 'Preis nicht abrufbar'), title: e.title || null, readable: !!e.html };
+    const error = e.name === 'TimeoutError' ? 'Shop hat nicht rechtzeitig geantwortet' : plainError(e.message || 'Preis nicht abrufbar');
+    return { error, title: e.title || null, readable: !!e.html };
   }
   const r = await llmPrice(e.html, e.title, llm);
   if (r.price !== undefined) return r;
@@ -677,7 +679,7 @@ async function llmPrice(html, title, cfg, timeoutMs = LLM_TIMEOUT_MS) {
   try {
     const chatRequest = { messages: [{ role: 'user', content: prompt }], json: true, schema: LLM_PRICE_SCHEMA, maxTokens: LLM_MAX_TOKENS, timeoutMs };
     answerText = await llmChat(cfg, chatRequest);
-  } catch (e) { return { error: e.message }; }
+  } catch (e) { return { error: plainError(e.message) }; }
   let answer;
   try { answer = JSON.parse(answerText); } catch { return { error: 'KI-Antwort nicht lesbar' }; } // report as a result instead of throwing
   const price = Number(answer && answer.price);

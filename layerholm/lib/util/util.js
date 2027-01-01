@@ -281,13 +281,16 @@ export function parseAmount(value) {
   const n = amountRaw(value);
   return Math.abs(n) <= MAX_AMOUNT ? n : NaN;
 }
+/** "7,-" and "7.–" mean whole euros: every kind of dash after the separator reads as two zeros. @param {string} s without spaces @returns {string} */
+export const wholeEuros = (s) => s.replace(/(\d[.,])[-‐-―−]{1,2}$/, (_, head) => `${head}00`);
 /** largest amount an input may have (one billion euros) */
 export const MAX_AMOUNT = 1e9;
 /** Read an amount without a limit (see parseAmount). @param {unknown} value @returns {number} */
 function amountRaw(value) {
   if (typeof value === 'number') return value; // already a number (JSON): 1.234 really is 1.234 then
-  const s = String(value ?? '').trim().replace(/[\s€]/g, '');
+  const s = wholeEuros(String(value ?? '').trim().replace(/[\s€]/g, ''));
   if (!/^-?[\d.,]+$/.test(s)) return NaN;
+
   const decimalSep = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.';
   // only periods in groups of three ("1.234") = thousands; "0.400" (leading zero) stays a decimal number
   const onlyThousandDots = decimalSep === '.' && /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s);

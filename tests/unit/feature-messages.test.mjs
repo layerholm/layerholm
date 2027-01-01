@@ -23,8 +23,10 @@ function realTables() {
  */
 function notificationsWithout(off) {
   const db = new DatabaseSync(':memory:');
-  db.exec(`CREATE TABLE alert_state (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE ams_units (id INTEGER PRIMARY KEY, name TEXT);
+  db.exec(`CREATE TABLE alert_state (key TEXT PRIMARY KEY, value TEXT); CREATE TABLE ams_units (id INTEGER PRIMARY KEY, name TEXT, printer_id INTEGER);
+    CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT, ip TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE spools (id INTEGER PRIMARY KEY, manufacturer TEXT, material TEXT, color TEXT, status TEXT, ams_unit_id INTEGER, ams_slot INTEGER, weight_g REAL);
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE sorts (manufacturer TEXT, material TEXT, color TEXT, min_stock INTEGER);
     INSERT INTO spools VALUES (1, 'Acme', 'PLA', 'Rot', 'open', 1, 1, 1000); INSERT INTO sorts VALUES ('Acme', 'PETG', 'Blau', 2)`);
   const fired = [], listed = [];
@@ -77,7 +79,7 @@ test('a finished print reports nothing about a switched-off queue', () => {
   const messages = (queue) => {
     const sent = [], core = /** @type {any} */ ({ db, getRow: () => ({ state: 'RUNNING', printer_id: 1 }),
       queueFit: () => [{ name: 'Teil', qty: 1, printers: [{ id: 1, fits: true }] }],
-      late: { prTag: () => '', functionAn: (key) => key !== 'queue' || queue, notify: (type, key, msg) => sent.push(msg.title), nextPrintAfter: () => false } });
+      late: { prTag: () => '', featOn: (key) => key !== 'queue' || queue, notify: (type, key, msg) => sent.push(msg.title), nextPrintAfter: () => false } });
     createOrderSync(core);
     core.queueHintAfter(1);
     return sent;
@@ -88,6 +90,8 @@ test('a finished print reports nothing about a switched-off queue', () => {
 
 test('monthly report: the other expenses only with the costs feature', async () => {
   const db = realTables();
+  // made by lib/core/maintenance.js when the app starts
+  db.exec('CREATE TABLE maint_log (id INTEGER PRIMARY KEY, title TEXT, done_at TEXT, cost REAL)');
   db.exec("INSERT INTO expenses (date, category, description, price) VALUES ('2026-12-01', 'x', 'Lack', 12.5)");
   /** @returns {Promise<string>} report text */
   const report = async (costs) => {

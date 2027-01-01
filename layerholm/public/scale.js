@@ -39,8 +39,8 @@ function scaleReaderHtml() {
  */
 function scaleSettingsHtml() {
   return (`<p class="muted small" data-css="margin-top:0">Die Waage (ESP32 mit Display, Wägezelle und NFC-Leser) schickt Gewicht und Chip an die App. Die App rechnet die `
-    + `Leerspule ab und zeigt Rest und Rolle auf dem Display. ${TERMS_UNCHECKED_SCALE_CHIP}</p>
-    <div class="form-grid">
+    + `Leerspule ab und zeigt Rest und Rolle auf dem Display. ${TERMS_UNCHECKED_SCALE_CHIP}</p>`
+    + `<p class="small"><a class="linkbtn" href="#scale-kit?g=wifi">WLAN der Waage einrichten</a></p><div class="form-grid">
       <div class="field full">Schlüssel für die Waage
         <small class="muted">(das Passwort, mit dem sich die Waage bei der App meldet. „Neu“ erzeugt einen frischen Schlüssel, den du dann in der Waage neu einträgst)</small>
         <span class="hexrow"><code class="grow" id="sc-key" data-css="padding:10px 0;word-break:break-all">…</code><button type="`
@@ -79,7 +79,7 @@ function scaleLogActionHtml(r) {
 function scaleLogItemHtml(r) {
   const what = r.spool_id ? esc([r.manufacturer, r.material, r.color].filter(Boolean).join(' ')) : `<span class="muted">${esc(r.note || '')}</span>`;
   const why = r.spool_id && !r.booked && r.note ? `<div class="line2 warn-txt">Nicht gebucht: ${esc(r.note)}</div>` : '';
-  return `<div class="item">${r.spool_id ? dot(r.color, 'sm', r.color_hex) : ''}<span class="grow"><b>${fmtNum(r.grams, 0)} g</b> ${what}
+  return `<div class="item">${r.spool_id ? spoolDot(r, 'sm') : ''}<span class="grow"><b>${fmtNum(r.grams, 0)} g</b> ${what}
         <div class="line2">${fmtDateTime(r.ts, { withoutYear: true })}${r.uid ? ` · Chip ${esc(r.uid)}` : ''}</div>${why}</span>
         ${scaleLogActionHtml(r)}</div>`;
 }
@@ -91,6 +91,7 @@ async function scaleLoadLog(box) {
       // only the newest ones, the rest on the “Show all” page
     $$('[data-scbook]', box).forEach((b) => b.addEventListener('click', lockedClick(async () => {
       try {
+        if (!remainingHeavierOk(list.find((x) => String(x.id) === b.dataset.scbook)?.more)) return;
         const r = await api('POST', `scale/${b.dataset.scbook}/book`);
         toast('Rest übernommen');
         if (r.spool_id) await remainingOfferEmpty(r.spool_id, r.net);

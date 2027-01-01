@@ -86,7 +86,7 @@ const firstSpool = (table) => toSpools(table.slice(1), guessMapping(table[0]), {
 
 test('Spoolman (server and JSON): decimal values are never thousands', () => {
   const s = firstSpool(spoolmanRows([{ filament: { vendor: { name: 'A' }, material: 'PLA', weight: 1000 }, remaining_weight: 812.345, price: 19.999, used_weight: 1 }]));
-  assert.deepEqual([s.remaining_g, s.price], [812, 19.999]);
+  assert.deepEqual([s.remaining_g, s.price], [812, 20]); // money is stored in cents
 });
 
 test('Spoolman and Bambuddy CSV: a program writes a decimal point', () => {
@@ -112,7 +112,7 @@ test('Excel: a numeric cell is a number, a text cell is typed text', async () =>
     .map((h, i) => textCell(`${'ABCDEF'[i]}1`, h)))}${row(2, [textCell('A2', 'A'), textCell('B2', 'PLA'), textCell('C2', '1.000'), cell('D2', '812.34500000000003'),
     cell('E2', '19.125'), cell('F2', '46379.5')])}</sheetData></worksheet>`;
   const s = firstSpool(readTable(zipFiles([['xl/worksheets/sheet1.xml', Buffer.from(sheet)]]), 't.xlsx'));
-  assert.deepEqual([s.weight_g, s.remaining_g, s.price, s.purchase_date.slice(0, 4)], [1000, 812, 19.125, '2026']);
+  assert.deepEqual([s.weight_g, s.remaining_g, s.price, s.purchase_date.slice(0, 4)], [1000, 812, 19.13, '2026']); // money is stored in cents
 });
 
 // ---------- quantity browser ----------
@@ -227,7 +227,7 @@ test('staysBlocked: zweiter Klick während des Neuzeichnens kommt nicht durch (G
 test('Oberfläche: keine Knopf-Sperre mehr von Hand außer den bewusst eigenen Stellen', () => {
   // own cases with a reason: form skeleton (running/queued flags), paging with a query number, permanent locks
   // (loading failed, invoice issued, scale not loaded, fields "Nur ansehen" may not change) and the standalone pages without basics.js
-  const allowed = new Set(['forms.js', 'pages.js', 'basics.js', 'projects.js', 'scale.js', 'view-gate.js', 'invitation.js', 'guest.js']);
+  const allowed = new Set(['forms.js', 'pages.js', 'basics.js', 'projects.js', 'scale.js', 'view-gate.js', 'invitation.js', 'guest.js', 'order.js']);
   const folder = path.join(APP, 'public');
   const hit = fs.readdirSync(folder).filter((d) => d.endsWith('.js') && !allowed.has(d))
     .filter((d) => /\.disabled = true/.test(fs.readFileSync(path.join(folder, d), 'utf8')));
@@ -315,7 +315,7 @@ test('F9e-01: gleiche Eingabe mit anderer Reihenfolge der Felder gilt als doppel
 const PUBLIC_TAB_PROGRESS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'public');
 /** Load the browser script into a context. @param {Record<string, any>} globals @returns {vm.Context} */
 function loadTabProgress(globals) {
-  const ctx = vm.createContext({ ...globals });
+  const ctx = vm.createContext({ fmtPct: (n) => `${n} %`, ...globals });
   const source = fs.readFileSync(path.join(PUBLIC_TAB_PROGRESS, 'tab-progress.js'), 'utf8');
   vm.runInContext(`${source}\nthis.exports_ = { prefixFor: tabpPrefixFor };`, ctx);
   return ctx;
@@ -334,7 +334,7 @@ function browser(doc, state) {
     if (!state.printers) throw new Error('offline');
     return state.printers;
   }
-  return { document: doc, routerBaseTitle: 'Lager · Layerholm', feat, api };
+  return { fmtPct: (n) => `${n} %`, document: doc, routerBaseTitle: 'Lager · Layerholm', feat, api };
 }
 const ctxTabProgress = loadTabProgress({});
 

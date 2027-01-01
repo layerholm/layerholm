@@ -5,10 +5,8 @@
 import crypto from 'node:crypto';
 import net from 'node:net';
 import { signedHeaders } from '../../shared/signature.js';
-import { PROTOCOL_LATEST, PROTOCOL_OLDEST, PROTOCOL_PREVIOUS } from '../../shared/protocol.js';
-import {
-  commandToWire9, eventsFromWire9, headerNames, keysFromWire9, keysToWire9, targetToWire9, valuesFromWire10, valuesFromWire9, valuesToWire10, valuesToWire9,
-} from '../../shared/sync-names.js';
+import { HEADERS, PROTOCOL_LATEST } from '../../shared/protocol.js';
+import { keysFromWire9 } from '../../shared/sync-names.js';
 import { jsonOr, plural } from '../util/util.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -38,7 +36,6 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60, SECONDS_PER_HOUR = 3600;
 /** Below this a deviation is named in seconds or minutes */
 const SECONDS_UP_TO = 120, MINUTES_UP_TO = 7200;
-const HTTP_NOT_FOUND = 404;
 
 /**
  * Make text from the gateway harmless: no control characters, shortened (shown later only as a text node).
@@ -161,25 +158,19 @@ async function readBytes(reader, max) {
 }
 
 /**
- * JSON of an answer body with the English names the app uses inside (German keys of protocol 9 are translated back).
+ * JSON of an answer body. A gateway from before the beta writes German keys; they are read, so its reason can be shown.
  * @param {string} text answer body
- * @param {9|10|11} [dialect] dialect of the request (default 9)
  * @returns {any} null if it is not JSON
  */
-function answerJson(text, dialect = PROTOCOL_OLDEST) {
-  // keysFromWire9 passes English keys through, so an older gateway that sends German keys even in protocol 10 is read, too
-  const body = keysFromWire9(jsonOr(text, null));
-  return dialect === PROTOCOL_OLDEST ? valuesFromWire9(body) : body;
-}
+function answerJson(text) { return keysFromWire9(jsonOr(text, null)); }
 
 /**
  * Short reason from the error body of the gateway ({ "error": "…" }, German { "fehler": "…" }), shortened as foreign text (j2d2-2).
  * @param {string} text answer body
- * @param {9|10|11} [dialect] dialect of the request (default 9)
  * @returns {string} ": reason" or empty if there is none
  */
-export function errorReason(text, dialect = PROTOCOL_OLDEST) {
-  const j = answerJson(text, dialect);
+export function errorReason(text) {
+  const j = answerJson(text);
   const raw = j && j.error;
   const g = typeof raw === 'string' ? foreignText(raw) : '';
   return g ? `: ${g}` : '';
@@ -209,57 +200,30 @@ function versionsError() {
 }
 
 /**
- * Did the gateway (with a valid signature) answer 401 "protocol" (German "protokoll")?
+ * Does the answer show a gateway of another protocol? It says so with a 401 (after a valid signature). A gateway from before the beta does not know
+ * the paths at all: its 404 carries the reason under a German key.
  * @param {Response} r
  * @param {string} text answer body
- * @param {9|10|11} [dialect] dialect of the request (default 9)
  * @returns {boolean}
  */
-function isLogAnswer(r, text, dialect = PROTOCOL_OLDEST) {
-  const reason = answerJson(text, dialect)?.reason;
-  return r.status === 401 && reason === 'protocol';
+function otherVersion(r, text) {
+  if (r.status === 401) return answerJson(text)?.reason === 'protocol';
+  const raw = jsonOr(text, null);
+  return r.status === 404 && Boolean(raw) && raw.error === undefined && answerJson(text)?.error !== undefined;
 }
 
 /**
- * The protocol a gateway names in its 401 answer for a wrong protocol number (`gateway_protocol`); the app speaks it next if it is lower than the one it tried.
- * @param {string} text answer body
- * @param {9|10|11} dialect dialect of the request
- * @returns {number|null}
- */
-function advertisedProtocol(text, dialect) {
-  const number = answerJson(text, dialect)?.gateway_protocol;
-  return [PROTOCOL_OLDEST, PROTOCOL_PREVIOUS, PROTOCOL_LATEST].includes(number) ? number : null;
-}
-
-/**
- * Error for a 401 answer with a wrong protocol number; `advertised` is the protocol the gateway names (or null).
- * @param {string} text answer body
- * @param {9|10|11} dialect dialect of the request
- * @returns {Error}
- */
-function protocolError(text, dialect) {
-  return Object.assign(versionsError(), { advertised: advertisedProtocol(text, dialect) });
-}
-
-/**
- * Read the answer: only JSON, limited size (while reading), no redirect. In protocols 9 and 10 the names come back translated
- * (the event lines of /sync/events with kind and payload, too); the app always sees the same English names.
+ * Read the answer: only JSON, limited size (while reading), no redirect.
  * @param {Response} r
- * @param {9|10|11} [dialect] dialect of the request (default 9)
- * @param {string} [target] English path of the request without query
  * @param {() => number} [nowSec] clock of the app (for the hint on a clock deviation)
  * @returns {Promise<any>}
  * @throws {Error} on an error status (with status) or an answer that is too large
  */
-async function answerRead(r, dialect = PROTOCOL_OLDEST, target = '', nowSec = undefined) {
+async function answerRead(r, nowSec = undefined) {
   const text = await bodyLimited(r, ANSWER_MAX_BYTES);
-  if (isLogAnswer(r, text, dialect)) throw protocolError(text, dialect);
-  if (!r.ok) throw refusedError(r, text, dialect, nowSec);
-  const answer = parsedAnswer(text);
-  if (dialect === PROTOCOL_LATEST) return answer;
-  if (dialect === PROTOCOL_PREVIOUS) return valuesFromWire10(answer);
-  const inner = keysFromWire9(answer);
-  return valuesFromWire9(target === '/sync/events' ? eventsFromWire9(inner) : inner);
+  if (otherVersion(r, text)) throw versionsError();
+  if (!r.ok) throw refusedError(r, text, nowSec);
+  return parsedAnswer(text);
 }
 
 /**
@@ -267,15 +231,14 @@ async function answerRead(r, dialect = PROTOCOL_OLDEST, target = '', nowSec = un
  * the answer shows that, and the gateway reveals nothing more for it.
  * @param {Response} r
  * @param {string} text answer
- * @param {9|10|11} dialect
  * @param {(() => number)|undefined} nowSec clock of the app
  * @returns {Error}
  */
-function refusedError(r, text, dialect, nowSec) {
+function refusedError(r, text, nowSec) {
   const theirs = Date.parse(r.headers.get('date') ?? '') / MS_PER_SECOND;
   const off = r.status === 401 && theirs ? Math.abs(theirs - (nowSec ? nowSec() : Date.now() / MS_PER_SECOND)) : 0;
   const clock = off > CLOCK_DEVIATION_SEC ? `. Die Uhren von App und Gast-Zugang weichen um etwa ${clockText(off)} ab. Stelle beide auf die richtige Zeit` : '';
-  return Object.assign(new Error(`Gast-Zugang antwortet mit ${r.status}${errorReason(text, dialect)}${clock}`), { status: r.status });
+  return Object.assign(new Error(`Gast-Zugang antwortet mit ${r.status}${errorReason(text)}${clock}`), { status: r.status });
 }
 /** "45 Sekunden", "20 Minuten", "3 Stunden". @param {number} sec @returns {string} */
 function clockText(sec) {
@@ -336,151 +299,35 @@ export function hintsOut(raw) {
   return /** @type {any} */ (Object.fromEntries(HINT_KINDS.map((kind) => [kind, number(kind)])));
 }
 
-/** Gateway versions that speak protocol 10 and 11: 0.10.0 and 0.11.0 (table in shared/protocol.js). */
-const PREVIOUS_FROM_MINOR = 10;
-const LATEST_FROM_MINOR = 11;
-
 /**
- * The newest protocol a gateway of this program version speaks.
- * @param {unknown} version gateway version from the answer, e.g. "0.11.0"
- * @returns {9|10|11}
- */
-export function protocolOf(version) {
-  if (typeof version !== 'string' || !VERSION_FORM.test(version)) return PROTOCOL_OLDEST;
-  const [major, minor] = version.split('.').map(Number);
-  if (major > 0 || minor >= LATEST_FROM_MINOR) return PROTOCOL_LATEST;
-  return minor >= PREVIOUS_FROM_MINOR ? PROTOCOL_PREVIOUS : PROTOCOL_OLDEST;
-}
-
-/**
- * Body for protocol 9: the values go back to German words (the app holds English values, protocol 10 carries them as they are).
- * @param {object|Buffer|null} body
- * @returns {object|Buffer|null}
- */
-function bodyValuesToWire9(body) {
-  return !body || Buffer.isBuffer(body) ? body : /** @type {object} */ (keysToWire9(valuesToWire9(body)));
-}
-
-/**
- * Body for protocol 9: as `bodyValuesToWire9`, and a command goes out with its German name (the app holds the English one since S4).
- * @param {string} pathname path without query
- * @param {object|Buffer|null} body
- * @returns {object|Buffer|null}
- */
-export function bodyToWire9(pathname, body) {
-  if (pathname === '/sync/command' && body && !Buffer.isBuffer(body)) {
-    const named = /** @type {any} */ (body);
-    return bodyValuesToWire9({ ...named, kind: commandToWire9(named.kind) ?? named.kind });
-  }
-  return bodyValuesToWire9(body);
-}
-
-/**
- * Body of a request for protocol 10 or 11: protocol 10 carries the German words of the protection level, protocol 11 the English ones.
- * @param {object|Buffer|null} body
- * @param {9|10|11} dialect
- * @returns {object|Buffer|null}
- */
-function bodyToWire10(body, dialect) {
-  return dialect === PROTOCOL_PREVIOUS && body && !Buffer.isBuffer(body) ? /** @type {object} */ (valuesToWire10(body)) : body;
-}
-
-/**
- * The line to the gateway: signed requests in the dialect that applies now. The app starts with 11 (all English). If the gateway does not know the path
- * (404 before the signature check), it falls back to 10 and then 9 and asks every answer for the gateway version: if it names a higher
- * protocol, the app switches up again. All dialects carry the same checks (signature over the sent path and body, time window, nonce, protocol number).
- * Translation happens before signing and after reading; everything outside this function sees only the English names.
- * @param {{ base: URL, key: Buffer, fetchFn: typeof fetch, nowSec?: () => number, startProtocol: number, reportProtocol?: (protocol: 9|10|11, why: string) => void }} o
+ * The line to the gateway: signed requests (protocol 11: signature over the sent path and body, time window, nonce, protocol number).
+ * @param {{ base: URL, key: Buffer, fetchFn: typeof fetch, nowSec?: () => number }} o
  * @returns {{ send: (method: string, target: string, body?: object|Buffer|null) => Promise<any>,
- *   sendFile: (target: string, max: number) => Promise<{ buf: Buffer, sha256: string }>,
- *   protocol: () => 9|10|11, noteVersion: (version: unknown) => void }}
+ *   sendFile: (target: string, max: number) => Promise<{ buf: Buffer, sha256: string }> }}
  */
-function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol }) {
-  /** @type {9|10|11} */
-  let dialect = [PROTOCOL_OLDEST, PROTOCOL_PREVIOUS].includes(startProtocol) ? /** @type {9|10} */ (startProtocol) : PROTOCOL_LATEST;
-  /** Gateway version at which the newer dialect was refused (the app does not try the same version again). */
-  let refused = '';
-  /** After a fallback: the next version the gateway names belongs to the gateway that refused the newer dialect. */
-  let learnRefused = false;
-  /** Switch the dialect and report it. */
-  const switchTo = (/** @type {9|10|11} */ next, /** @type {string} */ why) => {
-    if (next === dialect) return;
-    dialect = next;
-    if (reportProtocol) reportProtocol(next, why);
-  };
-  /** Request in dialect "d": translate path, query and body, sign, send, translate the answer back. */
-  const request = async (/** @type {9|10|11} */ d, /** @type {string} */ method, /** @type {string} */ target, /** @type {object|Buffer|null} */ body) => {
-    const [pathname] = target.split('?');
-    const path = d === PROTOCOL_OLDEST ? targetToWire9(target) : target;
-    const payload = d === PROTOCOL_OLDEST ? bodyToWire9(pathname, body) : bodyToWire10(body, d);
-    const raw = Buffer.isBuffer(payload) ? payload : payload ? JSON.stringify(payload) : '';
-    const head = signedHeaders(key, { httpMethod: method, path: path, payload: raw, now: nowSec ? nowSec() : undefined, dialect: d });
-    /** @type {Response} */
-    let r;
+function createWire({ base, key, fetchFn, nowSec }) {
+  /** Sign and send one request. */
+  const fetched = async (/** @type {string} */ method, /** @type {string} */ target, /** @type {object|Buffer|null} */ body, /** @type {number} */ limit) => {
+    const raw = Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : '';
+    const head = signedHeaders(key, { httpMethod: method, path: target, payload: raw, now: nowSec ? nowSec() : undefined });
+    const kind = Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json';
     try {
-      const kind = Buffer.isBuffer(payload) ? 'application/octet-stream' : 'application/json';
-      r = await fetchFn(new URL(path, base), { method, headers: { ...head, ...(payload ? { 'Content-Type': kind } : {}) },
-        body: payload ? raw : undefined, redirect: 'error', signal: AbortSignal.timeout(TIME_LIMIT_MS) });
+      return await fetchFn(new URL(target, base), { method, headers: { ...head, ...(body ? { 'Content-Type': kind } : {}) },
+        body: body ? raw : undefined, redirect: 'error', signal: AbortSignal.timeout(limit) });
     } catch (e) { throw new Error(`Adresse ${base.origin} nicht erreichbar (${networkReason(e)})`); }
-    return answerRead(r, d, pathname, nowSec);
   };
-  /** Signed GET request for a file in dialect "d": bytes (limited) and the checksum from the header. */
-  const fileRequest = async (/** @type {9|10|11} */ d, /** @type {string} */ target, /** @type {number} */ max) => {
-    const path = d === PROTOCOL_OLDEST ? targetToWire9(target) : target;
-    const head = signedHeaders(key, { httpMethod: 'GET', path: path, payload: '', now: nowSec ? nowSec() : undefined, dialect: d });
-    /** @type {Response} */
-    let r;
-    try {
-      r = await fetchFn(new URL(path, base), { method: 'GET', headers: head, redirect: 'error', signal: AbortSignal.timeout(FILE_TIME_LIMIT_MS) });
-    } catch (e) { throw new Error(`Adresse ${base.origin} nicht erreichbar (${networkReason(e)})`); }
-    if (!r.ok) {
-      const text = await bodyLimited(r, ANSWER_MAX_BYTES);
-      if (isLogAnswer(r, text, d)) throw protocolError(text, d);
-      throw refusedError(r, text, d, nowSec);
-    }
-    return { buf: await bytesLimited(r, max), sha256: String(r.headers.get(headerNames(d).fileSha) || '') };
+  /** Signed GET request for a file: bytes (limited) and the checksum from the header. */
+  const sendFile = async (/** @type {string} */ target, /** @type {number} */ max) => {
+    const r = await fetched('GET', target, null, FILE_TIME_LIMIT_MS);
+    if (!r.ok) await answerRead(r, nowSec);
+    return { buf: await bytesLimited(r, max), sha256: String(r.headers.get(HEADERS.fileSha) || '') };
   };
-  /** Does the gateway refuse the English path? Asks for the events once more in the newest dialect; only a 404 means: older gateway, back to 9. */
-  const englishRefused = async () => {
-    try { await request(PROTOCOL_LATEST, 'GET', '/sync/events?since=0', null); return false; } catch (e) {
-      if (/** @type {any} */ (e)?.status !== HTTP_NOT_FOUND) return false;
-      refused = '';
-      learnRefused = true;
-      switchTo(PROTOCOL_OLDEST, 'Der Gast-Zugang kennt Protokoll 10 nicht (ältere Version), die App spricht Protokoll 9');
-      return true;
-    }
-  };
-  /** The lower protocol a gateway names in a protocol answer: the app speaks it from now on (11, then 10; 9 comes from a 404 on the English path). */
-  const lowerNamed = (/** @type {9|10|11} */ used, /** @type {any} */ e) => (
-    e?.advertised && e.advertised < used && e.advertised > PROTOCOL_OLDEST ? /** @type {9|10|11} */ (e.advertised) : null);
-  /** Request in the current dialect: a lower protocol named by the gateway is used; a 404 in an English dialect falls back to 9 once if the English path is unknown. */
-  const withFallback = async (/** @type {(d: 9|10|11) => Promise<any>} */ run) => {
-    const used = dialect;
-    try { return await run(used); } catch (e) {
-      const lower = lowerNamed(used, e);
-      if (lower) { learnRefused = false; refused = ''; switchTo(lower, `Der Gast-Zugang spricht nur Protokoll ${lower}`); return run(lower); }
-      if (used === PROTOCOL_OLDEST || /** @type {any} */ (e)?.status !== HTTP_NOT_FOUND || !(await englishRefused())) throw e;
-      return run(PROTOCOL_OLDEST);
-    }
-  };
-  return {
-    send: (method, target, body = null) => withFallback((d) => request(d, method, target, body)),
-    sendFile: (target, max) => withFallback((d) => fileRequest(d, target, max)),
-    protocol: () => dialect,
-    /** Remember the gateway version from an answer: a gateway from 0.10.0 speaks protocol 10 or higher, then the app switches up from 9 (gateway after an update). */
-    noteVersion(version) {
-      if (learnRefused && dialect === PROTOCOL_OLDEST && typeof version === 'string') { refused = version; learnRefused = false; }
-      const spoken = Math.min(startProtocol, protocolOf(version));
-      if (dialect < spoken && version !== refused) switchTo(/** @type {9|10|11} */ (spoken), `Der Gast-Zugang ${version} spricht Protokoll ${spoken}`);
-    },
-  };
+  return { send: async (method, target, body = null) => answerRead(await fetched(method, target, body, TIME_LIMIT_MS), nowSec), sendFile };
 }
 
 /**
  * Client for the gateway at the configured address.
- * @param {{ address: string, key: Buffer, fetchFn?: typeof fetch, nowSec?: () => number, protocol?: number, onProtocol?: (protocol: 9|10|11, why: string) => void }} opt
- *   address e.g. https://gateway.example.com or, on the same device, http://127.0.0.1:3101;
- *   protocol: protocol the app starts with (11, the default, with fallback to 10 and 9; 9 stays at 9); onProtocol: report on every switch
+ * @param {{ address: string, key: Buffer, fetchFn?: typeof fetch, nowSec?: () => number }} o
  * @returns {{ address: string, clockOffset: () => number, protocol: () => 9|10|11, events: (since: number) => Promise<{ events: ReturnType<typeof checkEvent>[],
  *   invalid: Array<{ seq: number, reason: string }>, until_seq: number, open: number, db_id: string|null, time?: number|null, max_seq?: number|null,
  *   self_test?: ReturnType<typeof selfTestOut>, hints?: ReturnType<typeof hintsOut>, gateway_version?: string|null, integrity?: string|null,
@@ -494,12 +341,12 @@ function createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol 
  *   file: (id: string, max: number) => Promise<{ buf: Buffer, sha256: string }>, fileResult: (id: string, fields: { app_status: string, reason?: string }) => Promise<any>,
  *   image: (id: string, max: number) => Promise<{ buf: Buffer, sha256: string }> }}
  */
-export function createGatewayClient({ address, key, fetchFn = fetch, nowSec, protocol: startProtocol = PROTOCOL_LATEST, onProtocol: reportProtocol }) {
+export function createGatewayClient({ address, key, fetchFn = fetch, nowSec }) {
   const base = new URL(address);
   if (!/^https?:$/.test(base.protocol) || base.username || base.password || base.pathname !== '/')
     throw new Error('Adresse des Gast-Zugangs ungültig (nur http(s)://Rechner:Port)');
   if (base.protocol === 'http:' && !plaintextAllowed(base.hostname)) throw new Error(HTTPS_REQUIRED_TEXT);
-  const { send, sendFile, protocol, noteVersion } = createWire({ base, key, fetchFn, nowSec, startProtocol, reportProtocol });
+  const { send, sendFile } = createWire({ base, key, fetchFn, nowSec });
   let ahead = 0; // seconds the clock of the gateway is ahead of the app's, as of the last events
   /** Remember how far the gateway clock is ahead. @param {unknown} time of the gateway, seconds @returns {void} */
   const noteTime = (time) => {
@@ -510,13 +357,13 @@ export function createGatewayClient({ address, key, fetchFn = fetch, nowSec, pro
     clockOffset: () => ahead,
     /** Address of the gateway (only protocol and host, no path). */
     address: base.origin,
-    /** Protocol version spoken now: 11 (English names), 10 or 9 (older gateway). */
-    protocol,
+    /** The protocol the app speaks. */
+    protocol: () => PROTOCOL_LATEST,
     /** New events since the number "since"; a wrong protocol version is not processed. */
     async events(since) {
       const a = await send('GET', `/sync/events?since=${Math.max(0, Math.trunc(since))}`);
-      if (a.protocol !== protocol()) throw versionsError();
-      noteVersion(a.gateway_version); noteTime(a.time);
+      if (a.protocol !== PROTOCOL_LATEST) throw versionsError();
+      noteTime(a.time);
       if (!Array.isArray(a.events) || !Number.isSafeInteger(a.until_seq)) throw new Error('Antwort des Gast-Zugangs ungültig');
       if (a.events.length > EVENTS_PER_ANSWER_MAX) throw new Error(`Antwort des Gast-Zugangs ungültig (mehr als ${EVENTS_PER_ANSWER_MAX} Ereignisse)`);
       /** @type {ReturnType<typeof checkEvent>[]} */

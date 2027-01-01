@@ -346,7 +346,8 @@ async function profImportFile(file) {
  */
 function profSortHtml(so) {
   return `<div class="field full">Profil im Slicer
-      <input name="studio_profile" id="ps-name" list="ps-list" value="${esc(so.studio_profile || '')}" placeholder="z. B. SUNLU PETG Grün" autocomplete="off">
+      <input name="studio_profile" aria-label="Profil im Slicer" id="ps-name" list="ps-list" value="${esc(so.studio_profile || '')}" placeholder="z. B. SUNLU PETG Grün"
+        autocomplete="off">
       <datalist id="ps-list"></datalist>
       <span class="small muted" id="ps-info"></span>
       <span class="btn-row" data-css="flex-wrap:wrap;margin-top:6px">
@@ -702,7 +703,7 @@ function profDiffBodyHtml(diff, name, siblings, tabs) {
  * @returns {string} HTML
  */
 function profComparedText(diff) {
-  if (diff.compared && legacyValue('compareKind', diff.compared.kind) === 'profile') {
+  if (diff.compared && diff.compared.kind === 'profile') {
     const source = profSourceText(diff.compared.source_label);
     return `Verglichen mit deinem Profil <b>${esc(diff.compared.name || diff.base || '')}</b>${source ? ` (${esc(source)})` : ''}.`;
   }
@@ -716,7 +717,7 @@ function profComparedText(diff) {
  * @returns {string} HTML
  */
 function profGenericHint(diff) {
-  if ((diff.compared && legacyValue('compareKind', diff.compared.kind) === 'profile') || !diff.source_label || diff.source_label === PROF_BAMBU) return '';
+  if ((diff.compared && diff.compared.kind === 'profile') || !diff.source_label || diff.source_label === PROF_BAMBU) return '';
   return `<p class="small warn-txt" data-css="margin-top:0">Generic-Werte von ${esc(diff.source_label)} sind nicht hinterlegt. Wähle zum Vergleich ein eigenes
     Profil.</p>`;
 }
@@ -963,7 +964,7 @@ function profAssignHtml(pairs, baseList) {
     const name = esc([s.manufacturer, s.material, s.color].filter(Boolean).join(' '));
     const options = baseList.map((b) => `<option${b === best.name ? ' selected' : ''}>${esc(b)}</option>`).join('');
     return `<div class="item" data-css="flex-wrap:wrap"><label class="check" data-css="flex:1 1 100%;min-width:0"><input type="checkbox" name="z_${i}" checked> ${
-      dot(s.color, '', s.color_hex)} ${name}</label>
+      spoolDot(s)} ${name}</label>
       <select name="p_${i}" aria-label="Profil für ${name}" data-css="flex:1 1 100%">${options}</select></div>`;
   });
   return `<p class="muted small" data-css="margin-top:0">Diese Sorten im Lager haben noch kein Slicer-Profil. Vorschlag nach Hersteller, Material und Farbe.

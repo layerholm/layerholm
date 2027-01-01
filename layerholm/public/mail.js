@@ -6,7 +6,7 @@ let mailPoll = null;
 const MAIL_JOB_STATUS = { queued: 'wartet', running: 'KI liest …', done: 'fertig', error: 'Fehler' };
 const MAIL_TYPE = { order_confirmation: 'Bestellung', shipping_confirmation: 'Versandmail', payment_receipt: 'Zahlungsbeleg', other: 'keine Bestellung' };
 /** Type of a mail in the English words, also for an answer that still carries an old word. @param {string|undefined|null} type @returns {string} */
-const mailTypeOf = (type) => legacyValue('mailType', type || '');
+const mailTypeOf = (type) => (type || '');
 const MAIL_POLL_MS = 3000; // how often the page polls while the AI is still reading
 const MAIL_TICK_MS = 1000; // seconds display "running for …"
 const MAIL_MAX_FILE_BYTES = 20e6;
@@ -35,7 +35,7 @@ const MAIL_BACK_LINK = '<a class="btn" href="#order-mail">← Alle Mails</a>';
  * One order from the mail
  * @typedef {object} MailOrder
  * @property {string} mail_type see MAIL_TYPE
- * @property {{date?:string,shop?:string,shipping?:number,notes?:string,order_no?:string}} header
+ * @property {{date?:string,shop?:string,shipping?:number,notes?:string,order_no?:string,shipping_vat_mode?:string,shipping_vat_pct?:number}} header
  * @property {AppReceiptLine[]} items
  * @property {string[]} warnings
  * @property {{date:string,shop?:string,how?:string}|null} [booked] already booked receipt
@@ -151,7 +151,8 @@ function mailUploadHtml() {
         `Öffne die Mail, kopiere den ganzen Inhalt und füge ihn hier ein. ` +
         `Mails bekannter Shops (Bambu, SUNLU, Amazon, Shopify-Shops, PayPal) liest die App sofort, andere liest die KI ` +
           `(1–3 Minuten).</p>
-      <textarea id="m-text" rows="8" placeholder="Mailinhalt hier einfügen" data-css="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid ` +
+      <textarea id="m-text" aria-label="Mailinhalt" rows="8" placeholder="Mailinhalt hier einfügen"
+        data-css="width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid ` +
         `var(--line);background:var(--surface);color:var(--text)"></textarea>
       <button class="btn primary block" id="m-go" data-css="margin-top:8px">Auswerten</button>
       <label class="dropzone" id="m-drop">
@@ -617,6 +618,7 @@ function mailOrderDraft(job, o, rest = []) {
   return {
     date: o.header.date || today(), shop: o.header.shop || '', shipping: o.header.shipping || '', distribute_shipping: false,
     notes: o.header.notes || '', order_no: o.header.order_no || '',
+    ...(o.header.shipping_vat_mode && { shipping_vat_mode: o.header.shipping_vat_mode, shipping_vat_pct: o.header.shipping_vat_pct }),
     items: o.items.map(clean),
     ki: { job_id: job.id, name: job.name, source: job.source, shop_raw: o.shop_raw, warnings: o.warnings, total: o.total, currency: o.currency, next: rest, step, steps: step +
       rest.length },
@@ -740,7 +742,7 @@ function mailAiApiFieldsHtml(st) {
  * @returns {string} HTML
  */
 function mailAiSettingsFormHtml(st) {
-  const aiProviderNow = legacyValue('aiProvider', st.ai_provider);
+  const aiProviderNow = st.ai_provider;
   return `
     <form id="ki-form" class="card card-pad">
       <div class="form-grid">
@@ -788,11 +790,11 @@ function mailWireAiProvider(form, defaults) {
  * @returns {void}
  */
 function mailWireAiSave(form, settings) {
-  const seen = { ...settings, ai_provider: legacyValue('aiProvider', settings.ai_provider) };
+  const seen = settings;
   /** Fields of the form; those of the own server only go along for it. */
   const build = (d) => (d.ai_provider === 'ollama' ? d : Object.fromEntries(Object.entries(d).filter(([k]) => !MAIL_AI_OLLAMA_FIELDS.includes(k))));
   /** The server's settings, with the provider as the select knows it. */
-  const load = async () => { const now = await api('GET', 'ai/settings'); return { ...now, ai_provider: legacyValue('aiProvider', now.ai_provider) }; };
+  const load = async () => api('GET', 'ai/settings');
   form.addEventListener('submit', lockedSubmit(async (ev) => {
     ev.preventDefault();
     const data = build(formData(form));
@@ -813,7 +815,7 @@ function mailWireAiSave(form, settings) {
  * @returns {string} HTML
  */
 function mailAiTestResultHtml(t) {
-  if (legacyValue('aiProvider', t.provider) === 'off') return '<div class="muted">KI ist ausgeschaltet. Bekannte Shops erkennt die App trotzdem.</div>';
+  if (t.provider === 'off') return '<div class="muted">KI ist ausgeschaltet. Bekannte Shops erkennt die App trotzdem.</div>';
   const line = (ok, txt) => `<div class="${ok ? 'ok-txt' : 'bad-txt'}">${ok ? '✓' : '✗'} ${txt}</div>`;
   return line(!!t.python, t.python ? `${esc(t.python)} vorhanden`
     : 'Python fehlt. Linux: Führe install.sh noch einmal aus. Windows: Installiere Python von python.org „für alle Benutzer“.')

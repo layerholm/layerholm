@@ -1,6 +1,5 @@
 // Hint counters of the gateway (quota rows of kind hint): the keys in the database are English (throttle, throttle_account) and the counters
-// arrive in the answer of /sync/events (protocol 11, key "hints"). The same data against the REAL previous gateway (German keys, protocol 9)
-// and the way back are in tests/gateway-hints-real-old-legacy-test.mjs.
+// arrive in the answer of /sync/events (protocol 11, key "hints").
 // Counter-check: before the failed logins the counters are 0.
 // Run: node tests/gateway-hints-real-old-test.mjs
 import crypto from 'node:crypto';

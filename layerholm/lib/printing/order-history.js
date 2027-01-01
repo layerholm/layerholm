@@ -3,9 +3,10 @@
 // Another spool in the AMS slot printed from is only a change of spool if the printer paused there; otherwise the user corrected the
 // assignment, because a spool cannot be taken out of a slot that is feeding. Entries: [percent, "nozzle:AMS:slot", spool, ran out, paused at];
 // markers without a spool: [percent, "unseen"] (the app did not watch all the time), [percent, "fix", null, wrong spool, right spool] and
-// [percent, "at", null, "nozzle:AMS:slot", "unit:slot"] (which slot of the app the printer means).
+// [percent, "at", null, "nozzle:AMS:slot", "unit:slot"] (which slot of the app the printer means) and [0, "chosen", null, [spool, ...]] (the
+// spools in the slots chosen when the print was sent, by filament of the project, 0 = none).
 // Part of lib/printing/orders.js.
-import { summarize } from '../printers/printer-state.js';
+import { summarize, chosenTrays } from '../printers/printer-state.js';
 import { percentLimited, jsonOr } from '../util/util.js';
 import { spoolName } from '../core/fallback-role.js';
 
@@ -22,7 +23,8 @@ const PAUSED_AT = 4;
 /** Up to this progress a print without a history counts as followed from its start */
 const AT_START_PCT = 1;
 /** Markers in place of the slot */
-const UNSEEN = 'unseen', FIX = 'fix', PLACE = 'at';
+const UNSEEN = 'unseen', FIX = 'fix', PLACE = 'at', CHOSEN = 'chosen';
+const MARKERS = [UNSEEN, FIX, PLACE, CHOSEN];
 /** Places of the printer's key and of the slot of the app in a "at" marker */
 const MARK_KEY = 3;
 const MARK_PLACE = 4;
@@ -47,7 +49,7 @@ function readLog(text) {
 const activeNozzle = (summary) => (summary.nozzles || []).find((n) => n.active) || (summary.nozzles || [])[0];
 
 /** Entries of slots, without the markers. @param {any[]} log @returns {any[]} */
-const slotsOf = (log) => log.filter((entry) => entry[1] !== UNSEEN && entry[1] !== FIX && entry[1] !== PLACE);
+const slotsOf = (log) => log.filter((entry) => !MARKERS.includes(entry[1]));
 
 /** The printer's names of a slot of the app. @param {any[]} log @param {string} place "unit:slot" @returns {string[]} */
 const keysAt = (log, place) => log.filter((entry) => entry[1] === PLACE && entry[MARK_PLACE] === place).map((entry) => entry[MARK_KEY]);
@@ -147,9 +149,32 @@ function markPause(log, raw, at) {
  * @returns {boolean} something changed
  */
 function markUnseen(log, at) {
-  if (log.some((entry) => entry[1] === UNSEEN) || (!log.length && !(at > AT_START_PCT))) return false;
+  if (log.some((entry) => entry[1] === UNSEEN) || (!slotsOf(log).length && !(at > AT_START_PCT))) return false;
   log.push([at, UNSEEN, null]);
   return true;
+}
+
+/** Slot in the AMS the nozzle is printing from right now. @param {any} summary @param {{ ams: number, slot: number }} loaded @returns {any} */
+function trayInAms(summary, loaded) {
+  const unit = (summary.ams || []).find((a) => a.id === loaded.ams) || { trays: [] };
+  return unit.trays.find((t) => t.slot === loaded.slot);
+}
+/**
+ * Is there something new: another slot, or another spool in the slot printed from (swapped during the print)?
+ * @param {any[]|undefined} last latest slot entry
+ * @param {string} key "nozzle:AMS:slot"
+ * @param {number|null} spool spool in the slot
+ * @returns {boolean}
+ */
+const changed = (last, key, spool) => !last || last[1] !== key || (spool !== null && spool !== last[2]);
+/** Over the limit only spools not seen yet are still noted. @param {any[]} log @param {number|null} spool @returns {boolean} */
+const full = (log, spool) => log.length >= MAX_LOG_ENTRIES && log.some((entry) => entry[2] === spool);
+
+/** The history with the spools in the chosen slots; null = it already says so. @param {any[]} log @param {number[]} spools @returns {any[]|null} */
+function withChosen(log, spools) {
+  const before = log.find((entry) => entry[1] === CHOSEN);
+  if (JSON.stringify(before?.[MARK_KEY] ?? []) === JSON.stringify(spools)) return null;
+  return [[0, CHOSEN, null, spools], ...log.filter((entry) => entry !== before)];
 }
 
 /**
@@ -162,7 +187,7 @@ function markUnseen(log, at) {
  * @param {(spool: object) => string} ctx.spoolLabel
  * @param {(jobId: number, kind: string, title: string, text?: string|null) => void} ctx.jobEvent
  * @param {(fn: Function) => any} ctx.transaction
- * @returns {{ logJobColor: Function, logJobTray: Function, logPause: Function, logUnseen: Function }}
+ * @returns {{ logJobColor: Function, logJobTray: Function, logChosen: Function, logPause: Function, logUnseen: Function }}
  */
 export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, jobEvent, transaction }) {
   /** The report as the printer's entry reads it (units its model cannot carry are left out). @param {any} raw @param {number} pid @returns {any} */
@@ -179,11 +204,6 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
     if (!nozzle || !nozzle.loaded) return null;
     const tray = nozzle.loaded.ext ? (summary.ext || []).find((t) => !t.empty) : trayInAms(summary, nozzle.loaded);
     return tray && tray.color ? tray.color : null;
-  }
-  /** Slot in the AMS the nozzle is printing from right now. @param {any} summary @param {{ ams: number, slot: number }} loaded @returns {any} */
-  function trayInAms(summary, loaded) {
-    const unit = (summary.ams || []).find((a) => a.id === loaded.ams) || { trays: [] };
-    return unit.trays.find((t) => t.slot === loaded.slot);
   }
   /**
    * Remember the color of the currently printing spool on every change: [[percent, "#rrggbb"], ...] for the print animation.
@@ -238,16 +258,6 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
     return { unit, slot: ams && ams.trays.length === 1 ? 1 : loaded.slot };
   }
   /**
-   * Is there something new: another slot, or another spool in the slot printed from (swapped during the print)?
-   * @param {any[]|undefined} last latest slot entry
-   * @param {string} key "nozzle:AMS:slot"
-   * @param {number|null} spool spool in the slot
-   * @returns {boolean}
-   */
-  const changed = (last, key, spool) => !last || last[1] !== key || (spool !== null && spool !== last[2]);
-  /** Over the limit only spools not seen yet are still noted. @param {any[]} log @param {number|null} spool @returns {boolean} */
-  const full = (log, spool) => log.length >= MAX_LOG_ENTRIES && log.some((entry) => entry[2] === spool);
-  /**
    * The slot the printer prints from and the spool the app has there.
    * @param {any} raw
    * @param {number} pid
@@ -283,6 +293,23 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
     });
     return !!now.spool;
   }
+  /**
+   * Remember the spools in the slots chosen when the print was sent. Until the print is booked, a later report replaces an earlier one.
+   * @param {any} job row from printer_jobs
+   * @param {any} raw printer report
+   * @param {number} pid printer
+   * @returns {boolean} true = the printer has just named other spools
+   */
+  function logChosen(job, raw, pid) {
+    const trays = job.print_id ? [] : chosenTrays(raw.print);
+    if (!trays.some(Boolean)) return false;
+    const summary = summaryOf(raw, pid);
+    const spools = trays.map((tray) => (tray ? spoolAtPrinterTray(summary, pid, tray).row?.id || 0 : 0));
+    const log = withChosen(readLog(job.tray_log), spools);
+    if (!log) return false;
+    save(job, log);
+    return spools.some(Boolean);
+  }
   /** The assignment was wrong: the whole print counts for the right spool. @param {any} job @param {any[]} log @param {any[]} last @param {any} fix */
   function correct(job, log, last, { to, percent }) {
     const from = last[2];
@@ -307,5 +334,5 @@ export function createOrderHistory({ db, unitsOf, amsToApp, getRow, spoolLabel, 
     job.tray_log = JSON.stringify(log);
     db.prepare('UPDATE printer_jobs SET tray_log = ? WHERE id = ?').run(job.tray_log, job.id);
   }
-  return { logJobColor, logJobTray, logPause, logUnseen };
+  return { logJobColor, logJobTray, logChosen, logPause, logUnseen };
 }

@@ -4,9 +4,6 @@
 // It is not a redirect: method, body and cookies stay, also for POST, PUT and DELETE. The request is reported with a throttled
 // log line per old path.
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { legacyAliases } from '../../shared/legacy-files.js';
 import { legacyUseNote } from '../core/legacy-use.js';
 
 /** @typedef {{ area: string, words: Map<string, string>, lasting: boolean }} AliasRule new area, subpaths, permanent for third parties */
@@ -37,30 +34,8 @@ export function aliasParse(text) {
   return table;
 }
 
-/**
- * Rows of the legacy tables (layerholm/legacy/aliases-p*.tsv, kind `route`, old and new as <area>/<part>) added to a table: the part of the
- * area is renamed, the area stays (or becomes the new one). An area that is already in the table keeps its other parts.
- * @param {AliasTable} table table that is changed
- * @param {{ kind: string, old: string, name: string }[]} rows rows of the legacy tables
- * @returns {AliasTable} the same table
- */
-export function aliasAddRoutes(table, rows) {
-  for (const { kind, old, name } of rows) {
-    const [oldArea, oldPart] = old.split('/');
-    const [area, part] = name.split('/');
-    if (kind !== 'route' || !oldArea || !oldPart || !area || !part) continue;
-    const rule = table.get(oldArea) ?? { area, words: new Map(), lasting: false };
-    rule.words.set(oldPart, part);
-    table.set(oldArea, rule);
-  }
-  return table;
-}
-
-/** Folder of the legacy tables of the app. */
-const LEGACY_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'legacy');
-
-/** The table old -> new from api-aliases.tsv and the `route` rows of the legacy tables */
-export const API_ALIASES = aliasAddRoutes(aliasParse(fs.readFileSync(new URL('./api-aliases.tsv', import.meta.url), 'utf8')), legacyAliases(LEGACY_DIR));
+/** The table old -> new from api-aliases.tsv */
+export const API_ALIASES = aliasParse(fs.readFileSync(new URL('./api-aliases.tsv', import.meta.url), 'utf8'));
 
 /**
  * Rewrite a path with old names to the new ones. Paths without an old name (and everything outside /api/) stay as they are.

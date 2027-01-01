@@ -6,8 +6,10 @@
 import { escHtml, formatEuro, errorText, plural, round2 } from '../util/util.js';
 import { zonedNow, previousMonth } from '../util/local-time.js';
 import { paidWithoutInvoice } from './project-money.js';
+import { boughtItems } from './bought-items.js';
+import { marketsBooked } from '../inventory/market.js';
 import { lostSql, spoolFacts } from '../inventory/spool-facts.js';
-import { openOutcomeSql, succeededSql } from '../db/open-print.js';
+import { markedSql, openOutcomeSql, succeededSql } from '../db/open-print.js';
 
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const SECONDS_PER_HOUR = 3600;
@@ -34,13 +36,16 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
   /**
    * Income by payment receipt, the same as the annual list: payments for invoices minus refunds plus the paid orders without an invoice.
    * @param {string} month "YYYY-MM"
-   * @returns {{ n: number, loose: number, v: number }|null} n invoices, loose orders without an invoice, v sum – null if invoices and board
-   *   are switched off
+   * @returns {{ n: number, loose: number, markets: number, v: number }|null} n invoices, loose orders without an invoice, closed markets,
+   *   v sum – null if invoices, board and markets give nothing to count
    */
   function monthIncome(month) {
-    if (!featOn('invoicing') && !featOn('board')) return null;
-    const book = invoiceIncome(`${month}%`), loose = paidWithoutInvoice(db, month);
-    return { n: Number(book?.n) || 0, loose: loose.length, v: round2(loose.reduce((sum, p) => sum + p.amount, Number(book?.v) || 0)) };
+    const markets = marketsBooked(db, month), orders = featOn('invoicing') || featOn('board');
+    if (!orders && !markets.length) return null;
+    const book = orders ? invoiceIncome(`${month}%`) : null, loose = orders ? paidWithoutInvoice(db, month) : [];
+    const stalls = markets.reduce((sum, m) => sum + Number(m.income_amount), 0);
+    return { n: Number(book?.n) || 0, loose: loose.length, markets: markets.length,
+      v: round2(loose.reduce((sum, p) => sum + p.amount, (Number(book?.v) || 0) + stalls)) };
   }
   /** Payments on invoices of a month minus refunds. @param {string} like month pattern "YYYY-MM%" @returns {Record<string, any>|null} */
   function invoiceIncome(like) {
@@ -50,12 +55,24 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
             WHERE p.date LIKE ? AND i.is_test IS NOT 1 GROUP BY i.id)`).get(like) ?? null;
     } catch { return null; /* this database has no invoice tables */ }
   }
-  /** Line about the money that came in ("" without any). @param {{ n: number, loose: number, v: number }|null} income @returns {string} */
+  /** Line about the money that came in ("" without any). @param {ReturnType<typeof monthIncome>} income @returns {string} */
   function incomeLine(income) {
     if (!income || !income.v) return '';
     const parts = [income.n ? `${number(income.n)} ${plural(income.n, 'Rechnung', 'Rechnungen')}` : '',
-      income.loose ? `${number(income.loose)} ${plural(income.loose, 'Projekt', 'Projekte')} ohne Rechnung` : ''].filter(Boolean);
+      income.loose ? `${number(income.loose)} ${plural(income.loose, 'Projekt', 'Projekte')} ohne Rechnung` : '',
+      income.markets ? `${number(income.markets)} ${plural(income.markets, 'Markt', 'Märkte')}` : ''].filter(Boolean);
     return `💰 Zahlungseingänge ${formatEuro(income.v)} (${parts.join(', ')})`;
+  }
+
+  /**
+   * „Sonstige Ausgaben“ of a month: the sources of the annual list without the filament, which has its own line.
+   * @param {string} like month pattern "YYYY-MM%"
+   * @returns {{ v: number, n: number }}
+   */
+  function otherSpending(like) {
+    const listed = db.prepare('SELECT price FROM expenses WHERE date LIKE ?').all(like).map((e) => Number(e.price || 0));
+    const all = [...listed, ...boughtItems(db, like.slice(0, -1)).map((b) => b.price)];
+    return { v: round2(all.reduce((sum, price) => sum + price, 0)), n: all.length };
   }
 
   /**
@@ -66,13 +83,13 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
   function monthFigures(like) {
     spoolFacts(db);
     return {
-      prints: db.prepare(`SELECT COUNT(*) AS n, SUM(${succeededSql('prints')}) AS ok, SUM(${openOutcomeSql('prints')}) AS unrated,
+      prints: db.prepare(`SELECT COUNT(*) AS n, SUM(${succeededSql('prints')}) AS ok, SUM(${openOutcomeSql('prints')}) AS unrated, SUM(${markedSql('prints')}) AS marked,
         SUM(duration_s) AS s, SUM(grams) AS g, SUM(cost_total) AS cost
         FROM prints WHERE date LIKE ?`).get(like),
       materials: db.prepare(`SELECT COALESCE(s.material, 'ohne Rolle') AS mat, SUM(i.grams) AS g FROM print_items i JOIN prints p ON p.id = i.print_id
       LEFT JOIN spool_facts s ON s.id = i.spool_id WHERE p.date LIKE ? GROUP BY mat ORDER BY g DESC LIMIT 4`).all(like),
       top: db.prepare('SELECT name, COUNT(*) AS n FROM prints WHERE date LIKE ? GROUP BY name ORDER BY n DESC, name LIMIT 3').all(like),
-      expenses: db.prepare('SELECT SUM(price) AS v, COUNT(*) AS n FROM expenses WHERE date LIKE ?').get(like),
+      expenses: otherSpending(like),
       // samples are no stock: they count in no number of spools, their price still counts as money spent
       bought: db.prepare('SELECT SUM(COALESCE(is_sample, 0) = 0) AS n, SUM(price) AS v FROM spools WHERE purchase_date LIKE ?').get(like),
       emptied: db.prepare(`SELECT COUNT(*) AS n FROM spools WHERE emptied_at LIKE ? AND COALESCE(is_sample, 0) = 0 AND NOT ${lostSql()}`).get(like).n,
@@ -81,10 +98,10 @@ export function createMonthlyReport({ db, HttpError, send, notify, featOn }) {
     };
   }
 
-  /** Line about the prints of the month (count, failed prints, hours). @param {{ n: number, ok: number, unrated: number, s: number }} prints @returns {string} */
+  /** Line about the prints of the month (count, failed prints, hours). @param {{ n: number, ok: number, unrated: number, marked?: number, s: number }} prints */
   function printsLine(prints) {
     if (!prints.n) return '🖨 Keine Drucke in diesem Monat';
-    const open = prints.unrated || 0, failed = (prints.n || 0) - (prints.ok || 0) - open;
+    const open = prints.unrated || 0, failed = (prints.n || 0) - (prints.ok || 0) - open - (prints.marked || 0);
     const parts = [failed ? `${number(failed)} ${plural(failed, 'Fehldruck', 'Fehldrucke')}` : '', open ? `${number(open)} noch nicht bewertet` : ''].filter(Boolean);
     const failedText = parts.length ? ` (${parts.join(', ')})` : ', alle gelungen';
     return `🖨 <b>${number(prints.n)} ${plural(prints.n, 'Druck', 'Drucke')}</b>${failedText}, ${hoursText(number((prints.s || 0) / SECONDS_PER_HOUR, 1))}`;

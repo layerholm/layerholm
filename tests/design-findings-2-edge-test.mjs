@@ -78,6 +78,26 @@ async function sizes() {
   await page.shot('year-375');
 }
 
+/** A year with big figures, in every style: no number runs out of its tile (the print time „745 h 37 min“ did). */
+async function bigYear() {
+  for (const width of [375, 1280]) {
+    await screenSize(edge, width, 900);
+    await shown('#year-review', "!!document.querySelector('.ledger-grid')");
+    const bad = await page.inPage(`(() => { const styles = ['', 'compact', 'contrast', 'glass', 'layerholm', 'mac', 'material', 'night', 'paper', 'win', 'workshop'], out = [];
+      const r = { prints: 12144, ok: 9000, kg: 1111.5, hours: 1745.62, cost: 12900.42, material: 8142.11, power: 1047.78, bought: { n: 1141, kg: 1138.8, eur: 12017.34 },
+        emptied: 1032, dried: { n: 1135, hours: 1311 }, maint: { n: 115, cost: 1200 }, sold: 1200, months: [], years: [], colors: [], materials: [], grams: 1111500 };
+      document.querySelector('.ledger-grid').outerHTML = yearReviewTilesHtml(r);
+      if (!/1\\.746\\sh/.test(document.querySelector('.ledger-grid').textContent)) out.push('print time not short');
+      for (const style of styles) { document.documentElement.dataset.style = style;
+        document.querySelectorAll('.ledger-tile').forEach((t) => { const text = document.createRange(); text.selectNodeContents(t.querySelector('.ledger-big'));
+          const a = text.getBoundingClientRect(), b = t.getBoundingClientRect();
+          if (a.left < b.left + 2 || a.right > b.right - 2) out.push(style + ': ' + t.querySelector('.ledger-big').textContent); }); }
+      delete document.documentElement.dataset.style; return out; })()`);
+    ok(!bad.length, `${width}: a year with big figures stays in its tiles (${bad.join(' | ')})`);
+    await page.shot(`year-big-${width}`);
+  }
+}
+
 /** Pictures of the pages without a measured rule. */
 async function pictures() {
   for (const [route, name] of [['#inflow', 'inflow'], ['#goods-receipt', 'goods'], ['#stock', 'stock']]) {
@@ -89,6 +109,6 @@ try {
   await seed(h, printer); await allFeatures(h);
   await edgeSession('edge-design2-', app, call, async (p, e) => {
     page = p; edge = e;
-    for (const check of [glassTabs, foldedButtons, boardList, sizes, pictures]) await check();
+    for (const check of [glassTabs, foldedButtons, boardList, sizes, bigYear, pictures]) await check();
   });
 } catch (err) { ok(false, `Fehler: ${err.message}`); } finally { await h.gateway.stop(); printer.srv.close(); }

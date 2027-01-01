@@ -10,8 +10,6 @@ const INVITATION_RESET = location.pathname.startsWith('/reset/');
 const INVITATION_API = `/api/public/${INVITATION_RESET ? 'reset' : 'invitation'}/${encodeURIComponent(invitationKey)}`;
 const INVITATION_NETWORK_ERROR = 'Keine Verbindung zum Gast-Zugang. Prüfe dein Netz und versuche es noch einmal.';
 const INVITATION_RULE_WAIT_MS = 300;
-/** Sentence below the button for the authenticator app: the phone can store the code in the password manager (on setup and on reset) */
-const INVITATION_SAVE_NOTE = 'Dein Handy speichert den Code in der App, die den Link öffnet. Das kann auch dein Passwort-Manager sein. Such später dort nach „Layerholm“.';
 
 /**
  * Field with label into a container.
@@ -78,7 +76,7 @@ function invitationCodes(codes) {
   const intro = INVITATION_RESET ? 'Schreib dir diese neuen Ersatzcodes auf. Jeder gilt einmal, falls dein Handy weg ist. Die alten Codes gelten nicht mehr.'
     : 'Schreib dir diese Ersatzcodes auf. Jeder gilt einmal, falls dein Handy weg ist.';
   card.append(guestEl('h1', INVITATION_RESET ? 'Dein Zugang ist neu' : 'Dein Konto ist da'), guestEl('p', intro));
-  card.append(guestEl('p', codes.join('  '), 'codes'));
+  card.append(guestEl('p', codes.join('\n'), 'codes'));
   const next = guestEl('button', 'Weiter');
   next.addEventListener('click', () => { location.href = '/guest'; });
   card.append(next);
@@ -168,10 +166,7 @@ function invitationTwoFactor(e) {
   if (e.second_factor_outside && !e.second_factor_required) {
     block.append(guestEl('p', 'Ohne sie kannst du dich von unterwegs nicht anmelden. Im Heimnetz geht es auch ohne.', 'hint outside-note'));
   }
-  const link = /** @type {HTMLAnchorElement} */ (guestEl('a', 'In der Authenticator-App öffnen', 'button-link'));
-  link.href = e.uri;
-  block.append(link, guestEl('p', INVITATION_SAVE_NOTE, 'hint'), guestEl('p', 'Klappt das nicht, trage diesen Schlüssel in der App ein:', 'hint'),
-    guestEl('p', e.secret, 'secret'), guestEl('p', 'Danach den Code aus der App hier eintragen:', 'hint'));
+  block.append(...guestFactorKey(e.uri, e.secret));
   const code = invitationField(block, 'code', 'Code aus der App', 'text', 'one-time-code');
   code.inputMode = 'numeric';
   return { block, code };

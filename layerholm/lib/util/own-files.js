@@ -19,11 +19,11 @@ const RAW_MIN_COLUMNS = 3;
 /**
  * Do these headings come from this raw table? All are its columns, and they carry the marks of a database: a record number, seconds or links.
  * @param {string[]} names headings in lower case
- * @param {{ columns: string[], old: string[] }} table
+ * @param {{ columns: string[] }} table
  * @returns {boolean}
  */
-function isRawHead(names, { columns, old }) {
-  if (names.length < 2 || !names.every((n) => columns.includes(n) || old.includes(n))) return false;
+function isRawHead(names, { columns }) {
+  if (names.length < 2 || !names.every((n) => columns.includes(n))) return false;
   if (names.length === columns.length) return true;
   return (names.includes('id') && names.length >= RAW_MIN_COLUMNS) || names.some((n) => /_(s|id)$/.test(n));
 }
@@ -38,7 +38,7 @@ function rawText(table) {
 /**
  * Why a file of the app cannot be imported, or null for any other file.
  * @param {string[]} header header row
- * @param {{ table: string, columns: string[], old: string[] }[]} rawTables the tables of "All as ZIP"
+ * @param {{ table: string, columns: string[], }[]} rawTables the tables of "All as ZIP"
  * @returns {string|null}
  */
 export function foreignOwnFile(header, rawTables) {

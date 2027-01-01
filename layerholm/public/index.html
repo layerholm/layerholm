@@ -72,6 +72,9 @@
   <script src="types.js"></script>
   <script src="legacy/old-names.js"></script>
   <script src="basics.js"></script>
+  <script src="spool-colors.js"></script>
+  <script src="vat.js"></script>
+  <script src="source-link.js"></script>
   <script src="folds.js"></script>
   <script src="stock-basics.js"></script>
   <script src="terms.js"></script>
@@ -94,6 +97,7 @@
   <script src="forms.js"></script>
   <script src="leave-guard.js"></script>
   <script src="filament-database.js"></script>
+  <script src="stock-filters.js"></script>
   <script src="stock.js"></script>
   <script src="stock-list.js"></script>
   <script src="sort-edit.js"></script>
@@ -109,6 +113,7 @@
   <script src="period.js"></script>
   <script src="charts.js"></script>
   <script src="analysis.js"></script>
+  <script src="history-chart.js"></script>
   <script src="spool-card.js"></script>
   <script src="spool-photo.js"></script>
   <script src="qr-print.js"></script>
@@ -122,16 +127,22 @@
   <script src="printer-help.js"></script>
   <script src="printer-ams-mini.js"></script>
   <script src="printer.js"></script>
+  <script src="printer-page.js"></script>
+  <script src="skip-objects.js"></script>
   <script src="printer-camera.js"></script>
   <script src="ams-graphic.js"></script>
   <script src="ams.js"></script>
   <script src="spool-picker.js"></script>
+  <script src="project-pick.js"></script>
   <script src="location-picker.js"></script>
+  <script src="bins.js"></script>
+<script src="desiccant.js"></script>
   <script src="print-form.js"></script>
   <script src="prints.js"></script>
   <script src="waste.js"></script>
   <script src="projects.js"></script>
   <script src="plates.js"></script>
+  <script src="plate-share.js"></script>
   <script src="user-file-names.js"></script>
   <script src="colors.js"></script>
   <script src="stocktaking.js"></script>
@@ -155,7 +166,7 @@
   <!-- 4. Further areas; they register their pages in ROUTES themselves. device.js must load after feature-switches.js (wraps
        applyFeatures), auth-ui.js (login) and setup.js (setup wizard) come last.
        Sub-files with the prefix of their main file sit right next to it (library-3d.js, library-settings.js,
-       invoice-settings.js, invoice-print.js, invoice-mail.js) -->
+       invoice-settings.js, invoice-print.js, invoice-preview.js, invoice-mail.js) -->
   <script src="mail.js"></script>
   <script src="barcode.js"></script>
   <script src="gfx.js"></script>
@@ -167,14 +178,19 @@
   <script src="maintenance.js"></script>
   <script src="print-archive.js"></script>
   <script src="queue.js"></script>
+  <script src="queue-pin.js"></script>
   <script src="next-print.js"></script>
+  <script src="batch-start.js"></script>
+  <script src="operator.js"></script>
   <script src="reprint.js"></script>
   <script src="uncollected.js"></script>
   <script src="license-hint.js"></script>
   <script src="timeline.js"></script>
   <script src="start-notes.js"></script>
   <script src="order-suggestion.js"></script>
+  <script src="color-alarms.js"></script>
   <script src="storage.js"></script>
+  <script src="test-result.js"></script>
   <script src="offsite.js"></script>
   <script src="receipt-archive.js"></script>
   <script src="backup.js"></script>
@@ -184,13 +200,17 @@
   <script src="label-printers.js"></script>
   <script src="homeassistant.js"></script>
   <script src="data-import.js"></script>
+  <script src="shop-orders.js"></script>
   <script src="drying.js"></script>
   <script src="illustrations.js"></script>
+  <script src="print-grams.js"></script>
+  <script src="review-picture.js"></script>
   <script src="year-review.js"></script>
   <script src="month-review.js"></script>
   <script src="badges.js"></script>
   <script src="empty-spools.js"></script>
   <script src="scale-kit.js"></script>
+  <script src="scale-wifi.js"></script>
   <script src="stock-tools.js"></script>
   <script src="scaling.js"></script>
   <script src="wall-display.js"></script>
@@ -200,6 +220,7 @@
   <script src="tax-rates.js"></script>
   <script src="sales-channels.js"></script>
   <script src="sales.js"></script>
+  <script src="offer.js"></script>
   <script src="calendar.js"></script>
   <script src="repair.js"></script>
   <script src="printer-lock.js"></script>
@@ -211,11 +232,13 @@
   <script src="print-hints.js"></script>
   <script src="purchase-receipt.js"></script>
   <script src="purchase-receipt-devices.js"></script>
+  <script src="purchase-receipt-split.js"></script>
   <script src="reminder.js"></script>
   <script src="test-mode.js"></script>
   <script src="invoice.js"></script>
   <script src="invoice-settings.js"></script>
   <script src="invoice-print.js"></script>
+  <script src="invoice-preview.js"></script>
   <script src="quote-photos.js"></script>
   <script src="invoice-mail.js"></script>
   <script src="invoice-ledger.js"></script>
@@ -225,6 +248,7 @@
   <script src="shipment-tracking.js"></script>
   <script src="label-photo.js"></script>
   <script src="switchover.js"></script>
+  <script src="layer-preview.js"></script>
   <script src="library-3d.js"></script>
   <script src="library.js"></script>
   <script src="library-settings.js"></script>
@@ -237,10 +261,12 @@
   <script src="product-places.js"></script>
   <script src="product-stock.js"></script>
   <script src="product-dialogs.js"></script>
+<script src="market.js"></script>
   <script src="product-assign.js"></script>
   <script src="product-project.js"></script>
   <script src="product-invoice.js"></script>
   <script src="job-slip.js"></script>
+  <script src="piece-texts.js"></script>
   <script src="job-slip-settings.js"></script>
   <script src="humidity.js"></script>
   <script src="label-image.js"></script>
@@ -269,9 +295,13 @@
   <script src="help-faq-2.js"></script>
   <script src="help.js"></script>
   <script src="help-targets.js"></script>
+  <script src="quick-search.js"></script>
   <script src="report-images.js"></script>
   <script src="report-window.js"></script>
   <script src="https-settings.js"></script>
+  <script src="passkeys.js"></script>
+  <script src="assistant-connect.js"></script>
+  <script src="auth-link.js"></script>
   <script src="auth-ui.js"></script>
   <script src="setup.js"></script>
 </body>

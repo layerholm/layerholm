@@ -8,11 +8,12 @@ const q = new URLSearchParams(location.search);
 window.esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
 window.fmtNum = (n) => String(Math.round(n));
 window.cssCol = (c) => c;
+window.normHex = () => ''; // basics.js; no invented roll has further colours
 window.textCut = (s, max) => String(s).slice(0, max); // basics.js; the invented setups have no characters of two halves
 window.state = { settings: { ui: {} } };
 if (q.get('dark')) document.documentElement.setAttribute('data-theme', 'dark');
 </script>
-<script src="/gen/rules.js"></script><script src="/terms.js"></script><script src="/legacy/old-names.js"></script><script src="/gfx.js"></script><script src="/gfx-ams.js"></script><script src="/ams-graphic.js"></script>
+<script src="/gen/rules.js"></script><script src="/terms.js"></script><script src="/spool-colors.js"></script><script src="/legacy/old-names.js"></script><script src="/gfx.js"></script><script src="/gfx-ams.js"></script><script src="/ams-graphic.js"></script>
 <script>
 // names the plain view takes from other scripts
 Object.assign(window, { printerRefreshAmsK() {}, feat: () => false, printerIsPrintRunning: () => false, printerIsPrintBusy: () => false, stockRemainingInfo: () => null,

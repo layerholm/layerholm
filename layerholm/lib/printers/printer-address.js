@@ -8,8 +8,8 @@ import os from 'node:os';
 const NAME_FRESH_MS = 60000;
 /** A lookup that takes longer does not hold up the request */
 const NAME_WAIT_MS = 3000;
-/** Ports that say nothing about which device is meant: web (80, 443), Moonraker (7125), Creality (9999) */
-const DEFAULT_PORTS = ['', '80', '443', '7125', '9999'];
+/** Ports that say nothing about which device is meant: web (80, 443), Moonraker (7125), Creality (9999), Elegoo (3030), Flashforge (8898) */
+const DEFAULT_PORTS = ['', '80', '443', '7125', '9999', '3030', '8898'];
 /** One key for every address of this machine */
 const THIS_MACHINE = 'this-machine';
 

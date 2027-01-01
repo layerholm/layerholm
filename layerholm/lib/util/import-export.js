@@ -1,5 +1,6 @@
 // Core › import (CSV, Excel, Spoolman) and export (CSV) – see lib/core/core.js.
 // Core parts createImport (preview, accept, undo, build CSV) and createImportRoutes (/api/import/…, GET export/<kind>.csv).
+import { VAT_CSV_COLUMNS, saveVat, vatConfig } from '../inventory/vat-price.js';
 import { importMarks, sinceImport } from './import-marks.js';
 import { removePrintRows } from '../printing/prints-rebooking.js';
 import { reprintWithdraw } from '../printing/reprint-withdraw.js';
@@ -33,7 +34,7 @@ function nothingToImportText(skipped, duplicates, leftOut, required) {
 import { readRawLimited, sendBuffer, MB } from '../http/routes-helper.js';
 import { settingDelete } from '../core/setting-save.js';
 import { importKindNew } from './import-kinds.js';
-import { createDuplicateFilter, createSpoolInserter, createPrintInserter, undoImportedSorts, undoImportedPlates, fetchSpoolmanSpools } from './import-helpers.js';
+import { createDuplicateFilter, createSpoolInserter, fitPlaces, createPrintInserter, undoImportedSorts, undoImportedPlates, fetchSpoolmanSpools } from './import-helpers.js';
 import { importNotes, isSpoolLine } from './import-notes.js';
 import { brokenAddress, schemeMissing, schemeMissingText } from './util.js';
 import { undoImportedPlaces } from './import-places.js';
@@ -100,15 +101,20 @@ const STOCK_CSV_COLUMNS = [
   ['Status', (r) => statusWord(r.status)], ['Lagerort', (r) => r.location], ['Restgewicht g', (r) => csvNum(r.remaining_g)], ['Rollengewicht g', (r) => csvNum(r.weight_g)],
   ['Preis €', (r) => csvNum(r.price, true)], ['Listenpreis €', (r) => csvNum(r.list_price, true)], ['Kaufdatum', (r) => r.purchase_date], ['Shop', (r) => r.shop],
   ['Angebrochen', (r) => r.opened_at], ['Verbraucht', (r) => r.emptied_at], ['Getrocknet', (r) => r.dried_at], ['Notiz', (r) => r.notes],
-  ['Eigene Art', (r) => r.own_kind], ['Probe', (r) => (r.is_sample ? 'ja' : '')]];
+  ['Fach', (r) => r.bin || ''], ['Refill', (r) => (r.refill ? 'ja' : '')], ['Eigene Art', (r) => r.own_kind], ['Probe', (r) => (r.is_sample ? 'ja' : '')],
+  ['Weitere Farben', (r) => String(r.more_colors || '').replaceAll(',', ', ')],
+  // for reading only, the import leaves them: the number on the label and who has the roll
+  ['Rollennummer', (r) => r.id], ['Verliehen an', (r) => r.lent_to || '']];
 
 /** Headings the import knows the print columns by */
 const HEAD = IMPORT_KINDS.prints.labels;
+/** Words of the marks in files; the import reads them back. @type {Record<string, string>} */
+const PRINT_MARK_WORDS = IMPORT_KINDS.prints.marks;
 /** Columns of the print export: heading and value of a print. @type {Array<[string, (r: Record<string, any>) => any]>} */
 const PRINT_CSV_COLUMNS = [
   [HEAD.date, (r) => r.date], [HEAD.name, (r) => r.name], [HEAD.duration, (r) => csvNum(r.duration_s / SECONDS_PER_HOUR)], [HEAD.grams, (r) => csvNum(r.grams)],
   [HEAD.success, (r) => (r.unrated ? 'noch nicht bewertet' : r.success ? 'ja' : 'nein')], [HEAD.plate, (r) => r.plate_name || ''],
-  [HEAD.printer, (r) => r.printer_name || ''],
+  [HEAD.printer, (r) => r.printer_name || ''], [HEAD.mark, (r) => PRINT_MARK_WORDS[r.mark] || ''],
   [HEAD.project, (r) => r.project_name || ''], ['Filamente', (r) => r.items.map((i) => `${i.label} ${csvNum(i.grams)} g`).join(', ')],
   [HEAD.cost_material, (r) => csvNum(r.cost_material, true)], [HEAD.cost_depreciation, (r) => csvNum(r.cost_depreciation, true)],
   [HEAD.cost_consumables, (r) => csvNum(r.cost_consumables, true)], [HEAD.cost_power, (r) => csvNum(r.cost_power, true)],
@@ -152,18 +158,18 @@ const ownNote = (v) => cutText(String(v ?? '').replace(/^'(?=[=+\-@\t\r])/, '').
  * Display of a preview row (title, line below, colour).
  * @param {string} kind import kind
  * @param {Record<string, any>} x converted row
- * @returns {{ title: string, sub: string, hex?: string, color?: string }}
+ * @returns {{ title: string, sub: string, hex?: string, more?: string, color?: string }}
  */
 const viewOf = (kind, x) => kind === 'spools' ? { title: [x.manufacturer, x.material, x.color].filter(Boolean).join(' '), sub: [weightText(x.weight_g),
   x.status === 'opened' ? `Rest ${x.remaining_g ?? '?'} g` : x.status === 'empty' ? STATUS_WORDS.empty : 'neue Rolle',
   x.price ? formatEuro(x.price) : '', x.location, germanDay(x.purchase_date)].filter(Boolean)
-    .join(' · '), hex: x.color_hex, color: x.color }
+    .join(' · '), hex: x.color_hex, more: x.more_colors, color: x.color }
   : kind === 'costs' ? { title: x.description, sub: [germanDay(x.date), x.category, formatEuro(x.price), x.shop, x.printer].filter(Boolean).join(' · ') }
     : kind === 'printers' ? { title: x.name, sub: [x.model, x.price ? formatEuro(x.price) : '', germanDay(x.purchase_date),
       `${x.lifetime_hours} h`, `${x.power_w} W`].filter(Boolean)
       .join(' · ') }
       : { title: x.name, sub: [germanDay(x.date), x.duration_s ? `${String(Math.round(x.duration_s / 360) / 10).replace('.', ',')} h` : '', x.grams ? `${x.grams} g` : '',
-        x.open_outcome ? 'noch nicht bewertet' : x.success ? 'gelungen' : 'misslungen', x.printer, x.project].filter(Boolean).join(' · ') };
+        x.open_outcome ? 'noch nicht bewertet' : x.success ? 'gelungen' : 'misslungen', x.mark ? PRINT_MARK_WORDS[x.mark] : '', x.printer, x.project].filter(Boolean).join(' · ') };
 /**
  * Derive the connection type from the model.
  * @param {string|null} mdl model
@@ -172,6 +178,27 @@ const viewOf = (kind, x) => kind === 'spools' ? { title: [x.manufacturer, x.mate
 const importIfaceFor = (mdl) => (!mdl ? null : IMPORT_PRUSA.test(mdl) ? 'prusalink' : IMPORT_KLIPPER.test(mdl) ? 'moonraker' : 'bambu');
 const IMPORT_PRINTER_SQL = `INSERT INTO printers (name, price, purchase_date, lifetime_hours, power_w, notes, model, iface, active, added_by_user)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`;
+/** Fields the VAT feature adds to an import kind */
+const VAT_FIELDS = new Set(['vat_mode', 'vat_pct', 'price_net']);
+/** The fields an import offers; those of "purchase_vat" only while it is on.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} kind
+ * @returns {Record<string, string>} */
+function fieldLabels(db, kind) {
+  const all = IMPORT_KINDS[kind].labels;
+  return vatConfig(db).on ? all : Object.fromEntries(Object.entries(all).filter(([field]) => !VAT_FIELDS.has(field)));
+}
+/** With the feature "purchase_vat" on, the columns say what each price was. @param {import('../core/types.js').Db} db
+ *   @param {Array<[string, (r: Record<string, any>) => any]>} cols */
+const withVat = (db, cols) => (vatConfig(db).on ? [...cols, ...VAT_CSV_COLUMNS] : cols);
+/**
+ * An imported record with what its line says about VAT.
+ * @param {import('../core/types.js').Db} db
+ * @param {string} table
+ * @param {Record<string, any>} x the imported record
+ * @param {number|bigint} row id of the new record
+ */
+const withSavedVat = (db, table, x, row) => { saveVat(db, table, Number(row), x.vat); return Number(row); };
 /**
  * Import from CSV, Excel or Spoolman: preview, accept, undo the last import; export as CSV for Excel.
  * @param {Core} core shared store of all core parts (see lib/core/core.js)
@@ -193,7 +220,7 @@ export function createImport(core) {
    */
   const toSpoolItems = (/** @type {any[]} */ rows, /** @type {any} */ mapping) => {
     const r = toSpools(rows, mapping, { today });
-    return { items: r.spools, skipped: r.skipped, bad_dates: r.bad_dates };
+    return { items: fitPlaces(db, r.spools), skipped: r.skipped, bad_dates: r.bad_dates };
   };
   /**
    * Convert the rows of the file into spools or records.
@@ -237,7 +264,7 @@ export function createImport(core) {
     const { label: kind_label, required } = IMPORT_KINDS[kind];
     return { token, duplicates, spool_lines, source, kind, kind_label, required, header: header.map(String), sample: rows.slice(0, 8),
       rows: rows.length, mapping,
-      labels: IMPORT_KINDS[kind].labels, count: items.length, skipped: skipped.length, skipped_lines: shownSkipped(skipped, 10), bad_dates, today_dates,
+      labels: fieldLabels(db, kind), count: items.length, skipped: skipped.length, skipped_lines: shownSkipped(skipped, 10), bad_dates, today_dates,
       notes: importNotes({ kind, header: header.map(String), rows, map: mapping, items, leftOut, costs: expenseRows, printerIdOf: importPrinterId }),
       view: items.slice(0, 8).map((x) => viewOf(kind, x)) };
   }
@@ -277,8 +304,8 @@ export function createImport(core) {
   // Create costs, printers, prints from the import file – one function per kind that returns the new ID
   /** @type {Record<string, (x: Record<string, any>) => number>} converted row → new ID */
   const IMPORT_INSERTERS = {
-    costs: (x) => Number(db.prepare(`INSERT INTO expenses (date, category, description, price, shop, notes, order_no, warranty_until, printer_id) VALUES (?, ?, ?,
-      ?, ?, ?, ?, ?, ?)`)
+    costs: (x) => withSavedVat(db, 'expenses', x, db.prepare(`INSERT INTO expenses (date, category, description, price, shop, notes,
+      order_no, warranty_until, printer_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(x.date, x.category, x.description, x.price, x.shop, x.notes, x.order_no, x.warranty_until, importPrinterId(x.printer)).lastInsertRowid),
     /**
      * Creates an imported printer; without an address, connect it first under Settings › Printers (live stays on, but connects only with an IP).
@@ -336,7 +363,7 @@ export function createImport(core) {
     if (kind === 'prints') markOwnExport(items, c, mapping);
     const ids = other ? importOther(kind, items, { plates, projects }) : importSpools(items, sorts, locations, kinds);
     importCache.delete(String(body.token));
-    // remember for undo (for spools without a "kind" – this is how imports of older versions look too)
+    if (!other) core.syncReels(); // refills take their reusable spool before the marks; no "kind" = spools, as older imports look too
     const at = new Date().toISOString();
     const kept = Object.fromEntries(Object.entries(made).filter(([, list]) => list.length));
     if (kind === 'printers') syncImportedPrinters();
@@ -397,7 +424,7 @@ export function createImport(core) {
       const s = getRow('spools', id);
       if (!s) continue;
       if (used || s.ams_unit_id) { kept++; continue; }
-      db.prepare('DELETE FROM spools WHERE id = ?').run(id);
+      core.reelGiveBack(s); db.prepare('DELETE FROM spools WHERE id = ?').run(id);
       removed++;
     }
     return { removed, kept };
@@ -434,10 +461,10 @@ export function createImport(core) {
   /** Export as CSV: stock, costs or prints (otherwise error 404). @param {string} kind @returns {string} */
   function exportCsv(kind) {
     if (kind === 'stock') return toCsv(db.prepare(`SELECT s.*, k.name AS own_kind FROM spools s LEFT JOIN own_kinds k ON k.id = s.custom_kind
-      ORDER BY sortkey(s.material), sortkey(s.manufacturer), sortkey(s.color), s.purchase_date`).all(), STOCK_CSV_COLUMNS);
+      ORDER BY sortkey(s.material), sortkey(s.manufacturer), sortkey(s.color), s.purchase_date`).all(), withVat(db, STOCK_CSV_COLUMNS));
     if (kind === 'costs') {
       const printers = new Map(db.prepare('SELECT id, name FROM printers').all().map((p) => [Number(p.id), String(p.name)]));
-      return toCsv(allCosts(), costCsvColumns(printers));
+      return toCsv(allCosts(), withVat(db, costCsvColumns(printers)));
     }
     if (kind === 'prints') {
       return toCsv(listPrints(), isOn(getSettings(), 'waste') ? [...PRINT_CSV_COLUMNS, ...WASTE_CSV_COLUMNS] : PRINT_CSV_COLUMNS);
@@ -464,7 +491,7 @@ export function createImport(core) {
  * @returns {void}
  */
 export function createImportRoutes(core) {
-  const { HttpError, readBody, today, reply, getSettings, importPreview, importRun, importUndo, exportCsv } = core;
+  const { db, HttpError, readBody, today, reply, getSettings, importPreview, importRun, importUndo, exportCsv } = core;
 
   // ---------- Import: CSV / Excel / Spoolman → preview → accept (last import can be undone) ----------
   /**
@@ -502,7 +529,7 @@ export function createImportRoutes(core) {
     return { at: last.at, source: last.source, count: last.ids.length, kind, kind_label: (kinds[kind] || {}).label };
   }
   /** Import kinds with field names and required fields. @returns {Record<string, { label: string, labels: Record<string, string>, required: string[] }>} */
-  const importKinds = () => Object.fromEntries(Object.entries(IMPORT_KINDS).map(([k, v]) => [k, { label: v.label, labels: v.labels, required: v.required }]));
+  const importKinds = () => Object.fromEntries(Object.entries(IMPORT_KINDS).map(([k, v]) => [k, { label: v.label, labels: fieldLabels(db, k), required: v.required }]));
   /** @type {RouteTable} */
   const IMPORT_ROUTES = {
     file: { POST: async ({ req, res, url }) => reply(res, 200, await importFilePreview(req, url)) },

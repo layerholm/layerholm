@@ -1,4 +1,4 @@
-// Migration M9: guests now exist only through the guest gateway. An app guest is an account with role "gast" and no row in gateway_guests
+// Migration M9: guests now exist only through the guest gateway. An app guest is an account with role "guest" and no row in gateway_guests
 // (gateway guests have only a shadow account in the app, without login, managed by the gateway). On start the app removes all app guests:
 // deletion list, all wishes with their data (accepted ones too), sessions, account;
 // plus an entry in the deletion log and a one-time notice to the admin. Idempotent: without app guests the call does nothing.
@@ -16,7 +16,7 @@ export const appGuestsText = (n, wishes = 0) => `${n} ${n === 1 ? 'alter App-Gas
   + `${wishes} ${wishes === 1 ? 'Wunsch' : 'Wünsche'} entfernt, auch angenommene. Gäste laufen jetzt über den Gast-Zugang.`;
 
 /**
- * Accounts with role "gast" that do not belong to the gateway.
+ * Accounts with role "guest" that do not belong to the gateway.
  * @param {import('../core/types.js').Db} db
  * @returns {Array<{ id: number, name: string }>}
  */

@@ -5,7 +5,7 @@
 //   1. learned certificate → real JPEG; the access code appears in no command line (/proc/*/cmdline during the run)
 //   2. decoy with a foreign certificate on the same address → certificate mismatch message, no byte arrives at the decoy
 //   3. printer with another access code → "wrong access code" instead of the ffmpeg line "Invalid data found"; printer that disconnects immediately → "no response"
-// Needs Linux, ffmpeg and the right to open port 322 (root, e.g. on CT 110); otherwise "skipped".
+// Needs Linux, ffmpeg and the right to open port 322 (root, e.g. in a test container); otherwise "skipped".
 // Call: node tests/camera-rtsps-test.mjs   (or: node tests/all.mjs camera-rtsps)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -149,7 +149,7 @@ async function reasonMessages(sdp) {
 
 const program = ffmpegProgram();
 if (process.platform !== 'linux' || !program || spawnSync(program, ['-version'], { timeout: 300000 }).status !== 0) {
-  skip('Kamera 322 mit echtem ffmpeg – braucht Linux und ffmpeg (z. B. CT 110)');
+  skip('Kamera 322 mit echtem ffmpeg – braucht Linux und ffmpeg (z. B. ein Testcontainer)');
 } else if (typeof process.getuid === 'function' && process.getuid() !== 0) {
   skip('Kamera 322 mit echtem ffmpeg – Port 322 braucht root');
 } else {

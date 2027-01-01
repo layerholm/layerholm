@@ -143,9 +143,10 @@ const RATING = {
     'comfort', 'labels', 'stockplus', 'library', 'locations', 'mail', 'maintenance', 'nfc', 'order', 'planned', 'plates', 'printfiles', 'printreview',
     'prints', 'profiles', 'projectquote', 'projects', 'projectsummary', 'queue', 'invoices', 'repairs', 'review', 'monthreview', 'badges', 'traceback', 'scale', 'scale-kit',
     'shelfwarmers', 'license-hints', 'shipping', 'shop_groups', 'shopping', 'sorts', 'spool_tare', 'spools', 'spooltag', 'spoolusage', 'partial-spools', 'timefactor', 'ui',
-    'usagestats', 'sales', 'what-costs', 'timelapse', 'accessories', 'extra-fields', 'mixer', 'quotephoto', 'spoolphoto', 'products', 'own_kinds',
+    'usagestats', 'sales', 'what-costs', 'layers', 'timelapse', 'accessories', 'extra-fields', 'mixer', 'quotephoto', 'spoolphoto', 'products', 'own_kinds',
+    'stock-summary',
     'slips'], // slips/defaults is for the admin only (auth.js ADMIN_ONLY, checked in tests/job-slip-test.mjs)
-  admin: ['backups', 'receipt-archive', 'invitations', 'homeassistant', 'import', 'purchase-receipts', 'log', 'notify', 'offsite', 'printers', 'pv', 'settings',
+  admin: ['vat-prices', 'backups', 'receipt-archive', 'invitations', 'homeassistant', 'import', 'purchase-receipts', 'log', 'notify', 'offsite', 'printers', 'pv', 'settings',
     'backup-plan', 'spoolmanapi', 'status', 'storage', 'overhead_contributions', 'statuslight'],
   'admin-no-api': ['diagnosis', 'idle', 'power', 'update'],
   'workshop-no-api': ['glance', 'label-printers', 'pickup', 'printer', 'reprints', 'safety', 'waiting'],
@@ -217,7 +218,7 @@ test('A9b-03: gemeinsame Bilder (Hintergrund, eigene Druck-Grafik) ändert nur e
 // visible area is off → 403 with a hint. New check point? Enter it here with its status.
 
 /** Function check with the error directly after it */
-const CHECK = /(?:functionAn|functionAn|featOn|featureOn|isOn)\(([^)]*)\)\)? ?throw new HttpError\((40[34])/g;
+const CHECK = /(?:featOn|featureOn|isOn)\(([^)]*)\)\)? ?throw new HttpError\((40[34])/g;
 
 /** File|function → status (custom area 404, action in a visible area 403) */
 const EXPECTED = {
@@ -276,11 +277,12 @@ function ownAccount() {
   /** Buttons for the device view, nothing else. @param {string} sel */
   const $$ = (sel) => { if (sel !== '[data-dev]') return []; if (!buttons.length) buttons.push(...devButtons()); return buttons; };
   const ctx = vm.createContext({ iconHtml, view, grpOpen, deviceSet, $$, grpClose: '</details>', grpWire: nothing, authAccountSettingsHtml: String,
-    authWireAccountSettings: nothing, toast: nothing, deviceMode: String, $: Object });
+    authWireAccountSettings: nothing, toast: nothing, deviceMode: String, $: Object, displayColorsHtml: () => '', stylesWire: nothing });
   const list = device.slice(device.indexOf('const DEVICE_DEVICES'), device.indexOf('];', device.indexOf('const DEVICE_DEVICES')) + 2);
   vm.runInContext([list, cut(device, 'function deviceChoiceHtml'), cut(appearance, 'function displayDeviceHtml'), 
     cut(appearance, 'function displayOwnGroupHtml'), cut(appearance, 'function displayWireChoice'),
-    cut(appearance, 'function displayWireDevice'), cut(settings, 'function settingsRenderOwnAccount'), 'settingsRenderOwnAccount();'].join('\n'), ctx);
+    cut(appearance, 'function displayWireDevice'), cut(appearance, 'function displayWireLookChoices'),
+    cut(settings, 'function settingsRenderOwnAccount'), 'settingsRenderOwnAccount();'].join('\n'), ctx);
   return { html: view.innerHTML, buttons, chosen };
 }
 

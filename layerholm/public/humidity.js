@@ -42,9 +42,9 @@ function humidityWeekHtml(sensor) {
  * @returns {string} HTML
  */
 function humiditySensorHtml(sensor) {
-  const value = sensor.rh != null ? `${fmtNum(sensor.rh, 0)} %` : '–';
+  const value = sensor.rh != null ? fmtPct(fmtNum(sensor.rh, 0)) : '–';
   const temperature = sensor.temp != null ? `${fmtNum(sensor.temp, 1)} °C · ` : '';
-  const limit = sensor.max_rh != null ? `Grenze ${fmtNum(sensor.max_rh, 0)} %` : 'ohne Grenze';
+  const limit = sensor.max_rh != null ? `Grenze ${fmtPct(fmtNum(sensor.max_rh, 0))}` : 'ohne Grenze';
   const time = sensor.at ? ` · ${new Date(sensor.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}` : '';
   const error = sensor.error ? `<div class="small bad-txt">${esc(sensor.error)}</div>` : '';
   return `<div class="card card-pad" data-hloc="${esc(sensor.location)}" data-css="margin-bottom:10px"><div class="row" data-css="gap:10px;align-items:center">

@@ -30,7 +30,7 @@ async function renderPlates() {
  */
 function plateRowHtml(p, u) {
   const printers = printersShown(state.printers, p.printer_id);
-  const printerName = p.printer_id && printers.length > 1 ? `${(printers.find((x) => x.id === p.printer_id) || {}).name || ''}` : '';
+  const printerName = plateShareRowText(p) || (printers.length > 1 ? (p.printer_id ? (printers.find((x) => x.id === p.printer_id) || {}).name || '' : 'ohne Drucker') : '');
   return `
       <button class="item pick" data-pl="${p.id}">
         <i class="plate-dot" data-css="background:${cssCol(p.color || PRINTER_PLATE_DEFAULT_COLOR)}"></i>
@@ -43,11 +43,19 @@ function plateRowHtml(p, u) {
 /** Store the plate: a new one as a whole, a saved one with what was changed. @returns {Promise<boolean>} false = stay in the window */
 async function plateSend(p, d, form) {
   /** Ticks as true/false. @param {Object<string, any>} x @returns {Object<string, any>} */
-  const build = (x) => ({ ...x, is_default: x.is_default === 'on', retired: x.retired === 'on' });
+  const build = (x) => ({ ...plateShareRead(x), is_default: x.is_default === 'on', retired: x.retired === 'on' });
   if (!p.id) { await api('POST', 'plates', build(d)); return true; }
   const edit = await formChangesCheck(form, { build, seen: p, load: () => api('GET', `plates/${p.id}`) });
-  if (edit && Object.keys(edit.body).length) await api('PUT', `plates/${p.id}`, edit.body);
+  if (edit && Object.keys(edit.body).length) return plateShareAsking((yes) => api('PUT', `plates/${p.id}`, { ...edit.body, ...yes }));
   return !!edit;
+}
+/** Retiring takes the plate out of its printer: say so and offer to put it back. @param {Partial<BuildPlate>} p as it was @param {Object<string, any>} d form values */
+function plateSaved(p, d) {
+  if (d.retired !== 'on' || p.retired || !p.is_default || !feat('undo')) { toast('Gespeichert'); return; }
+  actionToast(`„${p.name}“ ist ausgemustert und liegt in keinem Drucker mehr.`, 'Rückgängig', async () => {
+    await api('PUT', `plates/${p.id}`, { retired: false });
+    await plateShareUndo(/** @type {BuildPlate} */ (p), undefined, renderPlates); // puts it back into its printer
+  });
 }
 /**
  * Dialog to create or edit a build plate.
@@ -66,7 +74,7 @@ function plateEdit(p) {
      */
     async onSubmit(d, form) {
       if (!(await plateSend(p, d, form))) return false;
-      toast('Gespeichert'); renderPlates();
+      plateSaved(p, d); renderPlates();
     },
     onDelete: isNew ? null : async () => {
       if (!confirm('Platte löschen? Besser „ausgemustert“ anhaken, dann bleibt die Statistik erhalten. Gelöschte Platten liegen 30 Tage im Papierkorb.')) return false;
@@ -76,6 +84,7 @@ function plateEdit(p) {
       return true;
     },
   });
+  plateShareWire();
 }
 /**
  * Form fields of the plate dialog, with template selection for new plates.
@@ -99,6 +108,7 @@ function plateFormHtml(p, isNew) {
         ${formFieldHtml({ k: 'shop', l: 'Shop', list: 'shop' }, p.shop)}
         ${formFieldHtml({ k: 'printer_id', l: 'Gehört zu Drucker', type: 'printer', req: multiPrinter,
           hint: multiPrinter ? 'Pflicht bei mehreren Druckern' : 'für Kosten je Drucker' }, p.printer_id)}
+        ${plateShareFormHtml(p)}
         <div class="field">Farbe <small class="muted">(Drucker-Ansicht)</small>${formInputHtml({ k: 'color', type: 'colorhex' }, p.color)}</div>
         ${formFieldHtml({ k: 'is_default', l: 'liegt gerade im Drucker (wird beim Druck erfassen vorbelegt; je Drucker eine)', type: 'checkbox', full: true }, p.is_default)}
         ${formFieldHtml({ k: 'retired', l: 'ausgemustert', type: 'checkbox', full: true }, p.retired)}

@@ -133,11 +133,11 @@ export function photoFromDataUrl(image) {
  * @returns {void}
  */
 export function createSpoolPhotoRoutes(core) {
-  const { db, HttpError, getRow, readBody, reply, queryId, functionAn, logEvent } = core;
+  const { db, HttpError, getRow, readBody, reply, queryId, featOn, logEvent } = core;
 
   /** Feature switch: off behaves like an unknown area. @returns {void} */
   function mustBeOn() {
-    if (!functionAn('spool_photo')) throw new HttpError(HTTP.FORBIDDEN, 'Rollenfotos sind unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('spool_photo')) throw new HttpError(HTTP.FORBIDDEN, 'Rollenfotos sind unter Einstellungen › Funktionen ausgeschaltet');
   }
 
   /** Spool of ?id=. @param {URL} url @returns {Record<string, any>} */
@@ -147,7 +147,7 @@ export function createSpoolPhotoRoutes(core) {
 
   /** Spools that have a photo (empty while the feature is off). @param {{ res: any }} route @returns {true} */
   function listIds({ res }) {
-    const ids = functionAn('spool_photo') ? db.prepare('SELECT spool_id FROM spool_photos').all().map((r) => r.spool_id) : [];
+    const ids = featOn('spool_photo') ? db.prepare('SELECT spool_id FROM spool_photos').all().map((r) => r.spool_id) : [];
     return reply(res, HTTP.OK, { ids });
   }
 

@@ -37,8 +37,8 @@ function varietyFormHtml(s, so) {
   const f = (k, l, ph = '', full = false, type = 'text') => `<label class="field${full ? ' full' : ''}">${l}<input type="${type}" name="${k}" value="${esc(so[k]
     ?? '')}" placeholder="${esc(ph)}" autocomplete="off"${type === 'number' ? ' inputmode="numeric" min="0"' : ''}></label>`;
   return `<div class="form-grid"><p class="small muted field full">Eine Sorte ist Hersteller, Material und Farbe. Was du hier einträgst, gilt für alle ihre Rollen.</p>
-      ${f('min_stock', 'Mindestbestand (Rollen)', 'leer = Standard (1)', false, 'number')}
-      <div class="field muted small" data-css="justify-content:end">0 = Sondersorte, kein Nachkauf-Hinweis</div>
+      ${f('min_stock', 'Mindestbestand (Rollen)', 'leer = keine Erinnerung', false, 'number')}
+      <div class="field muted small" data-css="justify-content:end">Ab 1 erinnert die App ans Nachkaufen. 0 = Sondersorte.</div>
       ${f('lead_days', 'Lieferzeit (Tage)', 'leer = Händler oder Vorlauf', false, 'number')}
       <div class="field muted small" data-css="justify-content:end">für den Bestellvorschlag</div>
       ${f('nozzle_temp', 'Düsentemperatur', 'z. B. 240–250 °C')}

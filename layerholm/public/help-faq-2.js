@@ -45,9 +45,11 @@ HELP_DATA.faq.push(
           'selbst („Webserver Caddy dazu?“). Oder einen vorhandenen Reverse-Proxy nehmen und seine Adresse eintragen (siehe Frage zum Reverse-Proxy). Wo das Skript früher ' +
             'Caddy eingerichtet hat, bleibt er.', 'port 3000 ohne portnummer caddy webserver proxy mit_proxy adresse kurz', '#pdfs'],
     ['Sicherheit & Daten', 'Darf ich Layerholm weitergeben oder verkaufen?',
-      `Layerholm steht unter der <b>MIT-Lizenz</b>: Nutzen, ändern und weitergeben darf es jeder: privat, im Verein und im Gewerbe.
-        Dabei muss der Lizenzhinweis erhalten bleiben. Es gibt keine Gewähr; der Lizenztext steht unten in den Einstellungen unter „Lizenz“.`,
-            'lizenz mit-lizenz verkaufen weitergeben gewerbe haftung gewähr open source', '#settings'],
+      `Layerholm ist Open Source unter der <b>AGPL-3.0</b>. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter
+        oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten. Verkaufen ist erlaubt,
+        unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht.
+        Es gibt keine Gewähr. Lizenztext und Quellcode findest du unten in den Einstellungen.`,
+            'lizenz agpl quellcode mit-lizenz verkaufen weitergeben gewerbe haftung gewähr open source', '#settings'],
     ['Sicherheit & Daten', 'Sendet Layerholm Daten an die Entwickler?',
       'Nein. Layerholm läuft in deinem Netz. Eine neue Installation verbindet sich von selbst nur, um nach neuen Versionen zu suchen (zweimal am Tag, abschaltbar). ' +
       'Die Filament-Datenbank und die Bambu-Fehlertexte lädt die App erst, wenn sie gebraucht werden. Sonst geht nur raus, was du nutzt: ' +
@@ -155,7 +157,7 @@ HELP_DATA.faq.push(
         '<b>Frage</b> (der Wunsch steht dann auf „Rückfrage“, bis der Gast antwortet) oder <b>Info</b> (der Stand bleibt, der Gast sieht nur die Nachricht). ' +
         'Mit der Funktion <b>Mehrere Farben je Wunsch</b> (Standard an) wählt der Gast bis zu vier Farben für einen Mehrfarbendruck, jede aus deinem Lager oder als ' +
           '<b>eigene Farbe</b> mit Farbwähler; beim Annehmen ' +
-        'stehen alle Farben im Merkposten der Warteschlange bzw. in der Notiz des Projekts. Ausgeschaltet nimmt die App keine weiteren Farben mehr an.',
+        'stehen alle Farben im Eintrag der Warteschlange bzw. in der Notiz des Projekts. Ausgeschaltet nimmt die App keine weiteren Farben mehr an.',
         'wunsch wünsche druckwünsche für gast eintragen familie verein gast druckauftrag anfrage eintragen annehmen frage info rückfrage mehrfarben mehrere farben eigene farbe ' +
           'farbwähler', '#wishes'],
     ['Drucker & Drucke', 'Wie lade ich Freunde ein, mir Druckwünsche zu schicken?',
@@ -220,22 +222,27 @@ HELP_DATA.faq.push(
         'fehlende Teile ohne Entscheidung, überschrittene Liefertermine und offene Defekte an Druckern, wenn du die Funktionen dafür eingeschaltet hast. ' +
         'Dringendes steht oben, danach das Älteste. ' +
         'Du findest sie unter <b>Mehr › Wartet auf dich</b> und als Kachel auf der <b>Startübersicht</b>. Tippe auf einen Satz, dann landest du genau dort. ' +
-        'Abhaken musst du nichts: Ist etwas erledigt, verschwindet der Punkt. Mit <b>Später erinnern</b> blendest du ihn für einen Tag aus, ' +
-        'ein pausierter Druck bleibt stehen. „Räume die Platte ab“ bleibt, bis der Drucker den nächsten Druck meldet. ' +
+        'Ist etwas erledigt, verschwindet der Punkt. Mit <b>Später erinnern</b> (am Handy die Uhr) blendest du ihn für einen Tag aus, ' +
+        'ein pausierter Druck bleibt stehen. Steht dort „Nimm das Teil von der Druckplatte“, ist der Druck fertig: ' +
+        'Nimm es herunter und tippe auf <b>Erledigt</b>. Der Drucker merkt das nicht selbst. ' +
         'Jedes Konto sieht nur, was es selbst erledigen darf. Die Liste schickt keine Nachrichten. ' +
         'Ausschalten kannst du sie unter <b>Einstellungen › Funktionen › Wartet auf dich</b>.',
-      'wartet auf dich liste todo aufgaben offen erledigen platte abräumen bewerten später erinnern zahl menü dringend', '#waiting'],
+      'wartet auf dich liste todo aufgaben offen erledigen erledigt platte abräumen bewerten später erinnern zahl menü dringend', '#waiting'],
     ['Drucker & Drucke', 'Wie stelle ich die Startübersicht ein?',
       'Auf der <b>Startübersicht</b> siehst du Kacheln für Wartet auf dich, Drucker, Nächster Druck, Fertige Teile, ' +
         'Rollen fast leer, Nachbestellen, Wartung, Wünsche, Termine, Warteschlange, Lager, Trockenbox und Waage. ' +
-        'Eine Kachel gibt es nur, wenn ihre Funktion eingeschaltet ist und dein Konto die zugehörige Seite sehen darf. Mit <b>Kacheln anpassen</b> hakst du an, was du ' +
+        'Oben stehen die Drucker mit Balken und Restzeit, dann <b>Wartet auf dich</b> mit drei Einträgen. Was nichts zu melden hat, steht unten in <b>Alles ruhig</b>. ' +
+        'Ordnest du selbst, gilt deine Ordnung und jede Kachel steht für sich. ' +
+        'Eine Kachel gibt es nur, wenn ihre Funktion eingeschaltet ist und dein Konto die zugehörige Seite sehen darf. Mit <b>Kacheln anpassen</b> (unten) hakst du an, was du ' +
         'sehen willst, und schiebst die Kacheln mit den Pfeilen nach oben oder unten (geht auch mit der Tastatur). Das gilt nur für dein Konto. ' +
+        '<b>Standardordnung</b> darunter setzt deine Wahl zurück. ' +
         'Nennt <b>Wartet auf dich</b> schon alle Wünsche, Wartungen oder Nachbestellungen, entfällt die eigene Kachel dazu. ' +
         'Die Seite fragt keinen Drucker zusätzlich ab. Du kannst sie unter <b>Mein Konto</b> als Startseite wählen.',
         'dashboard auf einen blick kacheln sortieren anpassen reihenfolge startseite drucker restzeit trockenbox waage termine', '#glance?f=glance-edit'],
     ['Drucker & Drucke', 'Wie setze ich einen Eintrag der Warteschlange nach oben?',
       'Jeder Eintrag hat eine <b>Priorität</b>: normal, hoch oder eilig. Eilige stehen ganz oben, dann hohe, dann normale. Mit <b>↑</b> und <b>↓</b> schiebst du einen ' +
-        'Eintrag innerhalb seiner Priorität eine Stelle nach oben oder unten. Das geht auch mit der Tastatur (Tab, dann Enter). Wechselt ein Eintrag die Priorität, ' +
+        'Eintrag innerhalb seiner Priorität eine Stelle nach oben oder unten. Das geht auch mit der Tastatur (Tab, dann Enter). ' +
+        'Priorität und Pfeile stehen am Eintrag unter <b>Drucker, Reihenfolge und mehr</b>. Wechselt ein Eintrag die Priorität, ' +
         'steht er am Ende der neuen Gruppe. Ausschalten kannst du die Funktion unter <b>Einstellungen › Funktionen › Priorität und Reihenfolge in der Warteschlange</b>.',
         'warteschlange priorität reihenfolge eilig hoch normal nach oben unten sortieren umsortieren verschieben', '#printer?t=queue'],
     ['Buchhaltung', 'Wie rechne ich Verkaufsgebühren und Verpackung ein?',
@@ -323,7 +330,7 @@ HELP_DATA.faq.push(
       `Nur Bambu-Drucker mit zwei Düsen (z. B. H2D) können eine Weiche haben. Ohne Weiche hängt jedes AMS fest an einer Düse; die Grafik zeichnet dann zwei
         getrennte Wege. „Automatisch“ nimmt, was der Drucker meldet (H2-Serie mit Weiche: ja), sonst erkennt die App sie, sobald eine Düse aus einem AMS der anderen
         Seite lädt; fest einstellen unter <b>Einstellungen › Drucker & Mehrfarb-Einheiten › Filamentweiche</b>.`, 'weiche filamentweiche switch zwei düsen h2d ams links rechts',
-          '#settings?g=printer&f=track_switch'],
+          '#settings?g=printer'],
     ['Lager & Rollen', 'Ich habe ein Schrauben-Sortiment. Wie kommen die einzelnen Größen ins Lager?',
       `Das Set unter <b>Lager › Kleinteile</b> antippen › <b>Set aufteilen …</b>: je Größe eine Zeile mit Anzahl. Jede wird ein eigenes Kleinteil mit Bestand und
         Stückpreis. Doppelte Einträge (zweimal dasselbe gekauft) führt <b>⇄ Zusammenführen</b> zusammen.`,
@@ -376,12 +383,14 @@ HELP_DATA.faq.push(
     ['Warteschlange & Druckordner', 'Wie sehe ich, welches Material für geplante Drucke fehlt?',
       `In der <b>Warteschlange</b> je Eintrag <b>Material</b>: Kleinteile je Druck eintragen (aus der Bibliothek kommt das Material des Modells automatisch mit).
         <i>Verbrauch abbuchen</i> rechnet mit allen Drucken des Eintrags, auch den abgehakten.
-        Oben steht dann, was für alles Geplante fehlt (Filament und Kleinteile), mit „Fehlende Kleinteile auf den Einkaufszettel“.`,
+        Oben steht dann, was für alles Geplante fehlt (Filament und Kleinteile), mit „Fehlende Kleinteile auf den Einkaufszettel“.
+        Beim Filament zählt die App alle Rollen gleichen Materials und gleicher Farbe zusammen, im AMS und im Lager, ohne verliehene Rollen und Muster.
+        Reicht eine einzelne Rolle nicht für einen Druck, steht das beim Drucker darunter.`,
           'material bedarf warteschlange kleinteile fehlt bestellen magnete schrauben stückliste', '#printer?t=queue'],
     ['Lager & Rollen', 'Wo sehe ich alles zu einer Rolle?',
-      `Im Lager die Rolle <b>antippen</b> (oder das Symbol <b>⋯</b> rechts). Die Rollenkarte zeigt Ort/Fach,
-        Deckel, Rest, Preis je kg, Kauf, Druckwerte, Kalibrierung je Düse, wann die Rolle zuletzt gewogen wurde (Waage oder von Hand)
-        und die letzten Drucke, darunter alle Aktionen.
+      `Im Lager die Rolle <b>antippen</b> (oder das Symbol <b>⋯</b> rechts). Die Rollenkarte zeigt oben Ort/Fach, Rest, Verbrauch
+        und den Verlauf, darunter unter <i>Daten zur Rolle</i> Deckel, Preis je kg, Kauf, Druckwerte, Kalibrierung je Düse und wann die Rolle zuletzt
+        gewogen wurde (Waage oder von Hand), dazu <i>Zuletzt gedruckt</i> und <i>Weitere Aktionen</i>.
         Hat die Rolle keinen Deckel, steht dort <b>Deckel zuordnen</b>; im Bearbeiten-Fenster (Rollenkarte › Bearbeiten) zeigt die Zeile <b>QR-Deckel</b>
         die Nummer und lässt dich scannen, eintippen oder abnehmen.`, 'rollenkarte rolle details alles infos antippen',
           '#stock'],
@@ -421,6 +430,26 @@ HELP_DATA.faq.push(
         drin liegt. Eine Rolle im AMS zählt an keinem Lagerort. Nimmst du sie heraus, geht sie an ihren alten Lagerort zurück, wenn du keinen anderen wählst.
         Nennt der Name eines Lagerorts AMS, CFS, MMU, ACE oder eine deiner Einheiten, fragt die App vor dem Speichern nach.`,
           'ams cfs fach fächer lagerort belegt leer drucker', '#settings?g=stock&f=loc-list'],
+    ['Lager & Rollen', 'Was passiert mit den Rollen, wenn ich einen Lagerort lösche?',
+      `Sie bleiben in der App. Liegen dort noch Rollen, fragt die App beim Löschen, wo sie wirklich liegen: Wähle einen anderen Lagerort oder, bei einer einzelnen Rolle,
+        ein freies Fach im Drucker. Weißt du es noch nicht, stehen die Rollen danach ohne Lagerort im Lager; du findest sie dort mit dem Filter „ohne Lagerort“.
+        Holst du den Lagerort aus dem Papierkorb zurück, liegen sie wieder dort.`,
+          'lagerort löschen entfernen rollen weg verschwunden ohne lagerort ams umsortieren papierkorb', '#settings?g=stock&f=loc-list'],
+    ['Lager & Rollen', 'Wie trage ich Filament mit zwei oder drei Farben ein?',
+      `Tipp im Rollenfenster unter dem Farbcode auf <b>+ Weitere Farbe</b>, höchstens zweimal. Der Farbpunkt zeigt dann alle Farben, im Lager, im AMS und auf Etiketten.
+        Den Farbnamen schreibst du selbst, zum Beispiel „Blau-Rot“. Zum Suchen und Rechnen nimmt die App die erste Farbe.`,
+          'mehrfarbig zweifarbig dreifarbig dual tri color silk regenbogen farbe farben filament rolle', '#stock'],
+    ['Lager & Rollen', 'Kann ich eine Druckplatte in mehreren Druckern benutzen?',
+      `Ja. Öffne die Platte unter <b>Lager › Druckplatten</b> und hak unter <b>Passt auch in …</b> die weiteren Drucker an. Dann wählst du sie am Drucker
+        wie jede andere. Liegt sie gerade woanders, steht das dabei, und beim Wählen wandert sie. Den Preis teilt die App gleichmäßig auf diese Drucker.`,
+          'druckplatte platte mehrere drucker teilen buildplate bauplatte zwei drucker wandern', '#plates'],
+    ['Lager & Rollen', 'Wie trage ich den Preis einer Combo ein (Drucker mit AMS)?',
+      `Am einfachsten steht der ganze Preis beim Drucker. Willst du ihn aufteilen, öffne <b>Einstellungen › Drucker & Mehrfarb-Einheiten</b> › Drucker ›
+        <b>Kaufbeleg eintragen</b> › <b>Combo? Preis aufteilen</b> und trag ein, was Drucker und Mehrfarb-Einheit einzeln kosten. Die App teilt
+        den Preis der Combo im selben Verhältnis auf.
+        Lässt du den Drucker leer, bekommt er den Rest. Laser und Düsen aus der Packung zählen zum Drucker.
+        Die Summe bei „Kosten je Drucker“ bleibt gleich. Die Abnutzung je Druckstunde rechnet die App nur aus dem Preis des Druckers, sie sinkt beim Aufteilen.`,
+          'combo kombi bundle preis aufteilen kaufpreis drucker ams laser düsen kaufbeleg lieferumfang', '#settings?g=printer&f=purchase-receipt'],
     ['Lager & Rollen', 'Wie lege ich viele Fächer auf einmal an und ordne ihnen Chips zu?',
       `<b>Mehr › Etiketten & QR-Deckel › QR-Deckel & Fachschilder › Fächer</b>: Halterung wählen, unter <i>Reihen von–bis</i> und <i>Fach von–bis</i> z. B. 1-01 bis 1-21 eintragen,
         bei <i>Fächer gleich anlegen in</i> das Lager oder Regal wählen und die 3MF laden. Die Fächer entstehen als Unterorte („Regal 1 Fach 1-01“)
@@ -437,7 +466,7 @@ HELP_DATA.faq.push(
         Tage. Im Telegram-Bot zeigt <b>/fehler</b> die letzten Fehler.`, 'protokoll log logbuch fehler änderungen wer hat', '#log?f=lg-q'],
     ['Erste Schritte', 'Kann ich ein eigenes Hintergrundbild nehmen?',
       `<b>Einstellungen › Darstellung › Hintergrundbild</b>: Foto wählen, dann mit „Bild abdecken“ und „Weichzeichnen“ einstellen, wie stark es durchscheint. Gilt
-        für alle Geräte, je Gerät abschaltbar.`, 'hintergrund hintergrundbild foto wallpaper bild transparent', '#settings?g=display'],
+        für alle Geräte, je Gerät abschaltbar.`, 'hintergrund hintergrundbild foto wallpaper bild transparent', '#settings?g=display&f=wallpaper'],
     ['Lager & Rollen', 'Wie bekommt ein Farbmuster einen NFC-Chip?',
       `Unter <b>Mehr › Sorten & Farben</b> auf <b>Farbmuster drucken</b> tippen, Farben antippen und „mit NFC-Mulde“ ankreuzen. Den Aufkleber unter
         <b>Mehr › Etiketten, QR-Deckel & NFC › NFC-Aufkleber</b> als „Sorte“ mit der Nummer vom Plättchen beschreiben; er öffnet die Sortenseite, auch wenn keine Rolle mehr
@@ -501,6 +530,7 @@ HELP_DATA.faq.push(
         Fortschritt, Restzeit, Endzeit, Schicht und Temperaturen, auf Wunsch mit Kamerabild (Knopf „Kamera an“), dazu die Fächer mit Farbe und Rest und die
         nächsten Drucke aus der Warteschlange. Das Kamerabild erscheint nur, solange gedruckt wird oder der Druck pausiert, und erneuert sich höchstens einmal pro Minute.
         Nach 15 Minuten schaltet sich die Kamera aus; der Knopf heißt dann wieder „Kamera an“.
+        Ab sechs Druckern zeigt jede Kachel nur Stand, Fortschritt, Restzeit und Störungen, Drucker mit Störung stehen vorn. Ein Tipp öffnet die volle Ansicht.
         Die Seite aktualisiert sich alle 10 Sekunden (Warteschlange alle 30), der Bildschirm bleibt an (wenn der Browser es erlaubt), mit Knopf für
         Vollbild.`,
             'tablet wand anzeige werkstatt vollbild kiosk dashboard bildschirm an', '#tablet'],
@@ -657,7 +687,8 @@ HELP_DATA.faq.push(
     ['Drucker & Drucke', 'Kann Layerholm eine Datei an meinen Bambu-Drucker schicken und starten?',
       `Ja, mit der Funktion <b>Datei an Bambu senden und starten</b>: nur zusammen mit der <b>Live-Steuerung</b> und <b>auf eigene Gefahr</b>. Bambu dokumentiert das Starten
         über das Heimnetz nicht offiziell. In der Warteschlange <b>An … senden</b>: Die App lädt die geslicte .gcode.3mf per FTPS (Dateiübertragung) auf die SD-Karte und startet
-        sie. Die App ordnet die Fächer nach Material und Farbe zu; fehlt ein Filament, startet sie nicht. Wählbar: Bett vorher vermessen, Zeitraffer am
+        sie. Die App ordnet die Fächer nach Material und Farbe zu und nimmt bei gleicher Farbe eine Rolle, deren Rest reicht;
+        fehlt ein Filament, startet sie nicht. Wählbar: Bett vorher vermessen, Zeitraffer am
         Drucker. Du bestätigst „Druckbett frei“ und „auf eigene Gefahr“. ${TERMS_UNCHECKED} Drucker mit zwei Düsen: nur hochladen, am Drucker starten. Bleib in der Nähe,
         bis die erste
         Schicht liegt.`,
@@ -697,8 +728,8 @@ HELP_DATA.faq.push(
         Drucker, die letzten Wartungen vor dem Druck, Projekt, Kunde und Person, alles auf einer Seite, auch als Text zum Kopieren. Die Charge trägst du in der
         Rolle ein (Funktion „Charge“).`, 'rückverfolgung charge lot herkunft reklamation teil qualität', '#printer'],
     ['Drucker & Drucke', 'Kann ich ein fertiges Teil beschriften?',
-      `Ja: Im Druck <b>Etikett fürs Teil</b>: ein QR-Aufkleber 62 × 29 mm mit Name, Material, Farbe, Datum und Druckwerten. Wer den Code scannt, landet direkt
-        bei diesem Druck.`, 'etikett teil aufkleber qr fertig beschriften', '#printer'],
+      `Ja. Im Druck findest du <b>Etikett fürs Teil</b>: einen QR-Aufkleber (Papier wählbar) mit Name, Material, Farbe, Datum und Druckwerten. Wer den Code
+        scannt, landet direkt bei diesem Druck.`, 'etikett teil aufkleber qr fertig beschriften', '#printer'],
     ['Drucker & Drucke', 'Wo finde ich eine Anleitung für eine Wartungsaufgabe?',
       `Mit der Funktion <b>Anleitungen zur Wartung</b> hat jede Aufgabe einen Link (Hersteller-Wiki, Video). Ist keiner hinterlegt, öffnet der Link eine Suche in der
         Hilfe des Herstellers (Bambu-Wiki, Prusa, Creality, Voron).`, 'wartung anleitung wiki video link hilfe', '#maintenance'],
@@ -755,9 +786,14 @@ HELP_DATA.faq.push(
         „2 von 4 Teilen gedruckt“, und ihren eigenen Wunschtermin. Soll jemand den Liefertermin sehen, gib den <b>Stand-Link</b> des Projekts weiter (Funktion
         <b>Stand-Link für Kunden</b>). Unter <b>Einstellungen › Funktionen</b> kannst du <b>Termine am Druckwunsch</b> und <b>Wunsch „In Bearbeitung“</b> ausschalten.`,
           'wunsch termin fertig bis wunschtermin kalender in bearbeitung gast liefertermin auslastung', '#wishes'],
+    ['Drucker & Drucke', 'Welche Ports braucht die App am Bambu-Drucker?',
+      'Für die Fehlersuche im Netz oder in der Firewall: Port <b>8883</b> liest den Stand mit (MQTT), Port <b>990</b> überträgt Druckdateien (FTPS). ' +
+        'Beide gehen nur vom Rechner der App zum Drucker.',
+      'port ports 8883 990 mqtt ftps firewall verbindung fehlersuche', '#settings?g=printer'],
     ['Drucker & Drucke', 'Welche Projekte stehen auf der Tafel?',
       `Mit der Funktion <b>Tafel nur für ausgewählte Projekte</b> (Standard an) stehen nur Projekte auf der Tafel, bei denen im Projekt der Haken <b>Auf der Tafel zeigen</b>
-        gesetzt ist (im Projekt am Haken ändern). Projekte aus Druckwünschen sind automatisch dabei. Selbst angelegte nicht, außer bei der Nutzungsart „Ich
+        gesetzt ist (im Projekt am Haken ändern). Projekte aus Druckwünschen sind automatisch dabei. Legst du ein Projekt
+        auf der Tafel an, ist der Haken gesetzt. Projekte, die du unter <b>Projekte</b> anlegst, stehen nicht darauf, außer bei der Nutzungsart „Ich
         verkaufe“. So bleiben Projekte wie eine
         Kalibrierung oder Rohre für den Eigenbedarf von der Tafel weg. Ausgeschaltet zeigt die Tafel wieder alle Projekte. Der <b>Kalender</b> gehört zur Tafel
         und schaltet sie mit ein.`,
@@ -771,7 +807,9 @@ HELP_DATA.faq.push(
       `Ja, mit der Funktion <b>Angebot, Rechnung und Buchhaltung</b> (Standard aus): im Projekt „Angebot drucken“ bzw. „Rechnung stellen“, im Browser „Als PDF
         speichern“. Vorher unter <i>Einstellungen › Rechnungen &amp; Angebote</i> deine Angaben eintragen; die App zeigt dort, welche
         Pflichtangaben noch fehlen. Steht am Projekt ein vereinbarter Preis, nennen Angebot und Rechnung diesen Betrag, sonst nimmt das Angebot
-        die Kalkulation. ${TERMS_BILLING_BETA}`, 'angebot rechnung pdf logo absender rechnungsnummer', '#projects'],
+        die Kalkulation.
+        Eine Rechnung ohne Projekt: <i>Rechnungen › Neue Rechnung › Rechnung ohne Projekt</i>. ${TERMS_BILLING_BETA}`,
+          'angebot rechnung pdf logo absender rechnungsnummer ohne projekt kunde berechnen', '#projects'],
     ['Drucker & Drucke', 'Was muss auf eine Rechnung?',
       'Nach § 14 UStG: Name und Anschrift von dir und vom Kunden, Steuernummer oder USt-IdNr., Rechnungsdatum, fortlaufende Nummer, Menge und Art der Leistung, ' +
         'Leistungsdatum, Netto, Steuersatz und Steuerbetrag; als Kleinunternehmer stattdessen der Hinweis auf § 19 UStG. ' +
@@ -784,8 +822,8 @@ HELP_DATA.faq.push(
       `Nicht direkt: Eine gestellte Rechnung bleibt, wie sie ist (eingefroren). Für einen falschen Betrag oder einen zurückgegebenen Kauf: Beleg öffnen ›
         <b>Stornieren</b> (mit Grund). Es entsteht eine Stornorechnung mit eigener Nummer, das Projekt ist danach wieder frei; Preis korrigieren und neu stellen.
         Für einen Teilbetrag (z. B. Preisnachlass): <b>Gutschrift</b>. Wurde die Rechnung gemahnt, entfallen mit dem Storno auch die
-        Mahngebühren; schon gezahlte Gebühren erstattest du mit auf dem Stornobeleg. Nur mit dem Haken „Mahngebühren einbehalten“ (Kunde
-        war im Verzug) bleiben sie stehen. Kam auf die stornierte Rechnung schon Geld, führt die App das Projekt nicht mehr als offen; was du noch
+        Mahngebühren; schon gezahlte Gebühren erstattest du mit auf dem Stornobeleg. Nur mit dem Haken „Mahngebühren (Betrag) einbehalten (Kunde war im Verzug)“
+        bleiben sie stehen. Kam auf die stornierte Rechnung schon Geld, führt die App das Projekt nicht mehr als offen; was du noch
         zurückzahlen musst, steht beim Beleg als „Erstattung offen“. Kam noch nichts, bleibt der vereinbarte Preis offen.`,
         'rechnung ändern korrigieren gesperrt storno stornorechnung gutschrift nachträglich', '#invoices?f=ledger-book'],
     ['Drucker & Drucke', 'Wie mahne ich eine überfällige Rechnung?',
@@ -855,6 +893,7 @@ HELP_DATA.faq.push(
         'bezahlten Projekten ohne gültige Rechnung (auch nach einem Storno), ' +
         'Kosten und gekauften Rollen. Deckt gezahltes Geld nach einer Gutschrift eine Mahngebühr, sinkt die USt in einer Zeile „Korrektur“ mit 0&nbsp;€ Betrag. ' +
         'Zählt es nach einer Rücknahme wieder zur Rechnung, erhöht eine solche Zeile die USt. ' +
+        'Ab 2027 gleicht eine solche Zeile auch einen Cent Rundung aus. Gekaufte Drucker und AMS stehen nicht in der Liste. ' +
         'Das ist eine Aufstellung, <b>keine Steuerberatung</b>.', 'einnahmen ausgaben jahr steuer csv liste', '#settings?g=backup'],
 
     ['Warteschlange & Druckordner', 'Wie viele Teile eines Projekts sind schon fertig?',
@@ -895,7 +934,8 @@ HELP_DATA.faq.push(
     ['Benachrichtigungen & Telegram', 'Was steht im Monatsbericht?',
       `Am 1. des Monats ab 9 Uhr kommt als Meldung (Telegram, ntfy oder E-Mail) eine Zusammenfassung
         des Vormonats: Drucke und Fehldrucke, Stunden, Filament je Material, Druckkosten,
-        häufigste Modelle, gekaufte und leer gedruckte Rollen, sonstige Ausgaben, Zahlungseingänge (auf Rechnungen
+        häufigste Modelle, gekaufte und leer gedruckte Rollen, sonstige Ausgaben (auch Hotends,
+        Druckplatten, Wartung und nicht verteilter Versand), Zahlungseingänge (auf Rechnungen
         und von bezahlten Projekten ohne Rechnung) und der Lagerbestand. Unter
         <i>Einstellungen › Datensicherung &amp; Export</i> gibt es <i>Letzten Monat ansehen</i> und <i>Jetzt schicken</i>; abbestellen über die Benachrichtigungsart
         „Monatsbericht“.`, 'monatsbericht bericht monat zusammenfassung statistik', '#settings?g=backup&f=mb-show'],
@@ -915,4 +955,60 @@ HELP_DATA.faq.push(
       `<i>Einstellungen › Home Assistant</i> › <b>Statuskarte für HA</b> erzeugt den Text für eine Dashboard-Karte. In Home Assistant: Dashboard bearbeiten ›
         <i>Karte hinzufügen › Manuell</i> und den Text einfügen. Voraussetzung ist, dass Layerholm schon Sensoren an Home Assistant sendet.`,
           'home assistant dashboard karte statuskarte lovelace', '#settings?g=homeassistant'],
+    ['Sicherheit & Daten', 'Wie melde ich mich mit Fingerabdruck oder Gesicht an (Passkey)?',
+      `Leg einen Passkey an: <b>Einstellungen › Konto &amp; Benutzer</b>
+        (ohne Admin-Recht <i>Mein Konto</i>) › <b>Passkeys</b> › <b>+ Passkey hinzufügen</b>. Danach tippst du bei der
+        Anmeldung auf <b>Mit Passkey anmelden</b>. Dein Passwort gilt weiter. Passkeys gehen nur über <code>https://</code> mit einem Namen oder auf dem Rechner der App
+        selbst (<code>localhost</code>), nicht über eine IP-Adresse, und gelten nur unter der Adresse, unter der du sie angelegt hast. Von außen meldet sich mit Passkey nur
+        an, wer die Zwei-Faktor-Anmeldung eingerichtet hat. Gibt ein Admin deinem Konto ein neues Passwort oder setzt die Zwei-Faktor-Anmeldung zurück, löscht die App
+        deine Passkeys und trennt deine verbundenen Assistenten.`,
+        'passkey fingerabdruck gesicht face id pin anmelden ohne passwort biometrie', '#settings?g=account'],
+    ['Sicherheit & Daten', 'Kann ich einem Benutzer nur bestimmte Bereiche erlauben?',
+      `Ja. Ein Admin öffnet den Benutzer unter <b>Einstellungen › Konto &amp; Benutzer</b> und klappt <b>Rechte je Bereich</b> auf: Drucker steuern, Drucke und Wartung
+        erfassen, Lager ändern, Einkauf und Ausgaben, Kunden, Namen und Rechnungen, Preise und Kosten sehen, Druckwünsche bearbeiten. Je Bereich wählst du <i>Wie die
+        Rolle</i>, <i>Erlaubt</i> oder <i>Nicht erlaubt</i>. <i>Erlaubt</i> gibt höchstens, was die Werkstatt darf. Benutzer, Sicherung, Verschlüsselung, Zugriff von außen
+        und Einstellungen bleiben beim Admin.`,
+        'rechte bereich benutzer rolle erlauben verbieten werkstatt nur ansehen preise kunden', '#settings?g=account&f=usr-add'],
+    ['Sicherheit & Daten', 'Kann ich einen KI-Assistenten ohne API-Schlüssel verbinden?',
+      `Ja, mit der Funktion <b>Assistenten mit Anmeldung verbinden</b> (Standard aus). Sie braucht die KI-Assistent-Schnittstelle. Unter <b>Einstellungen ›
+        Datensicherung &amp; Export</b> steht bei <i>Verbundene Assistenten</i> die Adresse. Trag sie im Assistenten ein, klick dort auf „Verbinden“ und tippe als Admin auf
+        <b>Erlauben</b>. Das geht nur über <code>https://</code>, von außen nur mit eingeschaltetem Zugriff von außen. Der Anbieter des Assistenten erhält, was der
+        Assistent abfragt. Mit <b>Trennen</b> nimmst du den Zugriff sofort zurück. Er endet auch,
+        wenn das Konto ein neues Passwort bekommt, ein Admin die Zwei-Faktor-Anmeldung zurücksetzt, jemand das Konto löscht oder ihm die Admin-Rolle nimmt,
+        und nach 90 Tagen ohne Nutzung. Mit einem echten Assistenten ist das noch nicht erprobt.`,
+        'ki assistent claude verbinden anmeldung oauth ohne schlüssel trennen mcp', '#settings?g=backup&f=api-settings'],
+    ['Drucker & Drucke', 'Wie buche ich einen Markttag?',
+      `Mit der Funktion <b>Marktverkauf</b> (Standard aus, nur bei „Ich verkaufe“, braucht Fertige Teile). Unter <b>Lager › Fertige Teile</b> tippst du auf <b>＋ Markt</b> und
+        packst die Kiste. Dazu gibt es <b>Packliste</b> und <b>Preisschilder</b>. Abends tippst du auf <b>Abrechnen</b>, zählst den Rest, prüfst die Vorschau und tippst auf
+        <b>Abschließen</b>. Die App bucht die Summe des Tages, nicht den einzelnen Verkauf. Sie ist keine Kasse und schreibt keinen Beleg.`,
+        'markt marktverkauf kiste stand flohmarkt abrechnen kasse preisschild', '#products'],
+    ['Drucker & Drucke', 'Wie rechne ich Lackieren, Schleifen oder Zusammenbauen ein?',
+      `Mit der Funktion <b>Arbeitsschritte mit Zeit</b> (Standard aus, braucht die Kalkulation). Im gespeicherten Projekt tippst du unter <b>Arbeitsschritte</b> auf
+        <b>+ Schritt</b> und trägst Name, Minuten und Anzahl ein. Die Summe zählt als eigene Arbeit. Auf Angebot, Rechnung und Stand-Link stehen die Schritte nur, wenn du
+        im Projekt <b>Schritte auf Angebot und Rechnung nennen</b> ankreuzt.`,
+        'arbeitsschritte lackieren schleifen kleben montage nacharbeit zeit minuten kalkulation', '#projects'],
+    ['Erste Schritte', 'Was macht Strg+K?',
+      `Strg+K (Mac: Cmd+K) oder <b>/</b> öffnet die Suche als Fenster: Seiten, Rollen, Projekte, Drucker und Einstellungen. <b>?</b> zeigt alle Tastenkürzel. In
+        Eingabefeldern schreiben die Tasten wie immer. Abschalten kannst du das unter <b>Einstellungen › Funktionen</b> (<i>Schnellsuche und Tastenkürzel</i>).`,
+        'strg k cmd suche schnellsuche tastenkürzel tastatur', '#settings?g=features&f=f_quick_search'],
+    ['Warteschlange & Druckordner', 'Kann ich mehrere Drucker auf einmal starten?',
+      `Ja, auf eigene Gefahr, mit der Funktion <b>Mehrere Drucker auf einmal starten</b> (Standard aus). Sie braucht das direkte Senden an deine Drucker. In der
+        Warteschlange tippst du auf <b>Mehrere starten</b>. Die App schlägt je freiem Drucker einen Eintrag vor. Hak je Drucker <b>Bett ist frei</b> an; die App startet
+        dann nacheinander. Ungeprüft an echten Geräten.`,
+        'mehrere starten gleichzeitig druckfarm bett frei stapel', '#printer?t=queue'],
+    ['Drucker & Drucke', 'Was ist die Bediener-Ansicht?',
+      `Eine große Seite für die Person am Drucker (Funktion <b>Bediener-Ansicht am Drucker</b>, Standard aus, braucht Warteschlange und Werkstatt-Tablet). Sie zeigt, was
+        läuft, was als Nächstes kommt und die Schritte zum Abhaken; die Rolle prüfst du per Scan. Du erreichst sie auf der Druckerseite über <b>Bediener-Ansicht</b>,
+        über den QR-Aufkleber des Druckers und das Werkstatt-Tablet. <b>Starten …</b> erscheint nur, wenn die App an den Drucker senden darf. Ungeprüft an echten Geräten.`,
+        'bediener ansicht tablet drucker personal aushilfe große anzeige abhaken', '#printer'],
+    ['Drucker & Drucke', 'Wie berücksichtige ich abrasives Filament wie Carbon oder Glasfaser?',
+      `Schalte die Funktion <b>Höherer Verschleiß</b> ein (Standard aus). Carbon, Glasfaser, Leucht- und Metallfilament zählen dann bei neuen Drucken stärker: im Preis und
+        bei der Düsen-Wartung. Die beiden Faktoren stehen unter <b>Einstellungen › Preise für die Berechnung</b>. Steckt eine weiche Edelstahl-Düse im Drucker, warnt das
+        Druckfenster.`,
+        'abrasiv carbon cf gf glasfaser glow metall düse verschleiß gehärtet', '#settings?g=features&f=f_abrasive_wear'],
+    ['Lager & Rollen', 'Kann ich einen Lagerort in Fächer teilen?',
+      `Ja, mit der Funktion <b>Fächer in einem Lagerort</b>. Öffne den Lagerort unter <b>Einstellungen › Lager › Lagerorte</b> und trag bei <b>Fächer</b> die Zahl ein. Jede
+        Rolle liegt dann in einem Fach oder nur am Ort. Im Lager siehst du die Fächer und ziehst Rollen an einen anderen Platz, oder du tippst erst die Rolle und dann das
+        Fach an.`,
+        'fächer fach regal lagerort einteilen platz nummer verschieben', '#settings?g=stock&f=loc-list'],
 );

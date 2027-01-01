@@ -187,12 +187,11 @@ function powershell(rel, table, body, args) {
 }
 const START_OUT = 'Write-Output "Data=$Data|Library=$Library|Port=$Port|NoBrowser=$($NoBrowser.IsPresent)|NoDialog=$($NoDialog.IsPresent)|Setup=$($Setup.IsPresent)"';
 
-test('start-windows.ps1: the old switches work through the table and the new ones run as before', { skip: !PS && 'no PowerShell' }, () => {
+test('start-windows.ps1: the two switches of the old autostart entry work through the table and the new ones run as before', { skip: !PS && 'no PowerShell' }, () => {
   const table = fs.readFileSync(TABLE, 'utf8');
   const old = powershell('layerholm/start-windows.ps1', table, START_OUT,
-    ['-Daten', 'D:\\x', '-Bibliothek', 'E:\\y', '-KeinBrowser', '-KeinDialog', '-Einrichten', '-Port', '3005']);
-  assert.match(old.out, /Data=D:\\x\|Library=E:\\y\|Port=3005\|NoBrowser=True\|NoDialog=True\|Setup=True/);
-  assert.match(old.out, /Der Schalter -Daten ist veraltet|Data=/);
+    ['-Data', 'D:\\x', '-KeinBrowser', '-KeinDialog', '-Port', '3005']);
+  assert.match(old.out, /Data=D:\\x\|Library=\|Port=3005\|NoBrowser=True\|NoDialog=True\|Setup=False/);
   const now = powershell('layerholm/start-windows.ps1', table, START_OUT, ['-Data', 'D:\\x', '-NoBrowser']);
   assert.match(now.out, /Data=D:\\x\|Library=\|Port=0\|NoBrowser=True\|NoDialog=False\|Setup=False/);
   const none = powershell('layerholm/start-windows.ps1', table, START_OUT, []);
@@ -201,19 +200,18 @@ test('start-windows.ps1: the old switches work through the table and the new one
   assert.match(bare.out, /okFalse/);
 });
 
+test('uninstall-windows.ps1: an unknown switch stops it, so a mistyped -KeepData is never ignored', { skip: !PS && 'no PowerShell' }, () => {
+  const table = fs.readFileSync(TABLE, 'utf8');
+  const r = powershell('layerholm/uninstall-windows.ps1', table, 'Write-Output "went-on"', ['-DatenBehalten']);
+  assert.match(r.out, /Unbekannter Parameter: -DatenBehalten/);
+  assert.doesNotMatch(r.out, /went-on/);
+});
+
 test('start-windows.ps1 (counter-proof): without the row the old switch is an error', { skip: !PS && 'no PowerShell' }, () => {
   const r = powershell('layerholm/start-windows.ps1', without('flag', '-KeinBrowser'), START_OUT, ['-KeinBrowser']);
   assert.match(r.out, /Unbekannter Parameter: -KeinBrowser/);
-  const noTable = powershell('layerholm/start-windows.ps1', null, START_OUT, ['-Daten', 'D:\\x']);
-  assert.match(noTable.out, /Unbekannter Parameter: -Daten/);
-});
-
-test('uninstall-windows.ps1: the old switches -Ja, -DatenBehalten, -NodeEntfernen work through the table', { skip: !PS && 'no PowerShell' }, () => {
-  const out = 'Write-Output "Yes=$($Yes.IsPresent)|KeepData=$($KeepData.IsPresent)|RemoveNode=$($RemoveNode.IsPresent)"';
-  const r = powershell('layerholm/uninstall-windows.ps1', fs.readFileSync(TABLE, 'utf8'), out, ['-Ja', '-DatenBehalten', '-NodeEntfernen']);
-  assert.match(r.out, /Yes=True\|KeepData=True\|RemoveNode=True/);
-  const none = powershell('layerholm/uninstall-windows.ps1', without('flag', '-Ja'), out, ['-Ja']);
-  assert.match(none.out, /Unbekannter Parameter: -Ja/);
+  const noTable = powershell('layerholm/start-windows.ps1', null, START_OUT, ['-KeinDialog']);
+  assert.match(noTable.out, /Unbekannter Parameter: -KeinDialog/);
 });
 
 /**
@@ -273,7 +271,7 @@ test('library-storage.js: installation.json bekommt library, der alte Schlüssel
 });
 
 // ---- install.sh: the old names on disk come from the table; a missing row stops the script (never an empty name near rm or mv) ----
-const NEED_BLOCK = INSTALL.slice(INSTALL.indexOf('# Old names on disk come from the table'), INSTALL.indexOf('GW_FILES="${GW_FILES# }"') + 'GW_FILES="${GW_FILES# }"'.length);
+const NEED_BLOCK = INSTALL.slice(INSTALL.indexOf('# Old names on disk come from the table'), INSTALL.indexOf('\n', INSTALL.indexOf('legacy_need SFX_PRINTFILES_OLD')));
 /**
  * Run the block of old names against a table.
  * @param {string} table table text
@@ -282,7 +280,7 @@ const NEED_BLOCK = INSTALL.slice(INSTALL.indexOf('# Old names on disk come from 
 function needRun(table) {
   const file = path.join(tmpDir(), 'aliases.tsv');
   fs.writeFileSync(file, table);
-  const echo = 'echo "$GW_NAME_OLD|$GW_SERVICE_OLD|$GW_FOLDER_OLD|$GW_ENV_OLD|$SFX_RENAME_OLD|$GW_FILES"';
+  const echo = 'echo "$GW_NAME_OLD|$GW_SERVICE_OLD|$GW_ENV_OLD|$SFX_RENAME_OLD"';
   const r = spawnSync('bash', ['-c', `set -euo pipefail\n${ALIAS_BLOCK}\n${NEED_BLOCK}\n${echo}`],
     { timeout: 300000, encoding: 'utf8', env: { ...process.env, LEGACY_ALIAS_FILE: slash(file) } });
   return { status: r.status, out: `${r.stdout}${r.stderr}`.trim() };
@@ -291,12 +289,11 @@ function needRun(table) {
 test('install.sh: the old gateway names and copy suffixes are read from the table', { skip: !BASH && 'no bash' }, () => {
   const r = needRun(fs.readFileSync(TABLE, 'utf8'));
   assert.equal(r.status, 0, r.out);
-  assert.equal(r.out, 'layerholm-pforte|layerholm-pforte|pforte|pforte.env|.vor-umbenennung|gateway.db-wal:pforte.db-wal '
-    + 'gateway.db-shm:pforte.db-shm gateway.db:pforte.db sync-key.json:sync-schluessel.json separation.json:trennung.json files:dateien');
+  assert.equal(r.out, 'layerholm-pforte|layerholm-pforte|pforte.env|.vor-umbenennung');
 });
 
 test('install.sh (counter-proof): a missing row or a missing table stops the script with exit 1 and a clear message', { skip: !BASH && 'no bash' }, () => {
-  for (const [kind, old] of [['dir', 'layerholm-pforte'], ['service', 'layerholm-pforte'], ['file', 'pforte.env'], ['suffix', '.vor-umbenennung'], ['file', 'dateien']]) {
+  for (const [kind, old] of [['dir', 'layerholm-pforte'], ['service', 'layerholm-pforte'], ['file', 'pforte.env'], ['suffix', '.vor-umbenennung']]) {
     const r = needRun(without(kind, old));
     assert.equal(r.status, 1, `${kind} ${old}: ${r.out}`);
     assert.match(r.out, /FEHLER: In .* fehlt der alte Name zu/);

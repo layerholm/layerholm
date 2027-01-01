@@ -13,7 +13,7 @@ async function click(key, checked, answer) {
     /** Stand-ins for the page. */
     confirm: (/** @type {string} */ text) => { asked.push(text); return answer; },
     /** Stand-ins for the page. */
-    api: async (...a) => { sent.push(a); return {}; }, fail: assert.fail, toast: () => {}, feat: () => true,
+    api: async (...a) => { sent.push(a); return {}; }, fail: assert.fail, toast: () => {}, feat: () => true, vatSwitchWarning: () => '',
   });
   vm.runInContext(source, ctx);
   /** Stand-ins for the page. */

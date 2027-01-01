@@ -186,11 +186,11 @@ function calendarMonthView(data, byDay, from) {
  */
 function calendarWeekView(data, byDay, from, to) {
   const cells = Array.from({ length: CALENDAR_WEEK_DAYS }, (_, i) => calendarAdd(from, i));
-  /** Cell of one day. */
-  const cellHtml = (d, i) => `<div class="calendar-day${calendarDayClasses(data, d)}" data-kd="${d}">
-        <div class="calendar-dh"><button type="button" class="calendar-num" data-goday="${d}">${CALENDAR_WD[i]} ${calendarDate(d).getDate()}.</button>${calendarLoadHtml(data,
-          d)}</div>
-        ${(byDay[d] || []).map(calendarChipHtml).join('') || '<div class="muted small">–</div>'}</div>`;
+  /** Cell of one day; an empty one is a single line on a phone (style.css) and still takes a dragged project. */
+  const cellHtml = (d, i) => `<div class="calendar-day${calendarDayClasses(data, d)}${byDay[d] ? '' : ' free'}" data-kd="${d}">
+        <div class="calendar-dh"><button type="button" class="calendar-num" data-goday="${d}">${CALENDAR_WD[i]} ${calendarDate(d).getDate()}.${
+          d === localIsoDate(new Date()) ? '<span class="calendar-now"> · Heute</span>' : ''}</button>${calendarLoadHtml(data, d)}</div>
+        ${(byDay[d] || []).map(calendarChipHtml).join('') || '<div class="muted small calendar-none">–</div>'}</div>`;
   return { title: `Woche ${fmtDate(from)} – ${fmtDate(to)}`, body: `<div class="calendar-grid calendar-week">${cells.map(cellHtml).join('')}</div>` };
 }
 /**

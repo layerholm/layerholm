@@ -9,6 +9,8 @@ const LEAVE_QUESTION = 'Du hast etwas eingetragen, das noch nicht gespeichert is
 const LEAVE_FREE = '#more-q, #inflow-codeform, #i-codeform, #scaling-axes, #scaling-ratio, .auth-card';
 /** Fields without a form count only in the settings and only as text: a choice there is stored at once */
 const LEAVE_LOOSE = '.set-grp textarea, .set-grp input:is([type=text], [type=number], [type=password], [type=email], [type=url], [type=tel], :not([type]))';
+/** How often and how long to look for a field of a part that loads later */
+const LEAVE_TRIES = 30, LEAVE_WAIT_MS = 120;
 /** field → value before the first touch and time of the last input @type {Map<any, { start: any, at: number }>} */
 const leaveFields = new Map();
 
@@ -51,6 +53,34 @@ function leaveSaved(ev) {
     const form = el.closest('form');
     if (at <= sent && (!form || form.dataset.busy)) leaveFields.delete(el);
   }
+}
+/** Where a field stands in the page, so that it is found again in a page drawn anew. @param {any} el @returns {{ selector: string, nth: number }|null} */
+function leaveWhere(el) {
+  const form = el.closest('form'), own = el.name ? `[name="${CSS.escape(el.name)}"]` : el.id && `#${CSS.escape(el.id)}`;
+  if (!own || el.type === 'file') return null;
+  const scope = (form?.id && `#${CSS.escape(form.id)} `) || (form?.dataset.prn && `form[data-prn="${CSS.escape(form.dataset.prn)}"] `) || '';
+  const selector = scope + own + (el.type === 'radio' ? `[value="${CSS.escape(el.value)}"]` : '');
+  return { selector, nth: [...document.querySelectorAll(`#view ${selector}`)].indexOf(el) };
+}
+/** The input that is not saved yet, taken before a page draws itself again. @returns {Array<{ selector: string, nth: number, value: any }>} */
+function leaveKeep() {
+  leaveUnsaved();
+  return [...leaveFields.keys()].filter(leaveOpen).map((el) => ({ ...leaveWhere(el), value: formChangesValue(el) })).filter((kept) => kept.selector);
+}
+/** Put one kept input back; it counts as typed, as before. @param {any} el @param {any} value @returns {void} */
+function leaveFill(el, value) {
+  if (el.type === 'checkbox' || el.type === 'radio') el.checked = value; else el.value = value;
+  leaveFields.set(el, { start: formChangesDrawn(el), at: performance.now() });
+  el.dispatchEvent(new Event(el.options ? 'change' : 'input', { bubbles: true })); // fields that depend on it follow
+}
+/** Put the kept input back; parts that load later get it when they are there. @param {ReturnType<typeof leaveKeep>} kept @returns {void} */
+function leaveRestore(kept, tries = 0) {
+  const missing = kept.filter((k) => {
+    const el = document.querySelectorAll(`#view ${k.selector}`)[k.nth];
+    if (el) leaveFill(el, k.value);
+    return !el;
+  });
+  if (missing.length && tries < LEAVE_TRIES) setTimeout(() => leaveRestore(missing, tries + 1), LEAVE_WAIT_MS);
 }
 /** Another address: ask, and stay on „no“. @param {HashChangeEvent} ev @returns {void} */
 function leaveAsk(ev) {

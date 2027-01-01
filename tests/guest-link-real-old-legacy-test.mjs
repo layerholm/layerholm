@@ -1,19 +1,15 @@
-// The sign-in address the app puts into invitations opens in the gateway it was made for: the app of today against REAL gateways (git commits,
-// extracted from the repository) of protocol 9 and 10, which only know the old page, and against the gateway of today ("/guest", old page as alias).
-// The address is built by the code of the interface (public/invitations.js) from the values the app sends, then opened.
+// The sign-in address the app puts into invitations opens in the gateway it was made for ("/guest", the old page as alias for bookmarks and earlier
+// invitations). The address is built by the code of the interface (public/invitations.js) from the values the app sends, then opened.
 // Usage: node tests/guest-link-real-old-legacy-test.mjs
-import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ok, tempDir, startServer, client, setFeatures, waitUntil } from './helpers.mjs';
-import { extractCommit } from './legacy/old-commit.mjs';
 import { runIn, start, GATEWAY } from './gateway-helpers.mjs';
 import { source, cut } from './unit/browser-source.mjs';
+import { OLD_GUEST_PATH } from './legacy/german-data.mjs';
 
-const OLD_PAGE = JSON.parse(fs.readFileSync(new URL('../layerholm/lib/gateway/legacy/guest-page.json', import.meta.url), 'utf8')).before_protocol_11;
-/** Real gateways by commit: protocol 9 (German names) and protocol 10 (English dialect). Both came before "/guest". */
-const OLD_GATEWAYS = [['protocol 9', '07d2fcbf'], ['protocol 10', 'febf56b2']];
-
+/** Sign-in page of earlier versions: bookmarks and earlier invitations still carry it. */
+const OLD_PAGE = OLD_GUEST_PATH;
 const context = vm.createContext({});
 vm.runInContext(cut(source('invitations.js'), 'function inviteLoginUrl'), context);
 /** The address as the page builds it. @type {(base: string, page: string) => string} */
@@ -50,17 +46,6 @@ async function against(label, dir, check) {
     await app.stop();
     await gateway.stop();
   }
-}
-
-// source guard: false hit. App and old gateway run; the page the app hands out is compared with the old address from the shipped data file
-for (const [label, commit] of OLD_GATEWAYS) {
-  const root = extractCommit(commit, ['layerholm', 'gateway', 'server.js']);
-  if (!root) { console.log('Skipped: git, tar or the commit are missing.'); continue; }
-  await against(label, path.join(root, 'layerholm', 'gateway'), async (url, page, G) => {
-    ok(page === OLD_PAGE, `${label}: the app gives out the old page (${page})`);
-    ok(await opens(url) === 200, `${label}: the sign-in address opens (${url})`);
-    ok(await opens(`${G}/guest`) === 404, `${label}: counter-check, this gateway does not know /guest`);
-  });
 }
 
 await against('today', GATEWAY, async (url, page, G) => {

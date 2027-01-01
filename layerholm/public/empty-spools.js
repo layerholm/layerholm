@@ -17,7 +17,8 @@ const EMPTY_SPOOL_LOG_SHOWN = 20;
 /** Shown text of the stored reason words of the log (older entries and free text stay as they are). */
 const EMPTY_SPOOL_REASON_TEXT = { recorded: 'erfasst', added: 'dazu', used: 'benutzt', corrected: 'korrigiert',
   sold: 'verkauft', disposed: 'entsorgt', sample_wound: 'Probe aufgewickelt', sample_freed: 'Spule einer Probe wieder frei',
-  refill_loaded: 'Refill eingelegt', refill_used_up: 'Refill aufgebraucht, Spule wieder frei', spool_used_up: 'Rolle aufgebraucht',
+  refill_loaded: 'Refill eingelegt', refill_used_up: 'Refill aufgebraucht, Spule wieder frei', refill_removed: 'Refill-Haken entfernt, Spule wieder frei',
+  spool_used_up: 'Rolle aufgebraucht',
   spool_returned: 'Rolle zurückgeholt' };
 /** Stored reason ("word" or "word: note") as shown text. @param {string|null} reason @returns {string} */
 const emptySpoolReasonText = (reason) => String(reason || '').replace(/^\w+(?=$|: )/,
@@ -60,11 +61,12 @@ function emptySpoolTooFewReelsHtml(e) {
  * @returns {string} HTML
  */
 function emptySpoolRowHtml(e) {
-  const details = `${fmtWeight(e.size_g)}${e.location ? ` · ${esc(e.location)}` : ''}${e.auto_count ? ' · zählt automatisch' : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}`;
+  const weight = e.tare_g ? ` · wiegt leer ${fmtNum(e.tare_g, 0)} g` : '';
+  const details = `${fmtWeight(e.size_g)}${weight}${e.location ? ` · ${esc(e.location)}` : ''}${e.auto_count ? ' · zählt automatisch' : ''}${e.notes ? ` · ${esc(e.notes)}` : ''}`;
   return `
       <div class="item"><span class="grow"><b>${esc(e.manufacturer)} ${esc(e.name)}</b>${e.reusable ? ' <span class="pill new">Mehrweg</span>' : ''}
         <div class="line2">${details}</div>${emptySpoolRefillHintsHtml(e)}</span>
-        <button type="button" class="icon-btn" data-emv="${e.id}" data-d="-1" aria-label="Eine weniger">−</button>
+        <button type="button" class="icon-btn" data-emv="${e.id}" data-d="-1"${e.count > 0 ? '' : ' disabled'} aria-label="Eine weniger">−</button>
         <b data-css="min-width:2.2em;text-align:center;font-size:1.2rem">${e.count}</b>
         <button type="button" class="icon-btn" data-emv="${e.id}" data-d="1" aria-label="Eine mehr">+</button>
         <button type="button" class="icon-btn" data-eed="${e.id}" aria-label="Bearbeiten">${ICON.edit}</button></div>`;
@@ -184,6 +186,8 @@ function emptySpoolFormHtml(e) {
         <label class="field">Bezeichnung<input name="name" value="${esc(e.name || '')}" placeholder="z. B. Mehrweg-Spule"></label>
         <label class="field">Für Rollen mit<select name="size_g">${sizeOptions}</select></label>
         <label class="field">Anzahl jetzt<input type="number" inputmode="numeric" min="0" name="count" value="${e.count ?? 0}"></label>
+        <label class="field full">Leere Spule wiegt (g) <small class="muted">leer = Wert des Herstellers</small><input type="text" ${QUANTITY_ATTRS} name="tare_g"
+          value="${e.tare_g ? numberText(e.tare_g) : ''}" autocomplete="off"></label>
         <label class="field full">Lagerort<input name="location" value="${esc(e.location || '')}" list="dl-location"></label>
         <label class="check"><input type="checkbox" name="reusable"${e.reusable !== 0 ? ' checked' : ''}> Mehrweg (für Refills)</label>
         <label class="check"><input type="checkbox" name="auto_count"${e.auto_count !== 0 ? ' checked' : ''}> Beim Aufbrauchen automatisch +1</label>
@@ -194,7 +198,7 @@ function emptySpoolFormHtml(e) {
 /** Store the type: a new one as a whole, a saved one with what was changed. @returns {Promise<boolean>} false = stay in the window */
 async function emptySpoolSend(e, f, form) {
   /** Ticks as true/false. @param {Object<string, any>} d @returns {Object<string, any>} */
-  const build = (d) => ({ ...d, reusable: d.reusable === 'on', auto_count: d.auto_count === 'on' });
+  const build = (d) => ({ ...d, tare_g: parseNum(d.tare_g) || null, reusable: d.reusable === 'on', auto_count: d.auto_count === 'on' });
   if (!e.id) { await api('POST', 'emptyspools', build(f)); return true; }
   /** The type as the server holds it now. @returns {Promise<any>} */
   const load = () => formChangesRow(api('GET', 'emptyspools').then((r) => r.items), e.id);

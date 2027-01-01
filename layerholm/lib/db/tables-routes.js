@@ -1,24 +1,25 @@
 // Routes of the generic CRUD (/api/<table> from TABLES): list, create, change, delete (trash), plus
 // trash, bulk change of rolls and shop groups.
 import { withSpool } from './trashed-spool.js';
-import fs from 'node:fs';
 import { HttpError, mustExist } from '../http/http-error.js';
 import { refuseGuestDate } from '../guests/guest-wish-lock.js';
 import { TABLES } from './tables.js';
-import { spoolForView, onlyView, trashForView } from '../core/view-visibility.js';
-import { trashPhotoRows } from './trash.js';
+import { onlyView, peopleHidden, purchaseHidden, spoolForView, trashForView } from '../core/view-visibility.js';
+import { trashChildRows } from './trash.js';
+import { takeOfferRows } from '../billing/work-steps.js';
 import { takeSlipRows } from '../billing/job-slip-tables.js';
 import { takeReservationRows } from '../inventory/product-tables.js';
 import { detachExpenses } from '../inventory/accessory-moves.js';
 import { multicolorText } from '../core/terms.js';
+import { serialRow } from '../printers/printer-types.js';
 import { plural } from '../util/util.js';
 import { partStockReturn } from '../inventory/small-part-list.js';
 import { createSpoolWrites } from '../inventory/spool-undo.js';
 import { locationOrderRoute } from '../inventory/location-order.js';
 import { detachOwnKind } from '../inventory/own-kinds.js';
 import { recostAround } from '../inventory/product-costs.js';
-/** Old values of query parameters (lib/http/legacy/query-values.json) */
-const QUERY_VALUES = /** @type {{ fields: Record<string, string> }} */ (JSON.parse(fs.readFileSync(new URL('../http/legacy/query-values.json', import.meta.url), 'utf8')));
+import { clearPlace, targetPlace } from './location-gone.js';
+import { spelledPlaces } from './place-spelling.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow Record as SQLite returns it */
 /** @typedef {import('../core/types.js').AppRequest} AppRequest Request with the signed-in user */
@@ -37,7 +38,7 @@ const PROJECT_PICK_FIELDS = 'id, name, closed, margin_pct';
  * @returns {DbRow}
  */
 function stripPrinter(row, admin, withoutAddress = false) {
-  const { code, camera_url: cameraUrl, ...rest } = row;
+  const { code, camera_url: cameraUrl, ...rest } = serialRow(row);
   if (withoutAddress) for (const field of ['ip', 'serial', 'ip_before', 'ip_found']) delete rest[field];
   return { ...rest, code_set: !!code, ...(admin ? { camera_url: cameraUrl } : { camera_set: !!cameraUrl }) };
 }
@@ -56,7 +57,11 @@ function detachProjectPrints(db, id) {
   const free = db.prepare('UPDATE prints SET project_id = NULL WHERE id = ?');
   // pieces already taken from the stock count anew, as with a print moved by hand
   for (const print of prints) recostAround(db, print, () => { free.run(print); });
-  return prints.map((print) => ({ table: 'prints', col: 'project_id', id: print, value: id }));
+  // texts per piece can name persons: they leave the queue with the project and come back with it from the trash
+  const texts = db.prepare('SELECT id, piece_texts AS value FROM planned_prints WHERE project_id = ? AND piece_texts IS NOT NULL').all(id);
+  db.prepare('UPDATE planned_prints SET piece_texts = NULL WHERE project_id = ?').run(id);
+  return [...prints.map((print) => ({ table: 'prints', col: 'project_id', id: print, value: id })),
+    ...texts.map((row) => ({ table: 'planned_prints', col: 'piece_texts', id: Number(row.id), value: /** @type {any} */ (row.value) }))];
 }
 
 /**
@@ -64,9 +69,10 @@ function detachProjectPrints(db, id) {
  * @param {{ db: import('../core/types.js').Db, fetchCore: () => any }} deps
  * @param {string} resource table
  * @param {Record<string, any>} row record
- * @returns {{ table: string, col: string, id: number, value: number, list?: boolean }[]} what the trash has to attach again
+ * @param {string|null} [to] storage location: where the things lying there go (id), empty = without a place
+ * @returns {{ table: string, col: string, id: number, value: number, list?: boolean, from?: string|null }[]} what the trash has to attach again
  */
-function detachBeforeDelete({ db, fetchCore }, resource, row) {
+function detachBeforeDelete({ db, fetchCore }, resource, row, to = null) {
   // the spool a sample is wound on goes back first; the trash keeps on_reel = 0, so restoring takes it again
   if (resource === 'spools') fetchCore().reelGiveBack(row);
   if (resource === 'expenses') { detachExpenses(db, [row]); partStockReturn(db, row); }
@@ -76,7 +82,7 @@ function detachBeforeDelete({ db, fetchCore }, resource, row) {
   // child storage locations become loose; when restoring, the trash attaches them again
   const relink = db.prepare('SELECT id FROM locations WHERE parent_id = ?').all(row.id).map((c) => ({ table: 'locations', col: 'parent_id', id: c.id, value: row.id }));
   db.prepare('UPDATE locations SET parent_id = NULL WHERE parent_id = ?').run(row.id);
-  return relink;
+  return [...relink, ...clearPlace(db, String(row.name), targetPlace(db, Number(row.id), to))];
 }
 
 /**
@@ -96,6 +102,23 @@ function checkEmailByAdmin(old, fresh) {
   }
   return others;
 }
+// Trash entries with customer and business data are not seen by an account that sees no names
+const VIEWER_HIDDEN_TRASH_KINDS = ['customers', 'projects'];
+
+/**
+ * The trash list for this reader: without the kinds with names, or without the amounts in the labels.
+ * @param {Record<string, any>[]} entries
+ * @param {Parameters<typeof peopleHidden>[0]} me
+ * @returns {Record<string, any>[]}
+ */
+function trashEntriesFor(entries, me) {
+  const shown = peopleHidden(me) ? entries.filter((t) => !VIEWER_HIDDEN_TRASH_KINDS.includes(t.kind)) : entries;
+  return purchaseHidden(me) ? shown.map(trashForView) : shown;
+}
+
+/** Rows as shown: places under their names (lib/db/place-spelling.js). @param {any} db @param {string} resource @param {any[]} rows @returns {any[]} */
+const spelled = (db, resource, rows) => (resource === 'spools' || resource === 'hotends' ? spelledPlaces(db, rows) : rows);
+
 /**
  * Routes of the generic CRUD, the trash, the bulk change and the shop groups.
  * @param {object} deps Dependencies from server.js
@@ -113,8 +136,6 @@ function checkEmailByAdmin(old, fresh) {
 
 export function createTablesRoutes({ trash, send, readBody, transaction, updateRecord, db, getRow, stripProjectForViewer, createRecord, fetchCore }) {
   const MAX_BULK_SPOOLS = 1000;
-  // Trash entries with customer and business data are not seen by the role `Nur ansehen` (view only)
-  const VIEWER_HIDDEN_TRASH_KINDS = ['customers', 'projects'];
   const { saveRow, handleSpoolUndo } = createSpoolWrites({ db, send, readBody, transaction, updateRecord, getRow, fetchCore });
   /**
    * Trash: list, restore, delete permanently.
@@ -128,7 +149,7 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     const method = req.method, trashId = Number(idStr);
     if (method === 'GET' && !idStr) {
       const entries = trash.list();
-      send(res, 200, onlyView(req.me) ? entries.filter((t) => !VIEWER_HIDDEN_TRASH_KINDS.includes(t.kind)).map(trashForView) : entries);
+      send(res, 200, trashEntriesFor(entries, req.me));
       return true;
     }
     if (method === 'DELETE' && idStr === 'all') { send(res, 200, trash.remove('all')); return true; }
@@ -232,13 +253,13 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
    * @returns {(row: DbRow) => DbRow} Removes what must not go out
    */
   function recordStripper(resource, req) {
-    const viewer = onlyView(req.me), admin = !!(req.me && req.me.role === 'admin');
+    const viewer = onlyView(req.me), people = peopleHidden(req.me), admin = !!(req.me && req.me.role === 'admin');
     // Address and serial number in the home network: not for `Nur ansehen` (view only) and API keys (audit run 9, A9b-05, like printer/discover)
     const withoutAddress = viewer || !!(req.me && req.me.api);
     return (row) => {
       if (resource === 'printers' && row) return stripPrinter(row, admin, withoutAddress);
-      if (resource === 'projects' && row && viewer) return stripProjectForViewer(row);
-      if (resource === 'spools' && row && viewer) return /** @type {DbRow} */ (spoolForView(row));
+      if (resource === 'projects' && row) return stripProjectForViewer(row, req.me);
+      if (resource === 'spools' && row && people) return /** @type {DbRow} */ (spoolForView(row));
       return row;
     };
   }
@@ -278,7 +299,7 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
    * Put a record in the trash (bought shopping-list entries, ?bought=1, not) and delete it.
    * @param {TableName} resource Table
    * @param {number} id Record ID
-   * @param {URL} url Address (search part bought=1)
+   * @param {URL} url Address (search part bought=1; for a storage location to=<id>, the place its rolls go to)
    * @returns {number|null} Trash ID (null = not in the trash)
    * @throws {HttpError} 404 if the record does not exist; 409 for invoices
    */
@@ -287,8 +308,9 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     rejectDeleteWithInvoices(resource, id, row);
     const keepInTrash = !(resource === 'shopping' && url.searchParams.get('bought') === '1');
     return transaction(() => {
-      const relink = detachBeforeDelete({ db, fetchCore }, resource, row);
-      const attached = { ...trashPhotoRows(db, resource, [id]), ...takeSlipRows(db, resource, id), ...takeReservationRows(db, resource, id) };
+      const relink = detachBeforeDelete({ db, fetchCore }, resource, row, url.searchParams.get('to'));
+      const attached = { ...trashChildRows(db, resource, [id]), ...takeSlipRows(db, resource, id), ...takeOfferRows(db, resource, id),
+        ...takeReservationRows(db, resource, id) };
       const trashId = keepInTrash ? trash.put(resource, trash.label(resource, row), { [resource]: [row], ...attached }, { relink }) : null;
       db.prepare(`DELETE FROM ${resource} WHERE id = ?`).run(id);
       return trashId;
@@ -307,7 +329,7 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
     if (resource === 'spools' && sp.get('ams') === '1') {
       return db.prepare("SELECT * FROM spools WHERE ams_unit_id IS NOT NULL AND status <> 'empty' ORDER BY ams_unit_id, ams_slot").all();
     }
-    const fields = sp.get('fields') ?? '', cols = resource === 'projects' && (QUERY_VALUES.fields[fields] ?? fields) === 'pick' ? PROJECT_PICK_FIELDS : '*';
+    const fields = sp.get('fields') ?? '', cols = resource === 'projects' && fields === 'pick' ? PROJECT_PICK_FIELDS : '*';
     return db.prepare(`SELECT ${cols} FROM ${resource} ORDER BY ${TABLES[resource].order}`).all();
   }
 
@@ -356,10 +378,9 @@ export function createTablesRoutes({ trash, send, readBody, transaction, updateR
   async function handleTable(req, res, resource, id, url) {
     const method = req.method;
     const strip = recordStripper(resource, req);
-    if (method === 'GET' && !id) { send(res, 200, listTableRows(resource, url).map(strip)); return true; }
-    if (method === 'GET' && id) {
-      const row = mustExist(getRow(resource, id), 'Nicht gefunden');
-      send(res, 200, strip(row));
+    if (method === 'GET') {
+      const rows = spelled(db, resource, id ? [mustExist(getRow(resource, id), 'Nicht gefunden')] : listTableRows(resource, url)).map(strip);
+      send(res, 200, id ? rows[0] : rows);
       return true;
     }
     if (method === 'POST' && !id) { send(res, 201, strip(createRecord(resource, onlyAdminFields(resource, req, await readBody(req))))); return true; }

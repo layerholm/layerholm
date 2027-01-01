@@ -49,6 +49,15 @@ try {
   const long = await call('POST', 'spools', { manufacturer: 'Polymaker', material: 'PA6-CF', color: 'Dunkelgrau metallic matt', color_hex: '#555555',
     cap_no: 912, status: 'opened' });
   await dateEverywhere(long.body.id);
+  const bought = await call('POST', 'spools', { manufacturer: 'Bambu Lab', material: 'PLA Basic', color: 'Black', purchase_date: '2026-07-04' });
+  const small = (await text(`labels/item.svg?kind=spool&id=${bought.body.id}&format=54x17`)).text;
+  const lowest = Math.max(...[...small.matchAll(/ y="([\d.]+)" font/g)].map((m) => Number(m[1])));
+  ok(small.includes('viewBox="0 0 54 17"') && lowest < 17, `54 × 17 mm: the text stays on the label (lowest line ${lowest})`);
+  ok(lines(small).join(' ').includes('04.07.2026'), `not opened yet: the day it was bought (${lines(small).join(' | ')})`);
+  const print = await call('POST', 'prints', { name: 'Clip', date: '2026-12-30', items: [{ spool_id: id, grams: 5 }] });
+  const page = (await text(`labels/sheet.html?kind=print&format=50x30&ids=${print.body.id}`)).text;
+  ok(page.includes('size:50mm 30mm') && page.includes('>Clip<') && page.includes('30.12.2026'), 'finished part: print page on the chosen paper');
+  ok(/value="50x30" selected/.test(page) && page.includes(':last-of-type{page-break-after:auto}'), 'the page offers the paper and ends without an empty label');
   const viewPw = crypto.randomBytes(9).toString('hex');
   await call('POST', 'users', { name: 'viewer', password: viewPw, role: 'view' });
   await call('POST', 'auth/login', { name: 'viewer', password: viewPw }, 'v');

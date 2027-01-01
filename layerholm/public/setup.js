@@ -182,7 +182,7 @@ function authWizardGatewayHtml() {
 function authWizardGatewayShow() {
   const block = $('#wz-gateway');
   const radio = /** @type {HTMLInputElement|null} */ ($('input[name="wz-usage_type"]:checked'));
-  if (block) block.hidden = !radio || legacyValue('usage', radio.value) === 'personal';
+  if (block) block.hidden = !radio || radio.value === 'personal';
   authWizardGatewayRange();
 }
 /** Kind of installation whose gateway cannot tell the home network ('' = it can): Docker and add-on, unless the gateway says otherwise (set in step 1) */
@@ -320,16 +320,17 @@ const authWizardUpdateCard = () => `<div class="card card-pad" data-css="margin-
   <label class="check"><input type="checkbox" name="update_check"${feat('update_check') ? ' checked' : ''}> Nach neuen Versionen suchen</label></div>`;
 
 /** Step 4: short enough for a phone, the details of the nightly backup are folded. @returns {string} HTML */
-const authWizardBackupHtml = () => `<p data-css="margin-top:0">Layerholm legt <b>jede Nacht eine Sicherung</b> an. Du musst nichts tun.</p>
-  <div class="card card-pad"><b>Sicherungen mit Passwort verschlüsseln</b>
-    <p class="muted small" data-css="margin:4px 0 8px">Empfohlen für NAS oder Cloud. Mindestens 10 Zeichen, danach druckst du den Wiederherstellungscode aus.
-      <b>Später entscheiden:</b> Lass beide Felder leer, die Sicherungen bleiben dann unverschlüsselt.
+const authWizardBackupHtml = () => `<div class="wz-backup"><p data-css="margin-top:0">Layerholm sichert <b>jede Nacht</b> von selbst.</p>
+  <div class="card card-pad"><b>Sicherungen verschlüsseln</b>
+    <p class="muted small" data-css="margin:4px 0 8px">Mindestens 10 Zeichen.
+      <b>Später entscheiden:</b> Lass beide Felder leer.
       <b>Assistent beenden</b> speichert kein Passwort und lässt die übrigen Schritte aus.</p>
     <label class="field">Passwort<input type="password" name="pw1" autocomplete="new-password"></label>
     <label class="field">Passwort noch einmal<input type="password" name="pw2" autocomplete="new-password"></label>
-    <label class="check"><input type="checkbox" name="understood"> Ich habe verstanden: Passwort und Code weg = Sicherung weg.</label></div>
-  ${foldHowtoHtml(`Die Sicherungen bleiben gestaffelt erhalten (7 Tage, 4 Wochen, 12 Monate). Noch sicherer ist eine Kopie auf einem NAS oder einem anderen PC:
-    <b>Einstellungen › Datensicherung &amp; Export</b>.`)}`;
+    <label class="check"><input type="checkbox" name="understood"> Ich habe verstanden: Passwort und Wiederherstellungscode weg = Sicherung weg.</label></div>
+  ${foldHowtoHtml(`Verschlüsseln lohnt sich für NAS oder Cloud. Danach druckst du den Wiederherstellungscode aus. Die Sicherungen bleiben gestaffelt
+    erhalten (7 Tage, 4 Wochen, 12 Monate). Die Kopie auf dein NAS oder einen anderen PC richtest du später ein:
+    <b>Einstellungen › Datensicherung &amp; Export</b>.`, 'Mehr dazu und zur Kopie aufs NAS')}</div>`;
 
 /** Steps 4 and 5 of the wizard: backup, first spools (or sample data). @returns {Object<number, {title: string, body: string, next: string}>} */
 function authWizardStepsFinish() {
@@ -338,8 +339,10 @@ function authWizardStepsFinish() {
     5: { title: 'Erste Rolle',
       body: `<p data-css="margin-top:0">Gleich geht es weiter: ${authPick || authByHand ? 'erst deinen <b>Drucker</b> eintragen, dann ' : ''}deine <b>erste Rolle</b> anlegen.
         Den <b>Lagerort</b> legst du dabei mit an. Viele Rollen auf einmal (z. B. eine Bestellung) später über <b>Einkauf › Ware einbuchen</b>.</p>
-        <div class="card card-pad" data-css="margin-top:10px"><b>Beispieldaten zum Ausprobieren</b><p class="muted small" data-css="margin:4px 0 8px">Die App legt erfundene Drucker
-          (Attrappen ohne Verbindung), Rollen, Drucke, Projekte und Wünsche an. Unter <i>Einstellungen › Datensicherung &amp; Export › Beispieldaten</i> entfernst du alles mit
+        <div class="card card-pad" data-css="margin-top:10px"><b>Beispieldaten zum Ausprobieren</b><p class="muted small" data-css="margin:4px 0 8px">Die App legt
+          erfundene Daten an,
+          passend zu deiner
+          Nutzungsart. Die Beispieldrucker starten nichts. Unter <i>Einstellungen › Datensicherung &amp; Export › Beispieldaten</i> entfernst du alles mit
           einem Klick wieder. Deine eigenen Einträge bleiben.</p>
         <button type="button" class="btn block" id="wz-demo">${iconHtml('flask')} Beispieldaten laden</button></div>${authWizardUpdateCard()}`, next: 'Los geht’s' },
   };
@@ -356,7 +359,7 @@ async function authWizardEncrypt(form) {
   const pw = inputEl('pw1').value;
   if (!pw && !inputEl('pw2').value) return true;
   if (pw !== inputEl('pw2').value) { toast('Die beiden Passwörter sind nicht gleich'); return false; }
-  if (!inputEl('understood').checked) { toast('Bestätige: Passwort und Code weg = Sicherung weg'); return false; }
+  if (!inputEl('understood').checked) { toast('Bestätige: Passwort und Wiederherstellungscode weg = Sicherung weg'); return false; }
   const answer = await api('POST', 'backup-plan/encryption-setup', { password: pw, confirmed: true });
   authWizardRemember(AUTH_WIZARD_STEP_BACKUP + 1); // done: a reload must not ask for the password again
   if (answer && answer.code) await backupCodeShow(answer.code);
@@ -419,9 +422,9 @@ function authShortcutStep() {
  */
 function authShortcutToPrinter(form) {
   if (authShortcutStep() !== 'printer' || form.querySelector('.shortcut')) return;
-  // directly under the save-and-connect button (AMS and hotends follow below – at the very bottom nobody would see it)
+  // right above the save-and-connect button: under the row stand six more buttons on a phone, at the very bottom nobody would see it
   const row = form.querySelector('button[type=submit]')?.closest('.btn-row');
-  (row || form).insertAdjacentHTML(row ? 'afterend' : 'beforeend', `<div class="card card-pad shortcut" role="status"><b>✓ Drucker gespeichert.</b>
+  (row || form).insertAdjacentHTML(row ? 'beforebegin' : 'beforeend', `<div class="card card-pad shortcut" role="status"><b>✓ Drucker gespeichert.</b>
     Weiter geht es mit deiner ersten Rolle. Den Lagerort legst du dabei mit an.<div class="btn-row" data-css="margin-top:8px">
     <button type="button" class="btn primary" data-shortcut="role">Erste Rolle anlegen →</button></div></div>`);
   const card = form.querySelector('.shortcut');
@@ -465,10 +468,11 @@ function authShortcutSpoolOpen() {
 function authWizardShowFoundPrinter() {
   const box = $('#wz-found');
   const without = ' <button type="button" class="linkbtn" id="wz-without">Doch ohne Drucker weitermachen</button>';
-  if (box && authByHand && !authPick) box.innerHTML = `✓ Am Ende öffnet sich die Druckerkarte. Trag dort Adresse und Zugangscode ein.${without}`;
+  if (box && authByHand && !authPick) box.innerHTML = `✓ Gemerkt. Tipp auf <b>Weiter</b>: Nach dem letzten Schritt öffnet sich die Druckerkarte für Adresse und Code.${without}`;
   if (!box || !authPick) { authWizardWireWithoutPrinter(); return; }
   const credentials = (authPick.iface || 'bambu') === 'bambu' ? 'den Zugangscode' : 'die Zugangsdaten';
-  box.innerHTML = `✓ <b>${esc(authPick.name || 'Drucker')}</b> (${esc(authPick.ip)}). Layerholm trägt ihn am Ende ein, du gibst dann ${credentials} ein.${without}`;
+  box.innerHTML = `✓ <b>${esc(authPick.name || 'Drucker')}</b> (${esc(authPick.ip)}). Layerholm trägt ihn am Ende ein, du gibst dann ${credentials} ein.${without}`
+    + helpAccessCodeHtml(authPick.iface || 'bambu');
   authWizardWireWithoutPrinter();
 }
 /** Continue-without-printer button (step 2): forgets the selection and manual entry, the wizard continues without a printer card (l2d2-15). @returns {void} */
@@ -502,7 +506,10 @@ function authWizardSearchPrinters() {
 function authWizardWirePrinterSearch() {
   authWizardShowFoundPrinter();
   $('#wz-find').addEventListener('click', authWizardSearchPrinters);
-  $('#wz-hand').addEventListener('click', () => { authByHand = true; authWizardRemember(2); authWizardShowFoundPrinter(); });
+  $('#wz-hand').addEventListener('click', () => {
+    authByHand = true; authWizardRemember(2); authWizardShowFoundPrinter();
+    /** @type {HTMLElement|null} */ ($('#modal form [type="submit"]'))?.focus(); // nothing else happens here: lead to the way on
+  });
 }
 
 /** Wires the start-with-sample-data button in step 5. @returns {void} */
@@ -553,6 +560,7 @@ function authWizardNoPhone() {
   for (const el of [$('#wz-qr'), ...$$('.wz-phone')]) if (el) el.hidden = true;
   const label = $('#wz-url');
   if (label) label.style.fontWeight = 'normal'; // a sentence now, not an address
+  if (label?.parentElement) label.parentElement.style.textAlign = 'left'; // no code above it to be centred under
   if (label) label.textContent = 'Layerholm ist gerade nur auf diesem PC erreichbar. Fürs Handy unter Einstellungen › Konto & Benutzer › Erreichbar '
     + '„Im Heimnetz“ wählen und Layerholm neu starten.';
 }

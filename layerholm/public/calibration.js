@@ -150,7 +150,7 @@
  *   none_fitting?: boolean }>, guests?: Array<{ id: number, name: string }> }} WbWishOptions
  */
 /**
- * Variety page from GET sorte/<id>.
+ * Variety page from GET sort-card/<id>.
  * @typedef {{ id: number, label: string, color_hex?: string, spools: Spool[], calib: WbCalibEntry[], on_list?: boolean, url: string }} WbVariety
  */
 
@@ -430,7 +430,7 @@ async function calibDialog(spool, after = null, opts = {}) {
  * @returns {string} HTML
  */
 function calibOverviewEntryHtml(c) {
-  const scope = legacyValue('calibKind', c.kind) === 'spool' ? `Rolle${c.cap_no ? ` (Deckel ${esc(c.cap_no)})` : ''}` : 'Sorte';
+  const scope = c.kind === 'spool' ? `Rolle${c.cap_no ? ` (Deckel ${esc(c.cap_no)})` : ''}` : 'Sorte';
   const nozzle = c.nozzle ? ` · Düse ${esc(c.nozzle)}` : '';
   const note = c.note ? ` · ${esc(c.note)}` : '';
   const spoolButton = c.spool_id ? `<button type="button" class="btn sm" data-calspool="${c.spool_id}">Rolle</button>` : '';

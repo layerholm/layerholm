@@ -154,6 +154,12 @@ test('Rolle passt nicht zur Sorte im Fach: Rückfrage statt Buchung', () => {
   assert.deepEqual(cfsPlan(deps, job).sug.filaments.map((f) => f.best), [null, 2]);
 });
 
+test('a spool with the brand in front of the kind („Hyper PLA“) is the PLA of the slot', () => {
+  const { db, deps, job } = world();
+  db.exec("UPDATE spools SET material = 'Hyper PLA' WHERE id = 1");
+  assert.deepEqual(cfsPlan(deps, job).sug.filaments.map((f) => f.best), [1, 2]);
+});
+
 test('Farbe weicht stark ab: Rückfrage statt Buchung', () => {
   const { deps, job } = world({ rawStock: raw([10, 10], ['#00ff00', '#0000ff']) });
   assert.deepEqual(cfsPlan(deps, job).sug.filaments.map((f) => f.best), [null, 2]);

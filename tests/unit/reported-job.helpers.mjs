@@ -125,7 +125,8 @@ function jobsModule({ db, getRow, sent, assist, sug, notifications: own, connect
     /** Short stand-in for the test. */
     storage: { canWrite: () => true }, parseFile: () => ({ plates: [] }), deleteFile: () => {}, suggestFor: () => sug, queueHintAfter: () => {},
     /** Short stand-in for the test. */
-    queueHintDuring: () => {}, mainPrinterId: () => 1, printerConfig: () => ({ ...CONFIG, iface: 'moonraker', fetch: true }), runtimes: new Map([[pid, runtime]]),
+    queueHintDuring: () => {}, mainPrinterId: () => 1, printerConfig: () => ({ ...CONFIG, iface: 'moonraker', fetch: true, ...connection?.config }),
+    runtimes: new Map([[pid, runtime]]),
     rtMain: () => runtime, connOf: () => ({ fetchFile: async () => 'part.gcode.3mf', ...connection }), prTag: () => '', unitsOf: () => [], amsToApp: () => new Map(),
     ACTIVE: new Set(['PREPARE', 'RUNNING', 'PAUSE', 'SLICING']), jobByKey: (k) => db.prepare('SELECT * FROM printer_jobs WHERE task_key = ?').get(k),
     /** Short stand-in for the test. */

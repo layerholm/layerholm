@@ -13,6 +13,7 @@ import { createOutageWatch, readDetector } from './detector-outage.js';
 import { createRunningAlarm } from './running-alarm.js';
 import { createAlarmGuard } from './alarm-guard.js';
 import { cutText } from '../../shared/cut-text.js';
+import { plainError } from '../util/plain-error.js';
 
 /** Milliseconds per minute or hour */
 const MS_PER_MINUTE = 60000, MS_PER_HOUR = 3600000;
@@ -385,7 +386,7 @@ export function createSecurity({ db, getSettings, notify, featOn, powerConfig, p
       try {
         const state = await haGet(entity);
         out.push({ entity, state: state.state, name: state.attributes && state.attributes.friendly_name });
-      } catch (err) { out.push({ entity, error: err.message }); }
+      } catch (err) { out.push({ entity, error: plainError(err.message) }); }
     }
     return out;
   }

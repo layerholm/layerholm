@@ -10,9 +10,8 @@ import { forUnknownHome } from './access-rules.js';
 import { createInfo } from './info.js';
 import { infoText, guestInfo as buildInfo } from './info-guest.js';
 import { readJson, sendJson } from './http-helpers.js';
-import { dialectOf, guestBody, keepFormat, setGuestDialect } from './guest-names.js';
+import { guestBody, setGuestDialect } from './guest-names.js';
 import { oldNameOf, resolveRoute } from './route-aliases.js';
-import { guestInfoGerman, infoText as infoTextDe } from '../legacy/info-guest-de.js';
 import { IP_DAYS_STANDARD } from './ip-log.js';
 import { insideChecker } from './inner-networks.js';
 import { passwordRules } from './password.js';
@@ -49,16 +48,19 @@ const COOKIE_MAX_SEC = 604800;
 const MS_PER_SECOND = 1000;
 const PAGES = {
   '/guest': 'guest.html', '/guest.js': 'guest.js', '/guest-wishes.js': 'guest-wishes.js', '/guest-new.js': 'guest-new.js',
-  '/legacy/draft-old.js': 'legacy/draft-old.js', '/guest-file.js': 'guest-file.js',
+  '/guest-file.js': 'guest-file.js',
   '/guest-image.js': 'guest-image.js',
-  '/guest-pickup.js': 'guest-pickup.js', '/guest-head.js': 'guest-head.js',
+  '/guest-pickup.js': 'guest-pickup.js', '/guest-head.js': 'guest-head.js', '/guest-two-factor.js': 'guest-two-factor.js',
   '/privacy': 'privacy.html', '/privacy.js': 'privacy.js', '/privacy-text.js': 'privacy-text.js',
+  '/license': 'LICENSE', '/notice': 'NOTICE', // copies of the files of the app: the gateway may read only its own folder
   '/imprint': 'legal.html', '/privacy-statement': 'legal.html', '/legal.js': 'legal.js',
   '/invitation.js': 'invitation.js', '/gateway.css': 'gateway.css', '/layerholm-favicon.svg': 'layerholm-favicon.svg',
   '/layerholm-mark.svg': 'layerholm-mark.svg',
 };
 const FILES = [...Object.values(PAGES), 'invitation.html', 'reset.html', 'closed.html', 'not-found.html'];
-const TYPES = { '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+/** Content type by file ending; the files without one are LICENSE and NOTICE */
+const TYPES = { '': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8' };
 const PAGES_HEAD = {
   'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY',
   'Content-Security-Policy': ["default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "connect-src 'self'",
@@ -256,7 +258,7 @@ export function createGuestApi({ db, config, accounts, sessions, files, images, 
    * @returns {void}
    */
   const notFound = (req, res, urlPath) => {
-    setGuestDialect(req, res);
+    setGuestDialect(res);
     const method = req.method || '';
     const browser = (method === 'GET' || method === 'HEAD') && !urlPath.startsWith('/api/') && String(req.headers.accept || '').includes('text/html');
     if (!browser) return sendJson(res, 404, { error: 'nicht gefunden' });
@@ -271,7 +273,7 @@ export function createGuestApi({ db, config, accounts, sessions, files, images, 
     async handleRequest(req, res, requestPath) {
       const urlPath = resolveRoute(requestPath); // an old address (printed or cached) gets the route that replaced it
       const method = req.method || '';
-      const dialectNew = setGuestDialect(req, res);
+      setGuestDialect(res);
       if (config.cookieSecure || originFrom(req).https) res.setHeader('Strict-Transport-Security', HSTS);
       if (emergencyLocked(db) && closedReply(method, res, urlPath)) return true;
       if (page(method, res, urlPath)) return true;
@@ -283,7 +285,7 @@ export function createGuestApi({ db, config, accounts, sessions, files, images, 
         log('unencrypted_rejected', { address: h.address, 'urlPath': tokenPath ? '/api/public/…' : urlPath });
         throw new RequestError(403, HTTPS_NEEDED);
       }
-      const ctx = { req, res, dialectNew, h, db, config, accounts, sessions, services, loginAnswer, cookieHead,
+      const ctx = { req, res, h, db, config, accounts, sessions, services, loginAnswer, cookieHead,
         cookieDelete, currentAccount: (/** @type {any} */ rq, /** @type {boolean} */ out) => current(rq, out, res), onFetch };
       return (await deriveOn(ctx, urlPath, method).catch((e) => { throw noHome ? forUnknownHome(e) : e; })) !== false;
     },
@@ -313,10 +315,34 @@ async function deriveOn(c, urlPath, method) {
   if (urlPath === '/api/auth/info' && method === 'GET') return info(c);
   if (urlPath === '/api/auth/legal-texts' && method === 'GET') return legalTexts(c);
   if (urlPath === '/api/auth/data-access' && method === 'GET') return guestInfo(c);
+  if (urlPath === '/api/auth/two-factor' && method === 'GET') return twoFactor(c, (account) => c.accounts.factorState(account));
   if (method !== 'POST') return false;
+  const factor = FACTOR_ACTIONS[/** @type {keyof typeof FACTOR_ACTIONS} */ (urlPath)];
+  if (factor) return twoFactor(c, factor);
   const action = { '/api/auth/login': login, '/api/auth/logout': logout, '/api/auth/password': password, '/api/auth/delete-account': accountDelete,
     '/api/public/password-rules': rules }[urlPath];
   return action ? action(c) : false;
+}
+
+/** Second factor of the own account ("Mein Konto"): path to action with the body of the request. */
+const FACTOR_ACTIONS = {
+  '/api/auth/two-factor/start': (/** @type {any} */ account, /** @type {any} */ b, /** @type {any} */ a) => a.factorStart(account, b.password, b.code),
+  '/api/auth/two-factor/confirm': (/** @type {any} */ account, /** @type {any} */ b, /** @type {any} */ a) => a.factorConfirm(account, b.code),
+  '/api/auth/two-factor/off': (/** @type {any} */ account, /** @type {any} */ b, /** @type {any} */ a) => a.factorOff(account, b.password, b.code),
+  '/api/auth/two-factor/recovery': (/** @type {any} */ account, /** @type {any} */ b, /** @type {any} */ a) => a.factorCodes(account, b.password, b.code),
+};
+
+/**
+ * Signed-in guest reads or changes the own second factor.
+ * @param {any} c
+ * @param {(account: any, body: any, accounts: any) => any} action
+ * @returns {Promise<boolean>}
+ */
+async function twoFactor(c, action) {
+  const account = needsAccount(c);
+  const b = c.req.method === 'POST' ? await readBody(c) : {};
+  sendJson(c.res, 200, await action(account, b, c.accounts));
+  return true;
 }
 
 /**
@@ -357,23 +383,21 @@ function legalTexts(c) {
 
 /**
  * The information of the signed-in guest about their data in the gateway (Art. 15 GDPR): the same answer the app fetches for the workshop (never check values or secrets),
- * plus the responsible person and the deadlines. The part in the workshop's app comes from the workshop (the gateway does not know it). A page without the
- * dialect header gets the German format of the time before (gateway/legacy/info-guest-de.js).
+ * plus the responsible person and the deadlines. The part in the workshop's app comes from the workshop (the gateway does not know it).
  * @param {any} c
  * @returns {boolean}
  */
 function guestInfo(c) {
-  keepFormat(c.res, c.dialectNew);
   const account = needsAccount(c);
   /** Read a setting as text. */
   const t = (/** @type {string} */ k) => setting(c.db, k, '');
   const raw = c.services.info.forAccount(String(account.kid));
   const p = { workshop: t('workshop'), contact: t('contact'), deleteDays: Number(t('delete_days')) || DELETE_DAYS_STANDARD,
     ipDays: Math.min(Number(t('ip_days')) || IP_DAYS_STANDARD, IP_DAYS_STANDARD), zone: t('timezone') || TIMEZONE_STANDARD, nowSec: Math.floor(Date.now() / MS_PER_SECOND) };
-  const a = c.dialectNew ? buildInfo({ raw, ...p }) : guestInfoGerman({ raw, ...p });
+  const a = buildInfo({ raw, ...p });
   if (new URL(String(c.req.url), 'http://x').searchParams.get('format') === 'text') {
     c.res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-    c.res.end(c.dialectNew ? infoText(a) : infoTextDe(a));
+    c.res.end(infoText(a));
     return true;
   }
   sendJson(c.res, 200, a);
@@ -444,7 +468,7 @@ function needsAccount(c) {
 async function password(c) {
   const account = needsAccount(c);
   const b = await readBody(c);
-  const result = await c.accounts.changePassword(account, b.old_password, b.new_password);
+  const result = await c.accounts.changePassword(account, b.old_password, b.new_password, c.h.outside);
   sendJson(c.res, 200, { ok: true, others_signed_out: result.others });
   return true;
 }
@@ -476,9 +500,7 @@ async function invitationAction(c, token, method, isReset = false) {
     const checked = isReset ? accounts.checkReset(token, address, outside) : accounts.checkInvitation(token, address);
     const secret = newSecret();
     const demand = factorDemand(c.db, outside);
-    // a page of the time before keeps the keys it knows: the reset page had the demand of now, the invitation page none
-    const known = isReset ? { second_factor_required: demand.second_factor_required } : {};
-    sendJson(c.res, 200, { name: checked.name, secret, uri: otpAddress(secret, checked.name), ...(dialectOf(c.req) === 'en2' ? demand : known) });
+    sendJson(c.res, 200, { name: checked.name, secret, uri: otpAddress(secret, checked.name), ...demand });
     return true;
   }
   if (method !== 'POST') return false;

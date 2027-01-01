@@ -2,6 +2,7 @@
 // app says so once, and once more when it is back. Kept in a setting so that a restart does not repeat the message.
 // An outage never switches anything. Part of lib/auth/security.js.
 import { counted } from '../util/util.js';
+import { plainError } from '../util/plain-error.js';
 
 /** So long without an answer before the message */
 export const OUTAGE_MS = 10 * 60 * 1000;
@@ -28,7 +29,7 @@ export async function readDetector(haGet, entity, alarmStates) {
     const alarm = !blind && alarmStates.includes(value) ? `${name} (${state.state})` : null;
     return { entity, name, alarm, error: blind };
   } catch (err) {
-    return { entity, name: entity, alarm: null, error: err.message };
+    return { entity, name: entity, alarm: null, error: plainError(err.message) };
   }
 }
 

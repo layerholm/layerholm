@@ -19,6 +19,7 @@ import { createConsumptionLog, createPrintCapture } from '../printing/prints-cap
 import { createPrintArchive } from '../printing/prints-archive.js';
 import { createPrintList, createProjectOverview } from '../printing/prints-list.js';
 import { createPrintRebooking } from '../printing/prints-rebooking.js';
+import { createPrintRefetch } from '../printing/print-refetch.js';
 import { createImageSize, createUiRoutes } from './ui-texts.js';
 import { createPrintCosts, createCalculation } from '../printing/print-costs.js';
 import { createAmsOccupancy, createAmsDrying } from '../inventory/ams-occupancy.js';
@@ -27,8 +28,12 @@ import { createQueueFiles, createQueueSend, createOrderSync } from '../printing/
 import { createSchedule, createPrinterFit } from './schedule.js';
 import { createNextPrint } from '../printing/next-print.js';
 import { createTimeline } from '../printing/timeline.js';
+import { createBatchStart } from '../printing/batch-start.js';
+import { createBedGuard } from '../printing/bed-watch.js';
+import { createOperatorView } from '../printing/operator-view.js';
 import { createReprint } from '../printing/reprint.js';
 import { createPickup } from '../guests/pickup.js';
+import { createLayerPreview } from '../printing/layer-preview.js';
 import { createLicenseHint } from '../library/license-hint.js';
 import { createEvaluations, createYearReview } from '../billing/evaluations.js';
 import { createMonthReview } from '../billing/month-review.js';
@@ -38,6 +43,7 @@ import { createDryingAndEmptySpools, createEmptySpoolsWeight, createEmptySpoolsR
 import { createVarietiesProfile, createVarietiesRoutes } from '../inventory/variety-profile.js';
 import { createStocktaking } from '../inventory/stocktaking.js';
 import { createImport, createImportRoutes } from '../util/import-export.js';
+import { createShopRoutes } from '../util/shop-orders.js';
 import { createPrinterConnections, createPrinterSync, createPowerAndOrders, createPrinterSettings } from '../printers/printer-connections.js';
 import { createStatus, createStatusSecurity } from './status.js';
 import { createLabelsRoutes } from '../labels/labels-routes.js';
@@ -74,6 +80,7 @@ import { createApiEntry } from '../http/routes-table.js';
  * Dependencies from server.js for createCore.
  * @typedef {object} CoreCtx
  * @property {Db} db
+ * @property {(table: any, body: Record<string, any>) => Record<string, any>} createRecord create a record like the API of the tables does
  * @property {ReturnType<typeof import('../db/delete-list.js').createDeleteList>} [deleteList] deletions that survive restoring a backup
  * @property {{ onDeleted: (wishId: number) => void, refresh?: (ref: string) => Promise<void>, connected?: () => boolean }} [gatewayWishes]
  *   wishes of the guest gateway (lib/gateway/gateway-wishes.js):
@@ -107,7 +114,7 @@ import { createApiEntry } from '../http/routes-table.js';
  * @property {string} name
  * @property {string} model
  * @property {string} [own_model] model as chosen, empty = none chosen (model then holds the drawing default)
- * @property {string} iface Interface (bambu, moonraker, octoprint, prusalink, creality)
+ * @property {string} iface Interface (bambu, moonraker, octoprint, prusalink, creality, raise3d, elegoo, flashforge)
  * @property {string} login
  * @property {string} ip
  * @property {string} serial
@@ -116,6 +123,7 @@ import { createApiEntry } from '../http/routes-table.js';
  * @property {boolean} fetch
  * @property {string} [track_switch]
  * @property {string} [camera_url] Extra camera (only with feature „extra_camera“)
+ * @property {boolean} [sample] printer of the sample data: invented, never connected (lib/printers/sample-printer.js)
  */
 /**
  * Runtime of a connected printer (entry in runtimes).
@@ -176,6 +184,8 @@ import { createApiEntry } from '../http/routes-table.js';
  * @property {(req: AppRequest, res: import('node:http').ServerResponse, parts: string[], url: URL) => Promise<boolean>} handle
  *   Entry point for all API routes of the core
  * @property {ReturnType<typeof import('./update-helper.js').createUpdateHelper>} updateHelper Update helper (GET /health/update-ready)
+ * @property {string} queueFolder stored files of the queue (sample data, lib/core/demo.js)
+ * @property {import('../printing/queue.js').CoreQueueFiles['queueAddFile']} queueAddFile file into the queue
  * @property {(spoolId: number, date: string|null, delta: number, after: number|null, source: string, printId?: number|null) => void} logUsage Log usage
  * @property {(s: DbRow) => number|null} effRemaining Remaining amount of a spool
  * @property {() => object[]} listShopping Shopping list with price comparison
@@ -188,6 +198,7 @@ import { createApiEntry } from '../http/routes-table.js';
  * @property {(k: string) => boolean} featOn is the feature switched on?
  * @property {() => { items: { group?: string, state?: string }[] }} systemStatus Overview 'Mehr › Status' (for the text of 'Problem melden')
  * @property {(token: string) => Record<string, any>|null} publicOrder public view of an order (feature „guest_link“)
+ * @property {(token: string, body: Record<string, any>) => Record<string, any>|null} publicAnswer accept or decline its offer (feature „offer_accept“)
  * @property {ReturnType<typeof import('../guests/guest-data.js').createGuestData>} guestData Deleting a guest's data
  * @property {(type: string, key: string|null, msg: Record<string, any>) => Promise<boolean>} notify Notification (e.g. guest account locked)
  * @property {(req: AppRequest, res: AppResponse, url: URL) => boolean} queueDownload signed download for the slicer
@@ -254,14 +265,17 @@ import { createApiEntry } from '../http/routes-table.js';
  *   & import('../printing/queue.js').CoreQueueFiles & import('../printing/queue.js').CoreQueueSend
  *   & import('./schedule.js').CoreSchedule & import('./schedule.js').CorePrinterFit
  *   & import('../printing/queue.js').CoreOrderMatching & import('../printing/next-print.js').CoreNextPrint
- *   & import('../printing/timeline.js').CoreTimeline & import('../printing/reprint.js').CoreReprint
+ *   & import('../printing/timeline.js').CoreTimeline
+ *   & import('../printing/batch-start.js').CoreBatchStart & import('../printing/bed-watch.js').CoreBedGuard
+ *   & import('../printing/operator-view.js').CoreOperatorView & import('../printing/reprint.js').CoreReprint
  *   & import('../guests/pickup.js').CorePickup & import('../library/license-hint.js').CoreLicenseHint} CoreAreaPrints
  */
 /**
  * Area costs: print costs, calculation, reports, year review.
  * @typedef {import('../printing/print-costs.js').CorePrintCosts & import('../printing/print-costs.js').CoreCalculation
  *   & import('../billing/evaluations.js').CoreEvaluations & import('../billing/evaluations.js').CoreYearReview
- *   & import('../billing/month-review.js').CoreMonthReview & import('../billing/badges.js').CoreBadges & import('../printing/waste.js').CorePrintWaste} CoreAreaCosts
+ *   & import('../billing/month-review.js').CoreMonthReview & import('../billing/badges.js').CoreBadges & import('../printing/waste.js').CorePrintWaste
+ *   & import('../printing/print-refetch.js').CorePrintRefetch} CoreAreaCosts
  */
 /**
  * Area purchasing: price history, shopping list, shop search, order suggestion.
@@ -290,7 +304,7 @@ import { createApiEntry } from '../http/routes-table.js';
  *   & import('./ui-texts.js').CoreUiRoutes & import('../printing/print-files.js').CorePrintFileRoutes
  *   & import('../http/routes-stock.js').CoreUsageHistory & import('../inventory/purchasing-routes.js').CorePurchaseRoutes
  *   & import('../backup/backups.js').CoreBackupRoutes & import('../inventory/stock-care.js').CoreEmptySpoolRoutes
- *   & import('../util/import-export.js').CoreImportRoutes} CoreAreaRoutes
+ *   & import('../util/import-export.js').CoreImportRoutes & import('../util/shop-orders.js').CoreShopRoutes} CoreAreaRoutes
  */
 /**
  * All names in the core except 'late' itself.
@@ -398,10 +412,10 @@ const PARTS = [
   createMessages, createAmsDrying, createPrinterSync, createPowerAndOrders, createPrinterSettings, createExtraModules, createStatus,
   createStatusSecurity, createTelegramButtons,
   createLabelsRoutes, createSalesRoutes, createFilamentDataRoutes, createSpooltagRoutes, createSpoolPhotoRoutes, createQuotePhotoRoutes,
-  createStatusLightRoutes, createColorMixerRoutes, createPrintWaste,
+  createStatusLightRoutes, createColorMixerRoutes, createPrintWaste, createPrintRefetch,
   createPrinterRoutes, createPrintRoutes, createMailRoutes, createTracebackRoutes, createVarietiesRoutes, createUiRoutes,
   createPrintFileRoutes, createConsumptionHistory, createPurchasingRoutes, createBackupRoutes, createEmptySpoolsRoutes, createImportRoutes,
-  createFriends,
+  createFriends, createBedGuard, createBatchStart, createOperatorView, createShopRoutes, createLayerPreview,
 ];
 
 /**

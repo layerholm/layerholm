@@ -55,10 +55,11 @@ test('the chip of a lent spool on the scale ends the loan', async () => {
 function printer() {
   const db = new (process.getBuiltinModule('node:sqlite').DatabaseSync)(':memory:');
   db.exec(`CREATE TABLE spools (id INTEGER, status TEXT, rfid TEXT, ams_unit_id INTEGER, ams_slot INTEGER, manufacturer TEXT, material TEXT, color TEXT,
-    lent_to TEXT, lent_at TEXT, lent_until TEXT); CREATE TABLE ams_units (id INTEGER, name TEXT, slots INTEGER);
+    lent_to TEXT, lent_at TEXT, lent_until TEXT); CREATE TABLE ams_units (id INTEGER, name TEXT, slots INTEGER, printer_id INTEGER);
+    CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT, ip TEXT, active INTEGER DEFAULT 1);
     CREATE TABLE alert_state (key TEXT PRIMARY KEY, value TEXT)`);
   db.exec("INSERT INTO spools VALUES (1, 'new', 'CHIP', NULL, NULL, 'A', 'PLA', 'Rot', 'Kim', NULL, NULL)");
-  db.exec("INSERT INTO ams_units VALUES (7, 'extern', 1)");
+  db.exec("INSERT INTO ams_units VALUES (7, 'extern', 1, NULL)");
   db.exec(`INSERT INTO alert_state VALUES ('lentslot:1', '{"unit":7,"slot":1}')`);
   const loads = [], said = [];
   let holder = 7;

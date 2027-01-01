@@ -4,6 +4,229 @@ Was hier steht: was sich in Layerholm geändert hat, neueste Änderungen oben. W
 
 Die laufende Version steht in der App unten in den Einstellungen und unter *Mehr › Status & Updates*.
 
+## 01.01.2027: Passkeys, Rechte je Bereich, Angebot per Link und neue Lizenz
+
+### Musst du etwas tun?
+- **Lade offene Seiten nach dem Update neu.** Eine alte Seite kann keinen Druck mehr starten.
+- **Läuft der Gast-Zugang auf einem eigenen Rechner:** Bring ihn auch auf diese Version.
+- **Hast du noch Daten oder Sicherungen von vor dem 26.12.2026:** Diese Version nimmt sie nicht mehr an. Sie sagt es dir und ändert nichts daran. Das gilt jetzt auch für den Gast-Zugang. Bring die Daten zuerst in v2026.12.29 und aktualisiere dann. Läuft deine Anlage schon mit v2026.12.26 oder neuer, musst du nichts tun.
+- **Startest du Layerholm mit eigenen Skripten:** Die deutschen Schalter `--passwort-zuruecksetzen` und `--2fa-zuruecksetzen` gibt es nicht mehr, nimm `--reset-password` und `--reset-2fa`.
+- **Greifen eigene Skripte auf Layerholm zu:** Einige deutsche Pfade, Felder und Wörter gelten nicht mehr, stelle sie auf die englischen Namen um. Welche alten Namen bleiben, steht in [LEGACY-NAMES.md](https://github.com/layerholm/layerholm/blob/main/layerholm/LEGACY-NAMES.md). Ein unbekanntes Wort bei Druckergebnis, Zweck, Garantie, Kalibrierung, AMS-Fach oder Belegarchiv lehnt die App jetzt ab. Bisher nahm sie still die Vorgabe.
+- **Nur mit Home Assistant:** Die alte Datenbank-Kopie `ha-sicherung.db` löscht die App bei der nächsten Sicherung, sobald die neue Kopie `ha-backup.db` fertig ist.
+- **Nur bei der selbst gebauten Waage:** Nimm beim nächsten Flashen ESPHome 2026.11.3 oder neuer. Ältere Fassungen haben Sicherheitslücken in der Einrichtungsseite.
+
+### Das ändert sich für dich
+
+**Neue Lizenz:** Ab dieser Version steht Layerholm unter der AGPL-3.0 mit Zusatzbedingungen (Datei NOTICE). Versionen bis 29.12.2026 bleiben unter MIT. Einstellungen, Hilfe, Anmeldung, Kundenseite, Tablet, Wandanzeige und Gast-Zugang führen mit „Quellcode“ zu unserem GitHub.
+
+Die großen Neuerungen. Was noch niemand an echten Geräten oder Diensten erprobt hat, ist gekennzeichnet.
+
+- **Passkeys:** Du meldest dich mit Fingerabdruck, Gesicht oder PIN an, zusätzlich zum Passwort. Das geht nur über HTTPS oder localhost. Mit echten Geräten noch nicht erprobt.
+- **Rechte je Bereich:** Der Admin erlaubt oder entzieht je Konto einzelne Bereiche. Ohne Einstellung bleiben die drei Rollen wie bisher.
+- **Mehrere starten** (ab Werk aus): Du bestätigst je Drucker das freie Bett, die App startet nacheinander. Nicht an echten Druckern geprüft.
+- **Bediener-Ansicht** (ab Werk aus): Eine große Seite für die Person am Drucker, mit Schritten zum Abhaken und Rollenprüfung per Scan. Der QR-Aufkleber eines Druckers führt dorthin. Nicht an echten Druckern geprüft.
+- **Schichtvorschau:** „Schichten“ zeigt eine geslicte Datei Schicht für Schicht von oben. Mit echten Slicer-Dateien noch nicht erprobt.
+- **Neue Rollenkarte:** oben Rest mit Restwert, bisheriger Verbrauch, Gramm je Woche und wann die Rolle leer ist, darunter die häufigsten Knöpfe und ein Diagramm mit Vorhersage.
+- **Shop-Bestellungen einlesen** (Beta, ab Werk aus): Aus Etsy, Shopify, eBay oder einer eigenen CSV-Datei wird je Bestellung ein Projekt, erst nach deinem Klick. Nur mit nachgebauten Dateien geprüft, nicht mit einem echten Shop.
+- **Verbrauch per Telegram buchen** (ab Werk aus): Schreib dem Bot „40 g vom schwarzen PLA“ und bestätige mit „Buchen“. Mit einem echten Telegram-Bot noch nicht erprobt.
+- **KI-Assistent mit Anmeldung verbinden** (ab Werk aus): Du trägst im Assistenten die Adresse deiner App ein, klickst auf „Verbinden“ und erlaubst es als Admin, ohne API-Schlüssel. Verbundene Assistenten siehst und trennst du unter den API-Schlüsseln. Mit einem echten Assistenten noch nicht erprobt.
+
+### Drucken und Drucker
+- **Projekt wählen:** Jede Projektauswahl steht von A bis Z, ab zehn Projekten mit Suchfeld.
+- **Jeder Start gilt nur für das Bett, das du bestätigt hast.** Lief inzwischen etwas auf dem Drucker oder war er nicht verbunden, startet die App nicht und du prüfst das Bett neu.
+- **Drucker-Seite:** Die Restzeit steht groß über der Zeichnung. Seltene Aktionen findest du unter „Verwalten“ und „Düsen und Druckplatte“.
+- **Druckdatei:** Kann die App sie während des Drucks nicht holen, versucht sie es nach dem Ende noch einmal.
+- **Druckplatte wählen:** Die Auswahl beim Drucker nennt zu jeder Platte Typ und Größe.
+- **Eine Druckplatte für mehrere Drucker:** Hak an der Platte unter „Passt auch in …“ die weiteren Drucker an. Wählst du sie an einem davon, wandert sie dorthin, und du kannst es rückgängig machen. Läuft am alten Drucker gerade ein Druck, fragt die App vorher. Den Preis teilt sie gleichmäßig auf diese Drucker. Nicht an echten Druckern geprüft.
+- **Vorgewählte Platte:** Bei mehreren Druckern wählt die App keine Platte mehr vor, die in einem anderen Drucker liegt.
+- **Warteschlange:** Hochladen steht oben. Jeder Eintrag zeigt zwei Knöpfe, der Rest liegt unter „Drucker, Reihenfolge und mehr“. Den Plan als Liste klappst du auf.
+- **Fest einplanen:** Du bindest einen Eintrag an einen Drucker und löst ihn wieder. Die App sagt vorher, warum er nicht passt. Weicht nur die Düse ab, schlägt sie keinen Filamentwechsel mehr vor. Ein Doppeltipp auf den Pfeil verschiebt nur einmal.
+- **Misslungenes Teil abwählen** (ab Werk aus): Löst sich ein Teil von der Platte, wählst du es ab und der Rest druckt weiter. Für Bambu Lab und Klipper, nicht an echten Druckern geprüft.
+- **Nächster Druck:** Auf der Seite Warteschlange steht der Knopf „Warteschlange“ nicht mehr im Kasten.
+- **Nächster Druck:** Ohne den Bereich Kundendaten nennt der Vorschlag den Wunschtermin eines Gasts nicht mehr. Die Reihenfolge bleibt gleich.
+- **Konto löschen:** Der Name verschwindet jetzt auch bei den abgehakten Wunschtexten je Stück.
+- **Wunschtexte und Nummern je Stück** (ab Werk aus): Trag je Stück einen Text oder eine laufende Nummer ein und hake sie ab. Texte aus einer eingelesenen Shop-Bestellung übernimmst du mit einem Klick.
+- **Viele Drucker:** Ab sechs Druckern zeigt das Werkstatt-Tablet kurze Kacheln, Störungen zuerst; ein Tipp öffnet die volle Ansicht. In der Warteschlange stehen Datei, Schichten, Material und Hinweise dann vor den Druckern, weitere Drucker klappst du auf. „Mehrere starten“ sortiert die übrigen Drucker nach Grund.
+- **An Bambu senden:** Liegt dieselbe Farbe zweimal im AMS, nimmt die App die Rolle, deren Rest reicht. Das Sende-Fenster nennt die Fächer und warnt, wenn eine Rolle knapp ist. Nicht an echten Druckern geprüft.
+- **Wartung erledigt:** Ein Datum in der Zukunft nimmt die App nicht mehr an. Sonst bliebe die Erinnerung aus.
+- **Für alles in der Warteschlange fehlt:** Die App zählt jetzt alle Rollen gleichen Materials und gleicher Farbe zusammen. „fehlt“ steht nur noch da, wenn sie zusammen nicht reichen.
+- **Datei holen:** Den Knopf siehst du nur noch bei Druckern, die die Druckdatei herausgeben. PrusaLink gibt sie nur während des Drucks heraus.
+- **Nicht eingerichtete Drucker** heißen jetzt überall „nicht eingerichtet“ und zählen am Werkstatt-Tablet nicht mehr als Störung.
+- **Zeitleiste:** Datum und Uhrzeit liegen nicht mehr übereinander. Ein schmaler Balken zeigt seine ganze Nummer oder keine, den Namen siehst du beim Darüberfahren und in der Liste.
+- **Bediener-Ansicht:** Hakst du „abnehmen“ ab, erledigt das auch den Punkt in „Wartet auf dich“. Nimmst du den Haken weg, kommt er zurück. Den nächsten Druck siehst du dort auch, wenn die App nicht an den Drucker senden kann oder darf, dann ohne „Starten …“.
+- **Geldbeträge:** Wartungskosten, Versand und Mahngebühren speichert die App auf den Cent gerundet, auch beim Import von Ausgaben.
+- **Lüften:** Bei ABS, ASA, HIPS, PC und PA erinnert dich die App vor dem Start daran. Abschalten kannst du das unter Funktionen.
+- **Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X** (Beta, ab Werk aus, nur lesend): an keinem echten Gerät geprüft. „Filamentweiche“ steht nur noch bei Bambu.
+- **Wartung:** Für Prusa-Drucker nutzt die App die Werte aus den Prusa-Anleitungen. Alte Aufgaben ändern sich erst mit „Übernehmen“. Jedes Intervall zeigt, ob es ein Richtwert ist oder von Prusa stammt.
+- **Rollen mit Markennamen vor dem Material** („PolyTerra PLA“, „Hyper PLA“): Die App erkennt sie jetzt als PLA. Bisher schlug sie die Rolle nicht vor, warnte vor falschem Material oder fragte bei Creality nach, statt zu buchen.
+- **Zugangscode finden:** Die App erklärt je Bambu-Modell, wo er steht. An echten Druckern ungeprüft.
+- **Home Assistant:** Ein Link in den Anleitungen trägt die Repository-Adresse ein. Ungeprüft.
+- **Ausgemusterte Druckplatte:** Sie liegt danach in keinem Drucker mehr. Mit „Rückgängig“ holst du sie zurück.
+
+### Verlauf und Rückblicke
+- **Gleicher Dateiname, falsche Datei:** Liegt auf einem Bambu-Drucker noch eine ältere Datei mit dem Namen deines Drucks, bucht die App sie nicht mehr. Sie vergleicht Restzeit und Schichtzahl mit dem laufenden Druck, nimmt die nächste passende Datei oder sagt dir, dass nur eine andere da ist. Nicht an echten Druckern geprüft.
+- **Druck ohne Datei:** Beim Erfassen ist die Rolle vorgewählt, die du beim Senden gewählt hast oder die der Drucker gemeldet hat.
+- **Externer Halter:** Meldet der Drucker ihn beim Start für einen Augenblick leer, zählt trotzdem das Fach, aus dem er druckt.
+- **Drucke ohne Gramm:** Der Filter „Ohne Gramm“ zeigt sie, mit „Filament nachtragen“ und „Braucht keins“. Die Hilfe erklärt, warum Gramm fehlen.
+- **Rolle aus einem Druck nehmen:** Öffne den Druck und tippe neben der Rolle auf „Entfernen“, oder trag 0 Gramm ein. Beim Speichern geht das Filament zurück auf die Rolle.
+- **Richtige Rolle von Anfang an (Bambu):** Die App liest vom Drucker, welches Fach du beim Senden gewählt hast, und bucht diese Rolle. Bisher nahm sie manchmal die Rolle, die noch vom Druck davor geladen war. Ältere Drucker-Software meldet das Fach nicht. Nicht an echtem Gerät geprüft.
+- **Anderes Fach beim Senden gewählt:** Kam der ganze Druck aus einer anderen Rolle als in der Datei, bucht die App ihn nach dem Ende auf diese Rolle um. Kleine Reste anderer Filamente aus der Datei zählt sie dazu. Nicht an echtem Gerät geprüft.
+- **Testdruck und Abbruch:** Du markierst Drucke so, dann zählen sie in keiner Quote. Die Vorlage für den Import hat dafür die Spalte „Markierung“.
+- **Druckdatei nachholen** (ab Werk aus): Die App holt die Datei noch einmal vom Drucker. Nicht an echtem Gerät geprüft.
+- **Rückblicke:** Jahres- und Monatsrückblick beginnen mit einem Bild, das du speicherst. Die Strecke hat eine eigene Kachel. Im Monatsrückblick sind die Karten jetzt Kacheln.
+- **„Ausgaben & Verbrauch“ und „Druckstatistik“:** Die wichtigsten Zahlen stehen groß oben, mit Vergleich zum Zeitraum davor. Die Einzelheiten klappst du nach Themen auf. Lange Druckzeiten passen in ihre Kachel, ab 100 Stunden ohne Minuten. Den Vergleich gibt es nur, wenn deine Daten den Zeitraum davor ganz abdecken, auch bei den Ausgaben.
+- **Schneller mit vielen Drucken:** „Ausgaben & Verbrauch“ blockiert die App bei sehr großen Beständen nicht mehr.
+- **Jahresrückblick mit „Nur ansehen“:** Auch diese Konten können jetzt zwischen den Jahren wechseln.
+- **Jahresrückblick im Januar:** Er öffnet das letzte Jahr, in dem du gedruckt hast. Bisher reichte eine neu gekaufte Rolle, und die Seite war leer.
+
+### Projekte und Tafel
+- **Stand für Kunden:** Beim laufenden Schritt steht „(jetzt)“. Den Haken bekommen nur erledigte Schritte.
+- **Tafel bei „Nur für mich“:** Die Spalten heißen „Idee“, „Geplant“, „In Druck“, „Fertig“ und „Erledigt“. Mit Verkauf bleibt alles wie vorher.
+- **„+ Projekt“ auf der Tafel:** Der Haken „Auf der Tafel zeigen“ ist gesetzt, das Projekt steht danach auf der Tafel.
+
+### Lager
+- **Aufgebraucht und kein Mindestbestand:** Der Bestellvorschlag zeigt solche Sorten 90 Tage lang, mit „+ Einkaufszettel“ und „Nicht mehr bestellen“. Die Kachel „Nachbestellen“ nennt die Zahl. Im Steckbrief steht jetzt, dass die App ohne Mindestbestand nicht erinnert.
+- **Anbrechen:** Eine neue Rolle behält ihr volles Gewicht als Rest. Bisher stand dort „Rest unbekannt“, und die Lagersumme sank.
+- **Neue Rolle verbraucht:** Die Rollenkarte hat dafür unter „Weitere Aktionen“ den Knopf „Verbraucht“.
+- **Ins AMS legen ohne AMS:** Die Meldung hat einen Knopf zum Anlegen. Danach wählst du gleich das Fach für die Rolle. „Kein AMS“ heißt es jetzt auch im Text.
+- **AMS-Seite ohne Drucker:** Ist der Drucker nicht erreichbar, zeigt sie die Fächer aus der App, antippbar.
+- **Zwei-Faktor am Handy:** „In der Code-App öffnen“ und „Schlüssel kopieren“, für Konten und im Gast-Zugang.
+- **Sorten & Farben:** Die Seite heißt wie der Menüpunkt. Eine Farbe ohne Code, deren Name die App kennt, zeigt kein „?“ mehr.
+- **Drucker einrichten:** Der Hinweis bei Bambu kommt ohne MQTT und FTPS aus, die Ports stehen in der Hilfe. „Filamentweiche“ erscheint nur noch bei Modellen mit zwei Düsen.
+- **Meldungen unten:** Sie bleiben mindestens 6 Sekunden stehen, lange Texte und Fehler länger. Unter der Maus warten sie, ein Tipp schließt sie. Am Seitenende und in Fenstern scrollst du verdeckte Felder darunter hervor. Wechselst du die Seite, verschwindet die alte Meldung, „Rückgängig“ bleibt.
+- **Kleinigkeiten:** Ein neues Projekt fragt nicht mehr „abgeschlossen“. Die mitgelieferte Druckplatte steht in der Auswahl mit ihrer Oberfläche.
+- **Lager:** Unter der Liste steht, was die Zahl im Kreis und ihre Farbe bedeuten.
+- **Einkauf:** Statt „Noch nie gekauft“ steht bei Sorten ohne Preis „Kein Preis gespeichert“.
+- **Druck speichern und löschen:** Die Meldung sagt, ob Filament abgebucht, umgebucht oder zurückgebucht wurde.
+- **Fenster schließen:** Eine verspätete Antwort führt nicht mehr zu einer Fehlermeldung.
+- **Feste Fächer:** Ein Lagerort kann feste Fächer haben. Im Lager siehst du das Regal und ziehst Rollen an ihren Platz, mit Maus, Finger oder durch Antippen. Für jedes Fach druckst du auf Wunsch einen QR-Code. Der CSV-Export hat dafür die Spalte „Fach“.
+- **Weg der Rolle:** Die Rollenkarte zeigt, wann die Rolle wohin kam. Er kommt auch mit, wenn du eine gelöschte Rolle aus dem Papierkorb holst.
+- **Trockenmittel** (ab Werk aus): Die App erinnert dich, wenn du es in Trockenbox oder AMS wechseln solltest.
+- **Abrasives Filament** (ab Werk aus): Carbon, Glasfaser und Ähnliches zählen bei Düsen-Wartung und Verschleiß stärker. Alte Drucke behalten ihre Kosten.
+- **Lagerseite:** Oben stehen Rollen, Kilogramm, Restwert und „knapp oder leer“, ein Tipp filtert die Liste. Status, Material und Lagerort sind Knöpfe mit Anzahl, seltene Filter liegen unter „Mehr Filter“. Neu sortierst du nach wenig Rest, Alter, Preis je kg, letzter Benutzung oder Farbverlauf.
+- **AMS mit Drucker:** Haben mehrere Drucker ein AMS, steht am Ort der Rolle immer der Drucker davor, zum Beispiel „P1S · AMS C · Fach 2“. Bisher stand er nur da, wenn zwei AMS gleich hießen.
+- **Filament mit zwei oder drei Farben:** Mit „+ Weitere Farbe“ trägst du an der Rolle bis zu zwei zusätzliche Farbcodes ein. Lager, Rollenkarte, AMS-Ansicht und Etiketten zeigen die Rolle dann mehrfarbig. Für Suchen, Rechnen und Warnungen zählt weiter die erste Farbe. Mit einem echten AMS noch nicht erprobt.
+- **Leerspulen mit eigenem Gewicht:** Trag bei jeder Sorte ein, was die leere Spule wiegt, zum Beispiel bei selbst gedruckten. Legst du einen Refill darauf, übernimmt die Rolle das Gewicht. Auf welcher Sorte er liegt, änderst du in der Rollenkarte.
+- **Refill wiegen:** Öffnest du ein Refill, ordnet die App gleich die passende Mehrweg-Spule zu und zieht beim Wiegen deren Gewicht ab. Entfernst du den Haken „Refill“, gibt sie die Spule zurück.
+- **Leergewicht je Hersteller:** „BambuLab“ und „Bambu Lab“ stehen jetzt in einer Zeile. Speicherst du dort ein Gewicht, gilt es für alle Schreibweisen. Marken ohne Rolle sind gekennzeichnet.
+- **Lagerorte:** „Solo“, „SOLO“ und „solo“ zählen als derselbe Ort, auch beim Löschen.
+- **Papierkorb:** Ist das Fach einer Rolle inzwischen belegt, kommt sie ohne Fach an ihren Lagerort zurück, und die App sagt es dir.
+- **Export wieder einlesen:** Die Lager-Datei nimmt Fach und Refill mit. Rollen aus dem AMS kommen ohne Lagerort an. Ist ein Fach belegt oder zu hoch, nennt das die Vorschau.
+- **Shop-Bestellungen:** Hast du alle Bestellungen einer Datei schon eingelesen, fragt die App nicht mehr nach der Währung.
+- **Lagerort löschen:** Liegen dort noch Rollen, fragt die App, wo sie wirklich liegen. Du wählst einen anderen Ort oder ein freies Fach im Drucker. Sonst stehen die Rollen ohne Lagerort im Lager. Bisher behielten sie den Namen des gelöschten Orts.
+- **Combo-Preis aufteilen:** Im Kaufbeleg trägst du ein, was Drucker und AMS einzeln kosten. Die App teilt den Preis der Combo im selben Verhältnis auf.
+- **Etiketten:** Vor dem Drucken wählst du das Papier, die App merkt es sich je Gerät. Neu ist 54 × 17 mm für Brother QL. Nach dem letzten Etikett kommt kein leeres mehr. Die Knöpfe an Rolle und Druck drucken mit dem „Aufbau“, den du auf der Etikettenseite gewählt hast. Mit echten Etikettendruckern noch nicht erprobt.
+- **Lager am Handy:** Die Liste beginnt weiter oben.
+- **Farb-Alarm:** Die App warnt, wenn bei einem Material in einer Farbe zu wenig da ist, über alle Hersteller.
+- **Farbe und eigene Art:** Die App sagt, wenn sie eine Farbe nur aus dem Namen schätzt. Eine eigene Art wählst du schon auf der Einkaufsliste.
+- **Wiegen:** Ist die Rolle deutlich schwerer als vorher, fragt die App nach. Die Waage bucht und bietet „Rückgängig“.
+- **Funktionsliste:** „Luftdicht verpackte Rollen“ ist ein Unterpunkt von „Eingeschweißte Rollen“.
+- **Verliehene Rollen** erkennst du jetzt, wenn du eine Rolle wählst, etwa beim Erfassen eines Drucks. Die Rollenkarte zeigt oben „verliehen an …“. In der Trockenempfehlung und bei den Ladenhütern stehen sie nicht mehr, auch nicht in Meldungen und bei Telegram.
+- **Import aus Spoolman:** Rollen mit 0 g Rest gelten als verbraucht und kommen nicht mit. Die Vorschau nennt sie und auch Zeilen mit mehr Rest als Rollengewicht. Das Kaufdatum ist der Tag nach deiner Uhr.
+- **Unsinnige Zahlen und Daten** bei Lagerort, Rolle und Trockenmittel lehnt die App mit einem Satz ab, etwa minus 5 g oder „ausgepackt“ in der Zukunft. Alte Werte kannst du weiter speichern.
+- **Inventur abbrechen:** Die Rückfrage nennt, was schon gespeichert ist: umgebuchte, gewogene und nachgebuchte Rollen. Bisher hieß es, nichts ändere sich.
+- **Kleinteile löschen:** Ein gelöschtes Kleinteil liegt jetzt 30 Tage im Papierkorb. Du holst es mit Bestand und Stückliste zurück. Bisher war es endgültig weg.
+- **Import:** Preise speichert die App auf den Cent und Gewichte in ganzen Gramm, wie beim Eintippen. Bisher blieben Excel-Zahlen wie 12,345 ungerundet.
+- **Lager-Datei:** Am Ende stehen zwei neue Spalten, „Rollennummer“ und „Verliehen an“. Beim Einlesen lässt die App sie aus, die Rollen bekommen neue Nummern.
+- **Etiketten:** Lange Namen laufen in weitere Zeilen, solange Platz ist. Bisher schnitt die App sie ab, obwohl unten Platz blieb.
+- **Kleinteile ausbuchen:** Nimmst du mehr, als da ist, nennt die App den Bestand und bucht nichts, wie beim Zubehör. Bisher ging der Bestand still auf 0.
+- **Inventur am PC:** Ein Haken in der Liste holt den Cursor nicht mehr ins Nummernfeld. Nach Tippen oder Scannen steht er weiter dort, und der USB-Scanner braucht wie bisher keinen Klick.
+- **Inventur auf dem Handy:** Im Abgleich steht die Auswahl unter der Rolle, „Noch einmal suchen“ ist ganz zu lesen.
+- **Rollenkarte:** Ein doppelter Tipp auf „Verbraucht“, „Anbrechen“ oder „Zurückholen“ bucht nur noch einmal.
+- **Minus bei Bestand 0:** Der Knopf ist bei Kleinteilen und Leerspulen jetzt grau.
+
+### Rechnungen, Projekte und Einkauf
+- **Rechnung ohne Projekt:** Ein kurzes Fenster reicht. Die Grenze von 250 € nennt die App vor dem Ausfüllen.
+- **Angebot per Link annehmen** (ab Werk aus): Dein Kunde nimmt ein freigegebenes Angebot über den Stand-Link an oder lehnt ab. Deine Notiz am Projekt sieht er dort nicht. Pflichtangaben und Widerrufsbelehrung für Privatleute liefert die App nicht.
+- **Arbeitsschritte mit Zeit** (ab Werk aus): mehrere Schritte mit Minuten und Anzahl in der Kalkulation, auf Wunsch auch auf Angebot und Rechnung. Hat ein anderes Fenster die Schritte inzwischen geändert, fragt die App, bevor sie etwas überschreibt.
+- **Auftragszettel:** Ergänzt du einen Schritt, schlägt die App übliche Nacharbeit vor. Arbeitsschritte aus der Kalkulation übernimmst du mit einem Knopf.
+- **Gewinn je Drucker:** Die Druckstatistik vergleicht, was deine Drucker mit bezahlten Projekten einbringen. Kanalgebühr und Verpackung zieht die App vorher ab, Teile aus dem Bestand zählen bei keinem Drucker. Gebühr und Verpackung nimmt sie von der Rechnung. Ohne Rechnung gilt der Gebührensatz vom Tag, an dem du das Projekt als bezahlt markierst.
+- **Vorschau** vor Rechnung, Gutschrift und Mahnung, ohne Nummer und ohne Speichern. Fehlende Angaben für die E-Rechnung stehen schon im Beleg.
+- **Wareneingang:** Ein Teil aus einer Lieferung mit Versand im Preis bekommt keinen zweiten Versandanteil.
+- **Einkaufspreise mit oder ohne MwSt.** (ab Werk aus): Du wählst beim Eintragen, was dein Preis ist, die App zeigt den anderen Betrag. In den Einstellungen legst du fest, womit sie rechnet. Alte Preise kennzeichnest du auf Wunsch gesammelt.
+- **Druckwünsche mit mehreren Zeilen** zählen richtig.
+- **Nicht mehr bestellen:** Willst du eine Sorte nicht mehr kaufen, tippst du im Bestellvorschlag oder unter „Wartet auf dich“ auf den Knopf. Die App schlägt sie dann nicht mehr vor. Mit „Wieder vorschlagen“ holst du sie zurück.
+- **Einkaufszettel am Handy:** Ein Knopf öffnet die Wege auf den Zettel, die Preis-Ampel steht unter der Liste, die Knöpfe stehen in zwei gleichmäßigen Reihen.
+- **Marktverkauf** (ab Werk aus, nur bei „Ich verkaufe“): Unter „Fertige Teile“ packst du eine Kiste, zählst nach dem Markt den Rest und buchst Bestand und Einnahme in einem Schritt. Trägst du Bargeld oder Kartenzahlungen ein, zählt dieser Betrag, sonst die Soll-Einnahme. Layerholm ist keine Kasse.
+- **Monatsbericht:** „Sonstige Ausgaben“ nennt auch Hotends, Druckplatten, Wartung und nicht verteilten Versand.
+- **Ausgaben in der Auswertung:** Kosten aus der Wartung zählen mit, wie auf der Ausgaben-Seite.
+- **Jahresliste:** Die Fußnote sagt, dass gekaufte Drucker und AMS nicht darin stehen.
+- **Cent bei der USt:** Deckt das gezahlte Geld nach einer Gutschrift genau den Rest, gleicht die Jahresliste ab 2027 einen Cent Rundung aus. Frühere Jahre bleiben, wie sie sind.
+- **Fehlbestand und Materialwert:** Rechnest du mit Preisen ohne MwSt., gelten sie auch hier.
+- **Fertige Teile:** Am Handy steht die freie Menge groß mit „Buchen“ daneben. Verkaufst du nicht, heißt die Spalte „Entnommen“. Der Hinweis „Nachdrucken“ nennt drei Teile, den Rest klappst du auf.
+- **Ausgabenliste:** Beim Drucker steht wieder das Symbol, nicht mehr sein Programmtext.
+- **Beträge mit Strich:** „7,-“, „7,– €“ und „€ 7,-“ gelten jetzt als 7 Euro, beim Tippen und beim Import. Bisher lehnte die App sie ab.
+
+### Übersichtlicher im Alltag
+- **Füllstand:** Eine neue Rolle zählt in der AMS-Ansicht als voll, wie im Fachdialog. Meldet das AMS etwas anderes, wählst du den Wert.
+- **Gleiche Rollen:** Jede Liste zum Auswählen nennt die Rollennummer wie auf dem Etikett.
+- **Zweiter Drucker:** Die mitgelieferte Druckplatte gehört dem ersten Drucker. Platten ohne Drucker stehen als „ohne Drucker“ in der Liste.
+- **Combo:** Suche und leerer Einkaufszettel führen zum Kaufbeleg. Unter dem Drucker steht, was die anderen Geräte auf dem Beleg gekostet haben.
+- **Druckerkarte:** Das AMS erscheint nach dem Speichern, „Es fehlen noch“ ändert sich beim Tippen und „Drucker gespeichert“ steht über den Knöpfen.
+- **Kleinigkeiten:** klarere Wörter beim Einbuchen, bei „mitlesen“ und beim Wiederherstellungscode, ruhigere Ansicht am Handy.
+- **Zahl und Einheit:** Dauer und Prozent brechen nicht mehr mittendrin um.
+- **Warnungen:** „Alles zurücksetzen“ und die Fenster zu Konten nennen jetzt, was mit API-Schlüsseln, Webhooks, Passkeys und verbundenen Assistenten passiert.
+- **Lesbarkeit:** Schwache Knöpfe, Schilder und Links haben in mehreren Stilen mehr Kontrast.
+- **Fächer am Handy:** Die Kacheln zeigen den Namen der Rolle in höchstens zwei Zeilen.
+- **Vorleser:** Er nennt dir jetzt die Namen der Eingabefelder.
+
+### Bedienung
+- **Schnellsuche:** Am PC steht „Suchen“ oben im Menü. Mit Strg+K (Mac: Cmd+K) oder „/“ suchst du von jeder Seite aus nach Seiten, Rollen, Projekten, Druckern und Einstellungen. „?“ zeigt alle Tastenkürzel. Abschalten kannst du das unter Funktionen.
+- **Update-Hinweis:** Als Admin siehst du „Update da“ im Menü oder bei „Mehr“, bis du aktualisiert hast.
+- **Leere Seiten:** Solange noch nichts da ist, zeigt die Seite eine Zeichnung und den ersten Schritt.
+- **Kalender am Handy:** Ein leerer Tag ist nur eine Zeile, der heutige heißt „Heute“.
+- **Gast-Zugang:** Deine Gäste wählen Farbe und Material in Kacheln.
+- **Zwei-Faktor für Gäste:** Gäste richten die Zwei-Faktor-Anmeldung unter „Mein Konto“ selbst ein, wechseln das Gerät, schalten sie aus oder holen neue Ersatzcodes. Verlangt deine Werkstatt Zwei-Faktor, gibt es kein Ausschalten. Mit echten Handys noch nicht erprobt.
+- **Ersatzcodes der Gäste:** Ein benutzter Code bleibt verbraucht, auch wenn du den Gast-Zugang neu aufbaust.
+- **Mein Konto in der App:** Das neue Passwort gibst du zweimal ein. Zwei-Faktor und Passkeys stehen direkt darunter.
+- **Druckarchiv und Düsen:** Hinweise und Angaben stehen nur noch einmal da.
+- **Startübersicht:** Die Drucker stehen oben mit Balken und Restzeit. „Wartet auf dich“ zeigt drei Einträge, Kacheln ohne Meldung stehen in „Alles ruhig“. Deine Ordnung bleibt, „Standardordnung“ setzt sie zurück.
+- **„Wartet auf dich“ nach einem Druck:** Die Liste sagt „Nimm das Teil von der Druckplatte“. Mit „Erledigt“ hakst du es für alle Konten ab.
+- **Verbindung testen:** Das Ergebnis steht jetzt fest unter dem Knopf, mit Uhrzeit: bei der Kopie aufs NAS, beim Belegarchiv, bei Home Assistant, Benachrichtigungen, Statuslicht und Etikettendrucker.
+- **Kopie aufs NAS:** Du findest sie jetzt weiter oben in *Datensicherung & Export*, direkt unter „Jetzt sichern“.
+- **„Wartet auf dich“ am Handy:** „Später erinnern“ ist eine Uhr neben dem Satz.
+- **„Mehr“:** eine Zeile je Ziel, am PC in Spalten.
+- **Einstellungen:** am PC zwei Spalten mit kürzeren Erklärungen. Nur eine Gruppe ist offen, halb Getipptes bleibt stehen. Unlesbare gespeicherte Werte nennt die App.
+- **Funktionsliste:** Kleinere Schalter liegen unter ihrem Hauptschalter in der Zeile „Unterpunkte“. „Termine am Druckwunsch“ und „Wunsch „In Bearbeitung““ stehen jetzt unter „Druckwünsche“ bei Komfort & Sicherheit. Deine Einstellungen bleiben.
+- **Hell oder dunkel, Stil und Akzentfarbe** wählt jetzt jeder für sein Gerät, auch ohne Admin-Rechte.
+- **Suche und Hilfe:** „Rolle“ zeigt zuerst das Lager. Bei „Darstellung“ öffnet sich der richtige Unterpunkt.
+- **Kleinigkeiten:** Der Sicherungsschritt im Assistenten passt aufs Handy. Der Reiter „Fertige Teile“ steht vorn. Erklärungen stehen unter dem Feld. Die Tour endet, wo du sie gestartet hast. Technische Fehlermeldungen beginnen mit einem deutschen Satz. Nachtmodus Rot nennt den Farbnamen an der Spule.
+- **Wunschseite:** Wer einladen darf, findet dort den Weg zur Seite „Gäste“.
+- **Rollenkarte am Handy:** Die drei Knöpfe oben bleiben in jedem Stil im Fenster. Wird es eng, rutscht der dritte in die nächste Zeile.
+- **Was ist neu:** Links sind jetzt anklickbar und öffnen ein neues Fenster. Sterne in Befehlen bleiben Sterne.
+- **Drucker im Vergleich:** Am Handy steht jeder Drucker als Karte mit „Gewinn“ oben. Ab neun Druckern klappt die App den Rest ein.
+- **Graue Schrift:** Kundenseite, Wandanzeige (nicht verbundene Drucker jetzt mit gestricheltem Rand), Einkaufsliste und Mail-Zertifikat sind besser lesbar.
+- **IBAN auf Rechnung, Angebot, Gutschrift und Mahnung:** Die Vierergruppen bleiben in einer Zeile.
+- **Werkstatt-Tablet:** „Zettel schreiben“ und „Bediener-Ansicht“ stehen in der Karte ihres Druckers.
+- **Stil Kompakt am Touchscreen:** Knöpfe und Felder sind mindestens 40 Pixel hoch. Mit der Maus bleibt alles kompakt.
+- **Jahres- und Monatsrückblick:** Das Bild zum Teilen zeigt dieselbe Druckzeit wie die Kachel, auch eine sehr lange passt ganz hinein.
+
+### Einrichtung, Beispieldaten und Waage
+- **Beispieldaten** passen zur Nutzungsart. Beispieldrucker starten nichts, zählen nicht für Abzeichen und verbrauchen keine Rechnungsnummer. Entfernst du sie, liegt eine eigene Rolle nicht mehr im AMS der Beispiele.
+- **Beispielrollen:** Keine ist mehr vor ihrem Kauf angebrochen.
+- **Einrichtungscode:** Du tippst ihn nicht mehr ab. Nach dem Windows-Setup und über den fertigen Link am Ende einer Linux- oder Proxmox-Installation trägt Layerholm ihn selbst ein. Unter Windows zeigt ihn der neue Startmenü-Eintrag **Layerholm Einrichtungscode** und kopiert ihn.
+- **Waage:** Die Karte „WLAN der Waage einrichten“ zeigt die Schritte und einen QR-Code. An einer echten Waage ungeprüft.
+- **Handbuch:** deutlich kürzer, Sonderfälle unter „Gut zu wissen“, Abläufe Schritt für Schritt mit Bildern.
+- **Kopie aufs NAS:** Startest du zwei Kopien kurz hintereinander, laufen sie jetzt nacheinander und stören sich nicht mehr.
+- **Verschlüsselte Sicherungen:** Fällt beim Zurückspielen der Strom aus, bleibt keine lesbare Kopie der Datenbank mehr liegen.
+- **Linux mit eingehängtem Ordner `druckdateien`:** Die Warnung „liegen beide da“ bei jedem Update ist weg. Freigabe und Dateien bleiben, wo sie sind.
+
+### Sicherung zurückspielen
+- **Beschädigte Sicherung:** Layerholm prüft die Datenbank, bevor es etwas überschreibt. Ist sie kaputt, bekommst du eine klare Meldung und dein Stand bleibt.
+- **Abgeschnittenes Paket:** Fehlt einer Sicherung das Ende, lehnt Layerholm sie ab. Bisher meldete es Erfolg, obwohl Fotos oder Belege fehlen konnten.
+- **Abbruch mittendrin:** Scheitert das Zurückspielen, legt Layerholm die ersetzten Dateien wieder an ihren Platz. Geht dabei der Rechner aus, findest du die alten Dateien in `backups/replaced-files-…`, und das Protokoll nennt den Ordner.
+
+### Zurück auf 29.12.2026
+- Auf eine Version von vor dem 26.12.2026 kommst du nicht mehr zurück. Das Skript lehnt es ab und ändert nichts.
+- Ein Konto mit entzogenem Bereich gilt dort als „Nur ansehen“ und sieht auch Material- und Druckkosten. Passkeys gibt es dort nicht. Setzt du dort die Zwei-Faktor-Anmeldung zurück, wiederhole das nach dem Update.
+- Elegoo- und Flashforge-Drucker stehen dort als Bambu-Drucker ohne Verbindung in der Liste. Trag nichts ein und speichere die Karte nicht, dann sind sie nach dem nächsten Update wieder da.
+- Testdrucke zählt die alte Version in ihren Quoten mit, die Markierung bleibt.
+- Märkte gibt es dort nicht, eingepackte Stücke stehen als Reservierungen „Markt: …“ da. Übergibst, änderst oder löschst du dort eine, gilt das. Zurück in der neuen Version siehst du beim Abschluss eines Marktes, wie viel noch reserviert ist. Trag dann in die Kiste ein, was wirklich dabei ist.
+- Die Einnahmen abgeschlossener Märkte fehlen dort in der Jahresliste. Lade die Liste fürs Finanzamt erst wieder in der neuen Version herunter.
+- Sorten, die du auf „Nicht mehr bestellen“ gestellt hast, schlägt die alte Version wieder zum Nachkaufen vor.
+- Löschst du dort ein Projekt und holst es aus dem Papierkorb zurück, fehlen seine freigegebenen Angebote und Arbeitsschritte. Bei einer Rolle fehlt dann ihr Weg. Lösch dort deshalb nichts, was du noch brauchst. Umsetzen kannst du Rollen dort, im Weg der Rolle steht das aber nicht.
+- Hat ein Projekt Arbeitsschritte, rechnet die neue Version „Eigene Arbeit“ wieder aus den Schritten, auch wenn du dort eine andere Zahl eingetragen hast.
+
 ## 29.12.2026: Fertige Teile, Auftragszettel, neu sortiertes „Mehr“ und viele Korrekturen
 
 ### Musst du etwas tun?

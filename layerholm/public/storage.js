@@ -85,7 +85,7 @@ function storageOtherBytes(s) {
 function storageBarHtml(s, usedOther) {
   const total = s.total || 0;
   const percent = (bytes) => (total ? Math.max(STORAGE_MIN_BAR_PERCENT, (bytes / total) * 100) : 0);
-  const level = STORAGE_LEVELS[legacyValue('storageLevel', s.level)] || ['', ''];
+  const level = STORAGE_LEVELS[s.level] || ['', ''];
   return `<div data-css="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>${fmtBytes(s.free)} frei</b><span class="muted small">von ${
     fmtBytes(
     total)}</span></div>
@@ -187,7 +187,7 @@ function storageTidyHtml(s) {
  */
 function storageViewHtml(type, e) {
   if (!e.print_id) return '';
-  const was = type === 'timelapse' ? 'timelapse' : (legacyValue('thumbPrefix', String(e.id).split('-')[0]) === 'preview' ? 'thumb' : 'photo');
+  const was = type === 'timelapse' ? 'timelapse' : (String(e.id).split('-')[0] === 'preview' ? 'thumb' : 'photo');
   return `<a href="/api/prints/${e.print_id}/${was}" target="_blank" rel="noopener">ansehen</a>`;
 }
 /**

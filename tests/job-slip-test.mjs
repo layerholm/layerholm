@@ -224,6 +224,18 @@ try {
   const left = JSON.stringify([sql('SELECT * FROM project_slips WHERE project_id = ?', theirs), sql('SELECT * FROM slip_steps WHERE project_id = ?', theirs)]);
   ok(anonymized.status === 200 && !left.includes('ERIKA-1') && !left.includes('Hermes') && !left.includes('Beispielfrau'), 'Anonymisieren: Nummer, Dienst, Name weg');
 
+  // ---------- working steps of the quote ----------
+  await setFeatures(api, { quotation: true, work_steps: true });
+  const quoted = await project('Lackiert');
+  ok((await api('PUT', `sales/steps/${quoted}`, { steps: [{ name: 'Lackieren', minutes: 20, qty: 4 }, { name: 'Schleifen', minutes: 5 }] })).status === 200, 'Arbeitsschritte');
+  ok((await slip(quoted)).work.join('|') === 'Lackieren|Schleifen', 'der Zettel nennt die fehlenden Arbeitsschritte');
+  ok((await api('POST', `slips/${quoted}/steps`, { work: true })).status === 201, 'Arbeitsschritte übernommen');
+  const taken = await slip(quoted), names = taken.steps.map((s) => s.name);
+  ok(names.indexOf('Lackieren') > 0 && names.indexOf('Schleifen') === names.indexOf('Lackieren') + 1 && names.indexOf('Verpackt') > names.indexOf('Schleifen'),
+    `vor dem Verpacken eingereiht (${names.join('|')})`);
+  await api('POST', `slips/${quoted}/steps`, { work: true });
+  ok(!taken.work.length && (await slip(quoted)).steps.length === taken.steps.length, 'ein zweites Mal kommt nichts dazu');
+
   // ---------- switched off again ----------
   await setFeatures(api, { job_slip: false });
   ok((await api('GET', `slips/${first}`)).status === 404, 'ausgeschaltet → 404');

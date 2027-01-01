@@ -17,7 +17,7 @@ test('maintenance tile: a source that fails is an error of the tile, not "nothin
 /** Status lines when every optional source fails. @returns {string[][]} [group, name, state, text] */
 function statusLines() {
   const lines = /** @type {string[][]} */ ([]);
-  const stubs = { DATA_DIR: os.tmpdir(), virusScan: { info: broken }, stockWorkshop: { status: broken }, functionAn: () => false,
+  const stubs = { DATA_DIR: os.tmpdir(), virusScan: { info: broken }, stockWorkshop: { status: broken }, featOn: () => false,
     platformInfo: () => ({}), filamentDb: { info: () => ({}) },
     db: new DatabaseSync(':memory:') }; // no tables: the access query fails
   const core = /** @type {any} */ (stubs);

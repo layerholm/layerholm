@@ -156,6 +156,8 @@ export async function edgeBegin(prefix) {
   await edge.dispatch('ServiceWorker.enable'); // the report of a hang names its state
   await edge.dispatch('Page.addScriptToEvaluateOnNewDocument', { source: NO_START_WINDOWS });
   await edge.dispatch('Page.addScriptToEvaluateOnNewDocument', { source: ACTIVITY });
+  // the browser remembers 250 requests, the app alone loads almost as many files: tests that look for one would miss it
+  await edge.dispatch('Page.addScriptToEvaluateOnNewDocument', { source: 'performance.setResourceTimingBufferSize(5000)' });
   return { start, edge };
 }
 

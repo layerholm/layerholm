@@ -48,7 +48,7 @@ function coreForTest(model, live = null) {
   const runtimes = new Map(live ? [[pid, { conn: { live: () => live, raw: () => ({}) } }]] : []);
   const core = {
     db, HttpError, PRINTFILES_DIR: '.', storage: {}, norm: (s) => String(s || '').toLowerCase().trim(), effRemaining: (s) => s.remaining_g, spoolLabel,
-    late: { functionAn: () => false, mainPrinterId: () => pid, printerConfig: () => ({ model }), runtimes: () => runtimes },
+    late: { featOn: () => false, mainPrinterId: () => pid, printerConfig: () => ({ model }), runtimes: () => runtimes },
   };
   createPrintFiles(core);
   return { core, db, pid };
@@ -206,7 +206,7 @@ function layout(h) {
   const pid = db.prepare('SELECT id FROM printers').get().id;
   const id = Number(db.prepare("INSERT INTO hotends (name, size, status, serial, printer_id, tool_slot, changer, slot_compartment) VALUES ('Alt', 0.4, 'installed', ?, ?, ?, ?, ?)")
     .run(h.serial, pid, h.tool_slot, h.changer, h.compartment).lastInsertRowid);
-  const detection = createHotendDetection({ db, functionAn: () => true });
+  const detection = createHotendDetection({ db, featOn: () => true });
   return { db, pid, id, detector: detection, lineText: () => ({ ...db.prepare('SELECT * FROM hotends WHERE id = ?').get(id) }) };
 }
 

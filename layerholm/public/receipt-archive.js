@@ -121,7 +121,7 @@ function receiptArchivePrivacyHtml(o) {
  */
 function receiptArchivePlanHtml(prefix, plan, modes) {
   const opt = (value, label, current) => `<option value="${esc(value)}"${String(value) === String(current) ? ' selected' : ''}>${esc(label)}</option>`;
-  const mode = legacyValue('archiveMode', plan.mode);
+  const mode = plan.mode;
   const modeOptions = modes.map(([k, l]) => opt(k, l, mode)).join('');
   return `<label class="field">Wann<select name="${prefix}_mode" data-receiptarchive-mode="${prefix}">${modeOptions}</select></label>
     <label class="field" data-receiptarchive-time="${prefix}">Uhrzeit<input type="time" name="${prefix}_time" value="${esc(plan.time)}"></label>
@@ -140,10 +140,10 @@ function receiptArchiveTargetHtml(o) {
   return `<div class="form-grid">
       <label class="field full">Ziel<select name="destination" id="receiptarchive-target">
         <option value="nas"${o.destination === 'nas' ? ' selected' : ''}>wie die NAS-Kopie</option>
-        <option value="own"${legacyValue('archiveTarget', o.destination) === 'own' ? ' selected' : ''}>eigenes Ziel</option></select>
+        <option value="own"${o.destination === 'own' ? ' selected' : ''}>eigenes Ziel</option></select>
         <small class="muted">NAS-Kopie: ${esc(o.nas_target || 'dort noch kein Ziel eingetragen')}</small></label>
     </div>
-    <div class="form-grid" id="receiptarchive-own"${legacyValue('archiveTarget', o.destination) === 'own' ? '' : ' hidden'}>
+    <div class="form-grid" id="receiptarchive-own"${o.destination === 'own' ? '' : ' hidden'}>
       <label class="field full">Eigenes Ziel <small class="muted">(Freigabe oder Ordner)</small><input name="target" value="${esc(
         o.target)}" placeholder="\\\\nas\\belege oder /mnt/belege" autocomplete="off" spellcheck="false"></label>
       <label class="field">Benutzer <small class="muted">(nur für Freigaben)</small><input name="user" value="${esc(o.user)}" autocomplete="off" spellcheck="false"></label>
@@ -158,7 +158,7 @@ function receiptArchiveTargetHtml(o) {
  * @returns {string}
  */
 const receiptArchiveNextText = (plan, next) => {
-  const mode = legacyValue('archiveMode', plan.mode);
+  const mode = plan.mode;
   if (mode === 'per_receipt') return 'gleich nach jedem neuen Beleg';
   return mode === 'manual' ? 'nur mit „Jetzt sichern“' : `nächster Lauf ${receiptArchiveWhen(next)}`;
 };
@@ -191,7 +191,7 @@ function receiptArchiveFormHtml(o, admin) {
 /** Progress as text @param {ReceiptArchiveProgress|null|undefined} p @returns {string} */
 function receiptArchiveProgressText(p) {
   if (!p) return 'läuft …';
-  if (legacyValue('archivePhase', p.phase) === 'customers') return 'läuft … Kundendaten';
+  if (p.phase === 'customers') return 'läuft … Kundendaten';
   // total 0: the receipts run has not started yet (just started or waiting for a run from the schedule)
   return p.total ? `läuft … ${p.done} von ${p.total} ${plural(p.total, 'Belegdatei', 'Belegdateien')}` : 'läuft … Belege';
 }
@@ -252,7 +252,7 @@ function receiptArchiveToggle(form) {
 /** Field values → request for the receipt-archive PUT endpoint @param {Object<string, any>} d values by field name @returns {Object<string, any>} */
 function receiptArchiveBody(d) {
   const plan = (p) => ({ mode: d[`${p}_mode`], time: d[`${p}_time`], day: Number(d[`${p}_day`]), ...(d[`${p}_keep`] !== undefined ? { keep: Number(d[`${p}_keep`]) } : {}) });
-  return { destination: legacyWireValue('archiveTarget', d.destination), target: d.target, user: d.user, pass: d.pass, domain: d.domain,
+  return { destination: d.destination, target: d.target, user: d.user, pass: d.pass, domain: d.domain,
     receipts: plan('receipts'), customers: plan('customers') };
 }
 /** The server's settings under the names of the fields. @param {Object<string, any>} o @returns {Object<string, any>} */
@@ -282,10 +282,7 @@ function receiptArchiveWire(box, o) {
   }));
   // Test and back up save first so that exactly the displayed settings apply
   const testButton = buttonEl('#receiptarchive-test', box);
-  testButton?.addEventListener('click', () => withBusy(testButton, async () => {
-    if (!await save()) return;
-    toast((await api('POST', 'receipt-archive/test')).message);
-  }));
+  testButton?.addEventListener('click', () => tresRun(testButton, async () => await save() && (await api('POST', 'receipt-archive/test')).message));
   const runButton = buttonEl('#receiptarchive-run', box);
   runButton?.addEventListener('click', () => withBusy(runButton, async () => {
     if (!await save()) return;

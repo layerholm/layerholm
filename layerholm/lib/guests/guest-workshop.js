@@ -441,11 +441,12 @@ function gatewayTracesSolve(db, wishes) {
  * @returns {void}
  */
 function workbenchTextsSolve(db, trace) {
+  const parts = trace.plainNames.flatMap(namedParts);
   projectTextsClean(db, trace.projects, (column, value) => {
+    if (column === 'name') return withoutNames(value, parts, DELETED_NAME);
     if (column === 'person') return isName(value, trace) ? null : value;
     return noteCleaned(value, trace);
   });
-  const parts = trace.plainNames.flatMap(namedParts);
   solveSlips(db, trace.projects, (step) => withoutNames(step, parts, DELETED_NAME));
 }
 

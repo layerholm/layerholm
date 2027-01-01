@@ -5,8 +5,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { ok, setFeatures, waitUntil, client } from './helpers.mjs';
-import { startTwoPrinterApp, testGcode, waitQueueFit, statePolls } from './fake-moonraker.mjs';
-import { spoolCreate } from './mqtt-stub.mjs';
+import { startTwoPrinterApp, testGcode, waitQueueFit, statePolls, redSpoolOn, printOnce , bedMark } from './fake-moonraker.mjs';
 
 const messages = [];
 const ntfy = http.createServer((req, res) => {
@@ -26,15 +25,10 @@ async function shows(test) {
   ok(await waitUntil(async () => { entry = await proposal(); return !!entry && test(entry); }, 30000, 300), `page shows it (${JSON.stringify(entry)})`);
   return entry;
 }
-/** Let printer A print once and end in `state` ("complete" or "cancelled") */
-async function printOnce(state) {
-  A.state = ''; A.progress = 0.4;
-  ok(await waitUntil(async () => !(await proposal()), 30000, 300), 'while printing nothing is proposed');
-  await statePolls(A);
-  A.progress = null; A.state = state;
-}
+/** Let printer A print once and end in `state` @param {string} state */
+const printOnA = async (state) => ok(await printOnce(A, state, proposal), 'while printing nothing is proposed');
 /** Start an entry on printer A as the send dialog does @returns {Promise<any>} */
-const send = (id, extra, who) => call('POST', `planned/${id}/send`, { printer_id: pA.id, start: true, ...extra }, who);
+const send = async (id, extra, who) => call('POST', `planned/${id}/send`, { printer_id: pA.id, start: true, bed: await bedMark(call, id, pA.id), ...extra }, who);
 const sure = { bed_clear: true, own_risk: true };
 /** Messages of the kind "next" that arrived @returns {any[]} */
 const messagesNext = () => messages.filter((m) => m.title.startsWith('⏭ Nächster Druck: '));
@@ -47,13 +41,11 @@ try {
   const clip = await queue('Clip'), box = await queue('Box'), hook = await queue('Hook');
   await waitQueueFit(call, 2);
   // one red PLA roll on the holder of printer A, none on B
-  const holder = (await call('GET', 'ams_units')).body.find((u) => u.printer_id === pA.id);
-  const spool = await spoolCreate(async (...a) => call(...a), { manufacturer: 'Acme' });
-  await call('POST', 'ams/load', { unit_id: holder.id, slot: 1, spool_id: spool.id });
+  const load = await redSpoolOn(call, pA.id);
   ok(!(await proposal()), 'no print yet: nothing proposed');
 
   // ---- after a finished print ----
-  await printOnce('complete');
+  await printOnA('complete');
   const first = await shows((e) => e.suggestion);
   ok(first.suggestion.id === clip && /Filament geladen.*bester passender Eintrag/.test(first.suggestion.why), `first entry with reason (${first.suggestion.why})`);
   ok(first.suggestion.others === true && first.suggestion.printer.iface === 'moonraker', 'others exist; the fit of the printer comes along');
@@ -98,14 +90,14 @@ try {
   const gone = await send(hook, { suggested_job: job, ...sure });
   ok(gone.status === 409 && /passt nicht mehr/.test(gone.body.error), `entry gone (${gone.body.error})`);
   await call('PUT', `planned/${hook}`, { done: false });
-  await call('POST', 'ams/unload', { unit_id: holder.id, slot: 1, action: 'stock', location: null });
+  await call('POST', 'ams/unload', { unit_id: load.unit_id, slot: 1, action: 'stock', location: null });
   /** Does the queue call the entry fitting for printer A? @returns {Promise<boolean>} */
   const fitsA = async () => (await call('GET', 'queue/fit')).body.find((r) => r.id === hook).printers.find((p) => p.id === pA.id).fits;
   ok(await waitUntil(async () => !(await fitsA()), 20000, 300), 'the queue sees the empty holder');
   const empty = await send(hook, { suggested_job: job, ...sure });
   ok(empty.status === 409 && /passt nicht mehr/.test(empty.body.error), `roll taken out in between (${empty.body.error})`);
   ok(/Filament fehlt \(PLA [A-ZÄÖÜ][a-zäöüß]+\)/.test((await proposal()).none), 'and the page says which filament is missing, with its colour');
-  await call('POST', 'ams/load', { unit_id: holder.id, slot: 1, spool_id: spool.id });
+  await call('POST', 'ams/load', load);
   ok(await waitUntil(fitsA, 20000, 300), 'roll back in the holder');
   await setFeatures(call, { printer_lock: true });
   await call('POST', 'printer/lock', { id: pA.id, reason: 'Umbau' });
@@ -123,7 +115,7 @@ try {
   ok(!(await proposal()), 'the printer is taken although it does not report the print yet');
 
   // ---- a failed print blocks until it is rated ----
-  await printOnce('cancelled');
+  await printOnA('cancelled');
   const blocked = await shows((e) => e.none);
   ok(/Bewerte oder verwirf ihn erst/.test(blocked.none) && !blocked.suggestion, 'failed print: no proposal');
   // the message about the failed print: the proposal is checked right after it
@@ -151,7 +143,7 @@ try {
   // ---- not today ----
   await call('POST', 'queue/next', { printer_id: pA.id, action: 'today' });
   ok(!(await proposal()), '"Heute nicht mehr": hidden');
-  await printOnce('complete');
+  await printOnA('complete');
   await statePolls(A, 3);
   ok(!(await proposal()) && messagesNext().length === count, 'also after the next print: no card, no message');
 

@@ -1,7 +1,7 @@
 // Tables of the generic CRUD (/api/<table>): typed fields per table (TABLES), input checks (cleanValue,
 // cleanRecord), status rules, basic access (insert, getRow) and the one transaction helper for all modules.
 // Created in server.js (createTablesAccess); rules on create/update live in lib/db/tables-rules.js.
-import { parseAmount, isPlausibleDate, dateProblem, round2, today, germanDecimal, countsAsOpened, INV_NOTE } from '../util/util.js';
+import { parseAmount, isPlausibleDate, dateProblem, round2, today, germanDecimal, countsAsOpened, DEFAULT_SPOOL_G, INV_NOTE } from '../util/util.js';
 import { HttpError } from '../http/http-error.js';
 import { cleanPackQty } from '../inventory/pack-price.js';
 import { isNoSerial } from '../printers/bambu-nozzles.js';
@@ -13,6 +13,7 @@ import { checkTableNumber } from './table-numbers.js';
 import { fieldLabel } from '../util/field-labels.js';
 import { checkText, TEXT_LONG_MAX } from '../http/text-limits.js';
 import { cutText } from '../../shared/cut-text.js';
+import { cleanPrinterList } from '../printing/plate-printers.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow Record as SQLite returns it */
 /** @typedef {keyof typeof import('./tables.js').TABLES} TableName One of the tables in TABLES */
@@ -27,12 +28,14 @@ export const TABLES = {
       manufacturer: 'text!', material: 'text!', color: 'text', weight_g: 'quantity',
       price: 'price', purchase_date: 'date', shop: 'text', location: 'text',
       status: 'text', opened_at: 'date', emptied_at: 'date', notes: 'text',
-      remaining_g: 'quantity', color_hex: 'hex', list_price: 'amount_nonneg', dried_at: 'date', is_sample: 'bool',
+      remaining_g: 'quantity', color_hex: 'hex', more_colors: 'hexlist', list_price: 'amount_nonneg', dried_at: 'date', is_sample: 'bool',
       missing_at: 'date', missing_prev: 'text', tare_g: 'quantity', reel_id: 'int', sealed: 'bool', unpacked_at: 'date',
       airtight_since: 'date', airtight_days: 'days', airtight_base: 'date', lot: 'text', lent_to: 'text', lent_at: 'date', lent_until: 'date',
       refill: 'bool', // refill without its own spool (empty-spool reconciliation in lib/inventory/stock-care.js)
       extra: 'extra', // custom extra fields (lib/core/extra-fields.js)
       custom_kind: 'int', // own kind for „Nur für“ (table own_kinds)
+      bin: 'int', bin_place: 'int', // compartment of the place and the place it belongs to (lib/inventory/bins.js sets both)
+      heavier_from: 'quantity', // remainder before a much heavier weighing of the scale (lib/scale/scale-book.js)
     },
     order: 'sortkey(material), sortkey(color), sortkey(manufacturer), purchase_date, id',
   },
@@ -57,7 +60,7 @@ export const TABLES = {
     fields: {
       kind: 'text', manufacturer: 'text', material: 'text', color: 'text', description: 'text',
       qty: 'int', url: 'url', price: 'amount_nonneg', notes: 'text', target_price: 'amount_nonneg', url2: 'url', wish: 'bool',
-      prio: 'int', group_id: 'int', refill: 'bool', pack_qty: 'pack', pack_qty2: 'pack',
+      prio: 'int', group_id: 'int', refill: 'bool', pack_qty: 'pack', pack_qty2: 'pack', custom_kind: 'int',
     },
     order: 'kind DESC, sortkey(material), sortkey(manufacturer), sortkey(color), sortkey(description)',
   },
@@ -71,7 +74,8 @@ export const TABLES = {
     // only_accessories = 1: location only for accessories and spare parts, never filament (lib/inventory/storage-location-kind.js)
     // only_status = comma list of 'new', 'opened', 'refill_new', 'sample'; materials = comma list (empty = all); rules for the placement suggestion
     fields: { name: 'text!', sort: 'int', is_dry: 'dry', capacity: 'int', parent_id: 'int', parent_slots: 'int',
-      only_status: 'text', materials: 'text', only_accessories: 'bool', product_store: 'int', custom_kinds: 'text' },
+      only_status: 'text', materials: 'text', only_accessories: 'bool', product_store: 'int', custom_kinds: 'text', bins: 'int', bin_columns: 'int',
+      desiccant: 'text', desiccant_g: 'int', desiccant_at: 'date', desiccant_days: 'int', desiccant_rh: 'int' },
     order: 'position IS NULL, position, sortkey(name)', // by name until somebody sorts by hand (lib/inventory/location-order.js)
   },
   // own kinds under „Nur für“ (lib/inventory/own-kinds.js): spools.custom_kind and locations.custom_kinds point here by id
@@ -86,7 +90,7 @@ export const TABLES = {
   plates: {
     fields: {
       name: 'text!', type: 'text', price: 'price', purchase_date: 'date', shop: 'text', is_default: 'bool', retired: 'bool', notes: 'text',
-      color: 'hex', printer_id: 'int', size: 'text',
+      color: 'hex', printer_id: 'int', size: 'text', other_printers: 'printers',
     },
     order: 'retired, sortkey(name)',
   },
@@ -110,7 +114,8 @@ export const TABLES = {
     order: 'sortkey(name)',
   },
   ams_units: {
-    fields: { name: 'text!', type: 'text', slots: 'int', sort: 'int', printer_id: 'int', serial: 'serial' },
+    fields: { name: 'text!', type: 'text', slots: 'int', sort: 'int', printer_id: 'int', serial: 'serial',
+      desiccant: 'text', desiccant_g: 'int', desiccant_at: 'date', desiccant_days: 'int' },
     order: 'sort, sortkey(name)',
   },
 };
@@ -296,6 +301,16 @@ function completeSpoolChange(rec, existing) {
   if (existing.status === 'empty' && 'remaining_g' in rec) rec.status = rec.remaining_g > 0 ? 'opened' : 'empty';
 }
 
+/**
+ * A new roll that is opened without a weighed remainder is still full: the stock and its value stay the same.
+ * @param {Record<string, any>} rec Change (is adjusted)
+ * @param {Record<string, any>} existing Previous record ({} on create)
+ */
+function keepFullWeight(rec, existing) {
+  if (existing.status !== 'new' || ('remaining_g' in rec ? rec.remaining_g : existing.remaining_g) != null) return;
+  rec.remaining_g = rec.weight_g || existing.weight_g || DEFAULT_SPOOL_G;
+}
+
 /** Storage place "dry": 1 dry, -1 not dry, 0 nothing said (then the place it lies in counts). @param {unknown} value @returns {number} */
 const dryValue = (value) => {
   if (String(value) === '-1') return -1;
@@ -312,6 +327,20 @@ function spoolStatusOf(rec, existing) {
   const status = rec.status || 'new', rest = rec.remaining_g;
   const entered = rest != null && rest !== 0 && rest !== existing.remaining_g && (!existing.status || existing.status === 'new');
   return status === 'new' && entered && countsAsOpened(Number(rest), rec.weight_g ?? existing.weight_g) ? 'opened' : status;
+}
+
+const MORE_COLORS_MAX = 2; // further colors beside color_hex
+/**
+ * Cleaner for the further colors of a two- or three-color filament: at most two codes, as text "#aabbcc,#ddeeff" or as a list.
+ * @param {(value: unknown) => string|null} cleanHex check of one code
+ * @returns {(value: unknown) => string|null} normalized codes, comma-separated, or null = one color
+ */
+function hexList(cleanHex) {
+  return (value) => {
+    const list = String(value ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+    if (list.length > MORE_COLORS_MAX) throw new HttpError(400, 'Höchstens zwei weitere Farben');
+    return list.map(cleanHex).join(',') || null;
+  };
 }
 
 /**
@@ -438,13 +467,13 @@ export function createTablesAccess({ db }) {
     money: (/** @type {unknown} */ value, /** @type {string} */ field) => { const n = parseMoney(value, field); return n === null ? 0 : round2(n); },
     price: (/** @type {unknown} */ value, /** @type {string} */ field) => checkedPrice(parseMoney(value, field)),
     vat: (value, field) => checkedVat(decimalNumber(typeof value === 'string' ? value.replace('%', '') : value, field)),
-    url: cleanUrl, hex: cleanHex,
+    url: cleanUrl, hex: cleanHex, hexlist: hexList(cleanHex),
     serial: cleanSerial,
     hotendserial: cleanHotendSerial,
     num: decimalNumber,
     amount: amountOrEmpty, boolnull: boolOrEmpty, amount_nonneg: amountNeverNegative, bool: (value) => (TRUE_VALUES.includes(value) ? 1 : 0),
     dry: dryValue, quantity: quantityOrEmpty, pack: cleanPack,
-    extra: cleanExtraFields, customer_type: cleanCustomerKind,
+    extra: cleanExtraFields, customer_type: cleanCustomerKind, printers: cleanPrinterList,
   };
 
   /**
@@ -508,7 +537,7 @@ export function createTablesAccess({ db }) {
       rec.opened_at = null; rec.emptied_at = null;
       if (('remaining_g' in rec ? rec.remaining_g : existing.remaining_g) === 0) rec.remaining_g = null; // back from "used up": no 0 g
     }
-    if (rec.status === 'opened') { rec.opened_at = opened || today(); rec.emptied_at = null; rec.sealed = 0; }
+    if (rec.status === 'opened') { rec.opened_at = opened || today(); rec.emptied_at = null; rec.sealed = 0; keepFullWeight(rec, existing); }
     if (rec.status === 'empty') { rememberBeforeEmpty(rec, existing); rec.opened_at = opened || null; rec.emptied_at = emptied || today(); rec.remaining_g = 0; }
     else if (existing.status === 'empty') forgetBookingOut(rec, existing);
   }

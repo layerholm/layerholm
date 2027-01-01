@@ -6,6 +6,7 @@ import { readText, nowIso, strictNumber } from '../core/input-values.js';
 import { MS_PER_DAY as DAY_MS } from '../util/time-units.js';
 import { dryPlaceNames } from './drying-advice.js';
 import { TABLES } from '../db/tables.js';
+import { plainError } from '../util/plain-error.js';
 
 const MINUTE_MS = 60000;
 /** query all sensors this often */
@@ -102,7 +103,7 @@ export function createStockHumidity({ db, getSettings, HttpError, send, readBody
     for (const sensor of db.prepare('SELECT rowid AS row, * FROM loc_sensors').all()) {
       try {
         await readHumiditySensor(sensor);
-      } catch (e) { humidityState.set(sensor.entity, { ...(humidityState.get(sensor.entity) || {}), error: e.message, at: nowIso() }); }
+      } catch (e) { humidityState.set(sensor.entity, { ...(humidityState.get(sensor.entity) || {}), error: plainError(e.message), at: nowIso() }); }
     }
     db.prepare('DELETE FROM humidity_log WHERE ts < ?').run(new Date(Date.now() - KEEP_LOG_DAYS * DAY_MS).toISOString());
   }

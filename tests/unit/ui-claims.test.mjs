@@ -45,7 +45,7 @@ test('l12-8: Schritt 2 ohne Farben der Werkstatt zeigt keinen leeren Kasten, son
   assert.ok(card.kids.some((k) => k.tag === 'p' && /noch keine Farben/.test(k.text)));
 });
 
-/** A page with this few lines (header and footer count) is an orphan continuation. */
+/** A page without a picture and with this few lines (header and footer count) is an orphan continuation. */
 const MIN_PAGE_LINES = 6;
 
 test('ad12-1: keine Seite des Handbuch-PDFs ist eine Fortsetzung mit nur ein paar Zeilen', (t) => {
@@ -54,9 +54,12 @@ test('ad12-1: keine Seite des Handbuch-PDFs ist eine Fortsetzung mit nur ein paa
   const probe = spawnSync('pdftotext', ['-v'], { timeout: 300000, encoding: 'utf8' });
   if (probe.error) return t.skip('pdftotext fehlt (poppler-utils): Seiten lassen sich nicht lesen');
   const pdf = fs.readFileSync(file).toString('latin1');
-  const pages = (pdf.match(/\/Type\s*\/Page[^s]/g) || []).length;
+  const pages = [...pdf.matchAll(/<<\/Type \/Page\n[\s\S]*?\nendobj/g)].map((m) => m[0]);
+  // source guard: false hit. The built booklet is measured here, no source is read
+  assert.ok(pages.length > 50 && pages.some((p) => !p.includes('/XObject')), 'pages found, with and without pictures');
   const short = [];
-  for (let p = 1; p <= pages; p++) {
+  for (let p = 1; p <= pages.length; p++) {
+    if (pages[p - 1].includes('/XObject')) continue; // a page of pictures is full although it has few lines
     const text = spawnSync('pdftotext', ['-f', String(p), '-l', String(p), '-layout', file, '-'], { timeout: 300000, encoding: 'utf8' }).stdout || '';
     const lines = text.split('\n').filter((l) => l.trim()).length;
     if (lines <= MIN_PAGE_LINES) short.push(`Seite ${p}: ${lines} Zeilen`);
@@ -66,7 +69,9 @@ test('ad12-1: keine Seite des Handbuch-PDFs ist eine Fortsetzung mit nur ein paa
 
 // source guard: the three booklet sources carry the same date line
 test('Stand auf den Titelseiten aller drei Hefte ist gleich', () => {
-  for (const n of ['handbook', 'setup', 'introduction', 'quickstart']) assert.match(read(`docs/${n}.md`), /Stand Dezember 2026/, n);
+  const dates = ['handbook', 'setup', 'introduction', 'quickstart'].map((n) => read(`docs/${n}.md`).match(/Stand (\p{L}+ 20\d\d)/u)?.[1]);
+  assert.ok(dates[0], 'the handbook carries a date');
+  assert.deepEqual(dates, dates.map(() => dates[0]));
 });
 
 // source guard: wording and order of one changelog entry
@@ -141,7 +146,7 @@ function readL12Polish2(part) {
 function newsEnvironment() {
   const text = source('status.js');
   const ctx = vm.createContext({ esc: (/** @type {unknown} */ t) => String(t).replace(/</g, '&lt;') });
-  vm.runInContext(`const STATUS_MD_LIST_ITEM = /^\\s*- /;\n${text.slice(text.indexOf('const statusMdInline'), text.indexOf('/** Remembers the version shown last'))}`, ctx);
+  vm.runInContext(`const STATUS_MD_LIST_ITEM = /^\\s*- /;\n${text.slice(text.indexOf('function statusMdInline'), text.indexOf('/** Remembers the version shown last'))}`, ctx);
   vm.runInContext(`${cut(text, 'function statusLegacyReadHtml')}\n${cut(text, 'function statusLegacyHtml')}`, ctx);
   return ctx;
 }

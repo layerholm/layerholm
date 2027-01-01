@@ -14,6 +14,7 @@ import { httpBelongs } from '../printer-listener.js'; // diagnosis listens along
 import { readWithLimit, numberOrNull } from '../../util/util.js';
 import { missingFields, PRINTER_UNREACHABLE_HINT } from '../printer-types.js';
 import { cutText } from '../../../shared/cut-text.js';
+import { plainError } from '../../util/plain-error.js';
 export { readWithLimit };
 
 const MAX_REDIRECT_HOPS = 3;
@@ -82,6 +83,7 @@ const FINISHED_PERCENT = 99;             // from this progress on an aborted pri
  * @property {boolean} [fresh_idle]      printer freshly idle – do not hold on to an old print end
  * @property {Array<{ type?: string, color?: string, name?: string }|null>} [slots]
  * @property {number|null} [slot_now]
+ * @property {boolean} [proof_only] "idle" proves no end, only the printer's own "finished" or "stopped" does (Elegoo, Flashforge)
  * @property {'cfs'|'mmu'|'tools'} [slot_kind] what the slots are (Creality CFS, Happy Hare MMU, toolchanger)
  */
 /**
@@ -290,7 +292,7 @@ export function netError(e, base) {
   if (c === 'ECONNREFUSED') return new Error(`${host} lehnt die Verbindung ab (Drucker aus oder falscher Port?)`);
   if (NO_WAY.has(c)) return new Error(`${host} nicht erreichbar. ${PRINTER_UNREACHABLE_HINT}`);
   if (CUT_OFF.has(c)) return new Error(`${host} hat die Verbindung beendet (Drucker startet gerade oder falscher Port?)`);
-  return new Error(`${host}: ${(e.cause && e.cause.message) || e.message}`);
+  return new Error(plainError(`${host}: ${(e.cause && e.cause.message) || e.message}`));
 }
 
 const ACTIVE_STATES = new Set(['PREPARE', 'RUNNING', 'PAUSE']);
@@ -457,7 +459,7 @@ export function createPoller({ iface, getConfig, configured, poll, onReport, get
   function endSilently(s) {
     const ran = s.done ?? ((last.percent || 0) >= FINISHED_PERCENT);
     const named = s.result || (s.done === true ? 'FINISH' : null);
-    const end = gap ? named : s.result || (ran ? 'FINISH' : 'FAILED');
+    const end = gap || s.proof_only ? named : s.result || (ran ? 'FINISH' : 'FAILED');
     // a server that cannot reach its printer proves nothing: keep waiting
     if (end || !s.unreachable) last = { ...last, active: false, end, lost: !end };
   }

@@ -79,10 +79,13 @@ export const knownKind = (db, id) => (kindExists(db, id) ? Number(id) : null);
 export function detachOwnKind(db, id) {
   const spools = db.prepare('SELECT id FROM spools WHERE custom_kind = ?').all(id);
   db.prepare('UPDATE spools SET custom_kind = NULL WHERE custom_kind = ?').run(id);
+  const wanted = db.prepare('SELECT id FROM shopping WHERE custom_kind = ?').all(id);
+  db.prepare('UPDATE shopping SET custom_kind = NULL WHERE custom_kind = ?').run(id);
   const places = db.prepare("SELECT id, custom_kinds FROM locations WHERE custom_kinds <> ''").all().filter((p) => kindIds(p.custom_kinds).includes(id));
   const update = db.prepare('UPDATE locations SET custom_kinds = ? WHERE id = ?');
   for (const p of places) update.run(kindIds(p.custom_kinds).filter((k) => k !== id).join(','), p.id);
   return [...spools.map((s) => ({ table: 'spools', col: 'custom_kind', id: Number(s.id), value: id })),
+    ...wanted.map((s) => ({ table: 'shopping', col: 'custom_kind', id: Number(s.id), value: id })),
     ...places.map((p) => ({ table: 'locations', col: 'custom_kinds', id: Number(p.id), value: id, list: true }))];
 }
 

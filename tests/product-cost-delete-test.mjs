@@ -41,8 +41,9 @@ try {
   const other = (await api('POST', 'products', { name: 'Clip' })).body.id;
   const clip = (await api('GET', 'products')).body.products.find((p) => p.id === other).variants[0].id;
   await api('PUT', `products/print/${imported}`, { rows: [{ variant_id: clip, qty: 4 }] });
-  await api('POST', `products/${other}/moves`, { variant_id: clip, kind: 'sold', qty: 4, date: '2026-12-02', project_id: b });
+  // before a request that writes: the server keeps the settings in memory until its next own write
   sqlRun('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', 'last_import', JSON.stringify({ ids: [imported], kind: 'prints', at: new Date().toISOString() }));
+  await api('POST', `products/${other}/moves`, { variant_id: clip, kind: 'sold', qty: 4, date: '2026-12-02', project_id: b });
   ok((await api('POST', 'import/undo')).body.removed === 1, 'Import zurückgenommen');
   const carried = sqlRun('SELECT unit_cost, cost_own FROM product_moves WHERE variant_id = ? AND kind = ?', clip, 'sold')[0];
   ok(carried.unit_cost === 1 && !carried.cost_own, `ohne den Druck zählt das Projekt die Stücke selbst ${JSON.stringify(carried)}`);

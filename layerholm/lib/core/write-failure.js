@@ -72,7 +72,7 @@ export function copyWhole(source, file) {
 }
 const COMPARE_CHUNK = 1024 * 1024;
 /** Same bytes in both files? @param {string} a @param {string} b @returns {boolean} */
-function sameContent(a, b) {
+export function sameContent(a, b) {
   const size = fs.statSync(a).size;
   if (size !== fs.statSync(b).size) return false;
   const fa = fs.openSync(a, 'r'), fb = fs.openSync(b, 'r'), x = Buffer.alloc(COMPARE_CHUNK), y = Buffer.alloc(COMPARE_CHUNK);

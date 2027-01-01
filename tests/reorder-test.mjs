@@ -109,4 +109,34 @@ await admin('POST', 'auth/setup', { name: 'chef', password: 'reorder-password' }
   }
 }
 
+
+// ---------- used-up varieties without a minimum stock ----------
+// Without a minimum nothing is suggested, yet the order window offers the way back; with a minimum of 1 the variety is suggested even without a purchase.
+{
+  const call = peer({ strictMode: true });
+  /** A used-up roll of this color, entered by hand without price or purchase. @param {string} color @returns {Promise<any>} */
+  const usedUp = async (color) => {
+    const made = await call('POST', 'spools', { manufacturer: 'eSun', material: 'PETG', color, weight_g: 1000 });
+    await call('PUT', `spools/${made.id || made.ids?.[0] || made[0]?.id}`, { status: 'empty' });
+  };
+  /** The suggestion as the server gives it now. */
+  const read = () => call('GET', 'order/suggest');
+  /** Colors of the eSun rows. */
+  const names = (list) => list.filter((i) => i.manufacturer === 'eSun').map((i) => i.color).sort();
+  for (const color of ['Grün', 'Blau', 'Gelb', 'Weiß']) await usedUp(color);
+  // a young history, as on a new installation: no estimate of the range yet
+  const db = new DatabaseSync(path.join(s.data, 'layerholm.db'));
+  db.exec('DELETE FROM usage_log');
+  db.close();
+  await call('PUT', 'sorts', { manufacturer: 'eSun', material: 'PETG', color: 'Blau', min_stock: 1 });
+  await call('PUT', 'sorts', { manufacturer: 'eSun', material: 'PETG', color: 'Gelb', min_stock: 0 });
+  const first = await read();
+  ok(names(first.items).join() === 'Blau', `Mindestbestand 1 ohne Kaufdaten: im Vorschlag (${names(first.items)})`);
+  ok(names(first.used_up).join() === 'Grün,Weiß', `ohne Mindestbestand: eigene Liste, Sondersorte 0 nicht (${names(first.used_up)})`);
+  await call('POST', 'order/stopped', { key: first.used_up.find((i) => i.color === 'Grün').key, stopped: true });
+  await call('POST', 'shopping', { kind: 'spool', manufacturer: 'eSun', material: 'PETG', color: 'Weiß', qty: 1 });
+  const after = await read();
+  ok(names(after.used_up).length === 0 && names(after.stopped).includes('Grün'), 'Nicht mehr bestellen und Einkaufszettel nehmen sie heraus');
+}
+
 await s.stop();

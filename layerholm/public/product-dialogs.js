@@ -48,8 +48,9 @@ function proddProductHtml(p, models) {
   const variants = p ? p.variants : [{}];
   return `<div class="form-grid"><label class="field full">Name<input name="name" required maxlength="200" value="${esc(p?.name || '')}"></label>
     <label class="field full">Notiz<input name="note" maxlength="300" value="${esc(p?.note || '')}"></label>${proddModelHtml(p, models)}
-    <label class="field full">Gewicht je Stück (g) <small class="muted">(freiwillig, teilt die Kosten auf gemeinsamen Platten)</small>
-      <input name="piece_g" inputmode="decimal" value="${proddGrams(p?.piece_g)}"></label></div>
+    <label class="field full">Gewicht je Stück (g)
+      <input name="piece_g" inputmode="decimal" value="${proddGrams(p?.piece_g)}">
+      <small class="muted">Freiwillig. Teilt die Kosten auf gemeinsamen Platten.</small></label></div>
     <div><div class="section-title"><span>Farben und Ausführungen</span></div>
       <div id="prod-variants">${variants.map(proddVariantRowHtml).join('')}</div>
       <button type="button" class="btn sm" id="prod-add-variant">＋ Ausführung</button></div>
@@ -186,9 +187,9 @@ function proddBookHtml(p, m, projects) {
   return `<div class="form-grid"><label class="field full"${p.variants.length > 1 ? '' : ' hidden'}>Ausführung<select name="variant_id">${variants}</select></label>
     <label class="field">Art<select name="kind">${proddKindOptions(m.kind || 'opening')}</select></label>
     <label class="field">Stück<input name="qty" inputmode="numeric" required value="${m.qty ?? ''}"></label>
-    <label class="field" id="prod-cost"${(m.kind || 'opening') === 'opening' ? '' : ' hidden'}>Kosten je Stück (€) <small class="muted">(freiwillig)</small>
+    <label class="field" id="prod-cost"${(m.kind || 'opening') === 'opening' ? '' : ' hidden'}>Kosten je Stück (€)
       <input name="unit_cost" inputmode="decimal" value="${m.kind === 'opening' && m.unit_cost != null ? String(m.unit_cost).replace('.', ',') : ''}"
-        placeholder="unbekannt"></label>
+        placeholder="unbekannt"><small class="muted">Freiwillig.</small></label>
     <label class="field">Datum<input type="date" name="date" value="${m.date || today()}"${documentDateAttrs()}></label>
     <label class="field">Projekt <small class="muted">(freiwillig)</small><select name="project_id"><option value="">–</option>${pick}</select></label>
     ${prodlFieldHtml(m.location_id)}
@@ -216,6 +217,7 @@ async function proddBookDialog(p, variantId, move = {}, done = prodsRender) {
       toast('Gebucht');
       await done();
     } });
+  projectPickWire(selectionField('#modal [name=project_id]'));
   $('#modal [name=kind]').addEventListener('change', (e) => { $('#prod-cost').hidden = /** @type {HTMLSelectElement} */ (e.target).value !== 'opening'; });
 }
 
@@ -236,7 +238,7 @@ function proddLogRowHtml(m) {
   const info = [m.variant_name, m.project_name && `Projekt ${m.project_name}`, proddCostWords(m), m.note].filter(Boolean).map(esc).join(' · ');
   const sign = m.kind === 'correction' && m.qty > 0 ? '+' : '';
   const hand = m.kind === 'reserved' ? `<button type="button" class="btn sm" data-prodhand="${m.id}">Übergeben</button>` : '';
-  const buttons = prodsMayEdit() ? `<span class="prod-actions">${hand}<button type="button" class="btn sm" data-prodchange="${m.id}">Ändern</button>
+  const buttons = prodsMayEdit() && !m.market_id ? `<span class="prod-actions">${hand}<button type="button" class="btn sm" data-prodchange="${m.id}">Ändern</button>
     <button type="button" class="btn sm" data-proddel="${m.id}">${m.kind === 'reserved' ? 'Aufheben' : 'Löschen'}</button></span>` : '';
   return `<div class="item prod-log"><span class="grow"><b>${esc(proddKindWord(m.kind))} ${sign}${m.qty}</b>
     <div class="line2">${fmtDate(m.date)}${info ? ` · ${info}` : ''}</div></span>${buttons}</div>`;

@@ -1,7 +1,0 @@
-{
- "note": "Gateway database (VALUES_VERSION). Only package 2 works here, so the numbers are plain: base = VALUES_VERSION before the work, p2 takes 3 and later numbers itself.",
- "base": 2,
- "packages": {
-  "p2": { "step": 3 }
- }
-}

@@ -301,8 +301,8 @@ const LEGACY_KEYS = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToP
  * @returns {string}
  */
 export function stateHint(what, tool) {
-  return `${what} that must not rise (${tool}). Change only with --lower-state. Only files with at least one value above 0 are listed: `
-    + 'a file without an entry counts as 0 for every measure, a new value above 0 is an error at once.';
+  return `${what} (${tool}); the totals over all files must not rise. Change only with --lower-state. Only files with at least one value above 0 `
+    + 'are listed: a file without an entry counts as 0 for every measure, and a total that rises is an error at once.';
 }
 
 /**

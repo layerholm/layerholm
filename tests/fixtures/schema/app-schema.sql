@@ -378,3 +378,33 @@ CREATE TABLE queue_ticks (job_id INTEGER PRIMARY KEY, planned_id INTEGER NOT NUL
 CREATE TABLE print_reprints (print_id INTEGER PRIMARY KEY, again INTEGER NOT NULL, planned_id INTEGER, planned_created TEXT,
     missing INTEGER, at TEXT NOT NULL);
 CREATE TABLE own_kinds (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE passkeys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, credential_id TEXT NOT NULL UNIQUE, public_key TEXT NOT NULL,
+    alg INTEGER NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, rp_id TEXT NOT NULL,
+    created_at TEXT NOT NULL, last_used TEXT, pass_mark TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shop_item_map (channel TEXT NOT NULL, item TEXT NOT NULL, variant_id INTEGER NOT NULL, PRIMARY KEY(channel, item));
+CREATE TABLE IF NOT EXISTS shop_orders (id INTEGER PRIMARY KEY, channel TEXT NOT NULL, order_no TEXT NOT NULL, order_date TEXT, order_total REAL, project_id INTEGER, project_at TEXT, mark TEXT, customer_id INTEGER, customer_mark TEXT, batch TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS shop_orders_no ON shop_orders(order_no);
+CREATE TABLE auth_assistant_clients (
+      client_id TEXT PRIMARY KEY, name TEXT NOT NULL, redirect_uris TEXT NOT NULL, touched_at INTEGER NOT NULL);
+CREATE TABLE auth_assistant_grants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, client_id TEXT NOT NULL, client_name TEXT NOT NULL, redirect_host TEXT NOT NULL, user_id INTEGER NOT NULL,
+      pass_mark TEXT NOT NULL, scope TEXT NOT NULL, resource TEXT NOT NULL, created_at TEXT NOT NULL, last_used INTEGER NOT NULL,
+      access_hash TEXT NOT NULL, access_expires INTEGER NOT NULL, refresh_hash TEXT NOT NULL);
+CREATE TABLE auth_assistant_spent (hash TEXT PRIMARY KEY, grant_id INTEGER NOT NULL, spent_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS project_offers ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, version INTEGER NOT NULL, released_at TEXT NOT NULL, valid_until TEXT NOT NULL, total REAL NOT NULL, doc TEXT NOT NULL, state TEXT NOT NULL, answered_at TEXT, answer_name TEXT, answer_message TEXT, seen_at TEXT);
+CREATE INDEX IF NOT EXISTS project_offers_project ON project_offers(project_id);
+CREATE TABLE IF NOT EXISTS project_work_steps ( id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, position INTEGER NOT NULL DEFAULT 0, name TEXT NOT NULL, minutes REAL NOT NULL, qty INTEGER NOT NULL DEFAULT 1, shown INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS project_work_steps_project ON project_work_steps(project_id);
+CREATE TABLE markets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, date TEXT NOT NULL,
+    rev INTEGER NOT NULL DEFAULT 0, closed_at TEXT, booked_on TEXT, cash_amount REAL, card_amount REAL, income_amount REAL, vat_pct REAL,
+    booked_top INTEGER, moved_from INTEGER, moved_top INTEGER, created_at TEXT NOT NULL);
+CREATE TABLE market_items (id INTEGER PRIMARY KEY AUTOINCREMENT, market_id INTEGER NOT NULL, variant_id INTEGER NOT NULL,
+    name TEXT NOT NULL, qty INTEGER NOT NULL, price REAL NOT NULL DEFAULT 0, rest INTEGER, gifted INTEGER,
+    broken INTEGER);
+CREATE INDEX market_items_market ON market_items(market_id);
+CREATE TABLE spool_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE, at TEXT NOT NULL,
+    way TEXT NOT NULL, location TEXT, bin INTEGER, in_unit INTEGER NOT NULL DEFAULT 0, older INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE vat_undo (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT NOT NULL, row_id INTEGER NOT NULL, old_price REAL, new_price REAL);

@@ -7,18 +7,24 @@ import { TZ } from '../util/util.js';
 import { stockColorNames } from '../inventory/color-rules.js';
 import { settingSet } from '../core/setting-save.js';
 import { isOn } from '../core/features.js';
+import { peopleHidden } from '../core/view-visibility.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
+/** @typedef {Parameters<typeof peopleHidden>[0]} Reader */
 /**
  * What createNextPrint adds to the core (areas see core in lib/core/core.js).
  * @typedef {object} CoreNextPrint
- * @property {() => { enabled: boolean, printers: Record<string, any>[] }} nextPrintList Proposal (or reason) per idle printer.
+ * @property {(me?: Reader) => { enabled: boolean, printers: Record<string, any>[] }} nextPrintList Proposal (or reason) per idle printer.
  * @property {(body: Record<string, any>) => { ok: boolean }} nextPrintChoose "other" or "today" for one printer.
  * @property {(pid: number, id: number, job: unknown) => () => void} nextPrintClaim Claim a start before the transfer; returns the undo.
  * @property {(jobId: number) => boolean} nextPrintAfter After a print: tell about the proposal; false = feature off.
+ * @property {(pid: number) => boolean} startPending Was a start just sent to the printer that it has not reported yet?
+ * @property {(id: number) => number} startsUnderWay Starts of this queue entry that no printer has reported yet.
  */
 
 const SETTING = 'next_print_state';
+/** The word of a date that comes from the guest; a reader without customer data does not get it */
+export const GUEST_DATE = 'Wunschtermin';
 /** A sent start is remembered until the printer reports the print, at most this long */
 const START_MEMORY_MS = 10 * MS_PER_MINUTE;
 /** From this many days before the date an entry counts as due (as in the delivery reminder) */
@@ -39,7 +45,7 @@ const clock = (ms) => new Date(ms).toLocaleTimeString('de-DE', { timeZone: TZ, h
  * @param {(hex: string) => string} nameOf name of a colour
  * @returns {string}
  */
-function misfit(row, p, nameOf) {
+export function misfit(row, p, nameOf) {
   if (!row.file) return `„${row.name}“ hat keine Druckdatei`;
   if (p.nozzle && !p.nozzle.ok) return `„${row.name}“: Die Düse passt nicht (Datei ${mm(p.nozzle.need)} mm)`;
   const types = [...new Set(p.missing.map((/** @type {any} */ f) => [f.type || 'Filament', nameOf(f.color)].filter(Boolean).join(' ')))].join(', ');
@@ -52,7 +58,7 @@ function misfit(row, p, nameOf) {
  * @param {Record<string, any>} p fit of any row for this printer
  * @returns {string} '' = the printer is fine
  */
-function printerBlock(p) {
+export function printerBlock(p) {
   if (p.locked) return `Der Drucker ist gesperrt: ${p.locked.reason}`;
   if (p.defect) return 'Der Drucker ist als defekt gemeldet';
   return p.fault ? 'Der Drucker meldet einen Fehler' : '';
@@ -66,7 +72,7 @@ function printerBlock(p) {
  * @returns {string} '' = none; otherwise the warning
  */
 function quietNote(core, row, pid) {
-  const spec = core.late.functionAn('quiet_hours') ? core.late.quietFor(pid) : '';
+  const spec = core.late.featOn('quiet_hours') ? core.late.quietFor(pid) : '';
   if (!spec) return '';
   const now = Date.now(), wins = core.late.windowsOf(spec, now);
   const inside = wins.find(([a, b]) => a <= now && now < b);
@@ -87,7 +93,7 @@ export function deadlineOf(core, row) {
   if (project?.due_date) return { date: String(project.due_date), word: 'Fertig bis' };
   if (!row.wish || !isOn(settings, 'wish_dates')) return null;
   const wanted = core.db.prepare('SELECT wanted_by FROM wishes WHERE id = ?').get(row.wish.id)?.wanted_by;
-  return wanted ? { date: String(wanted), word: 'Wunschtermin' } : null;
+  return wanted ? { date: String(wanted), word: GUEST_DATE } : null;
 }
 
 /**
@@ -98,7 +104,7 @@ export function deadlineOf(core, row) {
  * @param {number} index place in the queue
  * @returns {Record<string, any>}
  */
-function candidate(core, row, p, index) {
+export function candidate(core, row, p, index) {
   const deadline = deadlineOf(core, row), today = zonedNow().ymd;
   const due = !!deadline && deadline.date <= addDays(today, DUE_DAYS);
   return { row, p, index, deadline, due, short: p.short.length > 0, quiet: quietNote(core, row, p.id) };
@@ -110,19 +116,21 @@ function candidate(core, row, p, index) {
  * @param {Record<string, any>} b
  * @returns {number}
  */
-const ranking = (a, b) => Number(a.short) - Number(b.short) || (b.row.priority || 0) - (a.row.priority || 0) || Number(b.due) - Number(a.due)
+export const ranking = (a, b) => Number(a.short) - Number(b.short) || (b.row.priority || 0) - (a.row.priority || 0) || Number(b.due) - Number(a.due)
   || Number(!!a.quiet) - Number(!!b.quiet) || a.index - b.index;
 
 /**
  * The reason line of a proposal.
  * @param {Record<string, any>} c candidate
  * @param {boolean} first best of the fitting entries
+ * @param {Reader} [me] reader; without customer data the guest's date is left out (the order stays)
  * @returns {string}
  */
-function whyText(c, first) {
+function whyText(c, first, me) {
+  const date = c.deadline && !(peopleHidden(me) && c.deadline.word === GUEST_DATE) ? c.deadline : null;
   const nozzle = c.p.nozzle?.need && c.p.nozzle.have.length ? ', Düse passt' : '';
   const parts = [`Filament geladen${nozzle}`, PRIORITY_WORDS[c.row.priority || 0],
-    c.deadline ? `${c.deadline.word} ${dayText(c.deadline.date)}` : '', first ? 'bester passender Eintrag' : 'nächstbester Eintrag'];
+    date ? `${date.word} ${dayText(date.date)}` : '', first ? 'bester passender Eintrag' : 'nächstbester Eintrag'];
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -140,7 +148,7 @@ const warnings = (c) => [c.short ? 'Die Rolle reicht vielleicht nicht' : '',
  * @param {Record<string, any>} job
  * @returns {boolean}
  */
-function unrated(core, job) {
+export function unrated(core, job) {
   if (job.state === 'FINISH' || job.dismissed) return false;
   if (!job.print_id) return true;
   return !!core.db.prepare('SELECT review FROM prints WHERE id = ?').get(job.print_id)?.review;
@@ -162,6 +170,9 @@ function choices(core) {
   };
 }
 
+/** Newest job number of a printer. @param {any} core @param {number} pid @returns {number} */
+export const newestJob = (core, pid) => Number(core.db.prepare('SELECT MAX(id) AS m FROM printer_jobs WHERE printer_id = ?').get(pid)?.m || 0);
+
 /**
  * Starts sent to a printer that it has not reported yet (kept in memory).
  * @param {Core} core
@@ -170,12 +181,10 @@ function choices(core) {
 function startMemory(core) {
   /** @type {Map<number, { id: number, job: number, at: number }>} printer → the start */
   const sent = new Map();
-  /** Newest job of a printer. @param {number} pid @returns {number} */
-  const lastId = (pid) => Number(core.db.prepare('SELECT MAX(id) AS m FROM printer_jobs WHERE printer_id = ?').get(pid)?.m || 0);
   /** Still unreported? @param {number} pid @returns {boolean} */
   const pending = (pid) => {
     const m = sent.get(pid);
-    if (m && (Date.now() - m.at > START_MEMORY_MS || lastId(pid) > m.job)) sent.delete(pid);
+    if (m && (Date.now() - m.at > START_MEMORY_MS || newestJob(core, pid) > m.job)) sent.delete(pid);
     return sent.has(pid);
   };
   /** Starts of this entry under way. @param {number} id @returns {number} */
@@ -183,11 +192,14 @@ function startMemory(core) {
   /** Remember a start; returns the undo. @param {number} pid @param {number} id @returns {() => void} */
   const claim = (pid, id) => {
     const before = sent.get(pid);
-    sent.set(pid, { id, job: lastId(pid), at: Date.now() });
+    sent.set(pid, { id, job: newestJob(core, pid), at: Date.now() });
     return () => { if (before) sent.set(pid, before); else sent.delete(pid); };
   };
   return { claim, pending, count };
 }
+
+/** An entry fixed to another printer is not for this one. @param {Record<string, any>} row @param {number} pid @returns {boolean} */
+export const mayRun = (row, pid) => !row.pinned || row.pinned.id === pid;
 
 /**
  * Fitting entries for a printer, best first.
@@ -199,7 +211,7 @@ function startMemory(core) {
 function candidatesFor({ core, starts }, rows, pid) {
   /** Copies still to print: not the ones running or just sent. @param {Record<string, any>} q @returns {number} */
   const left = (q) => q.qty - q.printers.filter((/** @type {any} */ x) => x.running).length - starts.count(q.id);
-  const found = rows.map((row, index) => ({ row, index, p: row.printers.find((/** @type {any} */ x) => x.id === pid) }))
+  const found = rows.map((row, index) => ({ row, index, p: row.printers.find((/** @type {any} */ x) => x.id === pid) })).filter(({ row }) => mayRun(row, pid))
     .filter(({ row, p }) => p?.fits && !p.running && row.file && left(row) > 0);
   return found.map(({ row, p, index }) => candidate(core, row, p, index)).sort(ranking);
 }
@@ -225,9 +237,11 @@ function freeAfterJob(core, pid) {
  * @returns {string}
  */
 function nothingText(rows, pid, nameOf) {
-  const fits = rows.map((row) => ({ row, p: row.printers.find((/** @type {any} */ x) => x.id === pid) })).filter((x) => x.p);
-  const block = fits.length ? printerBlock(fits[0].p) : '';
+  const fits = rows.map((row) => ({ row, p: row.printers.find((/** @type {any} */ x) => x.id === pid) })).filter((x) => x.p && mayRun(x.row, pid));
+  const any = rows.flatMap((row) => row.printers).find((/** @type {any} */ x) => x.id === pid);
+  const block = any ? printerBlock(any) : '';
   if (block) return block;
+  if (!fits.length) return 'Alle Einträge sind anderen Druckern zugeordnet';
   const open = fits.find(({ p }) => !p.running && !p.fits) || fits.find(({ row }) => !row.file);
   return open ? misfit(open.row, open.p, nameOf) : 'Alle Einträge laufen schon oder sind gerade gestartet';
 }
@@ -248,11 +262,12 @@ function pickFrom(list, skipped) {
  * @param {Record<string, any>[]} list candidates
  * @param {Record<string, any>} job newest job
  * @param {number[]} skipped
+ * @param {Reader} [me] who reads it; none for the message
  * @returns {Record<string, any>}
  */
-function suggestionOf(list, job, skipped) {
+function suggestionOf(list, job, skipped, me) {
   const { c, first } = pickFrom(list, skipped), { row, p } = c;
-  return { id: row.id, name: row.name, file: row.file, duration_s: row.duration_s, filaments: row.filaments, why: whyText(c, first),
+  return { id: row.id, name: row.name, file: row.file, duration_s: row.duration_s, filaments: row.filaments, why: whyText(c, first, me),
     warnings: warnings(c), others: list.length > 1, job: job.id, printer: p };
 }
 
@@ -262,10 +277,11 @@ function suggestionOf(list, job, skipped) {
  * @property {Core} core
  * @property {ReturnType<typeof startMemory>} starts
  * @property {ReturnType<typeof choices>} store
+ * @property {Reader} [me] reader of the page
  */
 
 /** Feature and queue on? @param {Core} core @returns {boolean} */
-const isActive = (core) => core.late.functionAn('next_print') && core.late.functionAn('queue');
+const isActive = (core) => core.late.featOn('next_print') && core.late.featOn('queue');
 
 /** Skipped entries of this job. @param {Ctx} ctx @param {number} pid @param {Record<string, any>} job @returns {number[]} */
 function skippedOf({ store }, pid, job) {
@@ -287,7 +303,7 @@ function viewOf(ctx, printer, rows) {
   if (unrated(core, job)) return { ...base, none: 'Der letzte Druck brach ab oder misslang. Bewerte oder verwirf ihn erst unter „Druck erfassen“.' };
   const list = candidatesFor(ctx, rows, pid);
   if (!list.length) return { ...base, none: nothingText(rows, pid, stockColorNames(core.db)) };
-  return { ...base, suggestion: suggestionOf(list, job, skippedOf(ctx, pid, job)) };
+  return { ...base, suggestion: suggestionOf(list, job, skippedOf(ctx, pid, job), ctx.me) };
 }
 
 /** Proposals of all active printers. @param {Ctx} ctx @returns {{ enabled: boolean, printers: Record<string, any>[] }} */
@@ -347,8 +363,7 @@ function outdated(ctx, pid, id, jobId) {
  * @returns {() => void} undo, for a failed transfer
  */
 function claim(ctx, pid, id, job) {
-  if (!isActive(ctx.core)) return () => {};
-  const why = job === undefined ? '' : outdated(ctx, pid, id, Number(job));
+  const why = job === undefined || !isActive(ctx.core) ? '' : outdated(ctx, pid, id, Number(job));
   if (why) throw new ctx.core.HttpError(409, `${why} Lade die Seite neu und prüfe das Druckbett.`);
   return ctx.starts.claim(pid, id);
 }
@@ -381,13 +396,17 @@ function announce(ctx, jobId) {
 export function createNextPrint(core) {
   const ctx = { core, starts: startMemory(core), store: choices(core) };
   Object.assign(core, /** @satisfies {CoreNextPrint} */ ({
-    /** Proposals per printer. */
-    nextPrintList: () => listOf(ctx),
+    /** Proposals per printer for one reader. @param {Reader} [me] */
+    nextPrintList: (me) => listOf({ ...ctx, me }),
     /** A button of the page. @param {Record<string, any>} body */
     nextPrintChoose: (body) => choose(ctx, body),
     /** Before a transfer. @param {number} pid @param {number} id @param {unknown} job */
     nextPrintClaim: (pid, id, job) => claim(ctx, pid, id, job),
     /** After a print. @param {number} jobId */
     nextPrintAfter: (jobId) => announce(ctx, jobId),
+    /** A start sent but not reported yet. @param {number} pid */
+    startPending: (pid) => ctx.starts.pending(pid),
+    /** Starts of an entry not reported yet. @param {number} id */
+    startsUnderWay: (id) => ctx.starts.count(id),
   }));
 }

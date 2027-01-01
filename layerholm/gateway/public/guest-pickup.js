@@ -1,7 +1,7 @@
 'use strict';
 // Prefix: guest
 // Guest page, pickup (M8): the workshop's "ready for pickup" notice, pickup date (propose, accept the workshop's proposal) and photo of the finished print.
-// Needs guestEl, guestSend, guestWithLock from guest.js and guestDayText from guest-wishes.js. All texts via textContent; the photo only comes via /api/wishes/<number>/foto.
+// Needs guestEl, guestSend, guestWithLock from guest.js and guestDayText from guest-wishes.js. All texts via textContent; the photo only comes via /api/wishes/<number>/photo.
 // The background poll only refreshes text and photo; the form stays put as long as the appointment state does not change (input is not lost).
 /** How far ahead the gateway allows a date proposal (days), same as on the server. */
 const GUEST_APPOINTMENT_DAYS = 60;

@@ -93,13 +93,13 @@ export function unlockPrinter(db, printerId) {
  * Routes POST printer/lock { id, reason } (lock or change the reason) and DELETE printer/lock?id= (unlock). Admin and workshop may use them,
  * not view-only and not API keys (lib/auth/auth.js).
  * @param {{ db: import('../core/types.js').Db, getRow: Function, HttpError: import('../core/types.js').HttpErrorClass, readBody: Function, reply: Function, logEvent: Function,
- *   functionAn: (key: string) => boolean }} deps what the route table passes in
+ *   featOn: (key: string) => boolean }} deps what the route table passes in
  * @returns {{ POST: (route: any) => Promise<boolean>, DELETE: (route: any) => boolean }}
  */
-export function createLockRoutes({ db, getRow, HttpError: Err, readBody, reply, logEvent, functionAn }) {
+export function createLockRoutes({ db, getRow, HttpError: Err, readBody, reply, logEvent, featOn }) {
   /** The printer to lock; feature must be on. @param {number} id @returns {any} */
   function lockable(id) {
-    if (!functionAn('printer_lock')) throw new Err(403, 'Drucker sperren ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('printer_lock')) throw new Err(403, 'Drucker sperren ist unter Einstellungen › Funktionen ausgeschaltet');
     const printer = getRow('printers', id);
     if (!printer || !printer.active) throw new Err(404, 'Drucker nicht gefunden');
     return printer;

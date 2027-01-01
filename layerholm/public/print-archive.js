@@ -10,11 +10,11 @@ async function renderArchive() {
   routerSetTitle('Druckarchiv');
   view.innerHTML = `
     <div class="row" data-css="gap:8px;margin-bottom:10px;flex-wrap:wrap">
-      <input type="search" id="arch-q" placeholder="Suchen (Name, Projekt)" value="${esc(archiveUi.q)}" data-css="flex:1;min-width:160px">
+      <input type="search" id="arch-q" aria-label="Archiv durchsuchen" placeholder="Suchen (Name, Projekt)" value="${esc(archiveUi.q)}" data-css="flex:1;min-width:160px">
       <select id="arch-sort" aria-label="Sortieren nach">
         <option value="last">zuletzt gedruckt</option><option value="count">am häufigsten</option><option value="name">Name</option></select>
     </div>
-    <div id="arch-list"><div class="empty">lädt …</div></div>
+    ${ARCHIVE_NOTE()}<div id="arch-list"><div class="empty">lädt …</div></div>
     <button type="button" class="btn block" id="arch-more" hidden></button>
     <p class="small muted" data-css="margin:10px 2px 0">Gedruckte Dateien bleiben im Archiv bis zur Höchstgröße (ab Werk 2000 MB), dann gehen die ältesten.
       Ist der Speicher fast voll, archiviert die App nichts mehr. „In den Druckordner“ legt sie in den Ordner
@@ -29,15 +29,15 @@ async function renderArchive() {
     archiveUi.sort = /** @type {HTMLInputElement} */ (e.target).value;
     list.reload().catch(fail);
   });
-  try { await list.reload(); } catch (e) { $('#arch-list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  try { await list.reload(); } catch (e) { const box = $('#arch-list'); if (box) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 /** A search without a hit: the way back. */
 const archiveNoMatch = { text: 'Nichts gefunden.', active: (query) => query.q,
   /** Clear the search. */
   reset: () => { archiveUi.q = inputEl('#arch-q').value = ''; } };
 /** Empty archive, or a search without a hit. @param {Record<string, string>} query @returns {string} HTML */
-const archiveEmptyHtml = (query) => pagesStartHtml(Boolean(query.q), `Hier liegen die Druckdateien zum Nachdrucken. Sie kommen beim Erfassen eines Drucks mit Datei dazu.<br>
-  <a class="btn sm" href="#printer?t=record">Druck erfassen</a>`);
+const archiveEmptyHtml = (query) => (query.q ? pagesStartHtml(true, '') : illustrationsEmptyHtml(`Hier liegen die Druckdateien zum Nachdrucken.
+  Sie kommen beim Erfassen eines Drucks mit Datei dazu.<br><a class="btn primary" href="#printer?t=record">Druck erfassen</a>`, true));
 /**
  * Card of an archive model with key figures and buttons.
  * @param {WsArchGroup} g
@@ -50,8 +50,9 @@ function archiveCardHtml(g) {
           '</div>'}
         <div class="arch-body">
           <b>${esc(g.name)}</b>
-          <div class="small muted">${g.count}× gedruckt${g.count > 1 && g.count > (g.unrated || 0) ? ` · ${Math.round((g.ok / (g.count - (g.unrated || 0))) * 100)} % gut`
-            : g.ok || g.unrated ? '' : ' · Fehldruck'}${g.unrated
+          <div class="small muted">${g.count}× gedruckt${g.count > 1 && g.count > (g.unrated || 0) + (g.marked || 0)
+            ? ` · ${Math.round((g.ok / (g.count - (g.unrated || 0) - (g.marked || 0))) * 100)} % gut`
+            : g.ok || g.unrated || g.marked ? '' : ' · Fehldruck'}${g.unrated
             ? ` · ${g.unrated} noch nicht bewertet` : ''} · zuletzt ${fmtDate(
             g.last)}</div>
           <div class="small">${g.avg_g != null ? `Ø ${fmtNum(g.avg_g, 1)} g` : ''}${g.avg_cost != null ? ` · ${fmtEur(g.avg_cost)}` : ''}${g.avg_s ? ` · ${pagesFmtDur(
@@ -60,11 +61,14 @@ function archiveCardHtml(g) {
           <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap">
             ${g.sliced && feat('queue') ? `<button type="button" class="btn sm primary" data-aplan="${esc(g.file)}">${iconHtml('queue')} In die Warteschlange</button>` : ''}
             ${g.sliced && queueAnySendOn() ? `<button type="button" class="btn sm" data-aplan="${esc(g.file)}" data-go="send">${iconHtml('upload')} Direkt drucken …</button>` : ''}
+            ${g.sliced ? layersButton('archive', g.last_id, g.file) : ''}
             ${archiveFileHtml(g)}
           </div>
         </div>
       </div>`;
 }
+/** The line above the list; style.css shows it while a card carries the sign. @returns {string} */
+const ARCHIVE_NOTE = () => `<p class="small muted arch-note">${iconHtml('file-off')} Bei Modellen mit diesem Zeichen ist die Datei nicht archiviert (vor dem Archiv gedruckt).</p>`;
 /**
  * Buttons “to the release queue” and “download”, or a hint why the file is missing or not printable.
  * “Download” is a link to the server route (archive ID = print ID, never a file name); the file loads directly in the browser.
@@ -72,7 +76,8 @@ function archiveCardHtml(g) {
  * @returns {string} HTML
  */
 function archiveFileHtml(g) {
-  if (!g.file) return '<span class="small muted">Datei nicht archiviert (vor dem Archiv gedruckt)</span>';
+  const why = 'Datei nicht archiviert (vor dem Archiv gedruckt)'; // the line above the list says it in full, once
+  if (!g.file) return `<span class="arch-nofile" role="img" aria-label="${why}" title="${why}">${iconHtml('file-off')}</span>`;
   // Sometimes only a slimmed-down copy without motion commands comes from the printer – it cannot be printed
   const previewOnly = g.sliced ? '' : '<span class="small muted" title="Vom Drucker kam nur eine verschlankte Kopie (ohne Fahrbefehle). Drucke die geslicte ' +
     'Datei über die Warteschlange, dann landet sie vollständig hier.">nur Vorschau-Kopie, nicht druckbar</span>';

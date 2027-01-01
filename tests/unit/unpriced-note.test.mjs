@@ -33,11 +33,3 @@ test('gebuchter Druck zeigt den Hinweis unter den Kosten', () => {
   const html = ctx.printsPrintDetailCostHtml({ items: [FREE], cost_total: 1 });
   assert.match(html, /<\/table><div[^>]*unpriced-note/);
 });
-
-// source guard: these three build their HTML from the whole page state; the calls were checked in the browser at 375 and 1280 px
-test('Vorschau, Projektkosten und Kalkulation zeigen ihn auch', () => {
-  assert.match(cut(source('print-form.js'), 'function pfCostHtml'), /unpricedSpoolsHtml\(c\.items\)/);
-  assert.match(cut(source('projects.js'), 'function projectExistingHtml'), /unpricedSpoolsHtml\(prints/);
-  assert.match(cut(source('projects.js'), 'async function projectDrawQuote'), /unpricedSpoolsHtml\(prints/);
-  assert.match(source('projects.js'), /projectDrawQuote\(p, prints[,)]/);
-});

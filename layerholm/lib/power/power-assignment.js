@@ -7,6 +7,8 @@ import { parseSource, multiCh } from './powersrc.js';
 import { cleanMac } from './power-strips-search.js';
 import { settingInstruction, settingDelete, settingSet } from '../core/setting-save.js';
 import { brokenAddress } from '../util/util.js';
+import { isSample } from '../db/sample-marks.js';
+import { SAMPLE_REFUSAL } from '../printers/sample-printer.js';
 
 /** store at most this many strips/sources */
 const MAX_POWER_STRIPS = 16;
@@ -119,6 +121,7 @@ export function createPowerAssignment({ db, HttpError, transaction, getSettings,
       const target = `${ip}#${Number(ch)}`;
       if (!role) { delete map[target]; continue; }
       if (!isKnownRole(role)) throw new HttpError(400, `Unbekannte Zuordnung: ${role}`);
+      if (role.startsWith('printer:') && isSample(db, 'printers', role.slice('printer:'.length))) throw new HttpError(400, SAMPLE_REFUSAL);
       if (role !== 'other' && role !== 'printer:ask') removeRole(map, role);
       map[target] = role;
     }

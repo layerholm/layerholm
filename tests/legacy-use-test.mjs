@@ -27,16 +27,16 @@ try {
   ok(env && env.new === 'BODY_IDLE_MS' && env.count === 1, `alte Umgebungsvariable gezählt: ${JSON.stringify(env)}`);
   ok(!first.legacy_use.env.some((e) => e.old === 'BODY_IDLE_MS'), 'neue Namen zählen nicht');
 
-  for (let i = 0; i < 3; i++) await call('GET', 'blick', undefined, 'a');
-  await call('GET', 'belegarchiv', undefined, 'a');
-  await call('GET', 'glance', undefined, 'a');
+  for (let i = 0; i < 3; i++) await call('GET', 'verkauf/tafel', undefined, 'a');
+  await call('GET', 'komfort/leiste', undefined, 'a');
+  await call('GET', 'sales/board', undefined, 'a');
   const after = (await call('GET', 'status', undefined, 'a')).body.legacy_use;
-  const oldGlance = after.api_paths.find((p) => p.old === '/api/blick');
-  ok(oldGlance && oldGlance.new === '/api/glance' && oldGlance.count === 3, `/api/blick dreimal gezählt, /api/glance nie: ${JSON.stringify(oldGlance)}`);
-  ok(after.api_paths.some((p) => p.old === '/api/belegarchiv' && p.new === '/api/receipt-archive' && p.count === 1), '/api/belegarchiv einmal');
-  ok(!after.api_paths.some((p) => p.old === '/api/glance'), 'neuer Pfad steht nicht in der Liste');
+  const board = after.api_paths.find((p) => p.old === '/api/verkauf/tafel');
+  ok(board && board.new === '/api/sales/board' && board.count === 3, `/api/verkauf/tafel dreimal gezählt, /api/sales/board nie: ${JSON.stringify(board)}`);
+  ok(after.api_paths.some((p) => p.old === '/api/komfort/leiste' && p.new === '/api/comfort/tabbar' && p.count === 1), '/api/komfort/leiste einmal');
+  ok(!after.api_paths.some((p) => p.old === '/api/sales/board'), 'neuer Pfad steht nicht in der Liste');
   ok(after.api_paths[0].count >= after.api_paths[1].count, 'meist genutzte zuerst');
-  ok(Date.parse(oldGlance.first_at) <= Date.parse(oldGlance.last_at), 'erster Zeitpunkt vor dem letzten');
+  ok(Date.parse(board.first_at) <= Date.parse(board.last_at), 'erster Zeitpunkt vor dem letzten');
 } finally {
   await s.stop();
 }

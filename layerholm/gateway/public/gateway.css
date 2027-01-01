@@ -42,7 +42,8 @@ button:disabled { opacity: 0.6; cursor: default; }
 .rules-short { margin: 0.4rem 0 0; }
 .rules-short.ok { color: var(--good); }
 .secret { font-family: ui-monospace, monospace; word-break: break-all; background: var(--bg); padding: 0.5rem; border-radius: 8px; }
-.codes { columns: 2; font-family: ui-monospace, monospace; }
+.codes { columns: 2; white-space: pre-line; font-family: ui-monospace, monospace; }
+img.qr { display: block; width: 14rem; max-width: 100%; margin: 0.5rem 0; }
 a { color: var(--accent); }
 a.button-link { display: inline-block; min-height: 44px; margin: 0.5rem 0; padding: 0.6rem 1.25rem; font-weight: 600; border-radius: 8px; background: var(--accent); color: var(--on-accent); text-decoration: none; }
 button.danger { background: var(--error); color: #fff; }
@@ -71,6 +72,15 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0.75rem 0;
 /* a color name of one long word must not push the step wider than a phone (run 17, low 1) */
 label.inline span:not(.swatch) { min-width: 0; overflow-wrap: anywhere; }
 label.inline .swatch, label.inline input { flex: none; }
+/* Colours and materials as tiles in two columns, so a long offer does not become a long page. The whole tile is the tap target. */
+fieldset.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+fieldset.tiles label.inline { margin: 0; padding: 0.4rem 0.6rem; gap: 0.4rem; border: 1px solid var(--border); border-radius: 8px; }
+fieldset.tiles label.inline:has(input:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+fieldset.tiles label.inline:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* a colour: box and dot above, the name below over the whole width of the tile */
+fieldset.tiles.colors label.inline { flex-wrap: wrap; align-content: center; }
+fieldset.tiles.colors label.inline span:not(.swatch) { flex: 1 1 100%; }
+fieldset.tiles label.inline:has(input[value="advise"]) { grid-column: 1 / -1; }
 legend { font-weight: 600; padding: 0 0.25rem; }
 .card button.main-action { display: block; margin-right: 0; }
 @media (max-width: 599px) { .card button.main-action { width: 100%; } }
@@ -144,6 +154,9 @@ main > .message-ok { margin-bottom: 1rem; }
 .legal-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1rem; }
 .legal-footer { margin: 0 0 1rem; font-size: 0.95rem; color: var(--quiet); display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .legal-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+/* "Layerholm · Quellcode" at the end of every page, outside <main> */
+.source-foot { justify-content: center; align-items: center; font-size: 0.85rem; }
+.source-foot a { color: inherit; }
 /* Photos for wish and message (photo attachments) */
 .image-card [hidden] { display: none; }
 .images-row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 0.5rem 0; }

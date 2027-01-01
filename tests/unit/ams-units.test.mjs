@@ -224,7 +224,7 @@ function tapRows(n) {
   const draw = { parts: /** @type {string[]} */ ([]) };
   const ts = Array.from({ length: n }, (_, i) => ({ i, t: { empty: true, slot: i + 1 } }));
   const layout = { step: 10, xF: (k) => 100 + k * 10, xB: (k) => 105 + k * 10, cyB: 0, cyF: 100, RB: 0, RF: 0 };
-  script('gfx.js', { esc: String })('gfxAmsBigLabels')(draw, { b: { appU: { id: 1 }, trays: ts }, ts }, layout, 0);
+  script('gfx.js', { esc: String, spoolSvgPaint: () => null })('gfxAmsBigLabels')(draw, { b: { appU: { id: 1 }, trays: ts }, ts }, layout, 0);
   const hits = [...draw.parts.join('').matchAll(/<rect x="([\d.]+)" y="(\d+)"[^>]*data-ls="(\d+)"/g)].map((m) => m.slice(1).map(Number));
   return [14, 0].map((y) => hits.filter((h) => h[1] === y).sort((a, b) => a[0] - b[0]).map((h) => h[2]).join('-'));
 }
@@ -235,7 +235,7 @@ test('large AMS live drawing: odd slot numbers in front, even ones behind (3P an
 });
 
 test('large AMS on the printer drawing: the same rows', () => {
-  const drawing = script('printer-drawings.js', { cssCol: String, TERMS_UNCHECKED: '', TERMS_NEUTRAL: '' })('drawingH3Ams');
+  const drawing = script('printer-drawings.js', { cssCol: String, spoolSvgPaint: () => null, TERMS_UNCHECKED: '', TERMS_NEUTRAL: '' })('drawingH3Ams');
   for (const n of [7, 9]) {
     const svg = drawing('x', {}, Array.from({ length: n }, (_, i) => ({ color: `slot${i + 1};` })));
     const order = [...svg.matchAll(/fill="slot(\d+);"/g)].map((m) => Number(m[1]));

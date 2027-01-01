@@ -7,20 +7,28 @@ import { counted } from '../util/util.js';
 export const EMPTY_IF_MISSING = Object.freeze({
   spool_photos: '1',
   quote_photos: '1', // the photos of an invoiced project stay, see KEPT
+  spool_moves: '1', // the way of rolls that are now those of the backup
   wish_images: '1',
   wish_parts: '1',
   spoolman_job_use: '1', // names spools, usage entries and jobs
   print_products: '1', // names prints, which are now those of the backup (the products themselves stay)
   product_moves: '1', // names projects
   product_transfers: '1', // names storage locations, which are now those of the backup
+  project_offers: '1', // released offers and their answers hang on projects, which are now those of the backup
+  project_work_steps: '1', // likewise
+  markets: '1', // their numbers are in the bookings (product_moves), which stay those of the running database
+  market_items: '1',
   project_slips: '1', // job slips belong to projects, which are now those of the backup
   slip_steps: '1',
   queue_ticks: '1', // names jobs and queue entries
   print_reprints: '1', // names prints and queue entries
+  shop_orders: '1', // names projects and customers, which are now those of the backup
+  shop_item_map: '1', // names finished parts
+  vat_undo: '1', // the undo list of the bulk change names rows as they were before the restore
 });
 
 /** Bookkeeping of the app itself: emptied without a word in the notice about photos and part lists. */
-const UNNOTICED = new Set(['spoolman_job_use']);
+const UNNOTICED = new Set(['spoolman_job_use', 'vat_undo']);
 
 /** Rows that stay, as long as the table named here exists. */
 const KEPT = Object.freeze({ quote_photos: ['invoices', 'project_id NOT IN (SELECT project_id FROM main.invoices WHERE project_id IS NOT NULL)'] });

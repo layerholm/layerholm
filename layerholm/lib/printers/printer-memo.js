@@ -64,16 +64,16 @@ function tickMemo(db, printerId, seen) {
 
 /**
  * Route POST printer/note { id, text } writes the slip, { id, done: true, seen } ticks it off.
- * @param {{ db: any, getRow: Function, readBody: Function, reply: Function, logEvent: Function, functionAn: (key: string) => boolean }} deps
+ * @param {{ db: any, getRow: Function, readBody: Function, reply: Function, logEvent: Function, featOn: (key: string) => boolean }} deps
  * @returns {{ POST: (route: { req: any, res: any }) => Promise<any> }}
  */
-export function createMemoRoutes({ db, getRow, readBody, reply, logEvent, functionAn }) {
+export function createMemoRoutes({ db, getRow, readBody, reply, logEvent, featOn }) {
   /**
    * Write or tick off.
    * @param {{ req: any, res: any }} route
    */
   async function post({ req, res }) {
-    if (!functionAn('printer_memo')) throw new HttpError(403, 'Der Notizzettel ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('printer_memo')) throw new HttpError(403, 'Der Notizzettel ist unter Einstellungen › Funktionen ausgeschaltet');
     const body = await readBody(req);
     const printer = getRow('printers', Number(body.id));
     if (!printer || !printer.active) throw new HttpError(404, 'Drucker nicht gefunden');

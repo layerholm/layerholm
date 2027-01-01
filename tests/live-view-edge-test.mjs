@@ -44,6 +44,7 @@ async function listStays(page, what) {
 async function heads(page, { tag, width }, shot) {
   await page.open('#printer', 'document.querySelector("details.pr-new")');
   await page.inPage('(document.querySelector("#modal[open]") && formModal.close(), true)'); // "what is new" after the first start
+  await page.inPage('(document.querySelector("[data-fold=printer-tools]:not([open]) > summary")?.click(), true)'); // the heads stand behind their folding bar
   const text = await page.inPage('document.querySelector(".pr-changer").innerText');
   ok(text.includes('Druckköpfe') && !text.includes('Düsenwechsler'), `${tag}: P3C: Überschrift „Druckköpfe“ (${text.split('\n')[0]})`);
   ok(await page.inPage('document.querySelectorAll(".pr-compartment").length') === HEADS, `${tag}: P3C: ${HEADS} Druckköpfe`);

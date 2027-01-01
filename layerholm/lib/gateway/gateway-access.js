@@ -5,7 +5,6 @@
 // Entry point: createGatewayAccess({ db, HttpError, getSettings, settings, log }) → { state, applyChange } (route gateway/access), plus ACCESS_CHOICE, choiceOut(settings),
 // accessCheck(body, before, HttpError), accessFields(settings), choiceOfGateway(answer).
 import { settingSet } from '../core/setting-save.js';
-import { oldNamesOf } from './gateway-legacy.js';
 
 /** The three possibilities, from strict to loose */
 export const ACCESS_CHOICE = ['off', 'two_factor', 'strong_password'];
@@ -15,13 +14,13 @@ export const ACCESS_NAME = { off: 'nur Heimnetz', two_factor: 'von außen mit Zw
 const STRICT = { off: 3, two_factor: 2, strong_password: 1 };
 
 /**
- * A level name from a request: the current name, or an old name from the alias table (old pages and scripts), else null.
+ * A level name from a request, else null.
  * @param {unknown} name
  * @returns {'off'|'two_factor'|'strong_password'|null}
  */
 export function choiceName(name) {
   if (typeof name !== 'string') return null;
-  const now = ACCESS_CHOICE.find((c) => c === name || oldNamesOf('value', c).includes(name));
+  const now = ACCESS_CHOICE.find((c) => c === name);
   return /** @type {'off'|'two_factor'|'strong_password'|null} */ (now ?? null);
 }
 
@@ -38,7 +37,7 @@ export function choiceOut(s) {
 }
 
 /**
- * Check the input of the page (old level names are accepted). Loosening (off → on, two-factor → strong password) needs confirmed: true. Who never chose stands at "off".
+ * Check the input of the page Loosening (off → on, two-factor → strong password) needs confirmed: true. Who never chose stands at "off".
  * @param {any} body { choice, confirmed? }
  * @param {'off'|'two_factor'|'strong_password'|null} so
  * @param {import('../core/types.js').HttpErrorClass} HttpError

@@ -29,7 +29,7 @@ try {
   const ui = st.j.ui || {}; ui.features = { ...(ui.features || {}), queue: true };
   await call('PUT', 'settings', { ui });
   const pr = (await call('GET', 'printers')).j[0];
-  const rep = await call('POST', 'repairs', { device_kind: 'printer', device_id: pr.id, title: 'Lüfter laut', warranty: 'nein' });
+  const rep = await call('POST', 'repairs', { device_kind: 'printer', device_id: pr.id, title: 'Lüfter laut', warranty: 'no' });
   ok(rep.s === 201 && rep.j.status === 'defective', 'Defekt gemeldet');
   const list = await call('GET', 'printer/list');
   ok(list.j.find((p) => p.id === pr.id)?.defect === true, 'Drucker gilt als defekt');
@@ -48,7 +48,7 @@ try {
   ok(!w.j.expense_id && !(await call('GET', 'expenses')).j.some((x) => x.category === 'Reparatur'), 'Garantie nachträglich → Kosten wieder weg');
   ok(w.j.log.length >= 3, `Verlauf mit ${w.j.log.length} Einträgen`);
   // commercially rounded as everywhere (round2): 1.005 € → 1.01 € (Math.round(x*100)/100 gave 1.00)
-  const rep2 = await call('POST', 'repairs', { device_kind: 'printer', device_id: pr.id, title: 'Düse', warranty: 'nein' });
+  const rep2 = await call('POST', 'repairs', { device_kind: 'printer', device_id: pr.id, title: 'Düse', warranty: 'no' });
   const done2 = await call('PUT', `repairs/${rep2.j.id}`, { status: 'ok', cost: '1,005' });
   const exp2 = (await call('GET', 'expenses')).j.find((x) => x.id === done2.j.expense_id);
   ok(exp2 && exp2.price === 1.01, `Reparaturkosten 1,005 → ${exp2 && exp2.price} (erwartet 1,01)`);

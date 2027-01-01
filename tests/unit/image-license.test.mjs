@@ -14,19 +14,19 @@ const DOCKERFILE = read('layerholm/Dockerfile');
 const NOTICE = '/usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md';
 const IMAGE = 'ghcr.io/layerholm/layerholm';
 
-test('image label: an SPDX expression that does not claim everything is MIT', () => {
+test('image label: an SPDX expression that does not claim everything is AGPL', () => {
   const inDockerfile = /org\.opencontainers\.image\.licenses="([^"]+)"/.exec(DOCKERFILE)?.[1];
   const inWorkflow = /org\.opencontainers\.image\.licenses=(.+)$/m.exec(read('.github/workflows/docker-image.yml'))?.[1];
   assert.equal(inWorkflow, inDockerfile);
-  assert.match(String(inDockerfile), /^MIT AND LicenseRef-[A-Za-z0-9.-]+$/);
+  assert.match(String(inDockerfile), /^AGPL-3\.0-only AND LicenseRef-[A-Za-z0-9.-]+$/);
   assert.equal(String(inDockerfile).split('LicenseRef-')[1], path.posix.basename(NOTICE), 'the reference names the file in the image');
 });
 
 test('image content: license, third-party list and the generated package list get into the image', () => {
-  assert.match(DOCKERFILE, /^COPY server\.js package\.json LICENSE THIRD-PARTY\.md /m);
+  assert.match(DOCKERFILE, /^COPY server\.js package\.json LICENSE NOTICE THIRD-PARTY\.md /m);
   assert.ok(DOCKERFILE.includes(`> ${NOTICE}`), 'the package list is written where everybody points');
-  for (const f of ['LICENSE', 'THIRD-PARTY.md', 'docker-licenses.sh', 'public']) assert.ok(packageFiles('main').some((x) => x === f || x.startsWith(`${f}/`)), f);
-  assert.doesNotMatch(read('layerholm/.dockerignore'), /LICENSE|THIRD-PARTY|\*\.md/);
+  for (const f of ['LICENSE', 'NOTICE', 'THIRD-PARTY.md', 'docker-licenses.sh', 'public']) assert.ok(packageFiles('main').some((x) => x === f || x.startsWith(`${f}/`)), f);
+  assert.doesNotMatch(read('layerholm/.dockerignore'), /LICENSE|NOTICE|THIRD-PARTY|\*\.md/);
   assert.equal(read('layerholm/LICENSE'), read('LICENSE'));
   assert.equal(read('layerholm/THIRD-PARTY.md'), read('docs/legal/THIRD-PARTY.md'));
   assert.match(read('layerholm/docker-licenses.sh'), /Schriftliches Angebot/);

@@ -1,4 +1,4 @@
-// Badges count own entries once the sample data is gone: sample data lights a badge but leaves no mark, own ones stay.
+// Badges count own entries only: the sample data lights none, neither while loaded nor after it is removed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { client, startServer } from '../helpers.mjs';
@@ -12,7 +12,7 @@ test('removing the sample data takes its badges away and keeps the own ones', as
   try {
     await call('POST', 'auth/setup', { name: 'chef', password: 'admin-password-1234' });
     await call('POST', 'demo/seed', { mixed: true });
-    assert.ok((await earned(call)).includes('prints_10'), 'with the samples the badge shows');
+    assert.deepEqual(await earned(call), [], 'the samples earn nothing');
     const own = await call('POST', 'prints', { name: 'Haken', date: new Date().toISOString().slice(0, 10), items: [], duration_s: 600, result: 'good' });
     assert.ok(own.status < 300, `own print saved: ${own.status} ${own.text}`);
     assert.ok((await earned(call)).includes('first_print'));

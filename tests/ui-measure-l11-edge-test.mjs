@@ -330,14 +330,19 @@ async function compartments() {
   ok(await until("[...document.querySelectorAll('button, a')].some((e) => e.textContent.includes('CFS'))"), 'tablet tab is named after the printer (CFS)');
 }
 
-/** "More": the guest tile and the wishes tile name the page Guests as the way to invite. @returns {Promise<void>} */
+/** The wishes page names the page Guests as the way to invite, only where invitations are possible; "More" no longer speaks of them. @returns {Promise<void>} */
 async function morePage() {
+  await setFeatures(call, { guest_gateway: true });
   for (const width of [375, 1280]) {
     await screen(width);
     await appPage().open('#more', "document.body.innerText.includes('Druckwünsche')");
-    const text = await js('document.querySelector("#view").innerText');
-    ok(/Gäste lädst du auf der Seite Gäste ein/.test(text) && !/Einladungen für Freunde/.test(text), `more ${width}: invite way is the page "Gäste"`);
+    ok(!/Einladungen für Freunde/.test(await js('document.querySelector("#view").innerText')), `more ${width}: no other way to invite is named`);
+    await appPage().open('#wishes', "!!document.querySelector('#w-list a[href$=guests]')");
+    const text = await js('document.querySelector("#w-list").innerText');
+    ok(/Gäste lädst du auf der Seite Gäste ein/.test(text), `wishes ${width}: invite way is the page "Gäste"`);
   }
+  const others = await js("(() => { const admin = me.role; me.role = 'workshop'; const said = wishWishesPageHtml([], []); me.role = admin; return said; })()");
+  ok(!/lädst|#guests/.test(others), `an account that may not invite gets no way there (${others})`);
 }
 
 /** Long settings lists show the newest 5 and "Alle anzeigen (n)". @returns {Promise<void>} */

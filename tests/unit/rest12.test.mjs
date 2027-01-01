@@ -10,11 +10,8 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+
 import { DatabaseSync } from 'node:sqlite';
-import { dataAfterUpdate, versionFolders } from './rollback-fixture.mjs';
-import * as rollbackTool from '../../layerholm/lib/db/names-rollback.js';
 import { createWishState } from '../../layerholm/lib/guests/wish-state.js';
 import { partsProgress } from '../../layerholm/lib/guests/wish-parts.js';
 import { formatEuro } from '../../layerholm/lib/util/util.js';
@@ -30,7 +27,6 @@ import { tempDir } from '../../tools/temp-run.mjs';
 import { createInfo } from '../../layerholm/gateway/lib/info.js';
 import { guestInfo } from '../../layerholm/gateway/lib/info-guest.js';
 import { source, cut } from './browser-source.mjs';
-import { BASH, PS } from './shell-probe.helpers.mjs';
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
 /**
@@ -39,103 +35,16 @@ const ROOT = path.join(import.meta.dirname, '..', '..');
  * @returns {string}
  */
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
-const TOOL = pathToFileURL(path.join(ROOT, 'layerholm', 'lib', 'db', 'names-rollback.js')).href;
-
-/**
- * Run the way-back tool on a fixture with an encrypted copy and no password; returns exit code and output.
- * @param {string[]} extra switches after --data/--previous
- * @returns {Promise<{ status: number|null, out: string }>}
- */
-async function runTool(extra) {
-  const root = tempDir('lh-r12-'), data = path.join(root, 'data'), app = path.join(root, 'app'), alt = path.join(root, 'app.old');
-  for (const d of [data, app, alt]) fs.mkdirSync(d, { recursive: true });
-  versionFolders(app, alt, false);
-  await dataAfterUpdate(data, true);
-  const args = JSON.stringify(['--data', data, '--previous', alt, ...extra]);
-  const harness = `const { main } = await import(${JSON.stringify(TOOL)});\nprocess.exitCode = await main(${args}); process.exit();`;
-  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--input-type=module', '-e', harness],
-    { env: { ...process.env, LAYERHOLM_BACKUP_PASSWORD: '' }, stdio: ['ignore', 'pipe', 'pipe'] });
-  let out = '';
-  child.stdout.on('data', (b) => { out += b; }); child.stderr.on('data', (b) => { out += b; });
-  const status = await new Promise((resolve) => { child.on('close', resolve); });
-  return { status, out };
-}
-
 // source guard: the Inno Setup script (Pascal) cannot run in a test, there is no compiler for it here
 test('bt12d3-5: the browser checkbox of the Windows setup appears only while the app answers, one health check serves both places', () => {
   const iss = read('tools/windows/layerholm.iss');
-  assert.match(iss, /Layerholm\.url"; Description: "Layerholm jetzt im Browser öffnen"; Flags: postinstall shellexec nowait skipifsilent; Check: BrowserCanOpen/);
+  assert.match(iss, /BrowserTarget\}"; Description: "Layerholm jetzt im Browser öffnen"; Flags: postinstall shellexec nowait skipifsilent; Check: BrowserCanOpen/);
   const gate = iss.slice(iss.indexOf('function BrowserCanOpen'));
   assert.match(gate.slice(0, 200), /WizardSilent then Result := True else Result := ServiceHealthyCached\(\)/, 'the silent run does not wait');
   const done = iss.slice(iss.indexOf('if CurStep = ssDone then begin'));
   assert.match(done.slice(0, 200), /if not ServiceHealthyCached\(\) then begin/, 'ssDone reuses the result: a dead app costs the wait only once');
   assert.ok(iss.includes('ServiceHealthyCached(): Boolean;'));
   assert.match(iss, /ServiceState = 0/);
-});
-
-test('bt12d3-7: the warning names the time as local date and time, not as UTC ISO text', () => {
-  const iso = '2026-12-15T10:10:30.626Z';
-  const expected = new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(', ', ' ');
-  assert.equal(rollbackTool.localTimeText(iso), expected);
-  assert.match(rollbackTool.localTimeText(iso), /^15\.12\.2026 \d{2}:\d{2}$/);
-  assert.equal(rollbackTool.localTimeText('kein Datum'), 'kein Datum');
-  const text = rollbackTool.rollbackWarning(/** @type {any} */ ({ needed: true, reason: 'x.', copy: { savedAt: iso, file: 'f', fromVersion: 'v', encrypted: false } }));
-  assert.doesNotMatch(text, /T\d\d:\d\d:\d\d\.\d+Z/);
-  assert.ok(text.includes(`gesichert am ${expected}`));
-});
-
-test('bt12d3-6: with --no-warning the tool does not print the warning a second time; without it, it does; a missing copy is always reported', async () => {
-  const first = await runTool(['--check']);
-  assert.match(first.out, /ACHTUNG/);
-  const second = await runTool(['--yes', '--no-prompt', '--no-warning']);
-  assert.doesNotMatch(second.out, /ACHTUNG/);
-  assert.equal(second.status, 5, second.out);
-  const plain = await runTool(['--yes', '--no-prompt']);
-  assert.match(plain.out, /ACHTUNG/);
-});
-
-/** A folder with a tool that knows the current switch names. @returns {string} folder with forward slashes */
-function toolFolder() {
-  const dir = tempDir('lh-r12-sh-');
-  fs.mkdirSync(path.join(dir, 'lib', 'db'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'lib', 'db', 'names-rollback.js'), '// --previous --check --yes\n');
-  return dir.replace(/\\/g, '/');
-}
-/** One function of install.sh, from its head to the closing brace at the start of a line. @param {string} name @returns {string} */
-function shellFunction(name) {
-  const sh = read('layerholm/install.sh').replace(/\r\n/g, '\n');
-  const i = sh.indexOf(`\n${name}() {`);
-  // source guard: false hit. The cut-out shell functions are run in bash by the tests below; this only reports a function that is not there
-  assert.ok(i >= 0, name);
-  return sh.slice(i, sh.indexOf('\n}\n', i) + 3);
-}
-
-test('bt12d3-6: install.sh passes --no-warning when it plays back, not when it checks', { skip: !BASH && 'no bash' }, () => {
-  const dir = toolFolder();
-  const functions = ['names_tool', 'names_back_check', 'names_back_run', 'names_folder_back'].map(shellFunction).join('');
-  const script = `APP_DIR='${dir}'; DATA_DIR=data; node() { echo "$*"; }; alias_old() { :; }\n${functions}\nnames_back_check p\nnames_back_run p\nnames_folder_back p\n`;
-  const r = spawnSync('bash', ['-s'], { input: script, encoding: 'utf8', timeout: 300000 });
-  assert.equal(r.status, 0, r.stderr);
-  const [check, run, folders] = r.stdout.trim().split('\n');
-  assert.match(check, /--previous p --check$/, 'the check call shows the warning');
-  assert.match(run, /--previous p --yes --no-warning --no-prompt$/);
-  assert.match(folders, /--previous p --auto --no-warning$/);
-});
-
-test('bt12d3-6: rollback-windows.ps1 passes --no-warning when it plays back, not when it checks', { skip: !PS && 'no PowerShell' }, () => {
-  const dir = toolFolder();
-  const ps1 = read('tools/windows/rollback-windows.ps1').replace(/\r\n/g, '\n');
-  const at = ps1.indexOf('function Invoke-Tool');
-  const invoke = ps1.slice(at, ps1.indexOf('\n}\n', at) + 3);
-  const script = `function Show-Args { $args -join ' ' }\n$Node = 'Show-Args'; $Data = 'data'; $OldDir = 'p'; $NoPrompt = $false\n${invoke}
-Invoke-Tool '${dir}/lib/db/names-rollback.js' '--check'\nInvoke-Tool '${dir}/lib/db/names-rollback.js' '--yes'\n`;
-  const out = path.join(dir, 'run.ps1');
-  fs.writeFileSync(out, script);
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', out], { encoding: 'utf8', timeout: 300000 });
-  assert.equal(r.status, 0, r.stderr);
-  const [check, yes] = r.stdout.trim().split(/\r?\n/);
-  assert.match(check, /--previous p --check$/);
-  assert.match(yes, /--previous p --yes --no-warning$/);
 });
 
 test('f12d3-7: a file entry linked to a wish of 3 pieces does not show "2 of 3" before the first print', () => {

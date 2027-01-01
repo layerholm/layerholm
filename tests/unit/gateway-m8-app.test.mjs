@@ -1,5 +1,5 @@
 // Guest gateway M8 in the app: ready for pickup with a note, pickup appointment of the guest, photo of the finished print, catalog editor. The gateway client is a stub.
-// Every function can be switched (gastpforte_abholung, gastpforte_katalog); every case has a counter-check, and the counter-check "Funktion aus" shows that without the switch
+// Every function can be switched (pickup and catalog of the guest gateway); every case has a counter-check, and the counter-check "Funktion aus" shows that without the switch
 // the old behavior stays. In addition: app and gateway compute the same result for the same catalog.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -63,9 +63,10 @@ async function drawings(tag, width, spoolId) {
 }
 /** Month review page: cards drawn, PNG possible, text of the cards free of print names. @param {string} tag @param {number} width @returns {Promise<void>} */
 async function monthReview(tag, width) {
-  ok(await open(`${s.H}/#monthreview`, 'document.querySelectorAll("canvas[data-mrc]").length >= 5'), `${tag}: month review shows cards`);
+  ok(await open(`${s.H}/#monthreview`, 'document.querySelectorAll("[data-mropen]").length >= 5'), `${tag}: month review shows cards`);
   await clean(tag, 'month review', width);
-  const urls = JSON.parse(await inPage('JSON.stringify([...document.querySelectorAll("canvas[data-mrc]")].map((c) => c.toDataURL("image/png").length))'));
+  const urls = JSON.parse(await inPage(`JSON.stringify([...document.querySelectorAll("[data-mropen]")].map((tile) => {
+    tile.click(); const n = document.querySelector("#modal canvas[data-mrc]").toDataURL("image/png").length; formModal.close(); return n; }))`));
   ok(urls.length >= 5 && urls.every((n) => n > 3000), `${tag}: every card makes a PNG (${urls.join(',')})`);
   ok(!/Geheim/.test(await inPage('document.body.innerText')), `${tag}: no print name on the page`);
   await shot(`month-${tag.replace(/ /g, '-')}`);

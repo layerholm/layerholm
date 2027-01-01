@@ -258,20 +258,22 @@ const MORE_GROUPS = [
 async function renderMore() {
   routerSetTitle('Mehr');
   routerSetTopinfo('');
-  view.innerHTML = `<form class="help-search card card-pad" id="more-q" data-css="display:flex;align-items:center;gap:8px">
-      <label class="help-q" data-css="flex:1;min-width:0">${iconHtml('search')}` +
+  view.innerHTML = `<form class="help-search card card-pad" id="more-q" data-css="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <label class="help-q" data-css="flex:1 1 13em;min-width:0">${iconHtml('search')}` +
     `<input type="search" name="q" aria-label="Funktion, Frage oder Anleitung suchen" placeholder="Funktion oder Frage"
-      autocomplete="off" enterkeyhint="search"></label>
-      <button type="submit" class="btn">Suchen</button></form>`
+      autocomplete="off" enterkeyhint="search">${quickHintHtml()}</label>
+      <button type="submit" class="btn" data-css="margin-left:auto">Suchen</button></form>`
    
     + '<p class="sr-only" role="status" id="more-count"></p><div id="more-hits" data-guide></div><div id="more-menu">'
     + moreTopHtml(moreTopTiles()) + moreMenuGroups().map(([group, tiles]) => moreGroupHtml(group, tiles)).join('')
     // sign-out clearly visible at the end (before only under Settings › Account)
-    + (me ? `<div class="menu-group-title">Konto</div><div class="card card-pad" data-css="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    + (me ? `<section class="menu-group"><div class="menu-group-title">Konto</div>
+        <div class="card card-pad" data-css="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <span class="grow">Angemeldet als <b>${esc(me.name)}</b> <span class="pill">${esc(me.role_label || '')}</span></span>
-        <button type="button" class="btn" id="more-logout">${iconHtml('logout')} Abmelden</button></div>` : '') + '</div>';
+        <button type="button" class="btn" id="more-logout">${iconHtml('logout')} Abmelden</button></div></section>` : '') + '</div>';
   $('#more-logout', view)?.addEventListener('click', lockedClick(() => authLogout()));
   toolbarTileNumbers();
+  updMarkDraw();
   moreWireSearch(/** @type {HTMLFormElement} */ ($('#more-q', view)));
 }
 /** From this many characters on the hits show while typing. */
@@ -340,11 +342,13 @@ function moreGroupHtml(group, tiles) {
   }).filter(Boolean);
   if (!visible.length) return '';
   // red number per tile as on the tab (tabbar.js toolbarTileNumbers) – otherwise "More" shows a number that cannot be found in the menu
-  const grid = `<div class="menu-grid">${visible.map(([h, i, t, s, route]) =>
-    `<a class="card menu-tile" href="${h}"><span class="mt-i">${iconHtml(i)}</span><b>${t}</b><span class="muted small">${s}</span>` +
+  // one row per target, without its explanation: the search knows those words (help.js)
+  const grid = `<div class="menu-grid">${visible.map(([h, i, t, , route]) =>
+    `<a class="card menu-tile" href="${h}"><span class="mt-i">${iconHtml(i)}</span><b>${t}</b>` +
     `<i class="badge mt-badge" data-tab-count="${esc(route)}" hidden></i></a>`).join('')}</div>`;
-  if (group === MORE_RARE_GROUP) return `<details class="menu-rare"><summary class="menu-group-title">${group}</summary>${grid}</details>`;
-  return `<div class="menu-group-title">${group}</div>${grid}`;
+  const body = group === MORE_RARE_GROUP ? `<details class="menu-rare"><summary class="menu-group-title">${group}</summary>${grid}</details>`
+    : `<div class="menu-group-title">${group}</div>${grid}`;
+  return `<section class="menu-group">${body}</section>`;
 }
 /** Texts without sales words for "Only for me" and "For friends and acquaintances": [title, subtitle] @type {Record<string, [string, string]>} */
 const MORE_SLIM_TEXTS = {
@@ -458,8 +462,8 @@ function moreStorageHintWire(hint) {
  */
 function moreStorageHintHtml(s) {
   if (!s) return '';
-  const heading = legacyValue('storageLevel', s.level) === 'full' ? 'Speicher fast voll' : 'Speicherplatz wird knapp';
-  const was = legacyValue('storageLevel', s.level) === 'full'
+  const heading = s.level === 'full' ? 'Speicher fast voll' : 'Speicherplatz wird knapp';
+  const was = s.level === 'full'
     ? `Die App speichert keine neuen Druckdateien, Kamerafotos und Archivkopien mehr (unter ${fmtNum(s.min_mb, 0)} MB frei). Drucke bucht sie weiter.`
     : `Unter ${fmtNum(s.warn_mb, 0)} MB frei. Die App räumt alte Druckdateien und das Archiv selbst auf.`;
   return `<div class="section-title storage-hint" data-css="margin-top:0"><span>${iconHtml('disk')} ${heading}</span></div>
@@ -488,7 +492,7 @@ function moreAlertDealWhy(it) {
 function moreAlertDealRowHtml(it) {
   return `
     <div class="item alert-item" data-aid="${it.id}">
-      ${it.kind === 'spool' ? dot(it.color, 'sm', it.color_hex) : ''}
+      ${it.kind === 'spool' ? spoolDot(it, 'sm') : ''}
       <span class="grow"><b>${esc(purchaseShopTitle(it))}</b><div class="line2">${moreAlertDealWhy(it)}</div></span>
       <span class="alert-btns">
         ${it.best_url || it.url ? `<a class="btn sm primary" href="${esc(it.best_url || it.url)}" target="_blank" rel="noopener noreferrer">Zum Shop</a>` : ''}

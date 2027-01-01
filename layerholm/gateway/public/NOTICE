@@ -1,0 +1,39 @@
+Layerholm
+Copyright (C) 2026 Die Layerholm-Autoren
+https://github.com/layerholm/layerholm
+
+This program is free software: you can redistribute it and/or modify it under the terms of version 3 of the GNU Affero General
+Public License (AGPL-3.0-only) as published by the Free Software Foundation, together with the additional terms below.
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the file LICENSE for the full text.
+
+This notice applies to the whole project, including the files that carry no header of their own.
+
+Additional terms under section 7 of the GNU AGPL version 3
+
+1. Attribution (section 7 b): Every copy and every modified version must keep the copyright notice above and the notice
+   "Based on Layerholm, https://github.com/layerholm/layerholm" (the unmodified program: "Layerholm, https://github.com/layerholm/layerholm")
+   in the source code and in the Appropriate Legal Notices that the program shows to its users.
+2. Origin (section 7 c): Modified versions must be marked as modified in a reasonable way and must not be presented as the original
+   Layerholm.
+3. Liability under German law (section 7 a):
+   Für Nutzer in Deutschland gilt: Die Autoren stellen Layerholm unentgeltlich bereit und haften nur für Vorsatz und grobe
+   Fahrlässigkeit sowie für arglistig verschwiegene Mängel. Die Haftung für Schäden aus der Verletzung von Leben, Körper oder
+   Gesundheit und nach dem zwingenden Produkthaftungsrecht bleibt unberührt.
+
+Versions up to and including v2026.12.29 were published under the MIT License and stay under it.
+Third-party parts keep their own licenses, see THIRD-PARTY.md.
+
+Source code of a modified version: the address that the program shows stands once in layerholm/public/source-link.js (app) and once
+in layerholm/gateway/public/guest-head.js (guest gateway). If you give a modified version to others or let them use it over a
+network, put the address of your own source code there.
+
+----------------------------------------------------------------------------------------------------------------------------------
+
+Kurz auf Deutsch (verbindlich ist der englische Lizenztext in der Datei LICENSE und der englische Teil oben)
+
+Layerholm ist Open Source unter der AGPL-3.0. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du
+eine geänderte Fassung weiter oder lässt andere sie über das Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf
+Layerholm und unser GitHub behalten. Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss
+nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Fassungen bis einschließlich
+v2026.12.29 bleiben unter der MIT-Lizenz.

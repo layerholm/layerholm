@@ -45,13 +45,13 @@ function renumber(db, ids) {
 
 /**
  * Queue order functions (priority and moving).
- * @param {{ db: import('../core/types.js').Db, HttpError: any, functionAn: (key: string) => boolean }} deps
+ * @param {{ db: import('../core/types.js').Db, HttpError: any, featOn: (key: string) => boolean }} deps
  * @returns {{ setPriority: (id: number, value: unknown) => { ok: boolean }, move: (id: number, direction: unknown) => { ok: boolean, moved: boolean } }}
  */
 export function createQueueOrder(deps) {
-  const { db, HttpError, functionAn } = deps;
+  const { db, HttpError, featOn } = deps;
   /** Fail unless the feature is on. @returns {void} */
-  const needOn = () => { if (!functionAn('queue_order')) throw new HttpError(403, 'Priorität und Reihenfolge sind unter Einstellungen › Funktionen ausgeschaltet'); };
+  const needOn = () => { if (!featOn('queue_order')) throw new HttpError(403, 'Priorität und Reihenfolge sind unter Einstellungen › Funktionen ausgeschaltet'); };
   /** Open entry or 404. @param {number} id @returns {Record<string, any>} */
   const openEntry = (id) => {
     const row = /** @type {any} */ (db.prepare('SELECT id, priority, done FROM planned_prints WHERE id = ?').get(id));

@@ -1,5 +1,5 @@
 # Old names that stay valid for package 2 (gateway): kind <TAB> old <TAB> new <TAB> note. Read by lib/route-aliases.js and lib/guest-names.js.
-# route: a path with :name placeholders (the placeholder keeps its value); field: a field of the guest interface (request and answer); guest-value: key:old word -> new word;
+# route: a path with :name placeholders (the placeholder keeps its value); field: a field of the guest interface (read in requests);
 # flag: switch of server.js; cookie / header: names a guest page of the time before sends; env-file: settings file; env-value: word of a settings switch; file-key / file-value: stored JSON of the data folder
 route	/gast	/guest	guest route
 route	/datenschutz	/privacy	guest route
@@ -91,13 +91,6 @@ field	wuensche_an	wishes_on	guest field
 field	an	enabled	guest field
 field	sofortscan	instant_scan	guest field
 field	endungen	extensions	guest field
-guest-value	status:pruefung	checking	word in an answer
-guest-value	status:geprueft	checked	word in an answer
-guest-value	status:abgelehnt	rejected	word in an answer
-guest-value	status:sauber	clean	word in an answer
-guest-value	status:gefunden	found	word in an answer
-guest-value	error_code:gesperrt	locked	word in an answer
-guest-value	error_code:abgelaufen	expired	word in an answer
 server-flag	--schluessel-erzeugen	--create-key	server.js
 server-flag	--trennung-pruefen	--check-separation	server.js
 cookie	pforte_sitzung	gateway_session	session cookie of the time before
@@ -116,9 +109,3 @@ app-file	ha-sicherung.db	ha-backup.db	copy of the app database for the HA backup
 app-file	ha-sicherung.db.tmp	ha-backup.db.tmp	same
 app-file	ha-sicherung.db.tmp.enc	ha-backup.db.tmp.enc	same
 app-file	ha-sicherung-wiederherstellen.db	ha-backup-restore.db	same
-guest-value	purpose:deko	decor	word in an answer
-guest-value	purpose:draussen	outdoor	word in an answer
-guest-value	purpose:robust	sturdy	word in an answer
-guest-value	purpose:hitze	heat	word in an answer
-guest-value	purpose:weich	soft	word in an answer
-guest-value	purpose:beraten	advice	word in an answer

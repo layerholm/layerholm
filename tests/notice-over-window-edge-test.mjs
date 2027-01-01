@@ -8,7 +8,7 @@ import { eachScreen } from './edge-cdp.mjs';
 import { spotOf, mouseClick } from './edge-mouse.mjs';
 
 requireEdge();
-const NOTICE_MS = 7000, PAST_MS = NOTICE_MS + 1500;
+const NOTICE_MS = 12000, PAST_MS = NOTICE_MS + 1500;
 const server = await startServer(), call = client(server.H);
 await call('POST', 'auth/setup', { name: 'chef', password: crypto.randomBytes(9).toString('hex') });
 await setFeatures(call, { empty_spools: true, undo: true, spool_caps: true });

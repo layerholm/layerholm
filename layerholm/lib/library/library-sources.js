@@ -8,6 +8,7 @@ import { walkModels, isInside } from './library-paths.js';
 import { cleanFolder } from './library-folders.js';
 import { kindOf, nameOf, isTmfKind, MAX_TMF_READ_BYTES } from './library-models.js';
 import { mustExist } from '../http/http-error.js';
+import { plainError } from '../util/plain-error.js';
 
 const MINUTE_MS = 60000;
 const SCAN_EVERY_MS = 10 * MINUTE_MS;
@@ -126,10 +127,10 @@ export function createLibrarySources(ctx, { readTmf }) {
     scanning.add(id);
     try {
       // asynchronous: an unreachable network drive can take long before the error message
-      try { await fs.promises.readdir(source.path); } catch (e) { markSourceError(id, `nicht erreichbar: ${e.message}`); return; }
+      try { await fs.promises.readdir(source.path); } catch (e) { markSourceError(id, `nicht erreichbar: ${plainError(e.message)}`); return; }
       await syncSource(source);
     } catch (e) {
-      markSourceError(id, e.message);
+      markSourceError(id, plainError(e.message));
     } finally { scanning.delete(id); }
   }
 

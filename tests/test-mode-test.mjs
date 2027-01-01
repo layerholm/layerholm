@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { APP_URL, ok, startServer, client, tempDir, fontsMissing } from './helpers.mjs';
 import { ADDRESS as address, mustCall, setUpSeller } from './test-mode-setup.mjs';
+import { localDay } from './local-day.mjs';
 
 // ---- fake SMTP server ----
 const mails = [];
@@ -132,7 +133,7 @@ try {
   /** Income total of a yearly list. */
   const sum = (csv) => /Summe Einnahmen;([^;]*)/.exec(csv.replace(/"/g, ''))[1];
   ok(sum(year) === sum(yearBefore) && !/TEST-/.test(year) && /Testmodus/.test(year), `yearly list without test income (${sum(year)})`);
-  const report = await must('GET', `comfort/report?month=${new Date().toISOString().slice(0, 7)}`);
+  const report = await must('GET', `comfort/report?month=${localDay().slice(0, 7)}`);
   // only the order p2 (50 €, ticked "paid" before the test) is real money; no invoice of the test counts
   ok(report.data.income.v === 50 && report.data.income.n === 0, 'monthly report without test income');
   const csv = await call('GET', 'invoices/ledger.csv');
@@ -173,7 +174,7 @@ try {
     constructor(status, message) { super(message); this.status = status; }
   }
   /** Today as the server writes dates. */
-  const today = () => new Date().toISOString().slice(0, 10);
+  const today = () => localDay();
   /** Nothing to do in this stub. */
   const nothing = async () => ({});
   const invoiceMod = createInvoice({ db, HttpError, send: nothing, readBody: nothing, getSettings, today, transaction: (fn) => fn(), dataDir: s.data });

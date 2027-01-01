@@ -1,7 +1,0 @@
-{
- "note": "Old German switches of server.js that are written in older instructions and notes (old -> new). The old ones still work.",
- "flags": {
-  "--passwort-zuruecksetzen": "--reset-password",
-  "--2fa-zuruecksetzen": "--reset-2fa"
- }
-}

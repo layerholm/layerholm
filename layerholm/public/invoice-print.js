@@ -10,10 +10,12 @@
 const INVOICE_PRINT_DELAY_MS = 400; // let logo and stylesheet load before the print dialog appears
 const INVOICE_TEST_MARK = 'TEST, keine gültige Rechnung'; // on documents of the test mode (server: lib/billing/test-data.js)
 const INVOICE_SAMPLE_MARK = 'Beispiel, keine echte Rechnung'; // on documents of a sample project (server: lib/db/sample-marks.js)
-/** Line at the top and slanted mark of a test or sample document. @param {Record<string, any>} d @returns {string} HTML */
+/** Line at the top and slanted mark of a preview, test or sample document. @param {Record<string, any>} d @returns {string} HTML */
 function invoiceMarkHtml(d) {
-  const mark = d.test ? INVOICE_TEST_MARK : d.sample ? INVOICE_SAMPLE_MARK : '';
-  return mark ? `<div class="testline">${mark}</div><div class="testmark">${mark}</div>` : '';
+  const own = d.test ? INVOICE_TEST_MARK : d.sample ? INVOICE_SAMPLE_MARK : '';
+  const preview = d.preview ? `VORSCHAU, keine gültige ${d.type === 'credit_note' ? 'Gutschrift' : 'Rechnung'}` : '';
+  return [own, preview].filter(Boolean).map((mark, i, all) =>
+    `<div class="testline">${mark}</div><div class="testmark${all.length > 1 ? [' upper', ' lower'][i] : ''}">${mark}</div>`).join('');
 }
 
 /* ---------- Print view (invoice, cancellation, credit note, quote) ---------- */
@@ -64,7 +66,9 @@ const invoiceAddressHtml = (a) => [a.street, [a.zip, a.city].filter(Boolean).joi
 function invoiceBankLine(from) {
   if (!from.iban) return '';
   const more = [from.bic && `BIC ${esc(from.bic)}`, from.bank && esc(from.bank)].filter(Boolean).map((x) => ` · ${x}`).join('');
-  return `Kontoinhaber: ${esc(from.holder || from.name)} · IBAN ${esc(from.iban.replace(/(.{4})/g, '$1 ').trim())}${more}`;
+  // the groups of four stay on one line (.nowrap in print-receipt.css): a break would read as the end of the number; plain spaces for copying
+  const iban = esc(from.iban.replace(/(.{4})/g, '$1 ').trim());
+  return `Kontoinhaber: ${esc(from.holder || from.name)} · <span class="nowrap">IBAN ${iban}</span>${more}`;
 }
 /**
  * Sender top left (with logo), header data right, below it the sender line and recipient
@@ -129,7 +133,7 @@ function invoicePaymentRequest(d, hasBank) {
   if (d.paid_on) return `Betrag erhalten am <b>${fmtDate(d.paid_on)}</b>. Bitte nicht mehr überweisen.`;
   const due = `<b>${fmtDate(d.due_date)}</b>`;
   const got = d.prepaid ? `Davon haben wir <b>${fmtEur(d.prepaid)}</b> schon erhalten. ` : '', rest = d.prepaid ? `noch ${fmtEur(d.total - d.prepaid)}` : 'den Betrag';
-  if (hasBank) return `${got}Bitte überweisen Sie ${rest} bis zum ${due} unter Angabe der Rechnungsnummer ${esc(d.no)}.`;
+  if (hasBank) return `${got}Bitte überweisen Sie ${rest} bis zum ${due} unter Angabe der Rechnungsnummer${d.preview ? '' : ` ${esc(d.no)}`}.`;
   return `${got}${d.prepaid ? `Zahlbar sind ${rest}` : 'Zahlbar'} bis zum ${due} ohne Abzug.`;
 }
 /**

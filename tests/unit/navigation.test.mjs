@@ -310,7 +310,7 @@ test('every page is reachable for every usage kind and user role, with all featu
 function pagesWithOff(off, viewer = false) {
   const box = vm.createContext({ iconHtml, routeOff: (n) => off.includes(n), viewerOnly: () => viewer, FEAT_BY_ROUTE: { library: 'library', archive: 'archive' },
     jumpTarget, maintenanceFeatOn: () => false, queueTime: String, queueItemHtml: () => '', queueOrderHtml: () => '', queueUploadCardHtml: () => '', queueNeedCardHtml: () => '',
-    store: { get: () => '' }, terms: (t) => t, esc });
+    store: { get: () => '' }, terms: (t) => t, esc, illustrationsEmptyHtml: (text) => text });
   /** Test helper read. */
   const read = (f) => fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, f), 'utf8');
   /** One function of a file. */
@@ -318,7 +318,8 @@ function pagesWithOff(off, viewer = false) {
   const href = read('feature-switches.js').split(/\r?\n/).find((l) => l.startsWith('const featHref'));
   const howto = read('folds.js').split(/\r?\n/).find((l) => l.startsWith('const foldHowtoHtml'));
   vm.runInContext([href.replace('const ', 'var '), howto.replace('const ', 'var '),
-    fn('feature-switches.js', 'function featPageLink'), fn('queue.js', 'function queueHtml')].join('\n'), box);
+    fn('feature-switches.js', 'function featPageLink'), fn('queue.js', 'function queueHtml'),
+    'var queueUploadCardHtml = () => "", queueHowtoHtml = () => "";'].join('\n'), box);
   return box;
 }
 
@@ -368,10 +369,13 @@ function filledQueue(off) {
   const none = () => '';
   const box = vm.createContext({ iconHtml, esc, routeOff: (n) => off.includes(n), viewerOnly: () => false, FEAT_BY_ROUTE: { wishes: 'guest_wishes', purchase: 'purchasing' },
     jumpTarget, maintenanceFeatOn: none, feat: none, store: { get: none }, terms: (t) => t, cssCol: String, fmtNum: String, pagesFmtDur: none, phintLineHtml: none,
-    wishLinkHtml: none, location: { hash: '' }, ICON: none, phintButtonHtml: none, ROUTES: {}, termsPrintFolderHtml: none, foldHowtoHtml: String });
+    pieceLineHtml: none,
+    wishLinkHtml: none, location: { hash: '' }, ICON: none, phintButtonHtml: none, ROUTES: {}, termsPrintFolderHtml: none, foldHowtoHtml: String,
+    foldBarHtml: (id, title, html) => title + html, plural: (n, one, many) => (n === 1 ? one : many) });
   const switches = fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'feature-switches.js'), 'utf8');
   const link = switches.slice(switches.indexOf('function featPageLink'), switches.indexOf('\n}', switches.indexOf('function featPageLink')) + 2);
-  vm.runInContext(`${link}\n${fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, 'queue.js'), 'utf8')}`, box);
+  const page = ['queue-pin.js', 'queue.js'].map((f) => fs.readFileSync(path.join(PUBLIC_SETTINGS_JUMP, f), 'utf8')).join('\n');
+  vm.runInContext(`${link}\n${page}`, box);
   const entry = { id: 1, name: 'Halter', qty: 2, file: null, wish: { id: 7 }, filaments: [], printers: [], priority: 0 };
   return box.queueHtml([entry], { needs: [], items: {} }, { needs: [{ label: 'PETG Rot', need_g: 200, have_g: 50, missing_g: 150 }] });
 }

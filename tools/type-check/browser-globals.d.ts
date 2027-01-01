@@ -75,7 +75,11 @@ declare function colorRgb(hex: unknown): number[] | null;
 /** perceived distance of two color codes, null without a valid color */
 declare function colorDistanceHex(a: unknown, b: unknown): number | null;
 /** German name of a colour code, coarse ('' = no valid code) */
+declare function weighHeavierBy(before: number | null | undefined, now: number, full: number): number;
+declare const COLOR_FLOW: string[];
 declare function colorName(hex: string | null | undefined): string;
+declare function colorGroup(hex: unknown, name: unknown): string;
+declare function colorFlowRank(hex: unknown, name: unknown): number;
 declare function colorNameLike(hex: string | null | undefined, spools: Iterable<{ color?: string | null, color_hex?: string | null }>): string;
 /** perceived color distance ("redmean") of two RGB colors */
 declare function colorDistancePerceived(a: number[], b: number[]): number;

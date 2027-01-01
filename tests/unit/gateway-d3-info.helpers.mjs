@@ -1,4 +1,4 @@
-// Shared raw data of the guest data export checks (gateway-data-export.test.mjs and gateway-d3-info-legacy.test.mjs).
+// Shared raw data of the guest data export checks (gateway-data-export.test.mjs).
 
 /** Raw state of the gateway for one guest with one wish. */
 export const RAW = { account: { name: 'Anna', status: 'active', account_created_at: 1796872113, last_login: 1796872853, expires_at: null, permanent: false, has_strong_password: true,

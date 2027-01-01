@@ -178,7 +178,7 @@ function displaySegHtml(key, options, current) {
  */
 function displayDeviceHtml() {
   if (typeof deviceChoiceHtml !== 'function') return '';
-  return `<div class="field" data-sub>Ansicht für dieses Gerät <small class="muted">(nur dieses Gerät)</small></div>${deviceChoiceHtml(deviceMode())}` +
+  return `<div class="field" data-sub data-jump="device-view">Ansicht für dieses Gerät <small class="muted">(nur dieses Gerät)</small></div>${deviceChoiceHtml(deviceMode())}` +
     '<div data-css="height:12px"></div>';
 }
 /**
@@ -201,7 +201,7 @@ function displayAuroraPickHtml() {
  */
 function displayColorsHtml() {
   return (`
-    <div class="field" data-sub>Hell oder dunkel <small class="muted">(nur dieses Gerät)</small></div>
+    <div class="field" data-sub data-jump="theme">Hell oder dunkel <small class="muted">(nur dieses Gerät)</small></div>
     ${displaySegHtml('theme', [['auto', 'Automatisch'], ['light', 'Hell'], ['dark', 'Dunkel'], ['time', 'Nach Uhrzeit']], displayUiPref.theme)}
     ${stylesTimeHtml()}
     <div class="field" data-sub data-css="margin-top:14px">Stil <small class="muted">(nur dieses Gerät)</small></div>
@@ -245,7 +245,7 @@ function displayBgSlidersHtml(u) {
  */
 function displayBackgroundImageHtml(u) {
   return (`
-    <div class="field" data-sub data-css="margin-top:14px">Hintergrundbild <small class="muted">(für alle Geräte)</small></div>
+    <div class="field" data-sub data-jump="wallpaper" data-css="margin-top:14px">Hintergrundbild <small class="muted">(für alle Geräte)</small></div>
     <div class="card card-pad" data-css="margin:6px 0;background:var(--surface-2)">
       ${u.bg ? `<div class="bg-prev" data-bg="/api/ui/background?v=${encodeURIComponent(u.bg)}"><span data-css="opacity:${u.bg_dim ?? DISPLAY_DEFAULT_BG_DIM}"></span></div>` : ''}
       <p class="muted small" data-css="margin:4px 0 8px">Ein eigenes Foto hinter der App, z. B. deine Werkstatt oder der Drucker. Karten und Leisten liegen leicht
@@ -295,7 +295,7 @@ function displayCustomImageCardHtml(u) {
 function displayEmojiPickerHtml() {
   const jumpChips = DISPLAY_EMOJI_SETS.map(([title], i) => `<button type="button" class="chip" data-emojump="${i}">${title}</button>`).join('');
   const words = DISPLAY_EMOJI_SETS.map(([, emojis]) => displaySplitEmoji(emojis).join(' ')).join(' ');
-  return `<input type="text" id="emo-own" placeholder="Eigenes Emoji einfügen …" data-css="margin:8px 0" maxlength="16">
+  return `<input type="text" id="emo-own" aria-label="Eigenes Emoji" placeholder="Eigenes Emoji einfügen …" data-css="margin:8px 0" maxlength="16">
     <div class="chips wrap" data-css="margin-top:4px">${jumpChips}</div>
     <div class="emoji-grid" id="emo-grid"><span hidden>${esc(words)}</span></div>`;
 }
@@ -401,7 +401,8 @@ function displayWireChoice(box, attr, onPick) {
 }
 /** Group "Darstellung" of an account without admin right: only what stays on this device. @returns {string} HTML */
 function displayOwnGroupHtml() {
-  return `${grpOpen('display', 'colors', 'Darstellung', 'Ansicht für dieses Gerät')}<div id="set-display">${displayDeviceHtml()}</div>${grpClose}`;
+  return `${grpOpen('display', 'colors', 'Darstellung', 'Hell oder dunkel, Stil, Ansicht')}<div id="set-display">${displayDeviceHtml()}${
+    displayColorsHtml()}</div>${grpClose}`;
 }
 /** Device view buttons (phone, tablet, PC): the choice lives in this browser only, so every role may use it. @param {HTMLElement} box @returns {void} */
 function displayWireDevice(box) {

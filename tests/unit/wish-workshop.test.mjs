@@ -6,7 +6,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { createWishForGuest } from '../../layerholm/lib/gateway/gateway-wish-for-guest.js';
-import { COMMAND_TABLE, PATH_TABLE, KEY_TABLE } from '../../layerholm/shared/sync-names.js';
 import { DatabaseSync } from 'node:sqlite';
 import { wishesTransfer } from '../../layerholm/lib/gateway/gateway-rebuild-wishes.js';
 import { createStockWorkshopTables } from '../../layerholm/lib/inventory/stock-workshop-tables.js';
@@ -179,14 +178,6 @@ test('Ältere Pforte: klare Meldung statt halber Arbeit', async () => {
 });
 
 // source guard: contract of the data table. The old path is taken from the table file, the translation is run
-test('Namen der Schnittstelle stehen in der gemeinsamen Tabelle (innen englisch, Pfad in beiden Mundarten)', () => {
-  assert.equal(COMMAND_TABLE.toEnglish.get('wish_for_guest'), 'wish_for_guest');
-  const row = fs.readFileSync(new URL('../../layerholm/shared/legacy/wire9.tsv', import.meta.url), 'utf8').split('\n').find((l) => l.endsWith('\t/sync/wish-image'));
-  assert.equal(PATH_TABLE.toEnglish.get(String(row?.split('\t')[1])), '/sync/wish-image');
-  assert.equal(KEY_TABLE.toEnglish.get('image_ids'), 'image_ids');
-  assert.equal(COMMAND_TABLE.toEnglish.get('wish_for_nobody'), undefined);
-});
-
 // ---------- wish mark rebuild ----------
 // Rebuild of the gateway: wishes the workshop entered for a guest get their mark back (command wish_mark_workshop, lib/gateway/gateway-rebuild-wishes.js).
 // An older gateway does not know the command: nothing happens, no error in the report. Other errors stand in the report, the wishes stay transferred.

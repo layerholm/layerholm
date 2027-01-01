@@ -1,4 +1,4 @@
-// german-all: allow legacy names (checks the old field names of the compartment label route)
+// german-all: allow legacy names (checks that the old field name of the compartment label route is gone)
 // Create compartments right away (POST labels/anlegen): sub-locations under the shelf, label → storage location, nothing is overwritten
 import crypto from 'node:crypto';
 import { ok, startServer, client } from './helpers.mjs';
@@ -27,11 +27,7 @@ try {
   ok((await call('POST', 'labels/create', { stock: 'Regal 1', codes: [] })).status === 400, 'keine Fächer → 400');
   ok((await call('POST', 'labels/create', { stock: 'Regal 1', codes: ['zu lang!!!!!'] })).status === 400, 'ungültiger Code → 400');
   ok((await call('POST', 'labels/create', { stock: 'Regal 1', codes: Array.from({ length: 201 }, (_, i) => `X${i}`) })).status === 400, 'mehr als 200 → 400');
-  // Old field name 'lager' (R32 B5): acts like stock, the response knows only the new names, old and new at once: new wins
+  // The old field name 'lager' that only our own browser sent is no longer read
   const old = await call('POST', 'labels/create', { lager: 'Regal 1', codes: ['1-23'] });
-  ok(old.status === 200 && old.body.created.length === 1 && old.body.neu === undefined && old.body.vorhanden === undefined, `altes lager wirkt (${old.status})`);
-  const both = await call('POST', 'labels/create', { lager: 'Gibt es nicht', stock: 'Regal 1', codes: ['1-24'] });
-  ok(both.status === 200 && both.body.created.length === 1, 'alt und neu zugleich: neu gilt');
-  const use = (await call('GET', 'status')).body.legacy_use.api_paths.find((p) => p.old === 'Feld POST labels/create: lager');
-  ok(use && use.count === 2, `Status › Alte Namen zählt lager (${use && use.count})`);
+  ok(old.status === 400, `altes lager ist kein Lager mehr (${old.status})`);
 } finally { await S.stop(); }

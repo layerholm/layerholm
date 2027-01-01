@@ -1,7 +1,7 @@
 // Update helper (layerholm/helper/update-helper.sh) with a stand-in for GitHub, for the app and for install.sh: the good way, and
 // one counter-check per protection (more in update-helper-package, -release and -request.test.mjs, side by side).
 // Each case leaves the installed version alone unless it says otherwise.
-// Linux behaviour that is only replaced here (setpriv, flock, df, O_NOFOLLOW on Windows) is noted in tests/update-helper-world.mjs.
+// Linux behaviour that is only replaced here (setpriv, flock, df, opening without following links on Windows) is noted in tests/update-helper-world.mjs.
 // Run: node --test tests/unit/update-helper.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

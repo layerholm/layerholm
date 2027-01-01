@@ -55,7 +55,7 @@ const sctx = vm.createContext({ iconHtml,
   esc: String, iconHtml: (name) => name, DEVICE_SIDE_BADGE: {}, MORE_RARE_GROUP: 'Selten gebraucht', mode: 'pc', toolbarApply() {}, routerMarkActiveTab() {},
   deviceSidebarEnsureParts: () => side, deviceSidebarLogoutHtml: () => '',
   /** Stand-in of the page: wishBadgesShow. */
-  wishBadgesShow() {}, async waitingUpdateBadge() {}, deviceMarkSidebar() {}, $: () => ({ addEventListener() {} }),
+  wishBadgesShow() {}, async waitingUpdateBadge() {}, deviceMarkSidebar() {}, updMarkDraw() {}, quickMenuDraw() {}, $: () => ({ addEventListener() {} }),
 });
 vm.runInContext(`${lockSource()}const deviceMode = () => mode;`, sctx);
 vm.runInContext(sidebarNames.map((n) => cut(n === 'function moreMenuGroups' ? more : deviceSource, n)).join('\n'), sctx);
@@ -88,18 +88,11 @@ ok(!duplicate.length, `keine Seite in zwei Reitergruppen${duplicate.length ? `: 
 
 // ---------- Settings › Features ----------
 const HEAD = literal(read('feature-switches.js'), 'FEAT_GROUPS_HEAD', '\n];').map(([k]) => k);
-const lctx = vm.createContext({ iconHtml });
-vm.runInContext(read('legacy/old-names.js'), lctx);
-/** Feature group in the current spelling. @param {string} g old or new name @returns {string} */
-const featureGroup = (g) => lctx.legacyValue('featureGroup', g);
-// Producer and reader together: the groups the server delivers are headings of the page as they are (no translation of old words needed) …
+// Producer and reader together: the groups the server delivers are headings of the page as they are
 const unknown = FEATURES.filter((f) => !HEAD.includes(f.group));
 ok(!unknown.length, `jede Funktion hat eine Überschrift${unknown.length ? `: ${unknown.map((f) => `${f.key}/${f.group}`).join(', ')}` : ''}`);
-// … and every old group word of an older server still leads to a heading
-const oldWords = vm.runInContext('Object.keys(LEGACY_VALUES.featureGroup)', lctx);
-ok(oldWords.every((w) => HEAD.includes(featureGroup(w))), 'alte Bereichswörter einer älteren Fassung führen zu einer Überschrift');
 ok(!HEAD.includes('money') && ['projects', 'accounting', 'evaluation'].every((k) => HEAD.includes(k)), `Überschriften: ${HEAD.join(', ')}`);
-const gr = (key) => featureGroup(FEATURES.find((f) => f.key === key)?.group);
+const gr = (key) => FEATURES.find((f) => f.key === key)?.group;
 ok(['customers', 'invoicing', 'dunning', 'quotation', 'yearly_list'].every((k) => gr(k) === 'accounting'), 'customers, invoice, dunning, quotation, yearly list under accounting');
 ok(['projects', 'calculator', 'board', 'calendar'].every((k) => gr(k) === 'projects') && ['costs', 'evaluation', 'year_review'].every((k) => gr(k) === 'evaluation'),
   'Projekte & Aufträge und Auswertung getrennt');
@@ -112,7 +105,7 @@ function searchList(slim) {
   const listeners = {}, search = { value: '', addEventListener: (type, fn) => { listeners[type] = fn; } }, none = { hidden: true };
   const fctx = vm.createContext({ iconHtml,
     /** Stand-in of the page: set. */
-    FEATURE_LIST: [featureInfo], legacyValue: lctx.legacyValue, state: { settings: {} }, store: { get: (_k, d) => d, set() {} }, terms: String, esc: String, feat: () => false,
+    FEATURE_LIST: [featureInfo], state: { settings: {} }, store: { get: (_k, d) => d, set() {} }, terms: String, esc: String, feat: () => false,
     grpSwitchHtml: () => '', jumpLinkHtml: () => '', inputEl: () => search, usageKindOf: () => (slim ? 'personal' : 'selling'),
     $: (sel) => (sel === '#feat-none' ? none : null), $$: (sel) => (sel === '.feat-grp' ? [fgroup] : sel === '[data-frow]' ? [row] : []),
   });
@@ -156,7 +149,7 @@ ok(run('toolbarOwn = null; toolbarCurrent().join()') === 'tablet,board,calendar,
 function accountBar(admin) {
   const filled = [], actx = vm.createContext({ iconHtml,
     /** Stand-in of the page: authLogout. */
-    me: { name: 'w', role_label: 'Werkstatt' }, isAdmin: () => admin, esc: String, authLogout() {}, authTwoFaSection() {}, startPageSection() {},
+    me: { name: 'w', role_label: 'Werkstatt' }, isAdmin: () => admin, esc: String, authLogout() {}, authTwoFaSection() {}, passkeySection() {}, startPageSection() {},
     /** Stand-in of the page: the section "Fehler melden". */
     reportSettingsHtml: () => '', reportSettingsSection() {},
     /** Stand-in of the page: authBindSection and its neighbours. */
@@ -184,6 +177,7 @@ const dctx = vm.createContext({ iconHtml, printersReal: (p) => p || [],
   fmtDate: (d) => d, fmtNum: (n) => String(n), fmtEur: (n) => `${n} €`, pagesFmtDur: () => '1 h', cssCol: (c) => c, pagesSolidColor: () => '#000',
 });
 vm.runInContext(read('legacy/old-names.js'), dctx);
+vm.runInContext(read('print-grams.js'), dctx);
 vm.runInContext(read('prints.js'), dctx);
 const d = (code) => vm.runInContext(code, dctx);
 d('printsPrinterFromLink(new URLSearchParams("t=history&printer=2"))');
@@ -217,7 +211,8 @@ const view = { innerHTML: 'FORMULAR', insertAdjacentHTML() {} };
 const button = () => ({ addEventListener() {}, dataset: {} });
 const pctx = vm.createContext({ iconHtml,
   document: { addEventListener() {} }, URLSearchParams, location: { hash: '#printer?t=record', hostname: 'layerholm' },
-  history: { replaceState: (_a, _b, h) => { replaced.push(h); pctx.location.hash = h; } }, feat: () => true, viewerOnly: () => false, view: view, formModal: { open: false },
+  history: { replaceState: (_a, _b, h) => { replaced.push(h); pctx.location.hash = h; } }, feat: () => true, viewerOnly: () => false, view: view,
+  areaOff: () => false, formModal: { open: false },
   esc: (s) => String(s ?? ''), cssCol: (c) => c, fmtDate: (d) => d, fmtNum: (n) => String(n), localIsoDate: () => '2026-11-28', pagesFmtDur: () => '1 h',
   pointerFree: () => Promise.resolve(),
   pagesTimeHhmm: () => '08:00', ICON: { trash: '🗑' }, routerSetTitle() {}, routerSetTopinfo() {}, routerPrintCounts: { record: 2, history: 1, queue: 0 },

@@ -9,18 +9,20 @@ import fs from 'node:fs';
 import { errorText, jsonOr, noDatabaseText, TZ } from '../util/util.js';
 import { zoneParts } from '../util/local-time.js';
 import path from 'node:path';
+import { beforeBetaRefuse, PRE_BETA_TEXT } from './legacy/pre-beta.js';
 import { DELETE_LIST_FILE, deleteListRead, deleteListMerge } from '../db/delete-list.js';
 import { encryptPower, isEncrypted, decrypt, checkWithKey, EncryptionError } from '../auth/encryption.js';
 import { encryptionKey, encryptionKeyForWriting } from '../auth/backup-setting.js';
-import { legacyUseNote } from './legacy-use.js';
 import { UNKNOWN_VERSION } from './version.js';
 import { pipeline } from 'node:stream/promises';
+import { replacing, databaseSound, wishFilesWithoutWishRemove, BROKEN_DATABASE } from './restore-files.js';
 import { DB_NAME } from '../db/database-name.js';
-import { oldSettingName } from '../db/names-migration.js';
-import { dataNameNew } from './data-names.js';
+import { isOldDataName } from './data-names.js';
 import { encryptFailure, removeSure, copyWhole, closeStream } from './write-failure.js';
-import { NAMES_MARKS, OPEN_MARK, OPEN_MARKS, spaceCheck, stateMarks } from '../db/names-before.js';
-import { OLD_KIND_FIELD, beforeOld, BEFORE_PREFIX, UPDATE_PREFIX, ROLLBACK_RE, UPDATE_RE, PRE_RE, INFO_NAMES, NIGHT_STEMS, COMPLETE_WORDS } from './package-names.js';
+import { NAMES_MARKS, OPEN_MARK, OPEN_MARKS, stateMarks } from '../db/names-before.js';
+import { ENCRYPTING, encryptLeftoversRemove } from './encrypt-leftovers.js';
+import { OLD_PACKAGE_MARK, isOldMediaMark, beforeOld, BEFORE_PREFIX, UPDATE_PREFIX, ROLLBACK_RE, UPDATE_RE, PRE_RE, INFO_NAMES, NIGHT_STEMS,
+  COMPLETE_WORDS } from './package-names.js';
 import { ONLY_FILES, packNote } from './package-names.js';
 /** Folders in the migration package ('Einstellungen › Datensicherung › Umziehen'); clips and time-lapses go only into the complete backup */
 /** Files for print wishes: photos (lib/guests/wish-photo.js) and uploaded models of the guests (lib/guests/wish-files.js, folder
@@ -43,8 +45,7 @@ export const COMPLETE_FOLDER = ['library', 'archive', 'queue', 'photos', 'purcha
 export const PACKAGE_FILES = ['print-graphic.png', 'background.img', DELETE_LIST_FILE];
 /**
  * Capsules of the guest gateway (password hash, TOTP) together with the key (lib/gateway/gateway-link.js). They go only into ENCRYPTED packages (bt10-09:
- * otherwise secrets and key would sit side by side in plaintext) and are put back only where they do not exist yet (never overwrite).
- */
+ * otherwise secrets and key would sit side by side in plaintext) and are put back only where they do not exist yet (never overwrite). */
 export const GATEWAY_FILES = ['gateway-capsules.json', 'gateway-capsule.key'];
 /** Single files of a package: with the gateway capsules only if the package is encrypted. @param {unknown} encrypted key or null @returns {string[]} */
 export const packageFilesFor = (encrypted) => (encrypted ? [...PACKAGE_FILES, ...GATEWAY_FILES] : PACKAGE_FILES);
@@ -117,13 +118,13 @@ export const BEFORE_KEEP = 3;
 export const LAST_VERSION = 'last_version';
 
 /**
- * Value of a setting at the start, also before the names switch: the row under the current name wins, else the one under the old name.
+ * Value of a setting at the start.
  * @param {import('./types.js').Db} db database
  * @param {string} name current name of the setting
  * @returns {{ value: string }|undefined}
  */
 function settingAtStart(db, name) {
-  return /** @type {{ value: string }|undefined} */ (db.prepare('SELECT value FROM settings WHERE key IN (?, ?) ORDER BY key = ? DESC').get(name, oldSettingName(name), name));
+  return /** @type {{ value: string }|undefined} */ (db.prepare('SELECT value FROM settings WHERE key = ?').get(name));
 }
 
 /**
@@ -135,17 +136,15 @@ function settingAtStart(db, name) {
  * @param {string} backupDir backup folder
  * @param {() => string} today date YYYY-MM-DD
  * @param {string} version running version (VERSION)
- * @param {{ names?: boolean, beforeWrite?: () => void }} [opt] beforeWrite: runs as soon as it is certain that a state will be created, and before the first file (may throw).
- *   names: the start converts the names. Then the copy is always created (also in development and with the same
- *   version), carries a marker file for the way back and needs enough free space; otherwise the function throws (bt12-8, bt12-9: one copy, not two)
+ * @param {{ beforeWrite?: () => void }} [opt] beforeWrite: runs as soon as it is certain that a state will be created, and before the first file (may throw)
  * @returns {string|null} path of the backup, null = nothing backed up
  */
-export function beforeUpdateSave(db, backupDir, today, version, { names = false, beforeWrite = () => {} } = {}) {
-  if (version === 'Entwicklung' && !names) return null;
+export function beforeUpdateSave(db, backupDir, today, version, { beforeWrite = () => {} } = {}) {
+  if (version === 'Entwicklung') return null;
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'").get()) return null; // new database
   const row = settingAtStart(db, LAST_VERSION);
   const unknown = version === UNKNOWN_VERSION;
-  if (row && String(row.value) === JSON.stringify(version) && !names && !unknown) return null;
+  if (row && String(row.value) === JSON.stringify(version) && !unknown) return null;
   // own name outside the rotation `Stand vorher` (audit run 9, BT9d-01): three restarts after a crash of the new version
   // or a rollback would otherwise push out exactly this state. In the middle of the transition (crash loop: marker `.pending` lies next to it) it stays;
   // a state from an earlier, completed transition is replaced (audit run 10 D2, f2d2-2/a2bd2-3: update, way back, update delivered old data).
@@ -156,12 +155,11 @@ export function beforeUpdateSave(db, backupDir, today, version, { names = false,
   const preOld = path.join(backupDir, beforeOld(path.basename(pre))); // the same state under the prefix of the previous version (after a way back)
   if ([pre, preOld].some((p) => fs.existsSync(p) && (unknown || OPEN_MARKS.some((end) => fs.existsSync(`${p}${end}`))))) return null;
   beforeWrite();
-  if (names) spaceCheck(db, backupDir);
   fs.mkdirSync(backupDir, { recursive: true });
   const tmp = `${pre}.tmp`;
   try { db.exec(`VACUUM INTO '${tmp.replace(/'/g, "''")}'`); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   fs.renameSync(tmp, pre);
-  stateMarks(pre, openUrl, version, names ? old : null);
+  stateMarks(pre, openUrl, version);
   updatesRotate(backupDir);
   return pre;
 }
@@ -195,8 +193,6 @@ export function beforeUpdateFinish(backupDir) {
  */
 export function keyOutDatabase(db) {
   try {
-    // before the names switch (lib/db/names-migration.js) the key still has its old name: then read the old one,
-    // so that the state before the switch is encrypted just like the packages
     const row = settingAtStart(db, 'backup_encryption');
     return row ? encryptionKey(row.value) : null;
   } catch { return null; } // no settings or unreadable: as without encryption
@@ -223,12 +219,13 @@ export function keyForWritingDatabase(db) {
  * @param {string} backupDir backup folder
  * @param {() => string} today date YYYY-MM-DD
  * @param {string} version running version (VERSION)
- * @param {{ names?: boolean, onError?: (e: unknown) => void }} [opt] see beforeUpdateSave; onError receives the cause of a failure (for the message of the start)
+ * @param {{ onError?: (e: unknown) => void }} [opt] see beforeUpdateSave; onError receives the cause of a failure (for the message of the start)
  * @returns {Promise<boolean>} true = backed up or nothing to back up, false = failed
  */
 export async function beforeUpdateTryEncrypted(db, backupDir, today, version, opt = {}) {
   /** @type {string|null} */ let pre = null;
   try {
+    encryptLeftoversRemove(backupDir, [...OPEN_MARKS, ...NAMES_MARKS]);
     /** @type {import('../auth/encryption.js').KeyMaterial|null} */ let key = null;
     // the key is read before the state is created: if it is unusable, it aborts without a plaintext state (K1b)
     /** Read the key as soon as a state is created. @returns {void} */
@@ -347,7 +344,7 @@ export async function beforeStateCreate(vacuumInto, db, backupDir, today, key, p
  */
 export async function beforeEncrypt(pre, key, what = 'Der Stand vor dem Vorgang') {
   if (!key) return false;
-  const tmp = `${pre}.enc.tmp`;
+  const tmp = `${pre}${ENCRYPTING}`;
   /** @type {{ out: import('node:fs').WriteStream|null, error: unknown }} */
   const state = { out: null, error: null };
   try {
@@ -395,27 +392,22 @@ const PLAINTEXT_MESSAGE = 'Dieses Paket ist NICHT verschlüsselt, die Verschlüs
  * @throws {Error} HttpError 409
  */
 export function plaintextLock(key, yes, HttpError) { if (key && !yes) throw Object.assign(new HttpError(HTTP_CONFLICT, PLAINTEXT_MESSAGE), { reason: 'package_plain' }); }
-/** Marker (`kind`, until NAMES_VERSION 8 `art`) of a media package in layerholm-migration.json; older packages carry `medien` */
+/** Marker (`kind`) of a media package in layerholm-migration.json */
 export const MEDIA_KIND = 'media';
-/** all markers a media package can carry (new and old) */
-const MEDIA_KINDS = [MEDIA_KIND, OLD_KIND_FIELD.mediaKind];
 /**
- * Kind of a package from its info file: `kind` (K1), for packages of earlier versions `art`.
+ * Kind of a package from its info file.
  * @param {Record<string, any>|null|undefined} info content of layerholm-migration.json
  * @returns {string} the kind, empty when the package has none
  */
-export function packageKind(info) {
-  const old = OLD_KIND_FIELD.old;
-  if (info?.kind === undefined && info?.[old] !== undefined) legacyUseNote('read', `Paketkopf: ${old}`, 'kind');
-  return String(info?.kind ?? info?.[old] ?? '');
-}
+export function packageKind(info) { return String(info?.kind ?? ''); }
 /** Folder for complete backups on the NAS of the user (a visible name: users browse this folder) */
 export const COMPLETE_SUBFOLDER = 'Komplett';
-/** Name of the marker file in the package */
-const INFO_NAME = INFO_NAMES[0];
+const INFO_NAME = INFO_NAMES[0]; // name of the marker file in the package
 /** a restored database must have at least this many of the typical tables (spools, settings, users) */
 const MIN_KNOWN_TABLES = 2;
 
+/** A package without its end (cut off while copying or downloading) */
+const TRUNCATED = 'Umzugspaket unvollständig: Das Ende fehlt. Es wurde nichts geändert. Nimm eine andere Sicherung oder lade die Datei noch einmal.';
 /** tar works in blocks of 512 bytes (header, padded content, end blocks) */
 const TAR_BLOCK = 512;
 /** Chunk size when copying out an entry – limits the memory needed */
@@ -734,9 +726,10 @@ function createTarEntries(deps) {
    * @returns {string|null} target path or null
    */
   function tarTarget(name, type, dbOut, stage, gotDb) {
-    const cleanName = name.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/^layerholm-(migration|umzug)[^/]*\//, '');
-    // old packages carry the German names ('kaufbelege/…', 'druck-grafik.png'): map them to the new ones
-    const parts = cleanName.split('/').filter(Boolean).map((p, i) => (i === 0 ? dataNameNew(p) : p));
+    const cleanName = name.replace(/\\/g, '/').replace(/^\.?\//, '').replace(/^layerholm-migration[^/]*\//, '');
+    const parts = cleanName.split('/').filter(Boolean);
+    // a package from before the beta, with or without database: nothing of it is taken over
+    if (cleanName === OLD_PACKAGE_MARK || isOldDataName(parts[0] ?? '')) throw new HttpError(HTTP_CONFLICT, PRE_BETA_TEXT);
     const allowed = (type === '0' || type === '\0') && !parts.some((p) => p === '..' || p.startsWith('.') || p.includes(':'));
     if (!allowed || !parts.length) return null;
     if (parts.length === 1 && /\.db$/i.test(parts[0]) && !gotDb) return dbOut;
@@ -849,8 +842,11 @@ export function createPackageReader({ HttpError }) {
   async function untar(file, dbOut, stage, dbOnly = false, needDb = true) {
     const fh = await fs.promises.open(file, 'r');
     let result;
-    try { result = await extractEntries(tarReader(fh), dbOut, stage, dbOnly); } finally { await fh.close(); }
+    const reading = tarReader(fh);
+    try { result = await extractEntries(reading, dbOut, stage, dbOnly); } finally { await fh.close(); }
     if (needDb && !result.gotDb) throw new HttpError(400, result.files ? ONLY_FILES : noDatabaseText(0));
+    // cut off behind an entry, everything read so far looks fine: every version writes the two end blocks, so they must be there
+    if (reading.eof) throw new HttpError(400, TRUNCATED);
     return result.files;
   }
 
@@ -870,7 +866,7 @@ export function createPackageReader({ HttpError }) {
   }
 
   /**
-   * Read the marker (layerholm-migration.json, earlier layerholm-umzug.json) of a package – null if it has none.
+   * Read the marker (layerholm-migration.json) of a package – null if it has none.
    * @param {string} file package file
    * @returns {Promise<Record<string, any> | null>}
    */
@@ -923,33 +919,38 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
    * @param {string} stage intermediate folder
    * @param {string} folder folder name in the package
    * @param {boolean} onlyMedia media package
+   * @param {import('./restore-files.js').Replaced} replaced keeps what gets replaced
    * @returns {Promise<void>}
    */
-  async function moveFolder(stage, folder, onlyMedia) {
+  async function moveFolder(stage, folder, onlyMedia, replaced) {
     if (!fs.existsSync(path.join(stage, folder))) return;
     for (const [rel, full] of await walk(path.join(stage, folder), '', [])) {
       const target = path.join(folderDir(DATA_DIR, folder), rel);
       if (onlyMedia && NOT_OVERWRITE.includes(folder) && fs.existsSync(target)) fs.rmSync(full, { force: true });
-      else moveFile(full, target);
+      else replaced.put(full, target, path.join(folder, rel), moveFile);
     }
   }
   /**
    * Put files from the intermediate folder into their place.
    * @param {string} stage intermediate folder
+   * @param {import('./restore-files.js').Replaced} replaced keeps what gets replaced
    * @param {boolean} [onlyMedia] media package: take over only photos and clips, discard everything else in it
    * @param {boolean} [encrypted] package was encrypted: only then do the gateway files count (otherwise keys and capsules lie open in the package)
    * @returns {Promise<{ gatewayIgnored: boolean }>}
    */
-  async function moveInto(stage, onlyMedia = false, encrypted = false) {
-    for (const folder of onlyMedia ? NIGHT_MEDIA_FOLDER : ALLOWED_FOLDER) await moveFolder(stage, folder, onlyMedia);
+  async function moveInto(stage, replaced, onlyMedia = false, encrypted = false) {
+    for (const folder of onlyMedia ? NIGHT_MEDIA_FOLDER : ALLOWED_FOLDER) await moveFolder(stage, folder, onlyMedia, replaced);
     if (onlyMedia) return { gatewayIgnored: false };
     for (const name of PACKAGE_FILES) {
       const src = path.join(stage, '_files', name);
       if (!fs.existsSync(src)) continue;
       if (name === DELETE_LIST_FILE) deleteListMerge(DATA_DIR, src);
-      else moveFile(src, path.join(DATA_DIR, name));
+      else replaced.put(src, path.join(DATA_DIR, name), name, moveFile);
     }
-    if (encrypted) { gatewayFilesPutBack(stage, DATA_DIR, moveFile); return { gatewayIgnored: false }; }
+    if (encrypted) {
+      gatewayFilesPutBack(stage, DATA_DIR, (from, to) => replaced.put(from, to, path.basename(to), moveFile));
+      return { gatewayIgnored: false };
+    }
     const ignored = GATEWAY_FILES.some((n) => fs.existsSync(path.join(stage, '_files', n)));
     if (ignored) console.log('Paket ohne Verschlüsselung: Kapseln und Schlüssel des Gast-Zugangs darin wurden nicht übernommen');
     return { gatewayIgnored: ignored };
@@ -961,36 +962,14 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
    * @throws {Error} HttpError 400 if it is not a Layerholm database
    */
   function checkBackupDatabase(dbFile) {
-    if (!fileIsSqlite(dbFile)) throw new HttpError(400, 'Die Datenbank im Paket ist beschädigt');
+    if (!fileIsSqlite(dbFile) || !databaseSound(dbFile)) throw new HttpError(400, BROKEN_DATABASE);
     db.prepare('ATTACH DATABASE ? AS chk').run(dbFile);
     let knownTables;
     try {
       knownTables = db.prepare("SELECT COUNT(*) AS n FROM chk.sqlite_master WHERE type = 'table' AND name IN ('spools', 'settings', 'users')").get().n;
     } finally { db.exec('DETACH DATABASE chk'); }
     if (knownTables < MIN_KNOWN_TABLES) throw new HttpError(400, 'Das ist keine Layerholm-Sicherung');
-  }
-
-  /**
-   * Remove photos and models of wishes that do not (or no longer) exist in the database or whose photo/file is deleted there –
-   * after a media package: it may contain photos of deleted guests, the database (including the deletion list) is not restored in the process.
-   * @returns {number} removed files/folders
-   */
-  function wishFilesWithoutWishRemove() {
-    // without a wish table (print wishes never used, test database) nothing is known – then delete nothing
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wishes'").get()) return 0;
-    let n = 0;
-    const fotos = new Set(db.prepare('SELECT photo FROM wishes WHERE photo IS NOT NULL').all().map((r) => String(r.photo)));
-    const photoDir = folderDir(DATA_DIR, 'wish-photos');
-    for (const f of fs.existsSync(photoDir) ? fs.readdirSync(photoDir) : []) {
-      if (!fotos.has(f)) { fs.rmSync(path.join(photoDir, f), { recursive: true, force: true }); n++; }
-    }
-    const withFile = new Set(db.prepare('SELECT id FROM wishes WHERE file_name IS NOT NULL').all().map((r) => String(r.id)));
-    const qDir = folderDir(DATA_DIR, 'quarantine');
-    for (const d of fs.existsSync(qDir) ? fs.readdirSync(qDir) : []) {
-      if (!withFile.has(d)) { fs.rmSync(path.join(qDir, d), { recursive: true, force: true }); n++; }
-    }
-    if (n) console.log(`Medienpaket: ${n} Wunsch-Datei(en) ohne Wunsch entfernt (gelöschte Gäste bleiben gelöscht)`);
-    return n;
+    beforeBetaRefuse(dbFile, HttpError);
   }
 
   /**
@@ -1004,8 +983,8 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
     const stage = `${work}-files`;
     try {
       const files = await reader.untar(file, `${work}.db`, stage, false, false);
-      if (files) await moveInto(stage, true);
-      if (files) wishFilesWithoutWishRemove();
+      if (files) await replacing(BACKUP_DIR, HttpError, (replaced) => moveInto(stage, replaced, true));
+      if (files) wishFilesWithoutWishRemove(db, folderDir(DATA_DIR, 'wish-photos'), folderDir(DATA_DIR, 'quarantine'));
       return { tables: 0, files, before: '', media: true, receiptsMissing: receiptsWithoutFile(db, DATA_DIR) };
     } finally {
       fs.rmSync(`${work}.db`, { force: true }); // if a database was in it after all: it is not restored
@@ -1022,22 +1001,22 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
    *   name of the previous-state backup; media: was a media package (files only, data unchanged); receiptsMissing: receipts of the database without a file
    */
   async function importFile(source, opt = {}) {
-    const work = workName(BACKUP_DIR), dbFile = `${work}.db`, stage = `${work}-files`, clear = `${work}.clear`;
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const work = workName(BACKUP_DIR), dbFile = `${work}.db`, stage = `${work}-files`, clear = `${work}.clear`; fs.mkdirSync(BACKUP_DIR, { recursive: true });
     try {
       const file = await clearFile(source, clear, opt.password, HttpError, { key: key(), plaintextConfirmed: opt.plaintextConfirmed });
       const info = fileIsSqlite(file) ? { only: 'database' } : await reader.readInfo(file);
-      if (MEDIA_KINDS.includes(packageKind(info))) return await importMedia(file, work);
+      if (isOldMediaMark(info)) throw new HttpError(HTTP_CONFLICT, PRE_BETA_TEXT);
+      if (packageKind(info) === MEDIA_KIND) return await importMedia(file, work);
       const files = fileIsSqlite(file) ? (fs.copyFileSync(file, dbFile), 0) : await reader.untar(file, dbFile, stage);
       checkBackupDatabase(dbFile);
-      // own deletion list unreadable → abort before anything is replaced (otherwise deleted people would come back, lib/db/delete-list.js)
-      try { deleteListRead(DATA_DIR); } catch (err) { throw new HttpError(409, errorText(err)); }
+      deleteListCheck(DATA_DIR, HttpError);
       const before = path.basename(await beforeStateCreate(vacuumInto, db, BACKUP_DIR, today, writeKey(), '', BEFORE_IMPORT));
-      // first the files, then the database: on restore, trash.restoreBackup applies the deletion list (lib/db/delete-list.js) –
-      // it finds photos of deleted guests via their wishes and must already find the files for that (audit run 5, BT-2/K5-1).
-      // The database is checked beforehand (checkBackupDatabase).
-      const moved = files ? await moveInto(stage, false, isEncrypted(source)) : { gatewayIgnored: false };
-      const r = trash.restoreBackup(dbFile, { keepCredentials: typeof accessesKeep === 'function' ? accessesKeep() : accessesKeep });
+      // first the files, then the database (checked above): trash.restoreBackup applies the deletion list (lib/db/delete-list.js),
+      // it finds photos of deleted guests via their wishes and must already find the files for that (audit run 5, BT-2/K5-1)
+      const { moved, r } = await replacing(BACKUP_DIR, HttpError, async (replaced) => ({
+        moved: files ? await moveInto(stage, replaced, false, isEncrypted(source)) : { gatewayIgnored: false },
+        r: trash.restoreBackup(dbFile, { keepCredentials: typeof accessesKeep === 'function' ? accessesKeep() : accessesKeep }),
+      }));
       const notes = { ...(moved.gatewayIgnored ? { gatewayIgnored: true } : {}), ...(r.test_notice ? { testNotice: r.test_notice } : {}) };
       const packageLeftOut = packNote(info?.only || packageKind(info), files, opt.photos);
       return { tables: r.tables, files, before, receiptsMissing: receiptsWithoutFile(db, DATA_DIR), packageLeftOut, ...notes };
@@ -1047,6 +1026,16 @@ export function createPackageImport({ db, DATA_DIR, HttpError, trash, today, kee
     }
   }
   return { importFile, reader, checkBackupDatabase };
+}
+
+/**
+ * Own deletion list unreadable → abort before anything is replaced (otherwise deleted people would come back, lib/db/delete-list.js).
+ * @param {string} dir data folder
+ * @param {import('./types.js').HttpErrorClass} HttpError
+ * @returns {void}
+ */
+function deleteListCheck(dir, HttpError) {
+  try { deleteListRead(dir); } catch (err) { throw new HttpError(409, errorText(err)); }
 }
 
 /**

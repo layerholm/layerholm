@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { loadScripts } from './browser-source.mjs';
 
-const ctx = loadScripts(['terms.js', 'gfx.js', 'printer-drawings.js'], { esc: String, cssCol: String, window: {}, state: {}, $: () => null });
+const ctx = loadScripts(['terms.js', 'gfx.js', 'printer-drawings.js'], { esc: String, cssCol: String, spoolSvgPaint: () => null, window: {}, state: {}, $: () => null });
 const DRAWING_MODELS = vm.runInContext('DRAWING_MODELS', ctx);
 const { printerType } = ctx;
 ctx.gfxPrintObj = () => ({ svg: '', ow: 40, vis: 0 }); // the printed object needs a canvas and plays no part here

@@ -2,17 +2,19 @@
 import { groupBy, DEFAULT_SPOOL_G, round2, round3, jsonOr } from '../util/util.js';
 import { USE_MIN_DAYS, usePerDay, useWindowSql } from '../inventory/use-rate.js';
 import { varietyGroupKey } from '../inventory/varieties.js';
-import { failedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
+import { failedSql, markedSql, openOutcomeSql, ratedSql, succeededSql } from '../db/open-print.js';
 import { consumedSql, lostSql, shortfallLine, spoolFacts } from '../inventory/spool-facts.js';
 import { SECONDS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { GRAMS_PER_KG, WATT_PER_KW, COST_KINDS_SQL, costKinds } from '../printing/print-costs.js';
 import { periodCompute, periodCondition, periodBarsCondition } from '../util/period.js';
 import { projectStock } from '../inventory/project-stock.js';
+import { priceSql, vatConfig } from '../inventory/vat-price.js';
+import { gramsPerVariety } from './month-review.js';
 
 /**
  * What createEvaluations adds to the core (areas: see Core in lib/core/core.js).
  * @typedef {object} CoreEvaluations
- * @property {() => Record<number, { days: number; per_week_g: number; date: string; }>} spoolForecast
+ * @property {(far?: boolean) => Record<number, { days: number; per_week_g: number; date: string; }>} spoolForecast
  * @property {(period?: Period|null, me?: import('../core/types.js').AppUser|null) => object} insights evaluations: usage, range, prints, problems, warranties, cost rates.
  */
 /** @typedef {import('../core/types.js').DbRow} DbRow */
@@ -32,9 +34,9 @@ function insightsUsage(db, barPeriod, period) {
     WHERE ${consumedSql(db)} AND ${bars.sql} GROUP BY month ORDER BY month`).all(...bars.args);
   const used = `FROM usage_log u JOIN spool_facts s ON s.id = u.spool_id WHERE ${consumedSql(db, 'u.')} AND ${range.sql}`;
   const byMaterial = db.prepare(`SELECT COALESCE(s.material,'–') AS material, ROUND(-SUM(u.delta_g)/1000.0, 3) AS kg,
-    ROUND(SUM(-u.delta_g * COALESCE(s.price,0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost ${used} GROUP BY namekey(s.material)
+    ROUND(SUM(-u.delta_g * COALESCE(${priceSql(vatConfig(db).net, 's.')},0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost ${used} GROUP BY namekey(s.material)
     ORDER BY kg DESC`).all(...range.args);
-  const byColor = db.prepare(`SELECT s.manufacturer, s.material, COALESCE(s.color,'') AS color, MAX(s.color_hex) AS color_hex,
+  const byColor = db.prepare(`SELECT s.manufacturer, s.material, COALESCE(s.color,'') AS color, MAX(s.color_hex) AS color_hex, MAX(s.more_colors) AS more_colors,
     ROUND(-SUM(u.delta_g)/1000.0, 3) AS kg ${used} GROUP BY namekey(s.manufacturer), namekey(s.material), namekey(COALESCE(s.color,''))
     ORDER BY kg DESC LIMIT 12`).all(...range.args);
   return { months, byMaterial, byColor };
@@ -49,7 +51,7 @@ function insightsShortfall(db, period) {
   spoolFacts(db);
   const range = periodCondition(period, 'u.date');
   const sum = db.prepare(`SELECT COUNT(DISTINCT u.spool_id) AS spools, ROUND(-SUM(u.delta_g), 1) AS g,
-    ROUND(SUM(-u.delta_g * COALESCE(s.price,0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost
+    ROUND(SUM(-u.delta_g * COALESCE(${priceSql(vatConfig(db).net, 's.')},0) / COALESCE(NULLIF(s.weight_g,0),${DEFAULT_SPOOL_G})), 2) AS cost
     FROM usage_log u LEFT JOIN spool_facts s ON s.id = u.spool_id WHERE u.delta_g < 0 AND ${shortfallLine('u.')} AND ${range.sql}`).get(...range.args);
   return sum?.spools ? { spools: Number(sum.spools), g: Number(sum.g), cost: Number(sum.cost) } : null;
 }
@@ -156,9 +158,10 @@ export function createEvaluations(core) {
   // Only from 20 g of consumption; period of at least 14 days (otherwise a single large print would be extrapolated).
   /**
    * Returns spool ID → expected to be empty.
+   * @param {boolean} [far] also spools that last more than a year (the spool card says so)
    * @returns {Record<number, { days: number, per_week_g: number, date: string }>} spool ID → expected to be empty
    */
-  function spoolForecast() {
+  function spoolForecast(far = false) {
     const rows = db.prepare(`SELECT u.spool_id AS id, -SUM(u.delta_g) AS g, MIN(u.date) AS first FROM usage_log u JOIN spools s ON s.id = u.spool_id
       WHERE ${consumedSql(db, 'u.')} AND ${useWindowSql('u.date')} AND s.status <> 'empty' GROUP BY u.spool_id`).all();
     const out = /** @type {Record<number, { days: number, per_week_g: number, date: string }>} */ ({});
@@ -170,7 +173,7 @@ export function createEvaluations(core) {
       if (rem === null || rem <= 0) continue;
       const perDay = usePerDay(r.g, r.first);
       const days = Math.round(rem / perDay);
-      if (days > 365) continue; // over a year: no meaningful value
+      if (days > 365 && !far) continue; // over a year: no meaningful value in a list
       out[r.id] = { days, per_week_g: Math.round(perDay * 7), date: addDays(today(), Math.round(days)) }; // German date, not UTC
     }
     return out;
@@ -221,6 +224,7 @@ export function createEvaluations(core) {
     const pr = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(duration_s),0)/3600.0 AS hours, COALESCE(SUM(grams),0) AS grams,
       COALESCE(SUM(cost_total),0) AS cost, SUM(${failedSql('prints')}) AS failed,
       COALESCE(SUM(${openOutcomeSql('prints')}),0) AS unrated, COALESCE(SUM(CASE WHEN ${openOutcomeSql('prints')} THEN grams END),0) AS unrated_g,
+      COALESCE(SUM(${markedSql('prints')}),0) AS marked, COALESCE(SUM(CASE WHEN ${markedSql('prints')} THEN grams END),0) AS marked_g,
       COALESCE(SUM(CASE WHEN ${failedSql('prints')} AND COALESCE(waste_pct,100) < 100 THEN 1 END),0) AS partial,
       COALESCE(SUM(CASE WHEN ${ratedSql('prints')} THEN grams * COALESCE(waste_pct, CASE WHEN success = 0 THEN 100 ELSE 0 END) / 100.0 END),0) AS failed_grams,
       COALESCE(SUM(CASE WHEN ${ratedSql('prints')} THEN cost_total * COALESCE(waste_pct, CASE WHEN success = 0 THEN 100 ELSE 0 END) / 100.0 END),0) AS failed_cost
@@ -280,6 +284,15 @@ export function createYearReview(core) {
       .map((r) => r.y).filter((y) => YEAR_RE.test(y));
   }
   /**
+   * The year the page opens with: the newest with prints, so that a roll bought in January does not hide the year before.
+   * @param {string[]} years years with prints or spool purchases, newest first
+   * @returns {string}
+   */
+  function newestReviewYear(years) {
+    const printed = String(db.prepare('SELECT MAX(substr(date, 1, 4)) AS y FROM prints').get()?.y ?? '');
+    return years.includes(printed) ? printed : years[0] || today().slice(0, 4);
+  }
+  /**
    * Prints and costs per month for the year review.
    * @param {string} from first day (YYYY-MM-DD)
    * @param {string} to last day
@@ -318,7 +331,7 @@ export function createYearReview(core) {
    */
   function reviewFilament(from, to) {
     spoolFacts(db);
-    const colors = db.prepare(`SELECT s.color, s.color_hex, s.material, s.manufacturer, SUM(pi.grams) AS g
+    const colors = db.prepare(`SELECT s.color, s.color_hex, s.more_colors, s.material, s.manufacturer, SUM(pi.grams) AS g
       FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id
       WHERE p.date BETWEEN ? AND ? GROUP BY namekey(COALESCE(s.color, '')), namekey(COALESCE(s.color_hex, '')) ORDER BY g DESC LIMIT 8`).all(from, to).map((r) => ({ ...r,
         g: Math.round(r.g) }));
@@ -335,7 +348,7 @@ export function createYearReview(core) {
   function reviewRecords(from, to) {
     return {
       printers: db.prepare(`SELECT pr.id, pr.name, COUNT(p.id) AS n, COALESCE(SUM(p.duration_s), 0) AS s, COALESCE(SUM(p.grams), 0) AS g,
-        COALESCE(SUM(${succeededSql('p')}), 0) AS ok, COALESCE(SUM(${openOutcomeSql('p')}), 0) AS unrated
+        COALESCE(SUM(${succeededSql('p')}), 0) AS ok, COALESCE(SUM(${openOutcomeSql('p')}), 0) AS unrated, COALESCE(SUM(${markedSql('p')}), 0) AS marked
         FROM printers pr JOIN prints p ON p.printer_id = pr.id AND p.date BETWEEN ? AND ? GROUP BY pr.id ORDER BY s DESC`).all(from, to).map((r) => ({ ...r,
           hours: round2(r.s / SECONDS_PER_HOUR), kg: round3(r.g / GRAMS_PER_KG) })),
       longest: db.prepare('SELECT id, name, date, duration_s FROM prints WHERE date BETWEEN ? AND ? ORDER BY duration_s DESC LIMIT 1').get(from, to) || null,
@@ -367,15 +380,15 @@ export function createYearReview(core) {
   }
   /**
    * Year review: key figures, months, colours, models, records, stock and upkeep of a year.
-   * @param {string|number} [yearIn] year; missing (or invalid): the newest with data
+   * @param {string|number} [yearIn] year; missing (or invalid): the newest with prints
    * @returns {object}
    */
   function yearReview(yearIn) {
     const years = reviewYears();
-    const year = YEAR_RE.test(String(yearIn || '')) ? String(yearIn) : years[0] || today().slice(0, 4);
+    const year = YEAR_RE.test(String(yearIn || '')) ? String(yearIn) : newestReviewYear(years);
     const from = `${year}-01-01`, to = `${year}-12-31`;
     const P = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${succeededSql('prints')}), 0) AS ok, COALESCE(SUM(${openOutcomeSql('prints')}), 0) AS unrated,
-      COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g,
+      COALESCE(SUM(${markedSql('prints')}), 0) AS marked, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g,
       COALESCE(SUM(cost_total), 0) AS cost,
       COALESCE(SUM(cost_material), 0) AS mat, COALESCE(SUM(cost_power), 0) AS power, COALESCE(SUM(energy_wh), 0) AS wh, ${COST_KINDS_SQL},
       COALESCE(SUM(CASE WHEN sale = 1 THEN 1 ELSE 0 END), 0) AS sold
@@ -383,12 +396,12 @@ export function createYearReview(core) {
     const { colors, materials } = reviewFilament(from, to);
     const rec = reviewRecords(from, to);
     const upkeep = reviewUpkeep(from, to);
-    return { year, years, prints: P.n, ok: P.ok, unrated: Number(P?.unrated),
+    return { year, years, prints: P.n, ok: P.ok, unrated: Number(P?.unrated), marked: Number(P?.marked),
       hours: round2(P.s / SECONDS_PER_HOUR), kg: round3(P.g / GRAMS_PER_KG), cost: round2(P.cost), material: round2(P.mat),
       power: round2(P.power), ...costKinds(P), kwh: round2(P.wh / WATT_PER_KW), sold: P.sold,
       months: reviewMonths(from, to), colors, materials, designs: reviewDesigns(from, to), printers: rec.printers, longest: rec.longest, heaviest: rec.heaviest,
         fails: rec.fails, busiest: rec.busiest,
-      bought: upkeep.bought, emptied: upkeep.emptied, dried: upkeep.dried, maint: upkeep.maint, waste: core.wasteOfDays?.(from, to) };
+      lengths: gramsPerVariety(db, from, to), bought: upkeep.bought, emptied: upkeep.emptied, dried: upkeep.dried, maint: upkeep.maint, waste: core.wasteOfDays?.(from, to) };
   }
 
   Object.assign(core, /** @satisfies {CoreYearReview} */ ({ yearReview }));

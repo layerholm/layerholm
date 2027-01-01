@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { ok, setFeatures, waitUntil } from './helpers.mjs';
 import { requireEdge, edgeSession } from './edge-page.mjs';
 import { eachScreen } from './edge-cdp.mjs';
-import { startTwoPrinterApp, waitQueueFit, queueTestFile } from './fake-moonraker.mjs';
+import { startTwoPrinterApp, waitQueueFit, queueTestFile, openEntryFolds } from './fake-moonraker.mjs';
 
 requireEdge();
 /** Press "✓ Gedruckt" on an entry, then "Rückgängig" in the notice. @param {any} page @param {any} call @param {number} id @param {number} qty @returns {Promise<void>} */
@@ -35,6 +35,7 @@ try {
   await edgeSession('edge-queue-both-', S, call, async (page, edge) => {
     await eachScreen(edge, async ({ tag, width }) => {
       ok(await page.open('#printer?t=queue', "!!document.querySelector('.q-printers')"), `${tag}: Warteschlange steht`);
+      await openEntryFolds(page);
       const text = await page.inPage('document.body.innerText');
       ok(text.includes('gesperrt: Düse verstopft') && text.includes('Magnete einlegen'), `${tag}: Sperre und Hinweis stehen zusammen im Text`);
       await page.check(tag, 'Warteschlange mit Sperre, Priorität und Hinweis', width);

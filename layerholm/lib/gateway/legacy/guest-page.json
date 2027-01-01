@@ -1,4 +1,0 @@
-{
-  "note": "Sign-in page of gateways before protocol 11. They know no \"/guest\"; newer gateways serve this address as an alias. Read by gateway-legacy.js.",
-  "before_protocol_11": "/gast"
-}

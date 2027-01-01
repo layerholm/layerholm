@@ -10,26 +10,32 @@
 //   invoice.js (invoices, payments, invoice_logos) · repair.js (repairs, repair_log) · interface.js (api_keys, webhooks)
 //   trash.js (trash) · stock-workshop-tables.js (wishes, calib, parts, parts_log, model_parts, planned_parts, loc_sensors,
 //   humidity_log, sort_tags)
-//   Purchase receipts (purchase_receipt_docs, purchase_receipt_devices) are created here in migrate(); the old table 'kaufbelege' was created by
-//   purchase-receipt.js until 28.11.2026.
+//   Purchase receipts (purchase_receipt_docs, purchase_receipt_devices) are created here in migrate().
 import { repairBedTemps } from '../util/sort-temps.js';
 import { varietiesWithoutLargeSmall } from '../inventory/varieties-merge.js';
 import { letterAmsNames, relabelSlotPlaces, slotLabel } from './slot-place.js';
 import { settingSet } from '../core/setting-save.js';
 import { settleOutletOwners, forgetOutletQuestion } from '../power/outlet-owner.js';
 import { IP_DAYS_DEFAULT, DELETE_DAYS_DEFAULT } from '../gateway/gateway-settings.js';
-import { namesMigrate } from './names-migration.js';
+import { BETA_SCHEMA, PRE_BETA_TEXT } from '../core/legacy/pre-beta.js';
 import { nameKeyRegister } from '../util/name-key.js';
 import { partListConvert } from '../inventory/small-part-list.js';
-import { COLUMN_BACKFILLS, OLD_RECEIPT_TABLE, purchaseReceiptsAdopt, adoptBackupReceipts } from './backfills.js';
+import { COLUMN_BACKFILLS } from './backfills.js';
 import { createCoreTables, addEarlySpoolColumns, addExpensePurchaseLink, createBaseTables, INCOMING_SQL } from './schema-tables.js';
 import { createReprintTables } from '../printing/reprint-tables.js';
+import { movingAs } from '../inventory/spool-moves.js';
+import { addVatColumns } from './vat-columns.js';
+import { detachMarketStrays } from '../inventory/product-tables.js';
 
+/** Guide value of the wear share with abrasive filament */
+const WEAR_COST_GUIDE = 1.5;
 export const DEFAULT_SETTINGS = {
   power_price: 0.35,            // €/kWh
   consumables_default_per_h: 0.10, // € per print hour until enough prints are recorded
   consumables_min_hours: 50,    // from this many recorded hours on, real costs are used for the calculation
   failure_markup_pct: 0,        // markup for failed-print risk in %
+  abrasive_wear_cost: WEAR_COST_GUIDE, // guide value: wear share of the print price with abrasive filament (feature abrasive_wear)
+  abrasive_wear_maint: 2,       // guide value: how often such a print counts for the nozzle tasks
   default_margin_pct: 30,       // margin for prints marked as sale
   quote_hourly_rate: 20,        // calculation: hourly rate for own work (rework, design) in €
   quote_vat_pct: 0,             // calculation: VAT in % (0 = small business, no VAT)
@@ -42,12 +48,6 @@ export const DEFAULT_SETTINGS = {
   default_shipping: 4.95,       // estimated shipping costs as long as nothing is known for a shop
   price_ki: 1,                  // local AI reads prices where the shop has no machine-readable data
   // read printers in the home network (MQTT, read only); the user enters the access code in the app
-  // printer_ip, printer_serial, printer_live and printer_fetch are legacy keys of the one-printer time: only moveSinglePrinterSettings reads them,
-  // they are not in SETTING_KEYS, so PUT /api/settings answers 400 for them. A new setting does not copy this pattern (j12d3-6).
-  printer_ip: '',
-  printer_serial: '',
-  printer_live: 1,
-  printer_fetch: 1,             // fetch the print file from the printer at start (FTPS)
   guest_privacy_contact: '', // contact for privacy questions in the notice for guests (empty = the notice tells them to ask the person who invited them)
   gateway_guest_address: '',      // address where guests reach the guest portal (for the invitation link; empty = only the path /e/…)
   gateway_delete_days: DELETE_DAYS_DEFAULT,       // guest portal: delete completed wishes and expired accounts there after this many days (lib/gateway/gateway-settings.js)
@@ -62,7 +62,7 @@ export const DEFAULT_SETTINGS = {
 
 // Weight of the empty spool (weighed), assigned via the beginning of the manufacturer name
 /** @type {Array<[string, string, number]>} Abbreviation, manufacturer name, empty weight in g */
-const TARE_DEFAULTS = [['bambu', 'BambuLab', 237], ['sunlu', 'Sunlu', 221], ['filamentunger', 'Filament Unger', 235]];
+export const TARE_DEFAULTS = [['bambu', 'Bambu Lab', 237], ['sunlu', 'Sunlu', 221], ['filamentunger', 'Filament Unger', 235]];
 
 // Split a free-text address (`Hauptstr. 1\n12345 Ort`) into fields, only for the one-time takeover of old data
 /**
@@ -142,9 +142,9 @@ function makeAddCol(db) {
  * @returns {void}
  */
 export function migrateRestored(db, lacking) {
-  migrate(db);
+  movingAs(null, () => migrate(db)); // names and places tidied up after a restore are no move of a roll
   for (const [column, backfill] of Object.entries(COLUMN_BACKFILLS)) if (lacking.has(column)) backfill(db);
-  adoptBackupReceipts(db);
+  detachMarketStrays(db); // a backup made on v2026.12.29 can bring a sale that still hangs on its market
   settleOutletOwners(db, 'bk');
   forgetOutletQuestion(db); // the backup brings its own marks: a question that is open after the restore is asked again
 }
@@ -170,11 +170,12 @@ function migrateInTransaction(db) {
  * Order: base tables → early columns → migrate() in one transaction → incoming table.
  * Tables of individual modules are created by those modules at startup (list at the top of this file).
  * @param {import('../core/types.js').Db} db
- * @returns {ReturnType<typeof namesMigrate>} What the start converted from old names (More › Status › Old names)
+ * @returns {void}
+ * @throws {Error} data from before the beta (the start refuses it earlier, lib/core/legacy/pre-beta.js)
  */
 export function setupSchema(db) {
   nameKeyRegister(db); // queries that compare names use namekey()
-  const names = namesMigrate(db); // first: move old German names over before createCoreTables creates the new tables empty
+  betaRefuse(db); // before createCoreTables: tables under new names must not appear empty next to old ones
   createCoreTables(db);
   addEarlySpoolColumns(db);
   addExpensePurchaseLink(db);
@@ -182,7 +183,13 @@ export function setupSchema(db) {
   db.exec(INCOMING_SQL);
   // per issued document number: stays even if the document is deleted; never issued twice (lib/billing/invoice-blocks.js nextNo)
   db.exec('CREATE TABLE IF NOT EXISTS invoice_numbers_issued (no TEXT PRIMARY KEY, issued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
-  return names;
+  db.exec(`PRAGMA user_version = ${BETA_SCHEMA}`); // v2026.12.29 reads this and leaves the names alone
+}
+
+/** A database with tables but from before the beta is left alone. @param {import('../core/types.js').Db} db @returns {void} */
+function betaRefuse(db) {
+  const tables = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'").get();
+  if (tables && Number(db.prepare('PRAGMA user_version').get()?.user_version) < BETA_SCHEMA) throw new Error(PRE_BETA_TEXT);
 }
 
 /**
@@ -199,22 +206,21 @@ export function migrate(db) {
   addSpoolSortAndQuoteColumns(addCol);
   migrateCustomers(db, addCol);
   addPrintAndLocationColumns(db, addCol);
-  const newExpenseFlags = addExpenseAndPlateColumns(db, addCol);
+  addExpenseAndPlateColumns(db, addCol);
   addInventoryAndShoppingColumns(db, addCol);
   insertDefaults(db);
   migrateAmsLocations(db);
-  if (newExpenseFlags) COLUMN_BACKFILLS['expenses.counts_for_print'](db);
   addQueueEventAndScaleTables(db, addCol); addTariffStorage(db, addCol);
   migrateMultiPrinter(db, addCol);
   addProjectPaidDate(db, addCol);
-  createPrintfileArchivedTable(db); createSpoolPhotoTable(db); createQuotePhotoTable(db);
+  createPrintfileArchivedTable(db); createSpoolPhotoTable(db); createQuotePhotoTable(db); createOfferTables(db);
   createPowerLogRevision(db); createReprintTables(db); repairBedTemps(db);
   addCustomerVatColumn(addCol);
   addAccessoriesStock(db, addCol);
   addHotendPlace(addCol);
-  addFriendsColumns(db, addCol);
+  addFriendsColumns(db, addCol); addBinsAndMoves(db, addCol);
   addCustomerKind(db, addCol);
-  addLateSteps(db, addCol);
+  addLateSteps(db, addCol); addVatColumns(db);
 }
 
 /**
@@ -236,11 +242,16 @@ function addLateSteps(db, addCol) {
   addJobResumeColumns(addCol);
   // copies of a queue entry ticked off as printed: qty counts down, the total of the parts list stays (lib/printing/scheduled-prints.js)
   addCol('planned_prints', 'ticked_qty', 'INTEGER NOT NULL DEFAULT 0');
+  // parts of the print the printer was told to leave out, and how many there were (lib/printers/skip-objects.js): proposal "partly good"
+  addCol('printer_jobs', 'parts_count', 'INTEGER');
+  addCol('printer_jobs', 'parts_skipped', 'INTEGER');
+  addCol('planned_prints', 'pinned_printer_id', 'INTEGER'); // fixed to this printer by a person (lib/printing/queue-pin.js), null = free
   // Varieties without case sensitivity, duplicates merged (lib/inventory/varieties-merge.js; backup beforehand in server.js)
   varietiesWithoutLargeSmall(db);
   relabelSlotPlaces(db);
   letterAmsNames(db);
   addOwnKinds(db, addCol);
+  addPaidChannel(db, addCol);
 }
 
 /**
@@ -253,6 +264,7 @@ function addOwnKinds(db, addCol) {
   db.exec('CREATE TABLE IF NOT EXISTS own_kinds (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
   addCol('locations', 'custom_kinds', 'TEXT');
   addCol('spools', 'custom_kind', 'INTEGER');
+  addCol('shopping', 'custom_kind', 'INTEGER');
 }
 
 /** Jobs across a restart (lib/printing/job-resume.js): last seen running, end not seen, maybe the same print as another. @param {AddColumn} addCol */
@@ -287,19 +299,12 @@ CREATE INDEX IF NOT EXISTS purchase_receipt_devices_receipt ON purchase_receipt_
 
 /**
  * Purchase receipts for several devices (lib/billing/purchase-receipt-data.js): one receipt (dealer, date, number, total amount, items, file)
- * belongs to one or more devices, each with its own amount. On first creation the previous receipts per device
- * (table 'kaufbelege', created until then by lib/billing/purchase-receipt.js) are taken over: one receipt per row with exactly this device and its
- * previous price (printers: printers.price/purchase_date). After that the old table is dropped.
+ * belongs to one or more devices, each with its own amount.
  * @param {import('../core/types.js').Db} db
  * @returns {void}
  */
 function addPurchaseReceiptAssignment(db) {
-  const exists = (/** @type {string} */ name) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
-  const fresh = !exists('purchase_receipt_docs');
   db.exec(PURCHASE_RECEIPT_SQL);
-  if (fresh && exists(OLD_RECEIPT_TABLE)) purchaseReceiptsAdopt(db);
-  // "main.": during a restore the backup is attached and may still have this table
-  db.exec(`DROP TABLE IF EXISTS main.${OLD_RECEIPT_TABLE}`); // old table per device: taken over, no longer needed (owner decision)
 }
 
 /**
@@ -327,7 +332,7 @@ function addHotendSerialNumber(db, addCol) {
  * @returns {void}
  */
 function addCustomerKind(db, addCol) {
-  if (addCol('customers', 'customer_type', "TEXT NOT NULL DEFAULT 'private'")) COLUMN_BACKFILLS['customers.customer_type'](db);
+  addCol('customers', 'customer_type', "TEXT NOT NULL DEFAULT 'private'");
 }
 
 /**
@@ -439,6 +444,24 @@ function createQuotePhotoTable(db) {
     CREATE INDEX IF NOT EXISTS quote_photos_project ON quote_photos(project_id)`);
 }
 
+/**
+ * Released offers (feature offer_accept, lib/billing/offer-release.js) and working steps (feature work_steps, lib/billing/work-steps.js) of a
+ * project, removed together with it.
+ * @param {import('../core/types.js').Db} db
+ * @returns {void}
+ */
+function createOfferTables(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS project_offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, version INTEGER NOT NULL,
+    released_at TEXT NOT NULL, valid_until TEXT NOT NULL, total REAL NOT NULL, doc TEXT NOT NULL, state TEXT NOT NULL, answered_at TEXT,
+    answer_name TEXT, answer_message TEXT, seen_at TEXT);
+    CREATE INDEX IF NOT EXISTS project_offers_project ON project_offers(project_id);
+    CREATE TABLE IF NOT EXISTS project_work_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE, position INTEGER NOT NULL DEFAULT 0,
+    name TEXT NOT NULL, minutes REAL NOT NULL, qty INTEGER NOT NULL DEFAULT 1, shown INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS project_work_steps_project ON project_work_steps(project_id)`);
+}
+
 /** Date "today" in the time zone of the app for the triggers: the value the app holds in the setting time_zone_offset, otherwise the system's zone (lib/core/time-zone.js) */
 const PAID_TODAY = "date('now', COALESCE((SELECT value FROM settings WHERE key = 'time_zone_offset'), 'localtime'))";
 /** The three triggers for "paid on" (names); the first two compute the date */
@@ -471,10 +494,34 @@ function addProjectPaidDate(db, addCol) {
       BEGIN UPDATE projects SET paid_at = NULL WHERE id = NEW.id; END;`);
 }
 
+/** The channel of the order as the settings name it now, '{}' without one. Plain SQL only (see addProjectPaidDate), lower() on both sides. */
+const PAID_CHANNEL_NOW = `COALESCE((SELECT c.value FROM settings s, json_each(CASE WHEN json_valid(s.value) THEN s.value ELSE '[]' END) c
+    WHERE s.key = 'sales_channels' AND c.type = 'object' AND lower(json_extract(c.value, '$.name')) = lower(trim(NEW.quote_channel))), '{}')`;
+
+/**
+ * Keeps the fee rates of the sales channel when an order is marked as paid, so that the profit of an order without an invoice does not follow
+ * later changes of the settings (lib/printing/printer-profit.js). Choosing another channel on a paid order takes its rates of now. An order
+ * that arrives with its payment date (restored) is old data and keeps what it has.
+ * @param {import('../core/types.js').Db} db
+ * @param {AddColumn} addCol
+ * @returns {void}
+ */
+function addPaidChannel(db, addCol) {
+  addCol('projects', 'paid_channel', 'TEXT'); // JSON { name, pct, fixed } as it was at payment; NULL = paid before this was kept
+  const keep = `BEGIN UPDATE projects SET paid_channel = ${PAID_CHANNEL_NOW} WHERE id = NEW.id; END`;
+  db.exec(`CREATE TRIGGER IF NOT EXISTS projects_paid_channel_update AFTER UPDATE OF paid, quote_channel ON projects
+      WHEN NEW.paid = 1 AND (COALESCE(OLD.paid, 0) = 0 OR NEW.quote_channel IS NOT OLD.quote_channel) ${keep};
+    CREATE TRIGGER IF NOT EXISTS projects_paid_channel_insert AFTER INSERT ON projects
+      WHEN NEW.paid = 1 AND NEW.paid_channel IS NULL AND NEW.paid_at IS NULL ${keep};
+    CREATE TRIGGER IF NOT EXISTS projects_paid_channel_reset AFTER UPDATE OF paid ON projects
+      WHEN COALESCE(NEW.paid, 0) = 0 AND NEW.paid_channel IS NOT NULL
+      BEGIN UPDATE projects SET paid_channel = NULL WHERE id = NEW.id; END;`);
+}
+
 /** Plate color, job power and power history. @param {import('../core/types.js').Db} db @param {AddColumn} addCol @returns {void} */
 function migratePlatesJobsAndPower(db, addCol) {
   // Color of the print plate (for the printer view); estimates by type, changeable under print plates
-  if (addCol('plates', 'color', 'TEXT')) COLUMN_BACKFILLS['plates.color'](db);
+  addCol('plates', 'color', 'TEXT');
   // 0 = job only noticed in the middle of the print (start time estimated → take print time from the file)
   addCol('printer_jobs', 'start_exact', 'INTEGER NOT NULL DEFAULT 1');
   // Power per print (meter reading of the power strip at start, consumption in Wh at the end)
@@ -527,6 +574,7 @@ const SPOOL_AND_SORT_COLUMNS = [
   ['spools', 'extra', 'TEXT'],               // custom extra fields (JSON, lib/core/extra-fields.js)
   ['sorts', 'extra', 'TEXT'],                // same for profiles
   ['spools', 'lot', 'TEXT'],                 // batch / lot from the label
+  ['spools', 'more_colors', 'TEXT'],         // up to two further color codes, comma-separated; NULL = one color
   ['spools', 'lent_to', 'TEXT'],             // lent to …
   ['spools', 'lent_at', 'TEXT'],
   ['spools', 'lent_until', 'TEXT'],          // back by (reminder)
@@ -614,23 +662,24 @@ function addPrintAndLocationColumns(db, addCol) {
   addCol('prints', 'rating', 'INTEGER'); // stars 1 to 5, empty = not rated
   addCol('prints', 'flawed', 'INTEGER NOT NULL DEFAULT 0'); // usable, but with flaws
   db.exec('UPDATE prints SET waste_pct = 100 WHERE success = 0 AND waste_pct IS NULL');
-  if (addCol('locations', 'is_dry', 'INTEGER NOT NULL DEFAULT 0')) COLUMN_BACKFILLS['locations.is_dry'](db);
+  addCol('locations', 'is_dry', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 /**
  * Cost, hotend and plate columns.
  * @param {import('../core/types.js').Db} db
  * @param {AddColumn} addCol
- * @returns {boolean} true if "counts for prints" was just newly created (then costs are back-filled once)
+ * @returns {void}
  */
 function addExpenseAndPlateColumns(db, addCol) {
-  const newExpenseFlags = addCol('expenses', 'counts_for_print', 'INTEGER NOT NULL DEFAULT 0');
+  addCol('expenses', 'counts_for_print', 'INTEGER NOT NULL DEFAULT 0');
   addCol('expenses', 'warranty_until', 'TEXT');
   addCol('expenses', 'order_no', 'TEXT');
   // Assign accessories, spare parts and hotends to a printer (costs per printer)
   addCol('expenses', 'printer_id', 'INTEGER');
   addCol('hotends', 'printer_id', 'INTEGER');
   addCol('plates', 'printer_id', 'INTEGER');
+  addCol('plates', 'other_printers', 'TEXT');     // further printers the plate fits (lib/printing/plate-printers.js)
   addCol('plates', 'size', 'TEXT');                // plate size, e.g. `257 × 257 mm` (from the template or by hand)
   // quantity actually deducted from the roll (smaller than grams if the roll had run empty according to the app beforehand and was capped at 0)
   addCol('print_items', 'deducted_g', 'REAL');
@@ -641,7 +690,6 @@ function addExpenseAndPlateColumns(db, addCol) {
   addCol('purchases', 'order_no', 'TEXT');
   // Samples (do not count toward stock) and storage location capacity / "is located in"
   addCol('spools', 'is_sample', 'INTEGER NOT NULL DEFAULT 0');
-  return newExpenseFlags;
 }
 
 /**
@@ -731,22 +779,57 @@ function addInventoryAndShoppingColumns(db, addCol) {
   addRefillColumns(db, addCol);
 }
 
+/**
+ * Fixed compartments of a storage location (lib/inventory/bins.js) and the way of a roll (lib/inventory/spool-moves.js).
+ * The trigger removes the compartment of a roll that is booked elsewhere, used up or put into a slot; a renamed place keeps it,
+ * because the rolls get the new name before the place does.
+ * @param {import('../core/types.js').Db} db
+ * @param {AddColumn} addCol
+ * @returns {void}
+ */
+function addBinsAndMoves(db, addCol) {
+  addCol('locations', 'bins', 'INTEGER DEFAULT 0'); // nullable: the table API writes NULL for a field not sent
+  addCol('locations', 'bin_columns', 'INTEGER DEFAULT 0');
+  addCol('spools', 'bin', 'INTEGER');
+  addCol('spools', 'bin_place', 'INTEGER');
+  for (const table of ['locations', 'ams_units']) {
+    for (const column of ['desiccant TEXT', 'desiccant_g INTEGER', 'desiccant_at TEXT', 'desiccant_days INTEGER']) {
+      addCol(table, ...(/** @type {[string, string]} */ (column.split(' '))));
+    }
+  }
+  addCol('locations', 'desiccant_rh', 'INTEGER');
+  addCol('prints', 'wear_cost', 'REAL'); // factor of abrasive filament at the time of booking; NULL = counted as always
+  addCol('prints', 'wear_maint', 'REAL');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS spools_bin_left AFTER UPDATE OF location, ams_unit_id, status ON spools
+    WHEN NEW.bin IS NOT NULL AND (NEW.status = 'empty' OR NEW.ams_unit_id IS NOT NULL OR (NEW.location IS NOT OLD.location AND
+      (NEW.location IS NULL OR EXISTS (SELECT 1 FROM locations WHERE name = NEW.location COLLATE NOCASE AND id IS NOT NEW.bin_place))))
+    BEGIN UPDATE spools SET bin = NULL, bin_place = NULL WHERE id = NEW.id; END`);
+  db.exec(`CREATE TABLE IF NOT EXISTS spool_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, spool_id INTEGER NOT NULL REFERENCES spools(id) ON DELETE CASCADE, at TEXT NOT NULL,
+    way TEXT NOT NULL, location TEXT, bin INTEGER, in_unit INTEGER NOT NULL DEFAULT 0, older INTEGER NOT NULL DEFAULT 0)`);
+  db.exec('CREATE INDEX IF NOT EXISTS spool_moves_spool ON spool_moves (spool_id, id)');
+}
+
 /** Refill flag on rolls and shopping list; group on the shopping list. @param {import('../core/types.js').Db} db @param {AddColumn} addCol @returns {void} */
 function addRefillColumns(db, addCol) {
   // Refill (filament without its own spool, goes onto a reusable spool). on_reel = currently sits on a reusable spool
   // from the empty-spool stock (was deducted there; is credited again when used up; lib/inventory/stock-care.js).
-  // The first time: take over the previous detection via the text (name patterns: see REFILL_RE in lib/db/tables-rules.js).
-  if (addCol('spools', 'refill', 'INTEGER NOT NULL DEFAULT 0')) COLUMN_BACKFILLS['spools.refill'](db);
+  addCol('spools', 'refill', 'INTEGER NOT NULL DEFAULT 0');
   addCol('spools', 'on_reel', 'INTEGER NOT NULL DEFAULT 0');
   // Sample without its own spool: which empty spool the user wound it on (empty_spools.id), 0 = none, NULL = not asked yet
   addCol('spools', 'reel_id', 'INTEGER');
   // weigh_g: grams that a print could no longer deduct because the roll was already empty according to the app, but the printer kept drawing
   // (30.11.: roll had more than the assumed 1000 g). Notice "please weigh"; a higher remainder (weighed) or "empty" clears it.
   addCol('spools', 'weigh_g', 'REAL');
+  // remainder before a booking of the scale that made the spool clearly heavier; the app shows it with „undo“ until the remainder changes again
+  addCol('spools', 'heavier_from', 'REAL');
+  db.exec(`CREATE TRIGGER IF NOT EXISTS spools_heavier_done AFTER UPDATE OF remaining_g, status ON spools
+    WHEN OLD.heavier_from IS NOT NULL AND NEW.heavier_from IS OLD.heavier_from AND (NEW.remaining_g IS NOT OLD.remaining_g OR NEW.status = 'empty')
+    BEGIN UPDATE spools SET heavier_from = NULL WHERE id = NEW.id; END`);
   db.exec(`CREATE TRIGGER IF NOT EXISTS spools_weigh_done AFTER UPDATE OF remaining_g, status ON spools
     WHEN NEW.weigh_g IS NOT NULL AND (COALESCE(NEW.remaining_g, 0) > COALESCE(OLD.remaining_g, 0) OR NEW.status = 'empty')
     BEGIN UPDATE spools SET weigh_g = NULL WHERE id = NEW.id; END`);
-  if (addCol('shopping', 'refill', 'INTEGER NOT NULL DEFAULT 0')) COLUMN_BACKFILLS['shopping.refill'](db);
+  addCol('shopping', 'refill', 'INTEGER NOT NULL DEFAULT 0');
   addCol('shopping', 'group_id', 'INTEGER');
   addCol('shopping', 'pack_qty', 'INTEGER NOT NULL DEFAULT 1'); // rolls per pack for link 1 and 2 (set versus single rolls)
   addCol('shopping', 'pack_qty2', 'INTEGER NOT NULL DEFAULT 1');
@@ -835,9 +918,9 @@ function addQueueEventAndScaleTables(db, addCol) {
   addCol('prints', 'planned_s', 'INTEGER');
   // booked automatically at start: 2 = running, 1 = finished, please rate, 0 = rated; photo of the result
   addCol('prints', 'review', 'INTEGER NOT NULL DEFAULT 0'); addCol('prints', 'open_outcome', 'INTEGER NOT NULL DEFAULT 0'); // 1 = imported as not rated yet
-  addCol('prints', 'cost_parts', 'REAL'); // small parts per print (also included in cost_total)
-  addCol('prints', 'photo', 'TEXT'); addCol('prints', 'file_plate', 'INTEGER'); // plate of the sliced file (null = unknown)
-  // Chip number (tray_uuid) of a Bambu roll; preview image from the print file
+  addCol('prints', 'cost_parts', 'REAL'); addCol('prints', 'mark', 'TEXT'); // small parts (also in cost_total); 'test'/'aborted' = in no rate
+  addCol('prints', 'no_grams_ok', 'INTEGER NOT NULL DEFAULT 0'); addCol('prints', 'photo', 'TEXT'); // no_grams_ok 1 = without filament on purpose
+  addCol('prints', 'file_plate', 'INTEGER'); // plate of the sliced file (null = unknown)
   addCol('spools', 'rfid', 'TEXT'); addCol('prints', 'thumb', 'TEXT');
   // PV: share from the grid (Wh); the rest came from the own system. NULL = unknown (all grid)
   addCol('power_log', 'grid_wh', 'REAL');
@@ -876,33 +959,9 @@ function createTagEventAndScaleTables(db) {
   db.exec('CREATE INDEX IF NOT EXISTS scale_log_spool ON scale_log (spool_id, id)');
 }
 
-// read a stored setting; missing or broken = null
-/**
- * Read a stored setting.
- * @param {import('../core/types.js').Db} db
- * @param {string} key
- * @returns {any} null if it is missing or broken
- */
-function readSetting(db, key) {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
-  try { return row ? JSON.parse(row.value) : null; } catch { return null; } // a broken value counts as "not set"
-}
-
-// transfer the previous setting (one printer) to the first printer; once
-/** Transfer the setting of the former single printer to the first printer. @param {import('../core/types.js').Db} db @returns {void} */
-function moveSinglePrinterSettings(db) {
-  const oldIp = String(readSetting(db, 'printer_ip') || '').trim();
-  if (!oldIp || db.prepare("SELECT 1 FROM printers WHERE COALESCE(ip, '') <> ''").get()) return;
-  let printer = db.prepare('SELECT id FROM printers WHERE active = 1 ORDER BY id LIMIT 1').get() || db.prepare('SELECT id FROM printers ORDER BY id LIMIT 1').get();
-  if (!printer) printer = { id: Number(db.prepare("INSERT INTO printers (name) VALUES ('Drucker')").run().lastInsertRowid) };
-  const onOff = (key) => (Number(readSetting(db, key) ?? 1) === 1 ? 1 : 0);
-  db.prepare('UPDATE printers SET ip = ?, serial = ?, code = ?, live = ?, fetch = ?, model = COALESCE(model, ?) WHERE id = ?')
-    .run(oldIp, String(readSetting(db, 'printer_serial') || ''), String(readSetting(db, 'printer_code') || '') || null,
-      onOff('printer_live'), onOff('printer_fetch'), 'H2C', printer.id);
-}
-
 /** Printer lock (feature printer_lock, lib/printers/printer-lock.js, lock_reason empty = free) and queue hints (planned_prints.hints). @param {AddColumn} addCol @returns {void} */
 function addPrinterLockColumns(addCol) {
+  addCol('planned_prints', 'piece_texts', 'TEXT'); // feature piece_texts, lib/printing/piece-texts.js
   addCol('planned_prints', 'hints', 'TEXT'); // hints at x % progress (feature print_hints, lib/printing/print-hints.js): JSON [{pct, text}]
   addCol('printers', 'added_by_user', 'INTEGER'); // 1 = created or saved by a person, never the empty record (lib/printers/empty-record.js)
   addCol('printers', 'lock_reason', 'TEXT');
@@ -934,7 +993,6 @@ function migrateMultiPrinter(db, addCol) {
   addCol('printers', 'camera_url', 'TEXT'); // extra camera beside the printer (feature `extra_camera`, lib/camera/extra-camera.js)
   addCol('ams_units', 'serial', 'TEXT'); // serial number of the AMS unit (by hand or from the Bambu live data)
   addCol('scale_log', 'net', 'INTEGER'); // scale level 2: remainder (net) of this measurement, for `Verbrauch seit der letzten Messung` (consumption since the last measurement)
-  moveSinglePrinterSettings(db);
   // Jobs and AMS without a printer belong to the first printer
   // the connected one first (as the main printer): a unit must not move to another printer on the next start
   const first = db.prepare("SELECT id FROM printers ORDER BY active = 0 OR COALESCE(ip, '') = '', id LIMIT 1").get();

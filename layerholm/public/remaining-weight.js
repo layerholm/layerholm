@@ -33,10 +33,10 @@ function remainingEditHtml(s, { r, tare, current, full }) {
   const tareInfo = tare ? `minus Leerspule ${fmtNum(tare.g, 0)} g${tare.src === 'Rolle' ? ' (eigener Wert dieser Rolle)' : ` (${esc(tare.src)})`}` : `Leerspule von ${esc(
     s.manufacturer)} noch unbekannt →`;
   return `
-      <div class="info-box">${dot(s.color, '', s.color_hex)}
+      <div class="info-box">${spoolDot(s)}
         <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b> · ${esc(s.color || 'ohne Farbe')}${s.location
             ? `<br><span class="muted small">${iconHtml('pin')} ${esc(stockPlaceName(s))}</span>` : ''}
-          ${r ? `${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${fmtNum(r.g, 0)} g · ${r.pct} %</span>` : '<br><span class="muted small">Noch kein Messwert</span>'}
+          ${r ? `${stockRemainingBar(r)}<span class="rest-txt ${r.cls}">${fmtNum(r.g, 0)} g · ${fmtPct(r.pct)}</span>` : '<br><span class="muted small">Noch kein Messwert</span>'}
         </span></div>
       <div class="form-grid">
         <label class="field${tare ? ' full' : ''}">Mit Spule gewogen (g)<input type="text" ${QUANTITY_ATTRS} name="gross" autocomplete="off" placeholder="${tare
@@ -61,6 +61,7 @@ function remainingEditHtml(s, { r, tare, current, full }) {
  */
 async function remainingLearnTare(s, tareText, ctx) {
   ctx.tare = { g: Math.round(parseNum(tareText)), src: s.manufacturer };
+  ctx.newTare = true;
   await api('PUT', 'spool_tare', { items: [{ manufacturer: s.manufacturer, weight_g: s.weight_g || DEFAULT_SPOOL_G, grams: ctx.tare.g }] });
   state.tare = await api('GET', 'spool_tare');
 }
@@ -73,7 +74,8 @@ async function remainingLearnTare(s, tareText, ctx) {
 const remainingFits = (g, full) => g <= full * REMAINING_OVERFULL_FACTOR
   || confirm(`Auf die Rolle passen ${fmtNum(full, 0)} g, du trägst ${fmtNum(g, 0)} g ein. Stimmt das?`);
 /**
- * The same question for the edit window: only for a new roll or when remainder or spool weight were changed.
+ * The same question for the edit window: only for a new roll or when remainder or spool weight were changed. "Richtige Rolle?" belongs to
+ * weighing: here the user opened this very roll, and a clash with another device asks its own question.
  * @param {Object<string, any>} rec previous record
  * @param {boolean} isNew new record
  * @param {Object<string, any>} data form values
@@ -97,6 +99,20 @@ function remainingFromGross(gross, { tare, full }) {
     0)} g). Trotzdem als leer speichern?`)) return undefined;
   return remainingFits(g, full) ? g : undefined;
 }
+/**
+ * Question before a remainder that is much above the last known one is saved.
+ * @param {number} more grams above it, 0 = nothing to ask
+ * @returns {boolean} true = save
+ */
+const remainingHeavierOk = (more) => !more || !feat('tidy_hints') || confirm(`Das sind ${fmtNum(more, 0)} g mehr als vorher. Richtige Rolle?`);
+/**
+ * The question for the weighing window: not for a refill and not right after a new empty-spool weight.
+ * @param {Spool} s
+ * @param {number|null} g new remainder
+ * @param {AppRestCtx} ctx
+ * @returns {boolean} true = save
+ */
+const remainingPlausible = (s, g, ctx) => g === null || Boolean(s.takeBack || s.refill || ctx.newTare) || remainingHeavierOk(weighHeavierBy(s.remaining_g, g, ctx.full));
 /**
  * New remaining weight from the form (scale, consumption or directly entered remainder).
  * @param {Spool} s
@@ -169,7 +185,7 @@ async function remainingFresh(s, d, ctx) {
 async function remainingSave(s, d, ctx, after) {
   if (!s.takeBack && !await remainingFresh(s, d, ctx)) return false;
   const g = await remainingGramsFromForm(s, d, ctx);
-  if (g === undefined) return false;
+  if (g === undefined || !remainingPlausible(s, g, ctx)) return false;
   const body = { remaining_g: g, ...(s.takeBack ? { status: 'opened' } : {}) };
   if (g === 0) {
     if (!confirm('Restgewicht 0 g. Rolle als verbraucht markieren?')) return false;
@@ -232,7 +248,7 @@ function remainingWireQuickSteps() {
  * @param {AppRestCtx} ctx
  * @returns {void}
  */
-function remainingWireEdit(s, ctx) {
+function remainingWireEdit(s, ctx, first) {
   const field = remainingFormField;
   remainingWireQuickSteps();
   /** @type {HTMLInputElement[]} */ ($$('#modal input[name=used], #modal input[name=rest]')).forEach((i) => i.addEventListener('input', () => { if (i.value) field(
@@ -253,16 +269,18 @@ function remainingWireEdit(s, ctx) {
   totalInput.addEventListener('input', showTotal);
   if (tareInput) tareInput.addEventListener('input', showTotal);
   const usedInput = field('used');
-  const focusTarget = ctx.tare ? totalInput : usedInput && !usedInput.disabled ? usedInput : field('rest');
+  const usable = usedInput && !usedInput.disabled, wanted = first === 'used' && usable ? usedInput : ctx.tare ? totalInput : null;
+  const focusTarget = wanted || (usable ? usedInput : field('rest'));
   setTimeout(() => focusTarget.focus(), FOCUS_DELAY_MS);
 }
 /**
  * Adjust the remaining weight quickly: weigh (with spool), subtract consumption or enter a new value.
  * @param {Spool} s
  * @param {function(): (void|Promise<void>)} [after]  after saving (default: reload stock)
+ * @param {'used'} [first] the field to start in (the card button „Verbrauch abziehen“)
  * @returns {void}
  */
-function remainingEdit(s, after = stockRefresh) {
+function remainingEdit(s, after = stockRefresh, first) {
   const r = stockRemainingInfo(s);
   const ctx = { r, tare: tareOf(s), current: r ? r.g : null, full: s.weight_g || DEFAULT_SPOOL_G };
   formOpenModal({
@@ -271,7 +289,7 @@ function remainingEdit(s, after = stockRefresh) {
     submitLabel: s.takeBack ? 'Zurückholen' : 'Speichern',
     onSubmit: (d) => remainingSave(s, d, ctx, after),
   });
-  remainingWireEdit(s, ctx);
+  remainingWireEdit(s, ctx, first);
 }
 
 /* ---------- After "used up": show stock, offer shopping list and empty spools ---------- */
@@ -302,13 +320,14 @@ async function remainingReorderEmptySpools(s) {
  * @returns {string} HTML
  */
 function remainingReorderEmptyBoxHtml(s, empties, booked) {
-  if (s.reel_id > 0) return '<div class="small muted" data-css="margin-top:10px">' + iconHtml('empty-spool') + ' Die Spule der Probe ist zurück im Leerspulen-Lager.</div>';
+  if (s.reel_id > 0) return '<div class="small muted" data-css="margin-top:10px">' + iconHtml('empty-spool') + ' Die Spule ist zurück im Leerspulen-Lager.</div>';
   if (booked) return '<div class="small muted" data-css="margin-top:10px">' + iconHtml('empty-spool') + ' Die leere Spule ist schon bei den Leerspulen gebucht.</div>';
   if (!empties) return '';
   const size = s.weight_g || DEFAULT_SPOOL_G;
   const fitting = empties.filter((e) => fdbLooseKey(e.manufacturer) === fdbLooseKey(s.manufacturer) && e.size_g === size);
   return `<div class="card card-pad small" data-css="margin-top:10px" id="es-box"><b>${iconHtml('empty-spool')} Leere Spule zu den Leerspulen buchen?</b>
-      <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap"><select id="es-sort">${fitting.map((e) => `<option value="${e.id}">${e.count} da · ${esc(e.manufacturer)} · ${
+      <div class="btn-row" data-css="margin-top:6px;flex-wrap:wrap"><select
+        id="es-sort" aria-label="Leerspule">${fitting.map((e) => `<option value="${e.id}">${e.count} da · ${esc(e.manufacturer)} · ${
         esc(e.name)}</option>`).join('')}
         <option value="">neu: ${esc(s.manufacturer)} · Leerspule ${fmtWeight(size)}</option>
         ${empties.filter((e) => !fitting.includes(e)).map((e) => `<option value="${e.id}">${esc(e.manufacturer)} · ${esc(e.name)} (${fmtWeight(
@@ -326,7 +345,8 @@ function remainingReorderTareLearnHtml(s) {
   return `<div class="card card-pad small" data-css="margin-top:10px"><b>${
     iconHtml('balance')} Leere Spule wiegen?</b> <span class="muted">Dann kennt die App das Leergewicht für ${esc(
     s.manufacturer)} ${fmtWeight(s.weight_g || DEFAULT_SPOOL_G)}${t ? ` (bisher ${fmtNum(t.g)} g, ${esc(t.src)})` : ''}.</span>
-        <div class="btn-row" data-css="margin-top:6px"><input type="text" inputmode="numeric" id="tare-learn" placeholder="Gramm" data-css="width:7em">` +
+        <div class="btn-row" data-css="margin-top:6px"><input type="text" inputmode="numeric" id="tare-learn" aria-label="Gewicht der leeren Spule in Gramm" placeholder="Gramm"
+        data-css="width:7em">` +
           `<button type="button" class="btn sm" id="tare-learn-save">Merken</button></div></div>`;
 }
 /**
@@ -346,7 +366,7 @@ const remainingReorderStockText = (left) => (left === 0 ? 'Davon ist <b>keine Ro
  */
 function remainingReorderHtml(s, left, onList, emptyBox) {
   return `
-      <div class="info-box">${dot(s.color, '', s.color_hex)}
+      <div class="info-box">${spoolDot(s)}
         <span class="grow"><b>${esc(s.manufacturer)} ${esc(s.material)}</b><br>${esc(s.color || 'ohne Farbe')}</span>
         <span class="count ${stockTrafficLightClass(left, null)}">${left}</span></div>
       <p data-css="margin:0 0 12px">${remainingReorderStockText(left)}
@@ -354,6 +374,7 @@ function remainingReorderHtml(s, left, onList, emptyBox) {
       <div class="form-grid">
         <label class="field">Anzahl<input type="number" inputmode="numeric" name="qty" value="1" min="1"></label>
         <label class="field">Preis (€) <small class="muted">optional</small><input type="text" inputmode="decimal" name="price" placeholder="0,00"></label>
+        ${feat('purchase_vat') ? vatFieldHtml({}) : ''}
       </div>
       ${remainingReorderTareLearnHtml(s)}
       ${emptyBox}`;
@@ -400,7 +421,8 @@ async function remainingAskReorder(s) {
      * @returns {Promise<void>}
      */
     async onSubmit(d) {
-      await api('POST', 'shopping', { kind: 'spool', manufacturer: s.manufacturer, material: s.material, color: s.color, qty: d.qty, price: d.price || null });
+      await api('POST', 'shopping', { kind: 'spool', manufacturer: s.manufacturer, material: s.material, color: s.color, qty: d.qty, price: d.price || null,
+        ...('vat_mode' in d && { vat_mode: d.vat_mode, vat_pct: d.vat_pct }) });
       toast('Auf den Einkaufszettel gesetzt');
       purchaseUpdateShopBadge();
     },

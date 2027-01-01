@@ -94,6 +94,20 @@ const ALLOWED_IP_PATTERN = /^\d{1,3}(\.\d{1,3}){3}$|^[0-9a-f]*:[0-9a-f:]*$/i;
  * @property {string} [version] program version (for /api/v1/info)
  */
 
+/** A color code as Spoolman writes it (no "#", upper case). @param {string} hex @returns {string|undefined} */
+const spoolmanHex = (hex) => (/^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex) ? hex.toUpperCase() : undefined);
+/**
+ * All colors of a roll with several, as Spoolman lists them (nothing for one color). Spoolman always names a direction with them; the app
+ * does not know whether the colors run side by side or one after the other, so it says the common one. color_hex stays: many readers know only that.
+ * @param {string} hex
+ * @param {string|null} more
+ * @returns {{ multi_color_hexes?: string, multi_color_direction?: string }}
+ */
+function spoolmanColors(hex, more) {
+  if (!spoolmanHex(hex) || !more) return {};
+  return { multi_color_hexes: [hex, ...more.split(',')].map((c) => spoolmanHex(c.replace('#', ''))).join(','), multi_color_direction: 'coaxial' };
+}
+
 /**
  * Data in Spoolman format: spools, filaments (varieties) and manufacturers from the spool table.
  * @param {Pick<SpoolmanDeps, 'db' | 'getRow' | 'effRemaining'> & { pending: Map<number, number> }} deps
@@ -131,7 +145,7 @@ function createSpoolmanData({ db, getRow, effRemaining, pending }) {
       id: idOf(`f|${filamentKey(s)}`), registered: iso(s.created_at) || DEFAULT_REGISTERED,
       name: [s.material, s.color].filter(Boolean).join(' ') || s.material, vendor: vendorOf(s.manufacturer), material: s.material,
       price: s.price || undefined, density: densityOf(s.material), diameter: FILAMENT_DIAMETER, weight: s.weight_g || DEFAULT_SPOOL_G,
-      spool_weight: emptyWeightOf(s), color_hex: /^[0-9a-f]{6}([0-9a-f]{2})?$/i.test(hex) ? hex.toUpperCase() : undefined,
+      spool_weight: emptyWeightOf(s), color_hex: spoolmanHex(hex), ...spoolmanColors(hex, s.more_colors),
       settings_extruder_temp: sortInfo ? firstNum(sortInfo.nozzle_temp) : undefined, settings_bed_temp: sortInfo ? firstNum(sortInfo.bed_temp) : undefined,
       comment: sortInfo && sortInfo.notes ? sortInfo.notes : undefined, extra: {},
     });

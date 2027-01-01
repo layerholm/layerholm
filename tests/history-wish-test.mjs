@@ -36,6 +36,8 @@ const ctx = vm.createContext({ iconHtml,
   formChangesCheck: async (_form, { build }) => ({ body: build(ctx.f) }),
   unpricedSpoolsHtml: () => '', UNPRICED_BOOKED: '',
   prodaBoxHtml: () => '', prodaRead: () => null,
+  /** stands for public/print-grams.js (own tests): no box, no mark @returns {string} */
+  printGramsBoxHtml: () => '', printGramsWireBox: () => {}, printGramsMarkHtml: () => '', printGramsMarkPill: () => '',
   /** the parts of the costs come from public/pages.js (own tests) */
   pagesCostParts: () => [],
 });

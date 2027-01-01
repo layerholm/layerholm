@@ -8,20 +8,23 @@
  * Types of the print statistics (overview, gallery, models, printers, traceback).
  * @typedef {{ month: string, hours: number, kg: number, cost: number }} PrintStatsMonth values per bar (month: 'YYYY-MM', 'YYYY-MM-DD' or 'YYYY')
  * @typedef {{ hours: number, kg: number, cost: number }} PrintStatsSum totals over the period, added unrounded (F9-06)
- * @typedef {{ months: PrintStatsMonth[], total?: PrintStatsSum, period: AppPeriod, open_projects: number, queue: number, queue_hours: number, spools: number }} PrintStatsOverview
- * @typedef {{ id: number, name: string, date: string, project?: string, material?: string, success: boolean, unrated?: number }} PrintStatsGalleryItem
+ * @typedef {{ months: PrintStatsMonth[], total?: PrintStatsSum, period: AppPeriod, compare: PeriodCompare,
+ *   open_projects: number, queue: number, queue_hours: number, spools: number }} PrintStatsOverview
+ * @typedef {{ id: number, name: string, date: string, project?: string, material?: string, success: boolean, unrated?: number, mark?: string }} PrintStatsGalleryItem
  * @typedef {{ pj: string, mat: string, ok: string }} PrintStatsGalleryFilter
  * @typedef {{ sort?: string, plate?: string, nozzle_temp?: string, bed_temp?: string, notes?: string }} PrintStatsModelProfile
- * @typedef {{ id: number, date: string, success: boolean, unrated?: number, spools?: string, plate?: string, grams: number, cost: number }} PrintStatsModelPrint
+ * @typedef {{ id: number, date: string, success: boolean, unrated?: number, mark?: string, spools?: string, plate?: string, grams: number, cost: number }} PrintStatsModelPrint
  * @typedef {{ name: string, times: number, ok: number, last: string, grams: number, hours: number, cost: number,
- *   profile?: PrintStatsModelProfile|null, last_ok?: { date?: string, spools?: string, plate?: string }|null, history: PrintStatsModelPrint[], unrated: number }} PrintStatsModel
+ *   profile?: PrintStatsModelProfile|null, last_ok?: { date?: string, spools?: string, plate?: string }|null, history: PrintStatsModelPrint[],
+ *   unrated: number, marked?: number }} PrintStatsModel
  * @typedef {{ name: string, active: boolean, prints: number, hours: number, cost_per_h: number|null, cost_per_kg: number|null,
- *   fail_pct: number|null, util_30d_pct: number|null, time_factor: number|null, time_n: number, wear_pct: number|null }} PrintStatsPrinterStat
+ *   fail_pct: number|null, util_30d_pct: number|null, time_factor: number|null, time_n: number, wear_pct: number|null, profit?: number|null }} PrintStatsPrinterStat
  * @typedef {{ label: string, prints: number, unrated?: number, failed: number, fail_pct: number, failed_g: number }} PrintStatsSortStat
  * @typedef {{ id: number, name: string, date: string, duration_s?: number, result: string, parts_ok?: number|null, parts_total?: number,
  *   fail_reason?: string, file_name?: string, person?: string, notes?: string, grams?: number, created_at: string }} PrintStatsTracePrint
  * @typedef {{ state: string, percent?: number|null, started_at: string, ended_at: string, file_name?: string }} PrintStatsTraceJob
- * @typedef {{ id: number, lot?: string, purchase_date?: string, shop?: string, opened_at?: string, dried_at?: string, color_hex?: string }} PrintStatsTraceSpool
+ * @typedef {{ id: number, lot?: string, purchase_date?: string, shop?: string, opened_at?: string, dried_at?: string,
+ *   color_hex?: string, more_colors?: string }} PrintStatsTraceSpool
  * @typedef {{ label?: string, grams: number, spool: PrintStatsTraceSpool|null }} PrintStatsTraceItem
  * @typedef {{ title: string, done_at: string, note?: string }} PrintStatsTraceMaintenance
  * @typedef {{ print: PrintStatsTracePrint, job: PrintStatsTraceJob|null, printer: { name: string, model?: string }|null, items: PrintStatsTraceItem[],
@@ -45,7 +48,7 @@ let printStatsTab = null;
 async function renderPrintTools(qs) {
   routerSetTitle('Druckstatistik'); routerSetTopinfo('');
   // "view only" gets no evaluation per person (names and money): the server refuses it
-  const tabs = PRINT_STATS_TABS.filter(([k, , feature]) => feat(feature) && !(k === 'persons' && viewerOnly()));
+  const tabs = PRINT_STATS_TABS.filter(([k, , feature]) => feat(feature) && !(k === 'persons' && (viewerOnly() || areaOff('customers') || areaOff('prices'))));
   if (!tabs.length) { view.innerHTML = '<div class="empty">Alle Teile der Druckstatistik sind ausgeschaltet.<br>' +
     `${featSwitchHtml('#settings?g=features&amp;f=set-features')}</div>`;
     return; }
@@ -101,10 +104,13 @@ async function printStatsOverview(box) {
   if (printerId && !printers.some((p) => p.id === printerId)) printerId = 0;
   await periodLoad('6m', async (key) => {
     const overview = await api('GET', `printplus/overview?period=${encodeURIComponent(key)}${printerId ? `&printer=${printerId}` : ''}`);
-    const months = overview.months, word = PRINT_STATS_BUCKET_WORD[legacyValue('periodUnit', overview.period.unit)];
-    box.innerHTML = `${periodSelectionHtml(overview.period.key, overview.period.years)}${printStatsPrinterChipsHtml(printers, printerId)}${printStatsOverviewStatsHtml(overview)}
+    const months = overview.months, word = PRINT_STATS_BUCKET_WORD[overview.period.unit];
+    box.innerHTML = `${periodSelectionHtml(overview.period.key, overview.period.years)}${printStatsPrinterChipsHtml(printers, printerId)}
+      ${periodTilesHtml(overview.compare)}
+      ${periodNotesHtml(overview.compare, !printerId)}
       <div data-css="display:grid;gap:10px">${printStatsMonthBarsHtml(months, 'hours', (v) => fmtNum(v, 0), `Druckstunden je ${word}`)}${printStatsMonthBarsHtml(months, 'kg',
-        (v) => fmtKg(v), `Filament je ${word}`)}${printStatsMonthBarsHtml(months, 'cost', (v) => fmtNum(v, 0), `Druckkosten (€) je ${word}`)}</div>`;
+        (v) => fmtKg(v), `Filament je ${word}`)}${printStatsMonthBarsHtml(months, 'cost', (v) => fmtNum(v, 0),
+        `Druckkosten (€) je ${word}`)}</div>${printStatsOpenWorkHtml(overview)}`;
   });
   periodBind(box, () => { void printStatsOverview(box); });
   $$('[data-statsprinter]', box).forEach((b) => b.addEventListener('click', () => {
@@ -125,18 +131,13 @@ function printStatsPrinterChipsHtml(printers, printerId) {
     ? ' on' : ''}" data-statsprinter="${p.id}">${esc(p.name)}</button>`).join('')}</div>`;
 }
 /**
- * Key-figure tiles of the overview (totals over the period, open work).
+ * Open work and stock today, below the charts of the period.
  * @param {PrintStatsOverview} overview
  * @returns {string} HTML
  */
-function printStatsOverviewStatsHtml(overview) {
-  // totals from the server (added unrounded, F9-06); older answer without totals: add up the bars
-  const sum = (key) => (overview.total ? overview.total[key] : overview.months.reduce((total, m) => total + m[key], 0));
-  return `<div class="stats-row" data-css="margin-bottom:10px">
-      <div class="stat"><b>${pagesFmtHours(sum('hours'))}</b><span>gedruckt (${esc(periodText(overview.period))})</span></div>
-      <div class="stat"><b>${fmtKg(sum('kg'))}</b><span>Filament</span></div>
-      <div class="stat"><b>${fmtEur(sum('cost'))}</b><span>Druckkosten</span></div></div>
-    <div class="stats-row" data-css="margin-bottom:10px">
+function printStatsOpenWorkHtml(overview) {
+  return `<div class="section-title"><span>Heute</span></div>
+    <div class="stats-row">
       <a class="stat"${featHref('#projects')}><b>${overview.open_projects}</b><span>${plural(overview.open_projects, 'offenes Projekt', 'offene Projekte')}</span></a>
       <a class="stat"${featHref(routeOff('queue') ? '#queue' : '#printer?t=queue')}><b>${overview.queue}</b><span>in der Warteschlange${
         overview.queue_hours ? ` · ${pagesFmtHours(
@@ -188,7 +189,7 @@ async function printStatsGallery(box) {
   const draw = () => {
     filter.pj = inputValue('#stats-gallery-project'); filter.mat = inputValue('#stats-gallery-material');
       filter.ok = inputValue('#stats-gallery-result'); store.set('printStatsGal', filter);
-    const shown = list.filter((x) => (!filter.pj || x.project === filter.pj) && (!filter.mat || x.material === filter.mat) && (!filter.ok || (x.success && !x.unrated)));
+    const shown = list.filter((x) => (!filter.pj || x.project === filter.pj) && (!filter.mat || x.material === filter.mat) && (!filter.ok || (x.success && !x.unrated && !x.mark)));
     $('#stats-gallery-grid').innerHTML = shown.length ? `<div class="gal-grid">${shown.map(printStatsGalleryItemHtml).join('')}</div>`
       : printStatsGalleryEmptyHtml(list);
     $('#stats-gallery-grid [data-resetfilter]')?.addEventListener('click', () => {
@@ -197,6 +198,7 @@ async function printStatsGallery(box) {
     });
   };
   ['#stats-gallery-project', '#stats-gallery-material', '#stats-gallery-result'].forEach((s) => $(s).addEventListener('change', draw));
+  projectPickWire(selectionField('#stats-gallery-project'));
   draw();
 }
 /** Empty gallery: no photos at all, or none that match the filter. @param {PrintStatsGalleryItem[]} list all photos @returns {string} HTML */
@@ -214,10 +216,11 @@ function printStatsGalleryEmptyHtml(list) {
 function printStatsGalleryFiltersHtml(list, filter) {
   const distinct = (key) => [...new Set(list.map((x) => x[key]).filter(Boolean))].sort();
   const optionsHtml = (values, selected) => values.map((v) => `<option${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
-  return `<div class="filters" data-css="margin-bottom:8px"><select id="stats-gallery-project"><option value="">Alle Projekte</option>${optionsHtml(distinct('project'),
+  return `<div class="filters" data-css="margin-bottom:8px"><select id="stats-gallery-project" aria-label="Projekt filtern"><option
+        value="">Alle Projekte</option>${optionsHtml(distinct('project'),
     filter.pj)}</select>
-      <select id="stats-gallery-material"><option value="">Alle Materialien</option>${optionsHtml(distinct('material'), filter.mat)}</select>
-      <select id="stats-gallery-result"><option value="">Alle</option><option value="1"${filter.ok === '1' ? ' selected' :
+      <select id="stats-gallery-material" aria-label="Material filtern"><option value="">Alle Materialien</option>${optionsHtml(distinct('material'), filter.mat)}</select>
+      <select id="stats-gallery-result" aria-label="Ergebnis filtern"><option value="">Alle</option><option value="1"${filter.ok === '1' ? ' selected' :
         ''}>nur gelungene</option></select></div><div id="stats-gallery-grid"></div>`;
 }
 /**
@@ -228,7 +231,7 @@ function printStatsGalleryFiltersHtml(list, filter) {
 function printStatsGalleryItemHtml(x) {
   return `<a class="gal-item" href="/api/prints/${x.id}/photo" target="_blank" rel="noopener"><img src="/api/prints/${x.id}/photo" alt="" loading="lazy">
       <span class="small"><b>${esc(x.name)}</b><br><span class="muted">${fmtDate(x.date)}${x.material ? ` · ${esc(x.material)}` : ''}
-        ${x.unrated ? ' · ⭐' : x.success ? '' : ' · ❌'}</span></span></a>`;
+        ${x.unrated ? ' · ⭐' : x.mark ? ` · ${printGramsMarkName(x)}` : x.success ? '' : ' · ❌'}</span></span></a>`;
 }
 
 // ---------- 12 + 21. Models: history and print profile ----------
@@ -238,7 +241,8 @@ function printStatsGalleryItemHtml(x) {
  * @returns {Promise<void>}
  */
 async function printStatsModels(box) {
-  box.innerHTML = `<input type="search" class="search" id="stats-models-query" placeholder="Modell suchen …" value="${esc(printStatsModelUi.q)}" data-css="margin-bottom:8px">
+  box.innerHTML = `<input type="search" class="search" id="stats-models-query" aria-label="Modell suchen" placeholder="Modell suchen …" value="${esc(printStatsModelUi.q)}"
+        data-css="margin-bottom:8px">
     <div class="card" id="stats-models-list"><div class="empty">lädt …</div></div><button type="button" class="btn block" id="stats-models-more" hidden></button>`;
   // The server does the search; only the models of the page come along with their history (all of them would exceed 1 MB after years)
   const list = pagesPagedList({ path: 'printplus/models', params: () => ({ q: printStatsModelUi.q }), box: $('#stats-models-list'), more: buttonEl('#stats-models-more'),
@@ -261,7 +265,8 @@ async function printStatsModels(box) {
 function printStatsModelItemHtml(m, index) {
   return `<button class="item pick" data-statsmodel="${index}"><span class="grow"><b>${esc(m.name)}</b>${m.profile ?
     ' <span class="pill new" title="Druckprofil gemerkt" role="img" aria-label="Druckprofil gemerkt">' + iconHtml('clipboard') + '</span>' : ''}
-      <div class="line2">${m.times}× gedruckt${m.times - m.unrated > m.ok ? ` (${counted(m.times - m.unrated - m.ok, 'Fehldruck', 'Fehldrucke')})` : ''}
+      <div class="line2">${m.times}× gedruckt${m.times - m.unrated - (m.marked || 0) > m.ok
+        ? ` (${counted(m.times - m.unrated - (m.marked || 0) - m.ok, 'Fehldruck', 'Fehldrucke')})` : ''}
         ${m.unrated ? ` (${m.unrated} noch nicht bewertet)` : ''} · zuletzt ${fmtDate(m.last)} · ${fmtNum(m.grams, 1)} g · ${pagesFmtDur(
         m.hours * 3600)}</div></span>
       <span class="price">${fmtEur(m.cost)}</span></button>`;
@@ -310,7 +315,8 @@ function printStatsModelDialog(m, after) {
  * @returns {string} HTML
  */
 function printStatsModelHistoryItemHtml(h) {
-  return `<a class="item" href="#prints" data-statsmodelprint="${h.id}"><span class="grow">${fmtDate(h.date)} ${h.unrated ? '⭐' : h.success ? '✅' : '❌'}
+  return `<a class="item" href="#prints" data-statsmodelprint="${h.id}"><span class="grow">${fmtDate(h.date)} ${
+    h.unrated ? '⭐' : h.mark ? printGramsMarkName(h) : h.success ? '✅' : '❌'}
     <div class="line2">${esc([h.spools,
     h.plate].filter(
     Boolean).join(' · '))}</div></span><span class="price">${fmtNum(h.grams, 1)} g · ${fmtEur(h.cost)}</span></a>`;
@@ -337,7 +343,7 @@ function printStatsModelProfileHtml(m) {
 
 // ---------- 6 + 61 + 45. Statistics ----------
 /** Percentage or dash if there is none. @param {number|null} v @returns {string} */
-const printStatsPercent = (v) => (v == null ? '–' : `${v} %`);
+const printStatsPercent = (v) => (v == null ? '–' : fmtPct(v));
 /** Euro amount or dash if there is none. @param {number|null} v @returns {string} */
 const printStatsEurOrDash = (v) => (v == null ? '–' : fmtEur(v));
 /**
@@ -348,26 +354,49 @@ const printStatsEurOrDash = (v) => (v == null ? '–' : fmtEur(v));
 async function printStatsStatistics(box) {
   const stats = await api('GET', 'printplus/stats');
   box.innerHTML = `<div class="section-title"><span>Drucker im Vergleich</span></div>
-    <div class="card card-pad" data-css="overflow-x:auto"><table class="tbl"><tr><th>Drucker</th><th>Drucke</th><th>Stunden</th><th>€ / Std.</th><th>€ / kg</th><th>` +
-      `Fehldruck</th><th>Auslastung 30 T.</th><th>Zeit vs. Slicer</th><th>Lebensdauer</th></tr>
-      ${stats.printers.map(printStatsPrinterRowHtml).join('')}</table>
+    <div class="card card-pad pstat-card">${printStatsPrintersHtml(stats)}
       <p class="muted small" data-css="margin:6px 0 0">` +
+        `${printStatsProfitNoteHtml(stats)}` +
         `„Zeit vs. Slicer“: so viel länger (+) bzw. kürzer braucht der Drucker als vom Slicer geschätzt. Der Wert fließt in den Zeitplan der Warteschlange ein. Lebensdauer: ` +
           `verbrauchte Druckstunden von der eingetragenen Lebensdauer.</p></div>
     ${feat('failure_stats') ? printStatsSortFailuresHtml(stats.sorts) : ''}`;
 }
+/** Column heads after the name; on the phone each value of a printer stands under its head. */
+const PRINT_STATS_COLUMNS = ['Drucke', 'Stunden', '€ / Std.', '€ / kg', 'Fehldruck', 'Auslastung 30 T.', 'Zeit vs. Slicer', 'Lebensdauer', 'Gewinn'];
+/** Printers shown before the rest is folded away; a fold for one or two printers is not worth it. */
+const PRINT_STATS_PRINTERS_SHOWN = 6;
+const PRINT_STATS_PRINTERS_UNFOLDED = 8;
+/** The comparison of the printers: only the table scrolls, the rest of a long list is folded. @param {any} stats @returns {string} HTML */
+function printStatsPrintersHtml(stats) {
+  const heads = PRINT_STATS_COLUMNS.slice(0, printStatsProfitShown(stats) ? undefined : -1);
+  const shown = stats.printers.length > PRINT_STATS_PRINTERS_UNFOLDED ? PRINT_STATS_PRINTERS_SHOWN : stats.printers.length;
+  const rows = stats.printers.map((p, i) => printStatsPrinterRowHtml(p, i >= shown)).join('');
+  const more = stats.printers.length - shown;
+  return `<div class="tbl-wrap"><table class="tbl pstat"><tr><th>Drucker</th>${heads.map((h) => `<th>${h}</th>`).join('')}</tr>
+      ${rows}</table></div>${more ? foldKeptHtml('stats-printers', `Noch ${more} Drucker`, '') : ''}`;
+}
+/** Does the server send a profit (there are paid projects and the reader may see prices)? @param {any} stats @returns {boolean} */
+const printStatsProfitShown = (stats) => stats.printers.some((p) => 'profit' in p);
+/** How the profit column is worked out, and the revenue no printer gets. @param {any} stats @returns {string} HTML */
+const printStatsProfitNoteHtml = (stats) => (printStatsProfitShown(stats)
+  ? `„Gewinn“: Netto-Erlös bezahlter Projekte ohne Kanalgebühr und Verpackung. Die App verteilt ihn nach Kosten auf Drucker und Teile aus dem Bestand und zieht ` +
+    `die Druckkosten ab, Arbeit und Zubehör aber nicht.${
+    stats.profit_unassigned > 0 ? ` <b>${fmtEur(stats.profit_unassigned)}</b> Erlös gehören zu keinem Drucker.` : ''} ` : '');
 /** Number of prints; open outcomes stand apart, no rate counts them. @param {{ prints: number, unrated?: number }} x @returns {string} HTML */
 const printStatsPrintsCell = (x) => `${x.prints}${x.unrated ? `<br><span class="muted small">+${x.unrated} noch nicht bewertet</span>` : ''}`;
 /**
  * Table row of a printer in the comparison.
  * @param {PrintStatsPrinterStat} p
+ * @param {boolean} [folded] belongs to the folded rest of a long list
  * @returns {string} HTML
  */
-function printStatsPrinterRowHtml(p) {
-  return `<tr${p.active ? '' : ' class="muted"'}><td><b>${esc(p.name)}</b></td><td>${printStatsPrintsCell(p)}</td><td>${fmtNum(p.hours, 0)}</td>
-        <td>${printStatsEurOrDash(p.cost_per_h)}</td>
-        <td>${printStatsEurOrDash(p.cost_per_kg)}</td><td>${printStatsPercent(p.fail_pct)}</td><td>${printStatsPercent(p.util_30d_pct)}</td>
-        <td>${printStatsTimeFactorHtml(p)}</td><td>${printStatsPercent(p.wear_pct)}</td></tr>`;
+function printStatsPrinterRowHtml(p, folded) {
+  const cells = [printStatsPrintsCell(p), fmtNum(p.hours, 0), printStatsEurOrDash(p.cost_per_h), printStatsEurOrDash(p.cost_per_kg),
+    printStatsPercent(p.fail_pct), printStatsPercent(p.util_30d_pct), printStatsTimeFactorHtml(p), printStatsPercent(p.wear_pct),
+    ...('profit' in p ? [printStatsEurOrDash(p.profit)] : [])];
+  const classes = [p.active ? '' : 'muted', folded ? 'pstat-extra' : ''].join(' ').trim();
+  return `<tr${classes ? ` class="${classes}"` : ''}><td><b>${esc(p.name)}</b></td>${cells.map((c, i) =>
+    `<td data-label="${PRINT_STATS_COLUMNS[i]}">${c}</td>`).join('')}</tr>`;
 }
 /**
  * Factor 1.12 → “+12 %”: that much longer than estimated by the slicer
@@ -386,10 +415,10 @@ function printStatsTimeFactorHtml(p) {
 function printStatsSortFailuresHtml(sorts) {
   /** Table row of a type. */
   const rowHtml = (x) => `<tr><td>${esc(x.label)}</td><td>${printStatsPrintsCell(x)}</td><td class="${x.fail_pct >= PRINT_STATS_FAIL_WARN_PCT
-    ? 'bad-txt' : ''}">${x.failed} (${x.fail_pct} %)</td><td>${fmtNum(x.failed_g, 1)} g</td></tr>`;
+    ? 'bad-txt' : ''}">${x.failed} (${fmtPct(x.fail_pct)})</td><td>${fmtNum(x.failed_g, 1)} g</td></tr>`;
   const tableHtml = `<table class="tbl"><tr><th>Sorte</th><th>Drucke</th><th>Fehldrucke</th><th>verloren</th></tr>${sorts.map(rowHtml).join('')}</table>`;
   return `<div class="section-title"><span>Fehldrucke je Sorte</span></div>
-    <div class="card card-pad" data-css="overflow-x:auto">${sorts.length ? tableHtml
+    <div class="card card-pad">${sorts.length ? `<div class="tbl-wrap">${tableHtml}</div>`
       : '<div class="empty small">Noch zu wenig Drucke je Sorte (ab 2).</div>'}
       <p class="muted small" data-css="margin:6px 0 0">Mehr zu Fehldrucken (Gründe, Platten, Hotends): Mehr › Auswertung.</p></div>`;
 }
@@ -397,7 +426,8 @@ function printStatsSortFailuresHtml(sorts) {
 // ---------- Traceback per part (feature “part_traceback”) ----------
 // Everything about one print on one page: printer, spools with batch, purchase and drying, nozzle, plate, job from the printer,
 // maintenance before the print, project/customer, person. Reachable from the print (traceback button).
-const PRINT_STATS_TRACE_RESULTS = { good: 'gut', flawed: 'gut mit Mängeln', partial: 'teilweise gut', failed: 'Fehldruck', unrated: 'noch nicht bewertet' };
+const PRINT_STATS_TRACE_RESULTS = { good: 'gut', flawed: 'gut mit Mängeln', partial: 'teilweise gut', failed: 'Fehldruck', unrated: 'noch nicht bewertet',
+  test: 'Testdruck', aborted: 'absichtlich abgebrochen' };
 /** Date (from a date or timestamp) or dash. @param {string|null|undefined} s @returns {string} */
 const printStatsTraceDate = (s) => (s ? fmtDate(String(s).slice(0, 10)) : '–');
 /**
@@ -462,7 +492,7 @@ function printStatsTraceTableHtml(trace) {
 function printStatsTraceResultHtml(print) {
   const partsText = print.parts_total && print.parts_ok != null ? ` (${print.parts_ok} von ${print.parts_total} ${plural(print.parts_total, 'Teil', 'Teilen')} gut)` : '';
   const reasonText = print.fail_reason ? ` · ${esc(print.fail_reason)}` : '';
-  return esc(PRINT_STATS_TRACE_RESULTS[legacyValue('printResult', print.result)] || print.result) + partsText + reasonText;
+  return esc(PRINT_STATS_TRACE_RESULTS[print.result] || print.result) + partsText + reasonText;
 }
 /**
  * Runtime of the job according to the printer, with abort point if applicable.
@@ -470,7 +500,7 @@ function printStatsTraceResultHtml(print) {
  * @returns {string} HTML
  */
 function printStatsTraceJobHtml(job) {
-  const abortText = job.state === 'FAILED' ? ` · abgebrochen${job.percent != null ? ` bei ${Math.round(job.percent)} %` : ''}` : '';
+  const abortText = job.state === 'FAILED' ? ` · abgebrochen${job.percent != null ? ` bei ${fmtPct(Math.round(job.percent))}` : ''}` : '';
   const unseen = job.state === 'UNKNOWN' ? ' · Ende nicht gesehen' : '';
   return `${printStatsTraceTime(job.started_at)} – ${printStatsTraceTime(job.ended_at)}${abortText}${unseen}`;
 }
@@ -493,7 +523,7 @@ function printStatsTraceSpoolInfo(spool) {
  */
 function printStatsTraceSpoolHtml(item) {
   const spool = item.spool;
-  return `<div class="item"><span class="file-dots"><i data-css="background:${cssCol(spool && spool.color_hex)}"></i></span><span class="grow">
+  return `<div class="item"><span class="file-dots"><i data-css="background:${colorFill(spool && spool.color_hex, spool?.more_colors)}"></i></span><span class="grow">
           <b>${esc(item.label || 'Rolle gelöscht')}</b>${spool ? ` <span class="muted small">Rolle #${spool.id}</span>` : ''}
           <div class="line2">${fmtNum(item.grams, 1)} g${printStatsTraceSpoolInfo(spool)}</div></span>
           ${spool ? `<a class="btn sm" href="#spool?id=${spool.id}">Rolle ›</a>` : ''}</div>`;

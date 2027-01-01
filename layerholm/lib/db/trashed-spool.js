@@ -1,40 +1,39 @@
 // A spool that lies in the trash still gets the bookings of its prints: deleting a print with its filament or bringing it back changes the
 // spool as it is stored in the trash entry, so that every order of deleting and bringing back ends with the same remainder.
-import { newTableName, newColumnName } from './names-migration.js';
-import { newValue } from './values-migration.js';
+import { trashEntryOld } from './legacy/old-trash.js';
 
 /** @typedef {import('../core/types.js').Db} Db */
 
 /** What a booking may change on a spool */
 const BOOKED = ['status', 'remaining_g', 'opened_at', 'emptied_at', 'location', 'prev_location', 'ams_unit_id', 'ams_slot', 'weigh_g'];
 
-/** A row of an entry from before the names migration under today's names. @param {Record<string, any>} row @returns {Record<string, any>} */
-const renamed = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => { const col = newColumnName('spools', k); return [col, newValue('spools', col, v)]; }));
-
-/** The spool rows of a trash entry ([] for a broken one). @param {string} json @returns {any[]} */
-function spoolRows(json) {
-  try { return /** @type {any[]} */ (Object.entries(JSON.parse(json).rows || {}).find(([table]) => newTableName(table) === 'spools')?.[1] || []); }
-  catch { return []; }
+/** The content of a trash entry; null for a broken one and for one from before the beta, which stays as it is. @param {Db} db @param {string} json */
+function content(db, json) {
+  let data;
+  try { data = JSON.parse(json); } catch { return null; }
+  return trashEntryOld(db, data) ? null : data;
 }
 
-/** The spools that lie in the trash, under today's names. @param {Db} db @returns {Map<number, any>} id → row */
+/** The spool rows of a trash entry. @param {Db} db @param {string} json @returns {any[]} */
+const spoolRows = (db, json) => content(db, json)?.rows?.spools || [];
+
+/** The spools that lie in the trash. @param {Db} db @returns {Map<number, any>} id → row */
 export function trashedSpools(db) {
   const entries = /** @type {any[]} */ (db.prepare('SELECT data FROM trash WHERE restored_at IS NULL ORDER BY id').all());
-  return new Map(entries.flatMap((t) => spoolRows(t.data)).map((row) => [row.id, renamed(row)]));
+  return new Map(entries.flatMap((t) => spoolRows(db, t.data)).map((row) => [row.id, row]));
 }
 
 /** The spools of the trash entries that match a condition. @param {Db} db @param {string} where @param {any[]} args @returns {number[]} */
 export function spoolIdsInTrash(db, where, args) {
   const entries = /** @type {any[]} */ (db.prepare(`SELECT data FROM trash WHERE restored_at IS NULL AND ${where}`).all(...args));
-  return entries.flatMap((t) => spoolRows(t.data)).map((row) => Number(row.id));
+  return entries.flatMap((t) => spoolRows(db, t.data)).map((row) => Number(row.id));
 }
 
 /** The trash entry that holds this spool. @param {Db} db @param {number} id @returns {{ entry: number, data: any, rows: any[], at: number }|null} */
 function find(db, id) {
   for (const t of /** @type {any[]} */ (db.prepare('SELECT id, data FROM trash WHERE restored_at IS NULL ORDER BY id DESC').all())) {
-    let data;
-    try { data = JSON.parse(t.data); } catch { continue; } // broken: nothing to book there
-    const rows = /** @type {any[]} */ (Object.entries(data.rows || {}).find(([table]) => newTableName(table) === 'spools')?.[1] || []);
+    const data = content(db, t.data); // nothing to book in a broken or an old entry
+    const rows = /** @type {any[]} */ (data?.rows?.spools || []);
     const at = rows.findIndex((r) => r.id === id);
     if (at >= 0) return { entry: t.id, data, rows, at };
   }
@@ -70,7 +69,6 @@ export function withSpool(db, id, book) {
   if (db.prepare('SELECT 1 FROM spools WHERE id = ?').get(id)) return book();
   const found = find(db, id);
   if (!found) return undefined;
-  found.rows[found.at] = renamed(found.rows[found.at]);
   lay(db, found.rows[found.at]);
   const before = db.prepare('SELECT * FROM spools WHERE id = ?').get(id);
   const result = book();

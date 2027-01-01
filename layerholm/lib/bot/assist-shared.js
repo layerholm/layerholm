@@ -10,7 +10,7 @@ import { isOn } from '../core/features.js';
 import { settingSet } from '../core/setting-save.js';
 import { cfsPlan } from '../inventory/cfs-debit.js';
 import { storedPlan } from '../printing/end-due.js';
-import { reportedSpools } from '../printing/tray-usage.js';
+import { plateOfJob } from '../printing/tray-usage.js';
 
 export const MINUTE_MS = 60000;
 export const HOUR_MS = 3600000;
@@ -98,7 +98,8 @@ export function createAssistShared(deps) {
     const parsed = parseFile(job.file_name);
     const plate = (parsed.plates || []).find((p) => p.index === job.plate) || (parsed.plates || [])[0];
     if (!plate || !plate.filaments || !plate.filaments.length) return null;
-    return { plate, sug: suggestFor(plate, job.printer_id, reportedSpools(job)) };
+    const said = plateOfJob(plate, job);
+    return { plate, sug: suggestFor(said.plate, job.printer_id, said.reported) };
   }
 
   /**

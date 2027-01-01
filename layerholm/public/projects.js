@@ -13,11 +13,11 @@ async function renderProjects(qs) {
   routerSetTitle('Projekte');
   routerSetTopinfo('');
   view.innerHTML = `<div data-uncollected-box></div>
-    <button class="btn primary block pc-cap" id="pj-add" data-css="margin-bottom:12px">+ Projekt anlegen</button>${slipListButtonHtml()}
+    <button class="btn primary block pc-cap" id="pj-add" data-css="margin-bottom:12px">+ Projekt anlegen</button>${slipListButtonHtml()}${shimpButtonHtml()}
     <p class="muted small" data-css="margin:0 2px 10px">${projectListHint()}</p>
     <div class="row" data-css="gap:8px;margin-bottom:8px;flex-wrap:wrap">
-      <input type="search" id="pj-q" placeholder="${featSlim() ? 'Projekt suchen' : 'Projekt suchen (Name, Kunde, Rechnung)'}" value="${esc(projectListUi.q)}"
-        data-css="flex:1;min-width:160px">
+      <input type="search" id="pj-q" aria-label="Projekt suchen" placeholder="${featSlim() ? 'Projekt suchen' : 'Projekt suchen (Name, Kunde, Rechnung)'}"
+        value="${esc(projectListUi.q)}" data-css="flex:1;min-width:160px">
       <select id="pj-closed" aria-label="Projekte filtern"> <option value="">alle</option><option value="0">offen</option>
         <option value="1">abgeschlossen</option>${slipFilterHtml()}</select>
     </div>
@@ -27,7 +27,7 @@ async function renderProjects(qs) {
   $('#pj-add').addEventListener('click', () => projectEdit({}, []));
   // Page by page from the server (over a thousand projects after years); the row is slim, the dialog loads the whole project
   const list = pagesPagedList({ path: 'projectsummary', params: () => ({ q: projectListUi.q, ...slipFilterQuery(projectListUi.closed) }), box: $('#pj-list'),
-    more: buttonEl('#pj-more'), row: projectRowHtml, empty: 'Noch keine Projekte.', noun: 'Projekte', noMatch: projectNoMatch,
+    more: buttonEl('#pj-more'), row: projectRowHtml, emptyHtml: projectsEmptyHtml, noun: 'Projekte', noMatch: projectNoMatch,
     wire: (root) => pagesWireOnce(root, '[data-pj]', (b) => b.addEventListener('click', () => { projectOpen(Number(b.dataset.pj), renderProjects).catch(fail); })) });
   pagesWireSearch(inputEl('#pj-q'), (v) => { projectListUi.q = v; }, list);
   $('#pj-closed').addEventListener('change', (e) => { projectListUi.closed = /** @type {HTMLSelectElement} */ (e.target).value; list.reload().catch(fail); });
@@ -74,7 +74,7 @@ async function renderCalculation() {
         eigene Arbeit und Extras${featSlim() ? '' : ', Marge und MwSt.'} ein, auch vorab aus geplanten Dateien${featSlim() ? '' : ', mit Angebotstext zum Kopieren'}.
         <span id="calc-first">Wähle ein Projekt, dann kalkuliere.</span></p></div>
     <button type="button" class="btn primary block pc-cap" id="calc-add" data-css="margin-bottom:12px">+ Projekt anlegen und kalkulieren</button>
-    <input type="search" id="calc-q" placeholder="Offenes Projekt suchen" data-css="width:100%;margin-bottom:8px">
+    <input type="search" id="calc-q" aria-label="Offenes Projekt suchen" placeholder="Offenes Projekt suchen" data-css="width:100%;margin-bottom:8px">
     <div class="card" id="calc-list"><div class="empty">lädt …</div></div>
     <button type="button" class="btn block" id="calc-more" hidden></button>`;
   $('#calc-add').addEventListener('click', () => projectEdit({}, [], renderCalculation));
@@ -99,6 +99,9 @@ async function projectOpenQuote(id) {
   await projectOpen(id, renderCalculation);
   $('#pj-quote')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
+/** No project at all, or none for the search or filter. @param {Record<string, string>} query @returns {string} HTML */
+const projectsEmptyHtml = (query) => (query.q || query.closed || query.slip ? pagesNoMatchHtml(projectNoMatch.text)
+  : illustrationsEmptyHtml('<b>Noch keine Projekte.</b>', true));
 /**
  * One row of the project list (slim fields from projectsummary?limit=).
  * @param {Project & { print_count: number, duration_s: number, grams: number }} p
@@ -194,29 +197,28 @@ function projectEdit(p, prints, after = renderProjects, early = {}) {
   formPinTop(); // sale and calculation arrive below the fields
 }
 /**
- * Store the project window. A new order can bring a new customer along; one made for an invoice goes on to „Rechnung stellen“.
- * @param {Project & { invoice_next?: boolean }} p
+ * Store the project window. A new order can bring a new customer along.
+ * @param {Project} p
  * @param {Object<string, string>} d form values
  * @param {function(): void} after redraw
  * @returns {Promise<false|void>}
- * @throws {Error} an order for an invoice without a price above 0
  */
 async function projectSave(p, d, after) {
   const isNew = !p.id;
-  if (p.invoice_next && !(Number(typedNumber(d.price_agreed)) > 0)) throw new Error('Trag einen Preis über 0 € ein');
   if (isNew) await salesAddNewCustomer(d);
   const saved = isNew ? await api('POST', 'projects', projectSaveBody(p, d, true)) : await projectSendChanges(p);
   if (saved === false) return false;
   toast('Gespeichert'); after();
-  if (p.invoice_next) formNext(() => invoiceIssueDialog({ ...saved, name: d.name }, () => route()).catch(fail));
 }
 /** Send what was changed in the window of a saved project. @param {any} p @returns {Promise<any>} the project, false = stay in the window */
 async function projectSendChanges(p) {
   // the guest's date in the field is a suggestion: the server has no date yet, so the question compares with that
   const seen = p.wish_suggestion ? { ...p, due_date: null } : p;
-  const edit = await formChangesCheck(formEl('#modal form'), { build: (d) => projectSaveBody(p, d, false), seen, load: () => api('GET', `projects/${p.id}`),
-    force: p.wish_suggestion ? ['due_date'] : [] });
+  const storeSteps = await offerWorkSave(p); // asks first: the steps make „Eigene Arbeit“, so its question would only confuse
+  const edit = storeSteps && await formChangesCheck(formEl('#modal form'), { build: (d) => offerWorkLabor(projectSaveBody(p, d, false)), seen,
+    load: () => api('GET', `projects/${p.id}`), force: p.wish_suggestion ? ['due_date'] : [] });
   if (!edit) return false;
+  await storeSteps();
   return Object.keys(edit.body).length ? api('PUT', `projects/${p.id}`, edit.body) : p;
 }
 /** Sentence for the delete question: reserved finished pieces of the project become free. @param {number} id @returns {Promise<string>} */
@@ -280,7 +282,7 @@ function projectQuoteSalesFields(p, slim) {
     <label class="field">Für (Kunde)<input type="text" name="quote_for" value="${esc(p.quote_for || '')}" placeholder="optional"></label>`;
 }
 /** The calculation is for those who may read sales figures. @returns {boolean} */
-const projectQuoteShown = () => feat('quotation') && !viewerOnly();
+const projectQuoteShown = () => feat('quotation') && !viewerOnly() && !areaOff('customers');
 /**
  * "Calculation / quote" section in the project dialog (feature "quotation").
  * @param {Project} p
@@ -306,7 +308,7 @@ function projectQuoteHtml(p) {
               '5,00']], String(p.quote_round ?? ''))}</select></label>
             ${projectQuoteSalesFields(p, slim)}
           </div>
-          <div id="pj-quote-out" class="small" data-css="margin-top:8px">lädt …</div>
+          <div id="pj-work"></div><div id="pj-quote-out" class="small" data-css="margin-top:8px">lädt …</div>
           ${slim ? '' : '<div class="btn-row" data-css="margin-top:8px"><button type="button" class="btn sm" id="pj-quote-copy">' + iconHtml('copy') +
             ' Angebotstext kopieren</button></div>'}
         </div>`;
@@ -317,7 +319,7 @@ function projectQuoteHtml(p) {
  * @returns {string} HTML
  */
 function projectPrintRowHtml(x) {
-  const resultText = x.unrated ? ' · noch nicht bewertet' : x.success ? (x.flawed ? ' · mit Mängeln' : '')
+  const resultText = x.unrated ? ' · noch nicht bewertet' : x.mark ? ` · ${printGramsMarkName(x)}` : x.success ? (x.flawed ? ' · mit Mängeln' : '')
     : printsPrintResult(x) === 'partial' ? ` · Teilfehldruck ${x.parts_ok}/${x.parts_total}` : ' · Fehldruck';
   const sales = x.sale && !featSlim() ? '<span class="pill new">Verkauf</span>' : '';
   return `<div class="item"><span class="grow">${esc(x.name)} ${sales}<div class="line2">${fmtDate(x.date)} · ${fmtNum(x.grams,
@@ -378,12 +380,6 @@ function projectMarginHtml(p) {
   return `<label class="field">Marge (%)<input type="text"
           inputmode="decimal" name="margin_pct" value="${p.margin_pct ?? ''}" placeholder="Standard ${state.settings.default_margin_pct ?? 30}"></label>`;
 }
-/** What to enter before the first invoice; without „Kunden“ also how a name gets on it. @returns {string} */
-function projectInvoiceHint() {
-  if (feat('customers')) return 'Trag Name, Kunde und Preis ein. Nach dem Speichern kommt die Rechnung.';
-  const how = byRole('schalte zuerst unter Einstellungen › Funktionen „Kunden“ ein', 'muss ein Admin zuerst die Funktion „Kunden“ einschalten');
-  return `Trag Name und Preis ein. Nach dem Speichern kommt die Rechnung. Soll ein Kunde darauf stehen, ${how}.`;
-}
 /**
  * Content of the project dialog.
  * @param {Project} p
@@ -394,16 +390,18 @@ function projectInvoiceHint() {
 function projectFormHtml(p, prints, isNew) {
   const appointmentExtra = p.wish_suggestion ? 'Wunschtermin des Gasts, änderbar' : 'optional';
   const withdrawn = p.wish_withdrawn ? '<div class="notice warn small">✖ Gast hat zurückgezogen. Das Projekt bleibt, bis du es abschließt oder löschst.</div>' : '';
-  return `${withdrawn}${p.invoice_next ? `<p class="info-box small" data-css="display:block">${projectInvoiceHint()}</p>` : ''}
+  return `${withdrawn}
       <div class="form-grid">
         <label class="field full">Name<input type="text" name="name" value="${esc(p.name || '')}" required></label>
         ${projectMarginHtml(p)}
-        <label class="check" data-css="align-self:end;padding-bottom:10px"><input type="checkbox" name="closed"${p.closed ? ' checked' : ''}> abgeschlossen</label>
+        ${isNew ? '' : `<label class="check" data-css="align-self:end;padding-bottom:10px">
+          <input type="checkbox" name="closed"${p.closed ? ' checked' : ''}> abgeschlossen</label>`}
         ${projectBoardCheckHtml(p)}
         ${feat('delivery_date') ? `<label class="field">Liefertermin <small class="muted">${appointmentExtra}</small><input type="date" name="due_date"${dateAttrs()}
           value="${esc(p.due_date || '')}"></label>
         <div class="full small" id="pj-due-hint"></div>` : ''}
-        ${viewerOnly() ? '' : `<label class="field full">Notiz<textarea name="notes">${esc(p.notes || '')}</textarea></label>`}
+        ${viewerOnly() ? '' : `<label class="field full">Notiz${feat('invoicing') ? ' <small class="muted">(der Anfang steht auf Angebot und Rechnung)</small>' : ''
+        }<textarea name="notes">${esc(p.notes || '')}</textarea></label>`}
       </div>
       <div id="pj-sales"></div>
       ${isNew ? '' : projectExistingHtml(p, prints)}`;
@@ -484,6 +482,7 @@ async function projectDrawQuote(p, prints = [], asked) {
   calc(); // and again on input, heard on the form because price_agreed is drawn later
   form.addEventListener('input', (e) => PROJECT_QUOTE_INPUT_FIELDS.includes(/** @type {HTMLInputElement} */ (e.target).name) && calc());
   PROJECT_QUOTE_SELECT_FIELDS.forEach((k) => form.elements[k] && form.elements[k].addEventListener('change', calc));
+  offerWorkDraw(p, form);
   $('#pj-quote-copy')?.addEventListener('click', () => (last ? projectQuoteCopy(last) : undefined));
 }
 /** What the copied quote text and the print view take over. @param {any} p @param {HTMLFormElement} form @param {any} quote @returns {any} */
@@ -655,12 +654,13 @@ const projectPlannedAmountsHtml = (it) => [...it.filaments.map((f) => `<span cla
  * @returns {string} HTML
  */
 function projectPlannedItemHtml(it) {
+  const state = it.done ? 'wieder offen' : 'erledigt';
   return `<div class="item${it.done ? ' muted' : ''}">
       <span class="grow">${it.done ? '✓ ' : ''}<b>${esc(it.name)}</b>${feat('parts_list') && !it.done && it.ready ? ` <span class="pill ${it.ready >= it.total
-        ? 'new' : 'opened'}">${it.ready}/${it.total} gedruckt</span>` : ''}<div class="line2">${projectPlannedAmountsHtml(it)}</div></span>
+        ? 'new' : 'opened'}">${it.ready}/${it.total} gedruckt</span>` : ''}<div class="line2">${projectPlannedAmountsHtml(it)}</div>${pieceLineHtml(it)}</span>
       <input type="number" min="1" max="99" value="${it.qty}" data-pq="${it.id}" data-css="width:52px" aria-label="Anzahl" title="Anzahl">
-      <button type="button" class="icon-btn" data-pdone="${it.id}" title="${it.done ? 'wieder offen' : 'erledigt'}">${it.done ? '↺' : '✓'}</button>
-      <button type="button" class="icon-btn" data-pdel="${it.id}" title="entfernen">${ICON.trash}</button></div>`;
+      <button type="button" class="icon-btn" data-pdone="${it.id}" title="${state}" aria-label="${esc(it.name)}: ${state}">${it.done ? '↺' : '✓'}</button>
+      <button type="button" class="icon-btn" data-pdel="${it.id}" title="entfernen" aria-label="${esc(it.name)}: entfernen">${ICON.trash}</button></div>`;
 }
 /** What is on the shelf; with a roll of unknown rest never "da 0 g". @param {PlannedNeed} n @returns {string} */
 function projectHaveText(n) {
@@ -679,7 +679,8 @@ function projectNeedStateHtml(n) {
  */
 function projectPlannedNeedsHtml(needs) {
   return `<div class="card card-pad" data-css="margin-top:8px"><div class="small" data-css="margin-bottom:4px"><b>Filament für alle offenen Planungen</b></div>
-      ${needs.map((n, i) => `<div class="item" data-css="padding:5px 0"><span class="file-dots"><i data-css="background:${cssCol(n.color_hex || '#888')}"></i></span>
+      ${needs.map((n, i) => `<div class="item" data-css="padding:5px 0">
+        <span class="file-dots"><i data-css="background:${colorFill(n.color_hex || '#888', n.more_colors)}"></i></span>
         <span class="grow">${esc(n.label)}<div class="line2">braucht ${fmtNum(n.need_g, 0)} g${projectHaveText(n)}${n.known ? '' : ' (keine passende Sorte im Lager)'}
           ${projectNeedStateHtml(n)}</div>
           ${n.unknown_rest?.length ? `<div class="small warn-txt">${esc(weighFirstText(n.unknown_rest))}</div>` : ''}

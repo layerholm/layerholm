@@ -7,37 +7,70 @@ import { isOn } from './features.js';
 import { keptUntilChange } from '../util/change-cache.js';
 import { multicolorNameFromModel } from './terms.js';
 import { round1, round2, round3, errorText, quietReport, plural, dayOrToday, germanDecimal } from '../util/util.js';
-import { readQuantity, strictNumber } from './input-values.js';
+import { readQuantity, strictNumber, toCents } from './input-values.js';
 import { mustExist, mustChange } from '../http/http-error.js';
 import { MS_PER_DAY } from '../util/time-units.js';
+import { sampleIds } from '../db/sample-marks.js';
+import { makerAdvice, sameIntervals } from './maintenance-makers.js';
 
 /** Hours, grams and number of the prints of one printer; answered by the index prints_printer_sums alone. */
 export const COUNTERS_SQL = 'SELECT COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g, COUNT(*) AS n FROM prints WHERE printer_id = ?';
+/** For nozzle tasks: prints with abrasive filament count as often as their factor says (columns prints.wear_maint). */
+const NOZZLE_COUNTERS_SQL = `SELECT COALESCE(SUM(duration_s * COALESCE(wear_maint, 1)), 0) AS s, COALESCE(SUM(grams * COALESCE(wear_maint, 1)), 0) AS g,
+  COALESCE(SUM(COALESCE(wear_maint, 1)), 0) AS n FROM prints WHERE printer_id = ?`;
+const NOZZLE_TASK_RE = /düse|hotend|nozzle/i;
 
 // Suggestions (guide values, adapt to the printer's manual).
-// kinds: design ('all' | 'closed' | 'open' | 'slinger' | 'h3'); only: 'bambu' = Bambu printers only, 'multicolor' = with AMS or CFS
+// key: under it lib/core/maintenance-makers.js holds what the maker says
+// kinds: design ('all' | 'closed' | 'open' | 'slinger' | 'h3'); only: 'bambu' = Bambu printers only, 'multicolor' = with AMS or CFS, 'maker' = only where the maker names it
 // ('AMS:' in such a title becomes the name of the unit of this printer)
 // hms: words in printer messages (de/en) that make this task due; match: recognizes an existing task by its title
 const SUGGEST = [
-  { title: 'Führungen reinigen und schmieren (X/Y)', hours: 200, kinds: 'all',
+  { key: 'guides', title: 'Führungen reinigen und schmieren (X/Y)', hours: 200, kinds: 'all',
     notes: 'Stangen bzw. Linearschienen säubern, dünn neu fetten/ölen (Carbonstangen nur reinigen).',
     hms: /\bschmier|\bfett|lubric|grease/i, match: /führung|schmier|stangen|schienen/i },
-  { title: 'Z-Spindeln reinigen und fetten', hours: 1000, days: 180, kinds: 'all', match: /spindel/i },
-  { title: 'Düse und Hotend prüfen (Verschleiß, Verstopfung)', hours: 500, kinds: 'all', hms: /verstopf|clog/i, match: /düse|hotend/i },
-  { title: 'Extruder-Zahnräder reinigen', kg: 10, kinds: 'all', notes: 'Filamentabrieb aus den Zahnrädern bürsten.',
+  { key: 'spindle', title: 'Z-Spindeln reinigen und fetten', hours: 1000, days: 180, kinds: 'all', match: /spindel/i },
+  { key: 'nozzle', title: 'Düse und Hotend prüfen (Verschleiß, Verstopfung)', hours: 500, kinds: 'all', hms: /verstopf|clog/i, match: /düse|hotend/i },
+  { key: 'extruder', title: 'Extruder-Zahnräder reinigen', kg: 10, kinds: 'all', notes: 'Filamentabrieb aus den Zahnrädern bürsten.',
     hms: { test: (s) => /extruder/i.test(s) && /rutsch|schlupf|slip/i.test(s) }, match: /extruder|zahnr/i }, // both words, order does not matter, linear
-  { title: 'Düsenwischer / Silikonabstreifer tauschen', hours: 300, kinds: 'all', match: /wischer|abstreifer/i },
-  { title: 'Riemenspannung prüfen', days: 90, kinds: 'all', hms: /riemen|belt/i, match: /riemen/i },
-  { title: 'Bauplatte reinigen (Spüli, warmes Wasser)', days: 14, prints: 60, kinds: 'all', match: /bauplatte|druckplatte/i },
-  { title: 'Lüfter und Kühlkörper entstauben', hours: 400, days: 120, kinds: 'all', hms: /lüfter|\bfan\b/i, match: /lüfter/i },
-  { title: 'Aktivkohle-/Kammerfilter tauschen', days: 90, kinds: 'closed', hms: /filter/i, match: /filter/i },
-  { title: 'Abfallschacht / Poop-Rutsche leeren und reinigen', days: 7, kinds: 'all', only: 'multicolor', match: /abfall|poop/i },
-  { title: 'AMS: Trockenmittel tauschen oder trocknen', days: 30, kinds: 'all', only: 'multicolor', hms: /trockenmittel|desiccant/i, match: /trockenmittel/i },
-  { title: 'AMS: PTFE-Schläuche und Zuführung prüfen', hours: 500, kg: 15, kinds: 'all', only: 'multicolor', match: /ptfe|zuführung/i },
-  { title: 'Filament-Schneidmesser prüfen', prints: 2000, kinds: 'all', only: 'bambu', hms: /schneid|cutter/i, match: /schneid|messer|cutter/i },
-  { title: 'Werkzeugköpfe: Docks und Kontakte reinigen', hours: 300, kinds: 'h3', match: /dock|werkzeugk/i },
-  { title: 'Bett-Schlitten: Räder/Schienen prüfen', hours: 300, kinds: 'slinger', match: /schlitten/i },
+  { key: 'wiper', title: 'Düsenwischer / Silikonabstreifer tauschen', hours: 300, kinds: 'all', match: /wischer|abstreifer/i },
+  { key: 'belt', title: 'Riemenspannung prüfen', days: 90, kinds: 'all', hms: /riemen|belt/i, match: /riemen/i },
+  { key: 'plate', title: 'Bauplatte reinigen (Spüli, warmes Wasser)', days: 14, prints: 60, kinds: 'all', match: /bauplatte|druckplatte/i },
+  { key: 'fans', title: 'Lüfter und Kühlkörper entstauben', hours: 400, days: 120, kinds: 'all', hms: /lüfter|\bfan\b/i, match: /lüfter/i },
+  { key: 'filter', title: 'Aktivkohle-/Kammerfilter tauschen', days: 90, kinds: 'closed', hms: /filter/i, match: /filter/i },
+  { key: 'waste', title: 'Abfallschacht / Poop-Rutsche leeren und reinigen', days: 7, kinds: 'all', only: 'multicolor', match: /abfall|poop/i },
+  { key: 'desiccant', title: 'AMS: Trockenmittel tauschen oder trocknen', days: 30, kinds: 'all', only: 'multicolor', hms: /trockenmittel|desiccant/i, match: /trockenmittel/i },
+  { key: 'tubes', title: 'AMS: PTFE-Schläuche und Zuführung prüfen', hours: 500, kg: 15, kinds: 'all', only: 'multicolor', match: /ptfe|zuführung/i },
+  { key: 'cutter', title: 'Filament-Schneidmesser prüfen', prints: 2000, kinds: 'all', only: 'bambu', hms: /schneid|cutter/i, match: /schneid|messer|cutter/i },
+  { key: 'docks', title: 'Werkzeugköpfe: Docks und Kontakte reinigen', hours: 300, kinds: 'h3', match: /dock|werkzeugk/i },
+  { key: 'sled', title: 'Bett-Schlitten: Räder/Schienen prüfen', hours: 300, kinds: 'slinger', match: /schlitten/i },
+  { key: 'electronics', title: 'Elektronik: Steckverbinder prüfen', kinds: 'all', only: 'maker', match: /elektronik|steckverbinder/i },
 ];
+/** The interval columns of a suggestion (the app's guide values). @param {(typeof SUGGEST)[number]} s @returns {Record<string, number|null>} */
+const guideIntervals = (s) => ({ every_hours: s.hours ?? null, every_kg: s.kg ?? null, every_prints: s.prints ?? null, every_days: s.days ?? null });
+/**
+ * A suggestion as it counts for a model: where the maker names an interval, a title or a note, that wins.
+ * @param {(typeof SUGGEST)[number]} s suggestion
+ * @param {string} model model code
+ * @returns {{ title: string, notes: string|null, every: Record<string, number|null> }}
+ */
+function forModel(s, model) {
+  const advice = makerAdvice(model, s.key);
+  return { title: advice?.title || s.title, notes: s.notes || null, every: advice?.every || guideIntervals(s) };
+}
+/**
+ * Where the intervals of a stored task come from, and what the maker says about it.
+ * @param {Record<string, any>} task stored task
+ * @param {string|null} model model code of the printer
+ * @returns {{ maker: ReturnType<typeof makerAdvice>, source: 'maker'|'guide'|'own' }}
+ */
+function originOf(task, model) {
+  const title = String(task.title).toLowerCase().replace(/^cfs:/, 'ams:');
+  const s = SUGGEST.find((x) => [x.title, makerAdvice(model, x.key)?.title].some((t) => t?.toLowerCase() === title));
+  const maker = s ? makerAdvice(model, s.key) : null;
+  if (maker?.every && sameIntervals(task, maker.every)) return { maker, source: 'maker' };
+  return { maker, source: s && sameIntervals(task, guideIntervals(s)) ? 'guide' : 'own' };
+}
 // Design per printer model (key = model code in printers.model)
 const KIND = {
   A1M: 'slinger', A1: 'slinger', A2L: 'slinger', P1P: 'open', P1S: 'closed', P2S: 'closed', X1C: 'closed', X1E: 'closed', X2D: 'closed',
@@ -80,7 +113,7 @@ const TASKS_SQL = `SELECT *, (SELECT MAX(id) FROM maint_log WHERE task_id = main
  * @param {(table: string, id: number) => object | undefined} deps.getRow
  * @param {(key: string) => void} deps.clearNotify
  * @param {() => string} deps.today  YYYY-MM-DD
- * @param {(printerId: number) => { h: number, kg: number, n: number }} deps.counters counters of a printer (hours, kg, count)
+ * @param {(printerId: number, title?: string) => { h: number, kg: number, n: number }} deps.counters counters of a printer for this task (hours, kg, count)
  * @returns functions save (create/change a task) and done (mark as done)
  */
 function createMaintenanceTasks({ db, HttpError, getRow, clearNotify, today, counters }) {
@@ -142,7 +175,7 @@ function createMaintenanceTasks({ db, HttpError, getRow, clearNotify, today, cou
   function updateTask(id, form) {
     const task = mustExist(getRow('maint_tasks', id), 'Nicht gefunden');
     // a newly set interval counts from now on (otherwise it would be due immediately because of the sum since purchase)
-    const c = counters(task.printer_id);
+    const c = counters(task.printer_id, form.title);
     db.prepare(`UPDATE maint_tasks SET title = ?, every_hours = ?, every_kg = ?, every_prints = ?, every_days = ?, notes = ?,
       last_done_hours = COALESCE(last_done_hours, ?), last_done_kg = COALESCE(last_done_kg, ?), last_done_prints = COALESCE(last_done_prints, ?) WHERE id = ?`)
       .run(form.title, form.h, form.kg, form.n, form.d, form.notes, c.h, c.kg, c.n, id);
@@ -158,7 +191,7 @@ function createMaintenanceTasks({ db, HttpError, getRow, clearNotify, today, cou
   function createTask(body, form) {
     const printerId = Number(body.printer_id);
     if (!getRow('printers', printerId)) throw new HttpError(400, 'Drucker fehlt');
-    const c = counters(printerId);
+    const c = counters(printerId, form.title);
     // new task: count from now on (otherwise everything would be due immediately)
     const r = db.prepare(`INSERT INTO maint_tasks (printer_id, title, every_hours, every_kg, every_prints, every_days, notes, last_done_at,
       last_done_hours, last_done_kg, last_done_prints, link, part_id, part_qty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -184,8 +217,10 @@ function createMaintenanceTasks({ db, HttpError, getRow, clearNotify, today, cou
    */
   function done(id, body) {
     const task = mustExist(getRow('maint_tasks', id), 'Nicht gefunden');
-    const c = counters(task.printer_id), at = dayOrToday(body.date, HttpError);
-    const cost = strictNumber(body.cost, 'Kosten', { min: 0, max: MAX_COST }); // money amount: `1.234,56` counts with a thousands dot (F9b-04)
+    const c = counters(task.printer_id, task.title), at = dayOrToday(body.date, HttpError);
+    // done means it has happened: a day still to come would silence the reminder
+    if (at > today()) throw new HttpError(400, 'Das Datum liegt in der Zukunft. Trag den Tag ein, an dem du die Wartung erledigt hast.');
+    const cost = toCents(strictNumber(body.cost, 'Kosten', { min: 0, max: MAX_COST })); // money amount: `1.234,56` counts with a thousands dot (F9b-04)
     db.prepare('UPDATE maint_tasks SET last_done_at = ?, last_done_hours = ?, last_done_kg = ?, last_done_prints = ?, hms_due = NULL, hms_at = NULL WHERE id = ?')
       .run(at, c.h, c.kg, c.n, id);
     db.prepare('INSERT INTO maint_log (task_id, printer_id, title, done_at, hours, kg, prints, note, cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
@@ -225,19 +260,17 @@ function createMaintenanceSuggestions({ db, HttpError, getRow, notify, today, fe
     // a printer nobody has set up gets the general tasks only, never those of a Bambu printer
     const model = modelOf(printer), kind = KIND[model] || (model ? 'closed' : 'open');
     if (suggestion.only === 'bambu' && !BAMBU.has(model)) return false;
+    if (suggestion.only === 'maker') return !!makerAdvice(model, suggestion.key)?.every;
     if (suggestion.only === 'multicolor' && !BAMBU.has(model) && multicolorNameFromModel(model) !== 'CFS') return false;
     return suggestion.kinds === 'all' || suggestion.kinds === kind || (suggestion.kinds === 'closed' && kind === 'h3');
   };
   /**
    * Create a suggestion as a task for a printer.
    * @param {number} printerId printer ID
-   * @param {(typeof SUGGEST)[number]} suggestion suggestion
+   * @param {ReturnType<typeof forModel>} suggestion suggestion as it counts for the model
    * @returns {object | undefined} created task
    */
-  const addSuggestion = (printerId, suggestion) => save({
-    printer_id: printerId, title: suggestion.title, every_hours: suggestion.hours ?? null, every_kg: suggestion.kg ?? null,
-    every_prints: suggestion.prints ?? null, every_days: suggestion.days ?? null, notes: suggestion.notes || null,
-  });
+  const addSuggestion = (printerId, suggestion) => save({ printer_id: printerId, title: suggestion.title, notes: suggestion.notes, ...suggestion.every });
   /**
    * Adopt suggestions for a printer (only those that do not exist yet).
    * @param {number} printerId printer ID
@@ -249,9 +282,12 @@ function createMaintenanceSuggestions({ db, HttpError, getRow, notify, today, fe
     let n = 0;
     for (const s of SUGGEST) {
       if (!fits(s, printer)) continue;
-      const title = multicolorNameFromModel(modelOf(printer)) === 'CFS' ? s.title.replace(/^AMS:/, 'CFS:') : s.title;
-      if (have.some((t) => t.toLowerCase() === title.toLowerCase())) continue;
-      addSuggestion(printerId, { ...s, title });
+      const fitted = forModel(s, modelOf(printer));
+      /** The name of the multicolor unit in a title. @param {string} t @returns {string} */
+      const unit = (t) => (multicolorNameFromModel(modelOf(printer)) === 'CFS' ? t.replace(/^AMS:/, 'CFS:') : t);
+      const names = [unit(s.title), unit(fitted.title)].map((t) => t.toLowerCase()); // a task from before the maker's title counts too
+      if (have.some((t) => names.includes(t.toLowerCase()))) continue;
+      addSuggestion(printerId, { ...fitted, title: unit(fitted.title) });
       n++;
     }
     return { added: n };
@@ -272,7 +308,7 @@ function createMaintenanceSuggestions({ db, HttpError, getRow, notify, today, fe
     let task = db.prepare('SELECT * FROM maint_tasks WHERE printer_id = ? AND active = 1').all(printerId)
       .find((x) => x.title.toLowerCase() === s.title.toLowerCase() || (s.match && s.match.test(x.title)));
     if (!task && !fits(s, printer)) return null;
-    if (!task) task = addSuggestion(printerId, s);
+    if (!task) task = addSuggestion(printerId, forModel(s, modelOf(printer)));
     if (task.hms_due) return task; // already marked
     db.prepare('UPDATE maint_tasks SET hms_due = ?, hms_at = ? WHERE id = ?').run(`${text} (Code ${code})`, today(), task.id);
     // the message is only a hint; the task is already marked as due
@@ -343,12 +379,13 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
   };
 
   /**
-   * Counters of a printer from the recorded prints: hours, kg, count.
+   * Counters of a printer from the recorded prints: hours, kg, count. A nozzle task counts abrasive prints more.
    * @param {number} printerId printer ID
+   * @param {string} [title] title of the task
    * @returns {{ h: number, kg: number, n: number }}
    */
-  function counters(printerId) {
-    const r = db.prepare(COUNTERS_SQL).get(printerId);
+  function counters(printerId, title = '') {
+    const r = db.prepare(NOZZLE_TASK_RE.test(title) ? NOZZLE_COUNTERS_SQL : COUNTERS_SQL).get(printerId);
     return { h: (r.s || 0) / SECONDS_PER_HOUR, kg: (r.g || 0) / GRAMS_PER_KG, n: r.n || 0 };
   }
   /**
@@ -390,10 +427,10 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
   function compute() {
     const printers = withoutEmpty(db, db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all());
     return printers.map((p) => {
-      const c = counters(p.id);
+      const c = counters(p.id), nozzle = counters(p.id, 'Düse');
       const tasks = db.prepare(TASKS_SQL).all(p.id)
         .map((t) => /** @type {import('./types.js').DbRow & ReturnType<typeof statusOf>} task with state */
-          ({ ...t, ...statusOf(t, c), part: partOf(t), never_done: !t.done_id }))
+          ({ ...t, ...statusOf(t, NOZZLE_TASK_RE.test(t.title) ? nozzle : c), ...originOf(t, p.model), part: partOf(t), never_done: !t.done_id, today: today() }))
         .sort((a, b) => b.frac - a.frac);
       const log = db.prepare(`SELECT * FROM maint_log WHERE printer_id = ? ORDER BY done_at DESC, id DESC LIMIT ${LOG_LIMIT}`).all(p.id);
       const cost = db.prepare('SELECT COALESCE(SUM(cost), 0) AS s FROM maint_log WHERE printer_id = ?').get(p.id).s || 0;
@@ -412,7 +449,8 @@ export function createMaintenance({ db, HttpError, send, readBody, getRow, notif
   /** Once a day: report due tasks (once per task until done). @returns {Promise<void>} */
   async function tick() {
     if (featureOff()) return;
-    for (const x of list()) {
+    const samples = sampleIds(db, 'printers');
+    for (const x of list().filter((/** @type {any} */ entry) => !samples.has(entry.printer.id))) {
       for (const t of x.tasks.filter((y) => y.due && !y.hms_due)) {
         const since = [t.every_hours ? unitTxt.h(t.since_hours) : '', t.every_kg ? unitTxt.kg(t.since_kg) : '',
           t.every_prints ? unitTxt.n(t.since_prints) : '', t.every_days ? unitTxt.d(t.since_days ?? '?') : ''].filter(Boolean).join(' / ');

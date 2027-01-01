@@ -26,7 +26,7 @@ try {
   const toStock = auth.slice(auth.indexOf('function authShortcutToStock'), auth.indexOf('function authShortcutToStock') + 200);
   ok(toStock.includes("authShortcutSet('role');") && toStock.includes("location.hash = '#stock'") && !auth.includes("location.hash = '#goods-receipt'"),
     'Assistent endet bei der ersten Rolle, nicht im Wareneingang');
-  ok((await text('printer.js')).includes("['record', 'Druck erfassen']") && (await text('ams.js')).includes('+ Drucker hinzufügen'), 'Reiter „Druck erfassen“, Knopf „+ Drucker hinzufügen“');
+  ok((await text('printer.js')).includes("['record', 'Druck erfassen']") && (await text('printer-page.js')).includes('+ Drucker hinzufügen'), 'Reiter „Druck erfassen“, Knopf „+ Drucker hinzufügen“');
 } catch (err) {
   ok(false, `Abbruch: ${err.message}`);
 } finally {

@@ -116,7 +116,7 @@ async function yearReview() {
   ok(loose === 0, `every count of the most printed models stands at the right (${loose} not)`);
   const lines = await drawn(`'<div>' + pagesFmtHours(55.04) + '</div>'`, `(() => {
     const figure = document.querySelector('#view div'), text = figure.firstChild;
-    figure.style.width = '110px'; figure.style.fontSize = '27px';
+    figure.style.width = '170px'; // a year tile; the whole time has no place to break figure.style.fontSize = '27px';
     /** Top of one character. */
     const top = (i) => {
       const r = document.createRange();
@@ -143,7 +143,7 @@ async function ownLines() {
   }
 }
 
-/** „Später erinnern“ leaves the sentence its width; on a phone the two ticks of a new project stand in one column. */
+/** „Später erinnern“ leaves the sentence its width; on a phone the two ticks of a saved project stand in one column. */
 async function narrow() {
   for (const [route, width] of [['#waiting', 375], ['#glance', 1280]]) {
     await screen(width);
@@ -154,8 +154,8 @@ async function narrow() {
   }
   await screen(375);
   await shown('#projects', '#pj-add');
-  await page.inPage("document.querySelector('#pj-add').click()");
-  ok(await page.waitFor("!!document.querySelector('#modal [name=show_board]')"), 'the window of a new project is open');
+  await page.inPage("(projectEdit({ id: 1, name: 'Test', closed: 0, show_board: 1 }, []), true)");
+  ok(await page.waitFor("!!document.querySelector('#modal [name=show_board]')"), 'the window of a project is open');
   const lefts = await page.inPage("['closed', 'show_board'].map((n) => document.querySelector('#modal [name=' + n + ']').closest('label').getBoundingClientRect().left)");
   ok(Math.abs(lefts[0] - lefts[1]) < 1, `375: the two ticks stand in one column (${lefts})`);
 }

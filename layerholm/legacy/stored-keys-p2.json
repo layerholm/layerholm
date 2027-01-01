@@ -21,27 +21,5 @@
   "zu_alt": "too_old",
   "abweichungen": "deviations",
   "dauer_ms": "duration_ms"
- },
- "deletionCounters": {
-  "wuensche_geloescht": "wishes_deleted",
-  "wuensche_anonymisiert": "wishes_anonymized",
-  "schon_vorher": "already_gone",
-  "konto": "account",
-  "sitzungen": "sessions",
-  "konten": "accounts",
-  "wuensche": "wishes",
-  "dateien": "files",
-  "fotos": "photos",
-  "nachrichten": "messages",
-  "einladungen": "invitations"
- },
- "protection": {
-  "aus": "off",
-  "zwei_faktor": "two_factor",
-  "starkes_kennwort": "strong_password",
-  "keine": "none"
- },
- "prefixes": {
-  "abgelehnt:": "rejected:"
  }
 }

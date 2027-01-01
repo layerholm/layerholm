@@ -150,7 +150,7 @@ test('status: the error of a destination names it once', () => {
 function scannerLine(signatures) {
   const scanner = { engine: 'ClamAV', ready: true, note: '', signatures: signatures.toISOString() };
   const core = /** @type {any} */ ({ DATA_DIR: os.tmpdir(), virusScan: { info: Object.bind(null, scanner) } });
-  core.functionAn = Boolean.bind(null, false);
+  core.featOn = Boolean.bind(null, false);
   core.platformInfo = Object.bind(null, {});
   core.filamentDb = { info: Object.bind(null, {}) };
   core.db = new DatabaseSync(':memory:');

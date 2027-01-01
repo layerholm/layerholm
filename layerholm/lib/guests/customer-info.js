@@ -7,6 +7,7 @@ const MAILS_MAX = 500;
 
 import { docTypeGerman } from '../billing/invoice-basics.js';
 import { customerPattern, trashEntriesOf } from '../billing/customer-traces.js';
+import { parsePieces } from '../printing/piece-texts.js';
 
 /** Read document data (JSON); broken or old documents without data yield {}. @param {string|null} text @returns {Record<string, any>} */
 function receiptData(text) {
@@ -120,7 +121,19 @@ export function infoProjectTexts(db, ids) {
 }
 
 /**
- * Prints, queue entries, quote photos, cost contributions and booking notes of the customer's projects, without internal calculation.
+ * Orders read in from a shop file that became one of the projects. The id alone is not enough: a restored backup may use it again.
+ * @param {import('../core/types.js').Db} db
+ * @param {number[]} ids projects
+ * @returns {object[]}
+ */
+function infoShopOrders(db, ids) {
+  /** Is it still the project that was made from this order? A deleted one counts. @param {Record<string, any>} r */
+  const same = (r) => [undefined, r.project_at].includes(db.prepare('SELECT created_at FROM projects WHERE id = ?').get(r.project_id)?.created_at);
+  return projectRows(db, 'shop_orders', ids).filter(same)
+    .map((r) => filled(r, ['project_id', 'channel', 'order_no', 'order_date', 'order_total']));
+}
+/**
+ * Prints, queue entries, quote photos, cost contributions, booking notes, work steps and shop orders of the customer's projects, without internal calculation.
  * @param {import('../core/types.js').Db} db
  * @param {number[]} ids projects, deleted ones too
  * @returns {Record<string, any>} shipping: of the job slips
@@ -128,10 +141,16 @@ export function infoProjectTexts(db, ids) {
 export function infoWork(db, ids) {
   const prints = projectRows(db, 'prints', ids)
     .map((r) => filled(r, ['name', 'date', 'grams', 'duration_s', 'person', 'notes', 'file_name', 'photo', 'timelapse']));
-  const queue = projectRows(db, 'planned_prints', ids).map((r) => filled(r, ['name', 'created_at', 'qty', 'done', 'file', 'hints']));
+  const queue = projectRows(db, 'planned_prints', ids).map((r) => filled({ ...r, piece_texts: parsePieces(r.piece_texts).map((p) => p.t).join(', ') },
+    ['name', 'created_at', 'qty', 'done', 'file', 'hints', 'piece_texts']));
   const photos = projectRows(db, 'quote_photos', ids).map((r) => filled(r, ['caption', 'created_at', 'bytes']));
   const shipping = projectRows(db, 'project_slips', ids).map((r) => filled(r, ['project_id', 'carrier', 'tracking_no', 'shipped_on'])).filter((r) => Object.keys(r).length > 1);
-  return { prints, queue, quote_photos: { count: photos.length, photos }, shipping, ...infoProjectTexts(db, ids) };
+  const offers = projectRows(db, 'project_offers', ids)
+    .map((r) => filled(r, ['project_id', 'version', 'released_at', 'total', 'state', 'answered_at', 'answer_name', 'answer_message']));
+  /** Names of the steps only: minutes and rates are internal. @param {string} table */
+  const steps = (table) => projectRows(db, table, ids).map((r) => filled(r, ['project_id', 'name']));
+  return { prints, queue, quote_photos: { count: photos.length, photos }, shipping, offers, ...infoProjectTexts(db, ids),
+    work_steps: [...steps('project_work_steps'), ...steps('slip_steps')], shop_orders: infoShopOrders(db, ids) };
 }
 
 /**

@@ -7,6 +7,8 @@ import { MS_PER_MINUTE, MS_PER_HOUR, MS_PER_DAY } from '../util/time-units.js';
 import { sendSuffixes } from '../printers/printer-types.js';
 import { readScope } from '../util/read-scope.js';
 import { zoneInstant } from '../util/local-time.js';
+import { brandOfKind } from '../util/material-name.js';
+import { slotFacts } from '../printing/ams-plan.js';
 
 /**
  * What createSchedule adds to the core (areas see core in lib/core/core.js).
@@ -62,6 +64,14 @@ function avoidQuiet(start, dur, wins) {
 /** Time of a print that lies in the windows (ms). @param {Array<[number, number]>} wins @param {number} start @param {number} dur @returns {number} */
 const sunTime = (wins, start, dur) => wins.reduce((s, [a, b]) => s + Math.max(0, Math.min(start + dur, b) - Math.max(start, a)), 0);
 
+/** Material type for comparing (upper case only). @param {any} s @returns {string} */
+const typeKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
+/** Does the material type fit (empty = any, „PLA“ fits „PLA+“ and „PolyTerra PLA“)? @param {any} need @param {any} have @returns {boolean} */
+const typeFits = (need, have) => {
+  const a = typeKey(need), b = typeKey(have);
+  return !a || !b || a === b || a.startsWith(b) || b.startsWith(a) || brandOfKind(have, need) || brandOfKind(need, have);
+};
+
 /**
  * Queue schedule: which printer has the filament loaded, when is it free, quiet hours and PV windows,
  * swapping of AMS slots.
@@ -71,13 +81,9 @@ const sunTime = (wins, start, dur) => wins.reduce((s, [a, b]) => s + Math.max(0,
 export function createSchedule(core) {
   const { db, getSettings } = core;
   // Parts that are created later: looked up at call time (modules and values are returned by the call without arguments)
-  const { queueRows, bambuLive, functionAn, ACTIVE: getActive, assist: getAssist, runtimes: getRuntimes } = core.late;
+  const { queueRows, bambuLive, featOn, ACTIVE: getActive, assist: getAssist, runtimes: getRuntimes } = core.late;
 
   // ---------- Queue: which printer currently has the filament loaded for a planned print? ----------
-  /** Material type for comparing (upper case only). @param {any} s @returns {string} */
-  const typeKey = (s) => String(s || '').toUpperCase().replace(/[^A-Z]/g, '');
-  /** Does the material type fit (empty = any, „PLA“ fits „PLA+“)? @param {any} need @param {any} have @returns {boolean} */
-  const typeFits = (need, have) => { const a = typeKey(need), b = typeKey(have); return !a || !b || a === b || a.startsWith(b) || b.startsWith(a); };
   // Time window "HH:MM-HH:MM" (local time, also across midnight) → intervals in ms for the next days
   /**
    * Returns a point in time in ms.
@@ -167,7 +173,7 @@ export function createSchedule(core) {
    * @returns {void}
    */
   function addPvHint(entry, start, dur, now) {
-    if (!(functionAn('solar_printing') && dur >= PV_PLAN_MIN_MS)) return;
+    if (!(featOn('solar_printing') && dur >= PV_PLAN_MIN_MS)) return;
     const wins = windowsOf(getSettings().pv_window || PV_WINDOW_DEFAULT, now);
     const inside = sunTime(wins, start, dur);
     entry.pv_pct = Math.round((inside / dur) * 100);
@@ -178,18 +184,18 @@ export function createSchedule(core) {
   }
   /**
    * Schedule one copy: a matching printer (colors loaded) preferred, otherwise the earliest with the hint „Filament wechseln“.
-   * @param {object} q queue row
+   * @param {Record<string, any>} q queue row
    * @param {Map<number, number>} free printer ID → free from (ms); is updated as it goes
    * @param {number} now now (ms)
    * @returns {object|null} plan entry or null if no printer is free or the duration is missing
    */
   function planOneCopy(q, free, now) {
-    const cands = q.printers.filter((p) => free.has(p.id) && !p.locked && !p.fault && !p.defect); // locked, failing or defective: no plan entry
+    const cands = q.printers.filter((p) => free.has(p.id) && !p.locked && !p.fault && !p.defect && (!q.pinned || p.id === q.pinned.id)); // out of order: none; fixed: there only
     if (!cands.length || !q.duration_s) return null;
     const fit = cands.filter((p) => p.fits);
     const dur = q.duration_s * 1000;
     /** Quiet times (feature „quiet_hours“) around the time the printer is free. @param {Record<string, any>} p @returns {Array<[number, number]>} */
-    const quietOf = (p) => (functionAn('quiet_hours') && quietFor(p.id) ? windowsOf(quietFor(p.id), free.get(p.id)) : []);
+    const quietOf = (p) => (featOn('quiet_hours') && quietFor(p.id) ? windowsOf(quietFor(p.id), free.get(p.id)) : []);
     /**
      * Earliest start on the printer (shifted after quiet times).
      * @param {Record<string, any>} p printer candidate
@@ -201,14 +207,14 @@ export function createSchedule(core) {
     const plain = free.get(pick.id), start = startOf(pick), end = start + dur;
     const quietRun = quietOf(pick).some(([a, b]) => start < b && end > a);
     free.set(pick.id, end + QUEUE_CLEAR_BED_MS);
-    const entry = { printer_id: pick.id, printer: pick.name, start: new Date(start).toISOString(), end: new Date(end).toISOString(), change: !pick.fits && !pick.unknown,
+    const entry = { printer_id: pick.id, printer: pick.name, start: new Date(start).toISOString(), end: new Date(end).toISOString(), change: !pick.fits && pick.missing.length > 0,
       quiet_shift: start > plain, quiet_run: quietRun };
     addPvHint(entry, start, dur, now);
     return entry;
   }
   /**
    * Schedule all still open copies of an entry (the copies that are running right now do not count).
-   * @param {object} q queue row
+   * @param {Record<string, any>} q queue row
    * @param {Map<number, number>} free printer ID → free from (ms)
    * @param {number} now now (ms)
    * @returns {object[]} plan entries
@@ -282,7 +288,7 @@ function stillFree(items, runningId) {
 export function createPrinterFit(core) {
   const { db, effRemaining, spoolLabel, typeFits, isBusy } = core;
   // Parts that are created later: looked up at call time (modules and values are returned by the call without arguments)
-  const { nozzleCheck, matchJob, printerConfig, functionAn, ACTIVE: getActive, assist: getAssist, mainPrinterId } = core.late;
+  const { nozzleCheck, matchJob, printerConfig, featOn, ACTIVE: getActive, assist: getAssist, mainPrinterId } = core.late;
   // this little filament is surely not what a print really needs (purge tower leftovers in the slicer)
   const MIN_USED_G = 0.5;
   /**
@@ -344,7 +350,7 @@ export function createPrinterFit(core) {
     /** Is the filament of this slot needed by a later entry? @type {(t: Record<string, any>) => boolean} */
     const usedLater = (t) => otherQueue.some((f) => filamentMatches(f, t.type, t.color));
     const freeSlots = swapSlotOrder(l.ams, needed, usedLater);
-    const stock = swapStock(reads, functionAn('lent'));
+    const stock = swapStock(reads, featOn('lent'));
     const taken = new Set();
     return missing.map((f) => {
       const cand = reads.once(`swap ${JSON.stringify([f.type, f.color])}`, () => swapCandidates({ filamentMatches, effRemaining }, f, stock)).find((s) => !taken.has(s.id));
@@ -403,10 +409,9 @@ export function createPrinterFit(core) {
     const missing = known ? unmatched : [], unknown = !known && unmatched.length > 0;
     const busy = l && l.print && getActive().has(l.print.state);
     const running = !!busy && runningId.get(p.id) === it.id, fault = l?.status === 'connected' && !!l.error; // fault: the printer says so
-    // not for the print that is running right now
-    const check = !unmatched.length && !running && functionAn('spool_enough');
+    const check = !unmatched.length && !running && featOn('spool_enough'); // not for the print that is running right now
     const rest = check ? restCheck(it, p.id, reads) : { short: [], unweighed: [] };
-    const swap = missing.length && !running && l && Array.isArray(l.ams) && functionAn('spool_swap') ? swapPlan(it, items, l, missing, reads) : [];
+    const swap = missing.length && !running && l && Array.isArray(l.ams) && featOn('spool_swap') ? swapPlan(it, items, l, missing, reads) : [];
     // Nozzle (feature „printer_pick“): does the diameter from the file fit what is in the printer?
     const noz = nozzleCheck(it, p.id, l, reads);
     const defect = defectSet.has(p.id); // reported defective (open repair case): never suggest as fitting
@@ -415,10 +420,11 @@ export function createPrinterFit(core) {
     const iface = reads.once(`iface ${p.id}`, () => printerConfig(p.id).iface);
     // send_ext: file extensions this type receives directly (lib/printers/printer-types.js); the browser then shows „An … senden“
     return { id: p.id, name: p.name, model: p.model, iface, send_ext: sendSuffixes(iface), connected: !!(l && l.status === 'connected' && !l.silent),
-      silent: !!l?.silent, busy: !!busy, running, paused: l?.print?.state === 'PAUSE', fault, unknown,
+      silent: !!l?.silent, ready: l?.configured !== false, busy: !!busy, running, paused: l?.print?.state === 'PAUSE', fault, unknown,
       progress: running ? l.print.percent : null,
       fits: !unmatched.length && noz.ok && !defect && !locked && !fault, defect, locked, missing: missing.map((f) => ({ type: f.type, color: f.color })),
-      nozzle: noz, ...rest, swap };
+      nozzle: noz, ...rest, swap,
+      ...slotFacts(core, { file: it.file, filaments: it.filaments, pid: p.id, iface, live: running ? undefined : l, check: check && !rest.rest_unchecked, reads }) };
   }
 
   Object.assign(core, /** @satisfies {CorePrinterFit} */ ({ runningEntries, printerFitFor }));

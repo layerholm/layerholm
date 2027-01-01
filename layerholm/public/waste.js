@@ -84,7 +84,7 @@ function wasteItemBody(it) {
 function wasteTableHtml(title, rows) {
   if (!rows.length) return '';
   return `<div class="small" data-css="margin-top:8px"><b>${title}</b></div><table class="tbl">${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${
-    fmtNum(r.waste_g, 1)} g</td><td>${fmtEur(r.eur)}</td><td>${fmtNum(r.share_pct, 1)} %</td></tr>`).join('')}</table>`;
+    fmtNum(r.waste_g, 1)} g</td><td>${fmtEur(r.eur)}</td><td>${fmtPct(fmtNum(r.share_pct, 1))}</td></tr>`).join('')}</table>`;
 }
 
 /** Month YYYY-MM as MM.YYYY. @param {string} m */
@@ -99,7 +99,7 @@ const wasteMonth = (m) => m.split('-').reverse().join('.');
 function wasteCardHtml(w, { scan = false } = {}) {
   if (!w || !feat('waste')) return '';
   const total = w.known_prints || w.waste_g
-    ? `<div class="big">${fmtNum(w.waste_g, 1)} g · ${fmtEur(w.eur)}</div><div class="muted small">${fmtNum(w.share_pct, 1)} % vom Verbrauch der bekannten Drucke · Spülung ${
+    ? `<div class="big">${fmtNum(w.waste_g, 1)} g · ${fmtEur(w.eur)}</div><div class="muted small">${fmtPct(fmtNum(w.share_pct, 1))} vom Verbrauch der bekannten Drucke · Spülung ${
       fmtNum(w.flush_g, 1)} g · Wischturm ${fmtNum(w.tower_g, 1)} g</div>` : '<div class="muted">nicht bekannt</div>';
   return `<div class="card card-pad" data-css="margin-bottom:10px" data-waste-card><b>Spülung und Wischturm</b>${total}
     <div class="muted small">Bekannt bei ${fmtNum(w.known_prints, 0)} von ${counted(w.prints, 'Druck', 'Drucken')}. Stützen gehören zum Teil. ⚠ Ungeprüft mit echten Druckern.</div>

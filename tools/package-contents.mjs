@@ -28,7 +28,7 @@ export const SCALE_SOURCE = path.join(APP, '..', 'scale');
 export const GATEWAY_FILES = ['server.js', 'package.json', 'layerholm-gateway.service', 'HTTPS-GUIDE.md', 'gateway-https.sh'];
 export const GATEWAY_FOLDER = ['lib', 'public', 'legacy'];
 /** The program itself: in every package */
-export const APP_FILES = ['server.js', 'package.json', 'LICENSE', 'THIRD-PARTY.md', 'CHANGELOG.md', 'VERSION'];
+export const APP_FILES = ['server.js', 'package.json', 'LICENSE', 'NOTICE', 'THIRD-PARTY.md', 'CHANGELOG.md', 'VERSION'];
 export const APP_FOLDER = ['public', 'lib', 'ai', 'shared', 'legacy'];
 /** What each package adds (top level files only) */
 export const EXTRA = {

@@ -5,6 +5,7 @@
 // Hooked into planFor (lib/bot/assist-shared.js) – only if no print file with filament is there. Can be switched off: feature "cfs_debit".
 import { isOn } from '../core/features.js';
 import { errorText } from '../util/util.js';
+import { brandOfKind } from '../util/material-name.js';
 import { colorDistanceHex, COLOR_SIMILAR_DISTANCE } from './color-rules.js';
 
 /** Slots per CFS unit (T1A … T1D) – the adapter groups the slots into AMS units this way */
@@ -62,7 +63,7 @@ const variety = (s) => String(s || '').trim().toLowerCase();
  */
 function spoolShouldFit(spool, expected) {
   const mat = variety(spool.material), type = variety(expected.type);
-  if (type && mat && mat !== type && !mat.startsWith(type) && !type.startsWith(mat)) return false;
+  if (type && mat && mat !== type && !mat.startsWith(type) && !type.startsWith(mat) && !brandOfKind(mat, type)) return false;
   const gap = colorDistanceHex(spool.color_hex, expected.color);
   return gap === null || gap < COLOR_SIMILAR_DISTANCE;
 }

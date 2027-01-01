@@ -1,6 +1,7 @@
 // Core › entry of all API routes (handle) and return to server.js (see lib/core/core.js).
 // Structure: simpleRoutes (small areas as a table), areaHandler (area → handler), then createApiEntry,
 // which puts both together, creates the label printer, interface and metrics and builds the object for server.js.
+import { createVatRoutes } from '../inventory/vat-routes.js';
 import { slotTracked } from '../inventory/spool-undo.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,11 +13,14 @@ import { errorText } from '../util/util.js';
 import { targetLabel } from '../backup/network-target.js';
 import { dataFolderState } from '../backup/docker-data.js';
 import { periodOutRequest, periodContains } from '../util/period.js';
+import { compareFigures } from '../billing/period-compare.js';
 import { createScaleKitRoute } from '../scale/scale-kit.js';
 import { mustChange } from './http-error.js';
 import { withoutEmpty } from '../printers/empty-record.js';
 import { createHotendPlaceRoutes } from '../printers/hotend-place.js';
-import { onlyView, printerCostsForView } from '../core/view-visibility.js';
+import { moneyHidden, peopleHidden, purchaseHidden, printerCostsForView } from '../core/view-visibility.js';
+import { stopVariety } from '../inventory/order-stopped.js';
+import { stockSummary } from '../inventory/spool-value.js';
 
 /** @typedef {import('../core/types.js').ApiRoute} ApiRoute */
 /** @typedef {import('../core/types.js').RouteFn} RouteFn */
@@ -124,7 +128,7 @@ function simpleRoutes(core) {
     readBody, HttpError, reply, archivePage, archiveDownload, archiveRestore, queueFit, orderSuggest, timelapse: timelapse, listTare, saveTare, assist, saveIdleConfig,
     publicSettings, getSettings, setSettings, pv, pvTest, getAms, loadSlot, unloadSlot, listShipping, saveShipping, getAlerts, snooze, dismiss, seenLent,
     dismissWarranty, storage, platformInfo, updatePrompt, spoolmanApi, ha, haEntities, backup: backup, encryption, offsite, runOffsiteNow, receiptArchive,
-      IMPORT_ROUTES, WASTE_ROUTES,
+      IMPORT_ROUTES, WASTE_ROUTES, SHOP_ROUTES,
   } = core;
   /**
    * Handler that sends fn() as JSON with status 200.
@@ -160,11 +164,16 @@ function simpleRoutes(core) {
     queue: {
       fit: { GET: async ({ req, res }) => reply(res, 200, queueFitFor(req.me, queueFit())) },
       // feature "next_print": proposal per idle printer; POST skips or hides it, a start goes through planned/<id>/send
-      next: { GET: ok200(() => core.nextPrintList()), POST: async ({ req, res }) => reply(res, 200, core.nextPrintChoose(await readBody(req))) },
+      next: { GET: ({ req, res }) => reply(res, 200, core.nextPrintList(req.me)), POST: async ({ req, res }) => reply(res, 200, core.nextPrintChoose(await readBody(req))) },
+      // features "batch_start" (POST: a person starts or cancels a run, never an API key, see lib/auth/auth.js) and "operator_view" (read only)
+      batch: { GET: ({ req, res }) => reply(res, 200, core.batchView(req.me)),
+        POST: async ({ req, res }) => reply(res, 200, core.batchPost(req.me, await readBody(req))) },
+      operator: { GET: ({ res, url }) => reply(res, 200, core.operatorView(Number(url.searchParams.get('printer_id')))) },
       // feature "printer_timeline": running and planned prints per printer, read only
       timeline: { GET: async ({ req, res }) => reply(res, 200, core.timelineView(req.me)) },
     },
-    order: { suggest: { GET: ok200(() => orderSuggest()) } },
+    order: { suggest: { GET: ok200(() => orderSuggest()) },
+      stopped: { POST: async ({ req, res }) => reply(res, 200, stopVariety(core.db, [orderSuggest()].flatMap((o) => [...o.items, ...o.used_up]), await readBody(req))) } },
     timelapse: { status: { GET: ok200(() => timelapse.status()) } },
     spool_tare: { '*': { GET: ok200(() => listTare()), PUT: async ({ req, res }) => reply(res, 200, saveTare(await readBody(req))) } },
     idle: { '*': { GET: ok200(() => ({ ...assist.idleConfig(), blocked: assist.offBlocked() })), PUT: async ({ req, res }) => reply(res, 200,
@@ -284,7 +293,7 @@ function simpleRoutes(core) {
       // 202: keeps running in the background, progress via GET receipt-archive (progress)
       run: { POST: async ({ req, res }) => reply(res, 202, receiptArchive.runNow(await readBody(req))) },
     },
-    import: IMPORT_ROUTES, waste: WASTE_ROUTES,
+    import: IMPORT_ROUTES, waste: WASTE_ROUTES, 'shop-orders': SHOP_ROUTES,
   };
 }
 
@@ -295,7 +304,7 @@ function simpleRoutes(core) {
  * @returns {Record<string, any>[]}
  */
 function queueFitFor(me, rows) {
-  return onlyView(me) ? rows.map((row) => (row.wish ? { ...row, wish: { id: row.wish.id, link: null, withdrawn: row.wish.withdrawn } } : row)) : rows;
+  return peopleHidden(me) ? rows.map((row) => (row.wish ? { ...row, wish: { id: row.wish.id, link: null, withdrawn: row.wish.withdrawn } } : row)) : rows;
 }
 
 /**
@@ -351,8 +360,8 @@ function areaHandler(core, labelPrinter) {
       printReview, printRoutes, plannedRoutes,
     powerRoutes, labelRoutes, mailRoutes, customFieldRoutes, traceRoute, partialSpoolRoutes, sortRoutes, codeRoutes, botPreview, notifyRoutes, ratesOverview,
     statusRoutes, logRoutes, uiRoutes, nfc, printFileRoutes, spoolUsage, usageStats, projectSummaryRoute, projectQuote, allCosts, shoppingRoutes,
-    insights, printerCosts, functionAn, spoolForecast, inventoryRoutes, backupRoutes, yearReview, monthReview, badges, emptySpoolRoutes, exportRoute,
-    whatCosts: whatCostsOf, glance, waiting, wasteOfPeriod,
+    insights, printerCosts, featOn, spoolForecast, inventoryRoutes, backupRoutes, yearReview, monthReview, badges, emptySpoolRoutes, exportRoute,
+    whatCosts: whatCostsOf, glance, waiting, wasteOfPeriod, today,
     db,
   } = core;
   /**
@@ -364,8 +373,11 @@ function areaHandler(core, labelPrinter) {
   const insightsImPeriod = (url, me) => {
     const period = periodOutRequest(url, db, null);
     const byPrinter = printerCosts(period);
-    return { ...insights(period, me), by_printer: onlyView(me) ? printerCostsForView(byPrinter) : byPrinter, waste: wasteOfPeriod(period) };
+    const compare = period ? compareFigures(db, period, today()) : null;
+    return { ...insights(period, me), compare, by_printer: purchaseHidden(me) ? printerCostsForView(byPrinter) : byPrinter, waste: wasteOfPeriod(period) };
   };
+  /** Consumption log of a spool with its empty forecast (the same calculation as the list). @param {number} id @param {URL} url @param {any} me @returns {object} */
+  const usageWithForecast = (id, url, me) => ({ ...spoolUsage(id, url, me), forecast: featOn('empty_forecast') ? spoolForecast(true)[id] ?? null : null });
   /** Costs: without the period query parameter the whole list as before; with a period { items (only entries dated within it), period }. @param {URL} url @returns {object} */
   const costsImPeriod = (url) => {
     const period = periodOutRequest(url, db, null);
@@ -380,7 +392,9 @@ function areaHandler(core, labelPrinter) {
     pickup: ({ req, res, parts }) => core.pickupRoutes(req, res, parts),
     'license-hints': ({ req, res, parts }) => core.licenseRoutes(req, res, parts),
     shelfwarmers: ({ res, method }) => method === 'GET' && reply(res, 200, assist.shelfWarmers()),
+    'stock-summary': ({ req, res, method }) => method === 'GET' && reply(res, 200, stockSummary(core, moneyHidden(req.me))),
     stockplus: ({ req, res, url, method, action }) => stockTools.handle(action, method, url, req, res),
+    'vat-prices': /** @type {any} */ (createVatRoutes(/** @type {any} */ (core))),
     printplus: ({ req, res, url, method, action }) => printStatistics.handle(action, method, url, req, res),
     sales: salesRoutes,
     invoices: invoiceRoutes,
@@ -398,6 +412,7 @@ function areaHandler(core, labelPrinter) {
     slips: ({ req, res, parts }) => jobSlips.handle(req, res, parts),
     'purchase-receipts': ({ req, res, parts, url }) => purchaseReceipt.handle(req, res, parts, url),
     library: ({ req, res, parts, url }) => library.handle(req, res, parts, url),
+    layers: (route) => /** @type {any} */ (core).layerRoutes(route),
     spooltag: (route) => tableRoute(SPOOLTAG_ROUTES, route),
     spoolphoto: (route) => tableRoute(SPOOLPHOTO_ROUTES, route),
     quotephoto: (route) => tableRoute(QUOTEPHOTO_ROUTES, route),
@@ -433,14 +448,14 @@ function areaHandler(core, labelPrinter) {
     // DIY scale: build guide and files to download, independent of the scale feature (lib/scale/scale-kit.js)
     'scale-kit': createScaleKitRoute({ reply, HttpError, appDir: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..') }),
     printfiles: printFileRoutes,
-    spoolusage: ({ res, url, method, numericId }) => method === 'GET' && !!numericId && reply(res, 200, spoolUsage(numericId, url)),
+    spoolusage: ({ req, res, url, method, numericId }) => method === 'GET' && !!numericId && reply(res, 200, usageWithForecast(numericId, url, req.me ?? null)),
     usagestats: ({ res, method }) => method === 'GET' && reply(res, 200, { hotends: usageStats('hotends'), plates: usageStats('plates') }),
     projectsummary: ({ req, res, url, method }) => method === 'GET' && reply(res, 200, projectSummaryRoute(req, url)),
     projectquote: ({ res, method, numericId }) => method === 'GET' && !!numericId && reply(res, 200, projectQuote(numericId)),
     costs: ({ res, url, method }) => method === 'GET' && reply(res, 200, costsImPeriod(url)),
     shopping: shoppingRoutes,
     insights: ({ req, res, url, method }) => method === 'GET' && reply(res, 200, insightsImPeriod(url, req.me ?? null)),
-    forecast: ({ res, method }) => method === 'GET' && reply(res, 200, functionAn('empty_forecast') ? spoolForecast() : {}),
+    forecast: ({ res, method }) => method === 'GET' && reply(res, 200, featOn('empty_forecast') ? spoolForecast() : {}),
     stocktaking: inventoryRoutes,
     backups: backupRoutes,
     review: ({ res, url, method }) => method === 'GET' && reply(res, 200, yearReview(url.searchParams.get('year'))),
@@ -462,12 +477,12 @@ function areaHandler(core, labelPrinter) {
  */
 export function createApiEntry(core) {
   const {
-    db, HttpError, send, readBody, getSettings, logEvent, functionAn, NOTIFY_TYPES, notifyConfig, appVersion, bambuLive, stockWorkshop, logUsage,
+    db, HttpError, send, readBody, getSettings, logEvent, featOn, NOTIFY_TYPES, notifyConfig, appVersion, bambuLive, stockWorkshop, logUsage,
     effRemaining, listShopping, nfc, spoolmanApi, sales, queueDownload, backupBefore, vacuumInto, runBackup, syncPrinters, filamentDb, dryLogAdd,
     onSpoolEmptied, onSpoolRevived, onSpoolEmptiedAgain, syncReels, reelGiveBack, checkReelChoice, notify, guestData, systemStatus, loadSlot, unloadSlot,
   } = core;
   // Label printer in the network (feature "label_printer"): Brother QL and ZPL directly via port 9100
-  const labelPrinter = createLabelPrinter({ db, HttpError, send, readBody, getSettings: () => getSettings(), featOn: (k) => functionAn(k), logEvent });
+  const labelPrinter = createLabelPrinter({ db, HttpError, send, readBody, getSettings: () => getSettings(), featOn: (k) => featOn(k), logEvent });
   const ROUTE_HANDLERS = areaHandler(core, labelPrinter);
   for (const [resource, table] of Object.entries(simpleRoutes(core))) {
     /**
@@ -498,23 +513,24 @@ export function createApiEntry(core) {
   }
 
   // API keys and webhooks (feature "api_keys"); other parts fetch them via core.late.apiEntry
-  const iface = createInterface({ db, HttpError, send, readBody, featOn: (k) => functionAn(k), logEvent, notifyTypes: () => NOTIFY_TYPES,
+  const iface = createInterface({ db, HttpError, send, readBody, featOn: (k) => featOn(k), logEvent, notifyTypes: () => NOTIFY_TYPES,
     appUrl: () => notifyConfig().app_url || '' });
   core.apiEntry = iface;
   // Metrics for Prometheus/Grafana (feature "prometheus"): GET /metrics with its own key
-  const metrics = createMetrics({ db, getSettings: () => getSettings(), featOn: (k) => functionAn(k), version: appVersion, HttpError, send,
+  const metrics = createMetrics({ db, getSettings: () => getSettings(), featOn: (k) => featOn(k), version: appVersion, HttpError, send,
     printers: () => withoutEmpty(db, db.prepare('SELECT id, name, model FROM printers WHERE active = 1 ORDER BY id').all()), live: (pid) => bambuLive(pid) });
   return {
     stockWorkshop, handle, logUsage, effRemaining, listShopping, scaleAuthorized: (req, urlPath) => nfc.scaleAuthorized(req, urlPath), scaleLevel2: () => nfc.level2On(),
     scaleRestOn: () => nfc.restOn(),
     spoolmanApi, metrics, apiEntry: iface,
-    featOn: (k) => functionAn(k), systemStatus,
+    featOn: (k) => featOn(k), systemStatus,
     // Status link only for projects now (feature "guest_link"). Guests with an account see the status of their wishes after signing in;
     // the public status of a wish without an account (the earlier wish link) no longer exists.
-    publicOrder: (token) => (functionAn('guest_link') && sales.publicView(token)) || null,
+    publicOrder: (token) => (featOn('guest_link') && sales.publicView(token)) || null,
+    publicAnswer: (token, body) => (featOn('guest_link') && sales.publicAnswer(token, body)) || null,
     notify, guestData, updateHelper: core.updateHelper,
     queueDownload, logEvent, backupBefore: async () => path.basename(await backupBefore()), vacuumInto, runBackup,
-    encryption: core.encryption, syncPrinters: () => syncPrinters(),
+    encryption: core.encryption, syncPrinters: () => syncPrinters(), queueFolder: core.QUEUE_DIR, queueAddFile: core.queueAddFile, // for the sample data
     hexFromDb: (mm, mat, c) => filamentDb.hexFor(mm, mat, c),
     /**
      * Records a dried spool in the drying log; an error there goes to the log and does not stop saving.

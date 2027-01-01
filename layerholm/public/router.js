@@ -75,21 +75,21 @@ async function renderCompartment(qs) {
   const code = String((qs && qs.get('code')) || '').trim();
   // 1. fixed assignment (entered at the storage location), 2. storage location whose name contains the code, 3. the furniture piece
   const loc = code ? await scanResolveCompartmentLocation(code) : null;
-  if (loc) {
-    stockUi.loc = loc.name;
-    stockUi.q = '';
-  } else { stockUi.loc = ''; stockUi.q = code; }
-  stockUi.status = 'present';
+  // a label of a compartment („B12-3“) also marks it in the shelf view
+  const bin = /^B\d+-\d+$/i.test(code) ? (await api('GET', `labels/map?code=${encodeURIComponent(code)}`).catch(() => null /* without the number nothing is marked */))?.bin : 0;
+  binsMark(bin || 0);
+  Object.assign(stockUi, { locs: loc ? [loc.name] : [], states: [], q: loc ? '' : code });
   store.set('stockUi', stockUi);
   history.replaceState(null, '', '#stock');
   await renderStock();
   if (!code) return;
   if (!loc) { toast(`Fach ${code}: kein passender Lagerort gefunden`); return; }
+  const label = bin ? `Fach ${bin}` : `Fach ${code}`;
   // label scanned with the camera app: from here straight to the inventory count of this compartment
   const inv = store.get('stocktaking', null);
-  if (inv && inv.loc === loc.name) actionToast(`Fach ${code} · ${loc.name}. Inventur läuft`, 'Weiter zählen', () => { location.hash = '#stocktaking'; });
-  else if (!inv) actionToast(`Fach ${code} · ${loc.name}`, 'Inventur', () => { location.hash = `#stocktaking?loc=${encodeURIComponent(loc.name)}`; });
-  else toast(`Fach ${code} · ${loc.name}`);
+  if (inv && inv.loc === loc.name) actionToast(`${label} · ${loc.name}. Inventur läuft`, 'Weiter zählen', () => { location.hash = '#stocktaking'; });
+  else if (!inv) actionToast(`${label} · ${loc.name}`, 'Inventur', () => { location.hash = `#stocktaking?loc=${encodeURIComponent(loc.name)}`; });
+  else toast(`${label} · ${loc.name}`);
 }
 const ROUTES = { 'stock': renderStock, 'goods-receipt': renderGoodsReceipt, 'nozzles': renderNozzles,
   purchase: renderPurchase, costs: renderCosts, 'analysis': renderAnalysis, lid: renderLid,
@@ -99,8 +99,10 @@ const MAIN_TABS = ['stock', 'ams', 'printer', 'purchase', 'library'];
 // Related pages: tabs at the top (below the title bar) and which bottom tab lights up.
 // [route, label] – disabled features drop out; if only one page is left, there are no tabs.
 const SUBNAV = [
-  { tab: 'stock', items: [['stock', 'Rollen'], ['small-parts', 'Kleinteile'], ['nozzles', 'Düsen & Hotends'], ['plates', 'Druckplatten'], ['empty-spools', 'Leerspulen'],
-    ['accessories', 'Zubehör'], ['products', 'Fertige Teile']] },
+  // „Fertige Teile“ stands second: at the end of the row it lay outside a phone screen
+  { tab: 'stock', items: [['stock', 'Rollen'], ['products', 'Fertige Teile'], ['small-parts', 'Kleinteile'], ['nozzles', 'Düsen & Hotends'], ['plates', 'Druckplatten'],
+    ['empty-spools', 'Leerspulen'],
+    ['accessories', 'Zubehör']] },
   // if the bottom tab bar is off, "More" shows a tile (old) for the remaining pages
   // Purchasing has its own tabs (purchasing · wishes · incoming · receipt) – no second bar above them (nobar)
   { tab: 'purchase', nobar: true, items: [['purchase', 'Einkaufsliste'], ['inflow', 'Unterwegs'], ['goods-receipt', 'Ware einbuchen'], ['order-mail', 'Bestellmail']],
@@ -113,7 +115,7 @@ const SUBNAV = [
   { tab: 'more', items: [['analysis', 'Ausgaben & Verbrauch'], ['print-statistics', 'Druckstatistik'], ['costs', 'Ausgaben'], ['power', 'Strom'],
     ['year-review', 'Jahresrückblick'], ['monthreview', 'Monatsrückblick'], ['badges', 'Abzeichen']] },
   // Working out a price: the two ways first ("quick" or "for a project"), then the list of projects
-  { tab: 'more', items: [['calculator', 'Schnell rechnen'], ['calculation', 'Für ein Projekt (Angebot)'], ['projects', 'Projekte']] },
+  { tab: 'more', items: [['calculator', 'Schnell rechnen'], ['calculation', 'Für ein Projekt (Angebot)'], ['projects', 'Projekte'], ['shop-orders', 'Shop']] },
   { tab: 'more', items: [['board', 'Tafel'], ['calendar', 'Kalender']] },
   { tab: 'more', items: [['maintenance', 'Wartung'], ['repairs', 'Reparaturen']] },
   // Accounting (More › Accounting): invoices · reminders · customers
@@ -210,8 +212,9 @@ function routerShowRouteOff(name, led) {
   /** Jump target to the switch of the feature this page shows. @type {(n: string) => string} */
   const routerFeatLink = (n) => jumpTarget('features', FEAT_BY_ROUTE[n] ? `f_${FEAT_BY_ROUTE[n]}` : '');
   const adminOnly = FEAT_ADMIN_ROUTES.has(name) && !isAdmin();
-  const noRight = adminOnly || (viewerOnly() && FEAT_VIEWER_OFF.has(name));
-  const reason = adminOnly ? 'Diese Seite ist nur für Admins.' : 'Die Rolle „Nur ansehen“ darf diese Seite nicht öffnen.';
+  const noRight = adminOnly || areaPageOff(name);
+  const refusal = me?.areas ? 'Dafür hat dieses Konto keine Berechtigung. Ein Admin kann das ändern.' : 'Die Rolle „Nur ansehen“ darf diese Seite nicht öffnen.';
+  const reason = adminOnly ? 'Diese Seite ist nur für Admins.' : refusal;
   routerSetTitle(noRight ? 'Nicht freigegeben' : 'Ausgeschaltet'); routerSetTopinfo('');
   view.innerHTML = noRight ? `<div class="empty">${reason}</div>`
     : `<div class="empty">Diese Funktion ist ausgeschaltet.<br>${featSwitchHtml(routerFeatLink(name))}</div>`;
@@ -309,6 +312,19 @@ async function route() {
   window.scrollTo(0, 0); waitingRouted(name, qs); tourAsk(); jumpPage(name, asked, () => seq === routerRouteSeq && routerAddressIs(name));
 }
 window.addEventListener('hashchange', route);
+/**
+ * A link leads to another page: a notice about the page left behind goes with it. A notice that comes with a change of the page
+ * by the app itself belongs to the new page and stays, and so does the offer „Rückgängig“.
+ * @param {Event} ev click, seen before the link acts
+ * @returns {void}
+ */
+function routerDropNotice(ev) {
+  const link = /** @type {Element} */ (ev.target)?.closest?.('a[href^="#"]');
+  if (!link || link.getAttribute('href') === location.hash) return;
+  const t = toastNode();
+  if (t.querySelector('.toast-undo')?.textContent !== 'Rückgängig') t.classList.remove('show', 'has-btn');
+}
+if (typeof document !== 'undefined') document.addEventListener?.('click', routerDropNotice, true);
 
 /**
  * Android: text sent via "Share › Layerholm" (share_target in the manifest) → evaluate as an order email.
@@ -385,6 +401,7 @@ function routerStartExtras() {
   const news = routerScheduleWhatsNew();
   scanCheckLost();
   routerStartBadgeUpdates();
+  void updMarkRefresh(); // „Update da“ in the menu needs no quiet moment
   // „Update verfügbar“ comes after the other start windows (update-prompt.js)
   Promise.allSettled([news, moreShowStartupAlerts()]).then(updStart);
   badgesCheckNew();

@@ -20,7 +20,7 @@ function tabpPrefixFor(printers) {
   /** Progress as a number (NaN if the printer reports none). @param {{percent?: number|null}} p @returns {number} */
   const pct = (p) => (p.percent == null ? NaN : Number(p.percent));
   const lead = busy.reduce((a, b) => (pct(b) > pct(a) || Number.isNaN(pct(a)) ? b : a));
-  const done = Number.isNaN(pct(lead)) ? 'läuft' : `${Math.round(pct(lead))} %`;
+  const done = Number.isNaN(pct(lead)) ? 'läuft' : fmtPct(Math.round(pct(lead)));
   const more = busy.length > 1 ? ` (+${busy.length - 1})` : '';
   return `${lead.state === 'PAUSE' ? '⏸' : '▶'} ${done}${more}`;
 }

@@ -30,7 +30,7 @@ function nozzlesQuestionHtml(h) {
   if (h.missing === 'reported') return nozzlesStillHtml(h, name);
   const buttons = nozzlesAnswerButtons(h, NOZZLES_DISPOSAL);
   // "Later" only while the question is not yet postponed (afterwards it appears only here in the list)
-  const later = legacyValue('hotendMissing', h.missing) === 'later' ? '' : `<button type="button" class="btn sm" data-hdisposal="${h.id}" data-answer="later">Später</button>`;
+  const later = h.missing === 'later' ? '' : `<button type="button" class="btn sm" data-hdisposal="${h.id}" data-answer="later">Später</button>`;
   return `<div class="notice warn" data-css="cursor:default;display:block;margin:8px 0"><b>Hotend „${esc(name)}“ ist nicht mehr im Drucker. Wohin damit?</b>
     <div class="small muted">Der Drucker meldet an seinem Platz ein anderes Hotend.</div>
     <div class="btn-row" data-css="margin-top:6px">${buttons}${later}</div></div>`;
@@ -602,7 +602,8 @@ function nozzlesHotendItemHtml(h) {
                   fmtDate(h.purchase_date), h.location, h.shop, h.serial ? `SN ${h.serial}` : '', h.notes].filter(Boolean).join(' · '))}</div>
                 ${nozzlesHotendUsageHtml(h)}${nozzlesHotendPrinterHtml(h)}${nozzlesSwapButtonHtml(h)}
               </span>
-              <select class="hstatus" data-id="${h.id}" data-css="width:auto;min-height:34px">${Object.entries(HOTEND_STATUS).map(([k, l]) => `<option value="${k}"${k === h.status
+              <select class="hstatus" aria-label="Stand des Hotends" data-id="${h.id}"
+        data-css="width:auto;min-height:34px">${Object.entries(HOTEND_STATUS).map(([k, l]) => `<option value="${k}"${k === h.status
                 ? ' selected' : ''}>${l}</option>`).join('')}</select>
               <button class="icon-btn" data-hedit="${h.id}" aria-label="Bearbeiten">${ICON.edit}</button>
             </div>`;
@@ -615,6 +616,21 @@ function nozzlesBuiltText(items) {
   const names = [...new Set(built.map(where).filter(Boolean))];
   return built.length ? `${built.length} verbaut${names.length ? `: ${names.join(', ')}` : ''}` : '';
 }
+/** A designation and a property compared without case, blanks, hyphens and with a decimal point. @type {(text: unknown) => string} */
+const nozzlesPlain = (text) => String(text || '').toLowerCase().replace(/[\s-]/g, '').replace(/,/g, '.');
+/**
+ * Second line of a group: only what neither the designation (heading of the section) nor the title (the size) already says.
+ * @param {AppHotend} f one hotend of the group
+ * @param {string} name designation where the line itself has to name it, otherwise ''
+ * @param {string} built "2 verbaut: …"
+ * @returns {string}
+ */
+function nozzlesGroupSub(f, name, built) {
+  const rest = [f.nozzle_type, f.flow].filter((part) => part && !nozzlesPlain(f.name).includes(nozzlesPlain(part)));
+  // the size in the designation repeats the title of the line
+  const size = f.size != null ? new RegExp(`\\s*${String(f.size).replace('.', '[.,]')}\\s*mm`, 'i') : null;
+  return [size ? name.replace(size, '').trim() : name, ...rest, built].filter(Boolean).join(' · ');
+}
 /**
  * Expandable group of identical hotends (size, nozzle material, flow).
  * @param {string} gid key under which "open" is remembered
@@ -626,7 +642,7 @@ function nozzlesHotendGroupHtml(gid, items, name = '') {
   const f = items[0];
   const isOpen = !!nozzlesUi.open[gid];
   const inStock = items.filter((h) => h.status === 'stock').length;
-  const sub = [name, f.nozzle_type, f.flow, nozzlesBuiltText(items)].filter(Boolean).join(' · ');
+  const sub = nozzlesGroupSub(f, name, nozzlesBuiltText(items));
   return `
         <div class="card group">
           <button class="group-head" data-gid="${esc(gid)}">

@@ -13,8 +13,8 @@ const SPOOLS = [spool(1, { ams_unit_id: 11, ams_slot: 2 }), spool(2, { ams_unit_
 /** The picker with two printers. */
 const page = () => loadScripts(['search-words.js', 'spool-picker.js'], {
   state: { amsUnits: UNITS, printers: [{ id: 1, name: 'H2D', main: 1 }, { id: 2, name: 'P1S' }] }, printersShown: (/** @type {any[]} */ list) => list,
-  sortAZ: (/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b), esc: String, dot: () => '',
-  stockSpoolTitle: (/** @type {any} */ s) => `${s.manufacturer} ${s.material} ${s.color}`,
+  sortAZ: (/** @type {string} */ a, /** @type {string} */ b) => a.localeCompare(b), esc: String, dot: () => '', spoolDot: () => '',
+  stockSpoolTitle: (/** @type {any} */ s) => `${s.manufacturer} ${s.material} ${s.color}`, binsOf: () => 0,
   /** The shown place. @param {any} s */
   stockPlaceName: (s) => s.location || '',
   pfSpoolPlace: (/** @type {any} */ s) => (s.ams_unit_id ? UNITS.find((u) => u.id === s.ams_unit_id).name : s.location),

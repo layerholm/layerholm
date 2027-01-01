@@ -137,7 +137,7 @@ function dbWithHotends() {
 test('Zuordnung per Seriennummer: Drucker/Platz/Wechsler/Fach gesetzt, nur bei Änderung geschrieben, Funktion aus = nichts', () => {
   const { db, pid } = dbWithHotends();
   let an = true;
-  const detection = createHotendDetection({ db, functionAn: () => an });
+  const detection = createHotendDetection({ db, featOn: () => an });
   const raw = rawH2c(nozzleH2c());
   assert.equal(detection.report(pid, 'H2C', raw), 4);
   const line = (s) => db.prepare('SELECT printer_id, tool_slot, changer, slot_compartment, status FROM hotends WHERE serial = ?').get(s);
@@ -161,7 +161,7 @@ test('Zuordnung per Seriennummer: Drucker/Platz/Wechsler/Fach gesetzt, nur bei �
 test('Unbekannte Seriennummern werden nie angelegt; bekannte/gemeldet für Live-Ansicht und Hotend-Liste', () => {
   const { db, pid, id } = dbWithHotends();
   const before = db.prepare('SELECT COUNT(*) AS n FROM hotends').get().n;
-  const detection = createHotendDetection({ db, functionAn: () => true });
+  const detection = createHotendDetection({ db, featOn: () => true });
   detection.report(pid, 'H2C', rawH2c(nozzleH2c()));
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM hotends').get().n, before);
   const known = detection.known([sn(0), sn(16), sn(0).toLowerCase()]);
@@ -262,7 +262,7 @@ test('P3C: Düse und Hotend-Vorschlag gelten je Kopf, nicht für Werkzeug 1', ()
 test('P3C: bisher als „Fach im Wechsler“ gespeicherte Hotends rücken an ihr Werkzeug', () => {
   const { db, pid, id } = dbWithHotends();
   db.prepare("UPDATE hotends SET printer_id = ?, tool_slot = 0, changer = 1, slot_compartment = 4, status = 'installed' WHERE serial = ?").run(pid, sn(19));
-  createHotendDetection({ db, functionAn: () => true }).report(pid, 'P3C', rawH2c(shelfNozzle(7)));
+  createHotendDetection({ db, featOn: () => true }).report(pid, 'P3C', rawH2c(shelfNozzle(7)));
   assert.deepEqual({ ...db.prepare('SELECT tool_slot, changer, slot_compartment, status, missing FROM hotends WHERE id = ?').get(id(sn(19))) },
     { tool_slot: 3, changer: 0, slot_compartment: null, status: 'installed', missing: null });
 });

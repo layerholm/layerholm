@@ -17,7 +17,6 @@ import { aliasThrottle } from './api-aliases.js';
  * @property {string} new new field
  * @property {boolean} body rewrite in the body
  * @property {boolean} deep rewrite at any depth of the body
- * @property {boolean} map the field holds a free map keyed by data (IDs): rename the field, never rename keys inside an object value (a list is still walked)
  * @property {boolean} query rewrite in the query string
  * @property {boolean} lasting third parties may send the old field (permanent)
  */
@@ -41,13 +40,13 @@ function ruleOf([route = '', old = '', replacement = '', where = '', lasting = '
   const path = (hasMethod ? more : [first, ...more]).join('/').replace(/^\/+|\/+$/g, '');
   const kinds = where.split(',').map((x) => x.trim());
   if (!path || !NAME_RE.test(old) || !NAME_RE.test(replacement) || old === replacement || NO_KEYS.has(old) || NO_KEYS.has(replacement)) return null;
-  if (!kinds.length || kinds.some((x) => !['body', 'deep', 'map', 'query'].includes(x))) return null;
+  if (!kinds.length || kinds.some((x) => !['body', 'deep', 'query'].includes(x))) return null;
   const segs = path.split('/');
   const rest = segs.at(-1) === '**';
   /** Does the rule list this kind? @param {string} kind @returns {boolean} */
   const has = (/** @type {string} */ kind) => kinds.includes(kind);
   return { route: route.replace(/\s+/g, ' ').trim(), method: hasMethod ? first : null, segs: rest ? segs.slice(0, -1) : segs, rest, old, new: replacement,
-    body: has('body') || has('deep') || has('map'), deep: has('deep'), map: has('map'), query: has('query'), lasting: lasting.trim() === 'permanent' };
+    body: has('body') || has('deep'), deep: has('deep'), query: has('query'), lasting: lasting.trim() === 'permanent' };
 }
 
 /**
@@ -119,39 +118,23 @@ function renameKeys(obj, rules, found, depth) {
 }
 
 /**
- * Names of the fields that hold a free map (old and new name of each map rule).
- * @param {Map<string, FieldRule>} rules old field -> rule
- * @returns {Set<string>}
- */
-function mapNames(rules) {
-  const names = new Set();
-  for (const rule of rules.values()) if (rule.map) names.add(rule.old).add(rule.new);
-  return names;
-}
-
-/**
  * Walk a body: top level always, deeper levels only when a deep rule exists. Lists at the top level count per entry.
- * A field of a map rule (old or new name) that holds an object is a free map keyed by data such as question IDs: its keys are never renamed.
  * @param {any} value part of the body
  * @param {Map<string, FieldRule>} rules old field -> rule
  * @param {FieldRule[]} found collects the rules that fired
  * @param {number} depth level (0 = top level)
  * @param {boolean} deep true when any rule is deep
- * @param {Set<string>} [maps] names of the map fields (default: from the rules)
  * @returns {void}
  */
-function walk(value, rules, found, depth, deep, maps = mapNames(rules)) {
+function walk(value, rules, found, depth, deep) {
   if (!value || typeof value !== 'object' || depth > MAX_DEPTH) return;
   if (Array.isArray(value)) {
-    if (deep) for (const item of value) walk(item, rules, found, depth + 1, deep, maps);
+    if (deep) for (const item of value) walk(item, rules, found, depth + 1, deep);
     return;
   }
   renameKeys(value, rules, found, depth);
   if (!deep) return;
-  for (const [key, item] of Object.entries(value)) {
-    if (maps.has(key) && item && typeof item === 'object' && !Array.isArray(item)) continue;
-    walk(item, rules, found, depth + 1, deep, maps);
-  }
+  for (const item of Object.values(value)) walk(item, rules, found, depth + 1, deep);
 }
 
 /**

@@ -70,7 +70,12 @@ async function renderStocktaking(qs) {
   const ctx = { inv, byId: new Map(all.map((s) => [s.id, s])), save: () => store.set('stocktaking', inv), isNone: () => inv.loc === INV_NO_LOCATION, atLoc: (s) => invAtLoc(s,
     inv.loc) };
   invScan = () => invScanSpool(ctx);
-  invOnCode = (r) => invHandleCode(ctx, r);
+  /** A code from the handheld scanner: the cursor goes back to the number field. @param {any} r @returns {any} */
+  invOnCode = (r) => {
+    ctx.toField = true;
+    return invHandleCode(ctx, r);
+  };
+  ctx.toField = true;
   await invDraw(ctx);
 }
 
@@ -103,7 +108,7 @@ function invDrawPlaceGone(inv) {
   routerSetTopinfo('');
   view.innerHTML = `<div class="notice warn" data-css="display:block">Den Lagerort „${esc(inv.loc)}“ gibt es nicht mehr. Diese Inventur kann nichts mehr abgleichen.
       Brich sie ab und starte eine neue.</div><button class="btn block" id="i-cancel">Inventur abbrechen</button>`;
-  $('#i-cancel').addEventListener('click', () => { if (confirm('Inventur abbrechen? Nichts ändert sich.')) {
+  $('#i-cancel').addEventListener('click', () => { if (confirm(invCancelQuestion(inv))) {
     store.set('stocktaking', null);
     renderStocktaking();
   } });
@@ -248,7 +253,7 @@ const invLentHere = (ctx) => [...ctx.byId.values()].filter((s) => s.status !== '
  */
 function invLentHtml(lent, back) {
   return lent.length ? `<div class="section-title"><span>Verliehen</span><span>${lent.length}</span></div>
-      <div class="card">${lent.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
+      <div class="card">${lent.map((s) => `<div class="item">${spoolDot(s, 'sm')}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
         <div class="line2">verliehen an ${esc(s.lent_to)}</div></span>${back ? `<button type="button" class="btn sm" data-iback="${s.id}">Ist zurück</button>` : ''}</div>`)
     .join('')}</div>` : '';
 }
@@ -263,12 +268,12 @@ function invRowHtml(ctx, s, extra) {
   const on = ctx.inv.found.includes(s.id) || extra;
   const r = stockRemainingInfo(s);
   const was = ctx.isNone() && s.location ? `war in „${s.location}“` : ''; // the place was deleted
-  const state = s.status === 'new' ? 'neu' : r ? `${fmtNum(r.g, 0)} g · ${r.pct} %` : 'angebrochen';
+  const state = s.status === 'new' ? 'neu' : r ? `${fmtNum(r.g, 0)} g · ${fmtPct(r.pct)}` : 'angebrochen';
   return `<div class="item inv-row${on ? ' inv-on' : ''}" data-iid="${s.id}" ${PRESSABLE} aria-pressed="${on}" data-css="cursor:pointer">
       <span class="inv-check">${on ? '✓' : ''}</span>
-      ${dot(s.color, 'sm', s.color_hex)}
+      ${spoolDot(s, 'sm')}
       <span class="grow"><b>${esc(stockSpoolTitle(s))}</b>
-        <div class="line2">${esc([`Nr. ${s.id}`, fmtDate(s.purchase_date), state, was].filter(Boolean).join(' · '))}</div></span>
+        <div class="line2">${esc([binsOf(s) ? `Fach ${binsOf(s)}` : '', `Nr. ${s.id}`, fmtDate(s.purchase_date), state, was].filter(Boolean).join(' · '))}</div></span>
       ${s.status !== 'empty' ? `<button class="icon-btn" data-iscale="${s.id}" aria-label="Wiegen" title="Restgewicht anpassen">${ICON.scale}</button>` : ''}
     </div>`;
 }
@@ -334,7 +339,8 @@ function invCheckTopHtml(ctx, exp, extras, foundN) {
       <button class="btn block" id="i-scanmany" data-css="margin-bottom:8px">${
         iconHtml('image')} Mehrere Fotos auf einmal auswerten <small>(erst alle Rollen fotografieren)</small></button>
       <form id="i-codeform" data-css="display:flex;gap:6px;margin-bottom:8px">
-        <input type="text" id="i-code" data-usbscan placeholder="Nummer eintippen, z. B. 105" autocomplete="off" autocapitalize="characters" spellcheck="false" ` +
+        <input type="text" id="i-code" aria-label="Nummer der Rolle" data-usbscan placeholder="Nummer eintippen, z. B. 105" autocomplete="off" autocapitalize="characters"
+        spellcheck="false" ` +
           `data-css="flex:1;min-width:0">
         <button class="btn" type="submit">OK</button>
       </form>`;
@@ -352,7 +358,7 @@ function invWireCheck(ctx, exp, extras) {
   invWireRows(ctx, redraw);
   $('#i-scan').addEventListener('click', () => invScan());
   $('#i-scanmany').addEventListener('click', () => invScanBatch(ctx));
-  invFocusCodeField();
+  invFocusCodeField(ctx);
   $('#i-codeform').addEventListener('submit', (ev) => invSubmitTypedCode(ctx, ev));
   $('#i-all').addEventListener('click', () => { inv.found = exp.map((s) => s.id); ctx.save(); redraw(); });
   $('#i-none').addEventListener('click', () => {
@@ -360,7 +366,7 @@ function invWireCheck(ctx, exp, extras) {
     ctx.save();
     redraw();
   });
-  $('#i-cancel').addEventListener('click', () => { if (confirm('Inventur abbrechen? Nichts ändert sich.')) {
+  $('#i-cancel').addEventListener('click', () => { if (confirm(invCancelQuestion(inv))) {
     store.set('stocktaking', null);
     renderStocktaking();
   } });
@@ -386,11 +392,12 @@ function invWireRows(ctx, redraw) {
     if (!inv.expected.includes(id)) return;
     const i = inv.found.indexOf(id);
     if (i >= 0) inv.found.splice(i, 1); else inv.found.push(id);
+    ctx.toField = false;
     ctx.save(); redraw();
   }));
   $$('[data-iscale]', view).forEach((b) => b.addEventListener('click', () => {
     const s = byId.get(Number(b.dataset.iscale));
-    if (s) remainingEdit(s, redraw);
+    if (s) remainingEdit(s, () => { invNoteSaved(ctx, 'weighed', s.id); redraw(); });
   }));
 }
 /**
@@ -417,6 +424,7 @@ async function invTypedNumber(ctx, code) {
  */
 async function invSubmitTypedCode(ctx, ev) {
   ev.preventDefault();
+  ctx.toField = true;
   const code = inputValue('#i-code').trim().toUpperCase().replace(/\s+/g, '').replace(INV_SCANNER_JUNK, '');
   if (scanTypedLink(code)) { await invHandleCode(ctx, { kind: 'qr', value: code }).catch(fail); return; }
   if (await invTypedNumber(ctx, code)) return;
@@ -438,6 +446,27 @@ const invSameSort = (a, b) => scanSortName(a).toLowerCase() === scanSortName(b).
  */
 const invMarkFound = (inv, id) => { if (!inv.found.includes(id)) inv.found.push(id); };
 /**
+ * Remembers what the stocktaking has saved already; cancelling does not take it back.
+ * @param {StocktakeContext} ctx
+ * @param {'moved'|'weighed'|'booked'} kind
+ * @param {number} [id] spool, counted once; a new spool has none
+ * @returns {void}
+ */
+function invNoteSaved(ctx, kind, id) {
+  const saved = ctx.inv.saved || (ctx.inv.saved = {});
+  const list = saved[kind] || (saved[kind] = []);
+  if (id === undefined || !list.includes(id)) list.push(id ?? 0);
+  ctx.save();
+}
+/** The question before giving up: it names what stays saved. @param {StocktakeState} inv @returns {string} */
+function invCancelQuestion(inv) {
+  const { moved = [], weighed = [], booked = [] } = inv.saved || {};
+  const lines = [[moved.length, 'hierher umgebucht'], [weighed.length, 'neu gewogen'], [booked.length, 'neu nachgebucht']]
+    .filter(([n]) => n).map(([n, what]) => `• ${n} ${plural(Number(n), 'Rolle', 'Rollen')} ${what}`);
+  if (!lines.length) return 'Inventur abbrechen? Nichts ändert sich.';
+  return `Inventur abbrechen? Nur die Haken verfallen. Schon gespeichert bleibt:\n${lines.join('\n')}`;
+}
+/**
  * Window for a new spool at the place of the stocktaking. The place may be renamed or deleted while the window is open.
  * @param {StocktakeContext} ctx
  * @param {object} preset values of the new spool
@@ -447,7 +476,12 @@ const invMarkFound = (inv, id) => { if (!inv.found.includes(id)) inv.found.push(
 async function invBookNew(ctx, preset, after) {
   if (!await invFollowPlace(ctx)) return;
   const shown = ctx.isNone() ? null : ctx.inv.loc;
-  formEditRecord('spools', { ...preset, status: 'new', weight_g: DEFAULT_SPOOL_G, purchase_date: today(), location: shown }, after, async (data) => {
+  /** Note the new roll for the cancel question, then go on. */
+  const booked = () => {
+    invNoteSaved(ctx, 'booked');
+    return after();
+  };
+  formEditRecord('spools', { ...preset, status: 'new', weight_g: DEFAULT_SPOOL_G, purchase_date: today(), location: shown }, booked, async (data) => {
     if (!await invFollowPlace(ctx)) return false;
     if (shown && data.location === shown) data.location = ctx.inv.loc;
     return true;
@@ -470,15 +504,17 @@ const invSpoolStill = (ctx, shown) => formChangesTap(shown, {
  * Move the spool to the stocktaking location and tick it off.
  * @param {StocktakeContext} ctx
  * @param {Spool} shown the spool as the page shows it
+ * @param {'scan'} [way] how it was found, for the way of the roll
  * @returns {Promise<boolean>} false = the place is gone, or nothing was moved because another device changed the spool
  */
-async function invMoveHere(ctx, shown) {
+async function invMoveHere(ctx, shown, way) {
   const { inv } = ctx;
   if (!await invFollowPlace(ctx)) return false;
   const s = await invSpoolStill(ctx, shown);
   if (!s) return false;
   const back = invIsLent(s) ? { lent_to: null, lent_at: null, lent_until: null } : {}; // it is in your hand again
-  await api('PUT', `spools/${s.id}`, { location: ctx.isNone() ? null : inv.loc, ...back });
+  await api('PUT', `spools/${s.id}`, { location: ctx.isNone() ? null : inv.loc, ...back, ...(way ? { _way: way } : {}) });
+  invNoteSaved(ctx, 'moved', s.id);
   if (!inv.expected.includes(s.id)) inv.expected.push(s.id);
   invMarkFound(inv, s.id);
   ctx.save();
@@ -497,8 +533,8 @@ async function invMarkSpool(ctx, s) {
   }
   if (s.status === 'empty') { toast(`${stockSpoolTitle(s)} ist als verbraucht gebucht.${s.cap_no ? ' Deckel neu zuordnen?' : ''}`); return; }
   if (invCountable(s) && ctx.atLoc(s)) { toast(`✓ ${stockSpoolTitle(s)} ist schon als zusätzlich gezählt`); return; }
-  if (invIsLent(s)) { if (confirm(`${stockSpoolTitle(s)} ist laut App an ${s.lent_to} verliehen. Ist sie zurück?`)) await invMoveHere(ctx, s); return; }
-  if (confirm(`${stockSpoolTitle(s)} liegt laut App in „${s.ams_unit_id ? termsName() : s.location || 'ohne Lagerort'}“. Hierher umbuchen?`)) await invMoveHere(ctx, s);
+  if (invIsLent(s)) { if (confirm(`${stockSpoolTitle(s)} ist laut App an ${s.lent_to} verliehen. Ist sie zurück?`)) await invMoveHere(ctx, s, 'scan'); return; }
+  if (confirm(`${stockSpoolTitle(s)} liegt laut App in „${s.ams_unit_id ? termsName() : s.location || 'ohne Lagerort'}“. Hierher umbuchen?`)) await invMoveHere(ctx, s, 'scan');
 }
 /**
  * Code was assigned to the wrong type: undo the tick, delete the assignment, choose the type again
@@ -570,7 +606,7 @@ function invOfferOtherSpool(ctx, sort, here, name) {
 function invOtherSpoolHtml(here, elsewhere) {
   return `<p class="muted small" data-css="margin-top:0">${here.length ? `${plural(here.length, 'Die Rolle dieser Sorte hier ist',
     `Alle ${here.length} Rollen dieser Sorte hier sind`)} schon abgehakt.` : 'Laut App liegt hier keine Rolle dieser Sorte.'} Das ist eine zusätzliche Rolle:</p>
-        ${elsewhere.length ? `<div class="card" data-css="max-height:40vh;overflow:auto">${elsewhere.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
+        ${elsewhere.length ? `<div class="card" data-css="max-height:40vh;overflow:auto">${elsewhere.map((s) => `<div class="item">${spoolDot(s, 'sm')}
           <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">laut App: ${esc(s.ams_unit_id ? termsName() : s.location || 'ohne Lagerort')} ·
           ${s.status === 'new'
             ? 'neu' : 'angebrochen'}</div></span>
@@ -597,12 +633,28 @@ async function invAddBookedSpool(ctx, sort) {
 }
 /**
  * Focus the number input so a handheld scanner writes into it immediately (Enter submits) – only on a computer with a
- * mouse; on a phone the on-screen keyboard would pop up every time.
+ * mouse; on a phone the on-screen keyboard would pop up every time. Only after opening, typing or scanning: a click in
+ * the list leaves the list where it is.
+ * @param {StocktakeContext} ctx
  * @returns {void}
  */
-function invFocusCodeField() {
-  if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) $('#i-code').focus();
+function invFocusCodeField(ctx) {
+  if (ctx.toField && window.matchMedia && window.matchMedia('(pointer: fine)').matches) $('#i-code').focus();
+  ctx.toField = false;
 }
+
+/**
+ * Without the function "USB scanner" a scanner types like a keyboard: what arrives outside any field goes to the number
+ * field, so it needs no click. With the function the app reads the scan itself (usb-scanner.js).
+ * @param {KeyboardEvent} ev
+ * @returns {void}
+ */
+function invTypingToField(ev) {
+  if (ev.key?.length !== 1 || ev.key === ' ' || ev.ctrlKey || ev.altKey || ev.metaKey || feat('usb_scanner')) return;
+  const field = $('#i-code');
+  if (field && document.activeElement === document.body) field.focus({ preventScroll: true });
+}
+
 /**
  * Read and evaluate one photo of the multi-selection.
  * @param {StocktakeContext} ctx
@@ -678,7 +730,7 @@ function invPickExtra(ctx) {
   const { inv, byId } = ctx;
   formOpenModal({
     title: 'Weitere Rolle hier gefunden',
-    body: `<input type="search" id="ix-q" placeholder="Suchen: Farbe, Hersteller, Material …" autocomplete="off">
+    body: `<input type="search" id="ix-q" aria-label="Rolle suchen" placeholder="Suchen: Farbe, Hersteller, Material …" autocomplete="off">
         <div class="card" id="ix-list" data-css="margin-top:8px;max-height:50vh;overflow:auto"></div>`,
     submitLabel: 'Fertig', cancelLabel: 'Schließen', onSubmit() {},
   });
@@ -686,8 +738,9 @@ function invPickExtra(ctx) {
   const list = () => {
     const query = inputValue('#ix-q').trim().toLowerCase();
     const rows = [...byId.values()].filter((s) => s.status !== 'empty' && !invIsLent(s) && s.location !== inv.loc && spoolPickHit(s, query)).slice(0, INV_EXTRA_MAX_SHOWN);
-    $('#ix-list').innerHTML = rows.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
-        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">im System: ${esc(s.location || (s.ams_unit_id ? termsName() : 'ohne Lagerort'))}</div></span>
+    $('#ix-list').innerHTML = rows.map((s) => `<div class="item">${spoolDot(s, 'sm')}
+        <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(stockSpoolNo(s))} ·
+          im System: ${esc(s.location || (s.ams_unit_id ? termsName() : 'ohne Lagerort'))}</div></span>
         <button type="button" class="btn sm" data-take="${s.id}">Hierher</button></div>`).join('') 
       || `<div class="empty">${query ? 'Nichts gefunden.' : 'Keine Rollen an anderen Orten.'}</div>`;
     /** @type {HTMLButtonElement[]} */ ($$('#ix-list [data-take]')).forEach((b) => b.addEventListener('click', () => withBusy(b, async () => {
@@ -737,13 +790,13 @@ function invReconcileHtml(ctx, exp, extras, missing, foundList) {
         <div class="muted small">${exp.length - missing.length} von ${exp.length} gefunden · ${missing.length} nicht gefunden · ${extras.length} zusätzlich</div>
       </div>
       ${ctx.isNone() && foundList.length ? `<div class="section-title"><span>Gefunden: Lagerort wählen</span><span>${foundList.length}</span></div>
-        <div class="card">${foundList.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
+        <div class="card">${foundList.map((s) => `<div class="item inv-miss">${spoolDot(s, 'sm')}
           <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(fmtDate(s.purchase_date))}${s.is_sample ? ' · Probe' : ''}</div></span>
           ${locPickWrap(`<select data-place="${s.id}" aria-label="Lagerort"><option value="">ohne Lagerort lassen</option>
             ${treeOpts('')}</select>`, true)}</div>`).join('')}</div>` : ''}
       ${exp.length ? invMissingHtml(missing, tree.length ? treeOpts('loc:') : '') : '<div class="empty">Laut App liegt hier keine Rolle mehr.</div>'}
       ${extras.length ? `<div class="section-title"><span>Zusätzlich (schon hierher gebucht)</span><span>${extras.length}</span></div>
-        <div class="card">${extras.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>`).join(
+        <div class="card">${extras.map((s) => `<div class="item">${spoolDot(s, 'sm')}<span class="grow"><b>${esc(stockSpoolTitle(s))}</b></span></div>`).join(
           '')}</div>` : ''}
       ${invLentHtml(invLentHere(ctx))}
       <button class="btn primary block" id="r-ok" data-css="margin-top:14px">Inventur abschließen</button>
@@ -757,7 +810,7 @@ function invReconcileHtml(ctx, exp, extras, missing, foundList) {
  */
 function invMissingHtml(missing, moveOptions) {
   return missing.length ? `<div class="section-title"><span>Fehlt</span><span>${missing.length}</span></div>
-        <div class="card">${missing.map((s) => `<div class="item">${dot(s.color, 'sm', s.color_hex)}
+        <div class="card">${missing.map((s) => `<div class="item inv-miss">${spoolDot(s, 'sm')}
           <span class="grow"><b>${esc(stockSpoolTitle(s))}</b><div class="line2">${esc(fmtDate(s.purchase_date))} · ${fmtItemPrice(s.price)}</div></span>
           ${locPickWrap(`<select data-miss="${s.id}" aria-label="Was tun?"><option value="keep">Noch einmal suchen</option>
             <option value="empty">Ausbuchen (leer)</option>${moveOptions}</select>`, true)}</div>`).join('')}</div>
@@ -897,8 +950,8 @@ async function invDrawMissing() {
   }
   if (!$('#inv-missing')) return;
   if (!list.length) { box.innerHTML = ''; return; }
-  const fromInventory = list.filter((s) => legacyValue('stocktakeKind', s.kind) === 'stocktaking');
-  const recent = list.filter((s) => legacyValue('stocktakeKind', s.kind) !== 'stocktaking');
+  const fromInventory = list.filter((s) => s.kind === 'stocktaking');
+  const recent = list.filter((s) => s.kind !== 'stocktaking');
   box.innerHTML = `
     ${fromInventory.length ? `<div class="section-title"><span>Fehlbestand</span><span>${fromInventory.length} ${fromInventory.length === 1 ? 'Rolle' : 'Rollen'}</span></div>
     <p class="muted small" data-css="margin:0 2px 6px">Bei der Inventur nicht gefunden und ausgebucht. Taucht eine wieder auf: Lagerort wählen und „Doch da“. Sie
@@ -942,15 +995,15 @@ function invMissingLocationOptions(current) {
 function invMissingRowHtml(s) {
   return `
       <div class="item miss-row" data-mid="${s.id}">
-        ${dot(s.color, 'sm', s.color_hex)}
+        ${spoolDot(s, 'sm')}
         <span class="grow"><b>${esc(stockSpoolTitle(s))}</b>${s.is_sample ? ' <span class="pill">Probe</span>' : ''}
-          <div class="line2">${legacyValue('stocktakeKind', s.kind)
+          <div class="line2">${s.kind
             === 'stocktaking' ? `fehlt seit ${fmtDate(s.missing_since)}` : `verbraucht am ${fmtDate(s.emptied_at)}`}${s.location ? ` · war in ${esc(locPath(
             s.location))}` : ''} · gekauft ${fmtDate(s.purchase_date)} · ${fmtItemPrice(s.price)}${s.notes ? ` · ${esc(s.notes)}` : ''}</div>
           <div class="miss-act">
             ${locPickWrap(`<select data-mloc="${s.id}" aria-label="Lagerort">${invMissingLocationOptions(s.location)}</select>`)}
             <button class="btn sm primary" data-mback="${s.id}">Doch da</button>
-            <button class="btn sm" data-mgone="${s.id}" title="Aus dieser Liste nehmen, bleibt verbraucht">${legacyValue('stocktakeKind', s.kind)
+            <button class="btn sm" data-mgone="${s.id}" title="Aus dieser Liste nehmen, bleibt verbraucht">${s.kind
               === 'stocktaking' ? 'Endgültig weg' : 'Stimmt, leer'}</button>
           </div></span>
       </div>`;

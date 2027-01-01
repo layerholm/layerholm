@@ -2,5 +2,6 @@
 import { windowRun } from './window-walk.mjs';
 
 await windowRun('settingsDevices', [
-  'Defekt melden', 'Diagnose: Drucker', 'Kaufbeleg: Drucker', 'Kaufbeleg: Spule am Drucker', 'Neue Mehrfarb-Einheit / Halterung', 'Rohdaten vom Drucker (für die Fehlersuche)',
+  'Defekt melden', 'Diagnose: Drucker', 'Kaufbeleg: Drucker', 'Kaufbeleg: Voron Attrappe · Spule am Drucker', 'Neue Mehrfarb-Einheit / Halterung',
+  'Rohdaten vom Drucker (für die Fehlersuche)',
   'Spule am Drucker', 'Problem mit dem Drucker melden']);

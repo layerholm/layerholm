@@ -1,7 +1,7 @@
 // Badges: milestones of the workshop (first print, 100 prints, 10 kg of filament, ...), shown on the badges page (public/badges.js).
 // They belong to the installation, not to a user: prints, spools and the scale are shared by everyone who uses the workshop.
 // Once earned, a badge stays: its mark is kept in alert_state (key "badge:<id>"), so deleting old prints or the scale log never takes it back.
-// Sample data (table demo_rows) can light a badge but never leaves a mark: only own entries do, so removing the samples takes those badges away.
+// Sample data (table demo_rows) counts for no badge: only own entries do.
 // Nothing leaves the app. The numbers are only counts and sums.
 import { SECONDS_PER_HOUR } from '../util/time-units.js';
 import { GRAMS_PER_KG } from '../printing/print-costs.js';
@@ -94,11 +94,10 @@ export function createBadges(core) {
   /** Condition that leaves out the sample data of a table. @param {string} table @returns {string} */
   const ownOnly = (table) => (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'demo_rows'").get()
     ? `rowid NOT IN (SELECT rid FROM demo_rows WHERE tbl = '${table}')` : '1');
-  /** Counts and sums for all milestones. @param {boolean} [own] without the sample data @returns {Record<string, number>} */
-  function stats(own = false) {
-    /** @param {string} table */
-    const where = (table) => (own ? ownOnly(table) : '1');
-    const p = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(grams), 0) AS g, COALESCE(SUM(duration_s), 0) AS s FROM prints WHERE ${where('prints')}`).get() ?? {};
+  /** Counts and sums for all milestones, without the sample data. @returns {Record<string, number>} */
+  function stats() {
+    const where = ownOnly;
+    const p = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(grams), 0) AS g, COALESCE(SUM(duration_s), 0) AS s FROM prints WHERE mark IS NULL AND ${where('prints')}`).get() ?? {};
     const streak = cleanStreakDays(db.prepare(`SELECT date, success FROM prints WHERE ${ratedSql('prints')} AND ${where('prints')} ORDER BY date, id`).all()
       .map((r) => ({ date: String(r.date), success: r.success })));
     return { prints: p.n, kg: round3(p.g / GRAMS_PER_KG), hours: round2(p.s / SECONDS_PER_HOUR), streak_days: streak,
@@ -115,11 +114,11 @@ export function createBadges(core) {
   /** All badges with progress. Writes the mark for every badge earned with own entries. @returns {{ badges: object[], earned: number, total: number, stats: object }} */
   function badges() {
     db.prepare(`SELECT id, missing_at, emptied_at, notes FROM spools WHERE ${lostSql()}`).all().forEach((s) => dropLostBadge(db, s));
-    const st = stats(), own = stats(true), old = kept();
+    const st = stats(), old = kept();
     const list = BADGE_DEFS.map((d) => {
       const value = st[d.stat], now = value >= d.target, earned = now || old.has(d.id);
-      // " own": earned without sample data, so removing the samples leaves this mark alone
-      if (own[d.stat] >= d.target) {
+      // " own": earned without sample data (marks of earlier versions lack it and go with the samples, lib/core/demo.js)
+      if (now) {
         db.prepare("INSERT INTO alert_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value NOT LIKE '% own'")
           .run(`badge:${d.id}`, `${new Date().toISOString()} own`);
       }

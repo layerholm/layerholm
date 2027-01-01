@@ -149,23 +149,6 @@ test('Gegenprobe: eine Pforte-Datei an einem anderen Ort und eine fehlende Pfort
 });
 
 // ---------- gateway schema steps ----------
-// j11-x2: The schema steps of the gateway run in a fixed order (legacy/db-legacy.js, legacyUpgrade). The test pins down order and completeness,
-// so that a wrongly inserted or forgotten step is noticed.
-
-const LIB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'layerholm', 'gateway', 'lib');
-/** The steps of the old German schema (up to 5) live in db-legacy.js; schema 6 (English names) is created in one piece by db-schema.js. */
-const SOURCE = fs.readFileSync(path.join(LIB, '..', 'legacy', 'db-legacy.js'), 'utf8');
-
-// source guard: the order of the upgrade lines is the contract (no gap, no step twice); running an upgrade cannot show a line that is skipped
-test('Schemastufen: die Zeilen in legacyUpgrade stehen aufsteigend, jede Stufe genau einmal, die letzte ist SCHEMA_VERSION', () => {
-  const lines = [...SOURCE.matchAll(/if \(state < (\d+|SCHEMA_V(\d+)_NR)\) db\.exec\(`BEGIN; \$\{SCHEMA_V(\d+)\}/g)];
-  const numbers = lines.map((m) => Number(m[3]));
-  assert.deepEqual(numbers, numbers.map((_, i) => i + 1), 'Stufen lückenlos 1, 2, 3 … in dieser Reihenfolge');
-  const version = Number(/const LEGACY_SCHEMA_VERSION = (\d+);/.exec(SOURCE)?.[1]);
-  assert.equal(numbers[numbers.length - 1], version);
-  assert.equal(SCHEMA_VERSION, version + 1, 'the English schema is one step after the last German one');
-});
-
 test('Schemastufen: eine neue Datenbank steht nach dem Öffnen auf der neuesten Stufe', () => {
   const folder = tempDir('levels-');
   const db = openDb(path.join(folder, 'a.db'));

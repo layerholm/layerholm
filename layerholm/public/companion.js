@@ -131,7 +131,7 @@ function companionDetailHtml(s) {
 function companionRowHtml(s) {
   const rest = stockRemainingInfo(s), open = companionOpen.has(s.id);
   return `<div class="companion-roll"><button type="button" class="companion-row" data-roll="${s.id}" data-key="r${s.id}" aria-expanded="${open}">
-      ${dot(s.color, '', s.color_hex)}<span class="grow"><b>${esc(s.material)} · ${esc(s.color || 'ohne Farbe')}</b>
+      ${spoolDot(s)}<span class="grow"><b>${esc(s.material)} · ${esc(s.color || 'ohne Farbe')}</b>
       <span class="muted small">${esc(s.manufacturer)} · ${esc(companionPlace(s))}</span></span>
       <span class="companion-rest">${rest ? `<b>${fmtNum(rest.g, 0)} g</b>` : '<span class="muted small">Rest unbekannt</span>'}${companionVerdictHtml(s)}</span></button>
     ${open ? companionDetailHtml(s) : ''}</div>`;

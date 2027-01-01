@@ -1,14 +1,11 @@
 // Core › API routes for email and extra fields (entry point in lib/http/routes-table.js).
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readDefs, cleanDefs } from '../core/extra-fields.js';
 import { sendMail, EMAIL_RE } from './mail.js';
 import { createMailSetting } from './mail-settings.js';
 import { escHtml, brokenAddress } from '../util/util.js';
 import { settingSet } from '../core/setting-save.js';
 import { requireAdmin } from '../http/routes-helper.js';
-import { legacyAliases } from '../../shared/legacy-files.js';
 import { testActive, TEST_MARK } from '../billing/test-data.js';
 import { testRecipient } from '../billing/test-mode.js';
 import { SAMPLE_MARK, sampleFlag } from '../db/sample-marks.js';
@@ -17,22 +14,6 @@ import { cutText } from '../../shared/cut-text.js';
 
 /** Attachment of a receipt mail: e-invoice (XRechnung, ZUGFeRD), PDF or none */
 const MAIL_ATTACHMENT_FORMATS = ['xrechnung', 'zugferd', 'pdf', 'none'];
-/** Old names the browser of an older version still sends (request value "format", request field of the offer), read from layerholm/legacy/aliases-p5.tsv. */
-const OLD_REQUEST_NAMES = legacyAliases(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'legacy'))
-  .filter((x) => x.kind === 'wire-value' || x.kind === 'wire-key');
-/**
- * The current request value for a value of an older version (unknown values stay as they are).
- * @param {unknown} value value of the request
- * @returns {string}
- */
-const currentFormat = (value) => OLD_REQUEST_NAMES.find((x) => x.kind === 'wire-value' && x.old === value)?.name ?? String(value ?? '');
-/**
- * A field of the request body under its current or its old name (the current one wins).
- * @param {Record<string, any>} body request body
- * @param {string} name current name
- * @returns {any}
- */
-const requestField = (body, name) => body[name] ?? body[OLD_REQUEST_NAMES.find((x) => x.kind === 'wire-key' && x.name === name)?.old ?? name];
 /** Maximum lengths of a receipt mail (characters): HTML part, text, subject */
 const MAIL_HTML_MAX_CHARS = 2e6;
 const MAIL_TEXT_MAX_CHARS = 20000;
@@ -161,7 +142,7 @@ function storedRecipients(db, body) {
  * @returns {void}
  */
 export function createMailRoutes(core) {
-  const { HttpError, db, readBody, logEvent, reply, setSettingValue, getSettings, mailConfig, invoiceMod, dunning, functionAn } = core;
+  const { HttpError, db, readBody, logEvent, reply, setSettingValue, getSettings, mailConfig, invoiceMod, dunning, featOn } = core;
   const mailSetting = createMailSetting({ HttpError, db, setSettingValue, logEvent, mailConfig });
 
   // ---------- Email (feature "email"): set up the mail server, test, send receipts ----------
@@ -220,7 +201,7 @@ export function createMailRoutes(core) {
    * @returns {MailPartList}
    */
   function dunningMailParts(dunningId, to, format) {
-    if (!functionAn('dunning')) throw new HttpError(403, 'Das Mahnwesen ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('dunning')) throw new HttpError(403, 'Das Mahnwesen ist unter Einstellungen › Funktionen ausgeschaltet');
     const parts = dunning.mailParts(dunningId);
     return { to: to || parts.to, label: parts.label, attachments: format !== 'none' ? [parts.attachment] : [] };
   }
@@ -249,11 +230,11 @@ export function createMailRoutes(core) {
    */
   function receiptMailParts(body) {
     const to = String(body.to || '').trim(), label = cutText(String(body.label || 'Angebot'), 80);
-    const format = [currentFormat(body.format)].find((v) => MAIL_ATTACHMENT_FORMATS.includes(v)) ?? null;
+    const format = [String(body.format ?? '')].find((v) => MAIL_ATTACHMENT_FORMATS.includes(v)) ?? null;
     if (body.dunning_id) return dunningMailParts(Number(body.dunning_id), to, format);
     if (body.invoice_id) return invoiceMailParts(Number(body.invoice_id), to, format);
     if (!body.project_id || format === 'none') return { to, label, attachments: [] };
-    const offer = invoiceMod.offerPdf(Number(body.project_id), requestField(body, 'offer') || {});
+    const offer = invoiceMod.offerPdf(Number(body.project_id), body.offer || {});
     return { to, label, attachments: [{ filename: offer.name, contentType: 'application/pdf', content: offer.pdf }] };
   }
   // Print view → email: embed the stylesheet (mail clients do not load files), data-css as a normal
@@ -310,9 +291,9 @@ export function createMailRoutes(core) {
   async function mailRoutes({ req, res, method, action }) {
     if (action === 'config' && method === 'GET') {
       requireMailAdmin(req);
-      return reply(res, 200, publicMailConfig({ on: functionAn('email') }));
+      return reply(res, 200, publicMailConfig({ on: featOn('email') }));
     }
-    if (!functionAn('email')) throw new HttpError(403, 'E-Mail ist unter Einstellungen › Funktionen ausgeschaltet');
+    if (!featOn('email')) throw new HttpError(403, 'E-Mail ist unter Einstellungen › Funktionen ausgeschaltet');
     if (action === 'config' && method === 'PUT') {
       requireMailAdmin(req);
       return reply(res, 200, saveMailConfig(await readBody(req), req));

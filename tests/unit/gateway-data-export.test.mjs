@@ -83,7 +83,7 @@ test('bk2-c4: ein Gast der Pforte zeigt die echte Frist statt „dauerhaft“ de
 
 // ---------- gateway d3 info ----------
 // Audit run 11, round 3, bk3-E and g17: The guest's data export in the gateway is readable (times as text, English keys, German texts)
-// and has the frame of the app's data export. The German format for old pages is checked in gateway-d3-info-legacy.test.mjs.
+// and has the frame of the app's data export.
 
 const A = guestInfoD3Info({ raw: RAW, ...OPTIONS });
 

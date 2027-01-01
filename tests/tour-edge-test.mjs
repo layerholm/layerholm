@@ -75,6 +75,8 @@ async function finish(page, tag) {
   ok(await page.inPage(`${BOX}.querySelector('[data-tour="next"]').textContent`) === 'Fertig', `${tag}: the last button says „Fertig“`);
   await tap(page, 'next');
   ok(await page.inPage(`!${BOX} && !document.querySelector('.jump-target') && !document.documentElement.dataset.touring`), `${tag}: nothing is left`);
+  const back = await page.waitFor("location.hash === '#help'");
+  ok(back, `${tag}: „Fertig“ leads back to where the tour started${back ? '' : `: ${await page.inPage('location.hash')}`}`);
 }
 
 /** Neither bubble nor mark is left. */
@@ -96,6 +98,7 @@ async function buttons(page, edge) {
     for (let next = 2; next <= nr; next++) { await tap(page, 'next'); await page.waitFor(`${BOX}?.dataset.arrived === '${next}'`); }
     await tap(page, 'end');
     ok(await page.inPage(GONE), `„Beenden“ at step ${nr} takes everything away`);
+    ok(await page.waitFor("location.hash === '#help'"), `„Beenden“ at step ${nr} leads back`);
   }
 }
 
@@ -104,12 +107,19 @@ async function leaving(page, edge) {
   await start(page, edge);
   await press(edge, 'Escape', 27);
   ok(await page.inPage(GONE), 'Esc ends the tour');
+  ok(await page.waitFor("location.hash === '#help'"), 'Esc leads back');
+  await page.open('#purchase', APP_STARTED);
+  await page.inPage('tourStart(), true');
+  await arrived(page, edge, 1);
+  await tap(page, 'end');
+  ok(await page.waitFor("location.hash === '#purchase'"), 'started on another page, the tour returns there');
   await start(page, edge);
   await page.inPage("document.querySelector('#add-single').click(); true");
   await press(edge, 'Escape', 27);
   ok(await page.waitFor("!document.querySelector('#modal[open]')") && await page.inPage(`!!${BOX}`), 'Esc in an open window closes the window only');
   await page.inPage("location.hash = '#trash'; true");
   ok(await page.waitFor(GONE), 'another page chosen by the person ends the tour');
+  ok(await page.inPage("location.hash === '#trash'"), 'and the person stays there');
   await start(page, edge);
   await page.open('#stock', `${APP_STARTED} && !!document.querySelector('#add-single')`);
   ok(await page.inPage(GONE), 'after a reload there is no tour');
@@ -139,8 +149,7 @@ async function viewer(page, edge, call) {
   await call('POST', 'users', { name: 'gucker', password: PASSWORD, role: 'view' });
   await call('POST', 'auth/login', { name: 'gucker', password: PASSWORD }, 'b');
   await edgeCookie(edge, call.jar.b, page.base);
-  await page.open('#help', APP_STARTED);
-  ok(await page.inPage("document.querySelector('#tour-start').checkVisibility()"), '„Nur ansehen“ sees „Tour starten“');
+  ok(await page.open('#help', "document.querySelector('#tour-start')?.checkVisibility()"), '„Nur ansehen“ sees „Tour starten“');
   const titles = await walk(page, edge, '375 px view only');
   ok(titles.join() === ['Lager', 'Drucker', 'Projekte', 'Mehr und Suche', 'Hilfe', 'Jetzt bist du dran'].join(), `„Nur ansehen“ gets ${titles.join()}`);
   await finish(page, 'view only');

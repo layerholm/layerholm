@@ -9,7 +9,7 @@
 #   If Docker reports that you have no access (the package may not be public), log in once first:
 #   docker login ghcr.io              user = your GitHub name, password = token with the right read:packages
 #   Pulling the ready-made image is tested on Intel/AMD, not on ARM or a NAS.
-#   The image holds packages under GPL. Licenses and source offer: in the container under /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md (Layerholm itself: /app/LICENSE, MIT).
+#   The image holds packages under GPL. Licenses and source offer: in the container under /usr/share/doc/layerholm/THIRD-PARTY-IMAGE.md (Layerholm itself: AGPL-3.0, /app/LICENSE and /app/NOTICE).
 #   A fixed version instead of "latest": change the name in the entry "image" below, for example to ghcr.io/layerholm/layerholm:2026.12.30.
 #
 # Way 2, build it yourself: the block "build" below builds the image from the folder layerholm/ (clone of the repository or unpacked layerholm.tar.gz).

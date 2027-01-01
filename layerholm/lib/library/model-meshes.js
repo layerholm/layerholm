@@ -1,7 +1,7 @@
 // Read model files: triangle meshes from STL, OBJ and 3MF (for the 3D view and dimensions), preview image and
 // origin data (MakerWorld/Bambu Studio) from a 3MF. Result of the meshes: Float32Array with 9 values per triangle.
 // Used by the model library, the print wishes and the own clips.
-import { readZipEntries } from '../util/zip3mf.js';
+import { readZipEntries, MAX_PREVIEW_BYTES } from '../util/zip3mf.js';
 
 /** the 3D view gets at most this many triangles */
 const MAX_TRIS = 150000;
@@ -308,7 +308,7 @@ function tmfTris(buf) {
  */
 export function tmfThumb(buf) {
   try {
-    // no 400 MB "image": an entry above the limit is not unpacked (A9e-03)
+    // an entry above the limit is not unpacked
     const e = readZipEntries(buf, (n, usize) => usize <= MAX_PREVIEW_BYTES && /^Metadata\/.*\.png$/i.test(n), true);
     const order = ['Metadata/plate_1.png', 'Metadata/thumbnail.png', 'Metadata/top_1.png'];
     const k = order.find((x) => e[x]) || Object.keys(e).find((x) => !/pick|small|no_light/i.test(x)) || Object.keys(e)[0];
@@ -390,8 +390,6 @@ const decodeEntities = (s) => {
 
 /** Read the main model for the origin data only up to this unpacked size (synchronous; 400 MB stopped the server, A9e-03) */
 const TMF_META_MAX_BYTES = 64 * 1024 * 1024;
-/** preview images only up to this unpacked size (real ones are far below 1 MB) */
-const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
 /**
  * Main model of the 3MF as text.
  * @param {Buffer} buf

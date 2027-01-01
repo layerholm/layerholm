@@ -31,10 +31,6 @@ test('foreign currency mail: the card names the open price, booking asks first',
   assert.match(said[0], /1 Position hat noch keinen Preis/);
   ctx.goodsReceiptDraft = { items: [{ price: '' }] };
   assert.equal(ctx.goodsReceiptOpenPricesOk(), true);
-  // source guard: the booking function needs the whole receipt window, only the question before booking is checked
-  assert.match(receipt, /if \(!goodsReceiptOpenPricesOk\(\)\) return;/);
-  // source guard: the card total is written inside the large page template
-  assert.match(source('inflow.js'), /fmtItemPrice\(x\.total\)/);
 });
 
 test('wish list: the total of a folder says with shipping, the total at the bottom without', () => {

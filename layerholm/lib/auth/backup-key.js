@@ -12,7 +12,7 @@ import { keyCreate, passwordCheck, passwordChange, passwordProblem, EncryptionEr
 
 export const ENCRYPTION_KEY = ENCRYPTION_SETTING;
 /** Notice the owner confirms before switching on */
-export const WARNING_PASSWORD_WAY = 'Passwort und Code weg = Sicherung weg: Ohne das Passwort oder den Wiederherstellungscode kann niemand '
+export const WARNING_PASSWORD_WAY = 'Passwort und Wiederherstellungscode weg = Sicherung weg: Ohne das Passwort oder den Wiederherstellungscode kann niemand '
   + 'die verschlüsselten Sicherungen öffnen. Beides bewahrst du getrennt von Layerholm auf '
   + '(Passwortmanager, Code ausgedruckt im Tresor).';
 

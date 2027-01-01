@@ -10,9 +10,11 @@ import { amsUnitPairs } from './ams-detection.js';
 import { colorDistanceHex, COLOR_SIMILAR_DISTANCE } from './color-rules.js';
 import { placeWithPrinter, slotLabel } from '../db/slot-place.js';
 import { mustExist } from '../http/http-error.js';
-import { acceptValue } from '../core/legacy-values.js';
 import { stockColorNames } from './color-rules.js';
 import { storedMap } from '../core/stored-map.js';
+
+/** Spool in this slot according to the app. @param {import('../core/types.js').Db} db @param {number} unitId @param {number} slot @returns {Record<string, any>|undefined} */
+const spoolImCompartment = (db, unitId, slot) => db.prepare("SELECT * FROM spools WHERE ams_unit_id = ? AND ams_slot = ? AND status <> 'empty'").get(unitId, slot);
 
 /** How long a slot must be empty (or occupied) according to the printer before the app asks, in ms – short dropouts while swapping do not count. */
 const AMS_OUT_STANDARD_MS = 60000;
@@ -58,9 +60,6 @@ function createAmsOccupancySync(deps, shared, state) {
   /** Wait time until the question in ms (environment variable AMS_OUT_MS only for tests). @returns {number} */
   const waitMs = () => Number(process.env.AMS_OUT_MS ?? AMS_OUT_STANDARD_MS);
 
-  /** Spool in this slot according to the app. @param {number} unitId @param {number} slot @returns {Record<string, any>|undefined} */
-  const spoolImCompartment = (unitId, slot) => db.prepare("SELECT * FROM spools WHERE ams_unit_id = ? AND ams_slot = ? AND status <> 'empty'").get(unitId, slot);
-
   /**
    * Has the state lasted long enough to ask?
    * @param {string} remember key in since
@@ -96,7 +95,7 @@ function createAmsOccupancySync(deps, shared, state) {
     since.delete(`new:${key}`);
     if (open.get(key)?.kind === 'new') open.delete(key);
     forgetRefusal(key);
-    const spool = spoolImCompartment(unit.id, slot);
+    const spool = spoolImCompartment(db, unit.id, slot);
     if (!spool) { since.delete(`out:${key}`); open.delete(key); answers.delete(`out:${key}`); return; }
     if (answers.get(`out:${key}`) === spool.id) return;
     if (longEnough(`out:${key}`)) open.set(key, { kind: 'out', unit_id: unit.id, slot, pid, spool_id: spool.id, at: askedAt(open, key) });
@@ -115,7 +114,7 @@ function createAmsOccupancySync(deps, shared, state) {
     since.delete(`out:${key}`);
     answers.delete(`out:${key}`);
     if (open.get(key)?.kind === 'out') open.delete(key);
-    const taken = spoolImCompartment(unit.id, slot);
+    const taken = spoolImCompartment(db, unit.id, slot);
     if (tray.rfid || taken) {
       if (taken) answers.delete(`new:${key}`); else forgetRefusal(key); // the app has its own spool there now / a chip spool
       since.delete(`new:${key}`);
@@ -179,9 +178,6 @@ function createAmsQueries(deps, shared, state) {
   const { db, getRow, HttpError, loadSlot, unloadSlot, effRemaining } = deps;
   const { since, open, answers } = state;
 
-  /** Spool in this slot according to the app. @param {number} unitId @param {number} slot @returns {Record<string, any>|undefined} */
-  const spoolImCompartment = (unitId, slot) => db.prepare("SELECT * FROM spools WHERE ams_unit_id = ? AND ams_slot = ? AND status <> 'empty'").get(unitId, slot);
-
   /**
    * Matching spools for a third-party spool: not empty, not in the AMS, material and color similar.
    * @param {Record<string, any>} entry question
@@ -196,7 +192,8 @@ function createAmsQueries(deps, shared, state) {
       .filter((c) => c.dist === null || c.dist < COLOR_SIMILAR_DISTANCE)
       .sort((a, b) => (a.dist ?? COLOR_SIMILAR_DISTANCE) - (b.dist ?? COLOR_SIMILAR_DISTANCE))
       .slice(0, SUGGESTIONS_MAX)
-      .map(({ s }) => ({ id: s.id, manufacturer: s.manufacturer, material: s.material, color: s.color, color_hex: s.color_hex, remaining_g: effRemaining(s),
+      .map(({ s }) => ({ id: s.id, manufacturer: s.manufacturer, material: s.material, color: s.color, color_hex: s.color_hex,
+        more_colors: s.more_colors, remaining_g: effRemaining(s),
         location: s.location }));
   }
 
@@ -211,10 +208,11 @@ function createAmsQueries(deps, shared, state) {
     if (!unit) return null;
     const where = placeWithPrinter(db, unit.id, slotLabel(unit.name, unit.slots, entry.slot));
     const base = { key, kind: entry.kind, unit_id: unit.id, slot: entry.slot, where, since: entry.at };
-    const spool = spoolImCompartment(unit.id, entry.slot);
+    const spool = spoolImCompartment(db, unit.id, entry.slot);
     if (entry.kind === 'out') {
       if (!spool || spool.id !== entry.spool_id) return null;
       return { ...base, spool: { id: spool.id, manufacturer: spool.manufacturer, material: spool.material, color: spool.color, color_hex: spool.color_hex,
+        more_colors: spool.more_colors,
         remaining_g: effRemaining(spool), prev_location: spool.prev_location || null } };
     }
     if (spool) return null;
@@ -242,7 +240,7 @@ function createAmsQueries(deps, shared, state) {
    * @returns {void}
    */
   function outAnswer(entry, key, body) {
-    const action = acceptValue('ams.action', body.action);
+    const { action } = body;
     if (action === 'stays') { answers.set(`out:${key}`, entry.spool_id); return; }
     if (action !== 'stock' && action !== 'empty') throw new HttpError(400, 'Unbekannte Antwort');
     unloadSlot({ unit_id: entry.unit_id, slot: entry.slot, action, location: action === 'stock' ? (body.location || null) : undefined });
@@ -255,8 +253,8 @@ function createAmsQueries(deps, shared, state) {
    * @returns {void}
    */
   function newAnswer(entry, body) {
-    if (body.action === 'nein') { answers.set(`new:${entry.unit_id}:${entry.slot}`, entry.sig); return; }
-    if (acceptValue('ams.action', body.action) !== 'assign') throw new HttpError(400, 'Unbekannte Antwort');
+    if (body.action === 'no') { answers.set(`new:${entry.unit_id}:${entry.slot}`, entry.sig); return; }
+    if (body.action !== 'assign') throw new HttpError(400, 'Unbekannte Antwort');
     const spool = mustExist(getRow('spools', Number(body.spool_id)), 'Rolle nicht gefunden');
     loadSlot({ unit_id: entry.unit_id, slot: entry.slot, spool_id: spool.id, old_action: 'stock', lent_back: body.lent_back });
   }

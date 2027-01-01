@@ -10,7 +10,6 @@ import { source, cut, loadScripts, iconHtml } from './browser-source.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { setupSchema } from '../../layerholm/lib/db/schema.js';
 import { createPriceHistory, createShoppingList } from '../../layerholm/lib/inventory/purchasing.js';
-import { legacyNamesOf } from '../../layerholm/lib/library/library-legacy.js';
 import { createTablesCreate } from '../../layerholm/lib/db/tables-rules.js';
 import { createSmallPartStock } from '../../layerholm/lib/inventory/small-parts.js';
 import { createBotWorkshopCommands } from '../../layerholm/lib/bot/bot-workshop.js';
@@ -98,7 +97,7 @@ test('single link with a set of 4: 15 €/kg', () => {
 /** Round to cents. */
 const round2 = (n) => Math.round(n * 100) / 100;
 
-test('shopping rows carry the traffic light under the new and the old name', () => {
+test('shopping rows carry the traffic light as signal', () => {
   const db = /** @type {any} */ (new DatabaseSync(':memory:'));
   db.function('local_offset', () => '+0 minutes');
   setupSchema(db);
@@ -108,9 +107,8 @@ test('shopping rows carry the traffic light under the new and the old name', () 
   createPriceHistory(core);
   createShoppingList(core);
   const [row] = core.listShopping();
-  const [oldName] = legacyNamesOf('answer-field', 'signal');
   assert.equal(row.signal, 'green');
-  assert.equal(row[oldName], row.signal, 'an old tab reads the old name');
+  assert.deepEqual(Object.keys(row).filter((k) => /signal|light/.test(k)), ['signal'], 'no second name from before the beta');
 });
 
 // ---------- part low edit ----------
@@ -155,7 +153,9 @@ function partsPage(items) {
   const clicks = /** @type {Record<string, Function>} */ ({});
   const ctx = loadScripts(['small-parts.js'], {
     /** Stand-in of the page: toast. */
-    ROUTES: {}, iconHtml, CALIB_MODAL_SWITCH_MS: 0, esc: String, fmtNum: String, numberText: (/** @type {any} */ v) => String(v ?? ''), toast: () => {},
+    ROUTES: {}, iconHtml, vatTyped: Object, vatShowAll: Function.prototype, feat: Function.prototype, CALIB_MODAL_SWITCH_MS: 0, esc: String,
+      /** Stand-ins of the page: number texts, toast. */
+      fmtNum: String, numberText: (/** @type {any} */ v) => String(v ?? ''), toast: () => {},
     calibNormName: (/** @type {string} */ n) => n.toLowerCase(), setTimeout: (/** @type {Function} */ fn) => fn(),
     /** Stand-in of the page: close. */
     $: (/** @type {string} */ sel) => ({ close: () => {}, addEventListener: (/** @type {string} */ _t, /** @type {Function} */ fn) => { clicks[sel] = fn; } }),
@@ -202,7 +202,7 @@ test('bot offers list the entry as back in stock', () => {
 /** The lines "Alles in den Wareneingang übernehmen" makes from the entries. */
 function takenOver(entries) {
   /** Stubs of the page. */
-  const box = vm.createContext({ iconHtml, goodsReceiptDraft: { items: [{}] }, goodsReceiptSaveDraft() {}, toast() {}, location: {},
+  const box = vm.createContext({ iconHtml, vatTyped: Object, goodsReceiptDraft: { items: [{}] }, goodsReceiptSaveDraft() {}, toast() {}, location: {},
     goodsReceiptNewSpoolLine: () => ({ kind: 'spool' }), goodsReceiptNewExpenseLine: () => ({ kind: 'expense' }) });
   vm.runInContext(`${piece('shopping-list.js', 'function shoppingListShoppingToReceipt', '\n}\n')}globalThis.run = shoppingListShoppingToReceipt;`, box);
   box.run(entries);
@@ -260,7 +260,7 @@ test('an entry moved to the wish list stays', () => {
 });
 
 test('the accessory form offers no refill, the filament form does', () => {
-  const box = vm.createContext({ iconHtml, purchaseShopGroups: [], PURCHASE_PRIO_OPTS: {}, ENTRY_PACK_FIELDS: [] });
+  const box = vm.createContext({ iconHtml, purchaseShopGroups: [], PURCHASE_PRIO_OPTS: {}, ENTRY_PACK_FIELDS: [], feat: Function.prototype });
   vm.runInContext(piece('purchase-entry.js', 'function entryFormFields', '\n}\n') + 'globalThis.fields = entryFormFields;', box);
   /** Test helper keys. */
   const keys = (spool) => [...box.fields(spool)].map((f) => f.k);

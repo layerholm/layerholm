@@ -3,13 +3,14 @@
 // Entry point: createPrintRebooking (updatePrint, rebookPrintItems, costsNewCompute, deletePrint), core part, created in lib/core/core.js (PARTS).
 // Needs spoolCharge (lib/inventory/spool-booking.js), durationCosts and costRates (lib/printing/print-costs.js), usage log (lib/printing/prints-capture.js).
 // Why the name: not to be confused with createPrintBooking (lib/printing/print-auto-booking.js), which books printer jobs automatically or by button.
+import { usedRow } from '../inventory/vat-price.js';
 import { MAX_PRINT_NAME, changedLimitsCheck, gramsChanged, withSpoolLimit } from './print-limits.js';
 import { nominalWeight, pricePerGram, durationCosts } from './print-costs.js';
 import { restRound, spoolCharge, printLineOf, handSince, handOpened, unknownRestFit, creditCeiling } from '../inventory/spool-booking.js';
 import { mustExist } from '../http/http-error.js';
 import { withSpool, emptiedBefore } from '../db/trashed-spool.js';
 import { strictNumber } from '../core/input-values.js';
-import { cleanRating } from './print-rating.js';
+import { cleanMark, cleanRating } from './print-rating.js';
 import { UNSEEN_NOTE } from './job-resume.js';
 import { cutText } from '../../shared/cut-text.js';
 import { recostAround } from '../inventory/product-costs.js';
@@ -132,18 +133,19 @@ function createItemExtras(core, { creditSpool, debitSpool }) {
     }
     const { before, after } = debitSpool(s, grams, p);
     db.prepare('INSERT INTO print_items (print_id, spool_id, label, grams, cost, deducted_g) VALUES (?, ?, ?, ?, ?, ?)').run(p.id, s.id, spoolLabel(s), grams,
-      round2(grams * pricePerGram(s)), deductedNow(before, after, grams));
+      round2(grams * pricePerGram(usedRow(db, s))), deductedNow(before, after, grams));
     return after === 0 ? { id: s.id, label: spoolLabel(s) } : null;
   }
   /**
-   * Remove the position of one spool (the way back after adding it).
+   * Remove a position: by its number (button in the window of the print) or by its spool (the way back after adding it).
    * @param {Record<string, any>} p Print
-   * @param {{spool_id?: number|string, added_g?: number}} ch spool; added_g = only as long as the position is still as it was added
+   * @param {{id?: number|string, spool_id?: number|string, added_g?: number}} ch position or spool; added_g = only as long as the position is still as it was added
    * @returns {null}
    * @throws {HttpError} 404 position missing, 409 changed since it was added
    */
   function removePrintItem(p, ch) {
-    const it = mustExist(db.prepare('SELECT * FROM print_items WHERE print_id = ? AND spool_id = ?').get(p.id, Number(ch.spool_id)), 'Position im Druck nicht gefunden');
+    const by = ch.id ? 'id' : 'spool_id';
+    const it = mustExist(db.prepare(`SELECT * FROM print_items WHERE print_id = ? AND ${by} = ?`).get(p.id, Number(ch[by])), 'Position im Druck nicht gefunden');
     if (ch.added_g !== undefined) refuseChangedSince(p, it, Number(ch.added_g));
     giveBack(p, it);
     db.prepare('DELETE FROM print_items WHERE id = ?').run(it.id);
@@ -320,7 +322,7 @@ export function createPrintRebooking(core) {
     // 2) charge the new spool (with the same spool, using the state just booked back)
     const s = getRow('spools', spoolId);
     const { before, after } = debitSpool(s, newGrams, p);
-    const cost = round2(newGrams * pricePerGram(s));
+    const cost = round2(newGrams * pricePerGram(usedRow(db, s)));
     db.prepare('UPDATE print_items SET spool_id = ?, label = ?, grams = ?, cost = ?, deducted_g = ? WHERE id = ?').run(s.id, spoolLabel(s), newGrams, cost,
       deductedNow(before, after, newGrams), it.id);
     return after === 0 ? { id: s.id, label: spoolLabel(s) } : null;
@@ -384,6 +386,7 @@ export function createPrintRebooking(core) {
     if ('project_id' in body) f.project_id = body.project_id ? Number(body.project_id) : null;
     if ('notes' in body) f.notes = body.notes ? String(body.notes) : null; if ('rating' in body) f.rating = cleanRating(body.rating);
     if ('sale' in body) f.sale = isSale(body.sale);
+    if ('mark' in body) f.mark = cleanMark(body.mark); if ('no_grams_ok' in body) f.no_grams_ok = body.no_grams_ok ? 1 : 0;
     if ('person' in body) f.person = cutText(String(body.person || '').trim(), 60) || null;
     return withoutUnseenNote({ ...f, ...timeAndPrinterChanges(p, body, { getRow, HttpError, costRates, priceOf }) }, p);
   }

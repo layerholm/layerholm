@@ -10,7 +10,7 @@ import { settingSet } from '../core/setting-save.js';
 import { addDays, MS_PER_DAY } from '../util/time-units.js';
 import { requireObjectBody } from '../http/routes-helper.js';
 import { strictNumber } from '../core/input-values.js';
-import { onlyView } from '../core/view-visibility.js';
+import { peopleHidden } from '../core/view-visibility.js';
 import { isoTime } from '../core/waiting.js';
 import { cutText } from '../../shared/cut-text.js';
 
@@ -35,7 +35,7 @@ function daysOf(core) {
 /** Everything that is ready, whose feature is on. @param {any} core @returns {Record<string, any>[]} */
 function ready(core) {
   /** The rows of one kind. @param {'wish'|'project'} kind @param {string} feature @param {string} sql @returns {Record<string, any>[]} */
-  const of = (kind, feature, sql) => (core.functionAn(feature)
+  const of = (kind, feature, sql) => (core.featOn(feature)
     ? core.db.prepare(sql).all().map((/** @type {Record<string, any>} */ r) => ({ ...r, kind, key: `${kind}:${r.id}` })) : []);
   return [...of('wish', 'wishes', WISHES_SQL), ...of('project', 'projects', PROJECTS_SQL)];
 }
@@ -55,7 +55,7 @@ function follow(core) {
 
 /** Ready for the set number of days and not put off. @param {any} core @returns {Array<Record<string, any>>} */
 function due(core) {
-  if (!core.functionAn('pickup_reminder')) return [];
+  if (!core.featOn('pickup_reminder')) return [];
   const days = daysOf(core), today = core.today();
   return follow(core).map((x) => /** @type {Record<string, any>} */ ({ ...x, waited: Math.floor((Date.now() - Date.parse(x.since)) / MS_PER_DAY) }))
     .filter((x) => x.waited >= days && !(x.later && x.later > today))
@@ -99,7 +99,7 @@ async function change(core, req, action) {
  */
 export function createPickup(core) {
   /** The answer as this reader sees it. @param {any} req */
-  const shown = (req) => ({ days: daysOf(core), items: onlyView(req.me) ? [] : due(core) });
+  const shown = (req) => ({ days: daysOf(core), items: peopleHidden(req.me) ? [] : due(core) });
   /** Routes of the area "pickup". @param {any} req @param {any} res @param {string[]} parts @returns {Promise<boolean>} */
   async function pickupRoutes(req, res, parts) {
     if (!(req.method === 'GET' && !parts[1]) && (parts[2] || !await change(core, req, parts[1]))) return false;

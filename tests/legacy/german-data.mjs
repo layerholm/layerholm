@@ -27,11 +27,9 @@ export const PHOTO_PRINT1 = 'druck-1-5.jpg';
 /** Field names of a wish in the answer of the previous (German) app: the list of messages and the sender of a message */
 export const OLD_WISH_FIELDS = { messages: 'nachrichten', sender: 'von' };
 
-/** Prefix under which the way back leaves the running state for the previous version */
 /** Words in the names of temporary backup files of earlier versions (".<word>-<number>.db") */
 export const OLD_TEMP = { night: 'nacht', complete: 'komplett', migration: 'umzug', restore: 'einspielen' };
-export const OLD_ASIDE = 'vorher-rueckweg-';
-/** Old name of the Home Assistant database copy: backup_pre still writes it next to the new one (until one version after the beta) */
+/** Old name of the Home Assistant database copy: v2026.12.29 and older write it next to the new one */
 export const HA_COPY_OLD_NAME = 'ha-sicherung.db';
 /** Old suffixes of the marker files next to a state copy (now .names and .pending) */
 export const OLD_MARK = { names: '.namen', open: '.offen' };
@@ -39,29 +37,15 @@ export const OLD_MARK = { names: '.namen', open: '.offen' };
 // Old words of the storage clean-up (cleanup-test): parts of the status, kinds of the file list, fields of request and answer
 export const OLD_STORAGE_PARTS = ['datenbank', 'archiv', 'fotos', 'kaufbelege', 'druckdateien', 'zeitraffer'];
 export const OLD_STORAGE_KINDS = [['zeitraffer', 'timelapse'], ['fotos', 'photos'], ['archiv', 'archive'], ['druckdateien', 'printfiles'], ['warteschlange', 'queue']];
-export const OLD_STORAGE_FIELDS = ['art', 'anzahl', 'eintraege', 'haengt_an', 'druck_id', 'geschuetzt', 'geloescht', 'uebersprungen', 'rueckfrage'];
 export const OLD_STORAGE_KIND_FIELD = 'art';
-export const OLD_STORAGE_DELETED_FIELD = 'geloescht';
 
-// Old receipt table, folder and answer fields (purchase-receipt-several-test)
-export const OLD_RECEIPT_TABLE = 'kaufbelege';
+// Old answer fields of the receipts (purchase-receipt-several-test)
 export const OLD_RECEIPT_FIELDS = { receipts: 'belege', other: 'mit' };
 
 /** The old stored form of the backup encryption setting: its key and field names (German) */
 export const OLD_ENC = { setting: 'sicherung_verschluesselung', on: 'an', key: 'schluessel', since: 'seit' };
 /** The log sentence of switching the backup encryption off (German, visible in the log) */
 export const ENC_OFF_LOG_LIKE = '%Verschlüsselung der Sicherungen wurde ausgeschaltet%';
-
-// MCP tool names (still German, owner: the AI package) and the old input and answer fields of the MCP tools
-export const MCP_TOOL = { search: 'lager_suchen', overview: 'lager_uebersicht', printers: 'drucker_status', queue: 'warteschlange', prints: 'drucke_letzte',
-  shopping: 'einkaufszettel', shoppingAdd: 'einkaufszettel_hinzufuegen' };
-export const OLD_MCP_SEARCH_INPUT = { 'suche': 'esun rot', 'auch_leere': true };
-export const OLD_MCP_SEARCH_ANSWER = { count: 'anzahl', spools: 'rollen', manufacturer: 'hersteller' };
-export const OLD_MCP_MANUFACTURER = 'hersteller';
-
-// Words of the AMS questions (still German on the wire, owner: the printer package) and the old field `aktion`
-export const AMS_WORD = { stock: 'lager', newSpool: 'neu', assign: 'zuordnen', no: 'nein' };
-export const OLD_ACTION_FIELD = 'aktion';
 
 // German echo fields of the backup encryption setting that older versions still read (lib/auth/legacy/backup-encryption.json)
 export const BACKUP_ECHO = { on: 'an', key: 'schluessel', since: 'seit' };
@@ -74,23 +58,14 @@ export const PHOTO_SIMPLE = 'druck-1.jpg';
 export const NO_TS_ENV = 'LAYERHOLM_OHNE_TS';
 export const ONLY_OPTION = '--nur';
 
-// Names still German in code of other packages: the method of the Creality adapter that returns the raw state, the element ids of the guest page,
-// the old settings of the gateway move, the old gateway tables, the old API area of the move package
-export const GUEST_ADDRESS_IDS = { copy: 'pg-adr-kopie', change: 'pg-adr-aendern' };
+// Old settings of the gateway move, the old API area of the move package, the old guest address
 export const OLD_GATEWAY_MOVE_SETTINGS = ['gast_ort', 'pforte_umzug_zustand'];
-export const OLD_GATEWAY_TABLES = ['pforte_geloescht', 'pforte_dateien'];
 export const OLD_MIGRATION_AREA = 'umzug';
 export const OLD_GUEST_PATH = '/gast';
-export const OLD_LOG_NOTICE = 'vorher';
 /** File names of the gateway capsule in packages of the old state (German) */
 export const OLD_GATEWAY_FILE = { key: 'pforte-kapsel.key', capsules: 'pforte-kapseln.json' };
-export const OLD_KIND_FIELD = 'art';
-/** The words of the yes/no column in the documentation tables (German, visible in the docs) */
-export const DOC_YES = 'ja', DOC_NO = 'nein';
 /** Journal of a snapshot before an update, in the old German naming (a leftover that the start cleans up) */
 export const BEFORE_JOURNAL = 'vorher-2026-12-02-194216.db-journal';
-/** The guest table of the old gateway state (German) */
-export const OLD_GUESTS_TABLE = 'pforte_gaeste';
 /** Marks that the rollback tests write into the fake program folders (the tests that read them compare with these words) */
 export const MARK_NEW = 'neu', MARK_OLD = 'alt';
 /** Old German field names of the wish answer (the browser still reads them through public/legacy/old-names.js). */

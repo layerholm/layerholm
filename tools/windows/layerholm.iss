@@ -145,12 +145,15 @@ Name: "updatehelper"; Description: "Update-Helfer einrichten (schaltet in der Ap
 Source: "{#Stage}\runtime\node.exe"; DestName: "check-node.exe"; Flags: dontcopy
 Source: "{#Stage}\app\lib\http\tls-check.mjs"; Flags: dontcopy
 Source: "port-check.ps1"; Flags: dontcopy
+Source: "{#Stage}\app\lib\core\legacy\pre-beta.js"; DestName: "pre-beta.mjs"; Flags: dontcopy
 Source: "{#Stage}\app\*"; DestDir: "{app}\app"; Flags: recursesubdirs ignoreversion
 Source: "{#Stage}\runtime\*"; DestDir: "{app}\runtime"; Flags: recursesubdirs ignoreversion
 Source: "{#Stage}\layerholm-service.exe"; DestDir: "{app}"; Flags: ignoreversion; AfterInstall: WriteServiceXml
 Source: "{#Stage}\layerholm.ico"; DestDir: "{app}"; Flags: ignoreversion
 ; Way back to the previous version (start menu and setup); lies next to app so that swapping app does not touch it
 Source: "rollback-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
+; start menu entry "Layerholm Einrichtungscode"
+Source: "setup-code-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
 ; old name of the way-back script (forwards; valid until the version after next)
 Source: "legacy\zurueck-windows.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\LICENSES-WINDOWS.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -175,6 +178,8 @@ Name: "{autoprograms}\Layerholm"; Filename: "{app}\Layerholm.url"; IconFilename:
 ; therefore leads into the library, where every Windows user may put models
 Name: "{autoprograms}\Layerholm Bibliothek (Modelle)"; Filename: "{code:GetDataDir}\library"
 Name: "{autodesktop}\Layerholm"; Filename: "{app}\Layerholm.url"; IconFilename: "{app}\layerholm.ico"; Tasks: desktop
+; Shows the set-up code and copies it (before the first account); asks for administrator rights itself
+Name: "{autoprograms}\Layerholm Einrichtungscode"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup-code-windows.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\layerholm.ico"; Comment: "Den Code für das erste Konto anzeigen"
 ; Back to the previous version (app.old); the script asks for administrator rights and asks before every change
 Name: "{autoprograms}\Layerholm Vorige Fassung wiederherstellen"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\rollback-windows.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\layerholm.ico"; Comment: "Die Fassung vor dem letzten Update wiederherstellen"
 
@@ -254,7 +259,8 @@ Filename: "{app}\layerholm-gateway-service.exe"; Parameters: "start"; Flags: run
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode install"; Flags: runhidden waituntilterminated; StatusMsg: "Update-Helfer einrichten …"; Tasks: updatehelper
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode remove"; Flags: runhidden waituntilterminated; Check: HelperNoLongerChosen
 Filename: "{app}\layerholm-service.exe"; Parameters: "start"; Flags: runhidden waituntilterminated; StatusMsg: "Layerholm starten …"
-Filename: "{app}\Layerholm.url"; Description: "Layerholm jetzt im Browser öffnen"; Flags: postinstall shellexec nowait skipifsilent; Check: BrowserCanOpen
+; with the set-up code in the address while there is one (BrowserTarget); postinstall starts it as the normal user
+Filename: "{code:BrowserTarget}"; Description: "Layerholm jetzt im Browser öffnen"; Flags: postinstall shellexec nowait skipifsilent; Check: BrowserCanOpen
 
 [UninstallRun]
 Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""{app}\update-helper\update-task.ps1"" -Mode remove"; Flags: runhidden waituntilterminated; RunOnceId: "UpdateHelferWeg"; Check: HelperThere
@@ -709,18 +715,6 @@ begin
   else Log('Gast-Zugang: Datenordner ' + OldDir + ' lässt sich nicht umbenennen; er bleibt in Gebrauch');
 end;
 
-// Rollback to a version whose gateway service (layerholm-pforte-dienst.xml) names "Layerholm-Pforte": the folder gets its old name back
-// (counterpart of GatewayDirMove). A version with the gateway folder in the program has its XML rewritten by the setup and needs nothing.
-procedure GatewayDirBack(Folder: String);
-var OldDir, NewDir: String;
-begin
-  if FileExists(Folder + '\gateway\server.js') or not FileExists(Folder + '\pforte\server.js') then exit;
-  OldDir := ExpandConstant('{commonappdata}\Layerholm-Pforte'); NewDir := ExpandConstant('{commonappdata}\Layerholm-Gateway');
-  if (not DirExists(NewDir)) or DirExists(OldDir) then exit;
-  if RenameFile(NewDir, OldDir) then Log('Gast-Zugang: Datenordner heißt wieder ' + OldDir)
-  else Log('Gast-Zugang: Datenordner ' + NewDir + ' lässt sich nicht zurückbenennen; der vorige Gast-Zugang findet seine Daten nicht');
-end;
-
 function GatewayChosen(): Boolean;
 begin
   Result := WizardIsTaskSelected('pforte');
@@ -1069,6 +1063,19 @@ end;
 // Before copying: stop the running service (update). If someone chooses another program folder at the update, the service still runs
 // in the old one – remove that too (otherwise the service "Layerholm" would stay registered on the old folder and setting up
 // in the new one would fail). The old files stay and can be deleted by hand; the data lies separately.
+// Data from before the beta (lib/core/legacy/pre-beta.js, exit code 4): refuse before anything is stopped, removed or renamed.
+function CheckDataAge(): String;
+var Code: Integer;
+begin
+  Result := '';
+  ExtractTemporaryFile('check-node.exe');
+  ExtractTemporaryFile('pre-beta.mjs');
+  if Exec(ExpandConstant('{tmp}\check-node.exe'), '--disable-warning=ExperimentalWarning "' + ExpandConstant('{tmp}\pre-beta.mjs') + '" "' +
+      GetDataDir('') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 4) then
+    Result := 'Diese Daten stammen aus einer Version vor dem 26.12.2026. Spiele sie zuerst in v2026.12.29 ein und aktualisiere dann. ' +
+      'An Programm und Daten wurde nichts verändert.';
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Old: String;
 begin
@@ -1081,7 +1088,8 @@ begin
   // before anything is stopped or removed: a refused folder leaves the installation as it is
   MovedAside := '';
   HttpsNewChoice := HttpsChosenOnPurpose();
-  Result := CheckProgramFolder(Old);
+  Result := CheckDataAge();
+  if Result = '' then Result := CheckProgramFolder(Old);
   if Result = '' then Result := CheckHelperFolder();
   if Result = '' then Result := HttpsInstallProblem();
   if Result = '' then Result := CheckDataFolder(Old);
@@ -1298,7 +1306,6 @@ begin
     GatewayServiceRemove(ExpandConstant('{app}'));
     Exec(ExpandConstant('{app}\layerholm-service.exe'), 'stop', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Exec(ExpandConstant('{app}\layerholm-service.exe'), 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    GatewayDirBack(ChangedFrom + '\app');
     ServiceRestore(ChangedFrom);
     SettingsBack(ChangedFrom);
     if HealthCheckOn('http://127.0.0.1:' + PreviousPort + '/health') then Result := 1 else Result := 2;
@@ -1324,7 +1331,6 @@ begin
   OlderBack();
   Restored := ServiceXmlBack();
   Exec(Service, 'start', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  GatewayDirBack(Folder);
   // a gateway that was only set up in this run does not come with the previous settings
   if Restored and not BeforeGateway then FirewallRun('delete rule name="Layerholm Gast-Pforte"')
   else GatewayServiceReinstall(Folder);
@@ -1482,12 +1488,20 @@ begin
   if DatabaseExists then WaitForSetupCode(4000) else WaitForSetupCode(20000);
   if SetupCodeCached = '' then begin
     // no code yet: the app was not as far as that. The hint names the file.
-    AddFinishedText('Falls Layerholm beim ersten Öffnen einen Einrichtungscode verlangt, steht er als Administrator lesbar in der Datei setup-code.txt im Datenordner.');
+    AddFinishedText('Falls Layerholm nach einem Einrichtungscode fragt: Im Startmenü zeigt ihn „Layerholm Einrichtungscode“.');
     exit;
   end;
-  AddFinishedText('Einrichtungscode für das erste Konto: Layerholm fragt ihn beim ersten Öffnen im Browser ab. ' +
-    'Du kannst ihn später als Administrator in der Datei setup-code.txt im Datenordner nachlesen.');
+  AddFinishedText('Einrichtungscode für das erste Konto. Öffnest du Layerholm von hier, trägt Layerholm ihn selbst ein. ' +
+    'Später zeigt ihn „Layerholm Einrichtungscode“ im Startmenü.');
   Result := AddCodeField();
+end;
+
+// What "open Layerholm in the browser" on the finish page starts: with a set-up code the address that carries it behind "#" (the app
+// reads it there and removes it), otherwise the shortcut file. Layerholm.url and the start menu entries never get the code.
+function BrowserTarget(Param: String): String;
+begin
+  if Length(SetupCodeCached) = 14 then Result := 'http://localhost:' + GetPort('') + '/#setup-code=' + SetupCodeCached
+  else Result := ExpandConstant('{app}\Layerholm.url');
 end;
 
 // The list "open Layerholm" moves below the added text (and shrinks by the same amount), so that the text never covers it

@@ -1,9 +1,9 @@
 // Run 19 (N1 to N3, H1/N2 server side):
-//  - a move or night package of 28.11. (marker with `art`) names what it does not contain, every package says that trash and change log stay,
+//  - a package names what it does not contain, every package says that trash and change log stay,
 //  - an unencrypted package with encryption on needs the explicit confirmation, on upload and from the NAS folder,
 //  - the print export carries the note, export → import → export stays the same, a file without the column still gets the import mark.
 // Call: node tests/move-old-notes-legacy-test.mjs
-// german-all: allow legacy names (package markers of earlier versions and the German import mark)
+// german-all: allow legacy names (the German import mark of earlier versions)
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -19,14 +19,14 @@ const call = client(s.H);
 await call('POST', 'auth/setup', { name: 'chef', password: ACCOUNT });
 const work = tempDir('lh-move-old-');
 
-/** A package of an old version: copy of the database, marker with `art`, no files. @param {string} art @returns {Promise<Buffer>} */
-async function oldPackage(art) {
-  const copy = path.join(work, `${art}.db`), target = path.join(work, `${art}.tar`);
+/** A package of one kind: copy of the database, no files. @param {string} kind @returns {Promise<Buffer>} */
+async function packageOf(kind) {
+  const copy = path.join(work, `${kind}.db`), target = path.join(work, `${kind}.tar`);
   fs.rmSync(copy, { force: true });
   const db = new DatabaseSync(path.join(s.data, 'layerholm.db'));
   try { db.exec(`VACUUM INTO '${copy.replace(/'/g, "''")}'`); } finally { db.close(); }
   const out = fs.createWriteStream(target);
-  await writePackage(out, { dbFile: copy, files: [], info: { art } });
+  await writePackage(out, { dbFile: copy, files: [], info: { kind } });
   await new Promise((resolve) => out.end(resolve));
   return fs.readFileSync(target);
 }
@@ -38,14 +38,14 @@ const upload = async (who, base, data, head = {}) => {
 /** A new session after a restore. @returns {Promise<any>} */
 const login = async () => { const c = client(s.H); await c('POST', 'auth/login', { name: 'chef', password: ACCOUNT }); return c; };
 
-/** N1: old markers. */
-async function oldMarkers() {
-  const expected = { umzug: /enthielt nur die Datenbank/, nacht: /Nicht im Paket: Modell-Bibliothek/, komplett: /Nicht im Paket: die Dateien im Druckordner/ };
-  for (const [art, note] of Object.entries(expected)) {
+/** N1: the note per kind of package. */
+async function packageNotes() {
+  const expected = { migration: /enthielt nur die Datenbank/, night: /Nicht im Paket: Modell-Bibliothek/, complete: /Nicht im Paket: die Dateien im Druckordner/ };
+  for (const [kind, note] of Object.entries(expected)) {
     const who = await login();
-    const r = await upload(who, s.H, await oldPackage(art));
-    ok(r.status === 200 && note.test(r.body.package_note || ''), `old ${art} package: says what is missing (${r.body.package_note || r.body.error})`);
-    ok(/Papierkorb und Änderungsprotokoll übernimmt Layerholm aus dem Paket nicht\./.test(r.body.package_note || ''), `old ${art} package: trash and change log named`);
+    const r = await upload(who, s.H, await packageOf(kind));
+    ok(r.status === 200 && note.test(r.body.package_note || ''), `${kind} package: says what is missing (${r.body.package_note || r.body.error})`);
+    ok(/Papierkorb und Änderungsprotokoll übernimmt Layerholm aus dem Paket nicht\./.test(r.body.package_note || ''), `${kind} package: trash and change log named`);
   }
 }
 
@@ -56,7 +56,7 @@ async function plainWithEncryption() {
   const made = fs.readdirSync(path.join(s.data, 'backups')).find((n) => /^layerholm-\d{4}-\d{2}-\d{2}\.tar$/.test(n));
   const plainName = 'layerholm-2026-01-01.tar'; // switching encryption on writes today's package anew
   fs.copyFileSync(path.join(s.data, 'backups', made), path.join(s.data, 'backups', plainName));
-  const data = await oldPackage('umzug');
+  const data = await packageOf('migration');
   await who('POST', 'backup-plan/encryption-setup', { password: PASSWORD, confirmed: true });
   const refused = await upload(who, s.H, data);
   ok(refused.status === 409 && /NICHT verschlüsselt/.test(refused.body.error), `upload without confirmation refused (${refused.status})`);
@@ -109,7 +109,7 @@ async function notes() {
 }
 
 try {
-  await oldMarkers();
+  await packageNotes();
   await plainWithEncryption();
   await notes();
 } finally {

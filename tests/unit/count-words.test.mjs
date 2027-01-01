@@ -15,7 +15,7 @@ const page = {
 const load = (file, names, more = {}) => {
   const ctx = vm.createContext({ ...page, ...more });
   /** How the function starts in the source. @param {string} n */
-  const start = (n) => (source(file).includes(`async function ${n}`) ? `async function ${n}` : `function ${n}`);
+  const start = (n) => (source(file).includes(`async function ${n}(`) ? `async function ${n}(` : `function ${n}(`);
   vm.runInContext(names.map((n) => cut(source(file), start(n))).join('\n'), ctx);
   return ctx;
 };
@@ -65,7 +65,7 @@ async function asked(script, name, pieces, ask) {
   const questions = [], place = { id: 1, name: 'Regal', product_store: 1, only_accessories: false };
   /** Keeps the question and says no. @param {string} text */
   const confirm = (text) => { questions.push(text); return false; };
-  const ctx = load(script, [name], { state: { spools: [] }, locById: () => place, confirm });
+  const ctx = load(script, [name], { state: { spools: [] }, locationsListState: {}, locById: () => place, confirm });
   /** So many pieces lie there. */
   ctx.locationsPiecesAt = async () => pieces;
   await ask(ctx);

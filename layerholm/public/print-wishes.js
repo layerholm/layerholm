@@ -24,7 +24,7 @@ const wishProposed = (w) => w.status === 'printed' && w.appointment_by === 'gues
 const wishCounts = (/** @type {WbWish} */ w) => w.status === 'new' || (w.status === 'changed' && !w.seen) || wishHintNew(w)
   || (me?.role === 'admin' && wishProposed(w)) || (w.unread_messages || 0) > 0;
 /** Role "Nur ansehen": reads the list, writes nothing and gets no names. @returns {boolean} */
-const wishViewer = () => typeof viewerOnly === 'function' && viewerOnly();
+const wishViewer = () => (typeof viewerOnly === 'function' && viewerOnly()) || (typeof areaOff === 'function' && areaOff('wishes'));
 /** in the history only the last this many messages at first (plus all new ones), the rest behind "show older" */
 const WISH_HISTORY_SHORT = 3;
 /** Key in device storage: expanded/collapsed request cards */
@@ -311,7 +311,7 @@ const WISH_FILE_STATE = { checking: ['⏳', 'wird geprüft', 'var(--accent)'], c
  */
 function wishFileButtonsHtml(w) {
   const toLibrary = w.model_id ? '' : `<button type="button" class="btn sm" data-wlib="${w.id}">${iconHtml('library')} In die Bibliothek</button>`;
-  if (legacyValue('wishFileState', w.file_state) !== 'clean') {
+  if (w.file_state !== 'clean') {
     // not scanned successfully: rescan first; view/download only explicitly (confirmation, gets logged)
     return `<div class="btn-row" data-css="margin-top:4px"><button type="button" class="btn sm" data-wscan="${w.id}">↻ Neu prüfen</button>` +
       `${isAdmin() ? `<button type="button" class="btn sm" data-wanyway="${w.id}">${iconHtml('alert')} Trotzdem öffnen …</button>${toLibrary}` : ''}</div>`;
@@ -328,8 +328,8 @@ function wishFileButtonsHtml(w) {
  */
 const wishFileLine = (w, admin) => {
   if (!w.file_name) return '';
-  const [icon, text, color] = WISH_FILE_STATE[legacyValue('wishFileState', w.file_state)] || ['?', w.file_state, 'var(--muted)'];
-  const usable = !['checking', 'found'].includes(legacyValue('wishFileState', w.file_state));
+  const [icon, text, color] = WISH_FILE_STATE[w.file_state] || ['?', w.file_state, 'var(--muted)'];
+  const usable = !['checking', 'found'].includes(w.file_state);
   const note = w.file_note && admin ? `<br><span class="muted">${esc(w.file_note)}</span>` : '';
   return `<div class="line2">${iconHtml('clip')} ${esc(w.file_name)} · ${fmtBytes(w.file_size || 0)} · <b data-css="color:${cssCol(color)}">${icon} ${text}</b>${note}</div>
     ${admin && usable ? wishFileButtonsHtml(w) : ''}`;
@@ -573,7 +573,8 @@ const wishCostsHtml = (w) => (w.costs && w.costs.prints ? `<div class="line2">${
  */
 const wishCardInnerHtml = (w, admin) => {
   if (!wishIsOpen(w)) return `<span class="grow" data-css="min-width:0">${wishHeadHtml(w, false, admin)}</span>`;
-  const author = admin && !wishViewer() ? `von <b>${esc(w.user_name || '?')}</b>${w.link_id ? ' (alter Wunsch-Link)' : ''} · ` : '';
+  const named = !(typeof viewerOnly === 'function' && viewerOnly()) && (w.user_name || !me?.areas);
+  const author = admin && named ? `von <b>${esc(w.user_name || '?')}</b>${w.link_id ? ' (alter Wunsch-Link)' : ''} · ` : '';
   const details = `${w.purpose_text ? ` · Wofür: ${esc(w.purpose_text)}` : ''}${wishMaterialHtml(w)}`;
   const due = w.state?.due_date ? ` · Fertig bis ${fmtDate(w.state.due_date)}` : '';
   const state = w.state ? `<div class="line2">${iconHtml('projects')} Stand: <b>${esc(w.state.text)}</b>${due}</div>${w.state.reprint_open ? WISH_REPRINT_HINT : ''}` : '';
@@ -588,7 +589,7 @@ const wishCardInnerHtml = (w, admin) => {
 
 /**
  * @typedef {{ date: string, count: number, hours: number, too_much: boolean, next_free: string|null, limits: { max: number, hours: number },
- *   items: Array<{ name: string, hours: number }> }} WishTag load on one day (GET wishes/<id>/termin)
+ *   items: Array<{ name: string, hours: number }> }} WishTag load on one day (GET wishes/<id>/appointment)
  */
 /**
  * Dates on the request (feature "dates on the print request"): the guest's desired date and "Done by" with a button to set it. Also afterwards for
@@ -727,7 +728,7 @@ async function wishSetStatus(button, again) {
  * @returns {string} HTML
  */
 function wishWriteHtml(w) {
-  if (typeof viewerOnly === 'function' && viewerOnly()) return '';
+  if ((typeof viewerOnly === 'function' && viewerOnly()) || (typeof areaOff === 'function' && areaOff('wishes'))) return '';
   // own request (workshop enters for itself): a message to oneself makes no sense (l2d2-12)
   if (me && w.user_id != null && w.user_id === me.id) return '';
   if (wishGuestRemove(w)) return `<p class="small muted">${WISH_GUEST_REMOVE_TEXT}</p>`;
@@ -836,7 +837,7 @@ function wishWireButtons(root, list, again, poll = true) {
 }
 /** While a file of one of the requests is still being scanned, redraw soon. @param {HTMLElement} root @param {WbWish[]} list @param {() => void} again @returns {void} */
 function wishPollScan(root, list, again) {
-  if (list.some((w) => legacyValue('wishFileState', w.file_state) === 'checking')) setTimeout(() => { if (root.isConnected) again(); }, WISH_SCAN_POLL_MS);
+  if (list.some((w) => w.file_state === 'checking')) setTimeout(() => { if (root.isConnected) again(); }, WISH_SCAN_POLL_MS);
 }
 
 /**
@@ -888,9 +889,9 @@ const wishShownReport = (/** @type {WbWish[]} */ items) => wishReadReport(items.
 /** What the two ways of accepting do: once above the cards, only while a card offers both. @param {WbWish[]} open @returns {string} HTML */
 function wishAcceptHelpHtml(open) {
   if (wishViewer() || !feat('projects') || !open.some((w) => WISH_OPEN.includes(w.status) && !w.project_id)) return '';
-  return '<div class="small muted" data-css="margin:0 2px 8px"><b>Annehmen</b> legt einen Merkposten (Eintrag ohne Druckdatei) in die Warteschlange, '
-    + 'ein Projekt kannst du später anlegen. '
-    + '<b>Als Projekt annehmen</b> legt ein Projekt mit Fortschritt und Tafel an, ohne Merkposten in der Warteschlange.</div>';
+  return '<div class="small muted" data-css="margin:0 2px 8px"><b>Annehmen</b> setzt den Wunsch in die Warteschlange, noch ohne Druckdatei. '
+    + 'Die Datei verknüpfst du später. '
+    + '<b>Als Projekt annehmen</b> legt ein Projekt mit Fortschritt und Tafel an. Die Warteschlange bleibt dabei leer.</div>';
 }
 /**
  * Admin page: open requests, below them collapsed the finished ones.
@@ -905,7 +906,8 @@ function wishWishesPageHtml(open, done) {
       <div class="card" data-css="margin-top:6px">
       <template data-rows="done"></template></div></details>` : '';
   // one short line below the button; the detailed explanation is in the help (help-data.js "How can others wish for prints?")
-  const where = me?.role === 'admin' ? ', sichtbar unter <a href="#guests">Gäste</a>' : '';
+  const invites = () => (feat('guest_gateway') ? '. Gäste lädst du auf der Seite <a href="#guests">Gäste</a> ein' : ', sichtbar unter <a href="#guests">Gäste</a>');
+  const where = me?.role === 'admin' ? invites() : '';
   const enter = wishViewer() ? '' : '<button type="button" class="btn primary" id="w-new">＋ Wunsch eintragen</button>';
   return '<div data-css="margin-bottom:10px">' + enter + `
     <div class="small muted" data-css="margin-top:4px">Gäste schicken Wünsche über den Gast-Zugang${where}.
@@ -1049,7 +1051,7 @@ async function wishReload() {
     const r = await fetch('/api/wishes', { credentials: 'same-origin' });
     if (r.status === 401) { apiSessionExpired(await r.json().catch(() => ({}))); return; }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const payload = legacyAnswer('wishes', await r.json());
+    const payload = await r.json();
     if (wishPageOpen()) wishReloaded(payload.items || []);
     wishPage.errors = 0;
     wishScheduleReload();

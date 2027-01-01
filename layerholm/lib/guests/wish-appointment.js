@@ -9,7 +9,7 @@ import { nowIso } from '../core/input-values.js';
 import { createSalesCalendar } from '../billing/sales.js';
 import { zonedNow } from '../util/local-time.js';
 import { mustExist } from '../http/http-error.js';
-import { onlyView } from '../core/view-visibility.js';
+import { peopleHidden } from '../core/view-visibility.js';
 
 /** how far ahead a date may lie (days) */
 export const MAX_APPOINTMENT_DAYS = 366;
@@ -163,7 +163,7 @@ export function createWishAppointment(deps) {
     const wish = mustExist(wishById(id), 'Wunsch nicht gefunden');
     if (req.method === 'GET') {
       const r = check(wish, url.searchParams.get('date'));
-      send(res, 200, onlyView(me) ? { ...r, items: [] } : r);
+      send(res, 200, peopleHidden(me) ? { ...r, items: [] } : r);
       return true;
     }
     const body = await readBody(req);

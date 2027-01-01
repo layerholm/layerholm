@@ -11,7 +11,7 @@ Was hier steht: die erste halbe Stunde mit Layerholm, von der Installation bis z
 <!--{div .qs-head}-->
 
 <b>Layerholm: Schnellstart</b>
-In vier Schritten von nichts bis zum ersten gebuchten Druck. Stand Dezember 2026.
+In vier Schritten von nichts bis zum ersten gebuchten Druck. Stand Januar 2027.
 
 <!--{/div}-->
 
@@ -23,7 +23,7 @@ Lade die Datei für dein System von **github.com/layerholm/layerholm** unter „
 
 <table class="t qs-steps">
   <tr><th>Du hast</th><th>So geht’s</th></tr>
-  <tr><td><b>Windows-PC</b></td><td><code>Layerholm-Setup.exe</code> doppelklicken. Bei „Der Computer wurde durch Windows geschützt“: <b>Weitere Informationen</b>, <b>Trotzdem ausführen</b>. Dann <b>Ja</b>, <b>Ich akzeptiere die Vereinbarung</b>, <b>Weiter</b> bis <b>Installieren</b>. Die letzte Seite zeigt den Einrichtungscode: abschreiben.</td></tr>
+  <tr><td><b>Windows-PC</b></td><td><code>Layerholm-Setup.exe</code> doppelklicken. Bei „Der Computer wurde durch Windows geschützt“: <b>Weitere Informationen</b>, <b>Trotzdem ausführen</b>. Dann <b>Ja</b>, <b>Ich akzeptiere die Vereinbarung</b>, <b>Weiter</b> bis <b>Installieren</b>. Auf der letzten Seite auf <b>Fertigstellen</b> klicken.</td></tr>
   <tr><td><b>Proxmox</b><br><span class="small">Software für kleine Server</span></td><td><code>proxmox-install.sh</code> und <code>layerholm.tar.gz</code> in den Ordner <code>/root</code> kopieren. In der Shell (Befehlsfenster) des Knotens <code>bash proxmox-install.sh</code> eingeben, bei jeder Frage Enter drücken.</td></tr>
   <tr><td><b>Linux</b><br><span class="small">Debian, Ubuntu, Raspberry Pi</span></td><td><code>layerholm.tar.gz</code> kopieren, dann <code>tar -xzf layerholm.tar.gz</code> und <code>sudo bash layerholm/install.sh</code>. Auf einem Raspberry Pi noch nicht geprüft.</td></tr>
   <tr><td><b>Docker</b><br><span class="small">auch auf einem NAS</span></td><td><code>layerholm.tar.gz</code> entpacken, im Ordner <code>layerholm</code> zuerst <code>docker compose pull</code>, dann <code>docker compose up -d</code> ausführen. Den Code zeigt <code>docker compose logs layerholm</code>. Auf einem NAS noch nicht geprüft.</td></tr>
@@ -42,8 +42,8 @@ Mehr zu jedem System: Heft „Installation und Einrichtung“, Kapitel 2, 4 und 
 
 **Dann bei allen Systemen:**
 
-1. Öffne im Browser die Adresse, die die Installation nennt, meist `http://layerholm.local:3000`. Geht das nicht, nimm die IP-Adresse des Rechners, z. B. `http://192.168.1.50:3000`. Am Windows-PC selbst öffnet sich Layerholm von allein.
-2. Gib den **Einrichtungscode** ein und tippe auf **Weiter**. Unter Linux und Proxmox steht er am Ende der Installation.
+1. Öffne im Browser die Adresse, die die Installation nennt, meist `http://layerholm.local:3000`. Geht das nicht, nimm die IP-Adresse des Rechners, z. B. `http://192.168.1.50:3000`. Am Windows-PC öffnet sich Layerholm nach dem Setup von allein.
+2. Gib den **Einrichtungscode** ein und tippe auf **Weiter**. Nach dem Windows-Setup steht er schon da. Linux und Proxmox nennen ihn am Ende samt fertigem Link.
 3. Gib deinen Namen und zweimal dasselbe Passwort ein (mindestens 8 Zeichen) und tippe auf **Konto anlegen**.
 
 <!--{/div}-->
@@ -59,9 +59,9 @@ Mehr zu jedem System: Heft „Installation und Einrichtung“, Kapitel 2, 4 und 
 
 <!--{section .kap .qs #s2}-->
 
-## 2. Drucker verbinden
+## 2. Assistent, Tour und Drucker
 
-Nach dem Konto öffnet sich ein **Assistent** mit fünf Schritten:
+Nach dem Konto startet der **Einrichtungsassistent**. Er führt dich in fünf Schritten durch den Anfang:
 
 1. **Was möchtest du nutzen?** Lass *Nur für mich* stehen und tippe auf **Weiter**.
 2. **Drucker verbinden:** Tippe auf **Drucker im Netz suchen** und wähle deinen Drucker. Findet die Suche nichts, tippe auf **Von Hand eintragen**. Dann **Weiter**.
@@ -69,9 +69,11 @@ Nach dem Konto öffnet sich ein **Assistent** mit fünf Schritten:
 4. **Sicherung:** Tippe auf **Später entscheiden**.
 5. **Erste Rolle:** Tippe auf **Los geht’s**.
 
-Danach öffnet sich die Karte deines Druckers. Dabei bietet dir die App eine Tour an. Du findest sie auch später unter *Hilfe*.
+<!--{div .tip tight}-->
+**Die Tour zeigt dir die App.** Nach dem Assistenten fragt Layerholm: „Soll ich dir die App kurz zeigen?“ Tippe auf **Ja**. In sieben kurzen Schritten siehst du, wo alles liegt. Die Tour ändert nichts an deinen Daten. Später startest du sie über das **?** oben mit **Tour starten**.
+<!--{/div}-->
 
-**Beispiel Bambu Lab.** Das brauchst du vom Display des Druckers (*Einstellungen › Netzwerk* bzw. *Gerät*):
+**Beispiel Bambu Lab.** Nach dem Assistenten öffnet sich die Karte deines Druckers. Das brauchst du vom Display des Druckers (*Einstellungen › Netzwerk* bzw. *Gerät*):
 
 - **IP-Adresse** (die Adresse des Druckers in deinem Netz),
 - **Seriennummer**,
@@ -84,13 +86,14 @@ Fülle **Name**, **Modell** und diese Felder aus. Hat die Suche den Drucker gefu
 - **Klipper:** die IP-Adresse und, falls dein Drucker einen verlangt, den API-Key (Schlüssel für Programme).
 - **OctoPrint:** die Adresse und den API-Key aus den OctoPrint-Einstellungen.
 - **Prusa:** die IP-Adresse sowie Benutzer und Passwort von PrusaLink (am Display).
-- **Creality K1/K2 ohne Root und Raise3D:** erst unter *Einstellungen › Funktionen* einschalten, beides ist in der Testphase.
+- **Creality K1/K2 ohne Root, Raise3D, Elegoo, Flashforge:** erst unter *Einstellungen › Funktionen* einschalten. Elegoo und Flashforge sind Beta, nur lesen, ungeprüft.
 
 An echten Geräten geprüft ist bisher nur der Bambu H2C, der Creality K2 teilweise. Ohne Drucker kannst du Layerholm als Filamentlager nutzen.
 
-<div class="qs-shots two">
+<div class="qs-shots three">
   <figure class="mob"><img src="../booklets/images/mob-start-assistant.jpg" alt="Assistent, Schritt 2: Drucker verbinden"><figcaption><span class="chip m">1</span> Assistent: suchen oder von Hand</figcaption></figure>
-  <figure class="mob"><img src="../booklets/images/mob-start-printer.jpg" alt="Druckerkarte mit IP-Adresse, Seriennummer und Zugangscode"><figcaption><span class="chip m">2</span> Druckerkarte (Beispielwerte)</figcaption></figure>
+  <figure class="mob"><img src="../booklets/images/mob-start-tour.jpg" alt="Die Tour, Schritt 1 von 7: Lager und neue Rolle"><figcaption><span class="chip m">2</span> Die Tour durch die App</figcaption></figure>
+  <figure class="mob"><img src="../booklets/images/mob-start-printer.jpg" alt="Druckerkarte mit IP-Adresse, Seriennummer und Zugangscode"><figcaption><span class="chip m">3</span> Druckerkarte (Beispielwerte)</figcaption></figure>
 </div>
 
 <!--{/section}-->
@@ -128,7 +131,7 @@ Fragt die App **Rolle im AMS erkannt**, achte auf das genannte Fach. Ist es das 
 Drucke wie immer, zum Beispiel aus Bambu Studio. Beim Start holt Layerholm die Druckdatei vom Drucker und **zieht das Filament von deiner Rolle ab**. Du musst nichts eintippen.
 
 - **Sehen:** Unten auf **Drucker** zeigt die App den Fortschritt. Fertige Drucke stehen oben unter **Verlauf**, die neue Restmenge unter **Lager**.
-- **Korrigieren:** Tippe im **Verlauf** auf den Druck. Bei **falsche Rolle? hier ändern** wählst du die Rolle oder änderst die Gramm. Wähle das **Ergebnis** (z. B. *Gut* oder *Fehldruck*) und tippe auf **Speichern**.
+- **Korrigieren:** Tippe im **Verlauf** auf den Druck. Bei **falsche Rolle? hier ändern** wählst du die Rolle oder änderst die Gramm. Mit **Entfernen** nimmst du eine Rolle heraus, die nicht benutzt wurde. Wähle das **Ergebnis** (z. B. *Gut* oder *Fehldruck*) und tippe auf **Speichern**.
 - **Löschen:** **Löschen** entfernt den Druck. Lass den Haken **Beim Löschen das Filament auf die Rollen zurückbuchen** stehen, wenn die Menge zurück auf die Rolle soll.
 - **Nicht gebucht:** Kam die Datei nicht an, steht der Druck unter **Druck erfassen**. Tippe auf **Datei holen** oder **Ohne Datei erfassen**.
 

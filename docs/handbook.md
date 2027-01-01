@@ -11,7 +11,7 @@ Was hier steht: So benutzt du die App, Seite für Seite mit Bildern. Was woander
 <!--{div .cover}-->
 
 <!--{div .kicker tight}-->
-Handbuch · Stand Dezember 2026
+Handbuch · Stand Januar 2027
 <!--{/div}-->
 
 # Layerholm
@@ -122,7 +122,7 @@ Die App passt sich dem Gerät an. Beim ersten Öffnen fragt sie, was es ist (mit
     <tr><td><b>PC</b></td><td><b>Menü links</b> mit allen Bereichen (die Reiter der Leiste und alles aus <i>Mehr</i>), breiter Inhalt, das Lager in Spalten.</td></tr>
   </table>
 
-Zusammengehörige Seiten liegen in jedem Bereich als **Reiter oben**. Die meisten Seiten erreichst du mit zwei bis drei Tipps. Rote Zahlen zeigen, dass dort etwas zu tun ist; am Reiter *Drucker* zählt die rote Zahl die Drucke, die du noch erfassen oder bewerten musst. Steht am Reiter *Drucker* eine Zahl, die nicht rot ist, zählt sie geplante Drucke. Die Kacheln unter *Mehr* tragen dieselbe Zahl wie ihr Reiter. Bereiche, deren Funktion unter *Einstellungen › Funktionen* aus ist, verschwinden. Führt ein Link in einen ausgeblendeten Teil der Einstellungen, zeigt die App den Schalter dafür.
+Zusammengehörige Seiten liegen in jedem Bereich als **Reiter oben**. Die meisten Seiten erreichst du mit zwei bis drei Tipps. Rote Zahlen zeigen, dass dort etwas zu tun ist; am Reiter *Drucker* zählt die rote Zahl die Drucke, die du noch erfassen oder bewerten musst. Steht am Reiter *Drucker* eine Zahl, die nicht rot ist, zählt sie geplante Drucke. Die Zeilen unter *Mehr* tragen dieselbe Zahl wie ihr Reiter. Bereiche, deren Funktion unter *Einstellungen › Funktionen* aus ist, verschwinden. Führt ein Link in einen ausgeblendeten Teil der Einstellungen, zeigt die App den Schalter dafür.
 
 **Zurück:** Die Zurück-Taste (auch die Wischgeste und die Maustaste) schließt zuerst ein offenes Fenster. Hast du darin etwas eingegeben, fragt die App vorher. Das Fenster mit dem Wiederherstellungscode schließt du nur über seinen Knopf.
 
@@ -134,12 +134,12 @@ Zusammengehörige Seiten liegen in jedem Bereich als **Reiter oben**. Die meiste
 
 <table class="t">
     <tr><th style="width:26mm">Bereich</th><th>Was dort passiert</th></tr>
-    <tr><td><b>Lager</b></td><td>Oben: <i>Rollen</i> · <i>Kleinteile</i> · <i>Düsen &amp; Hotends</i> · <i>Druckplatten</i> · <i>Leerspulen</i> · <i>Zubehör</i>, mit eingeschalteter Funktion auch <i>Fertige Teile</i>. Alle Rollen mit Rest, Ort und Zustand; Rolle antippen = alles zur Rolle.</td></tr>
+    <tr><td><b>Lager</b></td><td>Oben: <i>Rollen</i> · <i>Fertige Teile</i> (mit eingeschalteter Funktion) · <i>Kleinteile</i> · <i>Düsen &amp; Hotends</i> · <i>Druckplatten</i> · <i>Leerspulen</i> · <i>Zubehör</i>. Alle Rollen mit Rest, Ort und Zustand; Rolle antippen = alles zur Rolle.</td></tr>
     <tr><td><b>AMS</b></td><td>Was in welchem Fach steckt. Ohne Bambu-Drucker oder mit mehreren Marken steht in den Texten „Mehrfarb-Einheit“, der Reiter heißt dann <i>AMS/CFS</i>. Hast du nur Drucker mit einer Spule, heißt er <i>Fächer</i>, nur mit Creality <i>CFS</i>. <i>Live</i> zeigt, was der Drucker meldet (mit Grafik und K-Wert), <i>Liste</i> die Belegung laut App.</td></tr>
     <tr><td><b>Drucker</b></td><td>Oben: <i>Drucker</i> (live) · <i>Druck erfassen</i> (Drucke vom Drucker und selbst erfassen) · <i>Verlauf</i> · <i>Warteschlange</i> mit benötigtem Material.</td></tr>
     <tr><td><b>Einkauf</b></td><td>Oben: <i>Einkaufsliste</i> (Einkaufszettel und Wunschzettel) · <i>Unterwegs</i> (bestellt, noch nicht da) · <i>Ware einbuchen</i> · <i>Bestellmail</i>.</td></tr>
     <tr><td><b>Modelle</b></td><td>Oben: <i>Modelle</i> (Bibliothek mit 3D-Ansicht) · <i>Druckwünsche</i> · <i>Gäste</i> (nur Admins) · <i>Druckarchiv</i>.</td></tr>
-    <tr><td><b>Mehr</b></td><td>Oben vier feste Knöpfe: <i>Einstellungen</i>, <i>Status &amp; Updates</i>, <i>Hilfe</i>, <i>Problem melden</i> (am PC unten in der Leiste). Darunter Kacheln in Gruppen: <b>Heute:</b> Wartet auf dich, Startübersicht · <b>Drucken:</b> Druckwünsche, Gäste, Tafel &amp; Kalender, Wartung &amp; Reparaturen · <b>Lager:</b> Sorten &amp; Farben, Etiketten &amp; QR-Deckel, Inventur &amp; Luftfeuchte, Lager-Werkzeuge · <b>Geld:</b> Preis ausrechnen, Rechnungen &amp; Mahnungen, Kunden, Unkostenbeiträge, Auswertung · <b>Bildschirme:</b> Werkstatt-Tablet, Wandanzeige, Schmales Fenster · <b>Selten gebraucht</b> (zugeklappt): Daten übernehmen, Handbuch &amp; PDFs, Maßstab, Waage selbst bauen, Papierkorb. Du siehst nur, was eingeschaltet ist und was dein Konto darf. Kapitel 20.</td></tr>
+    <tr><td><b>Mehr</b></td><td>Oben vier feste Knöpfe: <i>Einstellungen</i>, <i>Status &amp; Updates</i>, <i>Hilfe</i>, <i>Problem melden</i> (am PC unten in der Leiste). Darunter Zeilen in Gruppen, am PC in Spalten: <b>Heute:</b> Wartet auf dich, Startübersicht · <b>Drucken:</b> Druckwünsche, Gäste, Tafel &amp; Kalender, Wartung &amp; Reparaturen · <b>Lager:</b> Sorten &amp; Farben, Etiketten &amp; QR-Deckel, Inventur &amp; Luftfeuchte, Lager-Werkzeuge · <b>Geld:</b> Preis ausrechnen, Rechnungen &amp; Mahnungen, Kunden, Unkostenbeiträge, Auswertung · <b>Bildschirme:</b> Werkstatt-Tablet, Wandanzeige, Schmales Fenster · <b>Selten gebraucht</b> (zugeklappt): Daten übernehmen, Handbuch &amp; PDFs, Maßstab, Waage selbst bauen, Papierkorb. Du siehst nur, was eingeschaltet ist und was dein Konto darf. Kapitel 20.</td></tr>
   </table>
 
 <!--{/div}-->
@@ -156,6 +156,10 @@ Oben rechts: **?** öffnet die Hilfe zur aktuellen Seite (mit Suche und häufige
 - Die Seiten sind zentriert und gut lesbar, Dialoge öffnen sich als Fenster in der Mitte.
 - Ideal zum Einbuchen von Ware, für Einstellungen, Auswertungen und Bestellmails.
 
+**Schnellsuche:** Klick links oben auf <span class="ui">Suchen</span> oder drück Strg+K (am Mac Cmd+K) oder „/“. Tipp ein, was du suchst: eine Seite, eine Rolle, ein Projekt, einen Drucker oder eine Einstellung. Mit den Pfeiltasten wählst du einen Treffer, Enter öffnet ihn, Esc schließt das Fenster. Für häufige Seiten drückst du erst „g“ und dann einen Buchstaben, zum Beispiel „l“ für Lager. „?“ zeigt dir alle Kürzel. Willst du sie nicht, schalte unter *Einstellungen › Funktionen* „Schnellsuche und Tastenkürzel“ aus.
+
+**Update-Hinweis:** Gibt es eine neue Version, siehst du als Admin „Update da“, am PC links im Menü und am Handy am Reiter „Mehr“. Ein Klick führt dich zu *Status & Updates*. Der Hinweis bleibt, bis du aktualisiert hast. Schaltest du die Updatesuche aus, verschwindet er.
+
 <!--{/div}-->
 
 <!--{div}-->
@@ -170,13 +174,19 @@ Oben rechts: **?** öffnet die Hilfe zur aktuellen Seite (mit Suche und häufige
 
 <!--{/div}-->
 
+<!--{div .pair style="grid-template-columns:85mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-quick-search.jpg" alt="Bildschirmfoto (PC): Schnellsuche mit Treffern"><figcaption><span class="chip">PC</span>Schnellsuche mit Treffern</figcaption></figure>
+
+<!--{/div}-->
+
 <!--{div .tip tight}-->
-**Darstellung:** Hell, Dunkel, automatisch oder nach Uhrzeit, dazu Stile wie Layerholm (Petrol und Sand, Vorgabe bei neuen Installationen), Klassisch, Glas, Windows 11, Werkstatt (große Knöpfe), Kompakt, Hoher Kontrast, Papier, Nachtmodus Rot, Android- und Mac-ähnlich und eine eigene Akzentfarbe. Das stellen Admins je Gerät ein (<span class="ui">Einstellungen › Darstellung</span>); ein eigenes Hintergrundbild gilt für alle Geräte. Willst du es auf einem Gerät nicht sehen, setz dort *auf diesem Gerät nicht anzeigen*. Bei *Drucker &amp; Mehrfarb-Einheiten live* wählst du *Mit Grafiken* oder *Bisherige Ansicht*. Die Bilder in diesem Heft zeigen die Darstellung „Hell“.
+**Darstellung:** Hell, Dunkel, automatisch oder nach Uhrzeit, dazu Stile wie Layerholm (Petrol und Sand, Vorgabe bei neuen Installationen), Klassisch, Glas, Windows 11, Werkstatt (große Knöpfe), Kompakt, Hoher Kontrast, Papier, Nachtmodus Rot, Android- und Mac-ähnlich und eine eigene Akzentfarbe. Im Nachtmodus Rot steht der Farbname an der Spule. Hell oder dunkel, Stil und Akzentfarbe wählt jeder für sein Gerät, auch ohne Admin-Rechte (<span class="ui">Einstellungen › Darstellung</span>); ein eigenes Hintergrundbild gilt für alle Geräte. Willst du es auf einem Gerät nicht sehen, setz dort *auf diesem Gerät nicht anzeigen*. Bei *Drucker &amp; Mehrfarb-Einheiten live* wählst du *Mit Grafiken* oder *Bisherige Ansicht*. Die Bilder in diesem Heft zeigen die Darstellung „Hell“.
 <!--{/div}-->
 
 <!--{div .pair}-->
 
-<figure class="desk"><img src="../booklets/images/desk-more.jpg" alt="Bildschirmfoto (PC): Menü links mit allen Bereichen, rechts die Kacheln unter Mehr"><figcaption><span class="chip">PC</span>Menü links mit allen Bereichen, rechts die Kacheln unter <i>Mehr</i></figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-more.jpg" alt="Bildschirmfoto (PC): Menü links mit allen Bereichen, rechts die Seite Mehr"><figcaption><span class="chip">PC</span>Menü links mit allen Bereichen, rechts die Seite <i>Mehr</i></figcaption></figure>
 
 <figure class="mob"><img src="../booklets/images/mob-more.jpg" alt="Bildschirmfoto (Handy): Mehr mit Suche"><figcaption><span class="chip m">Handy</span>Mehr mit Suche</figcaption></figure>
 
@@ -186,13 +196,15 @@ Oben rechts: **?** öffnet die Hilfe zur aktuellen Seite (mit Suche und häufige
 
 ### Wartet auf dich
 
-Unter *Mehr › Wartet auf dich* steht, was gerade etwas von dir braucht: pausierte oder fertige Drucke, Rollen ohne Platz, Wartung, Druckwünsche, Nachbestellungen, verliehene Rollen, feuchte Lagerorte, Mahnungen und eine fehlgeschlagene Sicherungskopie. Mit den passenden Funktionen kommen fertige Sachen zum Abholen, fehlende Teile, überschrittene Liefertermine und offene Defekte dazu. Dringendes steht oben. Darunter steht je Art ein Abschnitt mit eigenem Zeichen, etwa Wünsche, Termine oder Wartung, das Älteste zuerst. Tippe auf einen Satz, und du landest an der Stelle. Abhaken musst du nichts: Erledigtes verschwindet. Mit **Später erinnern** blendest du einen Punkt für einen Tag aus, außer bei einem pausierten Druck. Jedes Konto sieht nur, was es erledigen darf. Die Liste schickt keine Nachrichten. Die Funktion ist ab Werk an (*Einstellungen › Funktionen*).
+Unter *Mehr › Wartet auf dich* steht, was gerade etwas von dir braucht: pausierte oder fertige Drucke, Rollen ohne Platz, Wartung, Druckwünsche, Nachbestellungen, verliehene Rollen, feuchte Lagerorte, Mahnungen und eine fehlgeschlagene Sicherungskopie. Mit den passenden Funktionen kommen fertige Sachen zum Abholen, fehlende Teile, überschrittene Liefertermine und offene Defekte dazu. Dringendes steht oben. Darunter steht je Art ein Abschnitt mit eigenem Zeichen, etwa Wünsche, Termine oder Wartung, das Älteste zuerst. Tippe auf einen Satz, und du landest an der Stelle. Erledigtes verschwindet. Nur bei „Nimm das Teil von der Druckplatte“ tippst du auf **Erledigt**, denn das merkt der Drucker nicht selbst. Mit **Später erinnern** (am Handy die Uhr) blendest du einen Punkt für einen Tag aus, außer bei einem pausierten Druck. Jedes Konto sieht nur, was es erledigen darf. Die Liste schickt keine Nachrichten. Die Funktion ist ab Werk an (*Einstellungen › Funktionen*).
 
 ### Startübersicht
 
 Die **Startübersicht** ist dein Dashboard. Sie zeigt Kacheln mit dem, was gerade wichtig ist: **Wartet auf dich**, **Drucker** (Stand und Restzeit), **Rollen fast leer**, **Nachbestellen**, **Wartung**, **Druckwünsche**, **Termine** (heute und diese Woche), **Warteschlange**, **Lager** (Rollen, Restmaterial, Wert), **Trockenbox** (Luftfeuchte), **Waage** (letzte Messungen), **Letzter Druck** und die Kachel *Was kostet das?*. Eine Kachel erscheint nur, wenn ihre Funktion unter *Einstellungen › Funktionen* eingeschaltet ist und dein Konto die zugehörige Seite sehen darf. Mit „Nur ansehen“ siehst du nicht mehr als dort. Die Zahlen kommen aus dem, was Layerholm schon weiß; für die Kacheln fragt die App keinen Drucker zusätzlich ab. Nennt *Wartet auf dich* schon alle Wünsche, Wartungen oder Nachbestellungen, entfällt die eigene Kachel dazu.
 
-Mit *Kacheln anpassen* wählst du, welche Kacheln du siehst, und schiebst sie mit den Pfeilen nach oben oder unten. Das geht auch mit der Tastatur. Die Wahl gilt nur für dein Konto, auf allen Geräten. Am Handy stehen die Kacheln untereinander, am PC in mehreren Spalten. Du findest die Seite unter *Mehr › Drucken*. Willst du sie gleich beim Öffnen sehen, wähle sie als Startseite (unten).
+Oben stehen die Drucker mit Balken und Restzeit, dann *Wartet auf dich* mit drei Einträgen und einem Knopf, der alle zeigt. Kacheln ohne Meldung stehen gesammelt in *Alles ruhig*. Ordnest du selbst, gilt deine Ordnung und jede Kachel steht für sich.
+
+Mit *Kacheln anpassen* (unten auf der Seite) wählst du, welche Kacheln du siehst, und schiebst sie mit den Pfeilen nach oben oder unten. Das geht auch mit der Tastatur. Die Wahl gilt nur für dein Konto, auf allen Geräten. *Standardordnung* bringt die ursprüngliche Reihenfolge und Auswahl zurück, die App fragt vorher nach. Am Handy stehen die Kacheln untereinander, am PC in mehreren Spalten. Du findest die Seite unter *Mehr › Drucken*. Willst du sie gleich beim Öffnen sehen, wähle sie als Startseite (unten).
 
 <!--{div .pair .short style="--qh:70mm"}-->
 
@@ -220,15 +232,15 @@ Mit *Kacheln anpassen* wählst du, welche Kacheln du siehst, und schiebst sie mi
 
 Hast du in einem Fenster etwas eingetragen und drückst Esc oder gehst zurück, fragt die App nach, bevor sie es schließt.
 
-<div class="tip"><b>Die Tour</b><br>Nach der Einrichtung fragt die App: „Soll ich dir die App kurz zeigen?“. Tippst du auf <i>Später</i>, fragt sie an einem anderen Tag noch einmal. Die Tour zeigt in wenigen Schritten die wichtigsten Seiten und ändert nichts. <i>Beenden</i> oder die Taste Esc schließt sie. Neu startest du sie unter <i>Mehr › Hilfe › Tour starten</i>.</div>
+<div class="tip"><b>Die Tour</b><br>Nach der Einrichtung fragt die App: „Soll ich dir die App kurz zeigen?“. Tippst du auf <i>Später</i>, fragt sie an einem anderen Tag noch einmal. Die Tour zeigt in wenigen Schritten die wichtigsten Seiten und ändert nichts. <i>Beenden</i> oder die Taste Esc schließt sie. Danach bist du wieder auf der Seite, auf der du sie gestartet hast. Neu startest du sie unter <i>Mehr › Hilfe › Tour starten</i>.</div>
 
 <figure class="desk"><img src="../booklets/images/desk-tour.jpg" alt="Bildschirmfoto (PC): Die Tour erklärt das Lager" style="max-height:50mm"><figcaption><span class="chip">PC</span>Die Tour, Schritt 1 von 7</figcaption></figure>
 
 <!--{div .tip .warn tight}-->
-**Wie gut erprobt:** Der Autor nutzt Layerholm seit November täglich mit einem Bambu Lab H2C. Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks und API-Schlüssel laufen bisher nur in automatischen Tests, noch nicht im echten Betrieb. Dasselbe gilt für die neuen Funktionen dieser Version, etwa Fertige Teile, Auftragszettel und „Wartet auf dich“. Ein Webhook ruft eine Adresse auf, wenn etwas passiert; ein API-Schlüssel ist ein Zugang für andere Programme. Die App auf dem iPhone ist nicht erprobt, außer Nachrichten und Links im Gast-Zugang.
+**Wie gut erprobt:** Der Autor nutzt Layerholm seit November täglich mit einem Bambu Lab H2C. Rechnungen, Mahnungen, Kunden, Modellbibliothek, Webhooks und API-Schlüssel laufen bisher nur in automatischen Tests, noch nicht im echten Betrieb. Dasselbe gilt für Fertige Teile, Auftragszettel und „Wartet auf dich“. Die neuesten Funktionen sind an keinem echten Gerät und mit keinem echten Shop erprobt, etwa Mehrere starten, die Bediener-Ansicht, die Schichtvorschau und das Einlesen von Shop-Bestellungen. Ein Webhook ruft eine Adresse auf, wenn etwas passiert; ein API-Schlüssel ist ein Zugang für andere Programme. Die App auf dem iPhone ist nicht erprobt, außer Nachrichten und Links im Gast-Zugang.
 <!--{/div}-->
 
-**Wenn zwei Geräte dasselbe bearbeiten:** Beim Speichern schickt die App nur die Felder, die du geändert hast. Hat inzwischen jemand anderes dasselbe Feld geändert, zeigt sie beide Werte und fragt, ob du überschreiben willst. Läuft deine Anmeldung ab, während ein Fenster offen ist, meldest du dich darüber neu an und speicherst im selben Fenster.
+**Wenn zwei Geräte dasselbe bearbeiten:** Beim Speichern schickt die App nur die Felder, die du geändert hast. Hat inzwischen jemand anderes dasselbe Feld geändert, zeigt sie beide Werte und fragt, ob du überschreiben willst. Läuft deine Anmeldung ab, während ein Fenster offen ist, meldest du dich darüber neu an und speicherst dort.
 
 <!--{/section}-->
 
@@ -243,9 +255,9 @@ Layerholm ist mit Name und Passwort geschützt. Jedes Gerät meldet sich einmal 
 
 <!--{div .pair .short style="--qh:70mm"}-->
 
-<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="Bildschirmfoto (PC): Anmeldung im Browser" style="object-view-box: inset(18% 10% 20% 10%)"><figcaption><span class="chip">PC</span>Anmeldung im Browser</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-login.jpg" alt="Bildschirmfoto (PC): Anmeldung im Browser" style="object-view-box: inset(11% 10% 12% 10%)"><figcaption><span class="chip">PC</span>Anmeldung im Browser</figcaption></figure>
 
-<figure class="mob"><img src="../booklets/images/mob-login.jpg" alt="Bildschirmfoto (Handy): Anmeldung" style="object-view-box: inset(23% 0 20% 0)"><figcaption><span class="chip m">Handy</span>Anmeldung</figcaption></figure>
+<figure class="mob"><img src="../booklets/images/mob-login.jpg" alt="Bildschirmfoto (Handy): Anmeldung" style="object-view-box: inset(11% 0 12% 0)"><figcaption><span class="chip m">Handy</span>Anmeldung</figcaption></figure>
 
 <!--{/div}-->
 
@@ -253,7 +265,7 @@ Layerholm ist mit Name und Passwort geschützt. Jedes Gerät meldet sich einmal 
 
 ### Erster Start
 
-Bei einer neuen Installation gibst du zuerst den **Einrichtungscode** ein. Er steht am Ende der Installation, im Protokoll der App oder in der Datei `setup-code.txt` im Datenordner. Rät ein Gerät den Code falsch, sperrt es nur sich selbst; dein Gerät mit dem richtigen Code kommt weiter hinein. Eine zusätzliche Grenze für alle Adressen zusammen hebt sich nach höchstens zehn Minuten von selbst auf; ein Neustart von Layerholm hebt sie sofort auf. Der Code selbst bleibt über Neustarts gleich und verschwindet, sobald das erste Konto angelegt ist. Ohne Code legst du weder ein Konto an noch spielst du Daten ein.
+Bei einer neuen Installation gibst du zuerst den **Einrichtungscode** ein. Nach dem Windows-Setup und über den fertigen Link am Ende einer Linux- oder Proxmox-Installation trägt Layerholm ihn selbst ein. Sonst findest du ihn unter Windows im Startmenü bei **Layerholm Einrichtungscode**, bei Docker und Home Assistant im Protokoll, sonst in der Datei `setup-code.txt` im Datenordner. Rät ein Gerät den Code falsch, sperrt es nur sich selbst; dein Gerät mit dem richtigen Code kommt weiter hinein. Kommen von vielen Geräten zusammen zu viele falsche Codes, sperrt Layerholm die Eingabe falscher Codes für höchstens zehn Minuten; ein Neustart hebt die Sperre sofort auf. Der Code selbst bleibt über Neustarts gleich und verschwindet, sobald das erste Konto angelegt ist. Ohne Code legst du weder ein Konto an noch spielst du Daten ein.
 
 Danach legst du ein **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen). Dann führt ein kurzer **Einrichtungsassistent** in fünf Schritten durch: *Was möchtest du nutzen?* („Druckst du auch für andere?“, Kapitel 3), *Drucker verbinden* (im Netz suchen oder von Hand eintragen), *Aufs Handy holen* (QR-Code), die *Sicherung* (auf Wunsch mit Passwort verschlüsselt) und *Erste Rolle*. Im letzten Schritt kannst du auch Beispieldaten laden. Die Suche nach neuen Versionen ist dort angehakt, du kannst sie abwählen. Danach folgen der gewählte Drucker und die erste Rolle samt Lagerort. Schritt für Schritt im Heft „Installation und Einrichtung“, Kapitel 6.
 
@@ -267,7 +279,30 @@ Danach legst du ein **Admin-Konto** an (Name und Passwort, mindestens 8 Zeichen)
     <tr><td><b>Gast</b></td><td>Kein Konto der App. Gäste laufen allein über den Gast-Zugang (Kapitel 14): eigene Druckwünsche mit Nachrichten, neuer Wunsch mit Foto und Datei, eigenes Konto dort. In der Benutzerverwaltung gibt es die Rolle nicht.</td></tr>
   </table>
 
-Benutzer anlegen und Passwörter ändern: <span class="ui">Einstellungen › Konto &amp; Benutzer</span> (Bild in Kapitel 21). Löschst du einen Benutzer, steht an Notizzetteln, Druckersperren, Reparaturen, Auftragszetteln und Reset-Links „gelöschtes Konto“ statt seines Namens, auch im Papierkorb. Im Protokoll bleibt der Name bis zu 90 Tage, auf Mahnungen und in alten Sicherungen länger. Änderst du dein Passwort, werden deine anderen Geräte abgemeldet. Ein Admin kann jedem Benutzer ein neues Passwort setzen. Nach fünf falschen Passwörtern wartet die Anmeldung (erst 1 Minute, dann länger); im Heimnetz zählt das je Konto und Adresse, damit ein Fehlversuchs-Sturm nicht alle aussperrt. Von außen zählt die App je Adresse und je Konto. Auch ein richtiges Passwort ohne Zwei-Faktor zählt dort als Fehlversuch und steht im Protokoll. Für Admins empfohlen: die **Zwei-Faktor-Anmeldung** mit einer Authenticator-App (gleiche Stelle).
+Benutzer anlegen und Passwörter ändern: <span class="ui">Einstellungen › Konto &amp; Benutzer</span> (Bild in Kapitel 21). Löschst du einen Benutzer, steht an Notizzetteln, Druckersperren, Reparaturen, Auftragszetteln und Reset-Links „gelöschtes Konto“ statt seines Namens, auch im Papierkorb. Im Protokoll bleibt der Name bis zu 90 Tage, auf Mahnungen und in alten Sicherungen länger. Seine Passkeys und verbundenen Assistenten sind dann weg. Änderst du dein Passwort, meldet die App deine anderen Geräte ab und trennt deine verbundenen Assistenten. Ein Admin kann jedem Benutzer ein neues Passwort setzen, das löscht auch dessen Passkeys und trennt dessen Assistenten. Nach fünf falschen Passwörtern wartet die Anmeldung (erst 1 Minute, dann länger); im Heimnetz zählt das je Konto und Adresse, damit ein Fehlversuchs-Sturm nicht alle aussperrt. Von außen zählt die App je Adresse und je Konto. Auch ein richtiges Passwort ohne Zwei-Faktor zählt dort als Fehlversuch und steht im Protokoll. Für Admins empfohlen: die **Zwei-Faktor-Anmeldung** mit einer Authenticator-App (gleiche Stelle). Ist die App auf demselben Handy, tippst du auf **In der Code-App öffnen** oder **Schlüssel kopieren**.
+
+### Passkeys
+
+Unter *Mein Konto* legst du mit **+ Passkey hinzufügen** einen Passkey an. Die App fragt dabei dein Passwort, dein Gerät fragt nach Fingerabdruck, Gesicht oder PIN. Danach meldest du dich mit **Mit Passkey anmelden** an. Dein Passwort gilt weiter. Du kannst bis zu 10 Passkeys anlegen, umbenennen und löschen. Mit echten Geräten sind Passkeys noch nicht erprobt.
+
+<figure class="desk"><img src="../booklets/images/desk-step-passkeys.jpg" alt="Bildschirmfoto (PC): Passkeys im Konto"><figcaption><span class="chip">PC</span>Passkeys im Konto</figcaption></figure>
+
+Ein Passkey gilt nur unter der Adresse, unter der du ihn angelegt hast. Der Browser verlangt HTTPS oder localhost und eine Adresse mit Namen, über eine IP-Adresse geht es nicht. Von außen meldest du dich damit nur an, wenn dein Konto die Zwei-Faktor-Anmeldung nutzt.
+
+Hast du ein Gerät verloren, lösche den Passkey in deinem Konto. Ein Admin kann auch die Zwei-Faktor-Anmeldung zurücksetzen oder dir ein neues Passwort geben, beides löscht deine Passkeys und trennt deine verbundenen Assistenten. Ein Umzug auf eine neue Installation übernimmt sie nicht.
+
+### Rechte je Bereich
+
+Als Admin öffnest du ein Konto unter *Benutzer* und klappst **Rechte je Bereich** auf. Die Rolle bleibt die Vorlage. Je Bereich wählst du *Wie die Rolle*, *Erlaubt* oder *Nicht erlaubt*: Drucker steuern; Drucke und Wartung erfassen; Lager ändern; Einkauf und Ausgaben; Kunden, Namen und Rechnungen; Preise und Kosten sehen; Druckwünsche bearbeiten.
+
+<figure class="desk"><img src="../booklets/images/desk-step-rights.jpg" alt="Bildschirmfoto (PC): Rechte je Bereich für ein Konto"><figcaption><span class="chip">PC</span>Rechte je Bereich für ein Konto</figcaption></figure>
+
+*Erlaubt* gibt höchstens, was die Werkstatt darf. Admins kannst du nicht einschränken. Benutzer, Sicherung, Verschlüsselung, Zugriff von außen und Einstellungen bleiben beim Admin. Hat ein Konto einen Bereich nicht, fehlen dort die Knöpfe. Seiten, die ganz zu diesem Bereich gehören, sagen: „Dafür hat dieses Konto keine Berechtigung. Ein Admin kann das ändern.“
+
+- Einen Druck starten oder an den Drucker schicken darfst du nur mit *Drucker steuern* und *Drucke und Wartung erfassen*. Entzieht der Admin das Recht während einer laufenden Reihe, startet der Rest nicht.
+- Den Shop-Import siehst du nur mit den Bereichen für Drucke, Kunden und Preise.
+- Ohne *Preise und Kosten sehen* fehlen Beträge, auch Preise je Kilogramm und der Restwert. Die Auswertung zeigt Striche, die Ausgabenliste öffnet nicht, Belege verschickst du nicht per E-Mail.
+- *Nur ansehen* mit erlaubten Druckwünschen sieht Titel, Name und Nachrichten eines Wunschs. Anschrift, E-Mail und Telefon siehst du nur mit *Kunden, Namen und Rechnungen*.
 
 <!--{div .tip tight}-->
 **Ohne Benutzer-Anmeldung** arbeiten der Telegram-Bot, Waage und Chip-Leser (diese beiden mit eigenem Geräteschlüssel) sowie der Stand-Link eines Projekts und, falls freigegeben, die Spoolman-Schnittstelle, die Messwerte für Prometheus und der Zugang für KI-Assistenten (MCP, eine genormte Schnittstelle). QR- und NFC-Links öffnen die App; bist du nicht angemeldet, fragt sie zuerst danach.
@@ -341,10 +376,10 @@ Das Lager ist die Startseite. Hier steht jede Rolle mit Farbe, Hersteller, Mater
 
 - **+ Ware einbuchen**: eine ganze Bestellung buchen (Kapitel 12). **+ Einzelne Rolle** legt eine Rolle ohne Bestellung an. Das Fenster zeigt zuerst Hersteller, Material, Farbe, Gewicht, Lagerort und Restgewicht. Der Rest steht unter **Mehr Angaben**. Als Gewicht tippst du 50 g, 0,25, 0,5, 0,75, 1, 2, 3 oder 5 kg an oder gibst die Zahl ein. Bis 50 g setzt die App den Haken „Probe“. Trägst du einen Rest ein und fehlen mehr als 5 % und mehr als 20 g (bei Proben mehr als 5 g), gilt die Rolle als angebrochen.
 - **Werkzeuge ▾** klappt die übrigen Knöpfe auf: *Inventur*, *Platz*, *QR-Codes*, *Farbmischer*, *Auswählen* und, falls eingeschaltet, *Schmales Fenster öffnen*.
-- **Inventur** (auch *Mehr › Inventur &amp; Luftfeuchte*): Fach scannen oder Lagerort antippen, dann je Rolle den Strichcode vom Karton (EAN oder Händler-Etikett) oder den QR-Deckel scannen oder in der Liste abhaken. Kennt die App einen Strichcode noch nicht, fragt sie einmal nach der Sorte und merkt ihn sich. Jeder Scan hakt eine Rolle dieser Sorte im Fach ab, ungeöffnete zuerst. Liegen mehr da als erwartet, buchst du eine Rolle von woanders hierher um oder als neue Rolle nach. Fotografiere den Strichcode so, dass er etwa die halbe Bildbreite füllt, gerade, scharf und ohne Spiegeln; erkennt die App nichts, meldet sie „Kein Code erkannt“. Außerhalb der Inventur zeigt ein gescannter Karton im Lager alle Rollen dieser Sorte. Mit **Mehrere Fotos auf einmal auswerten** fotografierst du erst alle Rollen und wertest die Fotos in einem Zug aus; am Ende steht eine Zusammenfassung („7 von 10 Fotos erkannt. Nicht erkannt: …“). Hast du eine Rolle nach dem Abgleich umgelagert, eingelegt, geleert oder gelöscht, lässt *Inventur abschließen* sie in Ruhe und nennt die Zahl. Du kannst jedes Etikett der App scannen: Deckel und Rollen-Etikett haken die Rolle ab. Bei einem Sorten-, Druck- oder Kleinteil-Etikett sagt dir die App, was du stattdessen scannst. Benennst du den Lagerort während der Inventur um, geht sie mit. Löschst du ihn, brichst du die Inventur ab.
+- **Inventur** (auch *Mehr › Inventur &amp; Luftfeuchte*): Fach scannen oder Lagerort antippen, dann je Rolle den Strichcode vom Karton (EAN oder Händler-Etikett) oder den QR-Deckel scannen oder in der Liste abhaken. Kennt die App einen Strichcode noch nicht, fragt sie einmal nach der Sorte und merkt ihn sich. Jeder Scan hakt eine Rolle dieser Sorte im Fach ab, ungeöffnete zuerst. Liegen mehr da als erwartet, buchst du eine Rolle von woanders hierher um oder als neue Rolle nach. Fotografiere den Strichcode so, dass er etwa die halbe Bildbreite füllt, gerade, scharf und ohne Spiegeln; erkennt die App nichts, meldet sie „Kein Code erkannt“. Außerhalb der Inventur zeigt ein gescannter Karton im Lager alle Rollen dieser Sorte. Mit **Mehrere Fotos auf einmal auswerten** fotografierst du erst alle Rollen und wertest die Fotos in einem Zug aus; am Ende steht eine Zusammenfassung („7 von 10 Fotos erkannt. Nicht erkannt: …“). Hast du eine Rolle nach dem Abgleich umgelagert, eingelegt, geleert oder gelöscht, lässt *Inventur abschließen* sie in Ruhe und nennt die Zahl. Du kannst jedes Etikett der App scannen: Deckel und Rollen-Etikett haken die Rolle ab. Bei einem Sorten-, Druck- oder Kleinteil-Etikett sagt dir die App, was du stattdessen scannst. Benennst du den Lagerort während der Inventur um, geht sie mit. Löschst du ihn, brichst du die Inventur ab. Brichst du ab, verfallen nur die Haken. Umgebuchte, gewogene und nachgebuchte Rollen bleiben gespeichert, die Rückfrage nennt sie dir.
 - **Platz**: Belegung der Lagerorte.
 - **QR-Codes**: QR-Deckel und Fachschilder als 3MF zum Drucken.
-- Zähler: Rollen da, neu (verpackt) und angebrochen, dazu Proben und Refills, wenn du welche hast.
+- **Zahlen oben:** Rollen, Filament in Kilogramm, Restwert und „knapp oder leer“. Tippst du eine Zahl an, filtert die App die Liste. „knapp oder leer“ nutzt dieselbe Grenze wie deine Meldung; Proben und verbrauchte Rollen zählen nicht mit. Rollen ohne Preis fehlen im Restwert, die App nennt ihre Zahl darunter. *Nur ansehen* sieht keinen Restwert.
 
 <!--{/div}-->
 
@@ -352,16 +387,20 @@ Das Lager ist die Startseite. Hier steht jede Rolle mit Farbe, Hersteller, Mater
 
 ### Hinweise und Filter
 
+<figure class="desk"><img src="../booklets/images/desk-step-stock-filters.jpg" alt="Bildschirmfoto (PC): Lagerseite mit Zahlen oben und offenen Filtern"><figcaption><span class="chip">PC</span>Lagerseite mit Zahlen oben und offenen Filtern</figcaption></figure>
+
 - **Mindestbestand**: „1 Sorte unter Mindestbestand“ mit Knopf *anzeigen*.
 - **Trocknen und Folie:** Beim Hinweis „2 offene Rollen sollten getrocknet werden“ zeigt *anzeigen* dir die Rollen. Bei neuen Rollen ohne Angabe fragt ein Hinweis „noch eingeschweißt?“, mit *auf einmal festlegen* antwortest du für alle zusammen.
-- Filter: Alle da, Neu, Angebrochen, Verbraucht, Proben, Alle; Suche nach Farbe, Hersteller, Material; Auswahl nach Material und Lagerort. Ein zweiter Tipp auf die aktive Kachel oder den aktiven Filter-Knopf hebt den Filter wieder auf (in den meisten Listen).
-- **Farbe** (Funktion „Rolle per Farbe suchen“): Wähle eine Farbe. Über der Liste stehen die Rollen mit der ähnlichsten Farbe, schon beim Ziehen des Farbwählers. *Farbe ✕* hebt den Farbfilter auf, *✕ Alle Filter löschen* setzt alle Filter zurück.
+- **Filter:** Tippe auf die Knöpfe für Status, Material und Lagerort, jeder zeigt seine Anzahl. Du kannst mehrere wählen, am Handy wischst du durch die Zeile. Deine gewählten Filter stehen darunter, dort nimmst du sie einzeln weg oder mit *✕ Alle Filter löschen* auf einmal. Die Suche findet Farbe, Hersteller und Material.
+- **Mehr Filter:** Merkmale, eigene Arten, fehlende Profile und die Farbsuche.
+- **Sortieren:** *Nach Farbname*, *Nach Farbverlauf*, *Wenig Rest zuerst*, *Älteste zuerst*, *Preis je kg* (nicht für *Nur ansehen*) oder *Zuletzt benutzt*. Die letzten vier zeigen die Rollen ohne Sortengruppen, Rollen ohne Angabe stehen am Ende.
+- **Farbe** (unter *Mehr Filter*, Funktion „Rolle per Farbe suchen“): Wähle eine Farbe. Über der Liste stehen die Rollen mit der ähnlichsten Farbe.
 - **⚠ Profil fehlt** (Funktion „Auf fehlende Slicer-Profile hinweisen“, sobald Filamentprofile eingespielt sind): Sorten ohne Profil tragen „kein Profil“ oder „Profil fehlt für Düse 0,2“, dazu gibt es einen Filter. Nach dem Einspielen schlägt das Fenster *Profile zuordnen* passende Profile zum Anhaken vor.
 - **Waagen-Zeichen** an einer Sorte: Wiege die Rolle, denn laut App war sie leer, der Drucker zog aber weiter Filament.
 - Rollen im AMS zeigen den Drucker und das Fach, z. B. „AMS (Sunlu) · Fach 3“.
 - **Ladenhüter**: angebrochene Rollen, die du lange nicht benutzt hast, ab Werk seit 90 Tagen. Die Zahl (mindestens 14) stellst du unter <span class="ui">Einstellungen › Preise für die Berechnung › Trocknen</span> ein; die Meldung dazu kommt montags um 10 Uhr.
 - **Gramm statt Kilo:** Unter 1 kg zeigt die App Gramm. Bei kleinen Rollen meldet sie „fast leer“ erst, wenn höchstens ein Viertel übrig ist (bei 50 g also 12 g).
-- **Material-Merkmale** (Funktion „Material-Merkmale als Filter“): Filter nach Carbon/Glasfaser, matt, Seide, schnell, leuchtend, transparent, mehrfarbig, 2,85 mm und TPU-Härte. Die App liest die Merkmale aus Material, Farbe, Hersteller und Notiz.
+- **Material-Merkmale** (unter *Mehr Filter*, Funktion „Material-Merkmale als Filter“): Filter nach Carbon/Glasfaser, matt, Seide, schnell, leuchtend, transparent, mehrfarbig, 2,85 mm und TPU-Härte. Die App liest die Merkmale aus Material, Farbe, Hersteller und Notiz.
 - **Teilrollen zusammenführen:** Hat eine Sorte mehrere angebrochene Rollen, weist die Seite darauf hin. Spulst du die Reste auf eine Rolle um, bucht die App den Rest auf diese und die anderen als leer. Verliehene Rollen fehlen dabei, bis sie zurück sind.
 - **Eigene Zusatzfelder** (Funktion „Eigene Zusatzfelder“): Unter *Einstellungen › Lager* legst du eigene Felder für Rollen und Sorten fest. Sie stehen im Formular, auf der Rollenkarte und in der Suche.
 - **Große Rollen** (3 kg, 5 kg): Trage das Rollengewicht ein. Rest, Kosten pro Gramm und Leerspule rechnen damit. Ins AMS passen sie nicht, die App fragt nach.
@@ -390,7 +429,7 @@ Das Lager ist die Startseite. Hier steht jede Rolle mit Farbe, Hersteller, Mater
 <!--{/div}-->
 
 <!--{div .tip tight}-->
-**Rolle ohne Deckel und ohne Etikett:** Tippe bei der Inventur ihre Nummer ins Feld „Nummer eintippen“, z. B. `105`. Sie steht in der Liste neben „Nr.“. Hast du dieselbe Zahl als Kartonnummer gemerkt, schreib `#105`.
+**Rolle ohne Deckel und ohne Etikett:** Tippe bei der Inventur ihre Nummer ins Feld „Nummer eintippen“, z. B. `105`. Sie steht in der Liste neben „Nr.“. Nach dem Tippen oder Scannen bleibt die Schreibmarke im Feld, nach einem Haken in der Liste bleibt die Liste, wo sie ist. Hast du dieselbe Zahl als Kartonnummer gemerkt, schreib `#105`.
 <!--{/div}-->
 
 <!--{div .tip tight}-->
@@ -416,14 +455,23 @@ Dort geht auch ein Handscanner (USB oder Bluetooth): Er meldet sich als Tastatur
 
 - **Auswählen** (unter *Werkzeuge ▾*): mehrere Rollen anhaken und auf einmal *umlagern*, als *getrocknet* oder *luftdicht* markieren, auf den *Einkaufszettel* setzen oder als *verbraucht* buchen. Mit der Funktion „Filamenttrockner über Steckdose“ gibt es dazu *In den Trockner*. Passen Platzzahl oder Material nicht zum neuen Lagerort, warnt das Fenster, ebenso beim Bearbeiten einer Rolle; umlagern kannst du trotzdem.
 - **Rückgängig:** Nach „Verbraucht“, „Angebrochen“, „Getrocknet“ und Sammelaktionen steht ein paar Sekunden lang „Rückgängig“ unten im Bild. Verbrauchst du eine Rolle über das Restgewicht, die Waage, einen Druck, die Inventur, das AMS oder „Bearbeiten“, bekommst du den Knopf auch. Geht dabei ein Fenster auf, steht er im Fenster und wartet, bis du es schließt.
+- **Filament mit mehreren Farben:** Trag unter „Farbcode“ die erste Farbe ein. Mit **+ Weitere Farbe** fügst du bis zu zwei hinzu, mit × nimmst du eine weg. Den Farbnamen schreibst du selbst, zum Beispiel „Blau-Rot“. Neue Rollen derselben Sorte übernehmen die weiteren Farben. Für die vorhandenen lass beim Bearbeiten den Haken „Farbcode für alle Rollen dieser Sorte übernehmen“ gesetzt. Ähnliche Farben, Farbwarnungen, Vorschläge beim Drucken, HueForge, Farbmischer und NFC-Tags nutzen nur die erste Farbe, Gäste sehen beim Wünschen ebenfalls nur sie.
 - **Restlänge in Metern:** neben Gramm ungefähr die Meter, gerechnet aus der Dichte (Steckbrief, sonst Standard je Material) und 1,75 mm Durchmesser.
 - **Leerspulen-Gewicht lernen:** Beim „Verbraucht“ die leere Spule auf die Waage legen und das Gewicht eintragen, die App merkt es sich je Hersteller und Rollengröße.
 - **Mehrere Standorte** (z. B. Keller und Werkstatt) bildest du mit Lagerorten und Unterorten ab: unter *Einstellungen › Lager › Lagerorte* bei Regalen und Boxen „liegt in“ wählen. Ein Unterort übernimmt den Haken „trocken“ vom Ort darüber. Setzt oder entfernst du ihn am Unterort selbst, gilt deine Angabe.
 - **Lagerort-Regeln** (Funktion „Lagerort-Regeln und Platzvorschlag“): Im Fenster eines Lagerorts (✎) hakst du unter *Nur für* an, was dorthin gehört: *neue Rollen* (auch Refills), *angebrochene Rollen*, *neue Refills* und *Proben*, mehrere gleichzeitig. Ohne Haken nimmt der Ort alle Rollen. Mit **+ Eigene Art …** legst du eigene Arten an; umbenennen und löschen geht mit ✎. Eine Rolle bekommt ihre *Eigene Art* im Rollenfenster, über die Mehrfachauswahl oder beim Einbuchen. Einen Ort mit nur eigenen Arten schlägt die App nur für solche Rollen vor. Dazu wählst du auf Wunsch Materialien. Beim Einbuchen und beim Zurücklegen aus dem AMS schlägt die App danach einen passenden Platz vor. Ein Fach, bei dem nur *Proben* angehakt ist, nimmt nur Proben auf, Proben dürfen aber auch in andere Orte. Im Vorschlag hat das Probenfach Vorrang.
 - **Schublade für Proben:** Liegt ein Unterort, bei dem nur *Proben* angehakt ist, in einem Regal, belegt er im Regal keinen Platz. Das Regal zeigt dann z. B. „21 von 21 belegt · Proben (Schublade) 3/20“. Anlegen: <span class="ui">Einstellungen › Lager › Lagerorte</span>, bei *Nur für* nur *Proben* anhaken, bei *liegt in* das Regal, bei *Max. Rollen* die Plätze der Schublade.
 - **Neue Orte, Reihenfolge, Art:** Beim Anlegen übernimmt die *Vorlage* alles außer Name und QR-Etiketten. Die Orte stehen nach Name, bis du mit **Reihenfolge ändern** selbst sortierst; *Nach Name sortieren* stellt die alte Ordnung her. Unter *Art* wählst du *Filament-Lager*, *Zubehör und Ersatzteile* oder, mit der Funktion *Fertige Teile*, *Produktlager* oder *Filament und fertige Teile*.
+- **Lagerort löschen:** Liegen dort noch Rollen, fragt die App, wo sie wirklich liegen. Wähle einen anderen Ort oder, bei einer einzelnen Rolle, ein freies Fach im Drucker. Weißt du es noch nicht, stehen die Rollen danach ohne Lagerort im Lager. Holst du den Ort aus dem Papierkorb zurück, liegen sie wieder dort.
+- **Feste Fächer:** Trag im Fenster eines Lagerorts (✎) bei *Fächer* ein, wie viele er hat. *Fächer je Reihe* legt fest, wie die App sie anordnet. Mit <span class="ui">Fächer</span> in der Liste der Lagerorte öffnest du das Regal. Zieh eine Rolle auf ein anderes Fach, oder tippe erst sie und dann das Ziel an. Am Handy hältst du sie kurz gedrückt, bevor du ziehst. Liegt dort schon eine Rolle, fragt die App, ob du tauschen willst. Jeden Zug kannst du rückgängig machen. Rollen, die im AMS stecken oder in der Inventur fehlen, lassen sich nicht verschieben. Unter *Etiketten* druckst du einen QR-Code je Fach.
 - **AMS und CFS brauchen keinen Lagerort.** Die Fächer führt die App selbst, über *+ Lagerort anlegen* steht dazu ein Hinweis. Gibst du einem Ort einen Namen mit AMS, CFS, MMU, ACE oder einer deiner Einheiten, fragt die App vor dem Speichern nach. *Einstellungen › Lager › Lagerorte* zeigt auch die Fächer deiner Drucker mit den Rollen darin.
 - **Restgewicht-Konflikt:** Hat sich das Gewicht einer Rolle inzwischen an anderer Stelle geändert, fragt die App, welcher Wert gilt.
+
+<!--{div .pair style="grid-template-columns:140mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-bins.jpg" alt="Bildschirmfoto (PC): Die Fächer eines Regals"><figcaption><span class="chip">PC</span>Die Fächer eines Regals</figcaption></figure>
+
+<!--{/div}-->
 
 ### Lager-Werkzeuge
 
@@ -434,7 +482,7 @@ Dort geht auch ein Handscanner (USB oder Bluetooth): Er meldet sich als Tastatur
 - **Vergleichen:** zwei Sorten nebeneinander mit Preis je kg, Verbrauch, Fehldrucken und Druckwerten.
 - **Aufräumen:** doppelte Farb-Schreibweisen zusammenführen, alte Steckbriefe und leere Lagerorte löschen.
 - **Preise:** bezahlte Preise je kg einer Sorte über die Zeit, dazu die Preisprüfung.
-- **Verliehen:** Auf der Rollenkarte *Verleihen* antippen, Namen und Rückgabedatum eintragen. Ist das Datum vorbei, erinnert die App einmal am Tag um 10 Uhr. In der Inventur steht die Rolle getrennt unter „Verliehen“ und zählt nicht als fehlend. Ist sie wieder da, tippst du auf *Zurückbekommen* auf der Rollenkarte, in der Inventur auf *Ist zurück*, oder du scannst sie. Verleihst du eine Rolle, die laut App in einem Fach steckt, fragt die App, ob du sie herausgenommen hast. Meldet der Drucker sie ohne Unterbrechung weiter im selben Fach, bleibt sie als verliehen eingetragen. Legst du eine verliehene Rolle ins Fach, fragt die App, ob sie zurück ist. Liest der Drucker ihren Chip, gilt sie als zurück.
+- **Verliehen:** Auf der Rollenkarte *Verleihen* antippen, Namen und Rückgabedatum eintragen. Ist das Datum vorbei, erinnert die App einmal am Tag um 10 Uhr. In der Inventur steht die Rolle getrennt unter „Verliehen“ und zählt nicht als fehlend. Ist sie wieder da, tippst du auf *Zurückbekommen* auf der Rollenkarte, in der Inventur auf *Ist zurück*, oder du scannst sie. Verleihst du eine Rolle, die laut App in einem Fach steckt, fragt die App, ob du sie herausgenommen hast. Meldet der Drucker sie ohne Unterbrechung weiter im selben Fach, bleibt sie als verliehen eingetragen. Legst du eine verliehene Rolle ins Fach, fragt die App, ob sie zurück ist. Liest der Drucker ihren Chip, gilt sie als zurück. Solange eine Rolle verliehen ist, nennen Trockenempfehlung und Ladenhüter sie nicht. Die Lager-Datei (CSV) nennt am Ende die Rollennummer und, bei verliehenen Rollen, unter „Verliehen an“ den Namen.
 - **Material:** Ratgeber zu PLA, PETG, ABS, ASA, TPU, PA, PC …: wofür, wie heiß, trocknen, draußen.
 
 Außerdem im Lager und auf der Rollenkarte:
@@ -462,6 +510,14 @@ Ein Tipp auf eine Rolle öffnet die Rollenkarte. Von dort aus erledigst du alles
 <!--{.small}-->
 **So öffnest du sie:** In der Lagerliste auf die Rolle selbst tippen, auf Status, Preis oder Kaufdatum. Rechts daneben ändern die Knöpfe den Status oder das Restgewicht, **⋯** öffnet ebenfalls die Rollenkarte. Status-Knöpfe wie *Ist eingeschweißt*, *Ausgepackt* oder *Luftdicht verpackt* setzt du einzeln auf der Rollenkarte. Nach dem Scannen eines QR-Deckels oder NFC-Aufklebers öffnet sich die Rollenkarte von selbst.
 
+Oben auf der Karte liest du vier Zahlen: **Rest** (mit Balken, Metern und Restwert), **Bisher verbraucht**, **Je Woche** und **Leer etwa**. Darunter liegen die häufigsten Knöpfe und ein Diagramm mit dem Verlauf. Alles Weitere findest du unter **Weitere Aktionen** und **Daten zur Rolle**. Am PC sind beide Abschnitte offen, am Handy tippst du sie auf.
+
+**Verlauf:** Jeder Punkt steht für eine Buchung oder Wiegung, die gestrichelte Linie zeigt die Vorhersage. Wähle *30 Tage*, *90 Tage* oder *Alles*. Tippst du auf einen Punkt, siehst du Datum, Gramm und Grund und kommst mit *Zum Druck* zum Druck. Am PC gehen auch die Pfeiltasten und Enter. Wo die App den Rest nicht kannte, hat die Linie eine Lücke.
+
+<figure class="desk"><img src="../booklets/images/desk-step-spool-history.jpg" alt="Bildschirmfoto (PC): Rollenkarte mit Verlauf und Vorhersage, wann die Rolle leer ist"><figcaption><span class="chip">PC</span>Rollenkarte mit Verlauf und Vorhersage, wann die Rolle leer ist</figcaption></figure>
+
+**Restwert:** Die App rechnet den Rest mit demselben Preis je Gramm wie bei den Druckkosten. Ohne Preis an der Rolle fehlt die Zeile.
+
 <!--{div .pair}-->
 
 <figure class="desk"><img src="../booklets/images/desk-spool.jpg" alt="Bildschirmfoto (PC): Rollenkarte"><figcaption><span class="chip">PC</span>Rollenkarte</figcaption></figure>
@@ -474,19 +530,21 @@ Ein Tipp auf eine Rolle öffnet die Rollenkarte. Von dort aus erledigst du alles
 
 <table class="t">
     <tr><th style="width:34mm">Knopf</th><th>Wirkung</th></tr>
-    <tr><td><b>Wiegen</b></td><td>Rolle mit Spule auf die Waage, Wert eintragen. Die App zieht das Leergewicht der Spule ab (je Hersteller einstellbar). Den Wert trägst du bei „Mit Spule gewogen“ ein. Kennt die App das Leergewicht nicht, wiege einmal eine leere Spule und trag den Wert ein; er gilt für alle Rollen dieses Herstellers in dieser Größe. Die Gewichte der Leerspulen stehen unter <i>Einstellungen › Lager › Leerspulen</i>, je Rollengröße eine eigene Zeile (Vorgabe z. B. Bambu 237 g, Filament Unger 235 g, Sunlu 221 g). Ohne eigenen Wert nimmt die App den Wert der Filament-Datenbank für genau diese Größe. Hat eine Rolle eine andere Spule, trägst du unter <i>Bearbeiten › Leerspule (g)</i> ihren Wert ein; leer heißt Wert des Herstellers. Die Rollenkarte zeigt, wann du die Rolle zuletzt gewogen hast (Waage oder von Hand).<br>Mit der selbst gebauten Waage (Kapitel 26) geht es auch ohne Tippen: Rolle im AMS antippen › <i>Mit Waage wiegen</i>.<br>Bucht die Waage eine neue Rolle, bei der mehr als 5 % und mehr als 20 g fehlen (Rollen bis 50 g: mehr als 5 g), gilt sie als angebrochen. Für Rollen ohne Chip und Deckel braucht die Waage Firmware 2.8 (Firmware: das Programm auf der Waage).</td></tr>
-    <tr><td><b>Auf Leerspule?</b></td><td>Nur bei Proben bis 50 g: sagt der App, ob die Probe auf einer Leerspule liegt (Kapitel 4).</td></tr>
+    <tr><td><b>Wiegen</b></td><td>Rolle mit Spule auf die Waage, Wert eintragen. Die App zieht das Leergewicht der Spule ab (je Hersteller einstellbar). Den Wert trägst du bei „Mit Spule gewogen“ ein. Kennt die App das Leergewicht nicht, wiege einmal eine leere Spule und trag den Wert ein; er gilt für alle Rollen dieses Herstellers in dieser Größe. Die Gewichte der Leerspulen stehen unter <i>Einstellungen › Lager › Leerspulen</i>, je Rollengröße eine eigene Zeile. Schreibweisen wie „Bambu Lab“ und „BambuLab“ stehen in einer Zeile (Vorgabe z. B. Bambu 237 g, Filament Unger 235 g, Sunlu 221 g). Ohne eigenen Wert nimmt die App den Wert der Filament-Datenbank für genau diese Größe. Hat eine Rolle eine andere Spule, trägst du unter <i>Bearbeiten › Leerspule (g)</i> ihren Wert ein; leer heißt Wert des Herstellers. Die Rollenkarte zeigt, wann du die Rolle zuletzt gewogen hast (Waage oder von Hand).<br>Mit der selbst gebauten Waage (Kapitel 26) geht es auch ohne Tippen: Rolle im AMS antippen › <i>Mit Waage wiegen</i>.<br>Bucht die Waage eine neue Rolle, bei der mehr als 5 % und mehr als 20 g fehlen (Rollen bis 50 g: mehr als 5 g), gilt sie als angebrochen. Für Rollen ohne Chip und Deckel braucht die Waage Firmware 2.8 (Firmware: das Programm auf der Waage). Ist eine Rolle mehr als 50 g und mehr als 3 % ihrer Füllmenge schwerer als beim letzten Rest, fragt die App „Das sind 180 g mehr als vorher. Richtige Rolle?“ (Funktion „Aufräum-Hinweise“). Die Waage (Kapitel 26) speichert trotzdem. Auf der Rollenkarte nimmst du das mit <i>Rückgängig</i> zurück oder bestätigst mit <i>Passt so</i>.</td></tr>
+    <tr><td><b>Verbrauch abziehen</b></td><td>Du trägst ein, wie viel Gramm du verbraucht hast, die App zieht sie vom Rest ab.</td></tr>
+    <tr><td><b>Auf Leerspule?</b></td><td>Bei Proben bis 50 g und bei Refills: sagt der App, auf welcher Leerspule das Filament liegt (Kapitel 4).</td></tr>
     <tr><td><b>Deckel zuordnen · Deckel abnehmen</b></td><td>Verbindet einen QR-Deckel mit dieser Rolle oder löst ihn wieder (Kapitel 18). Verpackte Rollen brauchen keinen Deckel, der Strichcode auf dem Karton reicht. Brichst du eine Rolle ohne Deckel an (auch durch Wiegen), fragt die App „Deckel aufstecken?“: freien Deckel in die Nabe stecken, <i>Deckel scannen</i> oder die Nummer eintippen, „Später“ geht auch. Im Fenster <i>Bearbeiten</i> zeigt die Zeile <i>QR-Deckel</i> den Deckel; dort scannst, ordnest oder nimmst du ihn ab.</td></tr>
     <tr><td><b>Kalibrierung · Trocknen · In den Trockner · Preise</b></td><td>Kalibrierwerte, Trocknungsprotokoll, Trockner-Steckdose und bezahlte Preise. Die Knöpfe siehst du, wenn die passende Funktion an ist.</td></tr>
-    <tr><td><b>Anbrechen · Verbraucht · Zurückholen</b></td><td>Der Knopf wechselt mit dem Zustand. <i>Anbrechen</i> markiert eine neue Rolle als angebrochen. <i>Verbraucht</i> meldet sie leer: Sie verschwindet aus dem AMS und dem Bestand und steht weiter unter dem Filter <i>Verbraucht</i>. Von dort holt <i>Zurückholen</i> sie zurück.</td></tr>
+    <tr><td><b>Anbrechen · Verbraucht · Zurückholen</b></td><td>Der Knopf wechselt mit dem Zustand. <i>Anbrechen</i> markiert eine neue Rolle als angebrochen. Ohne gewogenen Rest hat sie weiter ihr volles Gewicht. War eine neue Rolle schon leer, meldest du sie unter *Weitere Aktionen* mit *Verbraucht*. <i>Verbraucht</i> meldet sie leer: Sie verschwindet aus dem AMS und dem Bestand und steht weiter unter dem Filter <i>Verbraucht</i>. Von dort holt <i>Zurückholen</i> sie zurück.</td></tr>
     <tr><td><b>Verleihen · Zurückbekommen</b></td><td>Funktion „Verliehen“: Namen und Rückgabedatum eintragen (Kapitel 4).</td></tr>
-    <tr><td><b>Zuletzt gedruckt</b></td><td>Die letzten 4 Drucke mit dieser Rolle, oben die Zahl aller Drucke und ihre Gramm. Der Abschnitt erscheint ab dem ersten Druck.</td></tr>
+    <tr><td><b>Zuletzt gedruckt</b></td><td>Die letzten 4 Drucke mit dieser Rolle, oben die Zahl aller Drucke und ihre Gramm. Der Abschnitt erscheint ab dem ersten Druck und ist zugeklappt.</td></tr>
     <tr><td><b>Ist eingeschweißt · Ausgepackt</b></td><td>Nur bei <b>neuen</b> Rollen. „Ist eingeschweißt“ markiert eine Rolle, die noch in der Folie steckt (Schloss in der Lagerliste, keine Trocknen-Hinweise). „Ausgepackt“: Ab jetzt zählt die Zeit fürs Trocknen, auch wenn die Rolle noch nicht angebrochen ist.</td></tr>
     <tr><td><b>Luftdicht verpackt · Ausgepackt</b></td><td>Für angebrochene oder ausgepackte Rollen im <b>Vakuumbeutel</b> oder in einer <b>dichten Box</b> mit Trockenmittel: Die Zeit fürs Trocknen pausiert, bis du sie wieder herausnimmst (oder ins AMS legst).</td></tr>
-    <tr><td><b>Leer</b> (Vorhersage)</td><td>Steht oben auf der Karte, wenn du in den letzten 60 Tagen mindestens 20 g davon verbraucht hast und sie nach diesem Tempo innerhalb eines Jahres leer würde. In der Lagerliste zeigt eine Sanduhr Rollen, die in den nächsten drei Wochen leer werden.</td></tr>
-    <tr><td><b>Ins AMS legen</b> (liegt sie schon drin: <i>Anderes Fach</i>)</td><td>Drucker, AMS-Einheit und Fach antippen; ist das Fach belegt, fragt die App, wohin die alte Rolle kommt. Nach <i>Anbrechen</i> bietet die App das gleich an.</td></tr>
+    <tr><td><b>Je Woche · Leer etwa</b></td><td>Die App rechnet mit deinem Verbrauch der letzten 60 Tage. Unter 20 g steht dort „noch zu wenig Daten“. Liegt das Ende mehr als ein Jahr entfernt, steht dort „in über 1 Jahr“. In der Lagerliste zeigt eine Sanduhr die Rollen, die in den nächsten drei Wochen leer werden.</td></tr>
+    <tr><td><b>Ins AMS legen</b> (liegt sie schon drin: <i>Anderes Fach</i>)</td><td>Drucker, AMS-Einheit und Fach antippen; ist das Fach belegt, fragt die App, wohin die alte Rolle kommt. Nach <i>Anbrechen</i> bietet die App das gleich an. Gibt es noch keine Einheit, legt ein Admin sie über den Knopf an der Meldung an und wählt danach das Fach.</td></tr>
     <tr><td><b>Bearbeiten</b></td><td>Alle Daten der Rolle: Ort, Preis, Kaufdatum, Leerspule, Notiz.</td></tr>
-    <tr><td><b>Etikett · NFC</b></td><td>Papier-Etikett 62 × 29 mm mit QR-Code; Link für einen NFC-Aufkleber (Kapitel 18).</td></tr>
+    <tr><td><b>Farbe</b></td><td>Fehlt der Rolle ein Farbwert, zeigt die App eine Farbe nach dem Namen und schreibt „Farbe aus dem Namen geschätzt“ dazu.</td></tr>
+    <tr><td><b>Etikett · NFC</b></td><td>Papier-Etikett mit QR-Code, das Papier wählst du auf der Druckseite; Link für einen NFC-Aufkleber (Kapitel 18).</td></tr>
     <tr><td><b>Steckbrief &amp; Profil</b></td><td>Daten, die für die ganze Sorte gelten (siehe unten).</td></tr>
     <tr><td><b>Verbrauch</b></td><td>Welche Drucke mit dieser Rolle gemacht wurden, mit Datum und Gramm. Aus dem Steckbrief heraus siehst du alle Rollen der Farbe und wählst oben die gewünschte Rolle aus.</td></tr>
   </table>
@@ -529,6 +587,26 @@ Listet jeden Druck mit Druckname, Datum, Gramm und Kosten, dazu Wiege-Korrekture
 - **Trocknen-Hinweise:** Die App prüft täglich um 10 Uhr offene Rollen. Ohne Trocknen erinnert sie nach: TPU, TPE, PEBA, PVA, BVOH, PA, Nylon, PPA und PAHT nach 1 Woche, PC nach 2, PETG und PET nach 4, ASA und ABS nach 6, alles andere nach der Zahl unter *Hinweis nach … Wochen* (ab Werk 4). Liegt feuchteempfindliches Filament in einem AMS mit mindestens 40 % Luftfeuchte (Wert *feucht ab*), meldet sie das, außer es trocknet gerade. Per Telegram kommt für offene Rollen höchstens eine Meldung pro Woche und für ein feuchtes AMS höchstens eine pro Tag (Meldungsart *Trocknen empfohlen*). Die Werte stehen unter <span class="ui">Einstellungen › Preise für die Berechnung › Trocknen</span>.
 - **Eingeschweißt und luftdicht:** Neue Rollen aus *Ware einbuchen* gelten als eingeschweißt, keine Trocknen-Hinweise, bis du auf der Rollenkarte „Ausgepackt“ tippst. Steckt eine angebrochene Rolle im **Vakuumbeutel** oder in einer **dichten Box mit Trockenmittel**, tippe „Luftdicht verpackt“: Die Zeit fürs Trocknen pausiert, bis du „Ausgepackt“ tippst oder die Rolle ins AMS legst. Die Tage im Beutel zählen auch danach nicht mit. Lege ganze Trockenschränke oder große Boxen als Lagerort mit Haken „trocken“ an. Dann gilt das für alles darin.
 
+### Weg der Rolle
+
+Auf der Rollenkarte steht unter *Weg der Rolle*, wann die Rolle an welchen Ort, in welches Fach oder in welches AMS kam. Die App merkt sich die letzten 50 Einträge je Rolle und beginnt damit beim Update. Namen von Personen speichert sie dort nicht.
+
+<!--{div .pair style="grid-template-columns:120mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-spool-way.jpg" alt="Bildschirmfoto (PC): Weg der Rolle auf der Rollenkarte"><figcaption><span class="chip">PC</span>Weg der Rolle auf der Rollenkarte</figcaption></figure>
+
+<!--{/div}-->
+
+### Trockenmittel
+
+Schalte unter *Einstellungen › Funktionen* „Trockenmittel“ ein (ab Werk aus). Dann trägst du bei einem trockenen Lagerort oder einem AMS Sorte, Menge und das letzte Wechseldatum ein und wählst, nach wie vielen Tagen dich die App erinnert. Hat der Lagerort einen Sensor, erinnert dich die App auf Wunsch auch ab einer bestimmten Luftfeuchte. Ist es so weit, steht eine Zeile unter *Wartet auf dich*. Tippe nach dem Wechseln auf <span class="ui">Gewechselt</span>.
+
+<!--{div .pair style="grid-template-columns:110mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-desiccant.jpg" alt="Bildschirmfoto (PC): Trockenmittel im Fenster des Lagerorts"><figcaption><span class="chip">PC</span>Trockenmittel im Fenster des Lagerorts</figcaption></figure>
+
+<!--{/div}-->
+
 ### HueForge
 
 - Im **Steckbrief** jeder Sorte steht der **TD-Wert** (Lichtdurchlässigkeit für Farbbilder). Leer = Wert aus der Farbtabelle des Herstellers (Filament Unger hat sie für alle Farben).
@@ -557,7 +635,7 @@ Neben den Rollen führt das Lager alles andere, was in der Werkstatt liegt, je a
 
 ### Kleinteile
 
-- *Lager › Kleinteile*: Einschmelzmuttern, Magnete, Schrauben, Kugellager … mit Bestand, Mindestmenge, Lagerort und Nachkauf-Link. ＋/− bucht (mit Umschalt-Taste: Menge eingeben). Fällt der Bestand durch eine Buchung unter die Mindestmenge, kommt eine Meldung. Bei Teilen unter der Mindestmenge setzt der Knopf mit dem Einkaufswagen das Teil auf den Einkaufszettel.
+- *Lager › Kleinteile*: Einschmelzmuttern, Magnete, Schrauben, Kugellager … mit Bestand, Mindestmenge, Lagerort und Nachkauf-Link. ＋/− bucht (mit Umschalt-Taste: Menge eingeben). Mehr als da ist, bucht die App nicht aus, sie nennt dir den Bestand. Fällt der Bestand durch eine Buchung unter die Mindestmenge, kommt eine Meldung. Bei Teilen unter der Mindestmenge setzt der Knopf mit dem Einkaufswagen das Teil auf den Einkaufszettel. Löschst du ein Kleinteil, liegt es 30 Tage im Papierkorb.
 - **Benötigtes Material je Modell** (Modell in der Bibliothek öffnen › *Benötigtes Material* › *✎ Material bearbeiten*): welche Teile ein Druck braucht, mit ✓/✗ gegen den Bestand; neue Teile lassen sich dort direkt anlegen. Gilt auch, wenn das Modell in die Warteschlange kommt. „Verbrauch abbuchen …“ zieht sie für *n* Stück ab.
 - **Sortiment aufteilen:** Ein Set (z. B. „M3-Schraubenset, 1051 Stück“) antippen › *Set aufteilen …*, je Größe eine Zeile mit Anzahl. Daraus werden eigene Kleinteile mit Bestand und Stückpreis (Set-Preis ÷ Stückzahl); bleibt nichts übrig, verschwindet das Set, Kauf und Stücklisten wandern zum ersten neuen Teil. So rechnet die Stückliste genau, und du siehst, was noch da ist.
 - **Doppelte zusammenführen:** Zweimal dasselbe gekauft und zwei Einträge? Einen antippen › *⇄ Zusammenführen …*: Die App addiert den Bestand, mittelt den Stückpreis nach Menge und hängt die Verweise um. Zählen beide Einträge in verschiedenen Einheiten, fragt die App vorher. Das Zusammenführen kannst du nicht rückgängig machen. Die Liste weist oben auf Doppelte und Sortimente hin.
@@ -569,6 +647,7 @@ Neben den Rollen führt das Lager alles andere, was in der Werkstatt liegt, je a
 - *Lager › Leerspulen*: je Sorte (z. B. „Bambu Lab Mehrweg-Spule“) die Anzahl mit + und − führen.
 - Sorten mit „Beim Aufbrauchen automatisch +1“ zählen selbst eine dazu, wenn eine passende Rolle (gleicher Hersteller und Größe) leer wird.
 - **Refills** (Häkchen „Refill“ an der Rolle): Brichst du einen an, ist eine Mehrweg-Spule belegt (−1). Ist er aufgebraucht, ist sie wieder frei (+1).
+- **Eigenes Gewicht:** Wiegen deine Spulen verschieden, z. B. selbst gedruckte, leg je Art eine Sorte an und trag *Leere Spule wiegt (g)* ein. Der Refill übernimmt das Gewicht, beim Wiegen zieht die App es ab. Welche Sorte er nutzt, änderst du in der Rollenkarte mit **Auf Leerspule?**.
 - **Nach „Verbraucht“ fragen:** Tippst du bei einer einzelnen Rolle (Liste oder Rollenkarte) auf „Verbraucht“, fragt der Dialog „Rolle verbraucht“: **Leere Spule zu den Leerspulen buchen?** Die passende Sorte (gleicher Hersteller und Größe) ist vorausgewählt, sonst „neu: &lt;Hersteller&gt; · Leerspule“ mit dem Gewicht. *Ja, buchen* zählt eine dazu, *Nein, weggeworfen* nicht. Dieselbe Rolle lässt sich nicht doppelt buchen. Bei Refills (ohne eigene Spule) kommt die Frage nicht. Bei Sammelaktionen zählt die passende Sorte automatisch, und zwar nur Sorten mit „Beim Aufbrauchen automatisch +1“.
 - **Verkauft / Entsorgt:** Anzahl je Sorte eintragen; bei *Verkauft* zusätzlich den Erlös gesamt (€) und auf Wunsch eine Notiz (z. B. Kleinanzeigen). Der Erlös wird nach Stückzahl auf die Sorten verteilt und im Verlauf gezeigt. Oben steht „Bisher … verkauft für … € · … entsorgt“. Mehr als vorhanden geht nicht.
 - Liegen mehr **Refills** im Lager oder auf dem Einkaufszettel als freie Mehrweg-Spulen da, erscheint ein Hinweis.
@@ -591,7 +670,9 @@ Neben den Rollen führt das Lager alles andere, was in der Werkstatt liegt, je a
 
 ### Druckplatten
 
-*Lager › Druckplatten*: jede Platte mit Typ, Größe und Drucker. Beim Anlegen helfen Vorlagen (Bambu Lab Textured PEI, Smooth PEI, Cool Plate SuperTack, Dual-Texture PEI, BIQU CryoGrip Pro, Princore Prinplate …), Name, Typ, Shop und Farbe werden ausgefüllt. Bei mehreren Druckern gehört jede Platte zu einem Drucker; erfasst du einen Druck vom Drucker, stehen nur dessen Platten zur Wahl, vorausgewählt ist die Platte, die „im Drucker liegt“. Hat der Drucker keine eigene, stehen die Platten ohne Drucker zur Wahl.
+*Lager › Druckplatten*: jede Platte mit Typ, Größe und Drucker. Beim Anlegen helfen Vorlagen (Bambu Lab Textured PEI, Smooth PEI, Cool Plate SuperTack, Dual-Texture PEI, BIQU CryoGrip Pro, Princore Prinplate …). Sie füllen Name, Typ, Shop und Farbe aus. Bei mehreren Druckern gehört jede Platte zu einem Drucker; erfasst du einen Druck vom Drucker, stehen die Platten zur Wahl, die in diesen Drucker passen, vorausgewählt ist die Platte, die „im Drucker liegt“. Hat der Drucker keine eigene, stehen die Platten ohne Drucker zur Wahl. Die mitgelieferte Platte gehört dem ersten Drucker, den du anlegst. Hat eine Platte bei mehreren Druckern keinen, steht in der Liste „ohne Drucker“. Musterst du eine Platte aus, liegt sie in keinem Drucker mehr. *Rückgängig* legt sie zurück.
+
+Passt eine Platte in weitere Drucker, hakst du sie unter *Passt auch in …* an. Die Platte liegt immer nur in einem Drucker. Wählst du sie an einem anderen, wandert sie dorthin, und am alten Drucker ist keine Platte mehr gewählt. Mit *Rückgängig* nimmst du das zurück. Druckt der alte Drucker gerade, fragt die App vorher. Unter *Kosten je Drucker* bekommt jeder dieser Drucker den gleichen Anteil am Preis.
 
 ### Zubehör
 
@@ -615,10 +696,28 @@ Für alles, was du auf Vorrat druckst, etwa für Freunde, den Markt oder deinen 
 
 - **Produkt anlegen:** Name, Farben oder Ausführungen und je Ausführung ein Mindestbestand. Besteht ein Produkt aus mehreren Teilen (Dose und Deckel), trägst du die Teile und die Stückzahl je Produkt ein.
 - **Drucke zuordnen:** Beim Erfassen, Bewerten oder Ändern eines Drucks wählst du unter **Für den Vorrat** Produkt, Farbe, Teil und Stückzahl. Gute Drucke zählen ganz, teilweise gelungene anteilig, Fehldrucke gar nicht.
-- **Buchen:** Anfangsbestand, Reservierung, Verkauf, Eigenbedarf, Geschenk, Ausschuss und Korrektur. Verkaufst du nicht, heißt die Buchung „Verkauf“ dort „Weggegeben“, und „Geschenk“ fällt weg. Unter *Verlauf* änderst oder löschst du Buchungen. Die Seite zeigt je Farbe, was gedruckt, lagernd, reserviert und frei ist, und erinnert unter dem Mindestbestand.
+- **Buchen:** Du wählst Anfangsbestand, Reserviert, Verkauft, Eigenbedarf, Verschenkt, Ausschuss oder Korrektur. Verkaufst du nicht, steht dort „Weggegeben“ statt „Verkauft“, und „Verschenkt“ fällt weg. Die Spalte heißt dann „Entnommen“ und zählt auch Eigenbedarf und Geschenke. Unter *Verlauf* änderst oder löschst du Buchungen. Am Handy steht *Buchen* neben der freien Menge, *Verlauf*, Kosten und Umlagern klappst du darunter auf. Die Seite zeigt je Farbe, was gedruckt, lagernd, reserviert und frei ist, und erinnert unter dem Mindestbestand. Fehlt bei mehr als drei Teilen der Mindestbestand, nennt der Hinweis die ersten drei, die übrigen klappst du auf.
 - **Kosten je Stück und Wert im Lager:** Die App bildet den Durchschnitt aus den Druckkosten. Fehlt eine Angabe, steht dort „unbekannt“. Der Wert ist keine Bewertung für die Steuer. Stücke, die du für ein Projekt nimmst, zählen dort unter **Aus dem Bestand**. Zuerst nimmt ein Projekt die Stücke, die du für dieses Projekt gedruckt hast. Ihre Kosten stehen schon bei seinen Drucken und zählen nicht noch einmal. Danach kommen freie Stücke, zuletzt die anderer Projekte, jeweils zum Durchschnitt.
 - **Lagerorte:** Mit der *Art* Produktlager oder *Filament und fertige Teile* (Kapitel 4) legst du fest, wo Stücke liegen. Du kannst sie umlagern und in der Liste der Lagerorte zählen.
 - **Rechnung:** Nach *Rechnung stellen* fragt die App, ob die Stücke aus dem Bestand gehen, und nach einem Storno, ob sie zurückkommen. Was reserviert war, ist dann wieder reserviert. Löschst du ein Projekt, werden seine reservierten Stücke frei. Holst du es aus dem Papierkorb zurück, sind sie wieder reserviert. Die Frage schaltest du unter *Funktionen* mit „Bei Rechnung nach dem Bestand fragen“ aus.
+
+**Marktverkauf** (ab Werk aus, nur bei „Ich verkaufe“): Mit <span class="ui">＋ Markt</span> packst du deine Kiste: Teile, Stückzahl, Preis je Stück, Name und Datum. Die Stücke bleiben in deinem Bestand, sind aber nicht mehr frei. Packliste und Preisschilder druckst du von dort.
+
+Nach dem Markt tippst du auf <span class="ui">Abrechnen</span> und trägst ein, was übrig, verschenkt oder kaputt ist, auf Wunsch auch Bargeld (ohne Wechselgeld) und Kartenzahlungen. Trägst du Bargeld oder Kartenzahlungen ein, zählt dieser Betrag, ein leeres Feld gilt als 0. Sind beide leer, zählt die Soll-Einnahme. Die Vorschau zeigt verkaufte Stücke, Soll-Einnahme und Differenz. Erst <span class="ui">Abschließen</span> bucht Bestand und Einnahme. Unter *Abgerechnete Märkte* nimmst du den Abschluss zurück, solange du für diese Teile danach nichts gebucht oder umgelagert hast.
+
+Rechne jeden Markttag einzeln ab, am besten am selben Abend. <span class="ui">Nächster Tag</span> packt danach den Rest wieder ein. Layerholm ist keine Kasse: Die App schreibt keinen Beleg und vergibt keine Rechnungsnummer.
+
+<!--{div .pair style="grid-template-columns:110mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-market-pack.jpg" alt="Bildschirmfoto (PC): Die Kiste für den Markt"><figcaption><span class="chip">PC</span>Die Kiste für den Markt</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .pair style="grid-template-columns:100mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-market-count.jpg" alt="Bildschirmfoto (PC): Vorschau nach dem Zählen"><figcaption><span class="chip">PC</span>Vorschau nach dem Zählen</figcaption></figure>
+
+<!--{/div}-->
 
 <!--{div .pair .short style="--qh:70mm"}-->
 
@@ -637,15 +736,17 @@ Für alles, was du auf Vorrat druckst, etwa für Freunde, den Markt oder deinen 
 ## 7. Drucker live, auch mehrere
 
 <!--{.lead}-->
-Du verbindest jeden Drucker im Heimnetz: **Bambu Lab** direkt (IP, Seriennummer, LAN-Zugangscode), andere Hersteller über **Klipper (Moonraker)** (Drucker-Software, Moonraker ist ihre Schnittstelle), **OctoPrint**, **PrusaLink** oder, in der Testphase, **Creality K1/K2** ohne Root (ohne Eingriff ins System des Druckers). **Raise3D Pro2** liest die App nur. Der **Creality K2** (auch Plus und Pro) mit CFS (dem Spulenkasten von Creality) läuft über Klipper (Moonraker). Wie das geht, steht im Heft „Installation und Einrichtung“, Kapitel 7. Oben auf der Seite schaltest du zwischen den Druckern um; jeder Knopf zeigt, was der Drucker gerade tut.
+Du verbindest jeden Drucker im Heimnetz (Heft „Installation und Einrichtung“, Kapitel 7): **Bambu Lab**, **Klipper (Moonraker)**, **OctoPrint**, **PrusaLink**, **Creality K1/K2** (Testphase), **Raise3D Pro2** (nur lesen) oder **Elegoo Centauri Carbon** und **Flashforge AD5M, AD5M Pro, AD5X** (Beta, nur lesen, ungeprüft). Oben schaltest du zwischen den Druckern um.
+
+**Zugangscode finden (Bambu Lab):** X1, X1 Carbon, X1E: *Settings › Network › Access code*. H2D: *Setting › Setting › LAN only › Access Code*. Alle anderen Modelle: *Einstellungen › Netzwerk* (LAN-Zugangscode). Die Wege für X1 und H2D stehen so in Bambu Studio, an echten Druckern sind sie ungeprüft. Nach einem Update kann der Menüpunkt woanders liegen.
 
 <!--{div .tip .warn tight}-->
-**Was geprüft ist:** An einem echten Drucker ist nur der Bambu Lab H2C erprobt, der K2 teilweise. Alle anderen Bambu-Modelle sowie Klipper, OctoPrint und PrusaLink sind nicht an echten Geräten geprüft.
+**Was geprüft ist:** An einem echten Drucker ist nur der Bambu Lab H2C erprobt, der K2 teilweise. Alle anderen Bambu-Modelle sowie Klipper, OctoPrint, PrusaLink, Raise3D, Elegoo und Flashforge sind nicht an echten Geräten geprüft.
 <!--{/div}-->
 
 <!--{div .pair}-->
 
-<figure class="desk tall"><img src="../booklets/images/desk-printer-h2c.jpg" alt="Bildschirmfoto (PC): H2C Werkbank druckt: beide Düsen mit Hotend, darunter der Düsenwechsler" style="object-view-box: inset(34% 3% 3% 37%)"><figcaption><span class="chip">PC</span>H2C Werkbank druckt: beide Düsen mit Hotend, darunter der Düsenwechsler</figcaption></figure>
+<figure class="desk tall"><img src="../booklets/images/desk-printer-h2c.jpg" alt="Bildschirmfoto (PC): H2C Werkbank druckt: beide Düsen mit Hotend, darunter der Düsenwechsler" style="object-view-box: inset(49% 4% 6% 38%)"><figcaption><span class="chip">PC</span>H2C Werkbank druckt: beide Düsen mit Hotend, darunter der Düsenwechsler</figcaption></figure>
 
 <figure class="mob tall"><img src="../booklets/images/mob-printer-p1s.jpg" alt="Bildschirmfoto (Handy): umgeschaltet auf P1S Keller"><figcaption><span class="chip m">Handy</span>umgeschaltet auf P1S Keller</figcaption></figure>
 
@@ -653,56 +754,59 @@ Du verbindest jeden Drucker im Heimnetz: **Bambu Lab** direkt (IP, Seriennummer,
 
 <!--{/div}-->
 
-- **Grafik des eigenen Modells:** Bambu Lab (A1 mini, A1, A2L, P1P, P1S, P2S, P3C, X1C, X1E, X2D, H2S, H2D, H2C, H3C) und eigene Bauformen für andere Drucker (Abschnitt „Andere Hersteller“, Übersicht im Anhang). Auf dem Bett wächst während des Drucks ein Emoji oder eine eigene Grafik Schicht für Schicht (Abschnitt „Was beim Drucken entsteht“).
-- Druck, Fortschritt, Schicht, Restzeit und Uhrzeit „fertig um“, Temperaturen von Düse(n), Bett und Kammer, Druckplatte.
-- **Verlauf des Drucks** mit Uhrzeit: gestartet, pausiert (mit Grund im Klartext), Druckerfehler, fortgesetzt, fertig, „Teil kann runter“. Bei einer Pause stehen Fortschritt und Schicht dabei. Die App schreibt den Verlauf auch auf, wenn Telegram und ntfy aus sind. Du siehst ihn auf der Drucker-Seite unter *Dieser Druck*, bei neuen Drucken unter *Verlauf* und beim gebuchten Druck im *Verlauf*; mit Meldungen ist er dort aufgeklappt.
-- Optional die aktuelle Leistung in Watt, wenn der Drucker an einer Mess-Steckdose hängt (Kapitel 19).
-- **Druckerfehler im Klartext** mit Link zur Hilfe im Bambu-Wiki. Kennt Bambu einen Code nicht, kannst du mit *✎ Text vom Display eintragen* selbst einen Text hinterlegen (Admin und Werkstatt); er erscheint dann auch in den Benachrichtigungen. Die Texte holt die App von Bambu (deutsch, sonst englisch), sobald du einen Bambu-Drucker eingetragen hast, und dann einmal pro Woche. Codes ohne Text zeigt sie an, meldet sie aber nicht.
-- Mit der Funktion „Druckermeldungen ausblenden“ steht neben jeder Druckermeldung ein ✕. Die Meldung verschwindet auf diesem Gerät, solange sie ansteht.
-- **Defekt melden** unter der Ansicht legt eine Reparatur an (Kapitel 17).
-- **Drucker suchen:** *Im Netz suchen* (*Einstellungen › Drucker &amp; AMS*) findet Bambu-Drucker durch Zuhören. Mit der Funktion „Druckersuche auch für Klipper, OctoPrint, Prusa &amp; Creality“ (ab Werk an) fragt sie zusätzlich einmal die Adressen deines Heimnetzes an (bis zu 254 je Netz, höchstens zwei private Netze) und liest bei offenen Ports eine einzige Seite. Sie startet nur auf Knopfdruck. In Docker trägst du dein Heimnetz unter „Anderes Heimnetz durchsuchen“ ein. Manche Router, Firewalls oder Sicherheitsprogramme melden das als „Portscan“ (jemand prüft, welche Türnummern offen sind). Das ist dann diese Suche, harmlos. Wer sie nicht möchte, schaltet die Funktion unter *Einstellungen › Funktionen* aus; die Bambu-Suche bleibt.
-- **Verbunden, aber keine Daten:** Nimmt ein Bambu-Drucker die Verbindung an und sendet drei Minuten lang nichts, steht bei ihm „verbunden, aber keine Daten. Prüf die Seriennummer“. Vergleiche die Seriennummer in den Einstellungen mit der am Drucker. So lange lehnt die App Befehle ab und nennt den Grund. Sobald Daten kommen, verschwindet der Hinweis.
-- **Drucker lehnt ab:** Lehnt ein Bambu-Drucker den Start, die Pause, das Abbrechen oder eine Fach-Einstellung ab, sagt die App dir das. Fehlt der Entwicklermodus, nennt sie auf Deutsch, was du einschalten musst. Andere Gründe zeigt sie so, wie der Drucker sie meldet, oft auf Englisch.
-- **Hinweise im Druck:** In der Warteschlange legst du je Eintrag bis zu 8 Hinweise fest, zum Beispiel „bei 40 %: Magnete einlegen“. Sobald der Druck so weit ist, meldet die App den Hinweis einmal über Telegram, ntfy, E-Mail oder Push, je nachdem, was du unter *Einstellungen › Benachrichtigungen & E-Mail* eingerichtet hast. Die Meldung gehört zur Art „Druck“. Die App steuert den Drucker dabei nicht. War die App aus und holt sie den Stand erst spät nach, lässt sie einen Hinweis weg, der mehr als 10 Prozentpunkte zurückliegt. Bei mehreren Stück eines Eintrags meldet sie die Hinweise bei jedem Druck neu. Unter *Einstellungen › Funktionen* („Hinweise im Druck bei Fortschritt“) schaltest du das ab.
-- **Fortschritt im Tab-Titel:** Läuft ein Druck, steht vor dem Titel des Browser-Tabs zum Beispiel „▶ 42 %“, bei Pause „⏸“. Läuft mehr als ein Druck, zeigt der Titel den mit dem größten Fortschritt und „(+1)“ für jeden weiteren. Du siehst den Stand auch, wenn der Tab im Hintergrund liegt. Unter *Einstellungen › Funktionen* („Fortschritt im Tab-Titel“) schaltest du das ab.
-- **Statuslicht (WLED)** (Funktion „Statuslicht“ unter *Einstellungen › Funktionen*, ab Werk aus): Die App steuert eine WLED-Lampe (LED-Streifen mit eigener Steuerung) in deinem Heimnetz. Rot heißt Fehler oder Pause, blau heißt Druck, grün heißt fertig, aus heißt nichts zu zeigen. Du trägst die Adresse unter *Einstellungen › Drucker &amp; AMS* ein, zum Beispiel `192.168.1.50`, und prüfst sie mit „Lampe testen“. Nur ein Admin ändert die Adresse. Die App nimmt nur Adressen im Heimnetz an und nur die Ports 80 und 8080. Jeder Farbwechsel und jeder Fehler steht im Protokoll. Ohne Adresse sendet die App nichts. Ungeprüft an echter WLED-Hardware.
-- **Drucker sperren** unter der Ansicht: Du schreibst einen Grund auf, zum Beispiel „Düse verstopft“. Die Warteschlange schlägt den Drucker dann nicht mehr vor und schickt ihm keine Datei. Grund und dein Name stehen in der Warteschlange, unter der Druckeransicht und im Werkstatt-Tablet. Der Drucker-Umschalter und die *Startübersicht* zeigen nur den Grund. Mit **Sperre aufheben** gibt jeder mit Schreibrecht den Drucker wieder frei. „Nur ansehen“ darf nicht sperren. Der Drucker selbst bekommt davon nichts mit. Unter *Einstellungen › Funktionen* („Drucker sperren“) schaltest du das ab.
+- Zeichnung deines Modells, auf dem Bett wächst beim Drucken ein Motiv (weiter unten).
+- Die Restzeit mit Fertig-Uhrzeit steht groß über der Zeichnung. Dazu Druck, Fortschritt, Schicht und Temperaturen, mit Mess-Steckdose auch die Watt (Kapitel 19).
+- Seltenes ist eingeklappt: Defekt, Zettel, Sperren, Aufkleber und Drucker hinzufügen unter *Verwalten*, Düsenwechsler und Druckplatte unter *Düsen und Druckplatte*.
+- **Verlauf des Drucks** mit Uhrzeit, auch wenn keine Meldungen eingerichtet sind.
+- **Druckerfehler im Klartext** mit Link zum Bambu-Wiki. Die Texte holt die App bei Bambu, sobald ein Bambu-Drucker eingetragen ist, dann wöchentlich.
+- **Drucker suchen:** *Im Netz suchen* unter *Einstellungen › Drucker &amp; AMS*. Die erweiterte Suche fragt die Adressen deines Heimnetzes an. Manche Router melden das als „Portscan“, das ist harmlos. Abschalten kannst du die erweiterte Suche unter *Funktionen*.
+- **Hinweise im Druck:** Je Eintrag der Warteschlange bis zu 8, etwa „bei 40 %: Magnete einlegen“. Abschalten: *Funktionen › Hinweise im Druck bei Fortschritt*.
+- **Fortschritt im Tab-Titel**, abschaltbar unter *Funktionen*.
+- **Statuslicht (WLED)** (ab Werk aus): Eine WLED-Lampe zeigt den Stand in Farben. Ungeprüft an echter WLED-Hardware.
+- **Drucker sperren** mit Grund: Die Warteschlange schlägt ihn nicht mehr vor, bis du die Sperre aufhebst. Abschalten unter *Funktionen*.
 
 ### Rund um den Drucker
 
-- **Zettel schreiben:** Auf der Druckerseite und auf dem Werkstatt-Tablet tippst du unter dem Drucker auf den Knopf, zum Beispiel „linke Düse tauschen“. Der Zettel steht mit Datum und Namen dort, auf der Kachel und im Fenster vor dem Start, bis du ihn mit *✓ Erledigt* abhakst. Gäste sehen ihn nicht.
-- **Aufkleber für den Drucker:** Ein QR-Aufkleber oder NFC-Chip öffnet die Seite dieses Druckers. Im Code steht nur die Nummer des Druckers. ⚠ NFC für den Drucker ist nicht an einem echten Gerät geprüft.
-- **Eingelegte Rollen auf der Druckerseite:** Unter dem Drucker siehst du alle AMS und die externe Spule im Kleinen. Tippe ein Fach an, um die Rolle zu öffnen. Ausschalten: *Funktionen › Eingelegte Rollen auf der Druckerseite*.
-- **Wartung am Drucker:** Druckerseite, Werkstatt-Tablet, Startübersicht und das Fenster *An … senden* nennen fällige Aufgaben. Sie sperren nichts. Ausschalten: *Funktionen › Fällige Wartung am Drucker zeigen*.
-- **Bambu nach neuer IP wiederfinden** (ab Werk aus): Ist ein Drucker ein paar Minuten nicht erreichbar, sucht die App im Heimnetz nach seiner Seriennummer. Sie stellt die Adresse von allein nur um, wenn der Drucker dasselbe Zertifikat zeigt. ⚠ Nicht an einem echten Gerät geprüft.
-- **Sensoren aus Home Assistant** (ab Werk aus): Je Drucker wählst du unter *Einstellungen › Drucker & Mehrfarb-Einheiten* bis zu vier Sensoren, etwa die Raumtemperatur. Die App liest nur. ⚠ Nicht mit einem echten Home Assistant geprüft.
+- **Zettel schreiben** an den Drucker, bis du ihn mit *✓ Erledigt* abhakst. Gäste sehen ihn nicht.
+- **Aufkleber für den Drucker** (QR oder NFC) öffnet seine Seite. ⚠ NFC für den Drucker ist nicht an einem echten Gerät geprüft.
+- **Fällige Wartung** steht in einer Zeile unter dem Balken und sperrt nichts. Ausschalten: *Funktionen › Fällige Wartung am Drucker zeigen*.
+- **Bambu nach neuer IP wiederfinden** (ab Werk aus): Die Adresse ändert sich nur bei demselben Zertifikat. ⚠ Nicht an einem echten Gerät geprüft.
+- **Sensoren aus Home Assistant** (ab Werk aus), bis zu vier je Drucker. ⚠ Nicht mit einem echten Home Assistant geprüft.
 
 <!--{div .tip tight}-->
-**Mit zwei Druckern:** Jeder Drucker hat seine eigene Verbindung, eigene Drucke, eigene Meldungen (mit Druckernamen, z. B. „⏸ Pause – P1S Keller“), eigene Wartung und eigene Kosten pro Stunde. Die AMS-Einheiten werden dem jeweiligen Drucker zugeordnet; Drucker ohne AMS (z. B. Prusa, Voron, Ender) bekommen ein Fach **„Spule am Drucker“**. Dort legst du die Rolle ein, die gerade dranhängt.
+**Mit zwei Druckern** hat jeder eigene Drucke, Meldungen, Wartung und Kosten. Drucker ohne AMS bekommen das Fach **„Spule am Drucker“**.
+<!--{/div}-->
+
+<!--{div .step .wide}-->
+
+### Die kleine AMS-Übersicht in der Druckerkarte
+
+Die Karte zeigt unten alle Einheiten und die externe Spule. Ein Tipp auf ein Fach öffnet die Rolle.
+
+Abschalten: <span class="ui">Einstellungen › Funktionen › Eingelegte Rollen auf der Druckerseite</span>.
+
+<figure class="desk"><img src="../booklets/images/desk-step-ams-mini.jpg" alt="Bildschirmfoto (PC): Die AMS-Übersicht unten in der Druckerkarte (H2C mit drei Einheiten)"><figcaption><span class="chip">PC</span>Die AMS-Übersicht unten in der Druckerkarte (H2C mit drei Einheiten)</figcaption></figure>
+
 <!--{/div}-->
 
 ### Andere Hersteller: eigene Zeichnungen
 
-Für Drucker, die über Klipper, OctoPrint, PrusaLink oder Creality angebunden sind, wählst du unter <span class="ui">Einstellungen › Drucker &amp; Mehrfarb-Einheiten › Modell</span> (nur mit Bambu heißt der Abschnitt <i>Drucker &amp; AMS</i>) die passende Bauform (Prusa MK4, MINI, XL, CORE One, Voron, Creality K1/K2, Ender/Neptune/Kobra, CoreXY offen …). Die Zeichnung zeigt dann Fortschritt, fahrenden Kopf oder fahrendes Bett, das entstehende Motiv und die Spule am Drucker in der Filamentfarbe. Es sind vereinfachte eigene Zeichnungen, keine Herstellerbilder. Eine Übersicht steht im Anhang.
+Für andere Hersteller wählst du unter <span class="ui">Einstellungen › Drucker &amp; Mehrfarb-Einheiten › Modell</span> die Bauform. Es sind eigene Zeichnungen, keine Herstellerbilder (Übersicht im Anhang).
 
 ### H2C: Hotends und Düsenwechsler
 
-Funktion „Hotends am Drucker erkennen (Bambu H2C)“, Vorgabe an. Die Live-Ansicht zeigt je Düse das eingesetzte Hotend, z. B. „0,4 mm · gehärtet · High Flow“, mit seiner **Laufzeit laut Drucker**, darunter die sechs Fächer des Düsenwechslers (belegt mit Durchmesser, leer oder „am Kopf“). Beim P3C und H3C stehen dort die 7 oder 9 Druckköpfe. An einem echten P3C oder H3C ist das noch nicht erprobt.
-
-- **Hotend zuordnen:** Kennt die App ein gemeldetes Hotend noch nicht, bietet sie *Hotend zuordnen* an: Du wählst ein vorhandenes oder legst es als neues an. Das passiert nur auf deinen Klick. Hat ein Hotend im Lager die passende **Seriennummer**, setzt die App Drucker, Platz und Fach selbst und bucht es als „verbaut“.
-- **„Hotend … ist nicht mehr im Drucker. Wohin damit?“** Meldet der Drucker an einem Platz ein anderes Hotend als eingetragen, fragt die App in der Live-Ansicht und in der Hotend-Liste: *Ins Lager*, *Defekt*, *Entsorgt* oder *Später*. Geändert wird nur auf deine Antwort; bei „Defekt“ bietet sie an, eine Reparatur zu melden. Wechselt ein Hotend nur zwischen Fach und Kopf oder ist der Drucker aus, kommt keine Frage.
-- **„Der Drucker meldet noch Hotend … Steckt es drin?“** Du hast das Hotend hier anders eingetragen, der Drucker meldet es aber nach zehn Minuten oder nach einem neuen Druck noch. Bei *Ja, es steckt drin* trägt die App es wieder als verbaut ein, und das Hotend, das sie dort führt, kommt ins Lager. Bei *Nein, mein Eintrag stimmt* bleibt dein Eintrag. An einem echten H2C ist dieser Weg noch nicht erprobt.
+Die Live-Ansicht zeigt je Düse das Hotend mit Laufzeit und darunter den Düsenwechsler. Ein unbekanntes oder getauschtes Hotend ordnest du dort zu, geändert wird nur auf deinen Klick. An einem echten P3C oder H3C ist das nicht erprobt. Die Nachfrage, ob ein Hotend noch steckt, ist auch am H2C nicht erprobt.
 
 ### Zusatzkamera
 
-Funktion „Zusatzkamera je Drucker“ (Standard aus). Hat dein Drucker keine Kamera oder willst du einen anderen Blickwinkel, trägst du unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> beim Drucker die Einzelbild-Adresse einer eigenen Kamera ein (z. B. Raspberry Pi oder IP-Kamera, nur http/https). Sie ersetzt dann das Kamerabild dieses Druckers, beim Kamera-Test, in Telegram, beim Foto am Druckende und im Zeitraffer. Adressen mit Name und Passwort vor dem Rechnernamen (`name:passwort@`) gehen noch nicht.
+Funktion „Zusatzkamera je Drucker“ (Standard aus): Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> trägst du die Einzelbild-Adresse einer eigenen Kamera ein.
 
 ### Diagnose-Aufzeichnung
 
-Für neue Modelle oder seltsames Verhalten: In der Druckerkarte unter *Einstellungen › Drucker &amp; AMS* zeichnet **Diagnose aufzeichnen** (nur Admins) 1 Minute (Vorgabe), 2 oder 5 Minuten lang auf, was der Drucker meldet, für alle Anbindungen (Bambu, Klipper, OctoPrint, PrusaLink, Creality). Die App liest nur. Bei Bambu steht in der Datei auch, wie viele Dateien und welche üblichen Ordner die letzte Suche nach einer Druckdatei auf der Karte fand, ohne Dateinamen. Seriennummern, Zugangscodes und Passwörter, IP- und MAC-Adressen, WLAN-, Geräte- und Benutzernamen, E-Mail-Adressen und Dateinamen ersetzt sie durch Platzhalter. Du siehst die Datei, bevor du sie weitergibst. Die App sendet nichts automatisch. **Neu aufzeichnen** fragt nach, solange du die fertige Aufzeichnung nicht heruntergeladen hast.
+**Diagnose aufzeichnen** (nur Admins) schreibt mit, was der Drucker meldet. Zugangsdaten, Adressen, Namen und Dateinamen ersetzt die App durch Platzhalter. Du siehst die Datei, bevor du sie weitergibst, die App sendet nichts.
 
 <!--{div .tip .warn tight}-->
-**Von sich aus steuert die App nichts:** Sie liest mit. Starten, pausieren, abbrechen geht weiter wie gewohnt: Bambu Studio, Bambu Handy, PrusaSlicer, Mainsail/Fluidd, OctoPrint, PrusaLink, Prusa Connect oder das Display. Ausnahmen gibt es nur, wenn du sie einschaltest, auf eigene Gefahr: *Live-Steuerung*, *Datei an Bambu senden und starten*, *Datei direkt an Klipper, OctoPrint, PrusaLink senden*, *AMS-Fach vom Handy einstellen* und das Schalten von Steckdosen. **Nur bei Bambu Lab:** Meldet ein Drucker „lehnt ab“, obwohl der Code stimmt, muss am Drucker der LAN-Modus mit Entwicklermodus aktiv sein (Heft „Installation und Einrichtung“, Kapitel 7). Dann gehen Bambu-Cloud und Bambu Handy nicht mehr, also überleg dir das gut.
+**Von sich aus steuert die App nichts.** Ausnahmen gibt es nur, wenn du sie einschaltest, auf eigene Gefahr: *Live-Steuerung*, Dateien an den Drucker senden, *AMS-Fach vom Handy einstellen* und Steckdosen schalten. **Bambu Lab:** Befehle brauchen den LAN-Modus mit Entwicklermodus, dann gehen Bambu-Cloud und Bambu Handy nicht mehr.
 <!--{/div}-->
 
 ### Live-Steuerung
@@ -711,7 +815,7 @@ Für neue Modelle oder seltsames Verhalten: In der Druckerkarte unter *Einstellu
 **⚠ Auf eigene Gefahr:** Die Befehle gehen direkt an den Drucker. Nur nutzen, wenn du ihn siehst oder sicher weißt, dass das Druckbett frei ist. Die Nutzung erfolgt auf eigene Gefahr; die Software wird ohne Gewähr bereitgestellt. Einzelheiten zur Haftung stehen in der Lizenz und im Haftungshinweis.
 <!--{/div}-->
 
-Unter *Einstellungen › Funktionen › Live-Steuerung* einschalten (Standard: aus). Dann stehen auf der Drucker-Seite unter der Grafik **Pause**, **Fortsetzen**, **Abbrechen** und **Düse / Bett** heizen (PrusaLink: ohne Heizen). Jeder Befehl fragt vorher nach; die App schickt nie von sich aus Befehle. Pause ist an keinem echten Drucker erprobt. Pause, Fortsetzen und Abbrechen sind grau, wenn sie zum Stand des Druckers nicht passen; kennt die App den Stand nicht, bleiben sie bedienbar. Nur mit Rolle Werkstatt oder Admin. Bei Bambu Lab muss der Drucker im LAN-Modus Befehle annehmen (je nach Firmware „Entwicklermodus“).
+Einschalten unter *Funktionen › Live-Steuerung* (Standard aus). Dann gibt es **Pause**, **Fortsetzen**, **Abbrechen** und Heizen, jeweils mit Rückfrage und nur für Werkstatt oder Admin. Pause ist an keinem echten Drucker erprobt.
 
 ### Creality K1/K2 ohne Root (Testphase)
 
@@ -719,23 +823,18 @@ Unter *Einstellungen › Funktionen › Live-Steuerung* einschalten (Standard: a
 **Noch nicht an einem echten Gerät geprüft (Testphase).** Das gilt für diese Schnittstelle. Wenn du einen K1 oder K2 hast: Rückmeldung über *Hilfe › Fehler melden* hilft.
 <!--{/div}-->
 
-- Funktion „Creality K1/K2 ohne Root“ einschalten (Standard aus), dann unter *Einstellungen › Drucker &amp; Mehrfarb-Einheiten* den Typ **„Creality K1 / K2 ohne Root“** wählen. Nötig ist nur die IP-Adresse.
-- Die App liest den Stand, den die Original-Firmware im Heimnetz auf Port 9999 sendet (so wie Creality Print). Die App liest nur. Die Druckdatei kann die App auf diesem Weg nicht holen. Kamera nur bei der K1-Serie (MJPEG, ein Video aus Einzelbildern, Port 8080).
-- Ist der Drucker gerootet und läuft Klipper, lieber den Typ **Klipper (Moonraker)** nehmen.
-- **Snapmaker U1:** Wähle den Typ **Klipper (Moonraker)** und das Modell **Snapmaker U1**. Die App liest den Stand wie bei jedem Moonraker-Drucker. Mit „Mehrere Fächer bei Klipper & Creality“ soll sie die vier Werkzeugköpfe als Fächer zeigen. Ein Fach „Spule am Drucker“ legt sie beim U1 nicht an. Mit einem echten U1 ist das nicht geprüft.
+- Funktion einschalten (Standard aus), Typ **„Creality K1 / K2 ohne Root“** wählen, IP-Adresse eintragen. Die App liest nur.
+- **Snapmaker U1:** Typ **Klipper (Moonraker)**, Modell **Snapmaker U1**. Mit einem echten U1 ist das nicht geprüft.
 
 ### Creality K2, K2 Plus und K2 Pro mit CFS
 
 <!--{div .tip .warn tight}-->
-**Teilweise an einem echten K2 geprüft.** Fächer, Farben und aktives Fach folgen Aufzeichnungen eines echten K2 (ein CFS, vier Spulen PLA ohne Chip). **Ungeprüft:** mehrere CFS gleichzeitig, Original-Creality-Spulen mit Chip (Hersteller, Restlänge, weitere Materialcodes), die Einheit der Restlänge und die Schichtanzeige. Zeigt das CFS keine Fächer: Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> mit **Diagnose aufzeichnen** (nur Admins) aufzeichnen und die Datei über *Hilfe › Fehler melden* schicken.
+**Teilweise an einem echten K2 geprüft.** **Ungeprüft:** mehrere CFS gleichzeitig, Original-Creality-Spulen mit Chip, die Einheit der Restlänge und die Schichtanzeige. Zeigt das CFS keine Fächer, schick eine Diagnose-Aufzeichnung über *Hilfe › Fehler melden*.
 <!--{/div}-->
 
-- **Verbinden:** Typ **Klipper (Moonraker)**, Modell **Creality K2 (mit CFS)**, **Creality K2 Plus (mit CFS)** oder **Creality K2 Pro (mit CFS)**. Wie bei jedem Moonraker-Drucker trägst du die Adresse ein (ohne Port gilt 7125) und, falls verlangt, den API-Key. Die Suche *Im Netz suchen* erkennt das Modell, wenn „K2“, „K2 Plus“ oder „K2 Pro“ im Namen des Druckers steht. Das Heft „Installation und Einrichtung“, Kapitel 7, beschreibt die Schritte.
-- **CFS anzeigen:** Funktion „Mehrere Fächer bei Klipper &amp; Creality“ einschalten (Standard aus). Das CFS erscheint dann unter *AMS* wie ein AMS, je vier Fächer eine Einheit („CFS 1“), mit Material und Farbe.
-- **Das liest die App:** Druck, Fortschritt (wie die Anzeige am Drucker), Restzeit (aus der geschätzten Druckzeit der Datei), Düsendurchmesser, Temperaturen, die CFS-Fächer mit Farbe, Material und Hersteller und das Fach, das gerade liefert. Beim Fachwechsel zeigt die App das letzte Fach weiter, bis der Drucker das neue meldet. Die Schichtzahl gibt die App so weiter, wie der Drucker sie meldet. Am K2 blieb sie in den Aufzeichnungen lange bei 1. Verlass dich also nicht darauf.
-- **Das fehlt noch:** Restmengen aus dem CFS zeigt die App nicht. Unbekannte Materialcodes zeigt die App als „Unbekannt“. Die Chips der Original-Creality-Spulen sind ungeprüft. Ohne lesbare Chipdaten ordnest du die Rollen den Fächern selbst zu. Die App steuert den Drucker nicht.
-- **Abbuchung je Farbe** (Funktion „Creality: Verbrauch je Farbe abbuchen“, Standard an, braucht „Mehrere Fächer bei Klipper &amp; Creality“): Ohne Druckdatei und mit „Automatisch buchen“ zieht die App beim Druckstart den Verbrauch je Farbe von der Rolle im passenden CFS-Fach ab. **Farbe n im Slicer muss dem CFS-Fach n entsprechen** (Farbe 1 = Fach 1, Farbe 5 = erstes Fach der zweiten Einheit). Ordnest du die Farben im Slicer anders, bucht die App von der falschen Rolle. Ist ein Fach leer oder passt die Rolle nicht zu Sorte oder Farbe, bleibt der Druck unter „Druck erfassen“ stehen.
-- **Rolle zuerst ins Lager:** Wie beim AMS legst du eine Rolle erst im Lager an und ordnest sie dann dem Fach zu (Kapitel 8).
+- **Verbinden:** Typ **Klipper (Moonraker)**, Modell **Creality K2 … (mit CFS)**.
+- **CFS anzeigen:** Funktion „Mehrere Fächer bei Klipper &amp; Creality“ (Standard aus). Die App zeigt das CFS unter *AMS*, Restmengen daraus nicht.
+- **Abbuchung je Farbe** (Standard an): **Farbe n im Slicer muss dem CFS-Fach n entsprechen**, sonst bucht die App von der falschen Rolle. Abschalten: *Funktionen › Creality: Verbrauch je Farbe abbuchen*.
 
 ### Raise3D Pro2 und Pro2 Plus (nur lesen)
 
@@ -743,18 +842,22 @@ Unter *Einstellungen › Funktionen › Live-Steuerung* einschalten (Standard: a
 **Noch nicht an einem echten Gerät geprüft.** Die Anbindung folgt der Beschreibung der Schnittstelle des Druckers. Rückmeldung über *Hilfe › Fehler melden* hilft.
 <!--{/div}-->
 
-- Funktion „Raise3D Pro2 lokal anbinden (nur lesen)“ einschalten (*Einstellungen › Funktionen › Für Fortgeschrittene*, Standard aus). Am Drucker unter *Machine › Developer* „Enable Remote Access API“ einschalten und das Zugriffspasswort („Access password“) notieren.
-- Dann unter *Einstellungen › Drucker &amp; Mehrfarb-Einheiten* den Typ „Raise3D Pro2 / Pro2 Plus (lokal, nur lesen)“ wählen, IP-Adresse eintragen und das Zugriffspasswort als Code. Das Passwort geht nie über die Leitung, nur eine Signatur.
-- Die App zeigt Stand, Fortschritt, Schicht, Restzeit, beide Düsen, Bett und Dateinamen. Sie steuert nichts, schickt keine Dateien und holt die Druckdatei nicht.
+- Funktion „Raise3D Pro2 lokal anbinden“ einschalten (Standard aus), am Drucker „Enable Remote Access API“ einschalten.
+- Typ „Raise3D Pro2 / Pro2 Plus“ wählen, IP-Adresse und Zugriffspasswort eintragen. Das Passwort geht nie über die Leitung, nur eine Signatur. Die App steuert nichts.
+
+### Elegoo, Flashforge und Anycubic (Beta)
+
+<!--{div .tip .warn tight}-->
+**An keinem echten Gerät geprüft.** Elegoo und Flashforge liest die App nur, beide sind ab Werk aus (*Funktionen › Für Fortgeschrittene*). Gramm trägst du beim Buchen ein.
+<!--{/div}-->
+
+- **Elegoo Centauri Carbon:** Funktion einschalten, Typ wählen, IP-Adresse eintragen.
+- **Flashforge Adventurer 5M und AD5X:** Am Drucker „Nur LAN“ einschalten, dann sind Hersteller-App und Cloud aus. IP-Adresse, Seriennummer und Zugangscode eintragen.
+- **Anycubic:** Mit Original-Firmware geht es nicht. Mit der Community-Firmware Rinkhals wählst du **Klipper (Moonraker)**, ungeprüft.
 
 ### Zeitraffer
 
-- Funktion „Zeitraffer“ (Standard aus): Während des Drucks sammelt die App Kamerabilder und macht daraus ein kurzes Video. Du siehst es beim Druck und in Telegram.
-- Unter *Einstellungen › Drucker &amp; AMS* stellst du ein, wie viele Sekunden zwischen zwei Bildern liegen und wie viele Tage die Videos bleiben. Dort steht auch, was der Zeitraffer gerade macht, wie viel Platz er belegt und ob `ffmpeg` (das Videoprogramm) fehlt.
-- Fehlen bei einer Aufnahme Kamerabilder, steht dort „Letzter Aussetzer“ mit Zeit und Anzahl, und am Ende nennt das Protokoll, wie viele von wie vielen fehlten. Die Angabe hält bis zum nächsten Neustart der App.
-- **Zu welchem Druck gehört das Video?** Zu dem Druck, der während der Aufnahme lief. Ist er noch nicht gebucht, wartet das Video beim Druck und kommt beim Buchen an den Druck. Findet die App keinen passenden Druck oder hat die Aufnahme weniger als 10 Bilder, löscht sie die Bilder.
-- **Scheitert die Umwandlung in ein Video,** behält die App die einzelnen Bilder im Datenordner unter `timelapse`. Beim Zeitraffer steht, woran es lag (zum Beispiel ein voller Datenträger) und in welchem Ordner die Bilder liegen. Sie bleiben so lange wie die Videos.
-- Braucht `ffmpeg` im Container (`apt install -y ffmpeg`) und Speicherplatz.
+- Funktion „Zeitraffer“ (Standard aus) macht aus Kamerabildern ein kurzes Video, zu sehen beim Druck und in Telegram. Braucht `ffmpeg` und Speicherplatz.
 
 ### Sicherheit: Trockner, Notfall-Knopf, Rauchmelder
 
@@ -762,11 +865,11 @@ Unter *Einstellungen › Funktionen › Live-Steuerung* einschalten (Standard: a
 **Auf eigene Gefahr:** Diese Funktionen schalten Steckdosen. Sie ergänzen einen Rauchmelder und deine Aufsicht und ersetzen beides nicht.
 <!--{/div}-->
 
-- **Filamenttrockner über Steckdose** (Standard aus): Dose unter *Einstellungen › Strom &amp; Steckdosen* als „Filamenttrockner“ zuordnen. Rollen „in den Trockner“, die Dose geht an und nach der eingestellten Zeit aus; das Trocknungsprotokoll bekommt den Strom dazu. ⚠ Eigene Filamenttrockner an einer Steckdose: Nicht an echtem Gerät geprüft.
-- **Notfall-Knopf „Alle Drucker aus“** (Standard aus): Der Knopf *⛔ Notfall: alle Drucker ausschalten* auf der Drucker-Seite schaltet alle Drucker- und Trockner-Steckdosen sofort aus, auch wenn ein Drucker heiß ist oder gerade druckt. Danach nennt er jeden Drucker, der nicht aus ist, weil seine Steckdose nicht geschaltet hat oder er keine hat. Den schaltest du von Hand aus. ⚠ Notfall-Knopf „Alle Drucker aus“: Nicht an echtem Gerät geprüft.
-- **Drucker aus- und einschalten** (Standard aus): Auf der Drucker-Seite bekommst du als Admin den Knopf *Drucker ausschalten* oder *Drucker einschalten* für die Steckdose, die du diesem Drucker zugeordnet hast. Die App fragt vorher nach. Ausschalten lehnt sie ab, solange der Drucker druckt, eine Mehrfarb-Einheit trocknet oder ein Heizer heiß ist. Kennt sie den Zustand des Druckers nicht, fragt sie ein zweites Mal, und du entscheidest. Warte vor dem Ausschalten, bis die Lüfter stehen. ⚠ Am echten Gerät lief bisher nur das Ausschalten eines Bambu Lab H2C. Einschalten über den Knopf und andere Drucker: Nicht an echtem Gerät geprüft.
-- **Rauch-/Temperaturmelder** (Standard aus): Schlägt ein Melder in Home Assistant an, schaltet die App alle Drucker- und Trockner-Steckdosen aus und meldet sich sofort. Ist eine Steckdose gerade nicht erreichbar, versucht die App es weiter, schaltet sie ab, sobald sie antwortet, und meldet das. Antwortet ein Melder 10 Minuten lang nicht, bekommst du eine Meldung. Abgeschaltet wird dann nichts. Diese Meldungen lassen sich nicht abschalten; richte dafür einen Weg unter *Benachrichtigungen* ein (Kapitel 23). ⚠ Nicht an echtem Gerät geprüft. Das gilt für Melder und Steckdosen. Ersetzt keinen Rauchmelder!
-- **Während eines Rauchalarms** geht jede Dose nur einmal aus: Schaltest du sie wieder ein, bleibt sie an. War der Melder mehr als 10 Minuten weg und meldet sich mit Alarm zurück, schaltet die App alles noch einmal aus. Solange der Alarm läuft, fragt sie vor jedem Einschalten, Heizen, Fortsetzen und Druckstart nach. Über Telegram und mit einem API-Schlüssel lehnt sie das ab. Fällt der Melder im Alarm aus, gilt die Sperre höchstens 24 Stunden. Der Notfall-Knopf geht immer.
+- **Filamenttrockner über Steckdose** (Standard aus): Die Dose geht nach der Trockenzeit aus. ⚠ Eigene Filamenttrockner an einer Steckdose: Nicht an echtem Gerät geprüft.
+- **Notfall-Knopf „Alle Drucker aus“** (Standard aus) schaltet alle Drucker- und Trockner-Steckdosen sofort aus, auch mitten im Druck. Was nicht ausging, nennt er dir. ⚠ Notfall-Knopf „Alle Drucker aus“: Nicht an echtem Gerät geprüft.
+- **Drucker aus- und einschalten** (Standard aus, nur Admin). Die App lehnt das Ausschalten ab, solange gedruckt, getrocknet oder geheizt wird. Warte, bis die Lüfter stehen. ⚠ Am echten Gerät lief bisher nur das Ausschalten eines Bambu Lab H2C. Einschalten über den Knopf und andere Drucker: Nicht an echtem Gerät geprüft.
+- **Rauch-/Temperaturmelder** (Standard aus): Schlägt ein Melder in Home Assistant an, schaltet die App die Steckdosen aus und meldet sich. ⚠ Nicht an echtem Gerät geprüft. Ersetzt keinen Rauchmelder!
+- **Während eines Rauchalarms** fragt die App vor jedem Einschalten und Druckstart nach, über Telegram und API-Schlüssel lehnt sie ab. Schaltest du eine Dose wieder ein, bleibt sie an.
 
 ### Werkstatt-Tablet
 
@@ -776,32 +879,54 @@ Unter *Einstellungen › Funktionen › Live-Steuerung* einschalten (Standard: a
 
 <!--{/div}-->
 
-Funktion „Werkstatt-Tablet“ (Standard aus), dann *Mehr › Werkstatt-Tablet*: eine große Ansicht für ein Tablet an der Wand mit Uhr, jedem Drucker mit Fortschritt, Restzeit, Endzeit, Schicht und Temperaturen, auf Wunsch mit Kamerabild (Knopf „Kamera an“), die Fächer mit Farbe und Rest (der Reiter heißt wie bei deinem Drucker: <i>AMS</i>, <i>CFS</i> oder <i>Fächer</i>) und die nächsten Drucke aus der Warteschlange. Oben liegen dazu <i>Druck erfassen</i>, <i>Ganze App</i> (verlässt die Ansicht) und <i>⎋ Abmelden</i>. Die Seite aktualisiert sich alle 10 Sekunden (der Reiter Warteschlange alle 30), der Bildschirm bleibt an (wenn der Browser es erlaubt); ein Knopf schaltet auf Vollbild. Das Kamerabild erscheint nur, solange der Drucker druckt oder pausiert, und wird höchstens einmal pro Minute erneuert. Nach 15 Minuten schaltet sich die Kamera von selbst aus, der Knopf heißt dann wieder „Kamera an“.
+Funktion „Werkstatt-Tablet“ (Standard aus), dann *Mehr › Werkstatt-Tablet*: eine große Ansicht für die Wand mit Druckern, Fächern und den nächsten Drucken. Ab sechs Druckern siehst du je Drucker eine kurze Kachel mit Stand, Fortschritt und Restzeit, Drucker mit Störung stehen vorn. Fehlen einem Drucker noch Angaben, heißt er „nicht eingerichtet“ und zählt nicht als Störung. Ein Tipp öffnet die volle Ansicht mit Zettel und Bediener-Ansicht.
+
+### Bediener-Ansicht
+
+Funktion *Bediener-Ansicht am Drucker* (ab Werk aus), sie braucht die Warteschlange und das Werkstatt-Tablet. Du öffnest sie mit dem Knopf **Bediener-Ansicht** am Werkstatt-Tablet oder auf der Druckerseite. Auch der QR-Aufkleber des Druckers führt dorthin. Du siehst, was läuft und was als Nächstes kommt. Hake die Schritte ab: Teil abnehmen, Platte, Rollen, Düse. Der Haken beim Abnehmen erledigt auch den Punkt in *Wartet auf dich*, ohne Haken kommt er zurück. Hat ihn dort schon jemand erledigt, prüfst du nur, ob das Bett leer und sauber ist. Mit **QR prüfen** oder dem USB-Scanner prüfst du eine Rolle. Ist es die falsche, nennt die App die erwartete. Willst du sie trotzdem nehmen, tippst du auf *Trotzdem weiter mit dieser Rolle*. **Starten …** öffnet das gewohnte Sende-Fenster. Kann oder darf die App nicht an den Drucker senden, siehst du den nächsten Druck trotzdem, nur ohne diesen Knopf. Nicht an echten Druckern geprüft.
+
+<!--{div .pair style="grid-template-columns:52mm;justify-content:center"}-->
+
+<figure class="mob"><img src="../booklets/images/mob-step-operator.jpg" alt="Bildschirmfoto (Handy): Bediener-Ansicht: nächster Druck mit Prüfliste"><figcaption><span class="chip m">Handy</span>Bediener-Ansicht: nächster Druck mit Prüfliste</figcaption></figure>
+
+<!--{/div}-->
 
 ### Wandanzeige
 
-Mit der Funktion „Wandanzeige“ (ab Werk aus) öffnest du unter *Mehr › Wandanzeige* eine große Ansicht für einen Bildschirm an der Wand. Sie zeigt jeden Drucker mit Namen, Stand, Fortschritt in Prozent, Restzeit und der Uhrzeit, zu der der Druck fertig ist. Während ein Druck läuft oder pausiert, zeigt sie einmal pro Minute ein Kamerabild. Die Seite aktualisiert sich alle 10 Sekunden selbst und hält den Bildschirm an. Mit der Taste F oder dem Knopf ⛶ schaltest du auf Vollbild.
-
-Die Ansicht ist nur zum Lesen: Sie hat keine Knöpfe zum Steuern und keine Links. Sie ist nur nach der Anmeldung offen. Lege dafür am besten ein Konto mit der Rolle *Nur ansehen* an. Die Kamera schont die Drucker wie unter *Kamerabild schonen* beschrieben. Nicht an echten Druckern geprüft.
+Funktion „Wandanzeige“ (ab Werk aus), dann *Mehr › Wandanzeige*: nur lesen, am besten mit einem Konto *Nur ansehen*. Nicht an echten Druckern geprüft.
 
 ### Heiz-Warnung
 
-Mit der Funktion „Heiz-Warnung“ (ab Werk aus) meldet dir die App, wenn mehrere Drucker gleichzeitig aufheizen. Beim Aufheizen ziehen Düse und Bett am meisten Strom, und eine Sicherung kann auslösen. Du stellst unter *Einstellungen › Strom & Steckdosen* ein, ab wie vielen Druckern gewarnt wird (Standard 3, mindestens 2). Du kannst zusätzlich eine Grenze in Watt setzen. Die Watt sind eine Schätzung: Hat der Drucker eine Steckdose mit Messung, zählt der gemessene Wert, sonst die Leistung aus den Druckereinstellungen.
-
-Die Meldung kommt über deine Benachrichtigungen, einmal je Aufheizen. Die App schaltet dabei keinen Drucker ab und ändert nichts an den Druckern. Die Meldung kannst du unter *Benachrichtigungen* einzeln abschalten. Nicht an echten Druckern geprüft.
+Die Funktion „Heiz-Warnung“ (ab Werk aus) meldet, wenn mehrere Drucker gleichzeitig aufheizen und eine Sicherung auslösen kann. Sie schaltet nichts ab. Nicht an echten Druckern geprüft.
 
 ### Kamerabild schonen
 
-Die Kamera mancher Drucker, vor allem der H2C, verträgt nur wenige Abrufe. Darum holt die App das Bild nicht für jeden Betrachter einzeln. Pro Drucker läuft immer nur ein Abruf; wer gleichzeitig zuschaut, bekommt dasselbe Bild. Zwischen zwei Abrufen liegen mindestens 10 Sekunden (Vorgabe, einstellbar). Das gilt für die Live-Ansicht, den Zeitraffer, das Foto am Druckende und den Telegram-Befehl `/bild`.
+Manche Kameras, vor allem die der H2C, vertragen wenige Abrufe. Darum liegen mindestens 10 Sekunden dazwischen. Abschalten: <span class="ui">Einstellungen › Drucker &amp; AMS</span> › **Kamera schonen**.
 
-Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> schaltest du das mit **Kamera schonen** ab (Standard an) und stellst den Abstand ein (1 bis 600 Sekunden).
+**Nur Live-Video** (etwa Creality K2): *Live-Bild öffnen* zeigt die Seite des Druckers.
 
-- **Kamerabild auf der Druckerseite:** Unter der Zeichnung des Druckers holst du mit *Kamerabild* ein aktuelles Bild. Je nach Drucker dauert das bis zu einer Minute. Das Bild erscheint im gezeichneten Drucker an der Stelle der Druckfigur, *Groß ansehen* öffnet es in einem Fenster. Nach einer Minute kommt die Figur zurück, und der Knopf ist wieder frei. Klappt der Abruf nicht, steht der Grund daneben, und du kannst es nach 30 Sekunden erneut versuchen.
-- **Pause nach Fehlern:** Antwortet die Kamera nicht, wartet die App 15 Sekunden, dann 30, 60 und so weiter bis höchstens 5 Minuten. Solange die Pause läuft, zeigt *Mehr › Status & Updates* eine gelbe Zeile „Kamera …“ mit der Restzeit und dem letzten Fehler.
-- **Kamera testen:** Der Knopf *Kamera testen* unter *Einstellungen › Drucker &amp; AMS* hebt die Pause auf, damit du nach einer Korrektur der Adresse nicht warten musst. Das darf nur ein Admin.
-- **Kamera nur als Live-Video:** Manche Drucker senden ihr Bild nur als Live-Video (WebRTC), zum Beispiel der Creality K2 und K2 Plus mit Original-Firmware. Das Bild gibt es dann nur auf einer eigenen Seite des Druckers (Port 8000). Layerholm kann daraus kein Standbild holen.
-  - Statt eines Fehlers zeigt *Kamera testen* einen Hinweis und den Knopf *Live-Bild öffnen*. Er öffnet die Seite des Druckers in einem neuen Tab; dein Browser muss dafür im selben Netz sein. Den Knopf gibt es auch auf der Kachel des Druckers im Werkstatt-Tablet und auf der Druckerseite (Reiter *Drucker*). Du siehst ihn nur, wenn du die Druckeradresse sehen darfst.
-  - Mit Community-Firmware (eine Firmware aus der Bastlerszene, z. B. OpenKlipper), die ein Standbild unter `/webcam/` anbietet, zeigt Layerholm das Bild wie bei anderen Klipper-Druckern. Erkennt Layerholm das Live-Video nicht, bleibt es ein Fehler; bei der K2-Familie nennt der Status dann den Tipp, `http://<Drucker>:8000/` im Browser zu öffnen.
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Bambu verbunden, aber keine Daten | Prüf die Seriennummer. |
+| Bambu lehnt einen Befehl ab | Die App nennt den Grund, beim Entwicklermodus auch den Weg. |
+| Fehlercode ohne Text | Mit *✎ Text vom Display eintragen* schreibst du ihn selbst. |
+| Druckermeldung stört | Funktion „Druckermeldungen ausblenden“ gibt ihr ein ✕. |
+| Defekt | **Defekt melden** legt eine Reparatur an (Kapitel 17). |
+| Zeitraffer ohne passenden Druck | Die App löscht die Bilder. |
+| Rauchalarm, Steckdose nicht erreichbar | Die App versucht es weiter und meldet es. Diese Meldungen lassen sich nicht abschalten; richte einen Weg ein (Kapitel 23). |
+| Kamera antwortet nicht | Die App wartet immer länger, *Kamera testen* (Admin) hebt die Pause auf. |
+| Rauchmelder antwortet 10 Minuten nicht | Die App meldet es, abgeschaltet wird dann nichts. |
+| Melder fällt im Alarm aus | Die Rückfrage-Sperre gilt höchstens 24 Stunden. Der Notfall-Knopf geht immer. |
+| Drucker ausschalten, Zustand unbekannt | Die App fragt ein zweites Mal, du entscheidest. |
+| Druckersuche unter Docker | Trag dein Netz bei „Anderes Heimnetz durchsuchen“ ein. |
+| Zusatzkamera | Eigene Kamera (z. B. Raspberry Pi oder IP-Kamera), nur http/https. Sie ersetzt das Kamerabild: im Kamera-Test, in Telegram, beim Foto am Druckende und im Zeitraffer. Adressen mit `name:passwort@` gehen noch nicht. |
+| Creality K1/K2: Druckdatei | Die App kann sie auf diesem Weg nicht holen. |
+| Zeitraffer: Platz und Programm | *Einstellungen › Drucker &amp; AMS* zeigt den belegten Platz und ob `ffmpeg` fehlt. Dort stellst du Abstand der Bilder und Aufbewahrung ein. |
+| Heiz-Warnung | Ab wie vielen Druckern sie warnt (Standard 3), stellst du unter *Strom &amp; Steckdosen* ein, auf Wunsch auch eine Grenze in Watt. Die Watt sind geschätzt, außer eine Steckdose misst. |
+| Unbekanntes Hotend (H2C) | Die App bietet *Hotend zuordnen* an: vorhandenes wählen oder neu anlegen. Passt die Seriennummer zu einem Hotend im Lager, ordnet sie es selbst zu. |
+| *Kamerabild* auf der Druckerseite | Der Abruf dauert bis zu einer Minute, *Groß ansehen* öffnet das Bild. Nach einer Minute kommt die Zeichnung zurück. |
 
 <!--{/section}-->
 
@@ -813,13 +938,13 @@ Unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> schaltest du d
 ### Was beim Drucken entsteht: Emoji oder eigene Grafik
 
 <!--{style="max-width:170mm"}-->
-In der Drucker-Ansicht wächst während des Drucks ein Motiv Schicht für Schicht auf dem Bett, bei 100 % ist es vollständig zu sehen. Du wählst ein **Emoji** oder lädst eine **eigene Grafik** hoch. Es entsteht in der Farbe des Filaments, das gerade druckt (bei Farbwechseln mehrfarbig), oder in den Original-Farben.
+Während des Drucks wächst ein **Emoji** oder eine **eigene Grafik** auf dem Bett, in Filament- oder Originalfarben.
 
 <!--{div .pair style="grid-template-columns:70mm 1fr;align-items:center"}-->
 
 <figure class="desk"><img src="../booklets/images/print-motif.jpg" alt="Bildschirmfoto (PC): Das Motiv wächst mit dem Druck. Hier zu 46 % fertig" style="max-height:80mm;object-fit:contain;background:none;border-color:var(--line)"><figcaption><span class="chip">PC</span>Das Motiv wächst mit dem Druck. Hier zu 46 % fertig</figcaption></figure>
 
-Das Motiv stellst du unter <span class="ui">Einstellungen › Darstellung › Drucker &amp; AMS live</span> ein, bei <i>Das entsteht beim Drucken</i>. Es gilt für alle Drucker. Die Zeichnung zeigt auch, welche Düse gerade druckt und in welcher Farbe.
+Wählen: <span class="ui">Einstellungen › Darstellung › Drucker &amp; AMS live</span>.
 
 <!--{/div}-->
 
@@ -831,7 +956,7 @@ Das Motiv stellst du unter <span class="ui">Einstellungen › Darstellung › Dr
 
 ### Emoji wählen
 
-<p><span class="ui">Einstellungen › Darstellung › Drucker &amp; AMS live</span>: ein Emoji aus den Gruppen antippen (Gesichter, Tiere, Essen, Fahrzeuge …) oder ein eigenes ins Feld „Eigenes Emoji einfügen“ kopieren. Darunter <i>In Filamentfarbe</i> oder <i>Original-Farben</i>.</p>
+<p>Ein Emoji aus den Gruppen antippen oder ein eigenes einfügen.</p>
 
 <!--{/div}-->
 
@@ -839,7 +964,7 @@ Das Motiv stellst du unter <span class="ui">Einstellungen › Darstellung › Dr
 
 ### Eigene Grafik
 
-*📂 Grafik hochladen*: am besten ein **PNG mit transparentem Hintergrund**, ein Motiv mit klarem Umriss, mindestens 300 × 300 Pixel, z. B. das eigene Logo. JPG, WebP, GIF und SVG gehen auch; ohne Transparenz druckt die App den rechteckigen Hintergrund mit. Hochladen darf nur ein Admin. In Filamentfarbe werden helle Stellen hell und dunkle dunkel schattiert.
+*📂 Grafik hochladen* (nur Admin): am besten ein **PNG mit transparentem Hintergrund**, mindestens 300 × 300 Pixel.
 
 <!--{/div}-->
 
@@ -858,7 +983,7 @@ Zeigt, was in jedem AMS-Fach steckt: Material, Farbe, Rest in % und g, Temperatu
 
 <!--{div .pair}-->
 
-<figure class="desk tall"><img src="../booklets/images/desk-ams-h2c.jpg" alt="Bildschirmfoto (PC): H2C: zwei AMS 2 Pro und ein AMS HT (trocknet) nach Düse geordnet: links die linke, rechts die rechte Düse, unten die Filamentweiche" style="max-height:98mm; object-view-box: inset(38% 8% 0 8%)"><figcaption><span class="chip">PC</span>H2C: zwei AMS 2 Pro und ein AMS HT (trocknet) nach Düse geordnet: links die linke, rechts die rechte Düse, unten die Filamentweiche</figcaption></figure>
+<figure class="desk tall"><img src="../booklets/images/desk-ams-h2c.jpg" alt="Bildschirmfoto (PC): H2C: zwei AMS 2 Pro und ein AMS HT (trocknet) nach Düse geordnet: links die linke, rechts die rechte Düse, unten die Filamentweiche" style="max-height:98mm; object-view-box: inset(43% 8% 0 8%)"><figcaption><span class="chip">PC</span>H2C: zwei AMS 2 Pro und ein AMS HT (trocknet) nach Düse geordnet: links die linke, rechts die rechte Düse, unten die Filamentweiche</figcaption></figure>
 
 <figure class="mob tall"><img src="../booklets/images/mob-ams-p1s.jpg" alt="Bildschirmfoto (Handy): P1S mit AMS" style="max-height:98mm"><figcaption><span class="chip m">Handy</span>P1S mit AMS</figcaption></figure>
 
@@ -894,6 +1019,7 @@ Creality K2, K2 Plus und K2 Pro mit dem CFS (Spulenkasten) obendrauf, so zeichne
 
 ### Bedienung
 
+- **Kleine Übersicht:** Alle Einheiten stehen auch unten in der Druckerkarte (Kapitel 7). Dort erfährst du auch, wie du sie abschaltest.
 - **Live**: was der Drucker meldet. **Liste**: Belegung laut App (geht auch ohne Drucker).
 - **Am PC** (und am Tablet quer) stehen die Einheiten im Raster nebeneinander, so viele je Reihe, dass die Zeichnung am größten erscheint; ändert sich die Fenstergröße, ordnet die App sie neu an. Die Gehäuse einer Reihe stehen oben auf einer Linie, auch wenn eines gerade trocknet. Jede Spalte hat ihre eigene Leitung, alle laufen unten in die Filamentweiche oder direkt in den Druckkopf. Bei zwei Düsen stehen die Einheiten der linken Düse links und die der rechten Düse rechts, der Druckkopf in der Mitte. Am Handy und am Tablet hochkant stehen die Einheiten untereinander, die der rechten Düse oben.
 - Geladene Rollen sind farbig bis in ihre Düse verfolgt. Bei Druckern mit zwei Düsen zeigt der Titel jeder Einheit, an welcher Düse sie hängt.
@@ -901,7 +1027,7 @@ Creality K2, K2 Plus und K2 Pro mit dem CFS (Spulenkasten) obendrauf, so zeichne
 - **Erst ins Lager, dann ins Fach:** Eine Rolle muss schon im Lager stehen, bevor du sie einem Fach zuordnest. Das gilt auch fürs Creality CFS. Liegt keine freie Rolle im Lager, zeigt die Liste „Rolle für …“ den Hinweis „Die Rolle muss erst ins Lager“ mit dem Knopf **Rolle einbuchen**; er öffnet das Lager.
 - **Wechsel von Hand bleibt:** Hast du die Rolle in der App gewechselt, legt der Chip-Abgleich die alte nicht wieder zurück, solange der Drucker im Fach denselben Chip meldet (Funktion „AMS: Wechsel von Hand bleibt“, Standard an). Die Live-Ansicht übernimmt Änderungen innerhalb eines Taktes, auch wenn sie von einem anderen Gerät kommen. Das Fach „Spule am Drucker“ steht dort auch, wenn es leer ist; ein Tipp legt eine Rolle ein.
 - Beim **Herausnehmen** ist „Danach gleich eine neue Rolle in dieses Fach legen“ angehakt. Dann kommt direkt die Auswahl.
-- Ist ein Fach bei Drucker und App verschieden belegt (leer oder voll, anderes Material), ist es rot markiert. Die Ansicht zeigt den Rest, den du in der App eingetragen oder gebucht hast. Das AMS schätzt ihn nur. Weichen beide deutlich ab, wählst du darunter „App-Wert behalten“ oder „AMS-Wert übernehmen“.
+- Ist ein Fach bei Drucker und App verschieden belegt (leer oder voll, anderes Material), ist es rot markiert. Die Ansicht zeigt den Rest, den du in der App eingetragen oder gebucht hast; eine neue Rolle zählt als voll. Das AMS schätzt ihn nur. Weichen beide deutlich ab, wählst du darunter „App-Wert behalten“ oder „AMS-Wert übernehmen“.
 - Bambu-Rollen werden am Chip erkannt und wandern beim Umstecken automatisch mit.
 - **Fach am Drucker einstellen** (Funktion „AMS-Fach vom Handy einstellen“, ab Werk aus, auf eigene Gefahr): Weicht ein Fach ohne Bambu-Chip von der App ab, schickst du Material, Farbe und Temperaturbereich an den Bambu-Drucker. Das passiert nur auf deinen Knopfdruck. Nicht an einem echten Gerät geprüft.
 
@@ -929,7 +1055,11 @@ Die AMS legt die App selbst an, sobald der Bambu-Drucker sie meldet (mit Typ und
 <!--{div .tip tight}-->
 **Ersatzrolle:** Wechselt der Drucker mitten im Druck auf eine Rolle gleicher Sorte in einem anderen Fach (z. B. vom AMS 2 Pro ins AMS HT), teilt die App den Verbrauch. Reichte der bekannte Rest der ersten Rolle nicht oder meldet der Drucker, dass das Filament ausgegangen ist, steht sie danach auf 0 und die Ersatzrolle bekommt den Rest. Sonst teilt die App nach dem Druckfortschritt und lässt den Rest auf der ersten Rolle. Kennt sie den Rest nicht, fragt der Verlauf, ob die Rolle leer ist. Tauschst du die Rolle im selben Fach, ordne die neue Rolle in der App dem Fach zu. Hat der Drucker dafür pausiert, teilt die App ab dem Stand der Pause, auch wenn du die Rolle erst später einträgst. Änderst du die Zuordnung im Fach, aus dem gerade gedruckt wird, ohne Pause, gilt das als Korrektur: Der ganze Druck zählt für die neue Rolle. Am externen Halter und nach einer Zeit ohne App oder Verbindung teilt die App immer. Im Druckverlauf steht dann „Ersatzrolle übernommen“. An echten Geräten noch nicht geprüft.
 
-**Gleiche Rollen in mehreren Fächern:** Die App bucht auf das Fach, aus dem der Drucker druckt, spätestens beim Ende des Drucks. Meldet der Drucker kein Fach, steht beim Druck „Rolle geraten“. Tippe dann unter <span class="ui">Drucker › Verlauf</span> auf den Druck und wähle die Rolle. Eine selbst gewählte Rolle ändert die App nicht. Mit einem nachgestellten Bambu-Drucker geprüft, an einem echten Gerät noch nicht.
+**Welche Rolle die App bucht:** Bei Bambu-Druckern zählt das Fach, das du beim Senden gewählt hast, auch wenn die Farbe von der Datei abweicht. Meldet der Drucker es nicht, bucht die App auf das Fach, aus dem er druckt, spätestens beim Ende des Drucks. Meldet er gar kein Fach, steht beim Druck „Rolle geraten“. Tippe dann unter <span class="ui">Drucker › Verlauf</span> auf den Druck und wähle die Rolle. Eine selbst gewählte Rolle ändert die App nicht. Hast du beim Senden ein anderes Fach gewählt, als in der Datei steht, bucht die App den Druck nach dem Ende auf die benutzte Rolle um. Mit einem nachgestellten Bambu-Drucker geprüft, an einem echten Gerät noch nicht.
+
+**Gleicher Name, andere Datei:** Ein Bambu-Drucker nennt der App nur den Namen des Drucks. Darum vergleicht sie die geholte Datei vor dem Buchen mit der Restzeit und der Schichtzahl, die der Drucker meldet. Die Restzeit zählt nur beim Tempo „Standard“. Passt die Datei nicht, holt die App die nächste passende. Gibt es keine, bucht sie nichts, schreibt das an den Druck und sucht während des Drucks ein paar Mal neu. Findet sie nichts, trägst du das Gewicht ein; die gemeldete Rolle ist vorgewählt. Solange der Drucker sich vorbereitet, wartet die App. Meldet er auch beim Drucken nichts Brauchbares, bucht sie nach fünf Minuten. An einem echten Gerät noch nicht geprüft.
+
+**Rolle aus einem Druck nehmen:** Steht im Druck eine Rolle, die du nicht benutzt hast, tippe daneben auf <span class="ui">Entfernen</span> und speichere. Das Filament geht zurück auf die Rolle. Trägst du 0 Gramm ein, passiert dasselbe.
 <!--{/div}-->
 
 <!--{div .tip tight}-->
@@ -1000,6 +1130,8 @@ Sonst steht der Druck unter **Drucker › Druck erfassen** oben im Abschnitt **V
 
 Wo es geht, führt ein Knopf zur Lösung: **Rolle zuordnen** öffnet die AMS-Fächer, **Einstellung öffnen** springt zur passenden Einstellung. Danach erfasst du den Druck mit einem Tipp; die Rollen sind vorbelegt, der fertige Druck steht dann im *Verlauf*.
 
+**Datei holen** siehst du nur, wenn der Drucker die Druckdatei herausgibt: Bambu Lab, Klipper und OctoPrint, PrusaLink nur während des Drucks. Sonst erfasst du den Druck mit **Ohne Datei erfassen**.
+
 Ein Druck, den du nicht erfassen willst, fliegt mit dem Papierkorb-Knopf (verwerfen) raus. Die rote Zahl am Reiter *Druck erfassen* zählt die Drucke vom Drucker, die noch zu erfassen sind. Ist vom Drucker nichts offen, steht dort nur eine kurze Zeile. Darüber listet „Schon gebucht“ die Drucke, die die App selbst gebucht hat und die noch laufen oder zu bewerten sind, ein Tipp führt in den Verlauf.
 
 **Hotend beim Buchen:** Die App schlägt das Hotend vor, das am Platz der Datei sitzt. Meldet der Drucker die Seriennummer des Hotends (H2C), nimmt sie genau dieses, auch wenn mehrere gleiche Hotends im Wechsler stecken. Ist die Nummer noch keinem Hotend zugeordnet, sagt der Hinweis, welches dort saß.
@@ -1008,13 +1140,19 @@ Ein Druck, den du nicht erfassen willst, fliegt mit dem Papierkorb-Knopf (verwer
 
 Unter *Druck erfassen*, Abschnitt **Selbst erfassen**, geht es auch ohne Drucker-Verbindung: Druckdatei aus dem **Druckordner** wählen (Kapitel 10) oder eine **3MF-Datei** hochladen. Die App liest Gramm, Zeit und Farben aus der Datei. Du kannst auch alles von Hand eintragen. Hast du mehrere Drucker, wählst du aus, auf welchem der Druck lief. Drucke anderer Hersteller ohne Verbindung trägst du von Hand ein. Aus gelungenen Drucken mit echter Druckzeit lernt die App, wie weit die Zeit aus dem Slicer danebenliegt (ab drei Drucken, je Material). Erfasst du ohne Druck vom Drucker, bietet sie den Erfahrungswert zum *übernehmen* an.
 
-**Ohne Gramm:** Speicherst du einen Druck, bei dem die Gramm fehlen, fragt die App nach. Sagst du Ja, speichert sie den Druck ohne Abbuchung. Später trägst du das Filament nach: *Drucker › Verlauf*, Druck antippen, unter **Filament nachtragen** Rolle und Gramm wählen, speichern. Die App bucht die Menge von der Rolle ab. „Rückgängig“ im Hinweis bucht sie zurück.
+**Ohne Gramm:** Speicherst du einen Druck, bei dem die Gramm fehlen, fragt die App nach. Sagst du Ja, speichert sie den Druck ohne Abbuchung. Hat ein Druck kein Filament abgebucht, zeigt der Verlauf oben **Ohne Gramm** mit der Anzahl. Tippe darauf. Mit **Filament nachtragen** wählst du Rolle und Menge, die App bucht sie von der Rolle ab, „Rückgängig“ bucht sie zurück. Ist nichts abzuziehen, tippst du auf **Braucht keins**. Liegt die Druckdatei noch in der App, schlägt **Gramm aus der Druckdatei** die Werte vor.
+
+<figure class="desk"><img src="../booklets/images/desk-step-nograms.jpg" alt="Bildschirmfoto (PC): Filter „Ohne Gramm“: Filament nachtragen oder „Braucht keins“"><figcaption><span class="chip">PC</span>Filter „Ohne Gramm“: Filament nachtragen oder „Braucht keins“</figcaption></figure>
+
+**Druckdatei nachholen** (ab Werk aus, *Einstellungen › Funktionen*): Am Druck ohne Gramm holt **Datei vom Drucker holen** die Datei von einem Bambu-, Klipper- oder OctoPrint-Drucker und vergleicht Name, Zeit, Platte und Dauer. Prüf Zeilen mit ⚠, bevor du buchst. Nicht an echtem Gerät geprüft.
+
+**Testdruck und Abbruch:** Beim Erfassen oder später im Druck wählst du unter **Art** *Testdruck* oder *Absichtlich abgebrochen*. Solche Drucke zählen in keiner Quote, Filament und Kosten bucht die App trotzdem.
 
 **Grenzen und Doppelklick:** Mengen liest die App wie Beträge („1.000“ = 1000 g); Unlesbares wird abgelehnt statt still als 0 gebucht. Erlaubt sind höchstens 20 kg je Rolle (über alle Positionen), eine Druckzeit bis 30 Tage, höchstens 10 000 Kleinteile, ein Name bis 200 Zeichen und ein Datum bis höchstens morgen. Dieselben Grenzen gelten, wenn du einen Druck im Verlauf änderst. Einen älteren Eintrag darüber kannst du weiter bearbeiten, solange du den Wert selbst nicht anfasst. Kommt dieselbe Eingabe kurz hintereinander zweimal an (Doppelklick), bucht die App nur einmal. Der zweite Versuch meldet „Das wurde gerade schon gebucht …“; dann erst in der Liste nachsehen.
 
 ### Wofür war der Druck?
 
-Jeder Druck ist zunächst privat (nur Kosten). Gehört er zu einem Projekt, wählst du es beim Erfassen. **Für Druckwunsch** verbindet den Druck mit dem Wunsch eines Gasts: Der Druck kommt ins Projekt des Wunsches, auch ein Fehldruck. So steht am Wunsch, was er bisher gekostet hat (Kapitel 14). Ein Wunsch darf aus mehreren Drucken bestehen; als gedruckt gilt er mit dem Haken „Wunsch ist fertig“ oder wenn alle Teile gezählt sind. Gibst du beim Erfassen „Teile auf der Platte“ an, zählt die App die guten Teile am Wunsch mit. Den Haken setzt du auch nachträglich im Verlauf (Druck antippen). Nur bei „Ich verkaufe“ gibt es den Zweck „Verkauf“: Dann kommt die Marge drauf, die des Projekts, sonst die aus <span class="ui">Einstellungen › Preise für die Berechnung › Marge bei Verkauf</span>, und der Verkaufspreis („VK“) steht beim Druck. Den Zweck änderst du auch später: <span class="ui">Drucker › Verlauf</span>, Druck antippen, Feld *Zweck*. Im Preisvorschlag des Projekts rechnet die App die Kosten aller Drucke und die Marge nur auf die Verkaufs-Drucke.
+Jeder Druck ist zunächst privat (nur Kosten). Gehört er zu einem Projekt, wählst du es beim Erfassen. Die Projekte stehen von A bis Z. Ab zehn Projekten steht darunter ein Suchfeld: Tipp ein paar Buchstaben ein und tipp den Treffer an. **Für Druckwunsch** verbindet den Druck mit dem Wunsch eines Gasts: Der Druck kommt ins Projekt des Wunsches, auch ein Fehldruck. So steht am Wunsch, was er bisher gekostet hat (Kapitel 14). Ein Wunsch darf aus mehreren Drucken bestehen; als gedruckt gilt er mit dem Haken „Wunsch ist fertig“ oder wenn alle Teile gezählt sind. Gibst du beim Erfassen „Teile auf der Platte“ an, zählt die App die guten Teile am Wunsch mit. Den Haken setzt du auch nachträglich im Verlauf (Druck antippen). Nur bei „Ich verkaufe“ gibt es den Zweck „Verkauf“: Dann kommt die Marge drauf, die des Projekts, sonst die aus <span class="ui">Einstellungen › Preise für die Berechnung › Marge bei Verkauf</span>, und der Verkaufspreis („VK“) steht beim Druck. Den Zweck änderst du auch später: <span class="ui">Drucker › Verlauf</span>, Druck antippen, Feld *Zweck*. Im Preisvorschlag des Projekts rechnet die App die Kosten aller Drucke und die Marge nur auf die Verkaufs-Drucke.
 
 <!--{div .pair style="grid-template-columns:1fr"}-->
 
@@ -1030,7 +1168,8 @@ Im Dialog eines Drucks öffnet **Rückverfolgung** eine Seite mit Drucker, Rolle
 
 *Mehr › Auswertung › Druckstatistik*, jeder Reiter einzeln abschaltbar:
 
-- **Zeitraum**: Druckstunden, Filament, Kosten, offene Projekte und Warteschlange, als Säulen je Tag, Monat oder Jahr, wahlweise für einen Drucker. Oben wählst du den **Zeitraum**: *Aktueller Monat*, *Letzter Monat*, *Letzte 6 Monate* (Vorgabe), *Letzte 12 Monate*, ein *Jahr* (dann auch ein einzelner Monat daraus) oder *Alles*. Die Wahl gilt auch für *Ausgaben & Verbrauch* und *Ausgaben* (Kapitel 15).
+- **Zeitraum**: Säulen je Tag, Monat oder Jahr, wahlweise für einen Drucker. Oben wählst du den **Zeitraum**: *Aktueller Monat*, *Letzter Monat*, *Letzte 6 Monate* (Vorgabe), *Letzte 12 Monate*, ein *Jahr* (dann auch ein einzelner Monat daraus) oder *Alles*. Die Wahl gilt auch für *Ausgaben & Verbrauch* und *Ausgaben* (Kapitel 15). Über den Säulen stehen dieselben Zahlen mit Vergleich wie dort. Offene Projekte, Warteschlange und Lagerbestand findest du unter *Heute* am Ende der Seite.
+- **Drucker im Vergleich** (Reiter *Drucker & Fehldrucke*): Sobald du ein Projekt als bezahlt markierst, steht dort die Spalte „Gewinn“. Die App nimmt den Erlös ohne MwSt. und zieht davon Verkaufskanal-Gebühr und Verpackung ab. Mit Rechnung zählen die Beträge, die darauf stehen. Ohne Rechnung nimmt sie die Verpackung vom Projekt und den Gebührensatz, der galt, als du es als bezahlt markiert hast. Für Projekte, die du vor diesem Update abgehakt hast, gilt der heutige Satz. Den Rest verteilt sie nach Kosten auf deine Drucke und die Teile, die du aus dem Bestand genommen hast. Der Anteil der Bestandsteile gehört zu keinem Drucker. Fehlen ihre Kosten, zählt das ganze Projekt bei keinem Drucker. Von jedem Anteil zieht sie die Druckkosten ab. Arbeit und Zubehör zieht sie nicht ab.
 - **Sterne am Druck:** Im Dialog eines Drucks (*Drucker › Verlauf*, Druck antippen) vergibst du 1 bis 5 Sterne. Die Liste zeigt sie in der Zeile. Über der Liste filterst du nach Mindeststernen und nach Material und Farbe, zum Beispiel „PETG Weiß“ ab 4 Sternen. Unter *Einstellungen › Funktionen* („Drucke mit Sternen bewerten“) schaltest du das ab.
 - **Galerie** der fertigen Drucke: alle Fotos vom Druckende, filterbar nach Projekt und Material, auf Wunsch <i>nur gelungene</i>. Auch der Druck-Verlauf zeigt das Foto vom Druckende (sonst die Vorschau aus der Datei).
 - **Modelle:** Verlauf je Modell („Nochmal drucken“, wie oft, gelungen, Gramm, Kosten, mit welcher Rolle) und ein **Druckprofil** je Modell: Rolle, Platte, Temperaturen und Notizen, die funktionieren.
@@ -1043,7 +1182,7 @@ Die Funktion ist ab Werk aus: *Einstellungen › Funktionen › Spülung und Wis
 
 ### Etikett fürs fertige Teil
 
-Im Druck **Etikett fürs Teil**: ein QR-Aufkleber 62 × 29 mm mit Name, Material, Farbe, Datum, Düsentemperatur und Druckplatte. Wer ihn scannt, landet direkt bei diesem Druck. Das hilft bei Ersatzteilen, die du später nachdrucken willst.
+Im Druck **Etikett fürs Teil**: ein QR-Aufkleber (Papier wählbar) mit Name, Material, Farbe, Datum, Düsentemperatur und Druckplatte. Wer ihn scannt, landet direkt bei diesem Druck. Das hilft bei Ersatzteilen, die du später nachdrucken willst.
 
 <!--{/section}-->
 
@@ -1058,7 +1197,7 @@ Die Warteschlange sagt dir, was als Nächstes gedruckt wird und auf welchem Druc
 
 - Je geplantem Druck zeigt sie, welcher Drucker die nötigen Farben gerade geladen hat und wann er dort ungefähr fertig wäre. Ist der Druck gedruckt, hakt sie ihn selbst ab.
 - **Im Slicer öffnen** öffnet eine geslicte Datei fertig in Bambu Studio, OrcaSlicer oder PrusaSlicer. Danach tippst du auf „Drucken“. Der Link gilt 30 Minuten und nur für diese Datei.
-- **Geslicte Datei hochladen** (Warteschlange) nimmt `.3mf`, `.gcode` und `.bgcode` direkt an. Legst du Dateien in den Ordner **Warteschlange** im Druckordner, holt die App sie in etwa 30 Sekunden. Kann sie eine Datei nicht lesen, hängt sie `.fehler` an den Namen und meldet es.
+- **Geslicte Datei hochladen** (oben in der Warteschlange) nimmt `.3mf`, `.gcode` und `.bgcode` direkt an. Legst du Dateien in den Ordner **Warteschlange** im Druckordner, holt die App sie in etwa 30 Sekunden. Kann sie eine Datei nicht lesen, hängt sie `.fehler` an den Namen und meldet es.
 - Der Zeitplan schätzt je Drucker Start und Ende aus der Slicer-Zeit, mit 5 Minuten zum Abräumen. Er nimmt bevorzugt einen Drucker, der das Filament geladen hat, sonst steht dort „Filament wechseln“.
 - Klipper und OctoPrint bekommen eine `.gcode`-Datei, PrusaLink auch `.bgcode`, auf Wunsch direkt: **An … senden** (nur wenn der Drucker frei ist und du bestätigst, dass das Druckbett frei ist).
 - Im Druckarchiv steht **In die Warteschlange**, wenn dort eine druckbare geslicte Datei liegt.
@@ -1113,9 +1252,10 @@ Installierst du mit dem Skript unter Linux oder Proxmox, richtet Layerholm eine 
 
 ### Warteschlange
 
-- Je Druck: Anzahl, Zeit, benötigte Materialien und Farben.
+- Je Druck: Anzahl, Zeit, benötigte Materialien und Farben, dazu der empfohlene Drucker und zwei Knöpfe. Die anderen Drucker, Priorität, Pfeile, Datei, Schichten, Material, Hinweise und Entfernen findest du unter **Drucker, Reihenfolge und mehr**, dort auch die Schritte zum Rollentausch.
 - Je Drucker: ✓ *alles geladen, kann los*, ✓ *Filament da, druckt gerade noch*, *läuft gerade (63 %)*, *Drucker pausiert*, *Drucker meldet einen Fehler* oder ✗ *fehlt: PETG*. Ist der Drucker aus und keine passende Rolle eingetragen, steht dort *Stand unbekannt*.
 - **Passender Drucker:** Die App prüft auch die Düse (Datei gegen verbaute Düse) und empfiehlt je Eintrag einen Drucker. Oben steht, wann alles Geplante ungefähr fertig wäre.
+- **Drucker fest zuordnen:** Du kannst einen Eintrag an einen Drucker binden (nächster Abschnitt).
 - **Material beim Start:** Braucht ein gestarteter Druck ein Material, das in keinem Fach des Druckers steckt, kommt sofort eine Warnung (Funktion „Materialprüfung beim Start“).
 - **Reicht die Rolle?** Steckt die Farbe im AMS, aber laut Restgewicht ist zu wenig drauf, steht dort ⚠ *reicht nicht: braucht 200 g, Rest ca. 120 g*, mit einer **Ersatzrolle** aus dem Lager samt Lagerort (gleiche Sorte, sonst gleiches Material in sehr ähnlicher Farbe). Dieselbe Ersatzrolle nennt auch die Warnung beim Druckstart. Als Reserve rechnet die App 3 % plus 5 g zum Bedarf (fürs Spülen und weil das Restgewicht nur geschätzt ist). Das ist ein Hinweis, der Druck startet trotzdem. Ist das Restgewicht einer Rolle unbekannt, steht dort „Rest unbekannt“. Das sagen auch das Fenster *An … senden* und die Meldung beim Druckstart.
 - Wird ein Drucker frei und ein geplanter Druck passt, kommt eine Meldung („Nächster Druck passt · P1S Keller“).
@@ -1141,6 +1281,22 @@ Bei **Bambu Lab** geht das nur mit den Funktionen „Live-Steuerung“ und „Da
 
 <!--{/div}-->
 
+<!--{div .step}-->
+
+### Einen Eintrag an einen Drucker binden
+
+Hast du mehrere Drucker, öffnest du am Eintrag *Drucker, Reihenfolge und mehr* und tippst unter einem davon auf *Hier einplanen*. Ab sechs Druckern stehen die passenden offen, den Rest klappst du unter *weitere Drucker* auf.
+
+Vorschlag, Plan, Zeitleiste und *Nächster Druck* richten sich dann danach.
+
+Passt der Drucker nicht (zum Beispiel Düse oder Filament), nennt die App die Gründe und speichert erst, wenn du zustimmst. Ist der Drucker abgeschaltet oder nicht verbunden, plant die App den Eintrag nicht ein.
+
+Mit *Zuordnung lösen* gibst du ihn wieder frei. Die App startet dabei keinen Druck.
+
+<figure class="desk"><img src="../booklets/images/desk-step-queue-pin.jpg" alt="Bildschirmfoto (PC): Fest zugeordnet: lösen oder beim anderen Drucker einplanen"><figcaption><span class="chip">PC</span>Fest zugeordnet: lösen oder beim anderen Drucker einplanen</figcaption></figure>
+
+<!--{/div}-->
+
 <!--{/div}-->
 
 <!--{div .pair style="grid-template-columns:1fr 1fr"}-->
@@ -1160,6 +1316,24 @@ Bei **Bambu Lab** geht das nur mit den Funktionen „Live-Steuerung“ und „Da
 
 <!--{/div}-->
 
+### Bett ist leer: wofür dein Haken gilt
+
+Dein Haken gilt für den Drucker, wie er beim Öffnen des Fensters war. Läuft danach etwas auf ihm, auch direkt am Gerät gestartet, oder war er zwischendurch nicht verbunden, startet die App nicht. Sie nennt den Grund. Prüf das Bett, hake neu an und sende noch einmal. Das gilt für jeden Start aus der App. *Nur hochladen* braucht diese Prüfung nicht. Lade nach dem Update offene Seiten neu, eine alte Seite kann keinen Druck mehr starten.
+
+### Mehrere Drucker auf einmal starten
+
+Ab Werk aus: *Einstellungen › Funktionen › Mehrere Drucker auf einmal starten*. Du brauchst die Warteschlange und *Datei direkt an Klipper, OctoPrint, PrusaLink senden* oder *Datei an Bambu senden und starten*. Tippe in der Warteschlange auf **Mehrere starten**. Die App schlägt jedem freien Drucker einen Eintrag vor: Eine feste Zuordnung geht vor, dann zählen Eile und Termine. Kein Eintrag und keine Rolle landet auf zwei Druckern. Stehen von einem Eintrag mehrere Stück an, startet je Reihe eines davon. Geh zu jedem Drucker, sieh dir das Bett an und hake *Bett ist frei* an. Ohne Haken startet der Drucker nicht. Wähle den Abstand zwischen zwei Starts und bestätige *auf eigene Gefahr*. Die App startet mit Nivellierung und ohne Zeitraffer.
+
+<figure class="desk"><img src="../booklets/images/desk-step-batch-start.jpg" alt="Bildschirmfoto (PC): Mehrere starten: je Drucker ein Haken „Bett ist frei“"><figcaption><span class="chip">PC</span>Mehrere starten: je Drucker ein Haken „Bett ist frei“</figcaption></figure>
+
+Vor jedem Start prüft die App noch einmal. Hat sich etwas geändert, etwa eine Rolle, eine neue Warnung, eine Sperre oder ein Defekt, startet dieser Drucker nicht und die App nennt den Grund. Die anderen laufen weiter. Eine Bestätigung hält zwei Stunden. Wartet die Reihe länger, etwa wegen der Heiz-Warnung, startet die App den Rest nicht. Mit **Rest abbrechen** stoppst du alle, die noch warten. Nach einem Neustart des Servers startet die App nichts von selbst. Nicht an echten Druckern geprüft.
+
+### Schichtvorschau
+
+Bei einer geslicten Datei (.gcode, .gcode.3mf) tippst du auf **Schichten**, in der Warteschlange, der Modell-Bibliothek oder im Druckarchiv. Du siehst eine Schicht von oben. Mit dem Regler oder ‹ › wechselst du die Schicht, mit zwei Fingern oder dem Mausrad zoomst du. Unter *Farbe* wählst du Filament oder Art der Bahn (Wand, Füllung, Stütze, Primetower), sofern die Datei die Arten nennt. *Leerfahrten* blendet die Wege ohne Material ein. Große Dateien brauchen beim ersten Öffnen etwas Zeit. Die Ansicht prüft nichts, binären G-Code (.bgcode) zeigt sie nicht. Ausschalten kannst du sie unter *Einstellungen › Funktionen*. Mit echten Dateien aus den Slicern ist sie noch nicht erprobt.
+
+<figure class="desk"><img src="../booklets/images/desk-step-layers.jpg" alt="Bildschirmfoto (PC): Schichtvorschau einer geslicten Datei"><figcaption><span class="chip">PC</span>Schichtvorschau einer geslicten Datei</figcaption></figure>
+
 ### Warteschlange: Stückliste, Termine, Rollentausch, Ruhezeiten, Sonnenstrom
 
 - **Stückliste je Projekt:** geplante Dateien mit Anzahl, etwa „7 von 14 Teilen fertig“. Gezählt werden Abgehaktes und gelungene Drucke im Projekt mit passendem Namen.
@@ -1171,10 +1345,42 @@ Bei **Bambu Lab** geht das nur mit den Funktionen „Live-Steuerung“ und „Da
 ### Vorschlag, Zeitleiste, Druckplatte, Nachdruck
 
 - **Nächster Druck** (Funktion „Nächsten Druck vorschlagen“, ab Werk aus): Ist ein Drucker fertig, nennen Druckerseite, Warteschlange und Startübersicht den passenden Eintrag mit Grund. Du startest ihn selbst und bestätigst, dass das Druckbett leer ist. *Anderen vorschlagen* zeigt den nächsten, *Heute nicht mehr* blendet den Vorschlag bis morgen aus. Nach einem Fehldruck erfasst und bewertest du erst den Druck.
-- **Zeitleiste je Drucker** (ab Werk aus): Je Drucker eine Zeile mit dem laufenden Druck und den geplanten Einträgen. ◆ markiert den Termin, Einträge ohne Druckzeit stehen unter *Nicht eingeplant*. Ein Tipp springt zur Karte. Die Zeitleiste startet nichts, und auf defekten oder stummen Druckern plant der Zeitplan nicht mehr. ⚠ Nicht mit echten Druckern geprüft.
+- **Zeitleiste je Drucker** (ab Werk aus): Je Drucker eine Zeile mit dem laufenden Druck und den geplanten Einträgen. ◆ markiert den Termin. Passt ein Termin nicht, steht das am Eintrag. Unter den Balken klappst du den *Plan als Liste* auf, dort stehen auch die Einträge unter *Nicht eingeplant*. Ein Tipp springt zur Karte. Die Zeitleiste startet nichts, und auf defekten oder stummen Druckern plant der Zeitplan nicht mehr. ⚠ Nicht mit echten Druckern geprüft.
 - **Frage nach der Druckplatte:** Nennt die geslicte Datei einen Plattentyp, fragt die App vor *An … senden*, ob diese Platte drauf liegt. Du kannst die Frage unter *Funktionen* abschalten. Das Fenster zeigt auch fällige Wartung.
 - **Fehlende Teile nachdrucken** (ab Werk aus): War ein Druck teilweise gut oder ein Fehldruck, fragt die App nach dem Bewerten, ob du nachdrucken willst. Die Datei druckt die ganze Platte; brauchst du nur die fehlenden Teile, slicst du sie neu. Die App startet nichts. Mit *Nicht nachdrucken* zeigt ein Druckwunsch nur die Teile als gedruckt, die es gibt (zum Beispiel 7 von 10), abschließen kannst du ihn trotzdem. Ist gar kein Teil gedruckt, bleibt der Wunsch angenommen: Plane ihn neu ein oder lehne ihn ab. Löschst du den Fehldruck oder bewertest ihn auf gut, zählen die Teile wieder. Nimmst du einen Nachdruck aus der Warteschlange, fragt die App noch einmal: bei einem Druckwunsch immer, sonst nur, wenn der Druck höchstens 14 Tage alt ist. Löschst du den Fehldruck oder bewertest du ihn auf gut, verschwindet auch ein Nachdruck, der noch nicht begonnen hat.
 - **Für den Vorrat:** Mit *Fertige Teile* (Kapitel 6) ordnest du einen Druck beim Erfassen einem Produkt zu.
+
+### Misslungenes Teil abwählen
+
+Funktion „Misslungenes Teil abwählen“ (ab Werk aus). Löst sich ein Teil von der Platte, druckt der Rest weiter:
+
+1. Tipp während des Drucks auf der Druckerseite auf **Misslungenes Teil abwählen**.
+2. Wähle das Teil im Bild oder in der Liste.
+3. Tipp auf **Abwählen** und bestätige die Rückfrage. Rückgängig machen kannst du das nicht.
+
+Ein Teil muss übrig bleiben. Soll alles weg, brich den Druck ab. Du brauchst einen Bambu-Lab-Drucker, der die Funktion meldet, oder Klipper mit `exclude_object`, dazu eine Datei mit beschrifteten Objekten. Nicht an echten Druckern geprüft.
+
+<!--{div .pair style="grid-template-columns:80mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-skip-part.jpg" alt="Bildschirmfoto (PC): Das misslungene Teil wählen"><figcaption><span class="chip">PC</span>Das misslungene Teil wählen</figcaption></figure>
+
+<!--{/div}-->
+
+### Wunschtexte und Nummern je Stück
+
+Funktion „Wunschtexte und Nummern je Stück“ (ab Werk aus), zum Beispiel für Namensschilder oder nummerierte Teile. Tipp in der Warteschlange am Eintrag auf **Wunschtext oder Nummern** und schreib je Stück eine Zeile. Für laufende Nummern trägst du die erste ein, etwa VS-001, dazu die Anzahl, und tippst auf **Nummern eintragen**. Nach dem Speichern hakst du im selben Fenster ab, was fertig ist.
+
+Hast du beim Einlesen von Shop-Bestellungen die Käuferdaten übernommen, stehen die Texte des Käufers im Fenster und du holst sie mit **Übernehmen**. Der Auftragszettel druckt die Texte mit Kästchen. Konten ohne Zugriff auf Kundendaten sehen sie nicht.
+
+<!--{div .pair style="grid-template-columns:90mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-piece-texts.jpg" alt="Bildschirmfoto (PC): Ein Text je Stück, Fertiges abgehakt"><figcaption><span class="chip">PC</span>Ein Text je Stück, Fertiges abgehakt</figcaption></figure>
+
+<!--{/div}-->
+
+### Ans Lüften erinnern
+
+Bei ABS, ASA, HIPS, PC und PA steht vor dem Start und in der Bediener-Ansicht „Raum lüften oder Filter einschalten“. Mit ✕ schließt du den Hinweis für diesen Druck. Er ersetzt keine Lüftung und nennt keine Grenzwerte. Den Schalter „Ans Lüften erinnern“ findest du bei den Funktionen.
 
 ### Datei an Bambu senden und starten
 
@@ -1184,7 +1390,7 @@ Bei **Bambu Lab** geht das nur mit den Funktionen „Live-Steuerung“ und „Da
 
 - Funktion „Datei an Bambu senden und starten“ einschalten (Standard aus). Sie geht **nur zusammen mit der Live-Steuerung**.
 - In der Warteschlange **An … senden**: Die App lädt die geslicte `.gcode.3mf` per FTPS (verschlüsselte Dateiübertragung) auf die SD-Karte des Druckers und startet sie mit der Platte aus der Datei.
-- Die Filamente ordnet die App den AMS-Fächern nach Material und Farbe zu. Fehlt eins, wird **nicht** gestartet.
+- Die Filamente ordnet die App den AMS-Fächern nach Material und Farbe zu. Liegt dieselbe Farbe zweimal im AMS, nimmt die App die Rolle, deren Rest reicht, und davon die mit dem kleineren Rest. Das Sende-Fenster nennt die Fächer und sagt, wenn eine Rolle knapp ist. Fehlt ein Filament, startet die App **nicht**.
 - Wählbar: *Hochladen und gleich drucken* oder *Nur hochladen*, *Bett vorher vermessen*, *Zeitraffer am Drucker aufnehmen*. Zum Starten bestätigst du „Das Druckbett ist leer und vorbereitet“ und „Verstanden: Starten auf eigene Gefahr“.
 - Drucker mit zwei Düsen (z. B. H2D): nur hochladen, gestartet wird am Drucker.
 
@@ -1220,7 +1426,8 @@ Einkaufszettel und Wunschzettel mit Preisvergleich: Die App holt die Preise aus 
 - **Einkauf**: was bald gekauft wird. **Wunsch**: „irgendwann, wenn der Preis stimmt“, mit Wunschpreis.
 - Jeder Eintrag hat eine **Wichtigkeit** von ★★★★★ *Sofort* bis ★ *Irgendwann*; das Wichtigste steht oben. Du wählst sie direkt neben dem Namen.
 - **Preis-Ampel** gegenüber dem zuletzt bezahlten Preis; bei Filament steht dabei, wie viel davon noch im Lager liegt. Bei einem Set vergleicht die App den Preis je Rolle.
-- Unten die **Summe je Shop inkl. Versand** und „noch … bis versandfrei“.
+- Unten die **Summe je Shop inkl. Versand** und „noch … bis versandfrei“, darunter die Erklärung der Preis-Ampel.
+- Am Handy tippst du zuerst auf *Auf den Einkaufszettel* (beim Wunschzettel *Auf den Wunschzettel*). Darunter erscheinen die Wege auf den Zettel.
 
 <!--{/div}-->
 
@@ -1273,6 +1480,7 @@ Einkaufszettel und Wunschzettel mit Preisvergleich: Die App holt die Preise aus 
 - **Rollen im Set**: Verkauft der Shop ein Set, trägst du die Zahl der Rollen ein (1 = einzelne Rolle). Layerholm rechnet die nötigen Packungen für deine Menge aus und zeigt Preis je Rolle und Preis je Kilo. Das Kilo ergibt sich aus dem Gewicht deiner früheren Rollen dieser Sorte. Bei Shops aus der Shop-Suche liest die App die Zahl aus dem Titel („4 x 1 kg“, „3 Rollen“). Du kannst sie im Dialog beim jeweiligen Shop ändern. Tauschst du einen Link, verwirft die App Preis, Titel, Verfügbarkeit und Verlauf des alten Shops.
 - **Dein Preis**: leer lassen = Shop-Preis.
 - **Wunschpreis**: erreicht oder unterschreitet der günstigste Shop-Preis ihn, kommt eine Meldung. Hast du „Dein Preis“ ausgefüllt, zählt nur der.
+- **Eigene Art** (nur Filament, wenn du eigene Arten nutzt): Beim Einbuchen geht sie auf die Rolle über.
 
 <!--{/div}-->
 
@@ -1352,7 +1560,38 @@ Tippe beim Eintrag auf die **Lupe**. Oben steht der Link aus dem Eintrag (oder d
 
 Tippe unter *Einkauf* auf *Bestellvorschlag*. Was fehlt: Sorten unter Mindestbestand oder mit Reichweite von höchstens 21 Tagen (Vorgabe, einstellbar). Die Reichweite rechnet die App aus dem Verbrauch der letzten 60 Tage, wie auf der Rollenkarte und unter *Ausgaben & Verbrauch*. Beim Mindestbestand zieht die App ab, was im Lager, unter *Unterwegs* oder auf dem Zettel steht. Wegen kurzer Reichweite schlägt sie eine Sorte nur vor, wenn keine ungeöffnete Rolle da ist und nichts unterwegs oder auf dem Zettel steht. Die Reichweite schätzt die App erst, wenn sie mindestens 14 Tage Verbrauch kennt. Gruppiert nach dem Shop mit dem besten letzten Preis; je Sorte stehen die bisherigen Shops mit Preis und Datum. Anhaken, Menge wählen, *Auf den Einkaufszettel*.
 
+Ohne Mindestbestand im Steckbrief erinnert die App nicht ans Nachkaufen. Ist so eine Sorte aufgebraucht, steht sie 90 Tage lang im Bestellvorschlag unter *Aufgebraucht, ohne Mindestbestand*, mit *+ Einkaufszettel* und *Nicht mehr bestellen*. Die Kachel *Nachbestellen* auf der Startübersicht nennt die Zahl.
+
+Willst du eine Sorte nicht mehr kaufen, tippe an ihr auf *Nicht mehr bestellen*. Der Knopf steht auch am Hinweis unter *Wartet auf dich*. Die App schlägt die Sorte dann nicht mehr vor und meldet auch ihren Mindestbestand nicht mehr. Benennst du die Farbe, den Hersteller oder das Material um, bleibt die Markierung. Deine Rollen bleiben im Lager. Zurück geht es unten im Bestellvorschlag mit *Wieder vorschlagen*.
+
 Die 21 Tage sind der Vorlauf aus *Einstellungen › Einkauf &amp; Bestellwesen*. Du kannst ihn je Sorte und je Händler ersetzen. Trage an der Sorte im Steckbrief die **Lieferzeit** in Tagen ein. Für einen Händler schreibst du unter *Einstellungen › Einkauf & Bestellwesen* eine Zeile wie „Bambu Lab Shop: 5“. Es gilt zuerst die Sorte, dann der Händler mit dem besten letzten Preis, zuletzt der Vorlauf.
+
+### Farb-Alarm
+
+Unter *Einkauf › Farb-Alarm* (nur Admin) legst du fest, ab welcher Menge die App bei einem Material in einer Farbe warnt, in Gramm oder Rollen. Sie zählt alle Hersteller, Ware unterwegs und den Einkaufszettel mit. „PLA“ zählt PLA Matte und PLA+ mit, PLA CF nicht. Fehlt etwas, steht es im Bestellvorschlag und unter *Wartet auf dich*. Eine Sorte, die du nicht mehr bestellst, nennt er dabei nicht.
+
+<figure class="desk"><img src="../booklets/images/desk-color-alarm.jpg" alt="Bildschirmfoto (PC): Fenster Farb-Alarm mit einem Alarm für schwarzes PLA" style="max-height:105mm"><figcaption><span class="chip">PC</span>Farb-Alarm</figcaption></figure>
+
+### Einkaufspreise mit oder ohne MwSt.
+
+Ziehst du Vorsteuer ab, schalte unter <span class="ui">Einstellungen › Funktionen › Einkauf</span> *Einkaufspreise mit oder ohne MwSt.* ein. Bist du Kleinunternehmer oder druckst du privat, lass den Schalter aus.
+
+- **Eintragen:** Neben jedem Kaufpreis wählst du *mit MwSt.* oder *ohne MwSt.* und den Satz. Die App zeigt dir den anderen Betrag. Als bezahlt gilt der Betrag mit MwSt.
+- **Rechnen:** Unter <span class="ui">Einstellungen › Einkauf &amp; Bestellwesen › Preisprüfung und MwSt.</span> legst du fest, mit welchem Preis die App Druckkosten, Restwert und Preis je kg rechnet. Fertige Drucke, Rechnungen und Belege ändern sich nicht.
+- **Alte Preise:** Die App rechnet sie nicht um. An derselben Stelle kennzeichnest du sie gesammelt. Sieh dir vorher die Vorschau an. Wählst du *ohne MwSt. eingetragen*, steigen die bezahlten Beträge. Die letzte Sammeländerung kannst du zurücknehmen.
+- **CSV:** Export und Import führen Art, Satz und Netto-Betrag mit.
+
+<!--{div .pair style="grid-template-columns:105mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-vat-price.jpg" alt="Bildschirmfoto (PC): Der Preis mit MwSt. und Satz"><figcaption><span class="chip">PC</span>Der Preis mit MwSt. und Satz</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .pair style="grid-template-columns:110mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-vat-settings.jpg" alt="Bildschirmfoto (PC): Einstellung mit Vorschau für alte Preise"><figcaption><span class="chip">PC</span>Einstellung mit Vorschau für alte Preise</figcaption></figure>
+
+<!--{/div}-->
 
 <!--{/section}-->
 
@@ -1431,16 +1670,46 @@ Reiter *Modelle* (Funktion „Modell-Bibliothek“ erst einschalten): deine eige
 
 <!--{/div}-->
 
-- Eigene **STL, 3MF, OBJ** (mit Vorschau und 3D-Ansicht) sowie **STEP, SCAD, F3D** (nur aufbewahren). Dateien hineinziehen oder wählen, gleich Schlagworte vergeben. Leere Dateien, abgeschnittene 3MF-Dateien und abgeschnittene binäre STL-Dateien nimmt die Bibliothek nicht an.
-- **Ordner „Bibliothek“ im Druckordner:** dort gespeicherte Dateien holt die App in der Regel innerhalb einer Minute; Unterordner werden zu Ordnern in der Bibliothek. Unter Windows geht es auch direkt im gewählten Bibliotheksordner (lose Dateien und Unterordner mit Namen; die Nummern-Ordner verwaltet die App). Ideal für Downloads von MakerWorld: Profil für den eigenen Drucker wählen, 3MF dort hinein speichern. Titel, Ersteller, Lizenz und Profil übernimmt die App aus der Datei (ein direkter Download aus der App ist bei MakerWorld nicht möglich).
-- **Ordner und „Neu“:** Ordner bis zu 15 Ebenen tief (z. B. *Werkstatt › Projekt X › Teile*), oben die Pfadleiste, Unterordner als Kacheln; *＋ Ordner* legt einen Ordner an; steckst du schon in einem, heißt der Knopf *＋ Unterordner*. Im Modell-Dialog den Ordner wählen (auch „Neuer Ordner …“ mit `/` für Unterordner). Neue Modelle tragen **NEU**, der Filter *Neu* zeigt sie zum Verschlagworten und Einsortieren; nach *Speichern* sind sie eingeordnet. Sortieren nach Datum, Name oder Größe.
+<!--{div .step}-->
+
+### Dateien hineinbringen
+
+Zieh deine Dateien in die Bibliothek oder wähle sie, und vergib gleich Schlagworte.
+
+- **STL, 3MF, OBJ** bekommen Vorschau und 3D-Ansicht. **STEP, SCAD, F3D** bewahrt die App nur auf.
+- Leere Dateien, abgeschnittene 3MF-Dateien und abgeschnittene binäre STL-Dateien nimmt die Bibliothek nicht an.
+- Eine Datei darf höchstens 1 GB groß sein. Plan für die Bibliothek 20 bis 50 GB freien Speicher ein.
+
+<figure class="desk"><img src="../booklets/images/desk-step-library-upload.jpg" alt="Bildschirmfoto (PC): Bibliothek mit Ablagefeld, Filtern und Vorschaubildern"><figcaption><span class="chip">PC</span>Bibliothek mit Ablagefeld, Filtern und Vorschaubildern</figcaption></figure>
+
+<!--{/div}-->
+
+- **Ordner „Bibliothek“ im Druckordner:** Dort gespeicherte Dateien holt die App in der Regel innerhalb einer Minute, Unterordner werden zu Ordnern in der Bibliothek. Unter Windows geht es auch direkt im gewählten Bibliotheksordner (lose Dateien und Unterordner mit Namen, die Nummern-Ordner verwaltet die App).
+- **Downloads von MakerWorld:** Wähle das Profil für deinen Drucker und speichere die 3MF dort hinein. Titel, Ersteller, Lizenz und Profil übernimmt die App aus der Datei (ein direkter Download aus der App ist bei MakerWorld nicht möglich).
+- **Vorhandene Sammlung:** Unter *Einstellungen › Modell-Bibliothek* **verknüpfst** du einen Ordner, auch auf dem NAS (Dateien bleiben dort, ein Kettenzeichen markiert sie), oder **übernimmst** ihn (kopieren). Dort änderst du auch den Ablageort (Heft „Installation und Einrichtung“, Kapitel 20).
+
+### Ordnen
+
+- **Ordner** gehen bis 15 Ebenen tief (z. B. *Werkstatt › Projekt X › Teile*), oben steht die Pfadleiste, Unterordner sind Kacheln. *＋ Ordner* legt einen an, in einem Ordner heißt der Knopf *＋ Unterordner*. Im Modell-Dialog wählst du den Ordner (auch „Neuer Ordner …“ mit `/` für Unterordner).
+- **Neu:** Neue Modelle tragen **NEU**, der Filter *Neu* zeigt sie zum Verschlagworten und Einsortieren. Nach *Speichern* sind sie eingeordnet. Sortieren kannst du nach Datum, Name oder Größe.
 - **Mehrere auf einmal:** *Auswählen*, Modelle antippen, dann *Verschieben*, *Schlagwort*, *Gesehen* oder *Löschen*.
-- **Vorhandene Sammlung:** unter *Einstellungen › Modell-Bibliothek* einen Ordner (auch auf dem NAS) **verknüpfen** (Dateien bleiben dort, ein Kettenzeichen markiert sie) oder **übernehmen** (kopieren). Dort lässt sich auch der Ablageort ändern (Heft „Installation und Einrichtung“, Kapitel 20).
-- **Platz:** Eine Datei darf höchstens 1 GB groß sein. Plan für die Bibliothek 20 bis 50 GB freien Speicher ein.
-- Vorschaubild: aus der 3MF (Bambu Studio/Orca/Prusa) oder einmal im Browser gerendert. Die 3D-Ansicht drehst du durch Ziehen, zoomst mit Rad oder zwei Fingern; „Als Vorschaubild“ speichert die aktuelle Ansicht. Ist eine Datei entpackt größer als 200 MB, gibt es keine 3D-Ansicht; öffne sie im Slicer.
 - Die Bibliothek zeigt zuerst 100 Modelle, *Weitere Modelle laden* holt die nächsten. Suche und Filter finden auch Modelle, die noch nicht zu sehen sind.
-- Je Modell: Maße in mm, Dreiecke, Quelle (z. B. MakerWorld-Link) und Notiz. Aus dem Druckarchiv kommen dazu, wie oft es gedruckt wurde und was es im Schnitt kostete.
-- **In den Druckordner** legt die Datei in den Ordner „Drucke“, von dort im Slicer öffnen. Liegt dort schon eine andere Datei mit diesem Namen, bekommt die neue eine Zahl (auch im Druckarchiv). Geslicte Dateien (.gcode.3mf) gehen mit **In die Warteschlange** direkt dorthin (Reiter *Drucker › Warteschlange*).
+
+<!--{div .step}-->
+
+### Ansehen und nutzen
+
+Tippe ein Modell an. Die 3D-Ansicht drehst du durch Ziehen und zoomst mit Rad oder zwei Fingern. „Als Vorschaubild“ speichert die aktuelle Ansicht.
+
+- Je Modell: Maße in mm, Dreiecke, Quelle (z. B. MakerWorld-Link) und Notiz. Aus dem Druckarchiv kommt dazu, wie oft du es gedruckt hast und was es im Schnitt kostete.
+- **In den Druckordner** legt die Datei in den Ordner „Drucke“, von dort öffnest du sie im Slicer. Liegt dort schon eine andere Datei mit diesem Namen, bekommt die neue eine Zahl (auch im Druckarchiv).
+- Geslicte Dateien (.gcode.3mf) gehen mit **In die Warteschlange** direkt dorthin (Reiter *Drucker › Warteschlange*).
+
+<figure class="desk"><img src="../booklets/images/desk-step-library-model.jpg" alt="Bildschirmfoto (PC): Ein Modell mit 3D-Ansicht"><figcaption><span class="chip">PC</span>Ein Modell mit 3D-Ansicht</figcaption></figure>
+
+<!--{/div}-->
+
+- **Vorschaubild:** aus der 3MF (Bambu Studio/Orca/Prusa) oder einmal im Browser gerendert. Ist eine Datei entpackt größer als 200 MB, gibt es keine 3D-Ansicht, öffne sie im Slicer.
 - Die Dateien brauchen Platz im Container (Heft „Installation und Einrichtung“, Kapitel 1 und 19). Sie sind nicht in der nächtlichen Sicherung, wohl aber in der Komplettsicherung, im Umzugspaket und in der Proxmox-Sicherung.
 
 <!--{/section}-->
@@ -1467,18 +1736,18 @@ Bei „Für Freunde und Bekannte“ und „Ich verkaufe“: Freunde, Familie ode
 <h3>1. Freund einladen</h3>
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. Voraussetzung ist der **Gast-Zugang** (Einstellungen › Funktionen, Anleitung `OPERATION.md`). Ohne ihn steht nirgends „Gast einladen“; die Seite <span class="ui">Mehr › Gäste</span> erklärt dann, wie du ihn einschaltest.
+1. Voraussetzung ist der **Gast-Zugang** (Anleitung `OPERATION.md`):
    - Linux und Proxmox: `GATEWAY_ENABLED=1` in `gateway.env` (Ordner `/var/lib/layerholm-gateway`) und `systemctl enable --now layerholm-gateway`, bei einer neuen Installation `WITH_GATEWAY=1 bash install.sh`.
    - Windows: das Setup noch einmal starten und die Aufgabe „Gast-Zugang einrichten“ wählen.
    - Docker: `GATEWAY_ENABLED: "1"` in der `docker-compose.yml`, Port 3100 freigeben, Container neu starten.
    - Home Assistant: bei Layerholm unter den Apps (früher Add-ons) die Option `guest_gateway` (vorher `gast_pforte`) einschalten, Port 3100 freigeben, Add-on neu starten.
-   - Sind schon Gäste gespeichert, listet die Seite sie auch ohne Gast-Zugang: Du kannst die Auskunft herunterladen und löschen. Unter Linux verbindet sich die App danach innerhalb weniger Sekunden mit dem Gast-Zugang. Du kannst den Gast-Zugang auch nur im Heimnetz betreiben. Unter Docker und im Add-on geht das nicht.
-1. <span class="ui">Mehr › Gäste</span>: Beim ersten Mal trägst du die **Adresse des Gast-Zugangs für Gäste** ein (z. B. `https://gast.example.de`, Protokoll, Rechner und, falls nötig, Port, ohne Pfad). Danach Namen eintragen, Gültigkeit des Links und Kontodauer wählen, einladen.
-1. Den Link gleich kopieren und z. B. per Messenger schicken. Er wird **nur direkt nach dem Anlegen** angezeigt. Er gilt **einmal** und **7 Tage** (wählbar: 1, 3, 7, 14 oder 30). Solange der Gast ihn nicht benutzt hat, kannst du einen neuen Link schicken oder den Gast löschen. Der Einladungstext für WhatsApp, Mail und Teilen nennt zusätzlich die feste Anmeldeadresse: „Später meldest du dich hier an: https://…/guest (Lesezeichen setzen).“ Der Gast braucht sie, weil der Einladungslink nur einmal funktioniert.
-1. **Link verloren oder abgelaufen?** Steht der Gast noch auf „Eingeladen“, hat sich also noch nicht angemeldet, zeigt seine Zeile **Neuen Link schicken**. Layerholm fragt vorher nach. Mit „Ja, neuen Link“ erzeugt es einen frischen Link, 7 Tage gültig und einmal nutzbar. Der bisherige Link geht sofort nicht mehr. Den neuen siehst du nur jetzt, mit denselben Knöpfen zum Kopieren, Teilen, für WhatsApp und Mail. Für einen Gast, der sich schon angemeldet hat, gibt es den Knopf nicht, denn sein Konto besteht. Pro Gast gehen drei neue Links in der Stunde, für alle Gäste zusammen zwanzig. Jeder neue Link steht im Protokoll.
-1. **Passwort oder Authenticator verloren?** Schalte unter <span class="ui">Einstellungen › Funktionen</span> „Gast-Zugang: Anmeldung zurücksetzen“ ein. Dann zeigt jeder Gast mit Konto den Knopf **Zugang zurücksetzen**. Layerholm fragt vorher nach und erzeugt einen Link, der 24 Stunden und einmal gilt. Du siehst ihn nur jetzt und gibst ihn selbst weiter, der Gast-Zugang verschickt nichts. Bis der Gast den Link benutzt, gilt sein alter Zugang. Dann legt er ein neues Passwort fest und richtet bei Bedarf den Authenticator neu ein. Altes Passwort, alter Authenticator und alte Ersatzcodes gelten danach nicht mehr, und er ist überall abgemeldet. Wünsche, Nachrichten und Dateien bleiben. Ein neuer Link macht den alten ungültig, mit **Reset-Link zurückziehen** nimmst du ihn zurück. Sperren oder Löschen des Gasts und der Notfall-Knopf beenden offene Links. Im Protokoll steht, wer den Link wann erzeugt und wann der Gast ihn eingelöst hat, ohne den Link selbst. Auf der Anmeldeseite des Gast-Zugangs steht der Hinweis, bei der Werkstatt nach einem Link zu fragen. Meldet die App, der Gast-Zugang sei zu alt, aktualisiere den Gast-Zugang.
-1. **Gast sperren:** <span class="ui">Mehr › Gäste</span> › **Sperren**. Antwortet der Gast-Zugang gerade nicht, merkt Layerholm die Sperre vor und holt sie nach, sobald der Gast-Zugang erreichbar ist. Bis dahin kann sich der Gast dort noch anmelden.
-1. Dein Freund öffnet den Link, liest den kurzen Datenschutzhinweis und legt im Gast-Zugang ein **Konto mit eigenem Passwort** an. Danach ist er angemeldet.
+   - Auch ohne Gast-Zugang bekommst du zu gespeicherten Gästen die Auskunft und kannst sie löschen. Unter Linux verbindet sich die App innerhalb weniger Sekunden mit dem eingeschalteten Gast-Zugang.
+1. <span class="ui">Mehr › Gäste</span>: **Adresse des Gast-Zugangs** eintragen (ohne Pfad), Namen, Gültigkeit und Kontodauer wählen, einladen.
+1. Link sofort kopieren und schicken. Er wird **nur einmal angezeigt**, gilt **einmal** und ab Werk **7 Tage**.
+1. **Link verloren?** Solange der Gast „Eingeladen“ ist: **Neuen Link schicken**. Der alte gilt dann nicht mehr.
+1. **Passwort oder Authenticator verloren?** Mit der Funktion „Gast-Zugang: Anmeldung zurücksetzen“ gibt es **Zugang zurücksetzen**: ein Link für 24 Stunden, den du selbst weitergibst.
+1. **Gast sperren:** **Sperren**. Ist der Gast-Zugang nicht erreichbar, gilt die Sperre erst, wenn er wieder da ist.
+1. Dein Freund öffnet den Link und legt ein **Konto mit eigenem Passwort** an.
 
 <!--{div .pair}-->
 
@@ -1489,10 +1758,9 @@ Bei „Für Freunde und Bekannte“ und „Ich verkaufe“: Freunde, Familie ode
 <!--{/div}-->
 
 <!--{.small}-->
-Die Anmeldeseite bleibt unter *Anmeldeseite für Gäste* sichtbar, mit *Kopieren* und *Ändern*. Sie besteht aus der eingetragenen Adresse plus `/guest`. Läuft bei dir noch eine ältere Fassung des Gast-Zugangs, nennt die App die alte Adresse mit `/gast`. Beide funktionieren nach dem Update des Gast-Zugangs. Fehlt die Adresse, lässt die App den Satz im Einladungstext weg. Gäste speichern sie als Lesezeichen und kommen darüber später wieder, auch ohne neuen Link.
+Unter *Anmeldeseite für Gäste* steht die feste Adresse mit `/guest`, ältere Fassungen nutzen `/gast`.
 
 <!--{.small}-->
-Einen Gast-Zugang direkt an der App gibt es nicht: Unter *Einstellungen › Konto &amp; Benutzer* legst du nur Admin, Werkstatt und Nur ansehen an.
 
 <h3>2. Was der Gast sieht</h3>
 
@@ -1503,88 +1771,103 @@ Einen Gast-Zugang direkt an der App gibt es nicht: Unter *Einstellungen › Kont
 <figure class="mob"><img src="../booklets/images/mob-guest-new.jpg" alt="Bildschirmfoto (Handy): Neuer Wunsch" style="max-height:100mm"><figcaption><span class="chip m">Handy</span>Neuer Wunsch</figcaption></figure>
 
 <!--{.small style="margin-top:6mm"}-->
-Links ein Wunsch mit Rückfrage der Werkstatt, rechts der erste Schritt eines neuen Wunsches. Am PC sieht die Seite genauso aus, nur breiter.
+Links ein Wunsch mit Rückfrage, rechts ein neuer Wunsch.
 
 <!--{/div}-->
 
 <ul>
-    <li>Im Gast-Zugang steht oben der <b>Name deiner Werkstatt</b> (<i>Einstellungen › Drucken für andere</i>), darunter „Hallo …“. Eine Seite mit der Karte <b>Was darf es sein?</b> (Liste und Knopf <b>Neuer Wunsch</b>), dem aufklappbaren Bereich <b>Mein Konto</b> und dem Datenschutzhinweis. Der Gast sieht nichts von deinem Lager, deinen Druckern oder Einstellungen.</li>
-    <li><b>Neuer Wunsch:</b> ein Formular in vier Schritten (oben steht „Schritt 1 von 4“). Mit „Später weitermachen“ bleibt der Entwurf stehen. Den Text merkt sich der Browser auch nach dem Schließen, bis zu 30 Tage, ohne Dateien und Fotos. Abmelden und Absenden löschen ihn.
-      <ol style="padding-left:5mm;margin:1mm 0">
-        <li><b>Was soll gedruckt werden?</b> Der Titel ist Pflicht. Dazu kommen ein Link zum Modell (mit http oder https, freiwillig) oder eine eigene Datei (3MF oder STL).</li>
-        <li><b>Farben und Anzahl:</b> Der Gast wählt bis zu vier Farben aus deinem Lager oder trägt eine andere Farbe mit Namen ein. Die Anzahl geht von 1 bis zur Grenze deines Gast-Zugangs. Die Funktion „Mehrere Farben je Wunsch“ (<i>Einstellungen › Funktionen</i>) lässt sich abschalten, dann nimmt auch die App nur eine Farbe an.</li>
-        <li><b>Material:</b> Der Gast wählt aus deinem Lager oder antwortet „Weiß ich nicht, bitte beraten“. Dann stellt der Gast-Zugang ein paar Fragen zum Einsatz (drinnen, draußen, hitzefest, weich …) und macht einen Vorschlag, den er übernimmt oder durch eine eigene Wahl ersetzt. Wählt er nichts, sucht die Werkstatt das Material aus. Freiwillig gibt er an, wofür er das Teil braucht und bis wann er es gern hätte (Funktion „Termine am Druckwunsch“).</li>
-        <li><b>Notiz und Zusammenfassung:</b> Notiz für die Werkstatt (freiwillig), Zusammenfassung, <b>Wunsch absenden</b>.</li>
-      </ol>
-      Nimmst du den Wunsch an, bleiben alle Farben erhalten, in der Projekt-Notiz und am Merkposten (Eintrag ohne Druckdatei) der Warteschlange.</li>
-    <li><b>Dateien</b> (3MF oder STL, mit Größengrenze): Damit die App sie abholt, schaltest du „Gast-Zugang: Modelle der Gäste“ ein (ab Werk aus). Der Gast-Zugang selbst nimmt Dateien nur mit der Einstellung <code>GATEWAY_FILES=1</code> an.<br>Der Gast-Zugang prüft sie mit dem Virenscanner (ClamAV), wenn du ihn eingerichtet hast, und die App prüft sie nach dem Abholen noch einmal. Gäste können sie danach nicht mehr ansehen oder herunterladen. Unter Linux und Proxmox lädt ClamAV seine Virensignaturen, sobald der Gast-Zugang an ist. Nutzt du Druckwünsche ohne Gast-Zugang, schaltest du den Download mit <code>sudo systemctl enable --now clamav-freshclam</code> ein.<br>Hat deine App eine Datei abgeholt, liest der Gast „In der Werkstatt angekommen“. Das sagt nur, dass sie bei dir ist. Ob ein Virenscanner sie geprüft hat, steht bei dir am Wunsch. Dateien ohne Virenscan öffnet nur der Admin, und erst nach Bestätigung. Bricht Microsoft Defender die Prüfung mit einem Fehler ab, bleibt die Datei erhalten und gilt als nicht geprüft. Die Rolle „Nur ansehen“ bekommt Wunsch-Dateien nur unter neutralem Namen („Wunsch-&lt;Nr&gt;“ mit Endung), weil der Originalname einen Namen enthalten kann.</li>
-    <li>Solange du einen Wunsch nicht angenommen hast, kann der Gast ihn <b>bearbeiten</b> oder <b>zurückziehen</b>. Auch nach dem Annehmen kann er ihn zurückziehen, mit einer Rückfrage, solange er noch nicht fertig, abholbereit oder abgeschlossen ist; die App speichert dazu eine Nachricht und setzt den Status, löscht aber nichts. Die Wunschzeile zeigt dir dann einen Hinweis, und an Warteschlange, Projekt und Tafel steht „Gast hat zurückgezogen“. Ob du sie löschst, entscheidest du. Der Gast antwortet im Feld <b>Nachricht an die Werkstatt</b> mit <b>Senden</b>.</li>
-    <li>Die Seite holt alle 30 Sekunden im Hintergrund den neuen Stand. Kommt etwas Neues, trägt der Wunsch in der Liste den Punkt „Neue Nachricht“. Unter <b>Mein Konto</b>: Passwort ändern, Abmelden, <b>Meine Daten (Auskunft)</b> und Konto löschen. Wer sein Konto nicht mehr braucht, löscht es dort selbst (mit seinem Passwort), mit denselben Folgen wie beim Löschen durch dich (siehe unten).</li>
+    <li>Der Gast sieht den Namen deiner Werkstatt und die Karte <b>Was darf es sein?</b>, nichts von Lager, Druckern oder Einstellungen.</li>
+    <li><b>Neuer Wunsch</b> in vier Schritten: Was, Farben und Anzahl, Material (oder beraten lassen), Notiz. Der Entwurf bleibt bis zu 30 Tage im Browser.</li>
+    <li><b>Dateien</b> (3MF, STL): Funktion „Gast-Zugang: Modelle der Gäste“ (ab Werk aus) und <code>GATEWAY_FILES=1</code>. Gäste sehen die Datei danach nicht mehr. Dateien ohne Virenscan öffnet nur der Admin nach Bestätigung.</li>
+    <li>Vor dem Annehmen kann der Gast ändern oder zurückziehen, danach nur zurückziehen, solange nichts fertig ist. Gelöscht wird dabei nichts.</li>
+    <li>Unter <b>Mein Konto</b>: Passwort, <b>Zwei-Faktor-Anmeldung</b>, <b>Meine Daten (Auskunft)</b>, Konto löschen.</li>
+    <li>Zwei-Faktor richtet der Gast mit seinem Passwort, dem QR-Code und einem Code aus der Authenticator-App ein. Die Ersatzcodes sieht er nur einmal. Auf demselben Handy öffnet ein Knopf die App, <b>Schlüssel kopieren</b> nimmt den Schlüssel mit.</li>
+    <li>Zum Wechseln oder Ausschalten braucht er zusätzlich einen Code oder Ersatzcode. Verlangt deine Schutzstufe Zwei-Faktor, kann er sie nicht ausschalten.</li>
   </ul>
 
 <h3>3. Wünsche bearbeiten</h3>
 
-- **Rote Zahl** bei „Druckwünsche“ im Menü und unten an „Mehr“ (an „Wünsche“, wenn du den Bereich in die Leiste gelegt hast): neue, geänderte und zurückgezogene Wünsche, zu späte Änderungen und ungelesene Nachrichten, bis du sie gesehen oder entschieden hast (nur Admin und Werkstatt). Beim Admin zählen auch Terminvorschläge. Die Seite aktualisiert sich selbst, solange sie offen ist.
-- Jeder Wunsch hat einen **Nachrichtenverlauf**. Du erscheinst dort mit dem Namen deiner Werkstatt, der Gast mit seinem Kontonamen. Ins Feld unter dem Verlauf schreiben, *Frage* oder *Info* wählen, *Senden*. Nach einer Frage steht ein offener Wunsch auf „Rückfrage“, eine Info lässt den Stand. Die Auswahl *Frage* oder *Info* gibt es auch nach dem Annehmen und nach „Gedruckt“, solange der Gast noch antworten kann. Vorgabe ist *Frage*. Der Wunsch bleibt dabei „Angenommen“ oder „Gedruckt“, die Frage wirft ihn nicht zurück. Der Gast sieht bei der Frage „Antwort erwartet“, bis er schreibt. Bei einer Info steht das nicht da. Wünsche lassen sich auf- und zuklappen; ungelesene Nachrichten tragen „neu“. Der Gast sieht den Stand in seinen Worten: „Eingegangen“, „Rückfrage der Werkstatt“, „Angenommen“, „n von m Teilen gedruckt“, „Fertig gedruckt“, „Abholbereit“, „Abgeholt“, „Abgelehnt“ oder „Zurückgezogen“. Eine Zeitleiste zeigt, wie weit der Wunsch ist.
-- **API-Schlüssel und KI-Assistent** entscheiden bei Wünschen von Gästen nichts und schreiben nichts, was beim Gast ankommt (Antwort, Rückfrage, Annehmen, Ablehnen, Wunschtermin, „Fertig bis“). Die Stufe des Projekts dürfen sie ändern.
-- **„Geändert“**: Der Gast hat Angaben, Fotos oder Dateien des Wunsches geändert. Eine Nachricht oder eine Antwort auf deine Frage ändert den Stand nicht, sie zählt als ungelesen. **✓ Gesehen** nimmt ihn aus der roten Zahl und lässt ihn offen. Der Gast merkt davon nichts. Den Knopf gibt es auch, wenn eine Änderung zu spät kam.
-- **Annehmen** legt den Wunsch nur in die Warteschlange (Kapitel 10), ohne Projekt. Willst du später doch eines, steht an der angenommenen Wunschzeile **Projekt anlegen** (nicht für abgelehnte oder zurückgezogene Wünsche). **Als Projekt annehmen** macht gleich ein Projekt mit der Person daraus; ob es auf der Tafel steht, regelt dort der Haken **Auf der Tafel zeigen** (Kapitel 16). **Ablehnen** fragt vorher nach („Wunsch ablehnen?“). Dort schreibst du dem Gast, wenn du magst, einen Grund (höchstens 500 Zeichen). Er liest ihn auf seiner Wunschseite. Mit **Abbrechen** bleibt der Wunsch, wie er war. **Was kostet das?** rechnet einen Preis für den Freund (Kapitel 15).
-- **Teile ändern:** Besteht ein Wunsch aus mehreren Teilen, führt die Karte eine Teile-Liste. Jede Zeile hat Anzahl, Material, Farbe und einen Stand (offen oder gedruckt). Tippst du am angenommenen oder gedruckten Wunsch auf **Teile ändern**, wählst du Material und Farbe je Zeile aus dem Lager.
-  - **Aufteilen** macht aus 4× PLA weiß zum Beispiel 2× PLA weiß und 2× PETG rot. **+ Zeile hinzufügen** ergänzt einen Nachdruck. Die Summe der Zeilen ist die Anzahl des Wunschs, über 99 Teile geht es nicht. Mit **Gedruckt** an der Zeile markierst du sie einzeln, die Karte zeigt „3 von 4 gedruckt“. Sind alle Zeilen gedruckt, steht der Wunsch auf „Gedruckt“. Fügst du danach eine offene Zeile hinzu, springt er zurück auf „Angenommen“. Das Projekt dazu bleibt auf „Fertig“, und die Wunschkarte weist darauf hin. Stell es bei Bedarf selbst auf „In Druck“.
-  - Ändern geht, bis der Gast den Wunsch abgeholt hat. Der Gast sieht die Liste auf seiner Wunschseite und jede Änderung als Eintrag, etwa „Geändert von der Werkstatt am 15.12.2026: 1 Teil jetzt PETG rot statt PLA weiß“, auf Wunsch mit deiner Notiz (höchstens 500 Zeichen). Seine Liste zeigt „Neue Nachricht“, bis er es gelesen hat. Ein Projekt aus dem Wunsch zieht mit, solange dort noch nichts gedruckt ist; jede neue Zeile bekommt einen eigenen Merkposten in der Warteschlange. Bei einem Wunsch mit einer einzigen Zeile ändert sich für dich nichts: derselbe Knopf, derselbe Dialog.
-- **Gedruckt:** Kommt der Druck aus der Warteschlange, erledigt sich das von selbst. Ohne Warteschlange wählst du beim Erfassen des Drucks (oder später im Verlauf) „Für Druckwunsch“ mit dem Haken „Wunsch ist fertig“ oder tippst am Wunsch auf „Gedruckt“. Auch ohne Haken kommt er auf „Gedruckt“, wenn die beim Erfassen angegebenen „Teile auf der Platte“ alle offenen Teile abdecken. Hängt am Wunsch ein Projekt, das noch vor „Fertig“ steht, springt es mit auf **Fertig**, ganz gleich, auf welchem dieser Wege der Wunsch auf „Gedruckt“ kommt. Das geschieht genau einmal, im Moment des Wechsels. Stellst du das Projekt danach selbst zurück, bleibt es dort. Setzt du den Wunsch später zurück auf „Angenommen“, geht das Projekt auf die Stufe zurück, die es vor dem automatischen „Fertig“ hatte. Das gilt nur, wenn die App es auf „Fertig“ gesetzt hat und du die Stufe seitdem nicht geändert hast; mit Rechnung, Zahlung oder Übergabe am Projekt bleibt es auf „Fertig“. Projekte ohne Wunsch ändern sich nicht.
-- **Was hat der Wunsch gekostet?** Am aufgeklappten Wunsch steht „Bisher gekostet“: alle Drucke im Projekt des Wunsches, auch Fehldrucke, auch wenn der Gast nichts zahlt. Nur du siehst das, der Gast nicht. Die Drucke stehen auch unter Projekte.
-- **Abholung** (Funktion „Gast-Zugang: Abholung“, ab Werk aus): Bei einem Wunsch aus dem Gast-Zugang, der gedruckt ist, meldest du als Admin am Wunsch „Abholbereit“, schreibst einen Hinweis dazu, schlägst einen Tag und eine Uhrzeit vor oder bestätigst den Vorschlag des Gasts. Du kannst auch ein Foto vom fertigen Druck hochladen. Der Gast sieht all das im Gast-Zugang.
-- **Termine:** Gäste können sich bei einem Wunsch einen Termin wünschen. Beim Annehmen prüft die App, ob bis dahin Platz ist, und schlägt den Termin unter **Fertig bis** vor. Ins Projekt kommt er, wenn du ihn setzt. **Fertig bis** setzt du direkt am Wunsch. Der Termin braucht ein Projekt: Hat der Wunsch noch keins, legt Layerholm dabei eines an. Am Wunsch steht außerdem „In Bearbeitung (n erledigt)“, sobald ein Druck zugeordnet oder ein Teil abgehakt ist. Gäste sehen im Gast-Zugang weder den Tag unter **Fertig bis** noch „In Bearbeitung“. Sie sehen dort den Stand ihres Wunschs, etwa „Angenommen“ oder „2 von 4 Teilen gedruckt“, und ihren eigenen Wunschtermin. Soll jemand den Liefertermin sehen, gib den Stand-Link des Projekts weiter (Funktion „Stand-Link für Kunden“).
-- **+ Wunsch eintragen**: Wünsche, die dich anders erreichen, trägst du selbst ein. Du hast dieselbe Materialhilfe. Ist unter <span class="ui">Einstellungen › Funktionen</span> „Gast-Zugang: Wunsch für einen Gast eintragen“ an, wählst du im Dialog bei **Für Gast** einen Gast mit Konto. Dann ist es der Wunsch dieses Gasts: Er sieht ihn im Gast-Zugang mit dem Vermerk „Von der Werkstatt für dich eingetragen“, bekommt Stand, Termin, Nachrichten und das Foto vom fertigen Druck und darf ihn ändern oder zurückziehen wie einen eigenen. Foto, Farben, Material, Menge, Zweck, Notiz und Link gehen mit; ein Foto braucht die Funktion „Gast-Zugang: Fotos der Gäste“. Gesperrte, abgelaufene und gelöschte Gäste stehen nicht zur Auswahl. Ist der Gast-Zugang älter als die App, meldet Layerholm das und legt nichts an, auch keinen Wunsch bei dir.
-- Benachrichtigungen (Telegram, ntfy, E-Mail, Home Assistant) nennen nur den Anlass (neuer Wunsch, Nachricht, Änderung, Rücknahme, Abholtermin, gelöschtes Gast-Konto), keine Namen und keinen Inhalt.
+- Eine **rote Zahl** bei „Druckwünsche“ zeigt Neues und Ungelesenes.
+- Je Wunsch gibt es **Nachrichten**, als *Frage* oder *Info*.
+- **API-Schlüssel und KI-Assistent** entscheiden bei Gäste-Wünschen nichts und schicken dem Gast nichts.
+- **„Geändert“:** Der Gast hat etwas geändert. **✓ Gesehen** nimmt es aus der roten Zahl.
+- **Annehmen** legt ihn in die Warteschlange (Kapitel 10), **Als Projekt annehmen** macht ein Projekt daraus. **Ablehnen** fragt nach, mit Grund für den Gast.
+- **Teile ändern:** je Zeile Anzahl, Material, Farbe und Stand, bis der Gast abgeholt hat. Er sieht jede Änderung.
+- **Gedruckt** setzt die Warteschlange von selbst, sonst setzt du es beim Erfassen („Für Druckwunsch“) oder mit dem Knopf.
+- „Bisher gekostet“ am Wunsch siehst nur du.
+- **Abholung** (Funktion, ab Werk aus): „Abholbereit“ mit Hinweis, Termin und Foto.
+- **Termine:** **Fertig bis** setzt du am Wunsch. Der Gast sieht den Tag nicht; dafür gibt es den Stand-Link (Kapitel 16).
+- **+ Wunsch eintragen** für Wünsche, die dich anders erreichen, auf Wunsch für einen Gast mit Konto (Funktion).
+- Meldungen nennen nur den Anlass, keine Namen und keinen Inhalt.
 
-- **An Abholung erinnern** (Funktion, ab Werk aus): Liegt ein fertiger Druckwunsch oder ein fertiges Projekt länger als 7 Tage da, steht es oben unter *Druckwünsche* und *Projekte* und unter *Wartet auf dich*. Die Zahl der Tage änderst du dort. Die Meldung geht an dich, dem Gast schickt die App nichts.
+- **An Abholung erinnern** (Funktion, ab Werk aus) meldet sich nach 7 Tagen bei dir, nicht beim Gast.
 
 ### Gäste verwalten
 
-- **Namen:** Groß- und Kleinschreibung zählt nicht, auch nicht bei Umlauten: „Jörg“ und „JÖRG“ sind derselbe Name.
-- **Kontodauer:** Ein Konto im Gast-Zugang läuft eine feste Zeit ab dem Einlösen der Einladung oder gilt dauerhaft. Der Gast-Zugang löscht abgelaufene Konten nach 30 Tagen. Auf *Mehr › Gäste* verlängerst, sperrst oder löschst du Gäste jederzeit. **Dauerhaft** heißt: läuft nie ab, bleibt aber ein Gast.
-- **Materialberatung ändern:** Mit der Funktion „Gast-Zugang: Katalog-Editor“ (ab Werk aus) änderst du unter *Mehr › Gäste › Materialberatung* die Fragen und Antworten, die ein Gast bei der Materialwahl sieht.
-- **Löschen:** Löschst du einen Gast oder löscht er sein Konto selbst, entfernt die App Konto, Sitzungen, Einladungen, alle Wünsche (auch angenommene), Dateien, Fotos, Nachrichten, Termine, noch nicht gedruckte Einträge in der Warteschlange und Protokollzeilen mit seinem Namen.
-  - Fertige Drucke bleiben in deiner Übersicht, aber ohne seinen Namen und ohne seine Dateien. Projekte, Drucke im Druckarchiv, erledigte Einträge der Warteschlange, Kosten und Rollenverbrauch verlieren Namen, Wunschnummer, Wunschtext, Datei, Vorschaubild, Kamerafoto und Zeitraffer und heißen dann „Projekt aus gelöschtem Wunsch“, „Druck aus gelöschtem Wunsch“ oder „Druckauftrag aus gelöschtem Wunsch“. Die Kopie der Datei im Druckarchiv löscht die App mit, außer ein anderer Druck braucht sie. Das gilt auch für die Kopie, die die App selbst in den Druckordner gelegt hat: Sie löscht sie, wenn der Inhalt noch gleich ist und kein anderer Eintrag die Datei braucht. Geänderte und fremde Dateien bleiben liegen.
-  - Läuft der Gast-Zugang nicht, steht nach **Löschen** „Löschung steht aus“: Die App löscht Konto und Daten erst, wenn der Gast-Zugang wieder verbunden ist. Läuft er in der Zwischenzeit, kann sich der Gast dort noch anmelden. Ist der Gast-Zugang ausgeschaltet oder nicht eingerichtet, löscht die App ihren Teil sofort. Auf einer Rechnung bleibt der Name, weil du Geschäftsunterlagen aufbewahren musst. Ein Satz in deinen eigenen Notizen, der den Namen mitten im Text nennt, bleibt unverändert. Nur in den Schritten der Auftragszettel an seinen Wunschprojekten ersetzt die App den Namen.
-  - Löscht ein Gast sein Konto selbst, bekommst du eine Meldung ohne Namen und ohne Wunschinhalte. Sie nennt, wie viele angenommene, noch nicht abgeholte Wünsche damit weggefallen sind. Abschalten kannst du sie bei den Benachrichtigungsarten („Ein Gast hat sein Konto gelöscht“).
-- **Löschliste:** Sie enthält nur die Nummer und einen Prüfwert des Namens. Sie verhindert, dass eine zurückgespielte Sicherung gelöschte Gäste und ihre Daten zurückholt. Löschen sich Gäste selbst, bearbeitet die App höchstens 3 je Stunde. Weitere warten in einer Schlange und kommen in der nächsten freien Stunde dran, nichts verfällt. Alles steht im Ereignisprotokoll.
-- **Internetadressen:** Der Gast-Zugang speichert die volle Adresse eines Gasts höchstens 7 Tage im Anmeldeprotokoll und löscht sie danach, auch wenn ein größerer Wert gespeichert war. Das Protokoll der App kürzt Adressen (die letzte Stelle fehlt). Beim Löschen eines Gasts verschwinden seine Einträge sofort.
+- **Dauerhaft** heißt: Das Konto läuft nie ab. Abgelaufene löscht der Gast-Zugang nach 30 Tagen.
+- Die Fragen der **Materialberatung** änderst du mit der Funktion „Gast-Zugang: Katalog-Editor“.
+- **Löschen** (durch dich oder den Gast) entfernt Konto, Wünsche, Dateien, Fotos und Nachrichten. Fertige Drucke bleiben ohne Namen und Dateien.
+  - **Ausnahmen:** Auf Rechnungen bleibt der Name (Aufbewahrungspflicht), ebenso in deinen eigenen Notizen.
+- Eine **Löschliste** (nur Nummer und Prüfwert) verhindert, dass eine alte Sicherung Gelöschte zurückholt.
+- **Internetadressen** speichert der Gast-Zugang höchstens 7 Tage.
 
 ### Zugang von außen
 
-Ab Werk erreichen Gäste den Gast-Zugang nur aus deinem Heimnetz. Unter Docker und im Add-on erkennt er das Heimnetz nicht, dort kommt ab Werk kein Gast herein. Ob sie auch von unterwegs hereinkommen, wählst du auf <span class="ui">Mehr › Gäste</span> im Bereich **Zugang von außen**:
+Ab Werk nur aus dem Heimnetz; unter Docker und im Add-on kommt ab Werk niemand herein. Du wählst auf <span class="ui">Mehr › Gäste</span>:
 
-- **Aus (nur Heimnetz):** die Vorgabe. Von außen bekommt jeder Gast beim Anmelden die Meldung „nur Heimnetz“.
-- **An, mit Zwei-Faktor (empfohlen):** Gäste melden sich mit Passwort und einem 6-stelligen Code aus einer Authenticator-App an. Den Code richten sie mit der Einladung ein. Wer das auslässt, kommt nur im Heimnetz hinein und braucht für unterwegs einen neuen Link von dir (*Zugang zurücksetzen*, vorher unter *Einstellungen › Funktionen* einschalten).
-- **An, mit sicherem Passwort (ohne Zwei-Faktor):** Gäste brauchen ein langes Passwort, aber keinen Code. Das ist weniger sicher.
+- **Aus (nur Heimnetz):** die Vorgabe.
+- **An, mit Zwei-Faktor (empfohlen).**
+- **An, mit sicherem Passwort:** weniger sicher.
 
-- **Lockern fragt nach.** Wechselst du von „Aus“ auf „An“ oder von Zwei-Faktor auf sicheres Passwort, fragt die Seite nach dem *Speichern* nach, und erst *Ja, lockern* übernimmt die Wahl. Verschärfen geht ohne Rückfrage.
-- **Bestehende Installationen bleiben, wie sie sind.** Solange du nichts gewählt hast, ändert die App nichts am Gast-Zugang. Eine gewählte Stufe schickt sie nach jeder Änderung und nach jedem Neuaufbau des Gast-Zugangs erneut. Unter dem Knopf steht, was der Gast-Zugang gerade gesetzt hat. Ist er nicht erreichbar, sendet die App die Wahl beim nächsten Abgleich.
-- Von außen erreichen Gäste nur den Gast-Zugang, und nur über einen HTTPS-Proxy mit Port 443 am Router. Die App selbst bleibt zu, die Modell-Bibliothek sehen Gäste nicht. Proxy, Portfreigabe, DynDNS-Name (fester Name trotz wechselnder Internetadresse) und Zertifikat richtest du nach dem Heft „Installation und Einrichtung“, Kapitel 12, ein. Die vollständige Anleitung liegt im Paket unter `gateway/HTTPS-GUIDE.md`. Passkey und Anmeldung per Fingerabdruck gibt es noch nicht.
+Von außen braucht es einen HTTPS-Proxy auf Port 443 (Heft „Installation und Einrichtung“, Kapitel 12). Die App selbst bleibt zu.
 
 <!--{div .tip .warn tight}-->
-**Erprobt:** Beim Autor lief der Zugang von außen mit echten Gästen: FRITZ!Box-Freigabe, Caddy als Reverse-Proxy (Zwischenserver, der HTTPS übernimmt), HTTPS, Handy im Mobilfunk. **Ungeprüft:** Fotos und Dateien von echten Gästen, andere Router und Proxys. Lade zuerst nur Testgäste ein.
+**Erprobt** beim Autor mit echten Gästen (FRITZ!Box, Caddy, Mobilfunk). **Ungeprüft:** Fotos und Dateien echter Gäste, andere Router und Proxys. Lade zuerst nur Testgäste ein.
 <!--{/div}-->
 
 ### Gäste, die auch Kunden sind
 
-- Ab Werk nutzt du den Gast-Zugang nur für Freunde. Druckst du für Kunden, schaltest du das ausdrücklich ein: *Einstellungen › Drucken für andere › Gäste sind auch Kunden (geschäftlich)*. Dann trägst du ein **Impressum** und eine **Datenschutzerklärung** ein. Der Gast-Zugang zeigt beide öffentlich unter `/imprint` und `/privacy-statement`, mit Links unter der Anmeldung. Schaltest du den Schalter aus, gibt es die Seiten nicht mehr, und der Gast-Zugang löscht die Texte.
-- Die Felder sind mit einem **Beispieltext** vorbefüllt. Er enthält Platzhalter in \[eckigen Klammern\], die du ersetzt. Solange noch einer drinsteht, zeigt die App einen Hinweis. Das Beispiel ist keine Rechtsberatung: Lass den Text prüfen, bevor du ihn nutzt.
+- Für Kunden schaltest du *Drucken für andere › Gäste sind auch Kunden (geschäftlich)* ein und trägst **Impressum** und **Datenschutzerklärung** ein.
+- Der **Beispieltext** enthält Platzhalter. Er ist keine Rechtsberatung: Lass ihn prüfen.
 
 <!--{div .tip .warn tight}-->
-**Du bist verantwortlich:** Wer den Gast-Zugang aus dem Paket betreibt, ist selbst für ihn verantwortlich: für die Daten der Gäste, für Impressum und Datenschutzerklärung und für den Zugang von außen. Der Autor betreibt keinen Gast-Zugang und haftet nicht für deine. Die Beispieltexte ersetzen keine Prüfung.
+**Du bist verantwortlich:** Wer den Gast-Zugang betreibt, haftet für die Daten der Gäste, Impressum, Datenschutzerklärung und den Zugang von außen. Der Autor betreibt keinen und haftet nicht für deinen.
 <!--{/div}-->
 
 <!--{div .tip .warn tight}-->
-**Daten deiner Freunde:** Mit Gästen speicherst du Namen, Nachrichten und Fotos anderer Menschen. Trage unter *Einstellungen › Drucken für andere* den Namen deiner Werkstatt und einen Kontakt für Datenschutzfragen ein. Beides steht im Datenschutzhinweis, den deine Gäste sehen.
+**Daten deiner Freunde:** Du speicherst Namen, Nachrichten und Fotos anderer Menschen. Trage unter *Drucken für andere* Werkstatt und Datenschutz-Kontakt ein.
 
-Der Hinweis nennt auch, wie lange Sicherungen Daten behalten (Vorgabe rund 13 Monate), dass eine Löschliste gelöschte Gäste auch nach dem Zurückspielen gelöscht hält, dass die Internetadresse nach 7 Tagen verschwindet und welche Dienste bei Zugang von außen Daten sehen: Reverse-Proxy, DynDNS-Anbieter und Zertifizierungsstelle. Er sagt auch, was der Gast-Zugang speichert, dass eingeschaltete Meldungsdienste (Telegram, ntfy, E-Mail, Webhooks) den Text der Meldungen sehen und welche Rechte der Gast hat.
+Der Datenschutzhinweis nennt Speicherfristen (Sicherungen rund 13 Monate), eingeschaltete Meldungsdienste, die beteiligten Dienste bei Zugang von außen und die Rechte der Gäste.
 
-Lösche Konten, die du nicht mehr brauchst. Der Hinweis ist eine Vorlage für den privaten Rahmen. Verkaufst du oder hast du viele fremde Gäste, prüfe oder lass prüfen, ob er ausreicht. Welche Pflichten im Einzelfall gelten, kann die App nicht beurteilen. Das ist keine Rechtsberatung.
+Lösche Konten, die du nicht brauchst. Verkaufst du, prüfe, ob der Hinweis reicht. Der Hinweis ist eine Vorlage für den privaten Rahmen. Welche Pflichten im Einzelfall gelten, kann die App nicht beurteilen. Keine Rechtsberatung.
 <!--{/div}-->
+
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Neuer Link | Drei je Gast und Stunde, jeder steht im Protokoll, der Link selbst nicht. |
+| Zugang zurückgesetzt | Bis der Gast den Link nutzt, gilt der alte Zugang. Danach ist er überall abgemeldet. |
+| Gast zieht zurück | An Warteschlange, Projekt und Tafel steht „Gast hat zurückgezogen“. |
+| Datei ohne Virenscan oder mit abgebrochener Prüfung | Gilt als nicht geprüft. *Nur ansehen* bekommt sie nur unter neutralem Namen. |
+| Projekt am Wunsch | Ist der Wunsch gedruckt, springt das Projekt einmal auf „Fertig“. |
+| Löschen: was wegfällt | Auch Sitzungen, Einladungen, Termine, ungedruckte Einträge der Warteschlange und Protokollzeilen mit dem Namen. |
+| Gelöschter Gast: Drucke, Kosten, Verbrauch | Verlieren Namen, Wunschtext, Datei, Vorschau, Kamerafoto und Zeitraffer. |
+| Gelöschter Gast: Dateikopien | Die App löscht ihre Kopien im Druckarchiv und Druckordner, wenn kein anderer Eintrag sie braucht. Geänderte und fremde Dateien bleiben. |
+| Gast-Zugang beim Löschen nicht erreichbar | „Löschung steht aus“. Bis er wieder da ist, kann sich der Gast dort anmelden. |
+| Gast löscht sich selbst | Du bekommst eine Meldung ohne Namen und Inhalt (abschaltbar). |
+| Protokoll | Die App kürzt Internetadressen; beim Löschen eines Gasts verschwinden seine Einträge. |
+| Impressum und Datenschutz | Der Gast-Zugang zeigt sie öffentlich unter `/imprint` und `/privacy-statement`. |
+| Gast löscht sich, viele auf einmal | Höchstens 3 je Stunde, der Rest wartet, nichts verfällt. |
+| Mehrere Farben je Wunsch | Abschaltbar unter *Einstellungen › Funktionen*. |
+| Zugang lockern | Die Seite fragt nach. Ohne eigene Wahl ändert die App am Gast-Zugang nichts. |
+| Zwei-Faktor übersprungen | Der Gast kommt nur im Heimnetz hinein. Dort richtet er sie unter *Mein Konto* ein. |
+| Geschäftlicher Schalter aus | Der Gast-Zugang löscht Impressum und Datenschutzerklärung. |
+| Einladungslink | Sichtbar nur direkt nach dem Anlegen. Gültigkeit wählbar: 1, 3, 7, 14 oder 30 Tage. |
+| Entwurf eines neuen Wunschs | Abmelden und Absenden löschen ihn. |
+| Dateien der Gäste prüfen | Der Gast-Zugang prüft mit ClamAV, wenn eingerichtet; die App prüft nach dem Abholen noch einmal. |
+| Neue Zeile nach „Gedruckt“ | Der Wunsch springt auf „Angenommen“, das Projekt bleibt „Fertig“. Stell es selbst auf „In Druck“. |
+| Zugang von außen aufbauen | Zwingend sind HTTPS-Proxy, Portfreigabe nur für Port 443, DynDNS-Name und Zertifikat: Heft „Installation und Einrichtung“, Kapitel 12, und `gateway/HTTPS-GUIDE.md`. |
 
 <!--{/section}-->
 
@@ -1605,9 +1888,11 @@ Projekte bündeln Drucke (z. B. „Werkstattwand“) und rechnen die Kosten zusa
 
 <!--{/div}-->
 
-- **Projekte**: Summe aller Drucke; bei „Ich verkaufe“ auch ein Preisvorschlag mit Marge. Große Listen laden seitenweise, die Suche läuft über alle Projekte. **Geplante Drucke** (Datei mit Anzahl): Die App prüft, ob das Filament für alles reicht, und setzt Fehlendes auf Wunsch auf den Einkaufszettel.
+- **Projekte**: Summe aller Drucke; bei „Ich verkaufe“ auch ein Preisvorschlag mit Marge. Große Listen laden seitenweise, die Suche läuft über alle Projekte. **Geplante Drucke** (Datei mit Anzahl): Die App prüft, ob das Filament für alles reicht, und setzt Fehlendes auf Wunsch auf den Einkaufszettel. Dafür zählt sie alle Rollen gleichen Materials und gleicher Farbe zusammen, ohne verliehene Rollen und Muster.
 - **Für ein Projekt** (im Projekt unten der Knopf *Kalkulation*, bei „Ich verkaufe“ *Kalkulation / Angebot*; auch über *Mehr › Preis ausrechnen*): Stückzahl, eigene Arbeitszeit × Stundensatz, Extras (Verpackung, Versand) und, nur beim Verkaufen, Marge und MwSt. eintragen. Die App rechnet Selbstkosten, **Stückpreis** (auf Wunsch aufgerundet, z. B. auf 0,50 €) und Gesamtpreis. Grundlage sind die erfassten Drucke; solange noch nichts gedruckt ist, schätzt sie die Druckkosten aus den **geplanten Dateien** (Gramm und Zeit aus dem Slicer, Material zum Preis der passenden Rolle). Beim Verkaufen gibt *Angebotstext kopieren* einen kurzen Text ohne die eigenen Kosten, z. B. für eine Nachricht. Standard-Stundensatz und MwSt.: *Einstellungen › Preise für die Berechnung* (MwSt. 0 = Kleinunternehmer/privat).
+- **Arbeitsschritte mit Zeit** (ab Werk aus): Erfasse mehrere Schritte, zum Beispiel „Lackieren“, 20 Minuten, 4 Mal. Die App zählt die Zeiten zusammen und rechnet mit deinem Stundensatz. Mit dem Häkchen darunter stehen die Schritte ohne Einzelbeträge auf Angebot und Rechnung.
 - **Ausgaben & Verbrauch** (*Mehr › Auswertung*): Ausgaben nach Kategorie und im Zeitverlauf, Filament nach Material und Hersteller, Filament-Verbrauch, Druckkosten und Fehldrucke, „Wo hakt es?“ (Probleme, also Fehldrucke, Teilweise und Mängel, nach Druckplatte, Hotend und Material mit Grund). Druckstunden, Filament und Druckkosten je Monat stehen im Reiter *Druckstatistik*. Oben wählst du den **Zeitraum** (aktueller oder letzter Monat, letzte 6 oder 12 Monate, ein Jahr oder ein Monat, alles); er gilt gemeinsam für *Ausgaben & Verbrauch*, *Druckstatistik* und *Ausgaben* und wird gemerkt. Lagerbestand, Reichweite und Garantien zeigen immer den Stand von heute. **Diagrammart:** Unter *Ausgaben & Verbrauch* wählst du über jedem Diagramm *Balken*, *Linie*, *Fläche* oder, wo es um Anteile geht (Kategorien, Material), *Torte*. Tippst du auf einen Balken, einen Punkt oder ein Stück, steht der Wert darunter. Unter dem Diagramm gibt es die Werte als Tabelle. Die Wahl gilt je Diagramm und Konto und bleibt nach dem Neuladen.
+- **Zahlen oben:** Ausgaben, Drucke, Druckzeit, gedrucktes Filament, Druckkosten und Erfolgsquote. Unter jeder Zahl liest du, wie sie sich gegenüber dem gleich langen Zeitraum davor verändert hat. Läuft dein Zeitraum noch, vergleicht die App denselben Teil: den 1. bis 12. dieses Monats mit dem 1. bis 12. des Vormonats. Bei *Alles* gibt es keinen Vergleich, ebenso solange deine Daten den Zeitraum davor nicht ganz abdecken. Darunter stehen der Schnitt je Woche und die Zahl der leer gewordenen Rollen. Die Einzelheiten klappst du nach Themen auf.
 - **Kosten je Drucker**: Anschaffung, zugeordnetes Zubehör, Ersatzteile, Hotends und Druckplatten, Filament und Strom je Drucker, dazu die laufenden Kosten pro Druckstunde. Zuordnen: bei Ausgaben, Hotends oder Druckplatten *Gehört zu Drucker* wählen. Jeder Drucker hat seine eigene Platte „liegt im Drucker“, die beim Buchen vorbelegt wird. Unter <span class="ui">Mehr › Auswertung › Ausgaben</span> filterst du oben nach Drucker und Zeitraum. Wie Strom und Verschleiß in die Kosten eingehen: Kapitel 19.
 
 <!--{div .pair .solo}-->
@@ -1630,9 +1915,20 @@ Ein Zettel je Projekt für eine Bestellung. Ab Werk aus: *Einstellungen › Funk
 
 - Auf dem Zettel stehen Kunde, Projekt, Termin, die Teile mit Material, Farbe und „x von y gedruckt“, deine Notiz und die Schritte. Preise stehen nicht drauf.
 - Du hakst Schritte ab, die App zeigt Datum und Namen. *Gedruckt* hakt sie selbst ab, sobald die Stückliste vollständig ist. Die Vorgabe der Schritte änderst du in den Einstellungen in der Gruppe *Auftragszettel*.
+- Mit **＋ Schritt** ergänzt du einen Schritt nur für diese Bestellung. Beim Tippen schlägt die App übliche Nacharbeit vor, zum Beispiel Schleifen. Hat das Projekt *Arbeitsschritte mit Zeit*, holst du sie mit **Arbeitsschritte übernehmen** auf den Zettel.
 - *Versendet oder abgeholt* fragt nach, schließt das Projekt ab und setzt den Druckwunsch auf abgeholt.
 - Versanddienst, Sendungsnummer und Datum trägst du selbst ein. Die App fragt bei keinem Dienst nach und schickt dem Kunden nichts.
 - **Zettel drucken** liefert eine A4-Seite mit Kästchen und QR-Code. Wer ihn scannt, muss angemeldet sein. Mehrere Zettel druckst du in der Projektliste mit *Auftragszettel drucken*.
+
+### Shop-Bestellungen einlesen (Beta)
+
+Mit nachgebauten Dateien geprüft, nicht mit einem echten Shop. Du verkaufst über Etsy, Shopify oder eBay? Lade dort deine Bestellungen als CSV-Datei herunter. Wähle in Layerholm *Ich verkaufe* und schalte unter *Einstellungen › Funktionen › Projekte* die Funktion *Shop-Bestellungen einlesen* ein. Bei den Projekten findest du dann den Knopf. Nach **Datei wählen** siehst du eine Vorschau. Die App legt erst etwas an, wenn du klickst. Stornierte, erstattete und unbezahlte Bestellungen hakt sie nicht an. Etsy liefert zwei Dateien, die zweite lädst du mit *Zweite Etsy-Datei dazuladen* dazu. Bei anderen Dateien ordnest du die Spalten selbst zu, die App merkt sich das.
+
+<figure class="desk"><img src="../booklets/images/desk-step-shop-orders.jpg" alt="Bildschirmfoto (PC): Shop-Bestellungen: Vorschau vor der Übernahme"><figcaption><span class="chip">PC</span>Shop-Bestellungen: Vorschau vor der Übernahme</figcaption></figure>
+
+Je Bestellung entsteht ein Projekt mit Artikeln, Preis, Kanal und Bestellnummer. Als Preis nimmt die App, was der Käufer gezahlt hat, abzüglich der Steuer, die der Shop einbehält. Beträge in fremder Währung rechnet sie nicht um, du trägst den Eurobetrag ein. Die App druckt nichts, schreibt keine Rechnung und bucht nichts vom Bestand ab.
+
+Name, Anschrift, E-Mail, Telefon und Wunschtexte der Käufer (zum Beispiel eine Gravur) übernimmt Layerholm nur, wenn du den Haken setzt. Dann legt die App die Käufer als Kunden an. Ohne Haken übernimmt sie von ihnen nur das Land. Hat der Käufer einen Wunschtext geschrieben, erinnert dich das Projekt daran, im Shop nachzusehen. Hast du zwei Shops derselben Art, trag beim Einlesen den Namen des Shops ein. Liegt ein Projekt im Papierkorb, sagt die Vorschau das: Stell es dort wieder her, statt die Bestellung neu anzulegen. Die Datei speichert die App nicht. Den letzten Import nimmst du mit einem Klick zurück, geänderte Projekte bleiben.
 
 **Lizenz-Hinweis** (ab Werk aus, braucht die Modell-Bibliothek): Die App zeigt beim Kalkulieren mit Verkaufspreis, im Projekt mit Kunde oder Verkauf und beim Buchen in *Fertige Teile*, was die eingetragene Lizenz der Datei sagt. Steht in der Datei nichts, siehst du nichts, und das erlaubt dir keinen Verkauf. Keine Rechtsberatung.
 
@@ -1669,11 +1965,13 @@ Unter *Mehr › Selten gebraucht › Maßstab* rechnest du aus zwei Maßen die P
 
 ### Jahresrückblick
 
-*Mehr › Auswertung › Jahresrückblick*: Drucke, Kilogramm, Druckzeit, Kosten, gekaufte und leer gedruckte Rollen, Filament je Monat, Lieblingsfarben, Materialien, meistgedruckte Modelle, Drucker im Vergleich, längster und schwerster Druck.
+*Mehr › Auswertung › Jahresrückblick*: Drucke, Kilogramm, Druckzeit, Kosten, gekaufte und leer gedruckte Rollen, Filament je Monat, Lieblingsfarben, Materialien, meistgedruckte Modelle, Drucker im Vergleich, längster und schwerster Druck. Der Jahresrückblick beginnt mit demselben Gesamtbild, *Als Bild speichern* legt es auf deinem Gerät ab. Die Strecke rechnet die App je Material, in Metern oder Kilometern.
 
 ### Monatsrückblick
 
-*Mehr › Auswertung › Monatsrückblick*: Dein Druckmonat als Karten. Du siehst Drucke, Druckstunden, Filament in Kilogramm mit den Farben, Kosten, beliebteste Farbe und Material, längsten Druck und Erfolgsquote. Mit den Monatsknöpfen oben holst du frühere Monate. Unter jeder Karte speicherst du mit *Als Bild speichern* eine PNG-Datei. Das Bild entsteht auf deinem Gerät und geht nirgendwohin. Auf den Karten stehen keine Namen von Drucken, Gästen oder Kunden. Hat dein Strommesser Werte vom eigenen Strom, nennt die Kostenkarte die Kilowattstunden aus deiner Anlage. Das ist an einer echten Solaranlage noch ungeprüft. Abschalten: *Einstellungen › Funktionen › Auswertung › Monatsrückblick*.
+*Mehr › Auswertung › Monatsrückblick*: Dein Druckmonat. Mit den Monatsknöpfen oben holst du frühere Monate. Oben steht ein Bild aus Menge, Farben, Drucken, Druckzeit und Strecke, darunter Kacheln, zum Beispiel für Kosten oder Erfolgsquote. Tippe auf eine Kachel, dann siehst du ihr Bild und speicherst es mit *Als Bild speichern* einzeln. Das Bild entsteht auf deinem Gerät und geht nirgendwohin. Das Gesamtbild zeigt weder Beträge noch Namen, das Bild der Kachel *Kosten* zeigt Beträge. Hat dein Strommesser Werte vom eigenen Strom, nennt die Kostenkarte die Kilowattstunden aus deiner Anlage. Das ist an einer echten Solaranlage noch ungeprüft. Abschalten: *Einstellungen › Funktionen › Auswertung › Monatsrückblick*.
+
+<figure class="desk"><img src="../booklets/images/desk-step-month-review.jpg" alt="Bildschirmfoto (PC): Monatsrückblick mit Bild zum Speichern"><figcaption><span class="chip">PC</span>Monatsrückblick mit Bild zum Speichern</figcaption></figure>
 
 ### Abzeichen
 
@@ -1688,97 +1986,253 @@ Unter *Mehr › Selten gebraucht › Maßstab* rechnest du aus zwei Maßen die P
 ## 16. Verkaufen: Kunden, Rechnungen, Mahnungen
 
 <!--{.lead}-->
-Nur bei „Ich verkaufe“ (Kapitel 3): Kunden, Angebote, Rechnungen, Mahnungen und das Rechnungsausgangsbuch, im Menü unter *Geld*. Die Tafel und der Kalender stehen auch ohne Verkaufen zur Verfügung.
+Nur bei „Ich verkaufe“ (Kapitel 3), im Menü unter *Geld*. Tafel und Kalender gibt es auch ohne Verkaufen.
 
 Beta: Rechnungen, Angebote und Mahnungen liefen bisher nur in automatischen Tests. Prüfe deine Belege, im Zweifel mit dem Steuerberater.
 
 <!--{/div}-->
 
-<!--{div .pair .solo}-->
+Zwei Wege führen zur Rechnung: kurz ohne Projekt oder über ein Projekt. Vorher trägst du einmal deine Rechnungsangaben ein (siehe *Vorab*). Die Bilder zeigen Beispieldaten.
 
-<figure class="desk"><img src="../booklets/images/desk-invoices.jpg" alt="Bildschirmfoto (PC): Rechnungen &amp; Mahnungen: Kennzahlen oben filtern beim Antippen" style="max-height:120mm"><figcaption><span class="chip">PC</span>Rechnungen &amp; Mahnungen: Kennzahlen oben filtern beim Antippen</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-invoices.jpg" alt="Bildschirmfoto (PC): Rechnungen &amp; Mahnungen" style="max-height:95mm"><figcaption><span class="chip">PC</span>Rechnungen &amp; Mahnungen</figcaption></figure>
+
+### Der kurze Weg: Rechnung ohne Projekt
+
+<!--{div .step}-->
+
+### Ohne Projekt, Schritt 1: Neue Rechnung
+
+Unter *Mehr › Geld › Rechnungen &amp; Mahnungen* tippst du auf **Neue Rechnung**, dann auf **Rechnung ohne Projekt**.
+
+<figure class="desk"><img src="../booklets/images/desk-step-direct-new.jpg" alt="Bildschirmfoto (PC): Der Knopf steht über der Suche"><figcaption><span class="chip">PC</span>Der Knopf steht über der Suche</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Ohne Projekt, Schritt 2: Kunde, wofür, Betrag
+
+Fülle die drei Felder aus und tippe auf **Weiter**. Ohne die Funktion „Kunden“ steht keine Anschrift darauf, dann geht es nur bis 250 €.
+
+<figure class="desk"><img src="../booklets/images/desk-step-direct-window.jpg" alt="Bildschirmfoto (PC): Das kurze Fenster"><figcaption><span class="chip">PC</span>Das kurze Fenster</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Ohne Projekt, Schritt 3: Rechnung stellen
+
+Wähle das **Leistungsdatum** und tippe auf **Rechnung stellen**. Der Eintrag steht auch unter „Projekte“, weiter geht es wie ab *Schritt 4*.
+
+<figure class="desk"><img src="../booklets/images/desk-step-direct-issue.jpg" alt="Bildschirmfoto (PC): Vor dem Ausstellen"><figcaption><span class="chip">PC</span>Vor dem Ausstellen</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .together}-->
+
+### Testmodus: erst alles ausprobieren
+
+Spiel alles durch, bevor die erste echte Rechnung rausgeht. Ein Admin schaltet den Test unter <span class="ui">Einstellungen › Rechnungen &amp; Angebote › Testmodus</span> ein.
+
+<figure class="desk"><img src="../booklets/images/desk-test-mode.jpg" alt="Bildschirmfoto (PC): Was im Test gilt und was beim richtigen Start gelöscht wird" style="max-height:95mm"><figcaption><span class="chip">PC</span>Was im Test gilt und was beim richtigen Start gelöscht wird</figcaption></figure>
+
+**Richtig starten** sichert zuerst die Daten und löscht dann alle Testbelege und Testkunden, ohne Papierkorb. Projekte, Drucke, Rollen, deine bisherigen Kunden und Einstellungen bleiben. Sobald es eine echte Rechnung oder Rechnungsnummer gibt, lässt sich der Test nicht mehr einschalten.
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Vorab: Rechnungsangaben eintragen
+
+Trag sie unter *Einstellungen › Rechnungen &amp; Angebote* ein. Ohne die Pflichtangaben stellst du keine Rechnung.
+
+<figure class="desk"><img src="../booklets/images/desk-step-invoice-details.jpg" alt="Bildschirmfoto (PC): Die App prüft die Pflichtangaben"><figcaption><span class="chip">PC</span>Die App prüft die Pflichtangaben</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 1: Kunde anlegen
+
+*Mehr › Geld › Kunden* › neuer Kunde. Die **Kundenart** bestimmt die Mahngebühren.
+
+<figure class="desk"><img src="../booklets/images/desk-step-customer-new.jpg" alt="Bildschirmfoto (PC): Neuer Kunde"><figcaption><span class="chip">PC</span>Neuer Kunde</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 2: Angebot
+
+Trag im Projekt Kunde und **vereinbarten Preis** ein und speichere. Dann **Angebot drucken** oder **Angebot als PDF**; es gilt 30 Tage.
+
+<figure class="desk"><img src="../booklets/images/desk-step-offer-buttons.jpg" alt="Bildschirmfoto (PC): Im Projekt unter „Verkauf“"><figcaption><span class="chip">PC</span>Im Projekt unter „Verkauf“</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 3: Rechnung stellen
+
+Tippe im Projekt auf **Rechnung stellen**, dann auf **Vorschau**: Die App vergibt noch keine Nummer und speichert nichts, **Zurück** führt zu den Eingaben. Bei der Gutschrift geht das auch, die Mahnung kommt als PDF. Nach dem Ausstellen änderst du nur noch über Storno oder Gutschrift.
+
+<figure class="desk"><img src="../booklets/images/desk-step-invoice-preview.jpg" alt="Bildschirmfoto (PC): Vorschau der Rechnung"><figcaption><span class="chip">PC</span>Vorschau der Rechnung</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step .wide}-->
+
+### Schritt 4: Prüfen und verschicken
+
+Die Druckansicht öffnet sich. Später findest du den Beleg unter *Rechnungen &amp; Mahnungen* mit **PDF**, **Drucken** und, mit der Funktion „E-Mail“, **Per E-Mail**.
+
+<figure class="desk"><img src="../booklets/images/desk-step-invoice.jpg" alt="Bildschirmfoto (PC): Die fertige Rechnung"><figcaption><span class="chip">PC</span>Die fertige Rechnung</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 5: Zahlung eintragen
+
+Tippe den Beleg an, fülle Betrag, Datum und Art aus, dann **+ Zahlung eintragen**. Teilzahlungen gehen auch.
+
+<figure class="desk"><img src="../booklets/images/desk-step-payment.jpg" alt="Bildschirmfoto (PC): Beleg mit Zahlung"><figcaption><span class="chip">PC</span>Beleg mit Zahlung</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 6: Mahnen
+
+Der Reiter *Mahnungen* zeigt überfällige Rechnungen mit der nächsten Stufe. Prüfe Gebühr, Frist und Text, dann **Erstellen**.
+
+<figure class="desk"><img src="../booklets/images/desk-step-reminder.jpg" alt="Bildschirmfoto (PC): Zahlungserinnerung"><figcaption><span class="chip">PC</span>Zahlungserinnerung</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 7a: Stornieren
+
+War die ganze Rechnung falsch: Beleg öffnen › **Stornieren** (nur Admin). Danach stellst du die Rechnung neu, schon gezahltes Geld rechnet die App an.
+
+<figure class="desk"><img src="../booklets/images/desk-step-cancel.jpg" alt="Bildschirmfoto (PC): Stornieren"><figcaption><span class="chip">PC</span>Stornieren</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Schritt 7b: Gutschrift
+
+Für einen Teilbetrag: Beleg öffnen › **Gutschrift** (nur Admin). Zahlt der Kunde dann zu viel, steht „Erstattung offen“.
+
+<figure class="desk"><img src="../booklets/images/desk-step-credit.jpg" alt="Bildschirmfoto (PC): Gutschrift"><figcaption><span class="chip">PC</span>Gutschrift</figcaption></figure>
 
 <!--{/div}-->
 
 ### Tafel, Kalender und Kunden
 
-- **Tafel** (*Mehr › Tafel &amp; Kalender*; ohne „Ich verkaufe“ heißt die Kachel *Projekte: Tafel &amp; Kalender*): Projekte wandern durch Anfrage → Angebot → In Druck → Fertig → Abgeholt/verschickt. Am PC per Ziehen in eine andere Spalte, am Handy Karte antippen › „Verschieben nach …“. Je Spalte Anzahl und offener Betrag (gibt es eine Rechnung, das, was auf ihr noch fehlt); Suche, Schnellfilter „unbezahlt“/„überfällig“ und eine Listenansicht. **Kalender:** Liefertermine als Tag, Woche oder Monat; zu volle Tage sind rot. Am Handy zeigt der Monat je Tag einen Balken mit der Anzahl. Tippst du darauf, siehst du die Projekte des Tages.
+Unter *Mehr › Tafel &amp; Kalender* wandern Projekte von Anfrage bis Abgeholt/verschickt. Bei „Nur für mich“ heißen die Spalten Idee, Geplant, In Druck, Fertig und Erledigt. Am Handy tippst du eine Karte an › „Verschieben nach …“.
 
-<!--{div .pair style="grid-template-columns:140mm;justify-content:center"}-->
+- **Stand-Link** (ab Werk aus): Der Kunde sieht ohne Anmeldung nur Name, Stand, Termin und Fortschritt. Solange das Projekt abgeschlossen ist, öffnet der Link nicht mehr.
+- **Angebot per Link annehmen** (ab Werk aus, Unterpunkt vom Stand-Link): Trag im Projekt den vereinbarten Preis ein, speichere und klick auf <span class="ui">Angebot für den Kunden freigeben</span>. Der Kunde sieht über den Stand-Link Positionen, Summe und Gültigkeit und nimmt mit seinem Namen an oder lehnt ab. Die Antwort steht unter „Wartet auf dich“. Änderst du danach Preis oder Positionen, gib das Angebot neu frei. Die App speichert Zeit, Fassung, Betrag, Namen und Nachricht, keine IP-Adresse. Sie druckt, berechnet und bucht nichts von selbst. Von unterwegs geht der Link nur, wenn deine App von außen erreichbar ist.
+- **Verkauf an Privatleute:** Für Verträge über das Internet gelten Pflichtangaben und meist ein Widerrufsrecht. Diese Texte liefert die App nicht. Klär das, bevor du die Annahme per Link nutzt.
 
-<figure class="desk"><img src="../booklets/images/desk-board.jpg" alt="Bildschirmfoto (PC): Tafel: Karten mit Preis, Termin und bezahlt" style="max-height:78mm"><figcaption><span class="chip">PC</span>Tafel: Karten mit Preis, Termin und bezahlt</figcaption></figure>
+<!--{div .pair}-->
 
-<figure class="desk"><img src="../booklets/images/desk-calendar.jpg" alt="Bildschirmfoto (PC): Kalender mit Lieferterminen" style="max-height:86mm"><figcaption><span class="chip">PC</span>Kalender mit Lieferterminen</figcaption></figure>
+<figure class="desk"><img src="../booklets/images/desk-step-offer-release.jpg" alt="Bildschirmfoto (PC): Das freigegebene Angebot im Projekt"><figcaption><span class="chip">PC</span>Das freigegebene Angebot im Projekt</figcaption></figure>
+
+<figure class="mob"><img src="../booklets/images/mob-step-offer-page.jpg" alt="Bildschirmfoto (Handy): Die Seite des Kunden"><figcaption><span class="chip m">Handy</span>Die Seite des Kunden</figcaption></figure>
 
 <!--{/div}-->
 
-- **Kunden** (*Mehr › Geld › Kunden*, Kundenkarte): Name/Firma, Ansprechpartner, Anschrift, Land, E-Mail, Telefon, USt-IdNr., Leitweg-ID/Ihr Zeichen und ein eigener Steuersatz. Dazu die **Kundenart**: Privatperson (Vorgabe), Firma, Verein oder Behörde. Sie bestimmt die Mahngebühren. Die **E-Mail-Adresse** trägt nur ein Admin ein oder ändert sie, damit keine Belege an fremde Adressen gehen. Für Werkstatt ist das Feld gesperrt. Auch die Kundenart ändert nur ein Admin, bei Firmen, Vereinen und Behörden außerdem Name und Anschrift. Den Rest der Karte speichert Werkstatt wie gewohnt. Jeder Kunde bekommt eine feste **Kundennummer** (K0001 …). Die Karte zeigt Projekte, Belege, was offen ist und den Umsatz je Kunde. Mit **Projekt anlegen** und **Rechnung stellen** geht es von dort direkt weiter. Für Admins außerdem *Auskunft herunterladen* (Stammdaten, Projekte, Belege mit Empfänger, Zahlungen, Mahnungen und verschickte Mails als Datei) und *Anonymisieren* (löscht Name und Kontaktdaten, auch in den Projekten des Kunden, in den Beschriftungen der Angebotsfotos und den Zahlungsnotizen, dazu Notizen an Unkostenbeiträgen und an Buchungen fertiger Teile, die den Namen nennen; Rechnungen und Mahnungen bleiben unverändert, weil du sie aufbewahren musst, ein anonymisierter Kunde bleibt auch nach dem Zurückspielen einer Sicherung anonym).
-- **Welche Projekte auf der Tafel stehen** (Funktion „Tafel nur für ausgewählte Projekte“, Standard an): Projekte aus Druckwünschen stehen von selbst darauf, selbst angelegte Kosten-Projekte wie eine Kalibrierung nicht (bei „Ich verkaufe“ schon). Im Projekt entscheidet der Haken **Auf der Tafel zeigen**. Schaltest du die Funktion aus, stehen alle Projekte auf der Tafel.
-- **Stand-Link** (Funktion „Stand-Link für Kunden“, ab Werk aus): ein Link je Projekt. Darüber sieht der Kunde ohne Anmeldung nur Name, Stand, Termin und Fortschritt. Solange das Projekt abgeschlossen ist, öffnet der Link nicht mehr. Öffnest du das Projekt wieder, gilt derselbe Link wieder.
+<!--{div .pair style="grid-template-columns:140mm;justify-content:center"}-->
 
-### Testmodus: erst alles ausprobieren
+<figure class="desk"><img src="../booklets/images/desk-board.jpg" alt="Bildschirmfoto (PC): Tafel" style="max-height:70mm"><figcaption><span class="chip">PC</span>Tafel</figcaption></figure>
 
-Bevor deine erste echte Rechnung rausgeht, spielst du alles durch: Kunde, Angebot, Rechnung, Teilzahlung, Storno, Gutschrift und Mahnungen. Du schaltest den Test ein, wenn du „Ich verkaufe“ wählst, oder später unter <span class="ui">Einstellungen › Rechnungen &amp; Angebote › Testmodus</span>. Das kann nur ein Admin.
+<figure class="desk"><img src="../booklets/images/desk-calendar.jpg" alt="Bildschirmfoto (PC): Kalender mit Lieferterminen" style="max-height:76mm"><figcaption><span class="chip">PC</span>Kalender mit Lieferterminen</figcaption></figure>
 
-<figure class="desk"><img src="../booklets/images/desk-test-mode.jpg" alt="Bildschirmfoto (PC): Das Fenster vor dem Einschalten: was im Test gilt und was beim richtigen Start gelöscht wird"><figcaption><span class="chip">PC</span>Das Fenster vor dem Einschalten: was im Test gilt und was beim richtigen Start gelöscht wird</figcaption></figure>
+<!--{/div}-->
 
-- **Daran erkennst du den Test:** Auf den Seiten und Fenstern rund ums Verkaufen steht der Hinweis „Testmodus“. Testnummern beginnen mit `TEST-` (Kunden mit `TEST-K`). Auf PDF und E-Rechnung steht „TEST, keine gültige Rechnung“.
-- **Mails** gehen nur an die E-Mail-Adresse aus deinen Rechnungsangaben, ohne diese an die Absender-Adresse des Mailservers. Der Betreff beginnt mit „TEST“.
-- **Zahlen:** Testbeträge stehen nicht in der Jahresliste, im Monatsbericht, im Belegarchiv und in der Datenauskunft für Kunden. In der Kundenkarte zählen sie mit, solange der Test läuft.
-- **Mahnen:** Eine Testrechnung kannst du sofort mahnen, auch wenn sie noch nicht fällig ist.
-- **Richtig starten:** Tippe im Hinweis auf „Richtig starten“. Die App nennt die Zahlen, du setzt den Haken. Dann sichert sie die Daten und löscht Testrechnungen, Gutschriften, Stornos, Zahlungen, Mahnungen und Testkunden. Sie kommen nicht in den Papierkorb. Projekte, Drucke, Rollen, Wünsche, deine bisherigen Kunden und deine Einstellungen bleiben. Rechnungsnummer, „bezahlt“, Stufe und Testkunde an deinen Projekten setzt die App zurück. Was du selbst geändert hast, bleibt.
-- **Danach** bekommt deine erste Rechnung die erste echte Nummer. Sobald es eine echte Rechnung oder Rechnungsnummer gibt, lässt sich der Test nicht mehr einschalten.
-- Wechselst du im Test auf „Nur für mich“ oder „Für Freunde“, bleiben die Testdaten gekennzeichnet und der Test läuft beim Zurückwechseln weiter.
-- **Vor einem Zurück auf eine ältere Version** beende den Test. Ältere Versionen zeigen Testrechnungen sonst wie echte. Der Rückweg unter Linux löscht die Testdaten selbst, bei Docker und Home Assistant passiert das nicht.
+*Mehr › Geld › Kunden* zeigt je Kunde Projekte, Belege, offenen Betrag und Umsatz. *Rechnungen &amp; Mahnungen* listet alle Belege mit Summen, Filtern und „CSV“.
 
-### Rechnungsangaben und Pflichtangaben
+| Knopf in der Kundenkarte (Admin) | Was er tut |
+|---|---|
+| *Auskunft herunterladen* | Stammdaten, Projekte, Belege, Zahlungen, Mahnungen und verschickte Mails als Datei |
+| *Anonymisieren* | Löscht Name und Kontaktdaten, auch in Projekten, Fotobeschriftungen und Notizen. Rechnungen und Mahnungen bleiben unverändert, weil du sie aufbewahren musst. Gilt auch nach dem Zurückspielen einer Sicherung. |
 
-- *Einstellungen › Rechnungen &amp; Angebote*: Name/Firma, Inhaber, Anschrift in Feldern, E-Mail, Telefon, Steuernummer und/oder USt-IdNr., „Kleinunternehmer nach § 19 UStG“, Handelsregister (nur Firmen), IBAN (wird geprüft), BIC, Bank, Kontoinhaber, Zahlungsziel, Fußzeile und Logo. Hast du „Ich verkaufe“ gewählt und noch keinen Steuersatz festgelegt, steht hier ein Hinweis. Angebote mit 0 % ohne Kleinunternehmer-Haken erstellt die App nicht.
-- Oben zeigt die App, ob alle **Pflichtangaben** da sind (§ 14 UStG: Name und Anschrift von dir und vom Kunden, Steuernummer oder USt-IdNr., Datum, fortlaufende Nummer, Menge und Art, Leistungsdatum, Netto, Steuersatz und Steuer, oder der Hinweis auf § 19 UStG) und was für die XRechnung noch fehlt. Ohne Pflichtangaben lässt sich keine Rechnung stellen.
-- **Kleinbetragsrechnung** bis 250 € brutto: Kunde und Steuernummer dürfen fehlen (z. B. Barverkauf auf dem Markt).
+### E-Rechnung und Kunden im Ausland
 
-### Angebot, Rechnung, Storno und Gutschrift
+Das **PDF** ist der Normalfall. Für eine E-Rechnung nimmst du das **ZUGFeRD-PDF** (Firmen) oder die **XRechnung** (XML, Behörden).
 
-- **Angebot**: im Projekt „Angebot drucken“ oder „Angebot als PDF“, gültig 30 Tage. Hast du am Projekt einen vereinbarten Preis eingetragen, nennen Angebot und Rechnung genau diesen Betrag. Ohne ihn nimmt das Angebot das Ergebnis der Kalkulation. Ein neuer Preis gilt, sobald das Projekt gespeichert ist.
-- **Verkaufskanal und Verpackung** (Funktion *Verkaufskanäle und Verpackung*, ab Werk aus): Unter *Einstellungen › Rechnungen & Angebote › Verkaufskanäle* legst du Kanäle an. Jeder hat einen Namen, Prozent vom Preis und einen festen Betrag (höchstens 20 Kanäle, Prozent bis 50, fester Betrag bis 100 €). In der Kalkulation wählst du Kanal und Verpackung. Die Kalkulation rechnet die Gebühren in den Preis ein: Endpreis = (Preis + Verpackung + fester Betrag) / (1 − Prozent). Sie zeigt auch, was dir nach den Gebühren netto über den Selbstkosten bleibt. Die Summe im Angebot und in der Rechnung bleibt gleich. Verpackung und Gebühren stehen als eigene Zeilen darin, die Ware ist der Rest. Sind beide zusammen so hoch wie der ganze Preis, lehnt die App das ab. Kanal und Verpackung speichert das Projekt. Nach der Rechnung kannst du sie nicht mehr ändern.
-- **Produktfotos im Angebot** (Funktion „Produktfotos im Angebot“ unter *Einstellungen › Funktionen*, ab Werk aus): Im Projekt öffnest du *Produktfotos …*. Dort legst du bis zu 6 Fotos mit Beschriftung ab, zum Beispiel „Halter in Petrol“. Das Angebot führt jedes Foto als eigene Position ohne Preis auf, im PDF, in der Druckansicht und in der E-Mail. Die Fotos bleiben in der Datenbank, wandern mit jeder Sicherung und verschwinden mit dem Projekt. Die App verkleinert jedes Foto auf dem Gerät, der Server entfernt Ort und Gerät der Aufnahme. Es gibt nur JPEG, höchstens 400 KB je Foto. Holst du ein gelöschtes Projekt aus dem Papierkorb zurück, kommt es mit seinen Fotos zurück. Löschst du es dort endgültig, sind auch die Fotos weg.
-- **Rechnung stellen**: im Projekt „Rechnung stellen“, Leistungsdatum, optional „Ihr Zeichen/Leitweg-ID“ und ein Hinweis. Die Nummer ist Jahr und laufende Nummer (2026-001 …; je Jahr ab 001, nie doppelt), für Rechnungen, Stornos und Gutschriften gemeinsam. Auf der Rechnung stehen Netto, Umsatzsteuer und Brutto (bei Kleinunternehmern der Hinweis auf § 19 UStG), das Fälligkeitsdatum und die Bankverbindung.
-- **Eingefroren:** Alle Angaben der Rechnung werden beim Stellen festgehalten, Nachdrucke und XRechnung zeigen genau das, auch wenn sich Kunde oder Absender später ändern. Im Projekt sind danach Name, Kunde, Preis und Kalkulation gesperrt; Projekte und Kunden mit Belegen lassen sich nicht löschen.
-- **Stornieren** (Beleg öffnen › „Stornieren“, mit Grund): Es entsteht eine **Stornorechnung** mit eigener Nummer über den Rechnungsbetrag (abzüglich schon erteilter Gutschriften). Die Rechnung bleibt erhalten, das Projekt ist danach wieder frei. Korrigiere den Preis und stelle die Rechnung neu. Hatte der Kunde schon gezahlt, ganz oder zum Teil, zählt das Geld für die neue Rechnung: Sie nennt den erhaltenen Betrag und verlangt nur den Rest. Zurückgezahltes Geld zählt nicht noch einmal.
-- **Gutschrift** (Beleg öffnen › „Gutschrift“): für einen Teilbetrag, z. B. Preisnachlass wegen Mängeln. Sie bezieht sich auf die Rechnung und mindert den offenen Betrag.
-- **XRechnung (XML)** bei jedem Beleg: E-Rechnung nach XRechnung 3.0; Storno und Gutschrift beziehen sich auf die Rechnung. Dafür braucht es zusätzlich deine E-Mail und Telefonnummer sowie E-Mail und Anschrift des Kunden. Testbelege (Rechnung, Storno, Gutschrift, Kleinunternehmer, Lieferung ins Ausland) haben am 25.12.2026 das amtliche Prüfprogramm der KoSIT bestanden (XRechnung 3.0.2). Ob das Portal deines Kunden sie annimmt, ist nicht getestet.
-- **Kunden im Ausland:** Land (und bei Firmen die USt-IdNr.) in der Kundenkarte eintragen. Beim Stellen schlägt die App die Steuerart vor: Firma in einem anderen EU-Land mit USt-IdNr. → *steuerfreie innergemeinschaftliche Lieferung*; Kunde außerhalb der EU → *steuerfreie Ausfuhrlieferung*; Privatkunde in der EU → normal mit deutscher Umsatzsteuer. Steuerfrei heißt: Der vereinbarte Preis ist der Nettobetrag. Die Rechnung trägt den gesetzlichen Hinweis. Für die innergemeinschaftliche Lieferung brauchst du und der Kunde je eine USt-IdNr.; die Rechnung nennt beide. Innergemeinschaftliche Lieferungen gehören in die Zusammenfassende Meldung, für die Ausfuhr braucht es einen Nachweis.
-- **Wann eine E-Rechnung Pflicht ist:** Empfangen müssen sie alle Unternehmen seit 2025. Ausstellen bei Rechnungen an Firmen im Inland ab 2027 Unternehmen mit mehr als 800.000 € Vorjahresumsatz, ab 2028 alle. Ausgenommen: Kleinunternehmer, Kleinbeträge bis 250 € und Rechnungen an Privatleute. Ein PDF ist keine E-Rechnung. Stand: November 2026. Keine Steuerberatung. Frag im Zweifel nach.
+Testbelege haben am 25.12.2026 das Prüfprogramm der KoSIT bestanden (XRechnung 3.0.2). Ob das Portal deines Kunden sie annimmt, ist nicht getestet.
 
-### Rechnungsausgangsbuch und Zahlungen
+Trag bei Kunden im Ausland Land und USt-IdNr. ein. Steuerfrei heißt: Der Preis ist netto, die Rechnung trägt den gesetzlichen Hinweis.
 
-- *Mehr › Geld › Rechnungen &amp; Mahnungen*: alle Rechnungen, Stornorechnungen und Gutschriften mit Kunde, Betrag und Status **offen, teilweise bezahlt, überfällig, bezahlt, storniert** oder **Erstattung offen**. Oben die Summen (berechnet, Gutschriften/Storno, bezahlt, offen, davon überfällig), Filter nach Jahr und Status, Suche nach Rechnungsnummer, Kunde oder Projekt, „CSV“ für Steuerberatung oder Tabellenprogramm. Sind Rechnungen aus anderen Jahren noch offen, stehen Zahl und Betrag über den Summen; **Alle Jahre zeigen** öffnet sie. *Neue Rechnung* sucht Kunde oder Projekt. Fehlt ein passendes, legt **Neues Projekt anlegen** es mit Kunde und Preis an und führt danach zu *Rechnung stellen*.
-- **Formate und Versand:** Das **PDF** ist der Normalfall. Verlangt der Kunde eine E-Rechnung, nimmst du das **ZUGFeRD-PDF** (PDF mit Daten, für Firmen) oder die **XRechnung** (nur Daten, XML, für Behörden). Das Format für Mail und Belegarchiv stellst du unter *Rechnungen &amp; Angebote* ein. Mit der Funktion „E-Mail“ verschickt die App Belege direkt, mit Textbausteinen.
-- **Zahlung eintragen**: Beleg antippen, Betrag, Datum und Art (Überweisung, Bar, PayPal …) eintragen, auch Teilzahlungen. Sind Mahngebühren offen, schlägt die App Rechnung und Gebühr als eine Summe vor. Dieselbe Zahlung, Gutschrift oder Mahnung kurz hintereinander zweimal abgeschickt (Doppelklick) legt die App nur einmal an. Ist alles bezahlt, steht das Projekt auf „bezahlt“. War das Projekt schon bezahlt, bevor du die Rechnung stellst, steht darauf „Betrag erhalten am …“ statt der Bitte um Überweisung. Eine falsch erfasste Zahlung nimmst du mit „Zurücknehmen“ (Gegenbuchung mit Grund) zurück, die App löscht sie nicht. Das darf wie Storno und Gutschrift nur ein Admin. Hat der Kunde nach einem Storno oder einer Gutschrift zu viel gezahlt, steht „Erstattung offen“; die Rückzahlung trägst du beim Storno- oder Gutschrift-Beleg ein.
-- **Einnahmen und Ausgaben im Jahr** (ab Werk aus, *Einstellungen › Datensicherung &amp; Export*): Einnahmen zählen nach Zahlungseingang (Zahlungen zu Rechnungen, Rückzahlungen werden abgezogen) mit Spalte „darin USt“, dazu Projekte ohne gültige Rechnung (auch nach einem Storno), die als bezahlt markiert sind, mit dem Steuersatz aus Kalkulation oder Kunde; Ausgaben aus Kosten und gekauften Rollen. Deckt schon gezahltes Geld nach einer Gutschrift oder nach einem Storno mit einbehaltener Gebühr eine offene Mahngebühr, trägt die Liste eine Zeile „Korrektur“ ein: Betrag 0 €, nur die USt sinkt, weil die App auf Mahngebühren keine USt rechnet. Nimmst du eine Zahlung zurück, kann Geld zur Rechnung zählen, das bisher die Gebühr deckte. Dann erhöht eine Korrekturzeile die USt. So passt die USt der Liste an jedem Tag zu dem Geld, das zur Rechnung zählt. Nur eine Aufstellung, keine Steuerberatung.
+| Kunde | Die App schlägt vor |
+|---|---|
+| Firma in einem anderen EU-Land mit USt-IdNr. | steuerfreie innergemeinschaftliche Lieferung (beide USt-IdNr. nötig, Zusammenfassende Meldung) |
+| Kunde außerhalb der EU | steuerfreie Ausfuhrlieferung (Nachweis nötig) |
+| Privatkunde in der EU | normal mit deutscher Umsatzsteuer |
 
-### Mahnungen
+**E-Rechnungspflicht:** Empfangen müssen sie alle Unternehmen seit 2025. Ausstellen an Firmen im Inland: ab 2027 mit mehr als 800.000 € Vorjahresumsatz, ab 2028 alle. Ausgenommen sind Kleinunternehmer, Kleinbeträge bis 250 € und Privatleute. Ein PDF ist keine E-Rechnung. Stand: November 2026, keine Steuerberatung.
 
-- Reiter *Mahnungen*: überfällige Rechnungen mit der jeweils nächsten Stufe, **Zahlungserinnerung**, **1. Mahnung**, **2. Mahnung**. Du stellst Wartezeit und Gebühr je Stufe und eine gemeinsame Zahlungsfrist ein (höchstens drei Werte). Die Wartetage zählen bei der Erinnerung ab Fälligkeit, danach ab der vorigen Stufe. Sie dürfen von Stufe zu Stufe nicht kleiner werden (Vorgabe 7; 14; 14), die Frist ist ab Werk 10 Tage. Gebühren sind nie negativ; die Mahnung gibt es als PDF oder per E-Mail. Gemahnt werden kann erst nach Fälligkeit; die App meldet jede fällige Stufe einmal.
-- **Mahngebühren nach Kundenart:** Die Zahlungserinnerung ist immer gebührenfrei. Bei **Privatpersonen und Vereinen** nur tatsächliche Kosten, zusammen höchstens 5 € je Rechnung. Bei **Firmen und Behörden** nur die Pauschale nach § 288 Abs. 5 BGB (einmal je Rechnung, höchstens 40 €). Der Mahnungs-Dialog zeigt den Höchstbetrag und den Grund.
-- Beim Storno entfallen die Mahngebühren. Schon gezahlte lassen sich mit erstatten, außer du hakst im Storno-Fenster *Mahngebühren einbehalten* an (Kunde war im Verzug).
+**Pflichtangaben** nach § 14 UStG: Name und Anschrift von dir und vom Kunden, Steuernummer oder USt-IdNr., Datum, fortlaufende Nummer, Menge und Art, Leistungsdatum, Netto, Steuersatz und Steuer oder der Hinweis auf § 19 UStG. Bis 250 € brutto dürfen Kunde und Steuernummer fehlen.
+
+### Mahngebühren
+
+| Kundenart | Gebühr |
+|---|---|
+| Alle, Zahlungserinnerung | immer gebührenfrei |
+| Privatperson, Verein | nur tatsächliche Kosten, zusammen höchstens 5 € je Rechnung |
+| Firma, Behörde | nur die Pauschale nach § 288 Abs. 5 BGB, einmal je Rechnung, höchstens 40 € |
 
 <!--{.small}-->
 Die Grenzen sind vorsichtig gewählt und keine Rechtsberatung. Frag im Zweifel Steuerberatung oder Anwalt.
 
 <!--{div .tip tight}-->
-**Aufbewahrung, deine Verantwortung:** Für die Sicherung und die ordnungsgemäße Aufbewahrung deiner Rechnungen und Belege bist du selbst verantwortlich. In Deutschland sind Rechnungen und Buchungsbelege in der Regel **8 Jahre**, Bücher, Aufzeichnungen und Jahresabschlüsse **10 Jahre** aufzubewahren, unverändert und jederzeit lesbar. Was genau für dich gilt, sagt dir deine Steuerberatung. Die App hilft (Sicherung, Kopie auf NAS, Belegarchiv), ersetzt das aber nicht. Keine Rechtsberatung.
+**Aufbewahrung, deine Verantwortung:** Rechnungen und Buchungsbelege bewahrst du in Deutschland in der Regel **8 Jahre** auf, Bücher und Jahresabschlüsse **10 Jahre**, unverändert und lesbar. Die App hilft dabei, ersetzt das aber nicht. Keine Rechtsberatung.
 <!--{/div}-->
 
 ### Belegarchiv auf dem NAS
 
-Funktion „Belegarchiv auf NAS / Freigabe“ (Standard aus), eingerichtet unter *Einstellungen › Datensicherung &amp; Export › Aufbewahrung und Belegarchiv* (nur Admin):
+Die Funktion „Belegarchiv auf NAS / Freigabe“ (Standard aus) richtet ein Admin unter *Einstellungen › Datensicherung &amp; Export › Aufbewahrung und Belegarchiv* ein. Sie legt jeden Beleg als Datei ab und überschreibt nie eine vorhandene.
 
-- **Belege als Dateien:** jede Rechnung, Stornorechnung, Gutschrift und Mahnung als PDF, je nach *Rechnungsangaben › E-Rechnung* zusätzlich als XRechnung (XML) oder gleich als ZUGFeRD-PDF, in `Belege\2026\` usw. Dateiname: Datum, Art, Nummer, z. B. `2026-03-14_Rechnung_2026-012.pdf`. Eine Datei, die schon dort liegt, wird **nie überschrieben**. Hat eine gleichnamige Datei einen anderen Inhalt (z. B. von Hand geändert), bleibt sie, wie sie ist, und die App meldet es.
-- **Kundendaten:** Kunden, Projekte mit Kunde und Rechnungsausgangsbuch als CSV in `Kundendaten\Datum_Uhrzeit\`. Wegen des Datenschutzes bleiben nur so viele Stände wie eingestellt (Vorgabe 8); ältere löscht die App, aber nur ihre eigenen Ordner und nur, wenn darin keine fremden Dateien liegen.
-- **Ziel:** vorgeschlagen ist dieselbe Freigabe wie bei der *Kopie auf Netzlaufwerk / NAS*; ein eigenes Ziel geht genauso (Freigabe `\\nas\buchhaltung` mit Benutzer/Passwort oder ein Ordner wie `/mnt/belege`). Das Passwort bleibt auf dem Rechner der App.
-- **Wann:** Belege *nach jedem neuen Beleg* (Vorgabe), täglich, wöchentlich oder nur mit *Jetzt sichern*, mit gewählter Uhrzeit; Kundendaten täglich oder wöchentlich (Vorgabe: sonntags 3:30). Getrennt, weil Belege bald nach dem Erstellen draußen liegen sollen, ein Kundendaten-Stand aber ältere verdrängt. Dazu *Verbindung testen* und *Jetzt sichern*.
-- **Status:** Darunter steht, wann zuletzt abgelegt wurde, wie viele Dateien neu sind und ob etwas schiefging; ebenso in *Mehr › Status & Updates* und als Home-Assistant-Sensor „Belegarchiv Problem“. Fehler und nicht überschriebene Dateien kommen als Benachrichtigung „Belegarchiv“.
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Testmodus: Kennzeichen | Nummern beginnen mit `TEST-`, auf PDF und E-Rechnung steht „TEST, keine gültige Rechnung“. |
+| Testmodus: Zahlen | Testbeträge stehen nicht in Jahresliste, Monatsbericht, Belegarchiv und Datenauskunft, in der Kundenkarte schon. |
+| Testmodus: andere Betriebsart | Die Testdaten bleiben gekennzeichnet, der Test läuft beim Zurückwechseln weiter. |
+| Testmodus: Mails | Gehen nur an deine eigene Adresse aus den Rechnungsangaben, Betreff mit „TEST“. |
+| Testmodus und ältere Version | Beende den Test vorher, sonst sehen Testrechnungen dort echt aus. Nur der Rückweg unter Linux löscht sie selbst. |
+| Vereinbarter Preis fehlt | Das Angebot nimmt das Ergebnis der Kalkulation. |
+| 0 % Umsatzsteuer ohne Kleinunternehmer-Haken | Die App erstellt kein Angebot. |
+| XRechnung | Braucht deine E-Mail und Telefonnummer und E-Mail und Anschrift des Kunden. |
+| Schon bezahlt vor der Rechnung | Darauf steht „Betrag erhalten am …“. |
+| Zu viel gezahlt | Die Rückzahlung trägst du beim Storno- oder Gutschrift-Beleg ein. |
+| Beleg später | Angaben bleiben wie beim Stellen. Projekte und Kunden mit Belegen lassen sich nicht löschen. |
+| Belegnummern | Rechnungen, Stornos und Gutschriften zählen gemeinsam je Jahr ab 001. |
+| Falsche Zahlung | **Zurücknehmen** (nur Admin) bucht gegen, gelöscht wird nichts. |
+| Doppelklick | Zahlung, Gutschrift oder Mahnung entsteht nur einmal. |
+| Mahnstufen | Wartezeit, Gebühr und Frist stellst du ein (Vorgabe 7, 14, 14 Tage, Frist 10 Tage). |
+| Storno mit Mahngebühr | Gebühren entfallen, außer du hakst *Mahngebühren (Betrag) einbehalten (Kunde war im Verzug)* an. |
+| E-Mail-Adresse eines Kunden | Trägt nur ein Admin ein, damit keine Belege an fremde Adressen gehen. |
+| Kundenart, Name, Anschrift | Die Kundenart ändert nur ein Admin, bei Firmen, Vereinen und Behörden auch Name und Anschrift. |
+| Verkaufskanäle und Verpackung (ab Werk aus) | Gebühren rechnet die Kalkulation in den Preis ein und zeigt sie als eigene Zeilen. |
+| Produktfotos im Angebot (ab Werk aus) | Bis zu 6 Fotos je Projekt. Die App entfernt Ort und Gerät der Aufnahme. |
+| Tafel | Projekte, die du auf der Tafel anlegst, stehen darauf. Projekte, die du unter *Projekte* anlegst, fehlen dort ohne „Ich verkaufe“. Der Haken **Auf der Tafel zeigen** entscheidet; abschaltbar unter *Funktionen*. |
+| Einnahmen und Ausgaben je Jahr (ab Werk aus) | Unter *Datensicherung &amp; Export*. Zählt nach Zahlungseingang, mit Korrekturzeilen für die USt. Gekaufte Drucker und AMS stehen nicht darin. Nur eine Aufstellung, keine Steuerberatung. |
+| Belegarchiv: Fehler | Kommen als Benachrichtigung „Belegarchiv“ und stehen unter *Mehr › Status & Updates*. |
+| Belegarchiv: Passwort | Bleibt auf dem Rechner der App. |
+| Belegarchiv: Kundendaten | Als CSV; aus Datenschutzgründen bleiben nur die letzten Stände (Vorgabe 8). |
+| Nachdruck und E-Rechnung | Zeigen den Stand vom Ausstellen, auch wenn sich Kunde oder Absender später ändern. |
+| Testrechnung mahnen | Geht sofort, auch vor der Fälligkeit. |
+| Höchstbetrag der Mahngebühr | Privatperson und Verein 5 €, Firma und Behörde 40 € je Rechnung. Der Mahnungs-Dialog zeigt Betrag und Grund. |
+| Belegarchiv: Ziel | Die Freigabe der Kopie auf Netzlaufwerk / NAS, eine eigene Freigabe mit Benutzer und Passwort oder ein Ordner. |
+| Belegarchiv: Zeitplan | Belege nach jedem neuen Beleg (Vorgabe), täglich, wöchentlich oder per *Jetzt sichern*; Kundendaten täglich oder wöchentlich. |
+| Belegarchiv: Datei weicht ab | Die App lässt sie stehen und meldet es (Benachrichtigung „Belegarchiv“). |
 
 <!--{/section}-->
 
@@ -1802,16 +2256,18 @@ Wartungsaufgaben je Drucker, fällig nach Druckstunden, verdrucktem Filament (kg
 <!--{/div}-->
 
 - Oben zwischen den Druckern umschalten; eine rote Zahl („2 fällig“) zeigt, wo etwas fällig ist.
-- **Vorschläge** je Modell, z. B. „Bauplatte reinigen (Spüli, warmes Wasser)“ alle 14 Tage oder 60 Drucke, „Führungen reinigen und schmieren“ alle 200 Druckstunden und „Z-Spindeln reinigen und fetten“. Das sind Richtwerte; im Handbuch des Druckers prüfen.
+- **Vorschläge** je Modell, z. B. „Bauplatte reinigen (Spüli, warmes Wasser)“ alle 14 Tage oder 60 Drucke. Hinter dem Intervall steht seine Herkunft: *Richtwert* stammt von der App, prüf ihn im Handbuch deines Druckers. *laut Prusa* stammt aus der Prusa-Anleitung. Für Bambu Lab nennt die App nur Richtwerte.
+- **Übernehmen:** Nennt Prusa für eine alte Aufgabe einen anderen Wert, steht er darunter. Deine Aufgabe ändert sich erst, wenn du *Übernehmen* tippst, der Zähler läuft weiter.
 - Weitere Vorschläge zählen nach Menge: „Extruder-Zahnräder reinigen“ alle 10 kg und bei Bambu „Filament-Schneidmesser prüfen“ alle 2000 Drucke.
 - Aufgaben zu Abfallschacht, Trockenmittel und PTFE-Schläuchen schlägt die App nur für Drucker mit Mehrfarb-Einheit vor (Bambu und Creality K2). Ist ein Drucker noch nicht eingerichtet, rät sie kein Modell.
-- **✓ Erledigt** mit optionaler Notiz (z. B. „Schienen gesäubert, neu gefettet“) und **Kosten** (Ersatzteil, Fett). Das Protokoll zeigt, wann was gemacht wurde; die Kosten zählen bei den Kosten je Drucker mit.
+- **✓ Erledigt** mit optionaler Notiz (z. B. „Schienen gesäubert, neu gefettet“) und **Kosten** (Ersatzteil, Fett). Das Datum liegt heute oder früher. Das Protokoll zeigt, wann was gemacht wurde; die Kosten zählen bei den Kosten je Drucker mit.
 - **Druckermeldungen:** Meldet ein Bambu-Drucker etwas Wartungsartiges (schmieren, Düse verstopft, Riemen, Schneidmesser, Filter, Trockenmittel), wird die passende Aufgabe sofort fällig und zeigt den Text des Druckers.
 - Fällige Aufgaben kommen als Benachrichtigung aufs Handy.
+- **Abrasives Filament** (ab Werk aus, unter *Einstellungen › Funktionen*): Druckst du Carbon, Glasfaser, Leucht- oder Metallfilament, zählt die Düsen-Wartung doppelt und der Verschleiß im Preis 1,5-fach. Beides sind Richtwerte, du änderst sie unter *Einstellungen › Kosten*. Sie gelten nur für neue Drucke.
 
 ### Anleitungen, Ersatzteile, Fehlerhilfe
 
-- **Anleitungen zur Wartung:** je Aufgabe ein Link (Hersteller-Wiki, Video); ohne eigenen Link eine Suche in der Hilfe des Herstellers (Bambu-Wiki, Prusa, Creality, Voron).
+- **Anleitungen zur Wartung:** je Aufgabe ein Link (Hersteller-Wiki, Video). Bei Prusa öffnet *Anleitung von Prusa (englisch)* den Artikel; ohne eigenen Link eine Suche in der Hilfe des Herstellers (Bambu-Wiki, Prusa, Creality, Voron).
 - **Ersatzteile zur Wartung:** der Aufgabe ein Teil aus *Lager › Kleinteile* zuordnen, Bestand sehen, beim Erledigen abbuchen. Fehlt es, setzt du es mit einem Tipp auf den Einkaufszettel.
 - **Hilfe zu Druckerfehlern** (ab Werk an, abschaltbar): Bei einer Bambu-Fehlermeldung (HMS, der Fehlercode des Druckers) steht in der Ansicht der Mehrfarb-Einheit (<i>AMS</i>) auf der Druckerseite, im Verlauf des Drucks und in der Benachrichtigung ein Link zur Lösung. Er führt über <i>e.bambulab.com</i> zur Seite im Bambu-Wiki, ohne eigene Seite zur Übersicht. Im Link steht nur der Fehlercode.
 
@@ -1834,6 +2290,7 @@ Wartungsaufgaben je Drucker, fällig nach Druckstunden, verdrucktem Filament (kg
 
 - Funktion „Kaufbelege“ (Standard an): In der Druckerkarte unter *Einstellungen › Drucker &amp; AMS* (mit anderen Druckern als Bambu: *Drucker &amp; Mehrfarb-Einheiten*) und bei den AMS-Einheiten trägst du den Beleg mit **Kaufbeleg eintragen** (später **… bearbeiten**, nur Admin) ein, im AMS-Formular mit **Kaufbeleg (Datum, Händler, …)**: Händler, Kaufdatum, Belegnummer, Gesamtbetrag, Garantie in Monaten (Vorgabe 24) und die Datei als PDF, Foto oder E-Rechnung. Angezeigt wird „Garantie bis …“, nach Ablauf in Rot „Garantie abgelaufen am …“.
 - **Ein Beleg für mehrere Geräte:** Kam das AMS mit dem Drucker, gehören beide zum selben Beleg, je Gerät mit eigenem Betrag oder „im Lieferumfang (0 €)“. Beim zweiten Gerät wählst du oben unter „Beleg“ den vorhandenen Beleg.
+- **Combo aufteilen:** Unter den Geräten öffnest du **Combo? Preis aufteilen** und trägst ein, was Drucker und AMS einzeln kosten. Die App teilt den Preis der Combo im selben Verhältnis auf. Lässt du den Drucker leer, bekommt er den Rest. Laser und Düsen aus der Packung zählen zum Drucker. Die Abnutzung je Druckstunde rechnet die App nur aus dem Preis des Druckers, sie sinkt beim Aufteilen. Zum Kaufbeleg führen auch die Suche (Combo, Kaufbeleg, AMS Preis) und der Link auf dem leeren Einkaufszettel.
 - **Positionen:** Beim Hochladen liest die App den Beleg aus (E-Rechnungen genau, PDF-Text und Fotos als Vorschlag, gelb markiert, bitte prüfen) und bietet die Positionen an. Reichen die festen Regeln nicht und nutzt du eine KI außerhalb des Heimnetzes, geht der Beleg standardmäßig geschwärzt und ohne Foto hinaus (Kapitel 22). Je Gerät wählst du die passende Position; unter den Geräten steht, was zugeordnet ist und was übrig bleibt.
 - **Bearbeiten:** Händler, Datum, Beträge und Geräte lassen sich jederzeit ändern, ohne die Datei neu hochzuladen; „Positionen aus der Datei lesen“ liest einen gespeicherten Beleg noch einmal aus.
 - Der Betrag des Druckers ist sein Kaufpreis in der Kostenrechnung, der Betrag eines AMS steht bei *Auswertung › Kosten je Drucker* beim zugehörigen Drucker. Belege eintragen dürfen nur Admins; „Nur ansehen“ sieht nur die Garantie.
@@ -1847,7 +2304,7 @@ Wartungsaufgaben je Drucker, fällig nach Druckstunden, verdrucktem Filament (kg
 ## 18. Etiketten, QR-Deckel, Fachschilder und NFC
 
 <!--{.lead}-->
-Rollen und Fächer bekommen Codes zum Selberdrucken. Ein Scan mit dem Handy (⌖ oben rechts oder die normale Kamera) öffnet sofort die richtige Rolle oder das richtige Fach. Du erzeugst sie unter <span class="ui">Lager › Werkzeuge ▾ › QR-Codes</span> als 3MF für Bambu Studio.
+Rollen und Fächer bekommen Codes zum Selberdrucken (<span class="ui">Lager › Werkzeuge ▾ › QR-Codes</span>). Ein Scan öffnet Rolle oder Fach.
 
 <!--{div .pair}-->
 
@@ -1860,21 +2317,42 @@ Rollen und Fächer bekommen Codes zum Selberdrucken. Ein Scan mit dem Handy (⌖
 <!--{/div}-->
 
 <!--{div .tip tight}-->
-**Drucken:** Code-Seite liegt auf dem Bett, Filament 1 = Weiß (Körper), Filament 2 = Schwarz (Code und Nummer). Bis 16 Deckel pro Platte. Hakst du die Option *„Mit Aussparung für NFC-Aufkleber“* an, bekommst du auf der Rückseite Platz für einen NFC/RFID-Aufkleber: Deckel haben innen eine Fläche für einen Aufkleber mit 25 mm Durchmesser samt 0,5 mm Rand, Fach-Clips hinten eine 0,5 mm tiefe Aussparung. Die Fach-Clips werden dann 30 mm breit und der QR-Code größer.
+**Drucken:** Code-Seite aufs Bett, Filament 1 Weiß, 2 Schwarz. *„Mit Aussparung für NFC-Aufkleber“* gibt Platz für einen 25-mm-Aufkleber.
 <!--{/div}-->
 
 ### Bambu-Rollen am Chip, andere Chips, Waage
 
-Bambu-Rollen melden ihre Chip-Nummer an den Drucker. Steckt die Rolle laut App im richtigen Fach, verknüpft die App den Chip selbst und legt die Rolle danach automatisch in das Fach, in dem der Drucker sie meldet, auch nach dem Umstecken und an jedem Drucker. Unbekannte Bambu-Rollen lassen sich mit einem Tipp als neue Rolle anlegen. Ist ein Chip noch mit keiner Rolle verknüpft, zeigt die AMS-Ansicht „Bambu-Chip noch keiner Rolle zugeordnet“ mit *Zuordnen*, im Fenster auch *Ist neu: als neue Rolle anlegen*. Auf der Rollenkarte steht danach „Bambu-Chip verknüpft“. Sollen unbekannte Bambu-Rollen von selbst angelegt werden, setzt du unter <span class="ui">Einstellungen › Drucker &amp; AMS</span> den Haken dafür. **OpenPrintTag**-Chips (Prusa) liest das Handy direkt, und auf der Rollenkarte schreibst du mit *Als OpenPrintTag beschreiben* die Daten einer Rolle auf einen Chip (experimentell, gedacht für NFC-V-Chips). **TigerTag** liest nur ein Leser wie ein ESP32. Eine selbstgebaute **Waage** (ESP32, Funktion „Waage (ESP32)“, ab Werk aus) kann Gewicht und Chip-Nummer schicken; die App zieht die Leerspule ab.
+Bambu-Chips verknüpft die App selbst, sobald die Rolle im richtigen Fach steckt; sonst tippst du auf *Zuordnen*. **OpenPrintTag** liest das Handy (Beschreiben experimentell), **TigerTag** nur ein Leser wie ein ESP32. Die **Waage** (ab Werk aus) schickt Gewicht und Chip-Nummer.
 
 ### Etiketten, QR-Deckel & Farbmuster
 
-- *Mehr › Etiketten &amp; QR-Deckel* (mit der Funktion NFC-Aufkleber heißt die Kachel *Etiketten, QR-Deckel &amp; NFC*), oben: **QR-Deckel &amp; Fachschilder …**, Deckel fürs Nabenloch (mit Nummer, optional NFC) und Fachschilder für Regal, Panda Station, runde Stange (Stangen-Clip), jede Kante (Klemm-Clip), flach oder auf einem eigenen Clip-Modell als 3MF zum Drucken (dasselbe wie *▣ QR-Codes* im Lager).
-- **Deckel drucken:** Anzahl wählen und, wenn du willst, Rollen anhaken, die gleich einen Deckel bekommen. Die NFC-Mulde geht ab einem Nabenloch von 32 mm. Scannen öffnet die Rolle (Wiegen, Anbrechen, Verbraucht, Bearbeiten). Ein freier Deckel fragt, auf welche Rolle er kommt.
-- **Gedruckte verwalten …**: falsch gedruckte QR-Deckel oder Fachschilder löschen. Vorher zeigt die App, was verloren geht, auf welcher Rolle ein Deckel steckt (wird abgenommen) oder welchem Lagerort ein Fachschild zugeordnet ist. Sind es die höchsten Deckelnummern, vergibt die nächste Druckplatte sie wieder; Nummern mitten drin bleiben gesperrt, damit kein alter Deckel doppelt existiert.
-- Darunter die **Papier-Etiketten**: Rollen, Fächer oder Kleinteile auswählen, Format wählen (Etikettendrucker 62 × 29, 50 × 30, 40 × 30 mm oder A4-Bogen 3 × 8 / 3 × 7) und den **Aufbau**: *Standard* (QR-Code links, vier Zeilen Text), *QR-Code groß* (weniger Text, besser zu scannen) oder *Nur Text* (ohne QR-Code, volle Breite). Die App merkt sich die Wahl. **Etiketten öffnen** zeigt einen Druckbogen. Oben stehen **Drucken** und **Zurück**. Wähle beim Drucken 100 % und Ränder „Keine“, oder speichere die Seite als PDF. Tut sich am Handy beim Antippen nichts, öffne **Teilen** oder das Menü deines Browsers und wähle **Drucken**. Der QR-Code öffnet Rolle, Fach oder Kleinteil. **Als Bild speichern** legt jedes gewählte Etikett (bis zu 12 auf einmal) als PNG mit 300 dpi auf diesem Gerät ab, zum Beispiel für ein Etikettenprogramm. Das Bild entsteht im Browser, nichts geht ins Netz.
-- **Farbmuster (3MF)** in der Farbpalette (*Mehr › Sorten &amp; Farben* › *Farbmuster drucken*, dann Farben antippen): ein Plättchen 50 × 26 mm je Farbe mit Hersteller, Material und Farbe, unten vier Stufen 0,4–1,6 mm (wie deckend ist die Farbe?) und ein Loch zum Auffädeln. Jedes Plättchen im Slicer seiner Rolle zuweisen.
-- **Mit NFC-Mulde:** Häkchen setzen, das Plättchen wird 78 mm breit und bekommt rechts eine Mulde 26 × 26 × 0,6 mm für einen NFC-/RFID-Aufkleber (NTAG215, 25 mm). Auf dem Plättchen steht die Sortennummer (z. B. *T3*). Den Chip unter *Etiketten, QR-Deckel &amp; NFC › NFC-Aufkleber* mit „Sorte“ und der Nummer beschreiben: Er öffnet die **Sortenseite** mit allen Rollen dieser Sorte, ihren Kalibrierwerten und dem Knopf zum Nachkaufen, auch wenn gerade keine Rolle mehr da ist. Liest du den Aufkleber in der App, öffnet sie die Sorte ebenfalls.
+- **Deckel drucken:** Anzahl wählen. Die NFC-Mulde geht ab 32 mm Nabenloch.
+- **Gedruckte verwalten …** löscht Fehldrucke und zeigt vorher, was verloren geht.
+- **Papier-Etiketten:** Format und Aufbau wählen, **Etiketten öffnen**, mit 100 % und ohne Ränder drucken. Ein langer Name läuft in eine weitere Zeile, solange auf dem Etikett Platz ist. **Als Bild speichern** bleibt auf deinem Gerät.
+- **Farbmuster** (*Mehr › Sorten &amp; Farben*): ein Plättchen je Farbe, auf Wunsch mit NFC-Mulde zur Sortenseite.
+
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Deckel auf neuer Rolle | Der NFC-Link gehört zum Deckel und bleibt gültig. |
+| Höchste Deckelnummern gelöscht | Die nächste Druckplatte vergibt sie wieder, Nummern mitten drin bleiben gesperrt. |
+| Heiß getrocknete Rolle mit normalem Deckel | Die App fragt nach. |
+| Unbekannte Bambu-Rollen | Von selbst anlegen: Haken unter *Einstellungen › Drucker &amp; AMS*. |
+| Aufkleber fürs iPhone | Nicht sperren. |
+| Druck aller Codes | 3MF zweifarbig, Code-Seite aufs Bett, bis 16 Deckel je Platte. |
+| NFC-Mulde | 0,5 mm tief, für Aufkleber Ø 25 mm. Fach-Clips werden damit 30 mm breit. |
+| QR-Deckel | Nabenloch Ø 55 (Standard), 63, 52, 32 oder eigenes Maß. |
+| Flaches Schild (K-1) | 30 mm breit; Magnete Ø 6–12 mm. |
+| Farbmuster | Plättchen 50 × 26 mm, mit NFC 78 mm breit (Mulde 26 × 26 × 0,6 mm, NTAG215). |
+| Regal-Klemme drucken | Ohne Stützen, Schild nach unten, zweifarbig. Für zwei Streben eignet sich PETG, weil es nachgibt. |
+| Testdruck Klemme und Stange | A eng (Standard), B mittel, C locker, an 1, 2 oder 3 Punkten. Echte Klemmen druckt die App in A, bei Stangen wählst du die Passung. |
+| Stangen-Clip | Durchmesser 4–40 mm (Vorgabe 12) mit dem Messschieber messen. |
+| Klemm-Clip | Kante 0,8–25 mm dick, Backentiefe einstellbar. |
+| Eigener Clip | Ebene Fläche von etwa 17 × 17 mm (nur Code) oder 25 × 25 mm (mit Fachnummer). |
+| Papier-Etiketten | 62 × 29, 54 × 17, 50 × 30, 40 × 30 mm oder A4-Bogen. |
+| Scannen ohne HTTPS | Nur per Foto (⌖), ein Live-Bild braucht HTTPS. |
+| Nach dem Scan | Rolle: Wiegen, Anbrechen, Verbraucht, Bearbeiten. Freier Deckel: fragt nach der Rolle. Fach: zeigt das Lager dazu, bei der Inventur erst Fach, dann Rollen. |
 
 <!--{/section}-->
 
@@ -1886,7 +2364,7 @@ Bambu-Rollen melden ihre Chip-Nummer an den Drucker. Steckt die Rolle laut App i
 ### So sehen sie aus
 
 <!--{style="max-width:170mm"}-->
-Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rückseite als Skizze. Die gestrichelte Fläche ist die 0,5 mm tiefe Mulde für einen runden NFC-Aufkleber (NTAG213/215, Ø 25 mm), nur wenn beim Erzeugen „Mit Aussparung für NFC-Aufkleber“ angehakt ist.
+Links die Vorschau, rechts die Rückseite mit der Mulde für den NFC-Aufkleber (NTAG213/215).
 
 <!--{div .tags}-->
 
@@ -1899,7 +2377,7 @@ Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rüc
   <text x="70" y="67" text-anchor="middle" font-size="9" font-weight="700" fill="var(--accent-d)">NFC</text>
   <text x="70" y="78" text-anchor="middle" font-size="7" fill="var(--accent-d)">Ø 25 mm</text>
 </svg></div>
-      <b>QR-Deckel</b><span>Wird bündig ins Nabenloch der Spule gesteckt (Standard Ø 55 mm, 8 Rastfinger; wählbar auch Ø 63 für Sunlu 3 kg, Ø 52 (z. B. Atomic, Essentium), Ø 32 für 5-kg-Spulen oder ein eigenes Maß), steht nicht über und kann im AMS bleiben. Jeder Deckel hat eine Nummer (bei Löchern unter 45 mm nicht aufgedruckt) und wandert beim Leerwerden auf die nächste Rolle (scannen, neu zuordnen). Hitzefeste Deckel ab Nr. 901 für ASA/PC-Rollen, die heiß getrocknet werden. Setz dafür im Fenster <i>QR-Codes</i> den Haken <i>Hitzefest</i> und drucke den Deckel in ASA oder PC. Welche Materialien du heiß trocknest, steht unter <i>Einstellungen › Preise für die Berechnung › Trocknen</i>. Ordnest du einer solchen Rolle einen normalen Deckel zu, fragt die App nach.</span></div>
+      <b>QR-Deckel</b><span>Steckt bündig im Nabenloch (Standard Ø 55 mm, andere Maße wählbar) und wandert mit seiner Nummer auf die nächste Rolle. Für heiß getrocknete Rollen den Haken <i>Hitzefest</i> setzen und in ASA oder PC drucken.</span></div>
 
 <div class="tagcard"><div class="tagimgs"><img src="../booklets/images/shelf-rack.svg" alt="Regal-Klemme Vorderseite"><svg viewBox="0 0 110 140" class="sk" role="img" aria-label="Rückseite Fachschild mit NFC-Mulde">
   <rect x="25" y="10" width="60" height="104" rx="3" fill="var(--sk1)" stroke="var(--sk3)" stroke-width="1"/>
@@ -1908,7 +2386,7 @@ Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rüc
   <text x="64" y="50" text-anchor="middle" font-size="8" font-weight="700" fill="var(--accent-d)">NFC</text>
   <text x="64" y="60" text-anchor="middle" font-size="6.5" fill="var(--accent-d)">Ø 25 mm</text>
 </svg></div>
-      <b>Regal-Klemme (Nummern wie 1-01)</b><span>Für das „Filament Rack System“ von MakerWorld (Abschnitt „Am Filament-Regal“): Schild und Klemme sind ein Teil. Die Klemme wird von vorne über die Strebe geschoben und rastet auf beiden Seiten ein. Mit NFC sitzt die Mulde über der Klemme.</span></div>
+      <b>Regal-Klemme (1-01)</b><span>Für das „Filament Rack System“ (unten), rastet auf der Strebe ein.</span></div>
 
 <div class="tagcard"><div class="tagimgs"><img src="../booklets/images/shelf-panda.svg" alt="Panda-Clip Vorderseite"><svg viewBox="0 0 110 140" class="sk" role="img" aria-label="Rückseite Fachschild mit NFC-Mulde">
   <rect x="25" y="10" width="60" height="112" rx="3" fill="var(--sk1)" stroke="var(--sk3)" stroke-width="1"/>
@@ -1917,7 +2395,7 @@ Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rüc
   <text x="55" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="var(--accent-d)">NFC</text>
   <text x="55" y="70" text-anchor="middle" font-size="6.5" fill="var(--accent-d)">Ø 25 mm</text>
 </svg></div>
-      <b>Panda Station (P-1, P-2 …)</b><span>Klemm-Clip für den waagerechten Griff vor jedem Fach der Panda Station: von vorne aufschieben, eine kleine Rastnase hält ihn. Mit NFC liegt die Mulde unter den Klemm-Backen.</span></div>
+      <b>Panda Station (P-1)</b><span>Von vorne auf den Griff vor dem Fach schieben.</span></div>
 
 <div class="tagcard"><div class="tagimgs"><img src="../booklets/images/shelf-kallax.svg" alt="Kallax-Schild Vorderseite"><svg viewBox="0 0 110 140" class="sk" role="img" aria-label="Rückseite Fachschild mit NFC-Mulde">
   <rect x="25" y="10" width="60" height="104" rx="3" fill="var(--sk1)" stroke="var(--sk3)" stroke-width="1"/>
@@ -1925,7 +2403,7 @@ Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rüc
   <text x="55" y="50" text-anchor="middle" font-size="8" font-weight="700" fill="var(--accent-d)">NFC</text>
   <text x="55" y="60" text-anchor="middle" font-size="6.5" fill="var(--accent-d)">Ø 25 mm</text>
 </svg></div>
-      <b>Flach (K-1, K-2 …)</b><span>Flaches Schild, 30 mm breit, mit doppelseitigem Klebeband, zwei Schraublöchern (Streifen unten) oder Magneten (Mulden hinten, Ø 6–12 mm) befestigen. Passt an jedes Regal ohne Streben (z. B. IKEA Kallax, Metallregal). Mit NFC: Mulde mittig, Klebeband rundherum (Magnete und NFC zusammen gehen nicht).</span></div>
+      <b>Flach (K-1)</b><span>Für jedes Regal: kleben, schrauben oder mit Magneten. Magnete und NFC zusammen gehen nicht.</span></div>
 
 <!--{/div}-->
 
@@ -1937,11 +2415,11 @@ Links die Vorderseite, wie die App sie erzeugt (echte Vorschau), rechts die Rüc
 
 ### Fächer einem Lagerort zuordnen
 
-Der Buchstabe sagt, wo es hängt: Zahlen = Filament-Regal, **P-** = Panda Station, **S-** = Stangen-Clip, **C-** = Klemm-Clip, **K-** = flaches Schild, **E-** = eigener Clip. Unter <span class="ui">Einstellungen › Lager › Lagerorte › ✎</span> ordnest du jedem Lagerort seine Fachschilder zu (z. B. „Kallax oben links“ = K-2). Im Feld „QR-Etiketten“ tippst du vorhandene Schilder an oder gibst sie ein; ein Schild gehört immer zu genau einem Ort. Scannen (⌖) macht ein Foto, weil ein Live-Bild im Browser nur über HTTPS geht, und öffnet dann das Lager gefiltert auf dieses Fach; bei der **Inventur** scannst du zuerst das Fach, dann die Rollen.
+Unter <span class="ui">Einstellungen › Lager › Lagerorte › ✎</span> ordnest du jedem Lagerort seine Schilder zu. Scannen (⌖) filtert das Lager auf das Fach.
 
-**Viele Fächer auf einmal anlegen:** Im Reiter „Fächer“ trägst du unter *Reihen von–bis* und *Fach von–bis* z. B. 1-01 bis 1-21 ein. Bei **Fächer gleich anlegen in** wählst du das Lager oder Regal. Mit dem Laden der 3MF entsteht je Code ein Unterort „&lt;Lager&gt; Fach &lt;Code&gt;“ (1 Platz im Oberort), schon dem Schild zugeordnet. Schon zugeordnete Schilder bleiben unverändert, ein vorhandener Ort mit gleichem Namen wird wiederverwendet. Höchstens 200 Codes auf einmal.
+**Viele Fächer:** Im Reiter „Fächer“ Reihen und Fächer angeben; die App legt die Unterorte an.
 
-**RFID zuordnen:** Danach bietet die App **Jetzt RFID zuordnen** an (Funktion „NFC-Aufkleber“ und ein Handy mit NFC nötig). Du hältst das Handy der Reihe nach an den Chip jedes Fachs. Ein Chip, den du in dieser Runde schon benutzt hast, wird abgelehnt. Das ist noch nicht mit einem echten NFC-Handy geprüft.
+**RFID zuordnen** (Funktion „NFC-Aufkleber“, Handy mit NFC). Nicht mit einem echten NFC-Handy geprüft.
 
 <!--{/div}-->
 
@@ -1949,12 +2427,10 @@ Der Buchstabe sagt, wo es hängt: Zahlen = Filament-Regal, **P-** = Panda Statio
 
 ### NFC statt QR
 
-- Auf den Aufkleber kommt derselbe Link wie im QR-Code. <span class="ui">Mehr › Etiketten, QR-Deckel &amp; NFC › NFC-Aufkleber</span>: Art wählen (Deckel, Fach oder Sorte) und die Nummer eingeben. Beim Antippen des Feldes schlägt die App deine vorhandenen Nummern vor und zeigt darunter, was dazugehört.
-- **Android mit Chrome über HTTPS:** „Auf Aufkleber schreiben“ und den Aufkleber ans Handy halten, fertig. **iPhone** (oder ohne HTTPS): Link kopieren und mit der App **„NFC Tools“** schreiben (Schreiben › URL). Den Aufkleber nicht sperren.
-- Hältst du das Handy an Deckel oder Fach, öffnet sich die Rolle oder das Fach, auf Android und iPhone, ohne extra App. Die Links funktionieren wie die QR-Codes nur im Heimnetz.
-- Den Link findest du auch auf der Rollenkarte unter *NFC*. Hat die Rolle einen Deckel, gehört der Link zum Deckel und bleibt gültig, wenn der Deckel auf eine andere Rolle kommt.
-- Fremde Chips, etwa der Bambu-Chip in der Rolle, tragen keinen Link. Die liest die Waage oder auf Android über HTTPS der Funkwellen-Knopf oben in der Titelleiste. Die App fragt dann einmal, zu welcher Rolle der Chip gehört. Liste und Löschen: <span class="ui">Mehr › Etiketten, QR-Deckel &amp; NFC › NFC-Aufkleber</span>, Abschnitt *Zugeordnete Chips*.
-- Normale Aufkleber vertragen kein Trocknen über ~70 °C; für hitzefeste Deckel hitzefeste Tags nehmen.
+- Auf den Aufkleber kommt derselbe Link wie im QR-Code: <span class="ui">Mehr › Etiketten, QR-Deckel &amp; NFC › NFC-Aufkleber</span>.
+- **Android** schreibt ihn direkt (Chrome, HTTPS), **iPhone** mit der App „NFC Tools“. Die Links gehen nur im Heimnetz.
+- Fremde Chips ordnest du einmal einer Rolle zu. Die Zuordnung löschst du unter *Zugeordnete Chips*.
+- Normale Aufkleber vertragen kein Trocknen über ~70 °C.
 
 <!--{/div}-->
 
@@ -1970,7 +2446,7 @@ Der Buchstabe sagt, wo es hängt: Zahlen = Filament-Regal, **P-** = Panda Statio
 ### Am Filament-Regal: so sitzt die Klemme
 
 <!--{style="max-width:170mm"}-->
-Die Regal-Klemmen sind für das Regal-System **„Filament Rack System – Spool &amp; Filament Holder“** von MakerWorld gemacht: Ebenen aus PETG, die sich übereinander stapeln, je Ebene ein Filament-Karton oder eine Rolle. Die Druckdatei gibt es kostenlos hier:
+Die Klemmen passen zum **„Filament Rack System – Spool &amp; Filament Holder“** auf MakerWorld:
 
 <!--{.link}-->
 [makerworld.com/de/models/1028236-filament-rack-system-spool-filament-holder#profileId-1010841](https://makerworld.com/de/models/1028236-filament-rack-system-spool-filament-holder#profileId-1010841)
@@ -1984,16 +2460,14 @@ Die Regal-Klemmen sind für das Regal-System **„Filament Rack System – Spool
 ### Anbringen
 
 <!--{style="padding-left:5mm;margin:0 0 2mm"}-->
-1. In der App unter <span class="ui">Lager › Werkzeuge ▾ › QR-Codes › Fächer › Filament-Regal</span> die Klemme wählen, **Klemme (1 Strebe)** oder **Klemme (2 Streben, Regale nebeneinander)**, die Fachnummern eintragen (z. B. 1-01 bis 1-08) und die 3MF drucken: ohne Stützen, Schild nach unten, zweifarbig.
-1. Die Klemme von vorne über die Strebe des Fachs schieben, bis sie einrastet: An beiden Innenwänden sitzt eine Rastnase, die in die Strebe greift. Fertig, das Schild sitzt fest.
+1. Unter <span class="ui">QR-Codes › Fächer › Filament-Regal</span> Klemme für 1 oder 2 Streben wählen, Nummern eintragen, ohne Stützen drucken.
+1. Von vorne über die Strebe schieben, bis sie einrastet.
 
 <!--{div .tip tight}-->
-**Erst Testgrößen drucken, ohne QR-Code:** Drucker und Filament fallen etwas verschieden aus. Der **Testdruck ohne QR-Code** ist nur zum Anpassen der Passung da: Er spart Material und den Farbwechsel, weil er einfarbig und glatt bleibt (ohne QR-Code, Schrift und Fachnummern; Fächer musst du dafür nicht eintragen). Hake ihn unter der Klemmen-Auswahl an: Die App erzeugt die gewählte Klemme in drei Größen, **A** eng (Standard), **B** mittel, **C** locker, erkennbar an 1, 2 oder 3 Punkten oben auf der Wand (Punkt 1/2/3 = A/B/C). Probiere, ob die Klemme stramm sitzt und sich trotzdem von Hand abziehen lässt; die Testteile brauchst du danach nicht mehr. Die echten Regal-Klemmen druckt die App immer in Größe A. Für die Klemme über zwei Streben eignet sich PETG, weil es etwas nachgibt.
+**Erst den Testdruck ohne QR-Code:** drei Größen A, B, C. Die echten Klemmen druckt die App in A.
 <!--{/div}-->
 
-**Eine Strebe, links oder rechts:** Bei „Klemme (1 Strebe)“ wählst du, an welche Strebe das Schild kommt (Vorgabe: rechts). Die Klemme für links ist gespiegelt, praktisch, wenn rechts direkt ein Schrank oder das nächste Regal steht; Code und Nummer bleiben lesbar.
-
-**Innen bündig oder mittig:** „Innen bündig“ (Vorgabe) schließt das Schild innen mit der Klemme ab, ins Fach ragen 1,5 mm und über die Strebe hinaus 10,5 mm (mit NFC 20,5 mm). „Mittig“ setzt das Schild genau vor die Strebe, es steht dann auf beiden Seiten 6 mm über (mit NFC 11 mm). **Zwei Streben:** Stehen zwei Regale nebeneinander, greift die Klemme über beide Streben, das Schild sitzt mittig davor und steht je 2 mm über (mit NFC 7 mm). Die Vorschau zeigt die Strebe orange gestrichelt; Dateiname und Titel der 3MF nennen Seite und Lage. Die Auswahl merkt sich das Gerät.
+Seite (links oder rechts) und Lage (innen bündig oder mittig) wählst du dazu, die Vorschau zeigt beides.
 
 <!--{/div}-->
 
@@ -2001,14 +2475,14 @@ Die Regal-Klemmen sind für das Regal-System **„Filament Rack System – Spool
 
 ### Nummern und Lagerorte
 
-Bewährt hat sich **Ebene-Fach**: 1-01 = erste Ebene, erstes Fach. Unter <span class="ui">Einstellungen › Lager › Lagerorte</span> ordnest du jedem Lagerort seine Schilder zu (z. B. „Regal A“ = 1-01 bis 1-08). Scannen öffnet das Lager gefiltert auf dieses Fach, bei der Inventur scannst du erst das Schild, dann die Kartons.
+Bewährt hat sich **Ebene-Fach**: 1-01 = erste Ebene, erstes Fach.
 
 <!--{div .tip tight}-->
-**Andere Regale:** Für Regale ohne diese Streben gibt es den **Klemm-Clip** (C-1) für jede Kante, Dicke der Kante (0,8–25 mm) und Tiefe der Backen einstellen, das Schild hängt unter der Kante, und das flache Schild zum Kleben, Schrauben oder mit Magneten; für die Panda Station einen eigenen Clip. Passt nichts davon: **Eigener Clip** (E-1): eigenes Halter-Modell (STL, 3MF, OBJ) hochladen, die App sucht die ebenen Flächen und setzt QR-Code und Fachnummer als 0,6 mm tiefe Farbeinlage auf die gewählte. **Die Fläche muss eben sein und mindestens etwa 17 × 17 mm groß** (nur Code) oder etwa 25 × 25 mm (mit Fachnummer); die genauen Werte zeigt die App, sie hängen von der Länge der Adresse ab.
+**Andere Regale:** **Klemm-Clip** (C-1) für jede Kante oder **Eigener Clip** (E-1) mit deinem Modell; die nötige Fläche nennt die App.
 <!--{/div}-->
 
 <!--{div .tip style="margin-bottom:0" tight}-->
-**Regale mit runden Stangen (Stangen-Clip, S-1, S-2 …):** Rohr- oder Futterregale bekommen unter <span class="ui">Lager › Werkzeuge ▾ › QR-Codes › Fächer</span> den Reiter **Runde Stange**: ein C-förmiger Bügel hinter dem Schild, der von vorne auf die waagerechte Stange geklipst wird. Den **Durchmesser** der Stange (4–40 mm, Vorgabe 12) misst du mit dem Messschieber; dazu wählst du die **Passung** A eng (Standard), B mittel oder C locker. Mit NFC liegt die Mulde unter dem Bügel. Drucke zuerst den **Testdruck ohne QR-Code** (nur zum Anpassen, spart Material und Farbwechsel; 1, 2 oder 3 Punkte hinten unten links am Schild = A, B, C), wähle die Größe, die am besten sitzt, und stelle diese Passung dann für die echten Schilder ein. Sie bekommen dieselbe Größe. **Noch nicht an einem echten Regal erprobt:** Rückmeldungen über *Hilfe › Fehler melden* helfen.
+**Runde Stangen** (S-1): Durchmesser messen, Passung mit dem Testdruck wählen. **Noch nicht an einem echten Regal erprobt.**
 <!--{/div}-->
 
 <!--{/div}-->
@@ -2024,7 +2498,7 @@ Bewährt hat sich **Ebene-Fach**: 1-01 = erste Ebene, erstes Fach. Unter <span c
 ## 19. Strom und Kosten
 
 <!--{.lead}-->
-Die Druckkosten bestehen aus Filament, Strom, Verschleiß, Verbrauchsmaterial und Kleinteilen, auf Wunsch mit Fehldruck-Aufschlag. Mit Steckdosen, die Strom messen, rechnet die App mit echten Werten, je Druck, je Trocknen und je Drucker. Steckdosen ohne Messung kann sie schalten.
+Die Druckkosten bestehen aus Filament, Strom, Verschleiß, Verbrauchsmaterial und Kleinteilen, auf Wunsch mit Fehldruck-Aufschlag. Messende Steckdosen liefern echte Werte, die anderen kann die App schalten.
 
 <!--{div .pair style="grid-template-columns:96mm 1fr"}-->
 
@@ -2035,63 +2509,100 @@ Die Druckkosten bestehen aus Filament, Strom, Verschleiß, Verbrauchsmaterial un
 <!--{style="margin-top:0"}-->
 ### Welche Steckdosen gehen?
 
-- **Shelly** (Plug S, Plus, Pro, Leisten; Gen2 oder neuer), ändert sich die IP, findet die App die Leiste an ihrer MAC-Adresse wieder.
+- **Shelly** (Plug S, Plus, Pro, Leisten; Gen2 oder neuer).
 - **Tasmota** (z. B. Nous A1T, Athom).
 - **FRITZ!DECT 200/210** an der FRITZ!Box.
 - **Home Assistant**: jede Steckdose, die HA kennt (Zigbee, Tapo/Kasa, Eve, myStrom …), egal von welchem Hersteller.
 
 ⚠ Tasmota, FRITZ!DECT und Home Assistant als Steckdose: Nicht an echtem Gerät geprüft.
 
-Den Zugangsschlüssel für Home Assistant erzeugst du dort unter *Profil › Sicherheit*. **Aus Home Assistant wählen** listet alle Sensoren mit Leistung in W und ordnet Energie und Schalter über den Namen zu. Nach dem Speichern holt **↻ Dosen abfragen** die Werte, jede Dose zeigt ihre Leistung, eine ausgeschaltete steht als „aus“ in der Liste. Meldet die App nach einem Tausch gegen ein Modell ohne Messung eine fehlende Messung, entfernst du den Eintrag, speicherst, trägst ihn neu ein und speicherst wieder. Eine Shelly-Leiste merkt sich die App an ihrer MAC-Adresse (steht in der Liste). Antwortet sie nicht, sucht die App alle 10 Minuten im Heimnetz, übernimmt die neue IP samt Zuordnung und Verlauf und meldet „Steckdosenleiste hat eine neue IP“. Trotzdem ist eine feste IP in der FritzBox besser.
+- Den Zugangsschlüssel für Home Assistant erzeugst du dort unter *Profil › Sicherheit*, *Aus Home Assistant wählen* listet die Sensoren.
+- **↻ Dosen abfragen** holt die Werte.
+- Bekommt eine Shelly-Leiste eine neue IP, sucht die App sie im Heimnetz und meldet das. Eine feste IP ist besser.
 
 <!--{/div}-->
 
 <!--{/div}-->
 
-Verlangt eine Shelly ein Passwort, schalte die Anmeldung am Gerät aus oder binde sie über Home Assistant ein. Alte Stromdaten aus der Shelly Cloud holst du einmalig unter *Einstellungen › Strom &amp; Steckdosen* nach. Server und Schlüssel für die Shelly Cloud (den Online-Dienst von Shelly) stehen in der Shelly-App unter *Benutzereinstellungen › Cloud-Autorisierungsschlüssel*. Tippe erst auf *Testen*, dann auf *Importieren*. Die App übernimmt nur Werte aus der Zeit, bevor sie selbst gemessen hat. Shelly beschreibt diese Schnittstelle kaum; zeigt *Testen* keine Werte, lies die Meldung dazu.
+- Verlangt eine Shelly ein Passwort, schalte die Anmeldung am Gerät aus oder binde sie über Home Assistant ein.
+- Alte Stromdaten aus der Shelly Cloud holst du einmalig unter *Strom &amp; Steckdosen* nach: erst *Testen*, dann *Importieren*. Server und Schlüssel stehen in der Shelly-App unter *Benutzereinstellungen › Cloud-Autorisierungsschlüssel*. Die App übernimmt nur Werte aus der Zeit vor ihrer eigenen Messung.
 
 Shelly, Tasmota und Home Assistant gehen auch ohne Strommessung. Statt Watt steht dann „misst nicht“.
 
 Je Dose wählst du, was dran hängt: Drucker, AMS, Filamenttrockner (mit dieser Funktion) oder ein anderes Gerät. Wie du die Dosen einträgst: Heft „Installation und Einrichtung“, Kapitel 16.
 
 <!--{div .tip style="margin-bottom:0" tight}-->
-**AMS-Dose unbekannt?** Trockne immer nur eine Einheit gleichzeitig: Nach 1–2 Minuten erkennt die App die Dose, deren Leistung steigt, merkt sie sich und meldet „Steckdose erkannt“. Zugeordnete Dosen stellt sie dabei nie um. Dosen mit anderen Geräten (z. B. Ladegerät) und freie Dosen stellst du auf „Anderes Gerät“, dann zieht die App sie nie in Betracht.
+**AMS-Dose unbekannt?** Trockne nur eine Einheit: Nach 1–2 Minuten erkennt die App ihre Dose. Ladegeräte und freie Dosen stellst du auf „Anderes Gerät“.
 <!--{/div}-->
 
 <!--{/div}-->
 
-<!--{div .cols}-->
-
-<!--{div}-->
+<!--{div .step}-->
 
 ### Strompreis nach Zeit
 
-Ab Werk gilt ein Preis. Unter *Einstellungen › Preise für die Berechnung* wählst du *Nach Uhrzeit* oder *Aus Home Assistant*. Ein Zeitfenster darf über Mitternacht gehen und gehört zu dem Tag, an dem es beginnt. Außerhalb der Zeitfenster gilt der Strompreis. Der Sensor misst in €/kWh oder ct/kWh. Antwortet er länger als zwei Stunden nicht, rechnet die App mit dem Strompreis. *Schnell rechnen* und Angebot nehmen immer den Strompreis, weil die Druckzeit noch nicht feststeht. Gebuchte Drucke ändern sich nicht. ⚠ Nicht mit einem echten Preis-Sensor geprüft. Den Strompreis und den Schalter „Drucker aus- und einschalten“ findest du auch unter *Einstellungen › Strom & Steckdosen*.
+Ab Werk gilt ein Preis. Unter *Einstellungen › Preise für die Berechnung* wählst du *Nach Uhrzeit* oder *Aus Home Assistant*.
 
-### Was du davon hast
+- Ein Zeitfenster darf über Mitternacht gehen und gehört zu dem Tag, an dem es beginnt. Außerhalb der Zeitfenster gilt der Strompreis.
+- Der Sensor misst in €/kWh oder ct/kWh. Antwortet er länger als zwei Stunden nicht, rechnet die App mit dem Strompreis. ⚠ Nicht mit einem echten Preis-Sensor geprüft.
+- *Schnell rechnen* und Angebot nehmen den festen Strompreis, gebuchte Drucke ändern sich nicht.
 
-- Jeder Druck bekommt die gemessenen kWh, wenn die App ihn von Anfang an mitbekommt; die Drucker-Ansicht zeigt die Watt, die Meldung „Druck fertig“ z. B. „⚡ 0,41 kWh · Ø 181 W“, und der Wert steht beim Druck unter *Druck erfassen*. Erfasst du so einen Druck, rechnet die App Strom als gemessene kWh × Strompreis (im Formular „… kWh gemessen“). Beim Trocknen zeigt die Seite *AMS* die Watt, und „Trocknen fertig“ nennt Dauer und kWh.
-- Die Seite **Strom** zeigt je Dose den Zählerstand seit dem Anschließen und die aktuellen Watt. Für alle zusammen zeigt sie den Verbrauch je Tag (7, 30 oder 90 Tage) und je Monat, getrennt nach Drucken, Leerlauf und Trocknen. Du findest sie unter <span class="ui">Mehr › Auswertung › Strom</span>. Die App schreibt stündlich mit, der Verlauf beginnt mit dem Einrichten. Kosten sind kWh × Strompreis aus <span class="ui">Einstellungen › Preise für die Berechnung</span>.
-- **Ohne Messung:** Die App schaltet die Dose beim Leerlauf, mit dem Telegram-Knopf, dem Notfall-Knopf, dem Rauchmelder und dem Trockner und zeigt „misst nicht“. Watt, Verlauf, Strom je Druck, Strom beim Trocknen und das Erkennen der AMS-Dose fallen weg.
+<figure class="desk"><img src="../booklets/images/desk-step-power-price.jpg" alt="Bildschirmfoto (PC): Preise für die Berechnung mit Strompreis"><figcaption><span class="chip">PC</span>Preise für die Berechnung mit Strompreis</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Was du davon hast: die Seite Strom
+
+<span class="ui">Mehr › Auswertung › Strom</span> zeigt je Dose den Zählerstand seit dem Anschließen und die aktuellen Watt, dazu den Verbrauch je Tag (7, 30 oder 90 Tage) und je Monat, getrennt nach Drucken, Leerlauf und Trocknen. Der Verlauf beginnt mit dem Einrichten.
+
+<figure class="desk"><img src="../booklets/images/desk-step-power-page.jpg" alt="Bildschirmfoto (PC): Die Seite Strom mit Beispielwerten"><figcaption><span class="chip">PC</span>Die Seite Strom mit Beispielwerten</figcaption></figure>
+
+<!--{/div}-->
+
+- **Je Druck:** Läuft die Messung von Anfang an, rechnet die App mit den gemessenen kWh.
+- **Beim Trocknen** nennt die Meldung Dauer und kWh.
+- **Dose ohne Messung:** Die App schaltet sie beim Leerlauf, per Telegram, Notfall-Knopf, Rauchmelder und Trockner und zeigt „misst nicht“. Watt, Verlauf, Strom je Druck und Trocknen und das Erkennen der AMS-Dose fehlen.
 - **Ohne Steckdosen oder ohne Messung:** Strom = Druckzeit × Watt-Angabe des Druckers × Strompreis (Kosten je Projekt und Drucker: Kapitel 15). Verschleiß = Anschaffungspreis ÷ Lebensdauer in Stunden (je Drucker einstellbar).
 
-<!--{/div}-->
+<!--{div .step}-->
 
-<!--{div}-->
+### Leerlauf: Drucker an, aber kein Druck
 
-### Leerlauf und PV
+Unter <span class="ui">Einstellungen › Strom &amp; Steckdosen › Leerlauf</span> wählst du: ein Hinweis nach 30 min mit Knopf „Drucker ausschalten“, oder automatisch aus nach 60 min.
 
-Optional ein Hinweis nach 30 min ohne Druck mit Knopf „Drucker ausschalten“, oder automatisch aus nach 60 min. Nie, solange der Drucker druckt, ein AMS trocknet oder ein Heizer heiß ist. Heiß heißt: Düse, Bett oder ein anderer Heizer über 50 °C. Das AMS trocknet mit dem Strom des Druckers, deshalb bleibt dieser dabei an. In der Telegram-Meldung stehen die Knöpfe *ausschalten* und *wieder einschalten*. Du stellst alles unter <span class="ui">Einstellungen › Strom &amp; Steckdosen</span> im Abschnitt *Leerlauf* ein. Schalten können Shelly, Tasmota, FRITZ!DECT und Home Assistant (mit Schalter). Von selbst schaltet die App nur aus, wenn der Drucker gerade seinen Zustand und alle Temperaturen meldet. PrusaLink-Drucker und Drucker ohne Druckbett schaltet sie deshalb nie von selbst ab. Lässt sich die Dose nicht schalten, versucht es die App alle 5 Minuten wieder und meldet es beim zweiten Fehlschlag. Trag die Adresse von Home Assistant ohne Benutzer und Passwort ein. Sie muss direkt antworten, Weiterleitungen folgt die App nicht. ⚠ Automatisches Ausschalten nach Leerlauf: Nicht an echtem Gerät geprüft.
+- Nie, solange der Drucker druckt, ein AMS trocknet oder ein Heizer heiß ist (Düse, Bett oder ein anderer Heizer über 50 °C). Das AMS trocknet mit dem Strom des Druckers, deshalb bleibt dieser dabei an.
+- In der Telegram-Meldung stehen die Knöpfe *ausschalten* und *wieder einschalten*.
+- ⚠ Automatisches Ausschalten nach Leerlauf: Nicht an echtem Gerät geprüft.
 
-**Tasmota mit mehreren Relais:** Jedes Relais steht einzeln zur Wahl. Wählst du keines, schaltet die App Relais 1. Hat das Gerät nur einen Zähler, misst die App nur bei Relais 1.
-
-**Steckdose aus Home Assistant statt IP-Adresse:** Unter *Zugänge* Adresse und Zugangsschlüssel eintragen (Add-on: leer lassen), *Aus Home Assistant wählen*, bei Dosen ohne Messung den Abschnitt *Nur schalten, ohne Messung* öffnen und suchen, anhaken, *Übernehmen*, *Speichern*, dann *Drucker* zuordnen. Schalten ohne Messung lief bisher nur mit nachgebauten Steckdosen. Eine Steckdose gehört fest zu einem Drucker. Antwortet sie gerade nicht, steht sie trotzdem in der Liste, und *Speichern* behält die Zuordnung. Weiß die App nach einem Update nicht sicher, welcher gemeint war, schaltet sie nicht (außer beim Notfall-Knopf und beim Rauchmelder) und fragt unter *Einstellungen › Strom &amp; Steckdosen*.
-
-Mit Home Assistant liest die App auch den Netzbezug einer **PV-Anlage**: Kommt der Strom gerade vom Dach, zählt nur die entgangene Einspeisevergütung. So richtest du es ein: Schalte unter <span class="ui">Einstellungen › Funktionen</span> die *PV-Anlage* ein. Setz dann unter <span class="ui">Einstellungen › PV-Anlage</span> den Haken *Ich habe eine PV-Anlage* und trag die Einspeisevergütung in €/kWh, die Adresse von Home Assistant, einen langlebigen Zugangsschlüssel (in HA unter *Profil › Sicherheit › Token erstellen*) und den Sensor für den Netzbezug in Watt ein, zum Beispiel `sensor.netzbezug`. Als Add-on lässt du Adresse und Schlüssel leer. Der Sensor muss positiv sein, solange Strom aus dem Netz kommt; ist er dann negativ, setz *Vorzeichen umdrehen*. *Testen* zeigt, ob es klappt. Die App fragt alle 15 Sekunden. Beispiel: Zieht das Haus 100 W aus dem Netz, während Drucker und AMS 300 W brauchen, rechnet die App ein Drittel zum Netzpreis. Das gilt für die Druckkosten und die Seite *Strom*. Ohne aktuellen Messwert rechnet sie alles zum Netzpreis. Frühere Drucke ändert sie nicht.
+<figure class="desk"><img src="../booklets/images/desk-step-power-idle.jpg" alt="Bildschirmfoto (PC): Die Zeiten für den Leerlauf"><figcaption><span class="chip">PC</span>Die Zeiten für den Leerlauf</figcaption></figure>
 
 <!--{/div}-->
 
+- **Wer schalten kann:** Shelly, Tasmota, FRITZ!DECT und Home Assistant (mit Schalter). Von selbst schaltet die App nur aus, wenn der Drucker gerade seinen Zustand und alle Temperaturen meldet. PrusaLink-Drucker und Drucker ohne Druckbett schaltet sie deshalb nie von selbst ab.
+- Lässt sich die Dose nicht schalten, versucht es die App alle 5 Minuten wieder und meldet es beim zweiten Fehlschlag.
+- Trag die Adresse von Home Assistant ohne Benutzer und Passwort ein. Sie muss direkt antworten, Weiterleitungen folgt die App nicht.
+- **Tasmota mit mehreren Relais:** Jedes Relais steht einzeln zur Wahl. Wählst du keines, schaltet die App Relais 1. Hat das Gerät nur einen Zähler, misst die App nur bei Relais 1.
+- **Dose aus Home Assistant statt IP-Adresse:** *Aus Home Assistant wählen*, anhaken, *Übernehmen*, *Speichern*, Drucker zuordnen. Schalten ohne Messung lief bisher nur mit nachgebauten Steckdosen.
+- Weiß die App nach einem Update nicht sicher, zu welchem Drucker eine Dose gehört, schaltet sie nicht (außer bei Notfall-Knopf und Rauchmelder) und fragt nach.
+
+<!--{div .step}-->
+
+### PV-Anlage
+
+Mit Home Assistant liest die App den Netzbezug. Kommt der Strom gerade vom Dach, zählt nur die entgangene Einspeisevergütung.
+
+1. Schalte unter <span class="ui">Einstellungen › Funktionen</span> die *PV-Anlage* ein.
+1. Setz unter <span class="ui">Einstellungen › PV-Anlage</span> den Haken *Ich habe eine PV-Anlage*.
+1. Trag Einspeisevergütung in €/kWh, Adresse von Home Assistant, langlebigen Zugangsschlüssel (in HA unter *Profil › Sicherheit › Token erstellen*) und den Sensor für den Netzbezug in Watt ein, zum Beispiel `sensor.netzbezug`. Als Add-on lässt du Adresse und Schlüssel leer.
+1. Tippe auf **Testen**. Der Sensor muss positiv sein, solange Strom aus dem Netz kommt. Ist er dann negativ, setz *Vorzeichen umdrehen*.
+
+<figure class="desk"><img src="../booklets/images/desk-step-pv.jpg" alt="Bildschirmfoto (PC): Die Einstellungen der PV-Anlage"><figcaption><span class="chip">PC</span>Die Einstellungen der PV-Anlage</figcaption></figure>
+
 <!--{/div}-->
+
+Zieht das Haus 100 W aus dem Netz, während Drucker und AMS 300 W brauchen, rechnet die App ein Drittel zum Netzpreis. Ohne Messwert rechnet sie alles zum Netzpreis, frühere Drucke bleiben.
 
 <!--{/section}-->
 
@@ -2102,12 +2613,14 @@ Mit Home Assistant liest die App auch den Netzbezug einer **PV-Anlage**: Kommt d
 ## 20. Mehr: alle weiteren Seiten
 
 <!--{.lead}-->
-Oben auf *Mehr* stehen vier feste Knöpfe: Einstellungen, Status & Updates, Hilfe und Problem melden. Darunter liegen Kacheln in Gruppen; jede öffnet eine Seite mit Reitern oben. Abgeschaltete Funktionen tauchen nicht auf. Ist ein Reiter unten ausgeschaltet (z. B. Einkauf), erscheint seine Seite hier als Kachel. Ein Suchfeld findet alle Seiten, auch unter ihren alten Namen. Am PC stehen dieselben Kacheln im Menü links (Bild in Kapitel 1). Bereiche, die du aus deiner Leiste genommen hast, stehen oben unter <i>Nicht in der Leiste</i>; ganz unten unter <i>Konto</i> meldest du dich ab.
+Oben auf *Mehr* stehen vier feste Knöpfe: Einstellungen, Status & Updates, Hilfe und Problem melden. Darunter liegen Zeilen in Gruppen, am PC in Spalten; jede öffnet eine Seite mit Reitern oben. Abgeschaltete Funktionen tauchen nicht auf. Ist ein Reiter unten ausgeschaltet (z. B. Einkauf), erscheint seine Seite hier als Zeile. Ein Suchfeld findet alle Seiten, auch unter ihren alten Namen. Am PC stehen dieselben Ziele im Menü links (Bild in Kapitel 1). Bereiche, die du aus deiner Leiste genommen hast, stehen oben unter <i>Nicht in der Leiste</i>; ganz unten unter <i>Konto</i> meldest du dich ab.
 
 <!--{/div}-->
 
+<figure class="desk"><img src="../booklets/images/desk-step-more.jpg" alt="Bildschirmfoto (PC): Die Seite „Mehr“ mit Suchfeld, vier Knöpfen und Zeilen in Gruppen" style="max-height:105mm"><figcaption><span class="chip">PC</span>Die Seite „Mehr“ mit Suchfeld, vier Knöpfen und Zeilen in Gruppen</figcaption></figure>
+
 <table class="t">
-    <tr><th style="width:42mm">Kachel</th><th>Kurz erklärt</th></tr>
+    <tr><th style="width:42mm">Ziel</th><th>Kurz erklärt</th></tr>
     <tr style="break-after:avoid"><td colspan="2"><b>Oben, immer da</b></td></tr>
     <tr><td>Einstellungen</td><td>Kapitel 21.</td></tr>
     <tr><td>Status &amp; Updates</td><td>Laufen alle Dienste, Speicher je Laufwerk, Virenscanner und Updates. Mit Admin-Recht auch der Reiter <i>Protokoll</i> mit Fehlern und Änderungen.</td></tr>
@@ -2117,7 +2630,7 @@ Oben auf *Mehr* stehen vier feste Knöpfe: Einstellungen, Status & Updates, Hilf
     <tr><td>Wartet auf dich</td><td>Alles, was gerade etwas von dir braucht (Kapitel 1).</td></tr>
     <tr><td>Startübersicht</td><td>Dashboard mit wählbaren Kacheln (Kapitel 1).</td></tr>
     <tr style="break-after:avoid"><td colspan="2"><b>Drucken</b></td></tr>
-    <tr><td>Druckwünsche, Gäste</td><td>Zwei Kacheln: Wünsche bearbeiten; Gäste einladen und verwalten (Kapitel 14). Die Kachel <i>Gäste</i> sieht nur ein Admin.</td></tr>
+    <tr><td>Druckwünsche, Gäste</td><td>Zwei Ziele: Wünsche bearbeiten; Gäste einladen und verwalten (Kapitel 14). <i>Gäste</i> sieht nur ein Admin.</td></tr>
     <tr><td>Tafel &amp; Kalender (ohne „Ich verkaufe“: Projekte: Tafel &amp; Kalender)</td><td>Projekte durch ihre Stufen schieben, Liefertermine (Kapitel 16).</td></tr>
     <tr><td>Wartung &amp; Reparaturen</td><td>Intervalle, Protokoll, defekte Geräte und Ersatzteile (Kapitel 17).</td></tr>
     <tr style="break-after:avoid"><td colspan="2"><b>Lager</b></td></tr>
@@ -2142,9 +2655,27 @@ Oben auf *Mehr* stehen vier feste Knöpfe: Einstellungen, Status & Updates, Hilf
     <tr><td>Papierkorb</td><td>Gelöschtes bleibt 30 Tage und lässt sich zurückholen; direkt nach dem Löschen gibt es kurz <i>Rückgängig</i>.</td></tr>
   </table>
 
+<!--{div .step}-->
+
 ### Daten übernehmen
 
-*Mehr › Selten gebraucht › Daten übernehmen*: Woher kommst du? **Spoolman**, **Excel- oder Google-Tabelle**, **Bambu Handy / Bambu-Cloud**, **Zettel, Kopf oder gar nichts** oder **Andere App (CSV-Export)**. Danach zeigt der Assistent die passenden Schritte zum Abhaken. Schritte, die in der App stattfinden, haben einen *Öffnen*-Knopf zur richtigen Seite.
+<span class="ui">Mehr › Selten gebraucht › Daten übernehmen</span>: Woher kommst du? **Spoolman**, **Excel- oder Google-Tabelle**, **Bambu Handy / Bambu-Cloud**, **Zettel, Kopf oder gar nichts** oder **Andere App (CSV-Export)**.
+
+Danach zeigt der Assistent die passenden Schritte zum Abhaken. Schritte, die in der App stattfinden, haben einen *Öffnen*-Knopf zur richtigen Seite.
+
+<figure class="desk"><img src="../booklets/images/desk-step-switchover.jpg" alt="Bildschirmfoto (PC): Die Auswahl, woher du kommst"><figcaption><span class="chip">PC</span>Die Auswahl, woher du kommst</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Status & Updates
+
+Hier siehst du, ob alle Dienste laufen, wie viel Speicher je Laufwerk frei ist und ob es eine neue Version gibt.
+
+<figure class="desk"><img src="../booklets/images/desk-step-status.jpg" alt="Bildschirmfoto (PC): Updates, Speicherplatz und Programm"><figcaption><span class="chip">PC</span>Updates, Speicherplatz und Programm</figcaption></figure>
+
+<!--{/div}-->
 
 ### Offline lesen
 
@@ -2162,7 +2693,7 @@ Oben auf *Mehr* stehen vier feste Knöpfe: Einstellungen, Status & Updates, Hilf
 ## 21. Einstellungen
 
 <!--{.lead}-->
-Die Einstellungen sind in aufklappbare Gruppen sortiert. Oben findet das Feld <i>Einstellung suchen</i> einen Eintrag direkt. Nur Admins sehen alle Gruppen.
+Die Einstellungen sind in Gruppen sortiert, *Einstellung suchen* findet einen Eintrag direkt. Nur Admins sehen alle. Am PC stehen die Gruppen in zwei Spalten. Immer ist nur eine Gruppe offen, halb Getipptes bleibt stehen.
 
 <!--{div .pair .short}-->
 
@@ -2174,7 +2705,7 @@ Die Einstellungen sind in aufklappbare Gruppen sortiert. Oben findet das Feld <i
 
 <!--{/div}-->
 
-Je Drucker gibt es eine Karte mit Name, Modell, Verbindung, Kosten (Anschaffung, Lebensdauer, Watt) und Kamera-Test. Wie du einen Drucker verbindest und was am Drucker eingestellt sein muss, steht im Heft „Installation und Einrichtung“, Kapitel 7.
+Drucker verbinden: Heft „Installation und Einrichtung“, Kapitel 7.
 
 <!--{div .pair style="grid-template-columns:1fr 1fr"}-->
 
@@ -2184,83 +2715,88 @@ Je Drucker gibt es eine Karte mit Name, Modell, Verbindung, Kosten (Anschaffung,
 
 <!--{/div}-->
 
+<!--{div .step}-->
+
+### Einstellung suchen
+
+Tipp ein Stichwort ein, die App öffnet die passende Stelle.
+
+<figure class="desk"><img src="../booklets/images/desk-step-settings-search.jpg" alt="Bildschirmfoto (PC): Treffer für „Strompreis“"><figcaption><span class="chip">PC</span>Treffer für „Strompreis“</figcaption></figure>
+
+<!--{/div}-->
+
 <table class="t">
     <tr><th style="width:40mm">Gruppe</th><th>Inhalt</th></tr>
-    <tr><td>Konto &amp; Benutzer</td><td>Passwort (ein Wechsel meldet deine anderen Geräte ab), Zwei-Faktor-Anmeldung, Benutzer und Rollen, Startseite je Konto, Erreichbar (Heimnetz oder nur dieser PC), Zugriff von außen und, unter Windows ohne Docker, HTTPS. Die Wahl „Erreichbar“ gilt nach einem Neustart des Dienstes; unter Docker und im Home-Assistant-Add-on ist sie gesperrt. Ohne Admin-Recht heißt die Gruppe „Mein Konto“.</td></tr>
-    <tr><td>Darstellung</td><td><b>Leiste unten anpassen</b> (eigene Bereiche je Konto), Ansicht für dieses Gerät (Handy, Tablet, PC), Hell/Dunkel/nach Uhrzeit, Stil, Akzentfarbe, Hintergrundbild, Drucker-Grafiken, Motiv beim Drucken. Ohne Admin-Recht zeigt die Gruppe nur die Geräte-Ansicht.</td></tr>
-    <tr><td>Drucken für andere</td><td>Nur für mich, Für Freunde, Ich verkaufe (Kapitel 3); Name der Werkstatt, Datenschutz-Kontakt, Material-Erklärungen für Gäste, und mit dem Gast-Zugang „Gäste sind auch Kunden“ mit Impressum und Datenschutzerklärung (Kapitel 14); für Admins die Suche „Datenschutz: Namen in Freitexten“.</td></tr>
-    <tr><td>Funktionen</td><td>Alle Bereiche ein- und ausschalten, gegliedert in aufklappbare Bereiche mit Suche. Funktionen mit eigenen Einstellungen (z. B. Zeitraffer, Ruhezeiten, Zusatzkamera) haben einen Link <b>„einstellen“</b>, der direkt zum passenden Abschnitt springt. Ab Werk aus sind zum Beispiel PV-Anlage, NFC-Aufkleber, Waage, Home Assistant, Spoolman-Schnittstelle und Modell-Bibliothek, ab Werk an zum Beispiel Wartung, Druckarchiv, Warteschlange, Trocknungsprotokoll, Leerspulen, Jahresrückblick und Import. Was du ausschaltest, behält seine Daten.</td></tr>
-    <tr><td>Drucker &amp; Mehrfarb-Einheiten</td><td>Je Drucker eine Karte: Verbindung (mit „Im Netz suchen“, Kamera-Test, Rohdaten), Modell, Kosten, Kaufbeleg, Zusatzkamera, Filamentweiche, AMS des Druckers, verbaute Hotends, Diagnose, „Defekt melden“; ab zwei Druckern zugeklappt. Darunter die Schalter für alle Drucker (Name der Mehrfarb-Einheit, automatisch buchen, Kamerabild, Rollen selbst anlegen, Kamerasperre), dann Zeitraffer, Ruhezeiten und Statuslicht (WLED). Mit <i>+ Weiteren Drucker hinzufügen</i> kommt ein zweiter dazu; Kaufpreis, Lebensdauer und Leistung stehen je Drucker unter <i>Kosten dieses Druckers</i>. Erkennt die App eine neue Mehrfarb-Einheit, meldet sie „🧩 AMS erkannt“; abschalten kannst du das unter <i>Funktionen</i> mit „Mehrfarb-Einheit automatisch erkennen“. Einheiten weist du hier zu, am A1 mit dem Typ <i>AMS Lite</i>. Die Steckdose je Drucker wählst du unter <i>Strom &amp; Steckdosen</i>.</td></tr>
-    <tr><td>Strom &amp; Steckdosen</td><td>Schalter Drucker aus/ein, Strompreis, Steckdosen (Shelly, Tasmota, FRITZ!DECT, Home Assistant, auch „Aus Home Assistant wählen“), Zugänge, Leerlauf, Heiz-Warnung, Rauch- und Temperaturmelder, einmaliger Import aus der Shelly Cloud (Kapitel 7 und 19).</td></tr>
-    <tr><td>PV-Anlage</td><td>Einspeisevergütung und Netzbezug aus Home Assistant, nur Netzstrom kostet voll.</td></tr>
-    <tr><td>Waage</td><td>Schlüssel für die Waage, „Rest sofort übernehmen“, „Erweiterte Waage (Stufe 2)“, „Rest mit Waage wiegen“, „Lager-Wiegen“ und die letzten Messungen der ESP32-Waage.</td></tr>
-    <tr><td>Waage selbst bauen</td><td>Bauanleitung, Stückliste und Downloads der Waage (Kapitel 26). Immer da, auch bei ausgeschalteter Waage.</td></tr>
-    <tr><td>Lager</td><td>Lagerorte und die Fächer deiner Drucker, QR-Codes und NFC, Leerspulen je Hersteller, Strichcodes, Filamentprofile aus dem Slicer, eigene Felder, Etikettendrucker (Funktion, ab Werk aus; nicht an echtem Gerät geprüft), Mehrfarb-Einheiten.</td></tr>
-    <tr><td>Einkauf &amp; Bestellwesen</td><td>Schalter für den Einkauf, Preisprüfung (wie oft, mit oder ohne KI), Versandkosten, Lieferzeit je Händler, Bestellmails.</td></tr>
-    <tr><td>Preise für die Berechnung</td><td>Strompreis (fest, nach Uhrzeit oder aus Home Assistant), Verbrauchsmaterial, Fehldruck-Aufschlag, Trocknen; je nach Funktion Marge, Stundensatz und MwSt. Den Verschleiß stellst du je Drucker ein.</td></tr>
-    <tr><td>Auftragszettel</td><td>Die Schritte für neue Zettel (nur mit der Funktion Auftragszettel, Kapitel 15).</td></tr>
-    <tr><td>Rechnungen &amp; Angebote</td><td>Nur mit der Funktion „Angebot, Rechnung und Buchhaltung“ (bei „Ich verkaufe“ an): Rechnungsangaben, Pflichtangaben, E-Rechnungsformat, Steuersätze, Textbausteine, Verkaufskanäle, wenn an, Testmodus (Kapitel 16).</td></tr>
-    <tr><td>Benachrichtigungen &amp; E-Mail</td><td>ntfy, Telegram oder E-Mail, welche Meldungen, Ruhezeit, Telegram-Gruppe (Kapitel 23).</td></tr>
-    <tr><td>Home Assistant</td><td>Lager, AMS-Fächer, Drucker und Wartung als Sensoren (über MQTT, einen Nachrichtendienst im Heimnetz, oder direkt), Statuskarte.</td></tr>
-    <tr><td>Spoolman-Schnittstelle</td><td>Klipper/Moonraker, OctoPrint und OrcaSlicer lesen Rollen und melden Verbrauch.</td></tr>
+    <tr><td>Konto &amp; Benutzer</td><td>Passwort, Zwei-Faktor-Anmeldung, Benutzer und Rollen, Startseite, Zugriff von außen, HTTPS (Windows).</td></tr>
+    <tr><td>Darstellung</td><td>Leiste unten, Ansicht je Gerät, Hell/Dunkel, Stil, Farben, Drucker-Grafiken.</td></tr>
+    <tr><td>Drucken für andere</td><td>Betriebsart (Kapitel 3), Name der Werkstatt, Datenschutz-Kontakt, Gäste als Kunden (Kapitel 14).</td></tr>
+    <tr><td>Funktionen</td><td>Alle Bereiche ein- und ausschalten, mit Suche. Was du ausschaltest, behält seine Daten.</td></tr>
+    <tr><td>Drucker &amp; Mehrfarb-Einheiten</td><td>Je Drucker Verbindung, Modell, Kosten, Kamera, AMS und Hotends; dazu Zeitraffer, Ruhezeiten, Statuslicht.</td></tr>
+    <tr><td>Strom &amp; Steckdosen</td><td>Strompreis, Steckdosen, Leerlauf, Melder (Kapitel 7 und 19).</td></tr>
+    <tr><td>PV-Anlage</td><td>Einspeisevergütung und Netzbezug aus Home Assistant.</td></tr>
+    <tr><td>Waage</td><td>Schlüssel, Wiege-Optionen und letzte Messungen.</td></tr>
+    <tr><td>Waage selbst bauen</td><td>Bauanleitung und Downloads (Kapitel 26).</td></tr>
+    <tr><td>Lager</td><td>Lagerorte, Codes, Leerspulen, Profile, eigene Felder, Etikettendrucker (ab Werk aus; nicht an echtem Gerät geprüft).</td></tr>
+    <tr><td>Einkauf &amp; Bestellwesen</td><td>Preisprüfung, Versandkosten, Lieferzeiten, Bestellmails.</td></tr>
+    <tr><td>Preise für die Berechnung</td><td>Strompreis, Verbrauchsmaterial, Fehldruck-Aufschlag, Trocknen, Marge und MwSt.</td></tr>
+    <tr><td>Auftragszettel</td><td>Schritte für neue Zettel (Kapitel 15).</td></tr>
+    <tr><td>Rechnungen &amp; Angebote</td><td>Rechnungsangaben, Steuersätze, Textbausteine, Testmodus (Kapitel 16).</td></tr>
+    <tr><td>Benachrichtigungen &amp; E-Mail</td><td>Weg, Meldungsarten, Ruhezeit, Mailserver (Kapitel 23).</td></tr>
+    <tr><td>Home Assistant</td><td>Sensoren und Statuskarte.</td></tr>
+    <tr><td>Spoolman-Schnittstelle</td><td>Andere Programme lesen Rollen und melden Verbrauch.</td></tr>
     <tr><td>KI</td><td>Keine, eigener Server, Claude oder OpenAI-kompatibel (Kapitel 22).</td></tr>
-    <tr><td>Datensicherung &amp; Export</td><td>Nächtliche Sicherung mit Aufbewahrung nach Stufen, Medienpaket, Komplettsicherung aufs NAS, Kopie auf Netzlaufwerk, Umziehen, <b>Aufbewahrung und Belegarchiv</b>, Import und Export, Beispieldaten und Zurücksetzen (Kapitel 24). Hier liegen auch <b>API-Schlüssel und Webhooks</b> für eigene Skripte und Prometheus (Funktion). Neue Schlüssel beginnen mit <code>lh_</code>, alte mit <code>ds_</code> gelten weiter.</td></tr>
-    <tr><td>Zeitzone</td><td>Die Zone, in der die App Tage und Uhrzeiten rechnet. Gängige Zonen stehen oben in der Liste. Die Wahl gilt sofort, bleibt bei Updates erhalten und ersetzt den alten Eintrag in der Dienstdatei. Bei <i>Automatisch</i> steht in der Liste, welche Zone gerade gilt. Tagesdatum, Nachtsicherung, Zeitpläne und die Ruhezeit der Meldungen richten sich danach, die Uhrzeiten in der Oberfläche zeigt dein Gerät in seiner eigenen Zone.</td></tr>
-    <tr><td>Speicherplatz</td><td>Freier Platz, was wie viel braucht, Grenzen und <b>Aufräumen mit Auswahl</b> (Kapitel 24).</td></tr>
-    <tr><td>Modell-Bibliothek</td><td>Ablageort ändern, vorhandene Ordner verknüpfen oder übernehmen.</td></tr>
+    <tr><td>Datensicherung &amp; Export</td><td>Sicherung, Import, Export, Beispieldaten, Zurücksetzen (Kapitel 24), API-Schlüssel und Webhooks.</td></tr>
+    <tr><td>Zeitzone</td><td>Zone für Tage, Uhrzeiten und Zeitpläne.</td></tr>
+    <tr><td>Speicherplatz</td><td>Belegung und Aufräumen (Kapitel 24).</td></tr>
+    <tr><td>Modell-Bibliothek</td><td>Ablageort der Modelle.</td></tr>
   </table>
 
-<!--{.small}-->
-Beträge liest die App überall gleich („1.234,50“ = 1234,50 €). Unlesbares oder Unsinniges lehnt sie mit einer Meldung ab, statt es still als 0 zu speichern; Zahlen in den Einstellungen haben sinnvolle Grenzen. „1.500“ heißt bei Gramm, Euro, Watt, Wartungsintervall und Lebensdauer des Druckers tausendfünfhundert, bei Arbeitszeit und Prozent eineinhalb. Ein Datum muss zwischen 1990 und 30 Jahren in der Zukunft liegen.
-
-<!--{.small}-->
-Gruppen erscheinen nur, wenn ihre Funktion an ist (z. B. PV-Anlage, Waage, Home Assistant, Spoolman, Modell-Bibliothek).
+<!--{div .step}-->
 
 ### Funktionen in Bereichen mit Suche
 
-*Einstellungen › Funktionen* ist in aufklappbare Bereiche gegliedert. Oben steht ein Suchfeld „Funktion suchen …“, ein Stichwort eintippen, dann bleiben nur die passenden Schalter übrig.
+Unter *Einstellungen › Funktionen* filtert „Funktion suchen …“ die Schalter. Kleinere Schalter stehen eingeklappt unter ihrem Hauptschalter: Tippe auf die Zeile **Unterpunkte**. Die Suche findet sie auch.
+
+<figure class="desk"><img src="../booklets/images/desk-step-subpoints.jpg" alt="Bildschirmfoto (PC): Funktion mit offenen „Unterpunkten“"><figcaption><span class="chip">PC</span>Funktion mit offenen „Unterpunkten“</figcaption></figure>
+
+<figure class="desk"><img src="../booklets/images/desk-step-feature-search.jpg" alt="Bildschirmfoto (PC): Suche nach „Drucker“ in den Funktionen"><figcaption><span class="chip">PC</span>Suche nach „Drucker“ in den Funktionen</figcaption></figure>
+
+<!--{/div}-->
 
 ### Update-Prüfung und Fehler melden
 
-- **Update-Prüfung** (ab Werk an): Layerholm fragt zweimal am Tag bei GitHub nach einer neuen Version, zum ersten Mal kurz nach dem Start. Gibt es eine, sehen Admins das Fenster *Update verfügbar* mit der neuen und deiner Version, dem Datum und den wichtigsten Neuerungen.
-  - *So installierst du* zeigt den Weg für deine Installation, mit einem Befehl zum Kopieren oder einem Verweis. Ab Werk installiert Layerholm nichts selbst. Diese Anleitungen im Fenster sind noch nicht auf echten Installationen geprüft.
-  - Läuft gerade ein Druck, rät dir die App, mit dem Update zu warten.
-  - *Später* holt das Fenster frühestens am nächsten Tag zurück, auch wenn du es nur schließt.
-  - *Diese Version überspringen* lässt dich bis zur nächsten Version in Ruhe.
-  - *Alle Änderungen ansehen* öffnet die Projektseite.
+- **Update-Prüfung** (ab Werk an): Layerholm fragt zweimal am Tag bei GitHub nach. GitHub sieht deine Internet-Adresse, deine Daten schickt die App nicht mit. Abschalten unter *Mehr › Status & Updates* oder *Funktionen*.
+
+- **Updates auf Klick** (Linux, Proxmox, Windows; ab Werk aus): Dafür brauchst du den **Update-Helfer** und den Schalter *Funktionen › Updates auf Klick einspielen*.
+  1. Linux und Proxmox: Installation einmal mit `WITH_UPDATE_HELPER=1` ausführen.
+  1. Windows: `Layerholm-Setup.exe` starten und „Update-Helfer einrichten“ anhaken.
   
-- **Updates auf Klick einspielen** (Linux, Proxmox und Windows, ab Werk aus): *Jetzt installieren* spielt die neue Version selbst ein. Dafür brauchst du beides:
-  1. Den **Update-Helfer** auf dem Rechner.
-     - Linux und Proxmox: Führe die Installation einmal mit `WITH_UPDATE_HELPER=1` aus. Den fertigen Befehl zeigt dir die App im Fenster *Update verfügbar* und unter *Mehr › Status & Updates*.
-     - Windows: Starte einmal `Layerholm-Setup.exe` von der Projektseite und setze bei „Update-Helfer einrichten“ den Haken. Deine Daten und Einstellungen bleiben.
-  2. Den Schalter *Einstellungen › Funktionen › Updates auf Klick einspielen*. Unter Windows schaltet ihn der Haken im Setup gleich mit ein.
+  Während eines Drucks startet kein Update. Die App sichert vorher die Datenbank, der Helfer prüft die Signatur. Startet die neue Version nicht, läuft wieder die alte. Nach einem Stromausfall: Linux `bash layerholm/install.sh --rollback`, Windows Setup noch einmal starten.
+  - **Geprüft** in einem Proxmox-Container und einer Windows-11-VM, nicht auf einem Raspberry Pi. Die Anleitungen im Update-Fenster sind noch nicht auf echten Installationen geprüft.
+  - Das Windows-Setup hat kein gekauftes Zertifikat, Windows kann es sperren. Schalte die Sperre nicht aus. An einem echten Rechner nicht geprüft.
+  - Nur Admins starten es. Der Helfer läuft mit allen Rechten (`SECURITY.md`). Entfernen: `install.sh --remove-update-helper`, unter Windows im Setup den Haken wegnehmen.
   
-  Nach einer Rückfrage sichert die App die Datenbank. Der Helfer lädt die neue Version, prüft ihre Signatur und spielt sie ein. Die App ist dabei ein paar Minuten weg. Startet die neue Version nicht oder bricht die Installation ab, läuft danach wieder die alte. Nach einem Stromausfall hilft unter Linux `bash layerholm/install.sh --rollback`, unter Windows das Setup von der Projektseite: Starte es noch einmal, deine Daten bleiben. Klappt etwas nicht, nennt dir die App den Grund und den Weg von Hand.
-  - Während eines Drucks startet kein Update. Beendet jemand den Vorgang oder fährt den Rechner währenddessen herunter, steht danach „Das Update wurde unterbrochen“ da. Geprüft haben wir das Update auf Klick in einem Proxmox-Container mit Debian 12, dort auch mit einem echten Release von GitHub, und in einer virtuellen Maschine mit Windows 11 mit einem nachgestellten Release. Auf einem Raspberry Pi lief es noch nicht.
-  - Das Windows-Setup hat kein gekauftes Zertifikat. Windows kann es deshalb sperren, zum Beispiel mit der „Intelligenten App-Steuerung“. Die App sagt dir das, und die alte Version läuft weiter. Schalte die Sperre dafür nicht aus. Diesen Fall haben wir an einem echten Rechner noch nicht geprüft.
-  - Nur Admins können es starten, ein API-Schlüssel kann es nicht. Der Helfer läuft mit allen Rechten auf dem Rechner. Was das bedeutet, steht in der `SECURITY.md`. Entfernen: unter Linux `bash layerholm/install.sh --remove-update-helper`, unter Windows das Setup noch einmal starten und den Haken wegnehmen.
-  
-  Layerholm merkt sich die Antwort für dein Konto. Das Fenster wartet, solange ein anderes Fenster offen ist oder du tippst. Konten mit *Werkstatt* oder *Nur ansehen*, Gäste, Wandanzeige und Werkstatt-Tablet sehen es nicht. Unter *Mehr › Status & Updates* findest du *Jetzt prüfen*, *Update ansehen* und *Suche ausschalten*. Hast du Benachrichtigungen eingerichtet, bekommst du außerdem je Version eine Meldung. GitHub sieht bei der Abfrage deine Internet-Adresse und dass Layerholm fragt, deine Daten schickt die App nicht mit. Ausschalten kannst du die Suche im Einrichtungsassistenten (Schritt 5), unter *Mehr › Status & Updates* oder unter *Einstellungen › Funktionen*. Hattest du sie früher selbst ausgeschaltet, bleibt sie aus.
 
 <figure class="desk"><img src="../booklets/images/desk-update.jpg" alt="Bildschirmfoto (PC): Das Fenster „Update verfügbar“ mit erfundener Beispielversion"><figcaption><span class="chip">PC</span>Das Fenster „Update verfügbar“ mit erfundener Beispielversion</figcaption></figure>
 
-- **Fehler melden / Problem melden:** über den Käfer-Knopf oben auf jeder Seite, unter *Mehr › Problem melden*, oben in der *Hilfe* und im Dialog „Diagnose aufzeichnen“. Der Käfer trägt die Seite schon ein, *Nur ansehen* hat ihn nicht. Jeder Weg zeigt dir einen fertigen Text: Version, System, Gerät, Druckermodelle, Platz für deine Beschreibung und die Schritte zum Nachstellen. Dazu kommt eine Kurzdiagnose aus *Mehr › Status & Updates* mit der Zahl der Warnungen und Fehler je Bereich. Adressen, Namen, Seriennummern und Schlüssel stehen nicht darin. Du schickst den Text über GitHub oder per E-Mail an layerholm@gmail.com. Auf GitHub ist er öffentlich. Per E-Mail sieht der Entwickler deine Mailadresse. Beim Lesen hilft ihm die KI Claude von Anthropic. Die App selbst sendet nichts. Für GitHub tippst du auf *Text kopieren*, öffnest die Seite über den Link und fügst den Text dort ein. Für die E-Mail wählst du *Per E-Mail senden*, dein Mailprogramm öffnet sich. Mit *Bilder hinzufügen* nimmst du bis zu fünf Bilder dazu. Die App hängt sie nicht an: Du speicherst, kopierst oder teilst sie selbst. Lies den Text vor dem Absenden noch einmal durch. Bei einem Drucker-Problem wählst du *Drucker-Problem* und hängst die Diagnose-Datei selbst an.
+- **Problem melden:** Käfer-Knopf oben auf jeder Seite. Die App baut einen Text ohne Adressen, Namen, Seriennummern und Schlüssel und sendet selbst nichts. Du schickst ihn über GitHub (**öffentlich**) oder an layerholm@gmail.com (der Entwickler sieht deine Adresse, beim Lesen hilft die KI Claude von Anthropic). Lies ihn vorher.
 
 ### HTTPS unter Windows
 
-Unter Windows ohne Docker kann die App selbst HTTPS, mit deinem eigenen Zertifikat. Ab Werk ist es aus. Du schaltest es im Setup auf der Seite *HTTPS* ein oder später unter *Einstellungen › Konto & Benutzer › HTTPS* (nur Admins, nur im Heimnetz). Die Status-Seite zeigt, wie lange das Zertifikat gilt und warum HTTPS nicht gestartet ist. Damit andere Geräte die Adresse erreichen, gibst du den Port in der Windows-Firewall frei; die App zeigt dir den Befehl.
+Unter Windows ohne Docker schaltest du HTTPS mit eigenem Zertifikat unter *Konto & Benutzer › HTTPS* ein (ab Werk aus).
 
 ### Gast-Zugang (optional)
 
-Die Funktion „Gast-Zugang“ (*Einstellungen › Funktionen*, ab Werk aus) ist ein eigenes, kleines Gäste-Programm, das neben der App läuft. Der Windows-Dienst heißt noch „Layerholm Gast-Pforte“. Gäste melden sich dort mit Einladungslink und Konto an, stellen Druckwünsche, schreiben Nachrichten, laden Modelle hoch und sprechen Abholtermine ab, ohne je an die App zu kommen. Das ist der einzige Weg für Gäste: Die Benutzerverwaltung der App kennt nur Admin, Werkstatt und Nur ansehen. Du kannst den Gast-Zugang auch nur im Heimnetz betreiben. Unter Docker und im Add-on geht das nicht. Schaltest du den Gast-Zugang oder die Wünsche wieder aus, nimmt das Gäste-Programm weiter Wünsche an. Die App fragt darum vorher nach. Soll nichts mehr ankommen, tippe zuerst auf der Seite *Gäste* auf **Gast-Zugang sperren**. Du verwaltest alles auf der Seite *Mehr › Gäste* mit den Reitern Gäste, Fristen und Löschungen und Materialberatung (Kapitel 14). Einschalten und einrichten: Kapitel 14 und `OPERATION.md`. **Geprüft:** auf Windows 11 Neuinstallation, Gast-Anmeldung, Update und Rückweg, auf Debian 12 (Linux und Docker) Update und Rückweg. Aus dem Internet lief er beim Autor hinter Caddy mit echten Gästen. **Ungeprüft:** Fotos und Dateien von echten Gästen, ARM und NAS. Lade zuerst nur Testgäste ein.
+- Ein eigenes Gäste-Programm neben der App (Funktion „Gast-Zugang“, ab Werk aus). Einrichten und verwalten: Kapitel 14.
+- Vor dem Ausschalten: **Gast-Zugang sperren** auf der Seite *Gäste*, sonst nimmt das Programm weiter Wünsche an.
+- **Geprüft:** Windows 11 (Neuinstallation, Anmeldung, Update, Rückweg), Debian 12 (Update, Rückweg). Aus dem Internet beim Autor hinter Caddy mit echten Gästen.
+- **Ungeprüft:** Fotos und Dateien von echten Gästen, ARM und NAS. Lade zuerst nur Testgäste ein.
 
-**Antwortet der Gast-Zugang länger als 10 Minuten nicht,** schickt die App eine Meldung (abschaltbar unter den Meldungsarten) und bei Rückkehr eine Entwarnung.
-
-**Docker und Add-on:** Dort kommen alle Gäste scheinbar von einer Adresse im Docker-Netz. Der Gast-Zugang behandelt darum jeden Gast als von außen: Er braucht HTTPS und den eingeschalteten Zugang von außen. Im Add-on trägst du den Proxy bei `guest_proxy` ein. Nur Netze in `GATEWAY_INNER_NETWORKS` zählen als innen. Unter Linux/Proxmox und Windows gilt das nicht.
+Ist er länger als 10 Minuten weg, kommt eine Meldung. **Docker und Add-on:** Jeder Gast zählt als von außen und braucht HTTPS und den Zugang von außen. Im Add-on trägst du den Proxy bei `guest_proxy` ein, nur Netze in `GATEWAY_INNER_NETWORKS` zählen als innen.
 
 <h4>Schlüssel des Gast-Zugangs erneuern</h4>
 
-Nötig, wenn du vermutest, dass der Schlüssel zwischen App und Gast-Zugang in falsche Hände geraten ist. Einen Knopf gibt es dafür nicht. Unter Linux als root:
+Nötig, wenn der Schlüssel zwischen App und Gast-Zugang in falsche Hände geraten ist. Unter Linux als root:
 
 1. Gast-Zugang und App anhalten: `systemctl stop layerholm-gateway layerholm`
 1. Den alten Schlüssel löschen: `rm /var/lib/layerholm-gateway/sync-key.json`
@@ -2269,44 +2805,51 @@ Nötig, wenn du vermutest, dass der Schlüssel zwischen App und Gast-Zugang in f
 1. Beide starten: `systemctl start layerholm-gateway layerholm`
 
 <!--{.small}-->
-Unter Docker und im Add-on löschst du `sync-key.json` im Ordner `gateway` des Datenordners (bei einer eingehängten alten Installation heißt er noch `pforte`) und startest den Container neu. Es geht nichts verloren, die erste Abfrage holt alles nach.
+Docker und Add-on: `sync-key.json` im Ordner `gateway` des Datenordners (früher `pforte`) löschen und den Container neu starten.
 
 <h4>Gast-Zugang neu aufbauen</h4>
 
-Nach dem Zurückspielen einer Sicherung (auch beim Umzug) oder wenn der Gast-Zugang neu aufgesetzt wurde oder seine Daten auf einem älteren Stand sind: *Mehr › Gäste › Fristen und Löschungen › Gast-Zugang neu aufbauen*. Die App legt fehlende Konten an und schickt Wünsche, Verlauf, Abholung, Termin und Abholfoto zurück. Modell-Dateien, Fotos und die Antworten der Materialberatung fehlen danach beim Gast. In der App bleiben die Dateien und Fotos. Gelöschte Gäste kommen nicht zurück (Löschliste). Gäste, deren Kapsel fehlt, brauchen eine neue Einladung. Ist die Datenbank des Gast-Zugangs defekt, lege `gateway.db` beiseite, starte den Gast-Zugang und baue ihn dann neu auf.
+Nach Zurückspielen, Umzug oder Neuaufsetzen: *Mehr › Gäste › Fristen und Löschungen › Gast-Zugang neu aufbauen*. Modell-Dateien, Fotos und Antworten der Materialberatung fehlen danach beim Gast, in der App bleiben sie.
 
-Liegt der Gast-Zugang auf einem älteren Stand, gleicht die App ihn auch ohne Neuaufbau an: kurz nach ihrem Start oder nach einer Unterbrechung und sonst alle fünf Minuten. Sie sperrt, befristet und löscht dort, was in deiner Liste schon so ist, schließt alte Einladungs- und Reset-Links und stellt den Zugang von außen so streng ein wie gewählt. Lockerer macht sie nichts. Jeder Eingriff steht mit der Nummer des Kontos im Ereignisprotokoll. Nach dem Zurückspielen gelten im Gast-Zugang wieder die Passwörter und zweiten Faktoren von damals. Kennt jemand ein altes Passwort, sperre den Gast oder setze seinen Zugang zurück.
+Nach dem Zurückspielen gelten dort die Passwörter von damals. Kennt jemand ein altes, sperre den Gast oder setze seinen Zugang zurück.
 
 <!--{.small}-->
-Datenschutz: Der Gast-Zugang zeigt Gästen einen vollständigen Hinweis. Trage Name und Kontakt der Werkstatt unter *Drucken für andere* ein. Die Vorlage `docs/legal/PROCESSING-RECORD.md` im Projekt auf GitHub listet alle Daten und Fristen.
+Datenschutz: Trage Name und Kontakt der Werkstatt unter *Drucken für andere* ein. Daten und Fristen: `docs/legal/PROCESSING-RECORD.md`.
 
 <h4>Fotos der Gäste</h4>
 
-Gäste hängen Fotos an einen Wunsch und an ihre Nachrichten, zum Beispiel ein kaputtes Teil oder eine Skizze mit Maßen. Die Funktion heißt *Gast-Zugang: Fotos der Gäste* (*Einstellungen › Funktionen*) und ist ab Werk aus. Ist sie aus, sehen Gäste kein Fotofeld, und der Gast-Zugang lehnt Uploads ab.
+Funktion *Gast-Zugang: Fotos der Gäste* (ab Werk aus). Sie braucht einen Virenscanner (`GATEWAY_CLAMD`, Anleitung `OPERATION.md`).
 
-Der Gast-Zugang braucht dafür eine Virenprüfung. Trage unter `GATEWAY_CLAMD` den Weg zu einem laufenden clamd (Dienst des Virenscanners ClamAV) ein (Anleitung: `OPERATION.md`, Abschnitt „Wünsche, Nachrichten, Dateien, Abholung“). Ohne eingetragenen Scanner sehen Gäste kein Fotofeld. Antwortet der Scanner nicht, liest der Gast eine Meldung. Willst du Fotos ohne Virenprüfung zulassen, setzt du `GATEWAY_IMAGE_SCAN=0`. Das entscheidest du bewusst; der Gast-Zugang schaltet die Prüfung nie von selbst ab.
-
-Was der Gast-Zugang mit jedem Foto macht:
-
-1. Er liest den Typ aus dem Inhalt. Erlaubt sind JPEG, PNG und WebP. SVG, GIF und animierte Bilder weist er ab. Was hinter dem Bildende hängt, etwa ein Archiv, schneidet er ab. HEIC (das Standardformat neuerer iPhones) nimmt er nicht an; der Gast liest, wie er es als JPEG speichert.
-1. Er prüft die Größe in Pixeln (höchstens 6000 Pixel Kantenlänge und 24 Megapixel), damit kein winziges Bild einen riesigen Speicherbedarf versteckt.
-1. Er entfernt Standort (GPS), Aufnahmezeit, Kameradaten, XMP, Farbprofile und Kommentare. Nur die Drehung der Kamera bleibt, damit das Foto richtig herum steht. Bei PNG und WebP entfällt auch sie.
-1. Erst dann speichert er das Foto. Deine App bekommt nur diese bereinigte Fassung und prüft sie noch einmal (Typ, Größe, Prüfsumme).
-
-Die Grenzen stellst du in der Datei `gateway.env` ein: `GATEWAY_IMAGE_MAX_MB` (Größe je Foto, Vorgabe 6, höchstens 25) und `GATEWAY_IMAGES_PER_WISH` (Fotos je Wunsch samt Nachrichten, Vorgabe 6, höchstens 20). Jeder Gast darf am Tag 30 Fotos hochladen.
-
-In der App erscheinen die Fotos am Wunsch und bei der Nachricht als Vorschau. Ein Klick öffnet das Foto groß. Nur Konten mit Zugriff auf Wünsche sehen sie; die Rolle *Nur ansehen* sieht keine Fotos. Die Fotos gehören zu den Daten des Gasts: Die Auskunft nennt sie mit Art, Größe und Zeit, und das Löschen des Gasts oder des Wunschs löscht sie in App und Gast-Zugang. Für Fotos ohne Wunsch gilt dieselbe Frist wie für lose Dateien (24 Stunden). Die Datenschutzerklärung des Gast-Zugangs führt die Fotos auf.
+Ohne Virenprüfung gibt es Fotos nur, wenn du bewusst `GATEWAY_IMAGE_SCAN=0` setzt. Der Gast-Zugang entfernt Standort, Aufnahmezeit und Kameradaten. Die Fotos gehören zu den Daten des Gasts und werden mit ihm gelöscht.
 
 <!--{.small}-->
-Grenzen: Der Gast-Zugang entfernt Metadaten, er rechnet das Bild nicht um. Ein Foto mit Gesicht oder Hausnummer im Bild bleibt, wie es ist. Beim Neuaufbau des Gast-Zugangs schickt die App Fotos nicht zurück; die Kopien in der App bleiben erhalten.
+Ein Gesicht oder eine Hausnummer im Bild bleibt, wie es ist.
 
 ### Statuskarte für Home Assistant
 
-*Einstellungen › Home Assistant* › **Statuskarte für HA** erzeugt aus den gesendeten Sensoren den Text für eine Dashboard-Karte (Drucker, Lager, AMS-Fächer). In Home Assistant: Dashboard bearbeiten › *Karte hinzufügen* › ganz unten *Manuell* › einfügen.
+*Einstellungen › Home Assistant* › **Statuskarte für HA** liefert den Text für eine Dashboard-Karte.
 
-**Sensoren einrichten:** Schalte unter <span class="ui">Einstellungen › Funktionen</span> *Home Assistant* ein und öffne <span class="ui">Einstellungen › Home Assistant</span>. Wähle *Über MQTT* (empfohlen; ein MQTT-Broker ist ein Nachrichtendienst im Heimnetz, du trägst Adresse, Port, Benutzer und Passwort ein) oder *Direkt* (Adresse und Zugangsschlüssel von Home Assistant, im Add-on bleiben beide leer). Nach dem Speichern tauchen die Sensoren von selbst auf: Lagerbestand, fällige Wartung, freier Speicher, Drucker und AMS-Fächer. Das MQTT-Passwort bleibt bei Layerholm.
+**Sensoren:** Funktion *Home Assistant* einschalten, dann *Über MQTT* (empfohlen) oder *Direkt* wählen.
 
-**Spoolman-Schnittstelle einrichten:** Schalte unter <span class="ui">Einstellungen › Funktionen</span> die Schnittstelle ein, dann unter <span class="ui">Einstellungen › Spoolman-Schnittstelle</span> den Haken *Schnittstelle einschalten*. Trag im anderen Programm (Klipper, OctoPrint, OrcaSlicer) als Spoolman-Adresse die Adresse deiner App ein. **Achtung:** Die Schnittstelle hat keine Anmeldung, weil Spoolman-Programme keine kennen. Nur Geräte im Heimnetz erreichen sie; unter *Nur diese Geräte* beschränkst du sie auf einzelne IP-Adressen. Den Verbrauch bucht die App gesammelt einmal pro Minute. Bucht sie den Druck desselben Druckers schon selbst, zieht sie den gemeldeten Verbrauch nicht noch einmal ab. Hat der Drucker während eines Drucks auf eine andere Rolle gemeldet, fragt „Druck erfassen“, ob die Gramm dorthin zurück sollen.
+**Spoolman-Schnittstelle:** einschalten und im anderen Programm die Adresse der App eintragen. **Achtung:** Sie hat keine Anmeldung; nur Geräte im Heimnetz erreichen sie, unter *Nur diese Geräte* begrenzt du sie weiter.
+
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Zahlen eingeben | „1.500“ heißt bei Gramm und Euro tausendfünfhundert, bei Prozent und Arbeitszeit eineinhalb. Unsinn lehnt die App ab. |
+| Gruppe fehlt | Ihre Funktion ist aus. |
+| Passwort gewechselt | Deine anderen Geräte sind abgemeldet. |
+| HTTPS unter Windows | Den Port gibst du in der Firewall frei, die App zeigt den Befehl. |
+| API-Schlüssel | Neue beginnen mit `lh_`, alte mit `ds_` gelten weiter. |
+| Gast-Zugang auf altem Stand | Die App gleicht Sperren, Fristen und Löschungen an, lockerer macht sie nichts. |
+| Defekte Datenbank des Gast-Zugangs | `gateway.db` beiseitelegen, starten, neu aufbauen. |
+| Update-Fenster | Nach *Später* oder Schließen kommt es frühestens am nächsten Tag wieder. *Alle Änderungen ansehen* öffnet die Projektseite. |
+| Update scheitert | Die App nennt den Grund und den Weg von Hand; die alte Version läuft wieder. Brach jemand ab, steht „Das Update wurde unterbrochen“ da. |
+| Problem per E-Mail | *Per E-Mail senden* öffnet dein Mailprogramm, mit *Bilder hinzufügen* bis zu fünf Bilder. |
+| Fotos der Gäste: Formate | JPEG, PNG und WebP. SVG, GIF, animierte Bilder und HEIC nimmt der Gast-Zugang nicht. |
+| Fotos der Gäste: Grenzen | Je Foto 6 MB (höchstens 25), 6 je Wunsch (höchstens 20), 30 je Gast und Tag; bis 6000 Pixel Kante und 24 Megapixel. Ändern: `GATEWAY_IMAGE_MAX_MB`, `GATEWAY_IMAGES_PER_WISH`. |
+| Fotos ohne Wunsch | Nach 24 Stunden gelöscht. |
 
 <!--{/section}-->
 
@@ -2347,6 +2890,26 @@ Die App kommt ohne KI aus. Eine KI hilft beim Lesen von Bestellmails unbekannter
 
 *Verbindung testen* prüft Schlüssel und Modell, ohne etwas zu kosten. Möchtest du die KI-Preisprüfung nicht, schaltest du sie unter <span class="ui">Einstellungen › Einkauf &amp; Bestellwesen › Preisprüfung</span> ab.
 
+**Einen KI-Assistenten mit Anmeldung verbinden** (Funktion „Assistenten mit Anmeldung verbinden“, ab Werk aus). Du brauchst keinen API-Schlüssel, aber eine Adresse mit `https://` und ein Admin-Konto. Für Assistenten im Browser oder am Handy muss auch *Zugriff von außen* an sein. Mit einem echten Assistenten noch nicht erprobt.
+
+1. Öffne Layerholm über die `https://`-Adresse. Unter *Einstellungen › Datensicherung &amp; Export › API-Schlüssel und Webhooks › Verbundene Assistenten* steht die Adresse für den Assistenten. Sie endet auf `/mcp`.
+2. Trag sie im Assistenten ein und klick dort auf **Verbinden**.
+3. Melde dich bei Layerholm an, prüfe Name und Ziel und klick auf **Erlauben**. Erlaube nur, was du selbst gestartet hast. Soll der Assistent auch den Einkaufszettel füllen, setz vorher den Haken.
+
+Der Assistent liest Lager, Drucker, Warteschlange, Drucke mit Kosten und Einkaufszettel. Sein Anbieter erhält diese Daten. Mit **Trennen** endet der Zugriff sofort. Er endet auch, wenn das Konto ein neues Passwort bekommt, ein Admin die Zwei-Faktor-Anmeldung zurücksetzt, jemand das Konto löscht oder ihm die Admin-Rolle nimmt, und nach 90 Tagen ohne Nutzung. Über die Seitenleiste von Home Assistant geht das Verbinden nicht, nimm dort die eigene `https://`-Adresse.
+
+<!--{div .pair style="grid-template-columns:90mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-assistant-consent.jpg" alt="Bildschirmfoto (PC): Die Zustimmung"><figcaption><span class="chip">PC</span>Die Zustimmung</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .pair style="grid-template-columns:140mm;justify-content:center"}-->
+
+<figure class="desk"><img src="../booklets/images/desk-step-assistant-list.jpg" alt="Bildschirmfoto (PC): Verbundene Assistenten"><figcaption><span class="chip">PC</span>Verbundene Assistenten</figcaption></figure>
+
+<!--{/div}-->
+
 <!--{/section}-->
 
 <!--{section .kap #k23}-->
@@ -2356,42 +2919,46 @@ Die App kommt ohne KI aus. Eine KI hilft beim Lesen von Bestellmails unbekannter
 ## 23. Benachrichtigungen und Telegram-Bot
 
 <!--{.lead}-->
-Wichtige Ereignisse kommen aufs Handy, wahlweise über **ntfy** (kein Konto nötig), einen eigenen **Telegram-Bot** oder **E-Mail** (Funktion „E-Mail“).
-
-<!--{div .cols}-->
-
-<!--{div}-->
+Wichtige Ereignisse kommen aufs Handy: über **ntfy**, einen eigenen **Telegram-Bot** oder **E-Mail** (Funktion „E-Mail“).
 
 ### Meldungen
 
-**Sicherheitsmeldungen sind immer an:** Ein Melder schlägt an, ein Melder fällt aus oder ist wieder da, beim Notfall-Knopf oder nach einem Alarm ist etwas nicht ausgegangen, ein Trockner lässt sich nicht abschalten. Sie kommen sofort, auch in der Ruhezeit, über jeden Weg, den du eingerichtet hast (Telegram mit Gruppe, ntfy, E-Mail, Webhooks), bei ntfy und E-Mail als dringend markiert. Die Schalter der Funktionen *E-Mail* und *Telegram-Gruppe* halten sie nicht auf. Ist kein Weg eingerichtet, erfährst du von einem Alarm nichts. Die App sagt das beim Rauchmelder.
+**Sicherheitsmeldungen sind immer an** (Melder, Notfall-Knopf, Trockner geht nicht aus). Sie kommen sofort, auch in der Ruhezeit, über jeden eingerichteten Weg. Ist kein Weg eingerichtet, erfährst du von einem Alarm nichts.
 
-Den Weg wählst du unter *Einstellungen › Benachrichtigungen &amp; E-Mail* (*Aus*, *ntfy*, *Telegram* oder *E-Mail*), *Testnachricht senden* prüft die Verbindung. Jede Meldung kommt nur einmal, bis sich die Lage wieder ändert. Für „fast leer“ stellst du die Grenze in Gramm ein; bei kleinen Rollen kommt die Meldung erst, wenn höchstens ein Viertel übrig ist (bei 50 g also 12 g). Alle anderen Meldungen schaltest du einzeln ab:
+<!--{div .step}-->
 
-- ✅ Druck fertig oder abgebrochen: Start, Ende, Dauer (dazu die geplante Zeit aus der Datei), Dateiname und Platte, Filament je Rolle mit Rest danach (g und %), kWh, Kamerabild und eine Warnung, wenn dadurch eine Rolle fast leer ist. Bei Abbruch schätzt die App den Verbrauch anteilig. Knöpfe *Gut · Mängel · Fehldruck*. Ist der Druck noch nicht gebucht (gebucht wird sonst schon beim Start), bucht ein Tipp darauf mit den vorgeschlagenen Rollen; Projekt, Grund und Notiz trägst du später unter *Drucker › Verlauf* nach. Diese Buchungsknöpfe gibt es nur, wenn die App für jedes Filament eine Rolle eindeutig erkannt hat.
-- ⏸ Pause mit Grund im Klartext (Spaghetti, Filamentende …) und Bild.
-- 🧊 Teil kann runter, sobald das Bett unter die eingestellte Temperatur fällt (Standard 35 °C).
-- Rolle im AMS fast leer, Mindestbestand, Trocknen fertig oder Trockner ausgeschaltet, neu erkanntes AMS oder neue Bambu-Rolle, neu erkannte Steckdose.
-- Wunschpreis erreicht, günstiger, wieder lieferbar.
-- Wartung fällig; ein Gast hat sein Konto gelöscht.
-- Beim Druckstart (sobald die Druckdatei da ist): Filament reicht vielleicht nicht („braucht 180 g, Rest ca. 120 g“) oder das falsche Material ist geladen. Viele Drucker heizen gleichzeitig (Funktion „Heiz-Warnung“).
-- Speicherplatz knapp, Gast-Zugang länger weg, neue Version (Funktion „Update-Prüfung“). Die volle Liste mit Häkchen steht in den Einstellungen.
-- Neuer oder geänderter Druckwunsch, ohne Namen und Inhalt; fällige Mahnungen (bei „Ich verkaufe“); Sicherung gescheitert; Monatsbericht.
-- Drucker im Leerlauf, Trocknen empfohlen, lange unbenutzte Rollen (montags), Lager zu feucht, Virensignaturen veraltet, Drucker-Zertifikat weicht ab, verliehene Rolle überfällig, Liefertermin naht, neue IP-Adresse der Steckdosenleiste, Probleme mit dem Belegarchiv.
-- 🛡 **Gast-Zugang: Sicherheit** (ab Werk an): kommt auch in der Ruhezeit und, wenn du es eingestellt hast, zusätzlich per E-Mail, höchstens einmal je Art und Stunde, ohne Namen, Adressen und Inhalte. Was sie auslöst und was du dann tust: Kapitel 27.
+### Den Weg wählen
 
-Bei mehreren Druckern steht in den meisten Meldungen zum Drucker sein Name. Eine **Ruhezeit** (z. B. 22–7 Uhr) hält nachts alles Normale zurück. Dringendes kommt sofort: Sicherheitsmeldungen (Rauchmelder, Notfall-Knopf, Trockner geht nicht aus), Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, ein Virenfund in einem Gast-Upload, ein abweichendes Drucker-Zertifikat, fast voller Speicher, Probleme mit Sicherung oder Belegarchiv, eine geänderte Sicherungsverschlüsselung sowie Ausfall und Sicherheit des Gast-Zugangs. Den Rest sammelt die App und schickt ihn am Morgen mit der Uhrzeit, ohne Foto und Video. Die Ruhezeit stellst du unter <span class="ui">Einstellungen › Benachrichtigungen &amp; E-Mail</span> ein. **Geht eine Meldung nicht raus** (Telegram, ntfy oder der Mailserver sind nicht erreichbar), bleibt sie in der Warteschlange, bis der Versand klappt oder die Frist unten abläuft.
+Wähle den Weg unter *Einstellungen › Benachrichtigungen &amp; E-Mail* und tippe auf *Testnachricht senden*. Einrichten: Heft „Installation und Einrichtung“, Kapitel 9.
 
-Layerholm versucht es nach 1, 5 und 15 Minuten neu, danach jede Stunde. Klappt ein Versand, schickt die App die übrigen wartenden gleich hinterher, die älteste zuerst. Dringende Meldungen versucht sie sofort, auch wenn ältere noch warten. Gleiche Meldungen hält die Warteschlange nur einmal. Telegram oder ntfy, die Telegram-Gruppe und die zusätzliche E-Mail stellt die App getrennt zu: Scheitert einer dieser Wege, bekommen die anderen die Meldung trotzdem, und nur der gescheiterte bekommt sie später. Den Fehler jedes Wegs zeigt *Mehr › Status & Updates*. Eine normale Meldung, die drei Tage lang nicht ankommt, verwirft die App, eine dringende nach 14 Tagen, und schreibt das ins Protokoll.
-
-**Lehnt der Empfänger eine Meldung wegen ihres Inhalts ab** (Webhook, Telegram, ntfy oder Mailserver, zum Beispiel weil sie zu groß ist), gehen die nächsten trotzdem raus. Die abgelehnte versucht die App noch viermal und verwirft sie dann. Das Protokoll nennt sie, *Mehr › Status & Updates* zeigt einen Hinweis, bei Webhooks auch die Webhook-Liste. Eine erfolgreiche Testnachricht entfernt ihn.
+<figure class="desk"><img src="../booklets/images/desk-step-notify-way.jpg" alt="Bildschirmfoto (PC): Die Wahl des Wegs und der Mailserver"><figcaption><span class="chip">PC</span>Die Wahl des Wegs und der Mailserver</figcaption></figure>
 
 <!--{/div}-->
 
-<!--{div}-->
+### Was gemeldet wird
 
-<!--{.small style="color:var(--muted)"}-->
-ntfy oder einen eigenen Telegram-Bot einrichten: Heft „Installation und Einrichtung“, Kapitel 9.
+| Bereich | Anlässe |
+|---|---|
+| Druck | Fertig oder abgebrochen (mit Verbrauch, Bild, Knöpfen *Gut · Mängel · Fehldruck*), Pause mit Grund, Teil kann runter, Warnung beim Start (Filament knapp oder falsch), viele Drucker heizen |
+| Lager und AMS | Rolle fast leer, Mindestbestand, Trocknen fertig oder empfohlen, lange unbenutzte Rollen, Lager zu feucht, neues AMS oder neue Rolle, verliehene Rolle überfällig |
+| Einkauf und Geld | Wunschpreis, günstiger, wieder lieferbar, Mahnung fällig, Liefertermin naht, Monatsbericht |
+| Gäste | Neuer oder geänderter Wunsch (ohne Namen und Inhalt), gelöschtes Gast-Konto |
+| Geräte und System | Wartung, Drucker im Leerlauf, neue Steckdose oder neue IP, Zertifikat weicht ab, Speicher knapp, Sicherung oder Belegarchiv gescheitert, Virensignaturen veraltet, Gast-Zugang länger weg, neue Version |
+| 🛡 Gast-Zugang: Sicherheit | Ab Werk an, auch in der Ruhezeit, ohne Namen, Adressen und Inhalte (Kapitel 27) |
+
+Jede Art schaltest du in den Einstellungen einzeln ab.
+
+<!--{div .step}-->
+
+### Ruhezeit
+
+Eine **Ruhezeit** (z. B. 22–7 Uhr) sammelt alles Normale und schickt es am Morgen.
+
+<figure class="desk"><img src="../booklets/images/desk-step-notify-quiet.jpg" alt="Bildschirmfoto (PC): Die Zeiten der Ruhezeit"><figcaption><span class="chip">PC</span>Die Zeiten der Ruhezeit</figcaption></figure>
+
+<!--{/div}-->
+
+Dringendes kommt sofort: Sicherheitsmeldungen (Rauchmelder, Notfall-Knopf, Trockner), Druckerfehler, Pausen, Abbrüche, Warnungen beim Druckstart, Virenfund, Drucker-Zertifikat, fast voller Speicher, Sicherung, Sicherungsverschlüsselung, Belegarchiv und Gast-Zugang. **Geht eine Meldung nicht raus**, versucht Layerholm es weiter; *Mehr › Status & Updates* zeigt den Fehler.
 
 ### Befehle
 
@@ -2412,20 +2979,28 @@ ntfy oder einen eigenen Telegram-Bot einrichten: Heft „Installation und Einric
         <tr><td><code>/system</code>, <code>/fehler</code></td><td>Läuft alles? Letzte Fehler aus dem Protokoll</td></tr>
       </table>
 
-„petg schwarz“ als Text reicht ebenfalls: Antwort mit Ort oder AMS-Fach und Rest. Freie Fragen („Wie viel schwarzes PETG habe ich noch?“) beantwortet nur eine eingerichtete KI (Kapitel 22), die Antwort braucht bei einem eigenen KI-Server etwa 1 Minute. `/drucker` zeigt auch die aktuelle Leistung von Drucker und Mehrfarb-Einheit und den Verbrauch heute (mit Mess-Steckdose). Der Bot antwortet nur dem eingetragenen Chat, nimm dafür am besten deinen privaten Chat mit dem Bot, keine Gruppe: `/fehler` und `/system` zeigen Admin-Wissen (Fehlermeldungen, Pfade). Namen von Gästen, Kunden oder Leihnehmern nennt der Bot nirgends, auch nicht in `/wuensche`, `/warteschlange` und den Mahn- und Verleih-Erinnerungen.
+„petg schwarz“ als Text reicht auch. Der Bot antwortet nur dem eingetragenen Chat. Nimm deinen privaten, keine Gruppe: `/fehler` und `/system` zeigen Admin-Wissen. Namen von Gästen, Kunden oder Leihnehmern nennt er nirgends.
 
 <!--{/div}-->
 
-<!--{/div}-->
+### Verbrauch per Telegram buchen
 
-<!--{/div}-->
+Ab Werk aus: *Einstellungen › Funktionen › Verbrauch per Telegram buchen*. Schreib dem Bot dann zum Beispiel „40 g vom schwarzen PLA“ oder „verbrauch 40 g rolle 12“. Er zeigt Rolle, Ort und Rest und bucht erst, wenn du auf **Buchen** tippst. Passen mehrere Rollen, wählst du eine aus. Mit **Rückgängig** nimmst du die Buchung zurück, solange sich die Rolle nicht geändert hat. Die Knöpfe gelten 30 Minuten. Buchen kannst du nur in deinem eigenen Chat mit dem Bot, in der Gruppe geht es nicht. Mit einem echten Telegram-Bot noch nicht erprobt.
 
 ### E-Mail: Meldungen und Mailserver
 
-- **Meldungen zusätzlich per E-Mail:** Mit der Funktion „E-Mail“ (*Einstellungen › Funktionen*) gibt es neben ntfy oder Telegram das Häkchen *Meldungen zusätzlich per E-Mail* (Vorgabe aus). Jede Meldung geht dann an den gewählten Weg und als Mail an die Adresse unter „Meldungen an“ (leer: die Absender-Adresse). Ruhezeit und Meldungsarten gelten für beide. Ist ein Mailserver eingerichtet und das Häkchen aus, bietet die App dort *Auch per E-Mail schicken* an. Scheitert die Mail, kommt die Meldung auf dem anderen Weg trotzdem an, und umgekehrt; den Fehler der Mail zeigt die App direkt bei den Benachrichtigungen. „E-Mail“ lässt sich weiter auch als einziger Kanal wählen.
-- **Mailserver eintragen:** *Einstellungen › Benachrichtigungen &amp; E-Mail › E-Mail-Versand* (Einrichtung: Heft „Installation und Einrichtung“, Kapitel 9). Schaltest du die Funktion „E-Mail“ ein, baut sich die Seite sofort neu auf.
-- **Fehler bleiben lesbar:** Schlägt Speichern oder die Test-Mail fehl, steht der volle Fehlertext in einem Kasten unter den Knöpfen, markierbar und mit *Kopieren*. Er bleibt, bis ein neuer Versuch klappt. Darüber erklärt ein Satz die häufigen Fälle: ein Zertifikat, dem die App nicht traut, abgelehnte Anmeldung, Mailserver nicht erreichbar, Port und Verbindung passen nicht zusammen. Passwort, Anmeldezeilen und Empfänger stehen nirgends im Fehler oder im Protokoll.
-- **Zertifikat anheften:** Ein NAS im Heimnetz zeigt oft sein selbst ausgestelltes Standardzertifikat. Scheitert die Test-Mail daran, zeigt die App unter dem Fehler Aussteller, Name, Ablaufdatum und Fingerabdruck. Vergleiche den Fingerabdruck mit dem in deinem NAS (DSM › Sicherheit › Zertifikat) und tippe auf *Diesem Zertifikat vertrauen*. Nach einer Rückfrage merkt sich die App genau dieses Zertifikat und testet gleich noch einmal. Danach gilt die normale Prüfung zuerst; nur wenn sie scheitert, reicht ein Zertifikat mit genau diesem Fingerabdruck. Passt er nicht, bricht die App ab, bevor Benutzer oder Passwort hinausgehen. Unter dem Formular steht *Angeheftetes Zertifikat* mit *Vergessen*. Ändern sich Mailserver oder Port, fällt es von selbst weg. Die Anmeldung über eine unverschlüsselte Verbindung bleibt gesperrt.
+Mit der Funktion „E-Mail“ gibt es das Häkchen *Meldungen zusätzlich per E-Mail* (Vorgabe aus).
+<!--{div .step}-->
+
+### Mailserver eintragen
+
+<span class="ui">Einstellungen › Benachrichtigungen &amp; E-Mail › E-Mail-Versand</span>: Felder ausfüllen, *Speichern*, *Test-Mail an mich* (Heft „Installation und Einrichtung“, Kapitel 9).
+
+<figure class="desk"><img src="../booklets/images/desk-step-mail-server.jpg" alt="Bildschirmfoto (PC): Die Felder für den Mailserver"><figcaption><span class="chip">PC</span>Die Felder für den Mailserver</figcaption></figure>
+
+<!--{/div}-->
+
+**Eigenes Zertifikat (NAS):** Scheitert die Test-Mail daran, vergleiche den Fingerabdruck und tippe auf *Diesem Zertifikat vertrauen*. Passt ein Zertifikat später nicht dazu, bricht die App ab, bevor Benutzer oder Passwort hinausgehen.
 
 <!--{div .tip .warn tight}-->
 **Erprobt:** Mailversand mit angeheftetem Zertifikat über den Mailserver eines Synology-NAS. **Ungeprüft:** andere Mailanbieter.
@@ -2433,12 +3008,24 @@ ntfy oder einen eigenen Telegram-Bot einrichten: Heft „Installation und Einric
 
 ### Telegram-Gruppe und Druckdatei per Telegram
 
-- **Telegram-Gruppe** (Standard aus): Bot in die Gruppe holen, dort **von deinem eigenen Telegram-Konto** `/gruppe` schreiben (von anderen nimmt der Bot das nicht an), in der App unter *Einstellungen › Benachrichtigungen &amp; E-Mail › Telegram-Gruppe* bestätigen. In der Gruppe gehen nur /drucker, /bestand, /rolle, /ams, /warteschlange, /knapp, /wuensche und /hilfe, kein Kamerabild, keine Kosten, kein Protokoll, keine KI, keine Dateien. Ausgewählte Meldungsarten kommen zusätzlich in die Gruppe, ohne Knöpfe zum Buchen und ohne Fotos/Videos (vorausgewählt: Druck fertig, Trocknen fertig, Druckerfehler, Druckwunsch, Monatsbericht).
-- **Druckdatei per Telegram:** eine geslicte Datei (.gcode.3mf, .3mf, .gcode, .bgcode, bis 20 MB, die Grenze setzt Telegram für Bots) an den Bot schicken, sie liegt dann in der Warteschlange. Nur aus dem eigenen Chat, nicht aus der Gruppe.
+- **Telegram-Gruppe** (Standard aus): Schreib in der Gruppe **von deinem eigenen Konto** `/gruppe` und bestätige es in der App. Dort gibt es nur einfache Abfragen, ohne Kamera, Kosten, Protokoll, KI und Dateien.
+- **Druckdatei per Telegram:** aus dem eigenen Chat eine geslicte Datei (bis 20 MB) schicken, sie landet in der Warteschlange.
 
 ### Monatsbericht
 
-Am 1. des Monats ab 9 Uhr kommt per Telegram, ntfy oder E-Mail eine Zusammenfassung des Vormonats: Drucke und Fehldrucke, Stunden, Filament je Material, Druckkosten, häufigste Modelle, gekaufte und leer gedruckte Rollen, sonstige Ausgaben, Zahlungseingänge auf Rechnungen und der Lagerbestand. Unter *Einstellungen › Datensicherung &amp; Export*: *Letzten Monat ansehen* und *Jetzt schicken*. Eigene Benachrichtigungsart „Monatsbericht“.
+Am 1. des Monats kommt per Telegram, ntfy oder E-Mail eine Zusammenfassung des Vormonats. Unter „Sonstige Ausgaben“ stehen auch Hotends, Druckplatten, Wartung und nicht verteilter Versand. Vorschau unter *Einstellungen › Datensicherung &amp; Export*.
+
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| „Fast leer“ | Die Grenze in Gramm stellst du ein. |
+| Meldung nicht zustellbar | Neue Versuche nach 1, 5 und 15 Minuten, dann stündlich. Normale verfallen nach drei Tagen, dringende nach 14, mit Eintrag im Protokoll. |
+| Empfänger lehnt eine Meldung ab | Die nächsten gehen trotzdem raus, ein Hinweis steht unter *Status & Updates*. |
+| Mail-Fehler | Der volle Text steht unter den Knöpfen; Passwort und Empfänger stehen nirgends darin. |
+| Unverschlüsselte Verbindung | Die Anmeldung darüber bleibt gesperrt. |
+| Verbindung prüfen | *Testnachricht senden*; eine erfolgreiche entfernt den Hinweis unter *Status & Updates*. |
+| Nur E-Mail | „E-Mail“ geht auch als einziger Weg. |
 
 <!--{/section}-->
 
@@ -2450,7 +3037,7 @@ Am 1. des Monats ab 9 Uhr kommt per Telegram, ntfy oder E-Mail eine Zusammenfass
 ### So sehen die Nachrichten aus
 
 <!--{style="max-width:170mm"}-->
-Beispiele aus dem Telegram-Chat mit dem eigenen Layerholm-Bot (Beispieldaten). Links Meldungen nach einem Druck, rechts eine Pause am zweiten Drucker und Fragen an den Bot.
+Beispiele aus dem Chat mit dem eigenen Bot (Beispieldaten).
 
 <!--{div .tg2}-->
 
@@ -2463,10 +3050,10 @@ Beispiele aus dem Telegram-Chat mit dem eigenen Layerholm-Bot (Beispieldaten). L
 <!--{/div}-->
 
 <!--{.small style="color:var(--muted)"}-->
-Mit Kamera am Drucker (LAN-Liveview an) kommt statt der Vorschau ein echtes Foto vom Ergebnis. Ein Tipp auf *✓ Gut*, *~ Mängel* oder *✗ Fehldruck* bewertet den Druck direkt, ohne die App zu öffnen.
+Mit Kamera am Drucker kommt ein Foto vom Ergebnis.
 
 <!--{div .tip .warn tight}-->
-**Freie Fragen brauchen eine KI:** Befehle wie `/drucker`, `/bestand` und kurze Suchen wie „petg schwarz“ beantwortet der Bot immer selbst. Ganze Fragen wie „Wie viel PLA habe ich insgesamt noch?“ beantwortet nur eine KI, eigener Server, Claude oder OpenAI-kompatibel (Kapitel 22). Ohne KI antwortet der Bot mit einem Hinweis und verweist auf `/hilfe`.
+**Freie Fragen brauchen eine KI** (Kapitel 22). Befehle und kurze Suchen beantwortet der Bot selbst.
 <!--{/div}-->
 
 <!--{/section}-->
@@ -2476,100 +3063,156 @@ Mit Kamera am Drucker (LAN-Liveview an) kommt statt der Vorschau ein echtes Foto
 ## 24. Sicherung, Papierkorb, Import und Export
 
 <!--{.lead}-->
-Damit nichts verloren geht, sichert die App sich selbst, und Gelöschtes lässt sich zurückholen.
-
-<!--{div .cols}-->
-
-<!--{div}-->
-
-### Sicherung
-
-- Jede Nacht ein **Sicherungspaket** mit Datenbank, Kaufbelegen und eigenen Grafiken. Die App behält Sicherungen nach Stufen (Vorgabe: 7 Tage, 4 Wochen, 12 Monate). Herunterladen oder zurückspielen unter <span class="ui">Einstellungen › Datensicherung &amp; Export</span>; dort gibt es auch *Aktuelle Datenbank herunterladen*. Die Pakete erkennst du am Namen: `layerholm-media-…tar` (Medienpaket), `layerholm-complete-…tar` (Komplettsicherung) und `layerholm-migration-…tar` (Umzugspaket, mit `-database-only` nur die Datenbank).
-- **Jetzt sichern** legt sofort ein neues Paket an und ersetzt das heutige; das erste Paket des Tages bleibt als `layerholm-JJJJ-MM-TT-HHMM.tar` („früherer Stand“) in der Liste, bis du an einem späteren Tag sicherst oder die Nachtsicherung läuft. Weitere Zwischenstände ersetzt die App. Hast du dazwischen die Verschlüsselung ein- oder ausgeschaltet, ersetzt die App das Paket mit dem anderen Zustand nicht.
-- Löschst oder benennst du den Ordner für Sicherungen oder Druckdateien um, legt die App ihn neu an. Den Ordner „Warteschlange“ im Druckordner legt sie erst beim nächsten Start wieder an. Die Dateien aus dem alten Ordner holt das nicht zurück.
-- **Verschlüsseln:** Unter <span class="ui">Einstellungen › Datensicherung &amp; Export</span> legst du einmal ein Passwort fest (mindestens 10 Zeichen). Danach zeigt die App **einmal** einen **Wiederherstellungscode** zum Ausdrucken. Die Einrichtung fragt danach, der Schritt lässt sich überspringen; dann liegen die Pakete im Klartext, auch auf dem NAS, und die Übersicht warnt. Die Nachtsicherung braucht das Passwort nicht, das Zurückspielen und der Umzug schon. **Passwort und Code weg = Sicherung weg:** Die App speichert keins von beiden, und niemand kann die Pakete ohne eins davon öffnen. Bewahre beides getrennt von Layerholm auf (Passwortmanager, Code im Tresor).
-  - **Was schon da ist, bleibt offen:** Pakete und `before-…`-Dateien (früher `vorher-…`) von vor dem Einschalten bleiben unverschlüsselt liegen, im Ordner `backups` des Datenordners (Linux `/var/lib/layerholm/backups`, Windows `C:\ProgramData\Layerholm\backups`, Docker `data/backups`) und auf dem NAS-Ziel. Nach dem Einschalten zeigt *Datensicherung* im Abschnitt Verschlüsselung, wie viele unverschlüsselte Pakete noch im Ordner `backups` liegen (Anzahl, Größe, ältestes Datum). Der Knopf „Unverschlüsselte Pakete löschen“ entfernt sie nach einer Rückfrage; er löscht nur Pakete von Layerholm im Ordner `backups`, nie verschlüsselte, nie das Belegarchiv, und lässt Stände für den Rückweg, Stände vor dem Zurückspielen oder Zurücksetzen aus den letzten 7 Tagen und das Medienpaket liegen, bis ein verschlüsseltes da ist. Auf dem NAS-Ziel löschst du selbst. Die Liste unter *Datensicherung* markiert sie mit „NICHT verschlüsselt“. Ist die Verschlüsselung an, spielst du ein Klartext-Paket nur nach einer Warnung und einer zweiten Bestätigung zurück, auch beim Umzugspaket und beim NAS. Eine unverschlüsselte Kopie aus der Home-Assistant-Sicherung lehnt die App dann ab: Schalte dafür vorher die Verschlüsselung aus. *Alles zurücksetzen* ohne *Einstellungen behalten* verlangt den Haken *Verschlüsselung der Sicherungen ausschalten*.
-  - Die Nachtsicherung nimmt nur neue oder geänderte Belege mit und braucht weniger Platz. Das Belegarchiv (Belege, Rechnungen, Kunden-CSV) bleibt immer unverschlüsselt und lesbar; die Seite nennt seinen Ort. Ist der Schlüssel unbrauchbar, schreibt Layerholm keine Sicherung, auch keine unverschlüsselte, und sperrt Zurückspielen und *Alles zurücksetzen*: Richte die Verschlüsselung neu ein oder schalte sie bewusst aus. Neue Sicherungen liegen nach dem Ausschalten im Klartext, ältere verschlüsselte öffnest du weiter mit ihrem Passwort. Kann die App beim Verschlüsseln nicht schreiben, etwa weil die Platte voll ist (vor Update, Umstieg, Rückweg, Zurückspielen oder beim Zusammenführen der Sorten), bricht sie den Vorgang ab, löscht den unverschlüsselten Zwischenstand, nennt die Ursache und lässt die laufende Fassung, wie sie war; eine Klartext-Datei entsteht dabei nie. Steht die Oberfläche nicht, hilft der Befehl `--encryption-off` (Heft „Installation und Einrichtung“, Kapitel 21, „Notfälle: Zugang verloren“).
-- **Medienpaket:** Läuft keine Komplettsicherung oder ist sie seit 14 Tagen gestört, kommen Fotos und Clips einmal pro Woche in ein eigenes Paket (die zwei neuesten bleiben, mit NAS-Kopie im Container nur das neueste). Wiederherstellen: erst die Sicherung zurückspielen. Fotos und Clips holst du aus der Komplettsicherung. Gibt es keine, nimmst du das Medienpaket.
-- **Komplettsicherung aufs NAS** (Standard aus): alles samt Bibliothek, Druckarchiv und Zeitraffer nach eigenem Zeitplan. Die Dateien im Druckordner sind nicht dabei. Der Zeitplan startet sie nie während eines Drucks. „Was ist wo gesichert“ warnt, wenn etwas nur im Container liegt.
-- **Umzugspaket** (*Umziehen*): Datenbank mit Konten und Einstellungen, Bibliothek, Druckarchiv, Warteschlange, Fotos, Kaufbelege, Modelle der Gäste, Hintergrundbild und Druckgrafik. Nicht dabei sind eigene Etiketten-Clips, Zeitraffer und die Dateien im Druckordner. **Papierkorb und Änderungsprotokoll ziehen nicht mit um.** Hol vorher zurück, was du aus dem Papierkorb noch brauchst.
-- **Zurückspielen:** Vorher sichert die App den aktuellen Stand („Stand vorher“, ganz oben in der Liste), du kannst es also wieder umkehren; die Sicherung wird vorher geprüft, und es muss genug Platz da sein. **Aktuell bleiben** Konten, Passwörter, API-Schlüssel und Einladungen, alle Rechnungen mit Zahlungen und Mahnungen (die Nummern laufen weiter) sowie Projekte und Kunden, zu denen es eine Rechnung gibt; gelöschte Gäste und anonymisierte Kunden bleiben gelöscht. Auch Webhooks, Zugänge und Ziele (NAS, E-Mail, Telegram, KI, Home Assistant) bleiben aktuell. Das gilt auch für eine Rechnung zu einem Beispielprojekt, die du selbst gestellt hast. Zurück kommen Lager, Drucke und fast alles Übrige. Ist die Sicherung so alt, dass ihr die Listen für Rollen-Fotos, Angebots-Fotos oder Wunsch-Teile fehlen, leert die App diese Listen und sagt es. Danach meldest du dich neu an. Die Rückfrage nennt, wo deine Fotos und Clips liegen: in der Komplettsicherung oder im Medienpaket. Kommt die Sicherung von einem anderen Gerät, ist danach die NAS-Kopie aus, bis du sie wieder einschaltest.
-- **Nach einem Update:** Beim ersten Start einer neuen Fassung sichert die App den Stand vorher als `before-update-…` (ebenfalls „Stand vorher“; höchstens zwei, längstens 90 Tage). Macht die neue Fassung Probleme, gehst du den Rückweg aus dem Heft „Installation und Einrichtung“, Kapitel 19 (Linux: `install.sh --rollback --yes`, Windows: Startmenü-Eintrag „Layerholm Vorige Fassung wiederherstellen“). Spiel nicht von Hand die vorige Fassung ein und diesen Stand zurück: Die ältere Fassung kennt die neuen Namen nicht. Nach dem Rückweg wählst du beim ersten Drucker die Steckdose neu. API-Schlüssel mit `lh_` gelten in einer älteren Fassung nicht.
-- **Kopie auf Netzlaufwerk / NAS** (einschaltbar): jede nächtliche Sicherung zusätzlich außerhalb des Containers. Den eigenen Sicherungsordner lehnt die App als Ziel ab. Scheitert eine Sicherung, kommt eine Meldung.
-- **Belegarchiv** (Funktion, Standard aus): jeder Beleg als PDF/XRechnung und die Kundendaten als CSV auf dem NAS (Abschnitt „Belegarchiv auf dem NAS“ bei den Rechnungen).
-- Für Sicherung und Aufbewahrung (Rechnungen in der Regel 8, Bücher 10 Jahre) bist du selbst verantwortlich, die App hilft nur dabei.
+Die App sichert sich selbst, und Gelöschtes holst du zurück.
 
 <!--{/div}-->
 
-<!--{div}-->
+<!--{div .step}-->
+
+### Sicherung: jede Nacht, oder jetzt
+
+Jede Nacht entsteht ein **Sicherungspaket**. Unter <span class="ui">Einstellungen › Datensicherung &amp; Export</span> lädst du es herunter, spielst es zurück oder drückst **Jetzt sichern**.
+
+<figure class="desk"><img src="../booklets/images/desk-step-backup-now.jpg" alt="Bildschirmfoto (PC): Liste der Pakete"><figcaption><span class="chip">PC</span>Liste der Pakete</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Verschlüsseln
+
+Leg ein Passwort fest und drucke den **Wiederherstellungscode** aus. **Passwort und Wiederherstellungscode weg = Sicherung weg.** Bewahre beides getrennt von Layerholm auf.
+
+<figure class="desk"><img src="../booklets/images/desk-step-backup-encryption.jpg" alt="Bildschirmfoto (PC): Was ist wo gesichert"><figcaption><span class="chip">PC</span>Was ist wo gesichert</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .step}-->
+
+### Kopie auf das NAS
+
+Schalte *Jede Nacht eine Kopie ablegen* ein und trag Ziel, Benutzer und Passwort ein. So liegt die Sicherung auch außerhalb des Rechners.
+
+<figure class="desk"><img src="../booklets/images/desk-step-backup-nas.jpg" alt="Bildschirmfoto (PC): Ziel auf dem Netzlaufwerk"><figcaption><span class="chip">PC</span>Ziel auf dem Netzlaufwerk</figcaption></figure>
+
+<!--{/div}-->
+
+<!--{div .tip tight}-->
+**Deine Verantwortung:** Für Sicherung und Aufbewahrung (Rechnungen in der Regel 8, Bücher 10 Jahre) bist du selbst verantwortlich, die App hilft nur dabei.
+<!--{/div}-->
+
+<!--{div .step}-->
 
 ### Papierkorb
 
-- Gelöschte Rollen, Eingänge, Drucke, Lagerorte, Einträge … bleiben 30 Tage unter <span class="ui">Mehr › Selten gebraucht › Papierkorb</span>.
-- Direkt nach dem Löschen gibt es unten kurz *Rückgängig*.
-- Endgültig löschen und den Papierkorb leeren kann nur ein Admin. Spielst du eine ältere Sicherung zurück, steht das, was du danach zurückgeholt hattest, wieder im Papierkorb.
+Gelöschtes bleibt 30 Tage unter <span class="ui">Mehr › Selten gebraucht › Papierkorb</span>. **Zurückholen** bringt es wieder, endgültig löschen darf nur ein Admin.
+
+<figure class="desk"><img src="../booklets/images/desk-step-trash.jpg" alt="Bildschirmfoto (PC): Gelöschtes zurückholen"><figcaption><span class="chip">PC</span>Gelöschtes zurückholen</figcaption></figure>
 
 <!--{/div}-->
 
+<!--{div .step}-->
+
+### Speicherplatz und Aufräumen
+
+*Einstellungen › Speicherplatz* › *Aufräumen mit Auswahl*. Gelöscht wird nur, was du anhakst, nach einer Rückfrage. Belege, Rechnungen und Wunsch-Fotos stehen nicht zur Wahl.
+
+<figure class="desk"><img src="../booklets/images/desk-step-cleanup.jpg" alt="Bildschirmfoto (PC): Speicherplatz"><figcaption><span class="chip">PC</span>Speicherplatz</figcaption></figure>
+
 <!--{/div}-->
 
-<!--{div .tip tight}-->
-**Speicherplatz:** Die App achtet selbst darauf, dass die Platte nicht vollläuft. Wird es knapp, kommt eine Meldung, und die App räumt alte Druckdateien und das Archiv auf; ist sie fast voll, speichert sie keine neuen Dateien und Fotos mehr, bucht Drucke aber weiter und räumt in dieser Reihenfolge: Zwischendateien, frühere Stände des Tages, ältere „Stand vorher“, ältere Medienpakete und Nachtsicherungen (die neuesten und ein gerade zurückgespieltes Paket bleiben), zuletzt Kamerafotos, die älter als 180 Tage sind (die Vorschaubilder bleiben). Übersicht unter <span class="ui">Einstellungen › Speicherplatz</span>. Ist es knapp, zeigt das auch *Mehr › Status & Updates*. Die App prüft stündlich. Druckdateien, die seit mehr als 30 Tagen im Archiv liegen, nimmt sie aus dem Druckordner; das Archiv hält sie unter 2000 MB und löscht die ältesten zuerst. Unter 1000 MB frei (*Warnen ab*) meldet sie sich. Unter 300 MB (*Mindestens frei halten*) nimmt sie keine neuen Druckdateien, Uploads, Fotos, Archivkopien und Sicherungen mehr an. Die Datenbank löscht sie nie. Alle drei Werte stellst du dort ein.
+<!--{div .step}-->
+
+### Beispieldaten
+
+**🧪 Beispieldaten laden:** Layerholm legt erfundene Daten an, passend zu deiner Nutzungsart: drei Beispieldrucker, Rollen mit belegtem AMS, Drucke, Projekte, eine Warteschlange und Vorrat. Druckst du für andere, kommen Druckwünsche dazu. Verkaufst du, kommen Kunden und drei Rechnungen mit der Nummer BEISPIEL-… dazu (offen, überfällig mit Mahnung, bezahlt). Die Beispieldrucker kannst du einplanen. Sie haben keine Verbindung und starten nichts. Beispiele zählen nicht für Abzeichen und verbrauchen keine Rechnungsnummer. **Beispieldaten entfernen** löscht genau diese Daten. Deine eigenen bleiben. Belege zu Beispielen tragen „Beispiel, keine echte Rechnung“.
+
+<figure class="desk"><img src="../booklets/images/desk-step-demo.jpg" alt="Bildschirmfoto (PC): Beispieldaten entfernen"><figcaption><span class="chip">PC</span>Beispieldaten entfernen</figcaption></figure>
+
 <!--{/div}-->
 
-<!--{div .tip tight}-->
-**Datenbank beschädigt?** Ist sie beim Start kaputt (z. B. nach einem Stromausfall), legt die App die Datei als `layerholm.corrupt-<Zeit>.db` beiseite, gelöscht wird nichts. Die App startet leer mit der Einrichtungsseite. **Lege dort kein neues Konto an.** Wähle *Daten einspielen* und die neueste Sicherung (oder *Aus Sicherung auf dem NAS wiederherstellen*), danach meldest du dich mit dem bisherigen Konto an. Die beiseitegelegte Datei können Fachleute notfalls noch auslesen.
+<!--{div .step}-->
+
+### Import
+
+*Datensicherung &amp; Export › Import*: Wähle, **was** du importierst, dann die Datei (Excel, CSV oder JSON). Prüfe die Vorschau; Dubletten lässt die App aus. Beträge wie „7,-“ oder „€ 7,–“ liest die App als 7 Euro. Preise speichert sie auf den Cent, Gewichte in ganzen Gramm.
+
+<figure class="desk"><img src="../booklets/images/desk-step-import.jpg" alt="Bildschirmfoto (PC): Vorschau beim Import"><figcaption><span class="chip">PC</span>Vorschau beim Import</figcaption></figure>
+
 <!--{/div}-->
+
+| Umzug der Rollen aus | So geht es |
+|---|---|
+| Spoolman | CSV- oder JSON-Datei wählen, oder *Aus Spoolman …* mit der Adresse in deinem Heimnetz. Layerholm liest nur. |
+| Bambuddy | Spulen als CSV exportieren, die App erkennt sie. |
+| Eigene Tabelle | Excel oder CSV, Spalten ordnest du zu. |
+
+<!--{div .step}-->
+
+### Alles als ZIP exportieren
+
+**⬇ Alles als ZIP** (nur Admins) liefert Excel und CSV, ohne Zugangsdaten, Benutzer, Fotos und Druckdateien. Zum Wiederherstellen nimmst du die Datensicherung.
+
+<figure class="desk"><img src="../booklets/images/desk-step-export.jpg" alt="Bildschirmfoto (PC): Export"><figcaption><span class="chip">PC</span>Export</figcaption></figure>
+
+<!--{/div}-->
+
+### Zurückspielen und Updates
+
+- **Vorher** sichert die App den aktuellen Stand („Stand vorher“), du kannst es also umkehren.
+- **Aktuell bleiben** Konten, Passwörter, Schlüssel, Rechnungen mit Zahlungen und Mahnungen, Projekte und Kunden mit Rechnung und die Zugänge (NAS, E-Mail, Telegram, KI). Gelöschte Gäste und anonymisierte Kunden bleiben gelöscht.
+- **Nach einem Update** liegt der alte Stand als `before-update-…` da. Macht die neue Fassung Probleme, nimm den Rückweg aus dem Heft „Installation und Einrichtung“, Kapitel 19 (Linux: `install.sh --rollback --yes`, Windows: „Layerholm Vorige Fassung wiederherstellen“). Spiel nicht von Hand die alte Fassung ein.
+- **Daten von vor dem 26.12.2026** nimmt Layerholm nicht mehr an. Stammt deine Anlage oder Sicherung aus so einer Version, spiele sie zuerst in v2026.12.29 ein und aktualisiere dann.
+
+### Zurück auf eine ältere Version
+
+- **Rechte und Passkeys:** Ältere Versionen kennen beides nicht. Ein Konto mit *Nicht erlaubt* gilt dort als *Nur ansehen*: Es ändert nichts, sieht aber auch Material- und Druckkosten. Ein Konto, das nur *Erlaubt* hat, verliert dort das Zusätzliche. Setzt du dort die Zwei-Faktor-Anmeldung zurück, bleiben die Passkeys gespeichert, wiederhole den Reset nach dem Update. Eine dort zurückgespielte Sicherung kann gelöschte Passkeys wiederbringen.
+- **Elegoo- und Flashforge-Drucker** stehen dort als Bambu-Drucker ohne Verbindung in der Liste. Trag dort nichts ein und speichere die Karte nicht, dann sind sie nach dem nächsten Update wieder da.
+- **Testdrucke** zählt Version 29.12.2026 in ihren Quoten mit, die Markierung bleibt erhalten.
+
+### Verschlüsselung: Warnungen
+
+- Überspringst du das Passwort, liegen die Pakete im Klartext, auch auf dem NAS.
+- **Was schon da ist, bleibt offen:** Pakete und `before-…`-Dateien (früher `vorher-…`) von vor dem Einschalten bleiben unverschlüsselt liegen. Sie liegen im Ordner `backups` und auf dem NAS-Ziel. Die Liste markiert sie mit „NICHT verschlüsselt“.
+- Das Belegarchiv bleibt immer unverschlüsselt und lesbar.
+
+### Gut zu wissen
+
+| Fall | Was dann gilt |
+|---|---|
+| Wie lange Sicherungen bleiben | Vorgabe: 7 Tage, 4 Wochen, 12 Monate. |
+| Größe und Dauer | Mit 40 Druckern ist die Datenbank nach einem Jahr rund 125 MB groß, ein Nachtpaket etwa genauso. Beim Zurückspielen kann die App einige Sekunden stillstehen. |
+| Zurückspielen bricht ab | Die App legt ersetzte Dateien zurück. Ging dabei der Rechner aus, findest du sie in `backups/replaced-files-…`. |
+| Zweimal *Jetzt sichern* an einem Tag | Das erste Paket des Tages bleibt als früherer Stand, weitere ersetzt die App. |
+| Fotos und Clips | Kommen mit der Komplettsicherung aufs NAS (Standard aus), sonst wöchentlich in ein Medienpaket. |
+| Umzug auf einen neuen Rechner | Umzugspaket (*Umziehen*). **Papierkorb und Änderungsprotokoll ziehen nicht mit um**, auch Zeitraffer, Clips für Etiketten und der Druckordner nicht. |
+| Ältere Sicherung zurückspielen | Fehlen ihr Listen für Rollen-Fotos, Angebots-Fotos oder Wunsch-Teile, leert die App diese Listen und sagt es. |
+| Sicherung vom anderen Gerät | Die NAS-Kopie ist danach aus, bis du sie einschaltest. |
+| Ordner gelöscht | Die App legt ihn neu an, die alten Dateien holt das nicht zurück. |
+| Sicherung scheitert | Es kommt eine Meldung. |
+| Wöchentliche Prüfung | Die App öffnet die neueste Sicherung zur Probe (verschlüsselte nur im Aufbau) und meldet Schäden. |
+| Unverschlüsselte Pakete löschen | Der Knopf räumt nur den Ordner `backups`, auf dem NAS löschst du selbst. |
+| Passwort und Nachtsicherung | Die Nachtsicherung braucht es nicht, Zurückspielen und Umzug schon. |
+| *Alles zurücksetzen* mit Verschlüsselung | Ohne *Einstellungen behalten* verlangt die App den Haken *Verschlüsselung der Sicherungen ausschalten*. |
+| Verschlüsselt, aber Klartext zurückspielen | Geht nur nach Warnung und zweiter Bestätigung. |
+| Schlüssel unbrauchbar | Die App schreibt keine Sicherung, bis du die Verschlüsselung neu einrichtest oder ausschaltest. |
+| Oberfläche startet nicht | Befehl `--encryption-off`, Heft „Installation und Einrichtung“, Kapitel 21. |
+| Platte wird voll | Die App meldet es und räumt alte Druckdateien, Zwischenstände, ältere Sicherungen und zuletzt Kamerafotos über 180 Tage auf, die Datenbank nie. Grenzen unter *Speicherplatz*. |
+| Datenbank beim Start kaputt | Die App legt sie beiseite und startet leer. **Lege kein neues Konto an**, wähle *Daten einspielen*. |
+| Import: Grenzen | 20 MB und 5000 Zeilen je Datei, größere teilst du (jeder Teil mit Überschriftzeile). *Letzten Import zurücknehmen* nimmt nur die letzte Datei zurück, benutzte Einträge bleiben. |
+| Import: Reihenfolge | Erst **Drucker**, dann Kosten und Drucke. |
+| Import: Rollen und Kosten | Rollen-Zeilen in den Kosten lässt die App aus, damit nichts doppelt zählt. |
+| Import: Formeln | Zeichen wie `=` oder `@` am Zellenanfang lässt die App weg. |
+| Import: Vorlage | *Vorlage herunterladen* zeigt alle Spalten und Pflichtfelder. |
+| *Rückgängig* | Steht direkt nach dem Löschen kurz unten im Bild. |
+| Import: Spalte *Anzahl* | Eine 3 legt drei Rollen an. |
+| Drucke aus der Historie | Buchen nichts von Rollen ab, zählen aber in den Auswertungen. |
+| Komplettsicherung | Alles samt Bibliothek, Druckarchiv und Zeitraffer, ohne die Dateien im Druckordner. Der Zeitplan startet sie nie während eines Drucks. |
+| Speicher wird knapp | Es kommt eine Meldung, die App räumt alte Druckdateien und das Archiv auf. Ist die Platte fast voll, speichert sie keine neuen Dateien und Fotos, bucht Drucke aber weiter. |
 
 <!--{div .tip tight}-->
 **Installation, Systemanforderungen, Update und alle Einstellungen im Detail** stehen im Heft „Installation und Einrichtung“: vom Container über Drucker, Netzlaufwerk, Telegram, KI und Steckdosen bis zur Fehlersuche.
 <!--{/div}-->
-
-<!--{div .pair .solo}-->
-
-<figure class="desk"><img src="../booklets/images/desk-set-backup.jpg" alt="Bildschirmfoto (PC): Einstellungen › Datensicherung &amp; Export" style="max-height:130mm"><figcaption><span class="chip">PC</span>Einstellungen › Datensicherung &amp; Export</figcaption></figure>
-
-<!--{/div}-->
-
-### Aufräumen mit Auswahl
-
-- Unter *Einstellungen › Speicherplatz* gibt es je Art eine Liste mit Häkchen und dem Filter „älter als …“: Zeitraffer, Fotos, Druckarchiv, Druckdateien, Warteschlange und Sicherungen.
-- Gelöscht wird nur, was du wählst, und erst nach einer Rückfrage. Jede Löschung steht im Protokoll.
-- Belege, Rechnungen und Wunsch-Fotos lassen sich hier nicht wählen. Die neuesten drei Nachtsicherungen, der neueste „Stand vorher“ und das neueste Medienpaket bleiben immer.
-
-### Sicherung prüfen
-
-- Einmal pro Woche spielt die App die neueste nächtliche Sicherung in eine Kopie ein, öffnet sie nur lesend und prüft: Datei heil, die wichtigsten Tabellen da, Zahlen plausibel gegenüber dem laufenden Stand. Bei verschlüsselten Sicherungen prüft sie ohne Passwort nur den Aufbau des Pakets.
-- Ist sie kaputt, kommt eine Meldung (Benachrichtigungsart „Sicherung fehlgeschlagen oder beschädigt“) und sofort eine neue Sicherung, die ebenfalls geprüft wird. Ältere Sicherungen bleiben erhalten.
-- Ergebnis und Knopf **Jetzt prüfen** unter *Einstellungen › Datensicherung &amp; Export*.
-
-### Beispieldaten
-
-*Einstellungen › Datensicherung &amp; Export › Beispieldaten*, im Einrichtungsassistenten und auf der leeren Lagerseite: **🧪 Beispieldaten laden**. Layerholm legt erfundene Daten an: drei Drucker als Attrappen (ohne Adresse, ohne Verbindung), Rollen, Drucke, Projekte, Kunden, Kosten und drei Druckwünsche. Die meisten Einträge sind als Beispiel markiert. *Beispieldaten entfernen* findet alle. Stellst du zu einem Beispielprojekt eine Rechnung, ein Angebot oder eine Mahnung, steht darauf „Beispiel, keine echte Rechnung“: in der Ansicht, im Druck, im PDF, in der E-Rechnung und in der E-Mail. Ein Beispiel-Eintrag aus dem Papierkorb bleibt ein Beispiel.
-
-- **Eigene Daten bleiben unberührt.** Hast du schon eigene Rollen, Drucke, Projekte, Kunden oder Wünsche, fragt Layerholm vorher nach.
-- **Ein Klick entfernt alles.** *Beispieldaten entfernen* löscht genau die Beispiele und stellt die Einstellungen zurück, die das Laden geändert hat.
-
-### Import
-
-*Einstellungen › Datensicherung &amp; Export › Import*: oben wählen, **was** importiert wird, **Rollen**, **Kosten / Ausgaben**, **Drucker** oder **Drucke (Historie)**. Dann eine Datei wählen (Excel, CSV oder JSON). Du siehst eine Vorschau und ordnest die Spalten zu. Bei CSV darf das Trennzeichen Semikolon, Komma oder Tabulator sein. Eine Spalte *Anzahl* mit 3 legt drei Rollen an. Den letzten Import kannst du zurücknehmen; dabei bleiben Einträge, die du schon benutzt hast. Projekte und Lagerorte, die er angelegt hat, verschwinden mit, wenn nichts anderes daran hängt.
-
-**Umzug aus einer anderen App (Rollen):**
-- **Spoolman, Datei:** Exportiere die Rollen in Spoolman als CSV oder JSON und wähle die Datei hier. Layerholm übernimmt Hersteller, Material, Farbe, Farbcode, Rollengewicht, Restgewicht, Preis, Lagerort und Kaufdatum. Düsen- und Betttemperatur des Filaments landen als Sorte im Steckbrief.
-- **Spoolman, Adresse:** Tippe auf *Aus Spoolman …* und gib die Adresse deines Spoolman-Servers ein, zum Beispiel `http://192.168.178.60:7912`. Layerholm liest nur und ändert nichts in Spoolman. Die Adresse muss in deinem Heimnetz liegen, Weiterleitungen folgt Layerholm nicht.
-- **Bambuddy:** Exportiere die Spulen in Bambuddy als CSV und wähle die Datei hier. Layerholm erkennt sie an den Spalten `material` und `label_weight` und mindestens einer von `brand`, `color_name`, `weight_used` oder `cost_per_kg`. `brand` wird zum Hersteller, `material` und `subtype` zum Material. Aus `weight_used` rechnet Layerholm das Restgewicht, aus `cost_per_kg` den Preis je Rolle.
-- **Eigene Tabelle:** Excel oder CSV mit Spaltenzuordnung.
-- **Eigene Exporte:** Lager, Kosten und Drucke liest Layerholm wieder ein. Was du schon hast, zählt als Dublette. Die Reihenfolge ist egal: Die Zeilen für Rollen aus dem Lager (zum Beispiel „Shop: 3 Rollen“) legt der Kosten-Import nicht an, denn die Datei „Lager“ bringt den Preis jeder Rolle mit. Liest du nur die Kosten ein, nimm den Haken bei *Rollen-Zeilen aus dem Lager auslassen* weg. Hast du solche Zeilen schon in den Kosten und liest danach das Lager ein, warnt die Vorschau mit dem Betrag. Die Tabellen aus *Alles als ZIP* liest Layerholm nicht wieder ein.
-
-Die Vorschau zeigt, wie viele Zeilen neu sind und welche **Dubletten** es schon gibt. Dubletten lässt Layerholm aus. Möchtest du sie trotzdem anlegen, nimm den Haken weg. Eine Datei darf höchstens 20 MB und 5000 Zeilen haben. Hast du mehr Zeilen, teile die Datei: Jeder Teil bekommt die Überschriftzeile und höchstens 5000 Zeilen darunter. Lies die Teile nacheinander ein. *Letzten Import zurücknehmen* nimmt nur den letzten Teil zurück. Für den Umzug aller Daten nimmst du eine Sicherung (Umzugspaket). Beginnt eine Zelle mit `=`, `+`, `-` oder `@`, lässt Layerholm dieses Zeichen weg. So führt Excel nie eine Formel aus.
-
-- **Vorlage herunterladen** liefert je Art eine Beispieldatei mit allen Spalten (CSV, mit Excel zu öffnen). Ausfüllen, als CSV speichern (am besten „CSV UTF-8“), wieder einlesen. Steht in einer Datumsspalte kein gültiges Datum, nennen Vorschau und Ergebnis Zeile und Wert. Kosten und Drucke überspringt die App dann: Datei berichtigen und noch einmal einlesen, schon übernommene Zeilen kommen nicht doppelt an. Bei Rollen und Druckern bleibt das Feld leer. Ein leeres Datum wird bei Kosten, Drucken und Rollen aus anderen Programmen das heutige. Bei Druckern und in deinem eigenen Rollen-Export aus Layerholm bleibt es leer. Pflicht sind bei Rollen Hersteller und Material, bei Kosten die Beschreibung, bei Druckern und Drucken der Name.
-- Reihenfolge beim Umstieg: erst **Drucker**, dann Kosten und Drucke. Sie ordnen sich über den Druckernamen zu.
-- Drucke aus der Historie buchen nichts von Rollen ab; sie zählen für Auswertungen und Jahresrückblick. Dauer als 3:30 oder 3,5 (Stunden).
-
-### Alles als ZIP exportieren
-
-*Einstellungen › Datensicherung &amp; Export* › **⬇ Alles als ZIP (Excel + CSV)** (nur Admins): eine Excel-Mappe mit einem Blatt je Bereich und dieselben Daten als CSV (Semikolon, UTF-8), dazu eine LIESMICH.txt. Ohne Zugangsdaten, Benutzer, Fotos und Druckdateien. Darunter lädst du einzelne Listen als CSV, etwa *Lager*. Dort steht der Status auf Deutsch (Neu, Angebrochen, Verbraucht). Zum Wiederherstellen ist die Datensicherung da, nicht der Export.
 
 <!--{/section}-->
 
@@ -2602,7 +3245,7 @@ In der App gibt es eine eigene Hilfe: Oben rechts öffnet der Knopf **?** die Er
 
 <div class="faq"><b class="q">Ich brauche nur das Filamentlager, geht das?</b><p>Ja. „Nur für mich“ wählen und unter <b>Einstellungen › Funktionen</b> abschalten, was du nicht brauchst; die Daten bleiben. → Kapitel 3</p></div>
 
-<div class="faq"><b class="q">Was dürfen die verschiedenen Benutzer?</b><p><b>Admin</b> alles; <b>Werkstatt</b> Lager, Drucke, Einkauf, aber keine Einstellungen, kein Storno und keine Gutschrift (E-Mail-Adressen von Kunden ändert nur ein Admin); <b>Nur ansehen</b> sieht Lager, Drucker und Drucke, aber keine Kunden, Rechnungen und Kalkulation. Gäste haben kein Konto in der App, sie laufen über den Gast-Zugang. → Kapitel 2</p></div>
+<div class="faq"><b class="q">Was dürfen die verschiedenen Benutzer?</b><p><b>Admin</b> alles; <b>Werkstatt</b> Lager, Drucke, Einkauf, aber keine Einstellungen, kein Storno und keine Gutschrift (E-Mail-Adressen von Kunden ändert nur ein Admin); <b>Nur ansehen</b> sieht Lager, Drucker und Drucke, aber keine Kunden, Rechnungen und Kalkulation. Gäste haben kein Konto in der App, sie laufen über den Gast-Zugang. Ein Admin kann je Konto unter <b>Rechte je Bereich</b> einzelne Bereiche erlauben oder sperren. → Kapitel 2</p></div>
 
 <div class="faq"><b class="q">Der Drucker verbindet sich nicht („lehnt ab“).</b><p>IP, Seriennummer und LAN-Zugangscode prüfen. Je nach Firmware muss zusätzlich der Entwicklermodus an sein. Dann gehen Bambu-Cloud und Bambu Handy nicht mehr. → Heft „Installation und Einrichtung“, Kapitel 7</p></div>
 
@@ -2610,7 +3253,7 @@ In der App gibt es eine eigene Hilfe: Oben rechts öffnet der Knopf **?** die Er
 
 <div class="faq"><b class="q">Ein Druck wurde nicht automatisch gebucht.</b><p>Unter <b>Drucker › Druck erfassen</b> (oben, „Vom Drucker“) steht der Druck mit dem Grund, z. B. keine passende Rolle eingetragen; ein Knopf führt oft direkt zur Lösung. → Kapitel 9</p></div>
 
-<div class="faq"><b class="q">Geht das auch mit Druckern anderer Hersteller?</b><p>Ja, über Klipper (Moonraker), OctoPrint, PrusaLink und, in der Testphase, Creality K1/K2. Drucker ohne Netzwerk trägst du von Hand ein. → Kapitel 7</p></div>
+<div class="faq"><b class="q">Geht das auch mit Druckern anderer Hersteller?</b><p>Ja, über Klipper (Moonraker), OctoPrint, PrusaLink und, in der Testphase, Creality K1/K2. Nur lesen kann die App außerdem Raise3D Pro2 sowie, als Beta, Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X. Raise3D, Elegoo und Flashforge sind an keinem echten Gerät geprüft. Drucker ohne Netzwerk trägst du von Hand ein. → Kapitel 7</p></div>
 
 <div class="faq"><b class="q">Wie tausche ich eine Rolle im AMS?</b><p>Im Reiter <b>AMS/CFS</b> (bei reinen Bambu-Druckern heißt er <b>AMS</b>) die Rolle antippen › <b>Rolle wechseln</b>; die App fragt, ob die alte zurück ins Lager kommt. → Kapitel 8</p></div>
 
@@ -2628,7 +3271,7 @@ In der App gibt es eine eigene Hilfe: Oben rechts öffnet der Knopf **?** die Er
 
 <div class="faq"><b class="q">Welche Daten gehen an eine Cloud-KI?</b><p>Nur, wenn du unter <b>Einstellungen › KI</b> einen Cloud-Anbieter wählst, und nur, was sie braucht. Bei Bestellmails und Kaufbelegen schwärzt die App vorher Namen, Anschrift, E-Mail, Telefon und IBAN (nicht in jedem Fall sicher, Kaufbelege auf Wunsch auch ungeschwärzt). Beim Etikett-Foto geht das Bild hinaus, bei Telegram-Fragen Bestand, Drucker, Einkaufszettel und Ausgaben. Mit Ollama bleibt alles zu Hause. → Kapitel 22</p></div>
 
-<div class="faq"><b class="q">Darf ich Layerholm weitergeben oder verkaufen?</b><p>Layerholm steht unter der MIT-Lizenz. Du darfst es nutzen, ändern, weitergeben und verkaufen, privat, im Verein und im Gewerbe. Der Lizenzhinweis muss erhalten bleiben, und es gibt keine Gewähr. Verbindlich ist der Lizenztext (Datei LICENSE).</p></div>
+<div class="faq"><b class="q">Darf ich Layerholm weitergeben oder verkaufen?</b><p>Layerholm ist Open Source unter der AGPL-3.0. Du darfst es kostenlos nutzen, auch im Gewerbe, ändern und weitergeben. Gibst du eine geänderte Fassung weiter oder lässt andere sie übers Netz nutzen, musst du ihren Quellcode offenlegen und den Hinweis auf Layerholm und unser GitHub behalten. Verkaufen ist erlaubt, unter denselben Bedingungen. Wer Layerholm nur für sich benutzt, muss nichts veröffentlichen. Deine Daten, Rechnungen und Druckdateien betrifft die Lizenz nicht. Es gibt keine Gewähr. Verbindlich ist der Lizenztext (Dateien LICENSE und NOTICE). Zum Quellcode führt der Link <b>Quellcode</b>, etwa in den Einstellungen, in der Hilfe und bei der Anmeldung. Versionen bis 29.12.2026 bleiben unter MIT.</p></div>
 
 <div class="faq"><b class="q">Sendet Layerholm Daten an die Entwickler?</b><p>Nein. Eine neue Installation verbindet sich von selbst nur mit GitHub und fragt nach neuen Versionen (ab Werk an, zweimal am Tag, abschaltbar). Alles Weitere kommt erst mit dem, was du nutzt:</p><ul><li><b>Filament-Datenbank und Bambu-Fehlertexte:</b> sobald du Rollen anlegst oder suchst bzw. ein Bambu-Drucker eingetragen ist, danach etwa wöchentlich.</li><li><b>Preisprüfung:</b> Hat ein Eintrag im Einkaufszettel einen Shop-Link, fragt die App den Shop von selbst (ab Werk höchstens alle 6 Stunden, abschaltbar). DuckDuckGo fragt sie erst, wenn du nach weiteren Shops suchst.</li><li><b>TigerTag-Liste, Virensignaturen, Benachrichtigungen, Cloud-KI:</b> wenn du die jeweilige Funktion nutzt.</li><li><b>Shelly Cloud:</b> nur, wenn du alte Stromdaten übernimmst.</li><li><b>Links, die du antippst</b> (Lösung bei Druckerfehlern, Sendungsverfolgung, MakerWorld, WhatsApp): Dein Browser öffnet sie, und was im Link steht, geht mit. Bei WhatsApp ist das der Einladungslink.</li></ul></div>
 
@@ -2678,12 +3321,25 @@ Nimm ein USB-A-Ladegerät mit einem Kabel von A auf C und einem geraden Stecker.
 
 ### Firmware flashen
 
-1. ESPHome ab Version 2025.5 installieren. Lade die Firmware-Dateien aus der App herunter und leg sie in einen Ordner (im Repository ist es **scale/firmware**).
+1. ESPHome ab Version 2026.11.3 installieren, ältere Fassungen haben Sicherheitslücken in der Einrichtungsseite. Lade die Firmware-Dateien aus der App herunter und leg sie in einen Ordner (im Repository ist es **scale/firmware**).
 1. **secrets.example.yaml** als **secrets.yaml** kopieren und mit WLAN-Daten, Adresse deiner App und Geräteschlüssel füllen. Denke dir dazu ein Passwort für das eigene WLAN der Waage (mindestens 8 Zeichen) und eines für Updates aus. Die Datei bleibt bei dir.
 1. Die Waage einmal per USB anschließen und `esphome run layerholm-scale.yaml` ausführen. Spätere Updates gehen per WLAN.
 
 <!--{div .tip .warn tight}-->
 **Stand der Firmware:** Die Firmware 2.7 wiegt und bucht an der echten Waage, das ist geprüft. Mit Firmware 2.8 wiegt der Entwickler dort Rollen ohne Chip über *Mit Waage wiegen*. Das Wiegen mit Chip ist mit 2.8 noch **ungeprüft**.
+<!--{/div}-->
+
+### WLAN der Waage wechseln
+
+Die Waage bekommt dein WLAN beim Flashen. Findet sie es nicht, öffnet sie nach etwa zwei Minuten ihr eigenes WLAN „Waage-Einrichtung“. Unter *Einstellungen › Waage* stehen auf der Karte **WLAN der Waage einrichten** die Schritte und ein QR-Code, der dein Handy dorthin bringt. Dafür gibst du das Passwort des Waagen-WLANs ein (`fallback_ap_password` aus secrets.yaml). Der Code entsteht in deinem Browser, die App speichert das Passwort nicht.
+
+1. Waage einschalten und etwa zwei Minuten warten.
+1. Handy mit „Waage-Einrichtung“ verbinden. Öffnet sich keine Seite, rufe http://192.168.4.1/ auf.
+1. Dein WLAN wählen (nur 2,4 GHz), Passwort eintragen, speichern.
+1. Das neue WLAN auch in secrets.yaml eintragen, sonst nimmt die Waage nach dem nächsten Firmware-Update wieder das alte. Hat die App eine neue Adresse, ändere `app_url` und flashe die Waage neu.
+
+<!--{div .tip .warn tight}-->
+Wer das Passwort des Waagen-WLANs kennt, kann der Waage eine andere Firmware aufspielen. Nimm ein langes eigenes. Dieser Weg ist an einer echten Waage ungeprüft.
 <!--{/div}-->
 
 ### Mit der App verbinden
@@ -2713,7 +3369,7 @@ Ab Firmware 2.5 blättert die Waage durch alle Rollen: erst die angebrochenen (d
 ## 27. Notfall: Datenpanne
 
 <!--{.lead}-->
-Du vermutest, dass jemand Unbefugtes über den Gast-Zugang an Daten gekommen ist, oder die App hat eine Sicherheitsmeldung geschickt. Hier steht, was du in welcher Reihenfolge tust. Das ist eine Gedächtnisstütze und keine Rechtsberatung.
+Jemand Unbefugtes ist vielleicht über den Gast-Zugang an Daten gekommen, oder die App hat eine Sicherheitsmeldung geschickt. Das ist eine Gedächtnisstütze und keine Rechtsberatung.
 
 <!--{/div}-->
 
@@ -2721,44 +3377,68 @@ Du vermutest, dass jemand Unbefugtes über den Gast-Zugang an Daten gekommen ist
 **Stand:** Der Notfall-Knopf und die Sicherheitsmeldungen sind nur mit Attrappen und gegen einen lokalen Gast-Zugang getestet, nicht mit echtem Router, Proxmox und Gästen. Probiere den Knopf vorher einmal aus.
 <!--{/div}-->
 
+<!--{div .step}-->
+
 ### Woran du es merkst
 
-Unter <span class="ui">Einstellungen › Benachrichtigungen &amp; E-Mail</span> gibt es die Meldungsart **Gast-Zugang: Sicherheit**. Sie ist ab Werk an und kommt auch in der Ruhezeit und zusätzlich per E-Mail, wenn du das dort so eingestellt hast. Sie meldet höchstens einmal je Art und Stunde und nennt weder Namen noch Adressen. Auslöser:
+Die Meldungsart **Gast-Zugang: Sicherheit** ist ab Werk an, kommt auch in der Ruhezeit und nennt weder Namen noch Adressen.
 
-- Die Anmeldebremse des Gast-Zugangs greift öfter als vorher, oder ein Gast-Konto wird durch Fehlversuche gesperrt.
-- Der Gast-Zugang findet Schadsoftware in einer hochgeladenen Datei oder der Virenscan fällt aus.
-- Ein Gast-Konto ruft mehr als 600 Mal in einer Stunde etwas ab. Eine offene Seite fragt etwa 120 Mal je Stunde nach, 600 schafft nur ein Skript.
-- Der Selbsttest des Gast-Zugangs stellt fest, dass er Daten der App lesen könnte.
-- Die Programmdateien des Gast-Zugangs haben sich geändert, ohne dass die Version wechselte.
+<figure class="desk"><img src="../booklets/images/desk-step-alert-switch.jpg" alt="Bildschirmfoto (PC): Die Meldungsart für den Gast-Zugang"><figcaption><span class="chip">PC</span>Die Meldungsart für den Gast-Zugang</figcaption></figure>
+
+<!--{/div}-->
+
+Auslöser:
+
+- Viele Fehlversuche bei der Anmeldung oder ein gesperrtes Gast-Konto.
+- Schadsoftware in einer Datei oder ein ausgefallener Virenscan.
+- Ein Gast-Konto mit mehr als 600 Abrufen je Stunde.
+- Der Gast-Zugang kann Daten der App lesen (Selbsttest).
+- Geänderte Programmdateien ohne neue Version.
 
 <!--{.small}-->
 Die Meldungen zeigen Auffälligkeiten. Sie beweisen keinen Einbruch, und ein Einbruch, der nichts davon auslöst, bleibt unsichtbar.
 
+<!--{div .step}-->
+
 ### Schritt 1: Gast-Zugang sperren
 
-1. Öffne <span class="ui">Mehr › Gäste</span> und dort den Bereich **Notfall: Datenpanne**. Er ist nur für Admins sichtbar.
+1. Öffne <span class="ui">Mehr › Gäste</span> und dort **Notfall: Datenpanne** (nur für Admins).
 1. Tippe **Gast-Zugang sperren** und bestätige die Frage auf der Seite.
-1. Die App beendet alle Gast-Sitzungen, stellt „Zugang von außen“ aus und macht offene Einladungen ungültig. Der Gast-Zugang zeigt jedem „Vorübergehend geschlossen“, auch im Heimnetz. Die Sperre bleibt über Neustarts bestehen und geht an den Gast-Zugang, sobald beide wieder reden. Der Gast-Zugang öffnet sich nie von selbst.
 1. Schließe zusätzlich im **Router die Portfreigabe für Port 443**. So ist der Gast-Zugang von außen zu, auch wenn er selbst nicht antwortet.
+
+Die App beendet alle Gast-Sitzungen und offenen Einladungen und stellt den Zugang von außen aus. Gäste lesen „Vorübergehend geschlossen“, auch im Heimnetz. Die Sperre bleibt nach einem Neustart. Der Gast-Zugang öffnet sich nie von selbst.
+
+<figure class="desk"><img src="../booklets/images/desk-step-lock.jpg" alt="Bildschirmfoto (PC): Die Frage vor dem Sperren"><figcaption><span class="chip">PC</span>Die Frage vor dem Sperren</figcaption></figure>
+
+<!--{/div}-->
 
 ### Schritt 2: Nichts löschen, Spuren sichern
 
 Lösche keine Gäste, spiele den Gast-Zugang nicht neu ein und räume nichts auf, bevor du gesichert hast:
 
-- Mache einen Screenshot der Seite <span class="ui">Mehr › Gäste</span> mit der Gästeliste und dem Bereich Notfall.
-- Sichere das Protokoll des Gast-Zugangs. Im Container des Gast-Zugangs (`journalctl` liest das Systemprotokoll): `journalctl -u layerholm-gateway --no-pager --since "7 days ago" > pforte-protokoll.txt`
-- Sichere den ganzen Container des Gast-Zugangs. Auf dem Proxmox-Host (`vzdump` ist die Sicherung von Proxmox): `vzdump NUMMER --mode snapshot --compress zstd --storage NAME`. Ersetze `NUMMER` durch die Nummer deines Containers für den Gast-Zugang und `NAME` durch deinen Speicher.
-- Kopiere die Dateien an einen Ort, auf den der Gast-Zugang keinen Zugriff hat.
+| Sichern | So geht es |
+|---|---|
+| Seite *Mehr › Gäste* | Screenshot mit der Gästeliste und dem Bereich Notfall |
+| Protokoll des Gast-Zugangs | Im Container des Gast-Zugangs (`journalctl` liest das Systemprotokoll): `journalctl -u layerholm-gateway --no-pager --since "7 days ago" > gast-zugang-protokoll.txt` |
+| Ganzer Container | Auf dem Proxmox-Host (`vzdump` ist die Sicherung von Proxmox): `vzdump NUMMER --mode snapshot --compress zstd --storage NAME`. Ersetze `NUMMER` durch die Nummer des Containers für den Gast-Zugang und `NAME` durch deinen Speicher. |
+
+Kopiere die Dateien an einen Ort, auf den der Gast-Zugang keinen Zugriff hat.
 
 ### Schritt 3: Umfang klären
 
-- Welche Daten liegen im Gast-Zugang? Gast-Konten mit Name und Kennwort-Prüfwert, Druckwünsche, Nachrichten, Fotos und hochgeladene Dateien, außerdem IP-Adressen im Anmeldeprotokoll, Zwei-Faktor-Geheimnisse und Ersatzcodes, Sitzungen und Einladungen.
-- Seit wann und bis wann war der Gast-Zugang offen, und war „Zugang von außen“ an? Welche Gäste sind betroffen, und welche Daten von ihnen? Lies dazu das gesicherte Protokoll.
-- Notiere, wann du es bemerkt hast. Davon hängen Fristen ab.
+- **Was liegt im Gast-Zugang?** Gast-Konten mit Name und Kennwort-Prüfwert, Druckwünsche, Nachrichten, Fotos und hochgeladene Dateien, außerdem IP-Adressen im Anmeldeprotokoll, Zwei-Faktor-Geheimnisse und Ersatzcodes, Sitzungen und Einladungen.
+- **Wann und wer?** Seit wann und bis wann war der Gast-Zugang offen, war „Zugang von außen“ an? Welche Gäste sind betroffen, und welche Daten von ihnen? Lies dazu das gesicherte Protokoll.
+- **Notiere, wann du es bemerkt hast.** Davon hängen Fristen ab.
+
+<!--{div .step}-->
 
 ### Schritt 4: Gäste informieren
 
-Im Bereich **Notfall: Datenpanne** steht eine Textvorlage mit **Text kopieren**-Knopf. Fülle die Stellen in eckigen Klammern aus: was passiert ist, welche Daten betroffen sind, seit wann. Die Vorlage nennt den Gästen auch ihre Schritte: Kennwort ändern, Zwei-Faktor-Anmeldung neu einrichten, gleiche Kennwörter anderswo ebenfalls ändern.
+Kopiere die Textvorlage (**Text kopieren**) und fülle die eckigen Klammern aus.
+
+<figure class="desk"><img src="../booklets/images/desk-step-locked.jpg" alt="Bildschirmfoto (PC): Gesperrter Zugang: „Sperre aufheben“ und die Textvorlage"><figcaption><span class="chip">PC</span>Gesperrter Zugang: „Sperre aufheben“ und die Textvorlage</figcaption></figure>
+
+<!--{/div}-->
 
 ### Schritt 5: Meldepflicht prüfen
 
@@ -2769,7 +3449,7 @@ Nutzt du den Gast-Zugang nur privat, gilt meist keine Meldepflicht an die Behör
 ### Schritt 6: Ursache beheben und Sperre aufheben
 
 1. Behebe die Ursache: Kennwörter ändern, Gast-Zugang und App aktualisieren, betroffene Konten löschen. Neu einladen geht erst, nachdem du die Sperre aufgehoben hast.
-1. Tippe im Bereich Notfall auf **Sperre aufheben**. Das hebt nur die Sperre auf: „Zugang von außen“ bleibt aus, offene Einladungen bleiben ungültig.
+1. Tippe im Bereich Notfall auf **Sperre aufheben** (Bild bei Schritt 4). Das hebt nur die Sperre auf: „Zugang von außen“ bleibt aus, offene Einladungen bleiben ungültig.
 1. Wähle unter <span class="ui">Mehr › Gäste</span> „Zugang von außen“ neu, öffne danach den Router und lade Gäste neu ein.
 
 <!--{/div}-->
@@ -2812,7 +3492,7 @@ Zum Wiedererkennen: welche Drucker und Mehrfarb-Einheiten Layerholm mitliest. Di
 **H3C und P3C** wechseln den ganzen Druckkopf (H3C bis zu 9 Köpfe, P3C bis zu 7). Obenauf sitzt ein großes AMS: beim H3C das AMS 3H (9 Fächer, ungerade vorn), beim P3C das AMS 3P (7 Fächer). An einem echten Gerät ist das nicht erprobt.
 
 <!--{.small}-->
-Außerdem ohne eigene Zeichnung hier: Creality K1, K2, K2 Plus und K2 Pro (Testphase), Raise3D Pro2 und Pro2 Plus (nur lesen) und Snapmaker U1 über Klipper. Hier fehlt auch der Bambu Lab P1P (offener Rahmen); die App zeichnet ihn. Der K2 ist teilweise an einem echten Gerät geprüft, die anderen hier genannten nicht (Kapitel 7).
+Außerdem ohne eigene Zeichnung hier: Creality K1, K2, K2 Plus und K2 Pro (Testphase), Raise3D Pro2 und Pro2 Plus (nur lesen), Elegoo Centauri Carbon und Flashforge AD5M, AD5M Pro, AD5X (Beta, nur lesen, ungeprüft) und Snapmaker U1 über Klipper. Hier fehlt auch der Bambu Lab P1P (offener Rahmen); die App zeichnet ihn. Der K2 ist teilweise an einem echten Gerät geprüft, die anderen hier genannten nicht (Kapitel 7).
 
 ### Mehrfarb-Einheiten (Bambu Lab)
 

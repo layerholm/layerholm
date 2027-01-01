@@ -89,6 +89,7 @@ function usbscanStocktaking(code) {
 async function usbscanHandle(code) {
   toast(`Scanner: ${code}`);
   const hash = location.hash;
+  if (hash.startsWith('#tablet?p=') && await operatorScan(code)) return; // operator view: is this the right roll?
   if (parseQrLink(code)) return usbscanOpenLink(code);
   if (hash.startsWith('#goods-receipt')) return goodsReceiptScanCode(code);
   if (hash.startsWith('#stocktaking')) return usbscanStocktaking(code);
@@ -100,4 +101,5 @@ async function usbscanHandle(code) {
 /** Switch scanner reception on (once at startup). @returns {void} */
 function usbscanWire() {
   document.addEventListener('keydown', usbscanOnKey, true);
+  document.addEventListener('keydown', (ev) => invTypingToField(ev)); // stocktaking with a scanner that only types
 }

@@ -2,7 +2,7 @@
 // with "auto book" enter it directly, log it and answer the scale (line1/line2 for the display).
 // The level 2 extras (selection, empty-spool choice, consumption, printer state, stock weighing) live in lib/scale/scale-level2.js.
 import { createScaleLevel2 } from './scale-level2.js';
-import { scaleBook } from './scale-book.js';
+import { scaleBook, scaleHeavierBy, withHeavier } from './scale-book.js';
 import { createEmptySpool } from './scale-empty-spool.js';
 import { createScaleAnswer } from './scale-answer.js';
 import { bookReason } from './scale-empty-spool.js';
@@ -215,15 +215,15 @@ export function createScaleMeasurement(x) {
     const fresh = db.prepare('SELECT 1 FROM scale_log WHERE spool_id = ? AND booked = 1 AND id > ?').get(reading.spool_id, id);
     if (fresh) throw new HttpError(409, 'Für diese Rolle ist schon eine neuere Messung gebucht');
     const net = Math.max(0, Math.round(reading.grams - tare));
-    scaleBook(updateRecord, spool, net);
+    scaleBook(updateRecord, spool, net, device && scaleHeavierBy(x, spool, tare, net) > 0); // the app asked before it sent
     db.prepare('UPDATE scale_log SET booked = 1, net = ? WHERE id = ?').run(net, id);
     if (device) entry(`Waage hat Messung ${id} gebucht: Rolle ${spool.id} auf ${net} g`);
     return { ok: true, spool_id: spool.id, net };
   }
   /** Latest measurements with details about the roll (scale log). @returns {any[]} */
   /** Latest measurements, at most limit (1 to 500, default 20). @param {unknown} [limit] @returns {any[]} */
-  const recentReadings = (limit = SCALE_LOG_LIMIT) => db.prepare(`SELECT l.*, s.manufacturer, s.material, s.color, s.color_hex FROM scale_log l
-    LEFT JOIN spools s ON s.id = l.spool_id ORDER BY l.id DESC LIMIT ?`).all(measurementsLimit(limit));
+  const recentReadings = (limit = SCALE_LOG_LIMIT) => db.prepare(`SELECT l.*, s.manufacturer, s.material, s.color, s.color_hex, s.more_colors FROM scale_log l
+    LEFT JOIN spools s ON s.id = l.spool_id ORDER BY l.id DESC LIMIT ?`).all(measurementsLimit(limit)).map(withHeavier(x, getRow, tareOf));
 
   return { w2, rest, scaleReading, bookReading, recentReadings };
 }

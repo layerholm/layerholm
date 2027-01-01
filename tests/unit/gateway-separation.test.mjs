@@ -118,7 +118,9 @@ test('Importe aus dem Pforte-Ordner hinaus werden erkannt, auch ohne „layerhol
 test('gateway/public (Browser) ruft nur die eigene Herkunft auf und lädt nichts nach', () => {
   const list = files().filter(isBrowserCode);
   assert.ok(list.length >= 2, `zu wenige Browser-Dateien: ${list.length}`);
-  for (const d of list) assert.deepEqual(browserViolations(fs.readFileSync(d, 'utf8')), [], path.relative(GATEWAY, d));
+  // the one link to the source code (AGPL-3.0 section 13) is followed by a click only, nothing is loaded from it (tests/source-link-edge-test.mjs)
+  const sourceLink = /^const GUEST_SOURCE_URL = 'https:\/\/[^'\s]+';$/m;
+  for (const d of list) assert.deepEqual(browserViolations(fs.readFileSync(d, 'utf8').replace(sourceLink, '')), [], path.relative(GATEWAY, d));
   assert.deepEqual(browserViolations("fetch('https://fremd.example/x')"), ['fremde Adresse'], 'Gegenprobe');
   assert.deepEqual(browserViolations('eval("1")'), ['eval'], 'Gegenprobe');
 });

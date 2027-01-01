@@ -137,7 +137,7 @@ export function createBotStockCommands({ data }) {
     const rank = (s) => (s.ams_unit_id ? ORDER_IN_AMS : s.status === 'opened' ? ORDER_OPENED : ORDER_OTHER);
     const location = locationNamed(data.spools(), query);
     /** Is the spool meant? @param {Record<string, any>} s */
-    const hit = (s) => (location ? s.location === location : matches(spoolSearchText(s), query));
+    const hit = (s) => (location ? nameKey(s.location || '') === nameKey(location) : matches(spoolSearchText(s), query));
     return data.spools().filter((s) => s.status !== 'empty' && hit(s))
       .sort((a, b) => rank(a) - rank(b) || (data.rest(a) ?? UNKNOWN_REST_SORT) - (data.rest(b) ?? UNKNOWN_REST_SORT));
   }
@@ -194,7 +194,7 @@ export function createBotStockCommands({ data }) {
   /** /ams: what is in which slot. @returns {string} */
   function cmdAms() {
     const units = data.ams();
-    if (!units.length) return multicolorText('Keine Mehrfarb-Einheiten') + ' eingerichtet.';
+    if (!units.length) return multicolorText('Keine Mehrfarb-Einheit') + ' eingerichtet.';
     return units.map((u) => `<b>${escHtml(u.name)}</b>\n${u.slot_list.map(slotLine).join('\n')}`).join('\n');
   }
 

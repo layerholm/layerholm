@@ -1,0 +1,5 @@
+{
+  "note": "Words that receipts issued before the beta keep inside their frozen document (a receipt is never rewritten). Read by lib/billing/invoice-basics.js.",
+  "type": { "rechnung": "invoice", "gutschrift": "credit_note", "storno": "cancellation", "angebot": "quote" },
+  "customer_type": { "privat": "private", "firma": "company", "verein": "club", "behoerde": "authority" }
+}

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import '../legacy/alias-file.mjs';
-import { SCRIPT, FEATURES, slash, bashText, environment, run, read, SKIP } from './install-gateway.helpers.mjs';
+import { SCRIPT, FEATURES, slash, bashText, environment, run, read, markSinceBeta, SKIP } from './install-gateway.helpers.mjs';
 import { tempDir } from '../../tools/temp-run.mjs';
 
 test('Erstinstallation: Ordner, pforte.env (aus), Schlüssel, Kopie für die App, Einträge der App, Dienstdatei mit umgeschriebenen Pfaden', SKIP, () => {
@@ -136,6 +136,7 @@ test('bt11-3: Start der neuen Pforte scheitert: App UND Pforte gehen gemeinsam a
   fs.writeFileSync(path.join(old, 'gateway', 'PREVIOUS_DIR.txt'), 'previous');
   fs.mkdirSync(path.join(old, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(old, 'lib', 'app.js'), 'alte-app');
+  markSinceBeta(old);
   fs.mkdirSync(path.join(u.app, 'lib'), { recursive: true });
   fs.writeFileSync(path.join(u.app, 'lib', 'app.js'), 'new-app');
   fs.writeFileSync(path.join(u.app, 'gateway', 'NEW.txt'), 'new');
@@ -194,12 +195,12 @@ function swap(f) {
   const block = SCRIPT.slice(start, SCRIPT.indexOf('\nfi\n', start) + '\nfi\n'.length);
   const r0 = SCRIPT.indexOf('# ---- Start check and rollback');
   const region = SCRIPT.slice(r0, SCRIPT.indexOf('# ---- End start check'));
-  const dirs = SCRIPT.slice(SCRIPT.indexOf('data_dirs_rename() {'), SCRIPT.indexOf('# ---- End rename data folders')); // renaming after the swap
+  const dirs = SCRIPT.slice(SCRIPT.indexOf('data_dirs_prepare() {'), SCRIPT.indexOf('# ---- End data folders')); // data folders after the swap
   const tmp = tempDir('lh-iswap-');
   const src = path.join(tmp, 'src'), app = path.join(tmp, 'app');
   for (const [dir, marker, withValue] of [[src, 'new', f.srcWithGateway], [app, 'old', f.appWithGateway]]) {
     for (const d of ['public', 'lib', 'ai', 'shared', 'legacy']) { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.writeFileSync(path.join(dir, d, 'a.js'), marker); }
-    for (const t of ['server.js', 'package.json', 'LICENSE', 'THIRD-PARTY.md', 'VERSION']) fs.writeFileSync(path.join(dir, t), marker);
+    for (const t of ['server.js', 'package.json', 'LICENSE', 'NOTICE', 'THIRD-PARTY.md', 'VERSION']) fs.writeFileSync(path.join(dir, t), marker);
     if (withValue) { fs.mkdirSync(path.join(dir, 'gateway', 'lib'), { recursive: true }); fs.writeFileSync(path.join(dir, 'gateway', 'server.js'), marker); }
   }
   const head = `set -euo pipefail
@@ -298,7 +299,7 @@ test('Link-Schutz einzeln: gateway_append und gateway_key lehnen Links ab; Vorpr
   // the pre-check condition of the update, with a gateway whose own pre-check fails
   const condition = SCRIPT.split('\n').find((l) => l.trim().startsWith('if ! preflight "$NEW_DIR"')) ?? '';
   /** @param {string} value GATEWAY_ENABLED @param {string} none NO_GATEWAY */
-  const update = (value, none) => run(u, `NEW_DIR="$APP_DIR"; GW_FOLDER_OLD=pforte; preflight() { :; }; gateway_preflight() { return 1; }
+  const update = (value, none) => run(u, `NEW_DIR="$APP_DIR"; preflight() { :; }; gateway_preflight() { return 1; }
 gateway_value() { echo '${value}'; }
 ${condition} echo ABORT; else echo GO-ON; fi`, { NO_GATEWAY: none }).stdout.trim();
   fs.mkdirSync(path.join(u.app, 'gateway'), { recursive: true });
@@ -318,6 +319,7 @@ function backEnvironment() {
   const previous = `${u.app}.previous`;
   fs.cpSync(path.join(u.app, 'gateway'), path.join(previous, 'gateway'), { recursive: true });
   fs.writeFileSync(path.join(previous, 'server.js'), 'previous');
+  markSinceBeta(previous);
   fs.writeFileSync(path.join(u.app, 'server.js'), 'running');
   return u;
 }
@@ -359,7 +361,7 @@ function rollBackLog(active) {
   const u = environment();
   fs.mkdirSync(u.pdir, { recursive: true });
   fs.writeFileSync(path.join(u.pdir, 'gateway.env'), `GATEWAY_ENABLED=${active}\n`);
-  fs.mkdirSync(`${u.app}.old`, { recursive: true });
+  markSinceBeta(`${u.app}.old`);
   const head = `FAILED_DIR='${slash(u.w)}/fehlgeschlagen'; SWAP_ITEMS='server.js'; UNIT_OLD='${slash(u.w)}/keine'; UNIT_FILE='${slash(u.w)}/dienst'
 GATEWAY_DIR='${slash(u.pdir)}'; GATEWAY_ENV_FILE='${slash(u.pdir)}/gateway.env'`;
   const r = run(u, 'roll_back', {}, head);

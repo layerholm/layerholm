@@ -9,8 +9,9 @@ import { source } from './browser-source.mjs';
 async function notices(opt) {
   /** @type {string[]} */
   const shown = [];
-  const ctx = vm.createContext({ toast: shown.push.bind(shown), terms: String, api: async () => [], fail: assert.ifError, formOpenModal: assert.fail, byRole: String });
-  vm.runInContext(/^async function amsPlaceIn\([\s\S]*?^}/m.exec(source('ams.js'))?.[0] ?? '', ctx);
+  const ctx = vm.createContext({ toast: shown.push.bind(shown), terms: String, api: async () => [], fail: assert.ifError, formOpenModal: assert.fail, byRole: String,
+    isAdmin: () => false });
+  for (const name of ['async function amsPlaceIn', 'function amsNoneNotice']) vm.runInContext(new RegExp(`^${name}\\([\\s\\S]*?^}`, 'm').exec(source('ams.js'))?.[0] ?? '', ctx);
   await vm.runInContext(`amsPlaceIn({ id: 1 }, ${opt})`, ctx);
   return shown;
 }

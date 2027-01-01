@@ -23,6 +23,8 @@ function costsEntriesForPrinter(all) {
   if (!costsUi.pr) return all;
   const prMatch = (id) => (costsUi.pr === 'none' ? !id : String(id) === String(costsUi.pr));
   return all.flatMap((e) => {
+    const share = e.amount_shares;
+    if (share && costsUi.pr !== 'none') return share[costsUi.pr] === undefined ? [] : [{ ...e, amount: share[costsUi.pr] }];
     if (['expense', 'plate', 'maint'].includes(e.kind)) return prMatch(e.printer_id) ? [e] : [];
     if (e.kind !== 'hotends') return costsUi.pr === 'none' ? [e] : [];
     const ch = e.children.filter((c) => prMatch(c.printer_id));
@@ -123,7 +125,7 @@ function costsGroupHtml(g, gm) {
             <span class="price">${fmtPaid(g.sum)}</span>
           </div>
           ${open ? `<div class="sub-items">${items.map((c) => `
-            <div class="sub-item">${c.color !== undefined ? dot(c.color, 'sm', c.color_hex) : ''}
+            <div class="sub-item">${c.color !== undefined ? spoolDot(c, 'sm') : ''}
               <span class="grow">${esc(label(c))} ${c.status === 'empty' ? '<span class="pill">leer</span>' : ''}
                 <div class="line2">${esc([fmtDate(c.date), c.shop].filter(Boolean).join(' · '))}</div></span>
               <span class="price small">${costsListPriceHtml(c)}</span>
@@ -160,19 +162,19 @@ function costsEntryHtml(e, ctx) {
   const open = !!costsUi.open[k];
   const warr = e.warranty_until ? ` · <span class="${e.warranty_until < ctx.today ? 'muted' : 'ok-txt'}">Garantie bis ${fmtDate(e.warranty_until)}</span>` : '';
   const flag = e.counts_for_print ? ' · <span title="zählt zu den Druckkosten" role="img" aria-label="zählt zu den Druckkosten">' + iconHtml('printer') + '</span>' : '';
-  const printer = e.printer_id && ctx.prs.length > 1 && !costsUi.pr ? `${iconHtml('printer')} ${ctx.prName(e.printer_id)}` : '';
+  const printer = e.printer_id && ctx.prs.length > 1 && !costsUi.pr ? `${iconHtml('printer')} ${esc(ctx.prName(e.printer_id))}` : '';
   return `
         <div class="item" data-entrykey="${esc(k)}" data-kind="${e.kind}" data-id="${e.id ?? ''}" ${PRESSABLE} data-css="cursor:pointer">
-          ${e.children ? `<span class="chev${open ? ' open' : ''}">›</span>` : ''}
+          <span class="chev${open ? ' open' : ''}"${e.children ? '' : ' data-css="visibility:hidden" aria-hidden="true"'}>›</span>
           <span class="grow">
             <div class="line1"><b>${esc(e.description)}</b></div>
-            <div class="line2">${esc([fmtDate(e.date), costsUi.cat ? '' : e.category, e.children ? '' : e.shop, e.order_no, printer].filter(Boolean).join(
-              ' · '))}${warr}${flag}</div>
+            <div class="line2">${[fmtDate(e.date), costsUi.cat ? '' : e.category, e.children ? '' : e.shop, e.order_no].filter(Boolean).map(esc).concat(
+              printer || []).join(' · ')}${warr}${flag}</div>
           </span>
           <span class="price">${fmtPaid(e.amount)}</span>
         </div>
         ${e.children && open ? `<div class="sub-items">${e.children.map((c) => `
-          <div class="sub-item">${c.color !== undefined ? dot(c.color, 'sm', c.color_hex) : ''}
+          <div class="sub-item">${c.color !== undefined ? spoolDot(c, 'sm') : ''}
             <span class="grow">${esc(c.label)} ${c.status ? pill(c.status, { ...SPOOL_STATUS, ...HOTEND_STATUS }) : ''}</span>
             <span class="price small">${costsListPriceHtml(c)}</span>
           </div>`).join('')}</div>` : ''}`;
@@ -261,7 +263,7 @@ function costsPageHtml(ctx, catList, total) {
       `<button class="chip${String(costsUi.pr) === String(p.id) ? ' on' : ''}" data-pr="${p.id}">${esc(p.name)}</button>`).join('')}<button class="chip${costsUi.pr === 'none'
         ? ' on' : ''}" data-pr="none">ohne Drucker</button></div>` : ''}
     <div class="chips wrap" id="k-group" hidden></div>
-    <input type="search" id="k-q" placeholder="Suchen: Artikel, Shop, Bestellnummer …" value="${esc(costsUi.q)}" data-css="margin-bottom:6px">
+    <input type="search" id="k-q" aria-label="Ausgaben suchen" placeholder="Suchen: Artikel, Shop, Bestellnummer …" value="${esc(costsUi.q)}" data-css="margin-bottom:6px">
     <div id="exp-list"></div>`;
 }
 /** No cost to show: none entered, none in this period, or none for the filter. @returns {string} HTML */

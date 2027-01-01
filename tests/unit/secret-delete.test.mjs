@@ -14,8 +14,8 @@ const STORED = {
   'settings.js ha_token': "secretDeleteHtml('ha-token'", 'settings.js fritz_pass': "secretDeleteHtml('fritz-pass'", 'settings.js code': "secretDeleteHtml('printer-code'",
   'settings.js key': "secretDeleteHtml('cloud-key'", 'settings.js tg_token': "secretDeleteHtml('tg-token'",
 };
-/** Files whose password fields are typed once and not kept: sign-in, own password, package password, setup. */
-const TYPED_ONLY = new Set(['auth-ui.js', 'backup.js', 'demo.js', 'setup.js']);
+/** Files whose password fields are typed once and not kept: sign-in, own password, a new passkey, package password, setup. */
+const TYPED_ONLY = new Set(['auth-ui.js', 'backup.js', 'demo.js', 'setup.js', 'passkeys.js']);
 
 /** Names of the password inputs of one source. @param {string} text @returns {string[]} */
 const passwordFields = (text) => [...text.matchAll(/<input[^<>]*type="password"[^<>]*>/g)].map((m) => /\bname="([\w-]+)"/.exec(m[0])?.[1] ?? '?');

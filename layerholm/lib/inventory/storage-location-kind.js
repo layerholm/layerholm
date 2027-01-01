@@ -120,8 +120,8 @@ export function createStorageLocationKind({ db }) {
   function stored(table, body, id) {
     if (table === 'locations') return withKnownKinds(db, withKnownStatus(withKind(body)));
     if (table === 'own_kinds') return checkedKind(db, body, id);
-    if (table !== 'spools') return body;
-    return withSpoolKind(db, body, id ? db.prepare('SELECT custom_kind FROM spools WHERE id = ?').get(id) || null : null);
+    if (table !== 'spools' && table !== 'shopping') return body;
+    return withSpoolKind(db, body, id ? db.prepare(`SELECT custom_kind FROM ${table} WHERE id = ?`).get(id) || null : null);
   }
   /**
    * updateRecord with the check in front.

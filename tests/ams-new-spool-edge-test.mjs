@@ -82,6 +82,23 @@ async function refuseWithoutCandidates(page) {
   ok(!(await call('GET', 'spools')).body.length, '… ohne eine Rolle anzulegen');
 }
 
+/** The question waits while the guided tour runs and comes on the page the tour started from. @param {any} page @returns {Promise<void>} */
+async function waitsForTour(page) {
+  const bubble = "document.querySelector('.tour-bubble')", asks = 'document.querySelector("#modal[open] h2")?.textContent.includes("erkannt")';
+  await nextSpool('880088FF');
+  ok(await waitUntil(async () => (await call('GET', 'printer/ams-open')).body.some((o) => o.kind === 'new'), 30000), 'tour: the question is waiting');
+  await page.open('#help', "!!document.querySelector('#tour-start')");
+  await click(page, "document.querySelector('#tour-start')");
+  ok(await page.waitFor(`${bubble}?.dataset.arrived === '1'`), 'tour: it runs');
+  await click(page, `${bubble}.querySelector('[data-tour="next"]')`);
+  ok(await page.waitFor(`${bubble}?.dataset.arrived === '2' && !!document.querySelector('#view .ams-live')`), 'tour: it shows the printer');
+  await page.settled();
+  ok(!(await page.inPage(asks)), 'tour: no question while it runs');
+  await click(page, `${bubble}.querySelector('[data-tour="end"]')`);
+  ok(await page.waitFor(asks), 'tour: the question comes afterwards');
+  ok(await page.inPage("location.hash === '#help'"), 'tour: on the page it started from');
+}
+
 try {
   await stubEnter(call, SERIES, crypto.randomBytes(9).toString('hex'), waitUntil);
   await setFeatures(call, { ams_import: true });
@@ -96,6 +113,7 @@ await edgeSession('edge-ams-new-', server, call, async (page, edge) => {
   });
   await withCandidates(page);
   await refuseWithoutCandidates(page);
+  await waitsForTour(page);
 });
 stub.close?.();
 process.exit(process.exitCode || 0);

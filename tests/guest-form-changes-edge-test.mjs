@@ -179,7 +179,7 @@ async function fromOutside(at, name) {
   ok(await edgeOpen(edge, `${s.G}/guest`, "document.querySelector('input[type=password]')"), `${at.tag}: Anmeldung von außen`);
   await inPage(`(() => { document.querySelector('input[type=text]').value = '${name}'; document.querySelector('input[type=password]').value = '${PASSWORD}'; })()`);
   await press('Anmelden');
-  ok(await shows(says('Bitte die Werkstatt um einen neuen Link')), `${at.tag}: Meldung nennt den Link`);
+  ok(await shows(says('bitte die Werkstatt um einen neuen Link')), `${at.tag}: Meldung nennt den Link`);
   await look(at, 'm2-outside', 'Meldung von außen');
 }
 

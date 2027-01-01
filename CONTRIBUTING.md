@@ -7,6 +7,12 @@ Everything users see (screens, messages, help, booklets) is German and stays Ger
 
 File and function names in the docs match the code. When something no longer matches, fix the doc in the same commit. `tests/unit/doc-links.test.mjs` checks links and file names (`tools/doc-links.mjs`), `tests/unit/doc-names.test.mjs` the names, routes and command options in backticks (`tools/doc-names.mjs`).
 
+## Licence and sign-off
+
+Layerholm is licensed under AGPL-3.0-only with the additional terms in [NOTICE](NOTICE) (versions up to v2026.12.29: MIT). Your contribution comes in under the same licence and terms. If you contribute from outside, sign off every commit (`git commit -s`, line `Signed-off-by`): with it you certify that you may give the code, as set out in the Developer Certificate of Origin, https://developercertificate.org/. The project owner's own commits need no sign-off.
+
+The address of the source code that the program shows stands in `layerholm/public/source-link.js` (app) and `layerholm/gateway/public/guest-head.js` (guest gateway). Someone who offers a modified version puts the address of their own source there.
+
 ## Start
 
 1. Install Node.js 24. The app has no npm dependencies and no build step.

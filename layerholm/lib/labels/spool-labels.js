@@ -1,11 +1,11 @@
 // Labels 62 × 29 mm for label rolls: QR code on the left, color stripe, text on the right.
 // Two kinds: spool label (QR on the lid or the spool) and label for the finished part (function "part_label").
 import { qrMatrix } from '../util/qr.js';
-import { varietyWhere } from '../inventory/varieties.js';
 import { escHtml } from '../util/util.js';
 import { escapeAttribute } from '../core/input-values.js';
 import { qrLink } from '../util/qr-link.js';
 import { fontSize, fitText } from './label-sheet.js';
+import { partLines } from './part-lines.js';
 
 // Font weights of the label lines
 const BOLD = 700, REGULAR = 400;
@@ -48,6 +48,9 @@ function labelLines(lines, yPositions) {
   }).join('\n');
 }
 
+/** Height of the color stripe in mm */
+const STRIPE_MM = 25;
+
 /**
   * Frame of a label: QR code, color stripe (if the color is known) and text lines.
  * @param {{ url: string, colorHex: string|null, lines: Array<[string, number, number]>, yPositions: number[] }} label
@@ -55,7 +58,9 @@ function labelLines(lines, yPositions) {
  */
 function labelFrame({ url, colorHex, lines, yPositions }) {
   const qr = qrRects(url);
-  const colorStripe = colorHex ? `<rect x="29.5" y="2" width="1.6" height="25" fill="${escapeAttribute(colorHex)}" stroke="#000" stroke-width="0.15"/>` : '';
+  const colors = colorHex ? colorHex.split(',') : []; // several colours: one part of the stripe each
+  const colorStripe = colors.map((c, i) => `<rect x="29.5" y="${2 + (STRIPE_MM * i) / colors.length}" width="1.6" height="${STRIPE_MM / colors.length}" `
+    + `fill="${escapeAttribute(c)}" stroke="#000" stroke-width="0.15"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="62mm" height="29mm" viewBox="0 0 62 29">
 <rect width="62" height="29" fill="#fff"/>
 <g transform="translate(1 1) scale(${QR_SIZE_MM / qr.size})" fill="#000" shape-rendering="crispEdges">${qr.rects}</g>
@@ -82,7 +87,7 @@ export function labelSvg(spool, base) {
   const head = split ? [[spool.manufacturer, 4.6, BOLD], [spool.material, 4.6, BOLD]] : [[name, 5.2, BOLD]];
   return labelFrame({
     url: spool.cap_no ? qrLink(base, 'R', spool.cap_no) : qrLink(base, 'S', spool.id),
-    colorHex: spool.color_hex,
+    colorHex: [spool.color_hex, spool.more_colors].filter(Boolean).join(',') || null,
     lines: [...head, [spool.color || '', 4.4, REGULAR], [dateLine, 3.4, REGULAR],
       [spool.cap_no ? `Deckel ${spool.cap_no}` : `Rolle ${spool.id}`, 3.4, REGULAR]],
     yPositions: split ? [6, 11.5, 16.5, 21.5, 26] : [7.5, 13, 19, 24.5],
@@ -115,38 +120,17 @@ export function createPartLabels(deps) {
   const { db } = deps;
 
   /**
-    * Line with date, nozzle temperature of the variety and print plate.
-   * @param {Record<string, any>} print print
-   * @param {Record<string, any>} main main filament (most grams)
-   * @returns {string}
-   */
-  function detailLine(print, main) {
-    const sort = main.manufacturer
-      ? db.prepare(`SELECT nozzle_temp, bed_temp FROM sorts WHERE ${varietyWhere()}`).get(main.manufacturer, main.material, main.color || '')
-      : null;
-    const plate = print.plate_id ? (db.prepare('SELECT name FROM plates WHERE id = ?').get(print.plate_id) || {}).name : '';
-    return [String(print.date || '').split('-').reverse().join('.'), sort && sort.nozzle_temp ? `Düse ${sort.nozzle_temp}` : '', plate].filter(Boolean).join(' · ');
-  }
-
-  /**
     * Label for the finished part: QR /D/<print>, name, material and color, date, print values.
    * @param {Record<string, any>} print print
    * @param {string} base address of Layerholm
    * @returns {string} SVG
    */
   function partLabelSvg(print, base) {
-    const items = db.prepare(`SELECT pi.label, s.material, s.color, s.color_hex, s.manufacturer FROM print_items pi
-      LEFT JOIN spools s ON s.id = pi.spool_id WHERE pi.print_id = ? ORDER BY pi.grams DESC`).all(print.id);
-    const main = items[0] || {};
+    const { lines: [name, material, color, details], color: colorHex } = partLines(db, print);
     return labelFrame({
       url: qrLink(base, 'D', print.id),
-      colorHex: main.color_hex,
-      lines: [
-        [print.name, 4.6, 700],
-        [main.material ? `${main.manufacturer || ''} ${main.material}`.trim() : (main.label || ''), 3.6, 400],
-        [main.color || (items.length > 1 ? `${items.length} Farben` : ''), 3.6, 400],
-        [detailLine(print, main), 2.9, 400],
-      ],
+      colorHex,
+      lines: [[name, 4.6, BOLD], [material, 3.6, REGULAR], [color, 3.6, REGULAR], [details, 2.9, REGULAR]],
       yPositions: [7, 13, 18.5, 24.5],
     });
   }

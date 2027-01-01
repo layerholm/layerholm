@@ -24,7 +24,7 @@ const SLACK_WITH_START = 10;
 const SLACK_WITHOUT_START = 2;
 const SLACK_FRESH = 50;
 /** Interfaces whose start time is computed from the printing time without pauses: a long pause shifts it */
-const PAUSES_SHIFT_START = new Set(['octoprint', 'prusalink', 'raise3d', 'creality']);
+const PAUSES_SHIFT_START = new Set(['octoprint', 'prusalink', 'raise3d', 'creality', 'elegoo', 'flashforge']);
 /** Keys of jobs that were created without a job number (see startJob) */
 const UNNUMBERED_KEY = /^(p\d+:)?n/;
 const EPOCH_MIN_S = 1e9;

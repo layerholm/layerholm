@@ -41,10 +41,14 @@ async function night() {
   return (await waitUntil(there, WAIT)) ? day : null;
 }
 
+/** The day the test begins, local. */
+const FIRST_DAY = new Date(t0).toLocaleDateString('sv-SE');
 /** Does a folder hold exactly what the levels keep of the days written so far? */
 function keeps(dir, re, written, label) {
-  const kept = pickKeep(written.map((d) => ({ name: d, date: d })), LEVELS).keep.sort();
   const found = files(dir, re).map((n) => dateOfName(n)?.slice(0, 10)).sort();
+  // the server may have made one of the first day by itself: on the last day of a month or year the levels keep it
+  const days = found.includes(FIRST_DAY) ? [FIRST_DAY, ...written] : written;
+  const kept = pickKeep(days.map((d) => ({ name: d, date: d })), LEVELS).keep.sort();
   ok(kept.every((d) => found.includes(d)) && found.length === kept.length, `${label}: ${found.join(' ')} (expected ${kept.join(' ')})`);
 }
 

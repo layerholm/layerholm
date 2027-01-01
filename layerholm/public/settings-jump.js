@@ -68,7 +68,7 @@ function jumpExpand(el) {
   for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
     /** @type {HTMLDetailsElement} */ (d).open = true;
   }
-  if (!el.checkVisibility()) /** @type {HTMLElement|null} */ (el.closest('.filt:not(.open)')?.querySelector('.filt-btn'))?.click();
+  if (!el.checkVisibility()) /** @type {HTMLElement|null} */ (el.closest('.filt:not(.open), .shop-add:not(.open)')?.querySelector('.filt-btn'))?.click();
   const folded = el.closest('[hidden][id]');
   if (folded) /** @type {HTMLElement|null} */ (document.querySelector(`[aria-controls="${folded.id}"]`))?.click();
 }
@@ -164,6 +164,7 @@ function jumpKeep(first, again) {
  */
 function jumpShow(el, again) {
   jumpExpand(el);
+  if (typeof grpCloseAround === 'function') grpCloseAround(el); // settings: only the way to the target stays open
   const seen = jumpSeen(el);
   jumpScroll(seen, matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
   jumpKeep(seen, again && (() => jumpSeen(again())));
@@ -175,7 +176,7 @@ function jumpShow(el, again) {
 const jumpSeen = (el) => /** @type {HTMLElement|null} */ (el?.closest('label') || el);
 /** Sections of the settings that exist only while a function is on: field → function. */
 const JUMP_SECTION_NEEDS = { 'api-settings': 'api_keys', 'lp-settings': 'label_printer', 'metrics-settings': 'prometheus', 'xf-set': 'custom_fields',
-  'tl-form': 'timelapse', 'smoke-form': 'smoke_alarm', 'receipt-archive-settings': 'receipt_archive', 'tg-group-box': 'tg_group' };
+  'tl-form': 'timelapse', 'smoke-form': 'smoke_alarm', 'receipt-archive-settings': 'receipt_archive', 'tg-group-box': 'tg_group', 'tg-book-box': 'tg_booking' };
 /**
  * Target in a switched-off function (its group is hidden or its section is not drawn): say which function is missing and go to its switch.
  * @param {HTMLElement|null} area

@@ -73,6 +73,7 @@ program	dir	scale-kit
 program	file	server.js
 program	file	package.json
 program	file	LICENSE
+program	file	NOTICE
 program	file	THIRD-PARTY.md
 program	file	CHANGELOG.md
 program	file	VERSION

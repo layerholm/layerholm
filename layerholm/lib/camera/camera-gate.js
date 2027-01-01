@@ -7,6 +7,7 @@ import { monoMs } from '../util/clock.js';
 import { snapshot } from '../printers/bambu.js';
 import { LIVE_TIP_TEXT } from '../printers/adapters/camera-live.js';
 import { cutText } from '../../shared/cut-text.js';
+import { SAMPLE_REFUSAL } from '../printers/sample-printer.js';
 
 const SECOND_MS = 1000;
 /** Minimum gap between two requests to the printer (seconds, setting camera_gap_s) */
@@ -50,6 +51,9 @@ export const LOG_NEW_MS = 60 * SECOND_MS;
  * @property {{ at: number, error: Error }|null} liveOnly printer with camera only as live video: when and which hint
  */
 
+/** The real request; a sample printer is invented and has no camera. @param {Record<string, any>} cfg @returns {Promise<Buffer>} */
+const ownSnapshot = (cfg) => (cfg.sample ? Promise.reject(new Error(SAMPLE_REFUSAL)) : snapshot(cfg));
+
 /**
  * Create the gate.
  * @param {{ getSettings?: () => Record<string, any>, fetchImage?: (cfg: Record<string, any>) => Promise<Buffer>, now?: () => number,
@@ -59,7 +63,7 @@ export const LOG_NEW_MS = 60 * SECOND_MS;
  * @returns {{ image: (cfg: Record<string, any>, opt?: { test?: boolean }) => Promise<Buffer>, status: () => Record<string, any>[],
  *   statusLines: () => { id: number|null, name: string, text: string, hash: string }[], reset: (id?: number) => number }}
  */
-export function createCameraGate({ getSettings = () => ({}), fetchImage = snapshot, now = monoMs, log = (text) => console.warn(text) } = {}) {
+export function createCameraGate({ getSettings = () => ({}), fetchImage = ownSnapshot, now = monoMs, log = (text) => console.warn(text) } = {}) {
   /** @type {Map<string, CameraState>} */
   const printerState = new Map();
   /** Minimum interval. @returns {number} milliseconds */

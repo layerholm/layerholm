@@ -89,7 +89,7 @@ test('Druck-Details: auch ein importierter Druck nur mit Gesamtbetrag geht auf',
 const maintenanceApi = () => {
   const db = new DatabaseSync(':memory:');
   db.exec(`CREATE TABLE printers (id INTEGER PRIMARY KEY, name TEXT, model TEXT, active INTEGER); INSERT INTO printers VALUES (1, 'Eins', 'P1S', 1);
-    CREATE TABLE prints (id INTEGER PRIMARY KEY, grams REAL, printer_id INTEGER, created_at TEXT, duration_s REAL, grams_total REAL, result TEXT);
+    CREATE TABLE prints (id INTEGER PRIMARY KEY, grams REAL, printer_id INTEGER, created_at TEXT, duration_s REAL, grams_total REAL, result TEXT, wear_maint REAL);
     CREATE TABLE parts (id INTEGER PRIMARY KEY, name TEXT, unit TEXT, stock REAL, min REAL);`);
   const answers = /** @type {any[]} */ ([]), bodies = /** @type {any[]} */ ([]);
   const maintenance = createMaintenance(/** @type {any} */ ({ db, HttpError: Error, today: () => '2026-12-26',
@@ -115,7 +115,7 @@ const maintenanceApi = () => {
 const lastLine = (task) => {
   const fn = /function maintenanceTaskHtml\(t, model\) \{[\s\S]*?\n\}/.exec(source('maintenance.js'))?.[0];
   const stubs = { esc: String, fmtDate: (/** @type {string} */ d) => d, feat: () => false, ICON: {}, maintenanceEveryTxt: () => '', maintenanceTextClass: () => '',
-    maintenanceLeftTxt: () => '', maintenanceBarHtml: () => '' };
+    maintenanceLeftTxt: () => '', maintenanceBarHtml: () => '', maintenanceSourceTxt: () => '', maintenanceMakerHtml: () => '' };
   const html = vm.runInNewContext(`${fn}\n maintenanceTaskHtml`, stubs)(task);
   return /<div class="line2 small muted">([^<]*)</.exec(html)?.[1] ?? '';
 };

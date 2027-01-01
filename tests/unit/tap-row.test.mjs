@@ -13,7 +13,7 @@ test('every text that leads somewhere beside a button shows the arrow', () => {
     esc: String, fmtDate: String, ICON: { trash: '' }, PRESSABLE: 'role="button"', waitingSince: () => '', mailJobStatusPill: () => '', mailJobInfo: () => '',
     fmtNum: String, iconHtml: String, calibFmtCount: String, plural: String,
   });
-  for (const [file, name] of [['waiting.js', 'WAITING_KINDS'], ['waiting.js', 'waitingKind'],
+  for (const [file, name] of [['waiting.js', 'WAITING_KINDS'], ['waiting.js', 'waitingKind'], ['waiting.js', 'waitingLaterHtml'],
     ['waiting.js', 'waitingRowHtml'], ['mail.js', 'mailJobRowHtml'], ['small-parts.js', 'partsRowHtml'], ['uncollected.js', 'uncollectedLink'],
     ['uncollected.js', 'uncollectedRowHtml']]) {
     vm.runInContext(functionOf(file, name), ctx);

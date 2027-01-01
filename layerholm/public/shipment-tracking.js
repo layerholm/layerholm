@@ -52,7 +52,7 @@ function trackingHtml(d, shop) {
  * @returns {string} HTML
  */
 function trackingLinkHtml(tracking, shop) {
-  const [carrierName, trackingUrl] = TRACKING_CARRIERS[legacyValue('carrier', tracking.carrier)] || TRACKING_CARRIERS[trackingGuessCarrier(tracking.no, shop)];
+  const [carrierName, trackingUrl] = TRACKING_CARRIERS[tracking.carrier] || TRACKING_CARRIERS[trackingGuessCarrier(tracking.no, shop)];
   const number = encodeURIComponent(String(tracking.no).replace(/\s+/g, ''));
   return `<a href="${trackingUrl(number)}" target="_blank" rel="noopener noreferrer">${esc(carrierName)}: ${esc(tracking.no)}</a>`;
 }
@@ -68,7 +68,7 @@ function trackingFields(d) {
   return `<label class="field">Sendungsnummer<input type="text" name="track_no" value="${esc(t.no
     || '')}" autocomplete="off" spellcheck="false" placeholder="aus der Versandmail"></label>
     <label class="field">Paketdienst<select name="track_carrier"><option value="">automatisch erkennen</option>${Object.entries(TRACKING_CARRIERS).map(([k, [l]]) =>
-      `<option value="${k}"${legacyValue('carrier', t.carrier) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+      `<option value="${k}"${t.carrier === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
 }
 /**
  * Take the shipment from the form into the record (an empty number deletes it).

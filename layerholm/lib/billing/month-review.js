@@ -3,10 +3,21 @@
 import { round3 } from '../util/util.js';
 import { SECONDS_PER_HOUR } from '../util/time-units.js';
 import { GRAMS_PER_KG, WATT_PER_KW, COST_KINDS_SQL, costKinds } from '../printing/print-costs.js';
-import { openOutcomeSql, succeededSql } from '../db/open-print.js';
+import { markedSql, openOutcomeSql, succeededSql } from '../db/open-print.js';
 import { spoolFacts } from '../inventory/spool-facts.js';
 
 /** @typedef {import('../core/core.js').Core} Core */
+
+/**
+ * Grams per variety in a period, for the distance the filament makes up (the page knows the density of each variety). Needs spoolFacts(db).
+ * @param {any} db
+ * @param {string} from first day
+ * @param {string} to last day
+ * @returns {{ manufacturer: string, material: string, color: string, g: number }[]}
+ */
+export const gramsPerVariety = (db, from, to) => db.prepare(`SELECT s.manufacturer, s.material, COALESCE(s.color, '') AS color, SUM(pi.grams) AS g
+  FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id
+  WHERE p.date BETWEEN ? AND ? GROUP BY s.manufacturer, s.material, COALESCE(s.color, '')`).all(from, to);
 /**
  * What createMonthReview adds to the core.
  * @typedef {object} CoreMonthReview
@@ -39,14 +50,15 @@ export function createMonthReview(core) {
    */
   function totals(from, to) {
     const t = db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(${succeededSql('prints')}), 0) AS ok,
-      COALESCE(SUM(${openOutcomeSql('prints')}), 0) AS unrated, COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g,
+      COALESCE(SUM(${openOutcomeSql('prints')}), 0) AS unrated, COALESCE(SUM(${markedSql('prints')}), 0) AS marked,
+      COALESCE(SUM(duration_s), 0) AS s, COALESCE(SUM(grams), 0) AS g,
       COALESCE(SUM(cost_total), 0) AS cost, COALESCE(SUM(cost_material), 0) AS mat, COALESCE(SUM(cost_power), 0) AS power, ${COST_KINDS_SQL},
       COALESCE(MAX(duration_s), 0) AS longest,
       COALESCE(SUM(CASE WHEN grid_wh IS NOT NULL THEN MAX(0, COALESCE(energy_wh, 0) - grid_wh) ELSE 0 END), 0) AS own_wh,
       COALESCE(SUM(CASE WHEN grid_wh IS NOT NULL THEN 1 ELSE 0 END), 0) AS metered
       FROM prints WHERE date BETWEEN ? AND ?`).get(from, to) ?? {};
-    return { prints: t.n, ok: t.ok, unrated: t.unrated, hours: round2(t.s / SECONDS_PER_HOUR), kg: round3(t.g / GRAMS_PER_KG), cost: round2(t.cost), material: round2(t.mat),
-      power: round2(t.power), ...costKinds(t), longest_s: t.longest, own_kwh: t.metered ? round2(t.own_wh / WATT_PER_KW) : null };
+    return { prints: t.n, ok: t.ok, unrated: t.unrated, marked: t.marked, hours: round2(t.s / SECONDS_PER_HOUR), kg: round3(t.g / GRAMS_PER_KG),
+      cost: round2(t.cost), material: round2(t.mat), power: round2(t.power), ...costKinds(t), longest_s: t.longest, own_kwh: t.metered ? round2(t.own_wh / WATT_PER_KW) : null };
   }
   /**
    * Most used colours and materials of a month by printed grams.
@@ -57,7 +69,7 @@ export function createMonthReview(core) {
   function favourites(from, to) {
     const base = `FROM print_items pi JOIN prints p ON p.id = pi.print_id JOIN spool_facts s ON s.id = pi.spool_id WHERE p.date BETWEEN ? AND ?`;
     spoolFacts(db);
-    const colors = db.prepare(`SELECT s.color, s.color_hex, SUM(pi.grams) AS g ${base} GROUP BY namekey(COALESCE(s.color, '')), namekey(COALESCE(s.color_hex, ''))
+    const colors = db.prepare(`SELECT s.color, s.color_hex, s.more_colors, SUM(pi.grams) AS g ${base} GROUP BY namekey(COALESCE(s.color, '')), namekey(COALESCE(s.color_hex, ''))
       ORDER BY g DESC LIMIT ?`).all(from, to, TOP_COUNT).map((r) => ({ ...r, g: Math.round(r.g) }));
     const materials = db.prepare(`SELECT s.material, SUM(pi.grams) AS g ${base} GROUP BY s.material ORDER BY g DESC LIMIT ?`).all(from, to, TOP_COUNT)
       .map((r) => ({ ...r, g: Math.round(r.g) }));
@@ -73,7 +85,7 @@ export function createMonthReview(core) {
     const month = MONTH_RE.test(String(monthIn || '')) ? String(monthIn) : list[0] || today().slice(0, MONTH_CHARS);
     const { colors, materials } = favourites(`${month}-01`, `${month}-31`);
     return { month, months: list, complete: month < today().slice(0, MONTH_CHARS), ...totals(`${month}-01`, `${month}-31`), colors, materials,
-      waste: core.wasteOfDays?.(`${month}-01`, `${month}-31`) };
+      lengths: gramsPerVariety(db, `${month}-01`, `${month}-31`), waste: core.wasteOfDays?.(`${month}-01`, `${month}-31`) };
   }
 
   Object.assign(core, /** @satisfies {CoreMonthReview} */ ({ monthReview }));

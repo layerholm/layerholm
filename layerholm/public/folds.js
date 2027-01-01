@@ -3,7 +3,8 @@
    A filter block „.filt“ holds its rows; the search row is „.filt-search“. On a narrow screen only the search field and the button „Filter“ stay,
    with the number of set filters. A wide screen shows every row and no button (style.css).
    A block „.fold-kept“ folds a long list away and stays open while the page draws itself again or is reloaded.
-   Provides: foldClass, foldBtnHtml, foldCount, foldWire, foldHowtoHtml, foldPathHtml, foldKeptHtml.
+   Provides: foldClass, foldBtnHtml, foldWire, foldHowtoHtml, foldPathHtml, foldKeptHtml,
+   foldBarHtml.
    Depends on: basics.js (esc).
    Classic script: all top-level names are global (other scripts use them) – do not rename. */
 // Prefix: fold – global names in this file are called fold… or FOLD_… (tools/global-names.mjs checks this)
@@ -19,13 +20,6 @@ const foldLabel = (n) => (n ? `Filter <b class="filt-n">${n}</b>` : 'Filter');
 /** The button of a filter block. @param {string} id of the block @param {number} n set filters @returns {string} HTML */
 const foldBtnHtml = (id, n) => `<button type="button" class="btn filt-btn${n ? ' on' : ''}" aria-controls="${id}" aria-expanded="${foldOpen.has(id)}">${
   foldLabel(n)}</button>`;
-/** Show a changed number of set filters. @param {string} id @param {number} n @returns {void} */
-function foldCount(id, n) {
-  const button = document.querySelector(`[aria-controls="${id}"]`);
-  if (!button) return;
-  button.classList.toggle('on', n > 0);
-  button.innerHTML = foldLabel(n);
-}
 /** The button opens and closes its block. @param {string} id @param {() => void} [opened] runs after opening @returns {void} */
 function foldWire(id, opened) {
   const block = document.getElementById(id), button = /** @type {HTMLElement|null} */ (block?.querySelector('.filt-btn'));
@@ -45,6 +39,15 @@ function foldKeptIds() {
 /** A folded part of a list: the summary names how much is inside. @param {string} id @param {string} summary HTML @param {string} html @returns {string} HTML */
 const foldKeptHtml = (id, summary, html) => `<details class="fold-kept" data-fold="${id}"${foldKeptIds().has(id) ? ' open' : ''}>
   <summary data-tl-key="fold-${id}">${summary}</summary>${html}</details>`;
+/**
+ * The app's folding bar for the rare things of a card; it stays open like foldKeptHtml.
+ * @param {string} id
+ * @param {string} title HTML
+ * @param {string} html the content
+ * @returns {string} HTML
+ */
+const foldBarHtml = (id, title, html) => `<details class="sub-fold fold-kept" data-fold="${id}"${foldKeptIds().has(id) ? ' open' : ''}>
+  <summary class="section-title" data-tl-key="fold-${id}"><span>${title}</span><span class="chev">›</span></summary>${html}</details>`;
 /** Remember what the person opens or closes. @param {Event} e toggle of a details block @returns {void} */
 function foldKeep(e) {
   const block = /** @type {HTMLDetailsElement} */ (e.target), id = block.dataset?.fold;
@@ -54,8 +57,8 @@ function foldKeep(e) {
   try { sessionStorage.setItem(FOLD_KEPT_KEY, JSON.stringify([...ids])); } catch { /* private window: open until the page draws again */ }
 }
 if (typeof document !== 'undefined') document.addEventListener('toggle', foldKeep, true); // toggle does not bubble
-/** Help about a list, folded below it. @param {string} html the text @returns {string} HTML */
-const foldHowtoHtml = (html) => `<details class="howto" data-jump="howto"><summary>So geht’s</summary><p class="small muted">${html}</p></details>`;
+/** Help about a list, folded below it. @param {string} html the text @param {string} [title] heading of the fold @returns {string} HTML */
+const foldHowtoHtml = (html, title = 'So geht’s') => `<details class="howto" data-jump="howto"><summary>${esc(title)}</summary><p class="small muted">${html}</p></details>`;
 /** A folder path: a long one shows its end, opening it shows all of it. @param {string} path @returns {string} HTML */
 function foldPathHtml(path) {
   const full = `<code>${esc(path)}</code>`;

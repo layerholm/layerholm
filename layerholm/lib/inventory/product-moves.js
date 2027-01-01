@@ -6,7 +6,7 @@ import { settlePlaces } from './product-places.js';
 import { productStock } from './product-stock.js';
 import { nowIso } from '../core/input-values.js';
 import { HttpError, mustExist, mustChange, mustHaveRow } from '../http/http-error.js';
-import { onlyView } from '../core/view-visibility.js';
+import { restricted } from '../core/view-visibility.js';
 
 /** @typedef {import('../core/types.js').DbRow} DbRow record as SQLite returns it */
 
@@ -40,20 +40,26 @@ export function createProductMoves({ db, today }) {
   /**
    * Bookings of a product, newest first.
    * @param {number} productId
-   * @param {Parameters<typeof onlyView>[0]} me
+   * @param {Parameters<typeof restricted>[0]} me
    * @returns {DbRow[]}
    */
   function list(productId, me) {
     mustExist(db.prepare('SELECT 1 FROM products WHERE id = ?').get(productId), 'Produkt nicht gefunden');
     const rows = db.prepare(`${LIST_SQL} WHERE v.product_id = ? ORDER BY m.date DESC, m.id DESC`).all(productId);
-    return onlyView(me) ? rows.map(moveForView) : rows;
+    return restricted(me) ? rows.map(moveForView) : rows;
   }
 
-  /** What was taken from the stock for a project; nothing for `Nur ansehen`. @param {number} projectId @param {Parameters<typeof onlyView>[0]} me @returns {DbRow[]} */
-  const ofProject = (projectId, me) => (onlyView(me) ? [] : db.prepare(`${LIST_SQL} WHERE m.project_id = ? ORDER BY m.id`).all(projectId));
+  /** What was taken from the stock for a project; nothing for `Nur ansehen`. @param {number} projectId @param {Parameters<typeof restricted>[0]} me @returns {DbRow[]} */
+  const ofProject = (projectId, me) => (restricted(me) ? [] : db.prepare(`${LIST_SQL} WHERE m.project_id = ? ORDER BY m.id`).all(projectId));
 
   /** Check the project of a booking. @param {number|null} projectId @returns {void} */
   const checkProject = (projectId) => { if (projectId) mustHaveRow(db, 'projects', projectId, 'Projekt nicht gefunden'); };
+
+  /** A booking of a market is changed there, or stock and market drift apart. @param {DbRow} move @returns {void} */
+  function notOfMarket(move) {
+    const market = move.market_id ? db.prepare('SELECT name FROM markets WHERE id = ?').get(move.market_id) : null;
+    if (market) throw new HttpError(409, `Diese Buchung gehört zum Markt „${market.name}“. Ändere sie dort`);
+  }
 
   /** Keep the places in step with the stock after a booking. @param {unknown} variantId @returns {void} */
   const settle = (variantId) => settlePlaces(db, productStock(db), Number(variantId), today());
@@ -75,6 +81,7 @@ export function createProductMoves({ db, today }) {
   /** Change a booking; fields that are not sent stay. @param {number} id @param {Record<string, any>} body @returns {void} */
   function change(id, body) {
     const old = moveOf(id);
+    notOfMarket(old);
     const m = moveInput({ ...old, unit_cost: old.kind === 'opening' ? old.unit_cost : null, ...body }, today());
     variantOf(m.variant_id, Number(variantOf(Number(old.variant_id)).product_id));
     if (m.project_id !== old.project_id) checkProject(m.project_id);
@@ -89,11 +96,16 @@ export function createProductMoves({ db, today }) {
   }
 
   /** Delete a booking. @param {number} id @returns {void} */
-  const remove = (id) => mustChange(db.prepare('DELETE FROM product_moves WHERE id = ?').run(id), 'Buchung nicht gefunden');
+  function remove(id) {
+    notOfMarket(moveOf(id));
+    mustChange(db.prepare('DELETE FROM product_moves WHERE id = ?').run(id), 'Buchung nicht gefunden');
+  }
 
   /** Hand over a reservation: it becomes a sale with today's date. A second call is refused. @param {number} id @returns {void} */
   function handOver(id) {
-    if (moveOf(id).kind !== 'reserved') throw new HttpError(409, 'Diese Buchung ist keine Reservierung mehr');
+    const move = moveOf(id);
+    notOfMarket(move);
+    if (move.kind !== 'reserved') throw new HttpError(409, 'Diese Buchung ist keine Reservierung mehr');
     db.prepare("UPDATE product_moves SET kind = 'sold', date = ? WHERE id = ?").run(today(), id);
     freezeCost(db, id);
     settle(db.prepare('SELECT variant_id FROM product_moves WHERE id = ?').get(id)?.variant_id);

@@ -4,7 +4,7 @@
   "description": "Filament-, Düsen- und Kostenverwaltung für den 3D-Druck",
   "type": "module",
   "main": "server.js",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "private": true,
   "repository": {
     "type": "git",

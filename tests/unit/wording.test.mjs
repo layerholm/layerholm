@@ -107,8 +107,10 @@ test('privacy notice of the guest pages: days and months', () => {
 
 test('number tiles of the year and month review name one thing in the singular', () => {
   const tiles = [];
-  const review = vm.createContext({ Math, Number, Object, fmtNum: (n) => String(n), fmtKg: String, fmtEur: String, pagesFmtDur: String, pagesFmtHours: String,
-    pagesCostParts: () => [], YEAR_REVIEW_METERS_PER_KG: 330, yearReviewShare: () => '',
+  const review = vm.createContext({ Math, Number, Object, fmtPct: (n) => `${n} %`,
+    fmtNum: (n) => String(n), fmtKg: String, fmtEur: String, pagesFmtDur: String, pagesFmtHours: String,
+    pagesCostParts: () => [], yearReviewShare: () => '', reviewPictureMeters: () => 0,
+    reviewPictureDistance: () => '0 m', reviewPictureCompare: () => '',
     MONTH_REVIEW_HOURS_PER_DAY: 24, MONTH_REVIEW_PERCENT: 100, MONTH_REVIEW_MAX_LINES: 3, countText: (n) => String(n), yearReviewPercent: () => 100,
     /** Collects the tiles. @param {string} value @param {string} label */
     yearReviewTile: (value, label) => { tiles.push(`${value} ${label}`); return ''; } });

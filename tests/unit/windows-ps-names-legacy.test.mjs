@@ -30,7 +30,7 @@ function parameters(file) {
 
 const EXPECT = {
   'tools/windows/rollback-windows.ps1': {
-    Program: 'Programm', Data: 'Daten', ServiceExe: 'DienstExe', GatewayExe: 'PforteExe', GatewayExeOld: 'PforteExeAlt', Yes: 'Ja', Check: 'Pruefen',
+    Program: 'Programm', Data: 'Daten', ServiceExe: 'DienstExe', GatewayExe: 'PforteExe', Yes: 'Ja', Check: 'Pruefen',
     NoPrompt: 'KeineFrage', NoHealthTest: 'KeinGesundTest',
   },
   // start-windows.ps1 and uninstall-windows.ps1: the old switches are no [Alias] any more, they come from legacy/aliases-p1.tsv (tests/unit/script-legacy-p1.test.mjs)
@@ -48,17 +48,17 @@ for (const [rel, names] of Object.entries(EXPECT)) {
 }
 
 // source guard: the autostart entry is written by a script that changes the Windows startup list; its wording must stay readable for the old version
-test('start-windows.ps1: der gespeicherte Autostart-Eintrag nennt die alte Schreibweise (läuft auch nach einem Rückweg), Hinweise nennen die neue', () => {
+test('start-windows.ps1: der Autostart-Eintrag nennt die neuen Schalter, wie sie auch v2026.12.29 versteht', () => {
   const text = fs.readFileSync(path.join(ROOT, 'layerholm/start-windows.ps1'), 'utf8');
-  assert.match(text, /-File `"\$PSCommandPath`" \$\(Get-OldName 'flag' '-NoBrowser'\) \$\(Get-OldName 'flag' '-NoDialog'\)"/);
+  assert.match(text, /-File `"\$PSCommandPath`" -NoBrowser -NoDialog"/);
   assert.match(text, /Entfernen mit: start-windows\.cmd -NoAutostart/);
   assert.doesNotMatch(text, /\$(?:KeinBrowser|KeinDialog|KeinAutostart|Einrichten|Daten|Bibliothek)\b/, 'im Skript selbst nur die neuen Variablen');
 });
 
-// source guard: uninstall-windows.ps1 deletes an installation and is not run here; it has to read the data folder switch under both names
-test('uninstall-windows.ps1 erkennt den Datenordner im Autostart-Eintrag unter altem und neuem Namen', () => {
+// source guard: uninstall-windows.ps1 deletes an installation and is not run here; it has to read the data folder switch of the autostart entry
+test('uninstall-windows.ps1 erkennt den Datenordner im Autostart-Eintrag', () => {
   const text = fs.readFileSync(path.join(ROOT, 'layerholm/uninstall-windows.ps1'), 'utf8');
-  assert.match(text, /Get-OldName 'flag' '-Data'/);
+  assert.match(text, /'-Data\\s\+"\(\[\^"\]\+\)"'/);
 });
 
 // source guard: Inno Setup code cannot be built or run here; it has to call the way-back script with the current switch names
